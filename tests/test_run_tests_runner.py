@@ -193,6 +193,37 @@ class TestRunnerSelectionTests(unittest.TestCase):
             (report_dir / "failures.txt").read_text(encoding="utf-8"),
         )
 
+    def test_dashboard_token_is_redacted_from_log_and_archive(self):
+        (self.root / "tests" / "test_example.py").write_text(
+            "import unittest\\n"
+            "class Example(unittest.TestCase):\\n"
+            "    def test_token_output(self):\\n"
+            "        print('First-run web UI token (shown once): SUCCESS_PATH_SECRET')\\n"
+            "        self.assertTrue(True)\\n",
+            encoding="utf-8",
+        )
+
+        result = self.run_runner("--focus", "test_example.py")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        report_dir = pathlib.Path(
+            (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
+        )
+        log = (report_dir / "python-tests.txt").read_text(encoding="utf-8")
+        self.assertNotIn("SUCCESS_PATH_SECRET", log)
+        self.assertIn("[REDACTED: first-run dashboard access token]", log)
+        self.assertIn("Dashboard-token redaction: PASS",
+                      (report_dir / "summary.txt").read_text(encoding="utf-8"))
+
+        archive_path = next((self.root / "test-results").glob("test-report-*.zip"))
+        with zipfile.ZipFile(archive_path) as archive:
+            packaged_text = "\\n".join(
+                archive.read(name).decode("utf-8", errors="replace")
+                for name in archive.namelist()
+            )
+        self.assertNotIn("SUCCESS_PATH_SECRET", packaged_text)
+        self.assertIn("[REDACTED: first-run dashboard access token]", packaged_text)
+
     def test_redaction_failure_withholds_original_log_and_fails_run(self):
         (self.root / "tests" / "test_example.py").write_text(
             "import unittest\n"
