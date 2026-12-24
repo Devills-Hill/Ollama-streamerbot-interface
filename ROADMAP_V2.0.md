@@ -5518,3 +5518,8 @@ The private native Twitch credential file was decoded with the standard JSON par
 ### Native Twitch credential JSON nesting failure containment — 2026-12-24
 
 A bounded credential file can still contain deeply nested JSON that causes Python's decoder to raise RecursionError before schema validation. The credential reader now translates that parser-depth failure into its sanitized unreadable-storage ValueError, consistent with the boundary's malformed-JSON contract. Added a 2,000-level nesting regression. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
+
+
+### Native Twitch credential Unicode control-character rejection — 2026-12-24
+
+Credential validation previously rejected C0 controls but accepted DEL and C1 control characters. These are control code points too and should not be retained in application identifiers or secrets. Validation now rejects all Unicode characters in category Cc, with regressions for DEL and the C1 NEXT LINE control. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
