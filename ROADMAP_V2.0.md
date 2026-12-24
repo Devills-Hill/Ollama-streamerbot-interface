@@ -4938,7 +4938,7 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 
 ## V2.0 Phase 1 — deterministic offline normalized-event replay foundation — December 24, 2026
 
-- [x] Add a bounded version-1 JSON fixture parser that validates each event through the provider-neutral `NormalizedEvent` contract; reject unknown fields, unsupported versions, malformed payloads, invalid UTF-8 and fixtures larger than 1 MiB or 500 events.
+- [x] Add a bounded version-1 JSON fixture parser that validates each event through the provider-neutral `NormalizedEvent` contract; reject unknown fields, duplicate JSON keys, unsupported versions, malformed payloads, invalid UTF-8 and fixtures larger than 1 MiB or 500 events.
 - [x] Replay fixture events deterministically through native trigger matching with a fresh deduplication scope per replay; preserve verified delivery-ID deduplication and do not invent IDs when absent.
 - [x] Keep replay matching-only: it has no provider adapters, queue, executor, inference client or outbound sink, and returns only event/match metadata.
 - [x] Add regression coverage for deterministic output, duplicate delivery suppression, missing delivery IDs, strict fixture validation and the no-execution result contract.
