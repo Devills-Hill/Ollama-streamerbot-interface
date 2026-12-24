@@ -5207,3 +5207,11 @@ A bounded-LRU audit found that duplicate observations were suppressed but did no
 ## Native EventSub reconnect capability-state invalidation — 2026-12-24
 
 A reconnect audit found that optional subscription capability observations were cleared only after the required chat subscription succeeded. If required chat subscription failed on a replacement session, capability queries could continue reporting optional families as enabled based on the previous session. The subscription attempt now invalidates previous per-family observations and broadcaster aggregate state before attempting required chat. A regression seeds prior enabled states, simulates required-chat failure, and verifies that no stale optional capability remains. Tests are committed but **not executed**; live reconnect and provider acceptance remain open.
+
+
+## Native Twitch subscription-family partial recovery — 2026-12-24
+
+- Channel subscription notifications comprise four independent EventSub subscription types. A failure creating one no longer aborts attempts for the remaining types.
+- Per-type results retain enabled/unavailable state and only the sanitized exception class. The family is reported enabled only when every type succeeds, partial when at least one succeeds, and unavailable when none succeed.
+- Added a regression where one subscription response is malformed while all sibling types are still attempted and successful results are retained.
+- This improves fresh-session subscription setup visibility and isolation; it does not reconcile existing provider subscriptions, replay missed events, or guarantee recovery of consumed deliveries. Tests are committed but **not executed**.
