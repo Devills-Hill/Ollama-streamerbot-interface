@@ -284,3 +284,8 @@ The V2.0 recovery implementation now contains the restore-candidate descriptor c
 ## Cross-cutting recovery safety note — 2026-12-24
 
 The restore installation path now preserves its explicit uncertain-durability outcome if closing the pinned active-journal parent descriptor fails after replacement. This is a recovery/error-reporting boundary improvement, not sub-action parity or runtime acceptance. Regression committed, not executed.
+
+
+## Cross-cutting recovery safety note — pre-restore backup close
+
+A complete pre-restore backup whose descriptor close reports an error is now surfaced through `JournalRestoreBackupDurabilityUncertain`, carrying its filename, size and SHA-256; journal replacement is not attempted. Regression committed but not executed. This is recovery diagnostics, not parity or provider acceptance.
