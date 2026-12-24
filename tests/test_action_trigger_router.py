@@ -118,6 +118,24 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "command": "!Hello", "case_sensitive": True,
             })]), [])
 
+    def test_chat_command_rejects_malformed_case_and_command_filters(self):
+        event = self.event(text="!hello world")
+        invalid_configs = (
+            {"command": "!hello", "case_sensitive": "false"},
+            {"command": "!hello", "case_sensitive": 0},
+            {"command": ""},
+            {"command": " !hello"},
+            {"command": "!hello "},
+            {"command": "!hello world"},
+        )
+        for index, config in enumerate(invalid_configs):
+            with self.subTest(config=config):
+                router = NativeActionTriggerRouter()
+                self.assertEqual(router.route(event, [
+                    action(f"invalid-{index}", "chat.command", config=config)
+                ]), [])
+                self.assertEqual(len(router._seen), 0)
+
     def test_chat_command_case_sensitive_and_message_filters_coexist(self):
         event = self.event(text="!Hello world")
         router = NativeActionTriggerRouter()
