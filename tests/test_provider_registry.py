@@ -83,6 +83,44 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIsNone(registry.get(identity))
         self.assertEqual(registry.snapshot(), ())
 
+    def test_health_snapshot_tracks_lifecycle_and_sanitizes_errors(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        initial = registry.health_snapshot()[0]
+        self.assertEqual(initial["state"], "registered")
+        self.assertEqual(initial["last_operation"], "register")
+        registry.connect(identity)
+        connected = registry.health_snapshot()[0]
+        self.assertEqual(connected["state"], "connected")
+        self.assertEqual(connected["last_operation"], "connect")
+        adapter.disconnect.side_effect = RuntimeError("credential secret")
+        with self.assertRaises(RuntimeError):
+            registry.unregister(identity)
+        failed = registry.health_snapshot()[0]
+        self.assertEqual(failed["state"], "error")
+        self.assertEqual(failed["last_error"], "RuntimeError")
+        self.assertNotIn("credential secret", repr(failed))
+        self.assertEqual(failed["last_operation"], "unregister")
+        adapter.disconnect.side_effect = None
+        self.assertTrue(registry.unregister(identity))
+        self.assertEqual(registry.health_snapshot(), ())
+
+    def test_lifecycle_operation_failure_is_visible_and_retryable(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.connect.side_effect = OSError("private transport detail")
+        with self.assertRaises(OSError):
+            registry.connect(identity)
+        health = registry.health_snapshot()[0]
+        self.assertEqual(health["state"], "error")
+        self.assertEqual(health["last_error"], "OSError")
+        self.assertNotIn("private transport detail", repr(health))
+        adapter.connect.side_effect = None
+        registry.connect(identity)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+
     def test_bulk_lifecycle_reports_failures_without_aborting(self):
         registry = ProviderRegistry()
         good = self.make_adapter(account="good")
