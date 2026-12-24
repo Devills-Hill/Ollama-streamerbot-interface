@@ -4568,3 +4568,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Retain active/backup status, fingerprint and recoverability details from the same serialized preview operation.
 - [x] Add regression coverage proving dashboard inspection uses one recovery snapshot and does not issue the separate health request.
 - [ ] Execute focused API/dashboard tests and browser acceptance while another process changes reusable-set storage during inspection. No GitHub Actions.
+
+
+## Native Actions — reusable-set process-lock file integrity — December 24, 2026
+
+- [x] Reject POSIX process-lock files with multiple hard links before changing their permissions, preventing lock acquisition from chmod-ing an unrelated hard-linked file.
+- [x] Verify the lock file is owned by the current effective user before applying restrictive permissions.
+- [x] Add regression coverage proving a hard-linked lock target is rejected and its original permissions/content remain unchanged.
+- [ ] Execute focused storage tests and validate lock-file ownership/link behavior on supported deployment filesystems. No GitHub Actions.
