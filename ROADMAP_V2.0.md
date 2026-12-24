@@ -4921,3 +4921,10 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Add a real worker-thread regression with a deliberately blocked connection attempt: Stop times out, Start is rejected while the old worker is alive, then a later Start succeeds after exit.
 - [x] Keep the adapter test runner after all test classes so direct unittest execution discovers the full module.
 - [ ] Execute EventSub and provider-adapter lifecycle tests, plus the complete offline suite, against the current commit. Validate actual websocket-client close behaviour in the supported deployment. No GitHub Actions.
+
+
+### Stopping-state safety interlock follow-up — December 24, 2026
+
+- [x] Treat the native EventSub `stopping` notification as a session-invalidating transition, clearing connected/live state and advancing the session generation just like reconnecting or stopped.
+- [x] Add a runtime regression proving a stopping notification prevents the runtime from continuing to treat the stream session as live.
+- [ ] Execute runtime lifecycle and safety-interlock tests. No GitHub Actions.
