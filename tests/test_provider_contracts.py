@@ -59,6 +59,21 @@ class ProviderContractTests(unittest.TestCase):
             delivery_id="serialize-1", data={"nested": {"value": 7}},
         )
 
+
+    def test_deduplication_key_encodes_provider_dimensions_without_delimiter_collisions(self):
+        first = NormalizedEvent(
+            provider="native:compat", platform="twitch", event_type="chat.message",
+            channel_id=None, actor_id=None, occurred_at=None, delivery_id="delivery",
+            data={},
+        )
+        second = NormalizedEvent(
+            provider="native", platform="compat:twitch", event_type="chat.message",
+            channel_id=None, actor_id=None, occurred_at=None, delivery_id="delivery",
+            data={},
+        )
+        self.assertNotEqual(first.deduplication_key, second.deduplication_key)
+        self.assertEqual(first.deduplication_key, '["native:compat","twitch","delivery"]')
+
     def test_missing_delivery_id_does_not_fabricate_dedupe_key(self):
         event = NormalizedEvent(
             provider="compat", platform="twitch", event_type="chat.message",
