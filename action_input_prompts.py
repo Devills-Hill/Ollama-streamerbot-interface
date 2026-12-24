@@ -63,9 +63,16 @@ class InputPromptBroker:
         self._prompts: dict[str, dict[str, Any]] = {}
         self._operator_last_seen: float | None = None
 
+    def _expire_pending_locked(self, now: float) -> None:
+        for item in self._prompts.values():
+            if item["status"] == "pending" and now >= item["expires_monotonic"]:
+                item["status"] = "timed_out"
+        self._condition.notify_all()
+
     def list_pending(self) -> dict[str, Any]:
         now = time.monotonic()
         with self._condition:
+            self._expire_pending_locked(now)
             self._operator_last_seen = now
             pending = []
             for item in self._prompts.values():
@@ -90,6 +97,10 @@ class InputPromptBroker:
             item = self._prompts.get(prompt_id)
             if item is None or item["status"] != "pending":
                 raise KeyError("Prompt is no longer pending.")
+            if time.monotonic() >= item["expires_monotonic"]:
+                item["status"] = "timed_out"
+                self._condition.notify_all()
+                raise KeyError("Prompt has expired.")
             if self._operator_last_seen is None or time.monotonic() - self._operator_last_seen > OPERATOR_LEASE_SECONDS:
                 raise PermissionError("The operator prompt session is no longer active.")
             item["value"] = _validate_response(item, value)
@@ -103,6 +114,10 @@ class InputPromptBroker:
             item = self._prompts.get(prompt_id)
             if item is None or item["status"] != "pending":
                 raise KeyError("Prompt is no longer pending.")
+            if time.monotonic() >= item["expires_monotonic"]:
+                item["status"] = "timed_out"
+                self._condition.notify_all()
+                raise KeyError("Prompt has expired.")
             item["status"] = "dismissed"
             self._condition.notify_all()
 
@@ -127,7 +142,7 @@ class InputPromptBroker:
     ) -> dict[str, Any]:
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_TEXT:
             raise ValueError("Prompt text is invalid.")
-        if input_type not in {"text", "number", "boolean", "choice"}:
+        if not isinstance(input_type, str) or input_type not in {"text", "number", "boolean", "choice"}:
             raise ValueError("Prompt input type is unsupported.")
         if not isinstance(placeholder, str) or len(placeholder) > 120:
             raise ValueError("Prompt placeholder is invalid.")
@@ -147,11 +162,18 @@ class InputPromptBroker:
             raise ValueError("Choices are only valid for choice prompts.")
         if not isinstance(cancellation, threading.Event):
             raise ValueError("Prompt cancellation signal is invalid.")
-        if isinstance(execution_deadline, bool) or not isinstance(execution_deadline, (int, float)) or not math.isfinite(float(execution_deadline)):
+        try:
+            valid_deadline = (not isinstance(execution_deadline, bool)
+                              and isinstance(execution_deadline, (int, float))
+                              and math.isfinite(float(execution_deadline)))
+            deadline_value = float(execution_deadline) if valid_deadline else 0.0
+        except (OverflowError, TypeError, ValueError):
+            valid_deadline, deadline_value = False, 0.0
+        if not valid_deadline:
             raise ValueError("Prompt execution deadline is invalid.")
 
         now = time.monotonic()
-        expires = min(now + timeout_seconds, float(execution_deadline))
+        expires = min(now + timeout_seconds, deadline_value)
         if expires <= now:
             return {"status": "timed_out", "value": None}
         prompt_id = secrets.token_urlsafe(24)
@@ -161,9 +183,11 @@ class InputPromptBroker:
             "choices": normalized_choices, "expires_at": _utc_after(expires - now),
             "status": "pending", "value": None, "created_monotonic": now,
             "operator_wait_deadline": min(expires, now + INITIAL_OPERATOR_WAIT_SECONDS),
+            "expires_monotonic": expires,
         }
         with self._condition:
-            if len(self._prompts) >= self.max_pending:
+            self._expire_pending_locked(now)
+            if sum(item["status"] == "pending" for item in self._prompts.values()) >= self.max_pending:
                 return {"status": "capacity", "value": None}
             self._prompts[prompt_id] = item
             self._condition.notify_all()
