@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, profiles=[], commands=[], selected=null, busy=false;
+let revision=0, profiles=[], commands=[], redeems=[], selected=null, busy=false;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){return item.identity||("streamerbot:command-name:"+item.name)}
@@ -30,7 +30,7 @@ function selectItem(item,existing){
  $("commands-redeems-delete").hidden=!existing;
  $("commands-redeems-id").value=profile.id;$("commands-redeems-kind").value=profile.kind;$("commands-redeems-name").value=profile.display_name;
  $("commands-redeems-enabled").checked=profile.enabled;$("commands-redeems-mode").value=profile.mode;
- $("commands-redeems-prompt").value=profile.prompt;$("commands-redeems-template").value=profile.template;
+ $("commands-redeems-prompt").value=profile.prompt;$("commands-redeems-template").value=profile.template;\n $("commands-redeems-handler").value=profile.handler||"greet_user";\n $("commands-redeems-handler-wrap").hidden=profile.mode!=="built_in";
  renderRandomSources(profile.random_values||[]);
  $("commands-redeems-cooldown").value=profile.cooldown_seconds;
  $("commands-redeems-permission").value=profile.permission;
@@ -128,7 +128,7 @@ async function preview(){
 function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
- $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;$("commands-redeems-delete").onclick=removeProfile;
+ $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;\n $("commands-redeems-mode").addEventListener("change",()=>{$("commands-redeems-handler-wrap").hidden=$("commands-redeems-mode").value!=="built_in";});$("commands-redeems-delete").onclick=removeProfile;
  $("commands-redeems-rng-add").onclick=()=>addRandomSourceRow({name:"result",minimum:1,maximum:30,type:"integer"});
  $("commands-redeems-new-command").onclick=()=>{const name=prompt("Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;selectItem({kind:"command",id:"streamerbot:command-name:"+name.trim(),name:name.trim()})};
  load();
