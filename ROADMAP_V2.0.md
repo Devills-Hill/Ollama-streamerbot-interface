@@ -6048,3 +6048,8 @@ Extended the descriptor-close containment to the candidate-temp, unverified-evid
 ## Restore recovery-directory close after backup publication — 2026-12-24
 
 A close failure on the caller-owned pinned recovery-directory descriptor after the pre-restore backup helper returns could previously obscure the identity of a complete backup. Restore now raises `JournalRestoreBackupDurabilityUncertain` with filename, size and digest, aborting active-journal replacement. If the backup helper already raised that uncertainty, a secondary directory-close failure cannot mask it. Regression verifies the preserved backup and unchanged active journal. Test committed, not executed; Phase 0 exact-HEAD validation remains open.
+
+
+## Owned recovery-directory close after forensic backup publication — 2026-12-24
+
+A final backup-helper boundary remained: when `_preserve_active_journal_snapshot()` opened its own recovery-directory descriptor, a close failure after the backup file and directory sync could escape as a plain `OSError`, losing the identity of the complete forensic backup. The helper now raises `JournalRestoreBackupDurabilityUncertain` with filename, size and digest in this case, and preserves an earlier backup-uncertainty exception if directory cleanup also fails. Added a regression that injects the owned-directory close failure and verifies the backup bytes/digest and unchanged active journal. Source and test committed; execution remains pending. Phase 0 exact-HEAD validation remains open.
