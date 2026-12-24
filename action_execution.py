@@ -502,10 +502,7 @@ class ActionExecutionEngine:
                                 if child is selected:
                                     continue
                                 if isinstance(child, Mapping):
-                                    records.append(StepExecutionRecord(
-                                        str(child.get("id", "")), str(child.get("type", "")),
-                                        StepExecutionStatus.SKIPPED, time.monotonic(), time.monotonic(),
-                                    ))
+                                    record_skipped([child])
                             outcome_status, outcome_error = self._run_sequence(
                                 [selected], context, cancellation, deadline,
                                 counter, records, depth=depth + 1,
