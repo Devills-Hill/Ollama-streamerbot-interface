@@ -592,3 +592,19 @@ class NativeTwitchBroadcasterCapabilityIsolationTests(unittest.TestCase):
             states = {item.name: item.state for item in adapter.capabilities()}
             self.assertEqual(states["channel.reward_redemption"], "unknown")
             self.assertEqual(states["channel.subscription"], "unknown")
+
+
+class NativeTwitchAdapterShutdownPropagationTests(unittest.TestCase):
+    def test_disconnect_raises_when_eventsub_worker_does_not_stop(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            adapter._websocket.stop = Mock(return_value=False)
+
+            with self.assertRaisesRegex(RuntimeError, "did not stop cleanly"):
+                adapter.disconnect()
+
+            adapter._websocket.stop.assert_called_once_with()
