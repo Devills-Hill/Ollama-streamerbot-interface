@@ -588,8 +588,8 @@ class NativeActionServiceTests(unittest.TestCase):
             try:
                 result = service.engine.execute(parent)
                 elapsed = time.monotonic() - started
-                self.assertEqual(result.status.value, "failed")
-                self.assertLess(elapsed, 0.5, "nested execution must not receive a fresh time budget")
+                self.assertEqual(result.status.value, "timed_out")
+                self.assertLess(elapsed, 0.075, "delay must stop at the shared root deadline, not its own longer duration")
             finally:
                 service.shutdown(wait=True, timeout=2)
 
