@@ -4963,7 +4963,7 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 
 ## V2.0 Phase 1 — HeadlessRuntime replay and final output interlocks — December 24, 2026
 
-- [x] Add the missing normalized Twitch-to-runtime event mapper used by `HeadlessChatbotRuntime.queue_normalized_provider_event`; support chat messages, stream lifecycle, follows, raids, subscriptions and reward redemptions, and reject unknown event types.
+- [x] Correct `HeadlessChatbotRuntime` to import the existing normalized Twitch-to-runtime mapper from the native Twitch provider adapter (rather than the compatibility adapter); the mapper supports chat messages, stream lifecycle, follows, raids, subscriptions and reward redemptions, and rejects unknown event types.
 - [x] Extend offline execution replay through the actual `HeadlessChatbotRuntime` normalized-event intake, bounded queue, consumer thread, native action trigger dispatch and runtime chat-output gate.
 - [x] Inject only an in-memory connected adapter at the final transport boundary; the harness does not construct provider sockets/SDKs, inference clients or moderation callbacks.
 - [x] Verify an enabled chat-message action completes and is captured by the fake adapter; verify runtime Offline mode prevents action delivery.
