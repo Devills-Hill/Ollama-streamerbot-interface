@@ -5947,6 +5947,19 @@ void initialiseDashboardAccess();
       readStepConfig=()=>{const result={name:name.value,scope:scope.value,persisted:persisted.checked,mode:mode.value};
        if(mode.value==="set"||value.value.trim())result.value=JSON.parse(value.value);
        return result};
+     }else if(step.type==="signal.send"){
+      const name=make("input");name.maxLength=128;name.value=step.config.name||"";
+      const payload=make("textarea");payload.rows=3;payload.value=JSON.stringify(step.config.payload||{},null,2);
+      const queue=make("input");queue.type="checkbox";queue.checked=step.config.queue_if_unmatched!==false;
+      row.append(make("label","Signal name"),name,make("label","Payload (JSON object)"),payload,make("label","Queue until a waiter arrives"),queue);
+      readStepConfig=()=>({name:name.value,payload:JSON.parse(payload.value),queue_if_unmatched:queue.checked});
+     }else if(step.type==="signal.wait"){
+      const name=make("input");name.maxLength=128;name.value=step.config.name||"";
+      const timeout=make("input");timeout.type="number";timeout.min="1";timeout.max="30";timeout.step="1";timeout.value=String(step.config.timeout_seconds??30);
+      const overwrite=make("input");overwrite.type="checkbox";overwrite.checked=step.config.overwrite_variables!==false;
+      row.append(make("label","Signal name"),name,make("label","Wait timeout (seconds, maximum 30)"),timeout,make("label","Overwrite existing variables from payload"),overwrite,
+       make("p","Waits FIFO for a matching in-process signal. Payload keys become execution variables; signalReceived is set to true."));
+      readStepConfig=()=>({name:name.value,timeout_seconds:Number(timeout.value),overwrite_variables:overwrite.checked});
      }else if(step.type==="global.clear_non_persisted"||step.type==="global.clear_non_persisted_user"){
       row.append(make("p",step.type==="global.clear_non_persisted"?"Clears temporary application globals only. Persisted and user globals are unaffected.":"Clears temporary user globals only. Persisted user globals and application globals are unaffected."));
       readStepConfig=()=>({});
