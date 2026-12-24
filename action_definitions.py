@@ -300,9 +300,18 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["path"] = normalized_path
         if kind == "delay":
             ms = config.get("milliseconds")
+            random_delay = config.get("random", False)
             if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
                 raise ValueError("Delay milliseconds must be an integer from 0 to 3600000.")
-            if set(config) != {"milliseconds"}:
+            if not isinstance(random_delay, bool):
+                raise ValueError("Random delay must be a boolean.")
+            if random_delay:
+                upper = config.get("to_milliseconds")
+                if isinstance(upper, bool) or not isinstance(upper, int) or not ms <= upper <= 3_600_000:
+                    raise ValueError("Random delay upper bound must be an integer between the delay and 3600000 milliseconds.")
+            elif "to_milliseconds" in config:
+                raise ValueError("Random delay upper bound requires random=true.")
+            if set(config) - {"milliseconds", "random", "to_milliseconds"}:
                 raise ValueError("Delay contains unsupported configuration fields.")
         if kind == "random.number":
             mode = config.get("mode", "between")

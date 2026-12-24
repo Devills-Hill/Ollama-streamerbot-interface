@@ -433,6 +433,8 @@ The report's Python compile diagnostics identified malformed test source in five
 
 
 **2026-12-24 Get Random Number editor parity — implemented, untested:** the existing `random.number` runtime already supported inclusive integer Between and Next Float modes, including the `randomFloat` / `randomPercent` outputs, but the Actions editor exposed only integer bounds. The editor now exposes both modes, hides bounds for float mode, and documents the built-in outputs and optional destination variable. Canonical parity and contract-gap references now reflect the implemented native behavior; imported source serialization/defaults and exact percentage rounding remain unverified. No tests/builds/browser/runtime checks were run per owner direction.
+
+**2026-12-24 Core Delay random-range support — implemented, untested:** extended the existing cancellation-aware `delay` action with optional inclusive random integer milliseconds between `milliseconds` and `to_milliseconds`. Schema/runtime validation bounds both endpoints to 0–3,600,000 ms and requires the upper bound when random mode is enabled. The editor exposes the toggle and upper bound; existing fixed-delay definitions remain compatible. Updated the canonical parity matrix and detailed contract-gap review. No tests/builds/browser/runtime checks were run per owner direction; fractional timing and exact imported source-field mapping remain open.
 ### P4 — Complete native Commands & Redeems
 
 **Outcome:** command and reward workflows are native, safe and use the shared runtime.

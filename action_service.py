@@ -605,8 +605,16 @@ class NativeActionService:
 
         def delay(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             milliseconds = config.get("milliseconds")
-            if isinstance(milliseconds, bool) or not isinstance(milliseconds, int) or not 0 <= milliseconds <= 3_600_000:
+            random_delay = config.get("random", False)
+            if isinstance(milliseconds, bool) or not isinstance(milliseconds, int) or not 0 <= milliseconds <= 3_600_000 or not isinstance(random_delay, bool):
                 return StepExecutionOutcome("Delay configuration is invalid.")
+            if random_delay:
+                upper = config.get("to_milliseconds")
+                if isinstance(upper, bool) or not isinstance(upper, int) or not milliseconds <= upper <= 3_600_000:
+                    return StepExecutionOutcome("Random delay configuration is invalid.")
+                milliseconds = random.SystemRandom().randint(milliseconds, upper)
+            elif "to_milliseconds" in config:
+                return StepExecutionOutcome("Random delay upper bound requires random=true.")
             deadline = time.monotonic() + milliseconds / 1000
             budget = context.metadata.get("_native_action_execution_budget")
             if isinstance(budget, ExecutionBudget):

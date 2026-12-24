@@ -5888,8 +5888,13 @@ void initialiseDashboardAccess();
        }
       const note=make("p","File access is confined to data/action-files. Reads are limited to 1 MB and 10000 lines; writes are limited to 1 MB.");note.className="muted";row.append(note);
      }else if(step.type==="delay"){
-      const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");row.append(make("label","Delay duration (milliseconds)"),milliseconds);
-      readStepConfig=()=>{if(!milliseconds.value.trim())throw new Error("Enter a delay duration.");return {milliseconds:Number(milliseconds.value)}};
+      const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");
+      const randomDelay=make("input");randomDelay.type="checkbox";randomDelay.checked=step.config.random===true;randomDelay.setAttribute("aria-label","Use random delay");
+      const upper=make("input");upper.type="number";upper.min="0";upper.max="3600000";upper.step="1";upper.value=String(step.config.to_milliseconds??step.config.milliseconds??0);upper.setAttribute("aria-label","Random delay upper bound in milliseconds");
+      const upperWrap=make("div");upperWrap.append(make("label","Random upper bound (milliseconds)"),upper);upperWrap.hidden=!randomDelay.checked;
+      randomDelay.addEventListener("change",()=>{upperWrap.hidden=!randomDelay.checked;if(randomDelay.checked&&Number(upper.value)<Number(milliseconds.value))upper.value=milliseconds.value});
+      row.append(make("label","Delay duration / random minimum (milliseconds)"),milliseconds,make("label","Random delay"),randomDelay,upperWrap);
+      readStepConfig=()=>{if(!milliseconds.value.trim())throw new Error("Enter a delay duration.");const result={milliseconds:Number(milliseconds.value)};if(randomDelay.checked){if(!upper.value.trim()||Number(upper.value)<Number(milliseconds.value))throw new Error("Random upper bound must be at least the minimum delay.");result.random=true;result.to_milliseconds=Number(upper.value)}return result};
      }else if(step.type==="global.get"){
       const name=make("input");name.maxLength=64;name.value=step.config.name||"value";
       const scope=make("select");[["global","Application global"],["user","User global"]].forEach(([v,t])=>{const o=make("option",t);o.value=v;scope.append(o)});scope.value=step.config.scope||"global";

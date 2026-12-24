@@ -36,11 +36,11 @@ Documented parameters:
 - The page references the `Wait` C# method and declares no output variables.
 
 Native analogue:
-- `delay` accepts exactly one integer field, `milliseconds`, from 0 through 3,600,000.
+- `delay` accepts an integer `milliseconds` minimum from 0 through 3,600,000 and optional `random=true` plus an integer `to_milliseconds` upper bound. Random selection is inclusive at both endpoints.
 - The executor waits in short cancellation-aware intervals and respects the action execution deadline.
-- No random range or `To` field exists in the native contract.
+- The editor exposes the random toggle and upper bound; fixed-delay definitions remain backward compatible.
 
-**Disposition:** partial fixed-delay analogue. Units/defaults, random selection, bounds and exact timing behavior need a verified contract before compatibility.
+**Disposition:** functional native analogue for fixed and random integer-millisecond delays; fractional duration, imported source-field mapping and exact timing behavior remain unverified.
 
 ## 3. Get Random Number
 
