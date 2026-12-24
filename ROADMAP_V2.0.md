@@ -6058,3 +6058,8 @@ A final backup-helper boundary remained: when `_preserve_active_journal_snapshot
 ## Forensic backup sync failure identity — 2026-12-24
 
 Review found that a complete pre-restore backup could be retained after `fsync()` failed while the caller received only a generic `OSError`, losing the artifact identity needed for diagnosis. The backup writer now raises `JournalRestoreBackupDurabilityUncertain` with filename, size and SHA-256 for both backup-file sync and recovery-directory sync failures after complete publication. It retains the evidence and aborts restore before active-journal replacement. Added separate regressions for file-sync and directory-sync failures, asserting exact backup bytes/digest and unchanged active journal. Source and tests committed; not executed. Phase 0 validation remains open.
+
+
+## Candidate publication descriptor-close uncertainty — 2026-12-24
+
+The candidate-copy path already reported directory `fsync()` failure after atomic rename, but its final pinned recovery-directory descriptor close could still escape as a generic `OSError` after publication. It now raises `JournalCandidateDurabilityUncertain` with the published candidate filename and digest when that late close fails. The uncertainty classification is gated on successful rename, so pre-publication cleanup failures are not mislabeled. Added a regression that injects the final directory-close failure and verifies the candidate bytes, digest and unchanged source evidence. Source/test committed; not executed. Phase 0 validation remains open.
