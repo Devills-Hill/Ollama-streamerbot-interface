@@ -5269,3 +5269,11 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Add a pagination regression that records both response objects and asserts each is closed after the inventory read.
 - [ ] Execute the focused EventSub suite and full regression locally; live Twitch connection-pool and inventory behavior remain unverified.
 
+
+
+### EventSub subscription-creation response lifecycle — 2026-12-24
+
+- [x] Close each HTTP response from a subscription-create request after status handling and acknowledgement validation. This includes success, authorization rejection, conflict, transient provider errors and malformed acknowledgements.
+- [x] Extend the focused subscription-client regressions to assert response closure for both a valid acknowledgement and an invalid acknowledgement.
+- [ ] Execute the focused EventSub suite and full regression locally; live Twitch connection-pool behavior remains unverified.
+
