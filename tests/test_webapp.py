@@ -5900,3 +5900,4 @@ class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
         source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         self.assertIn('Queue ${runtime.event_queue_depth??0}/${runtime.event_queue_capacity??"—"}', source)
         self.assertIn('Stale callbacks ${runtime.stale_connection_events||0}', source)
+        self.assertIn('transport ${runtime.native_twitch_state||"unknown"}', source)
