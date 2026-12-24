@@ -360,6 +360,14 @@ def build_diagnostics(
     if not isinstance(action_queues, list):
         action_queues = []
     safe_action_queues = []
+    def safe_seconds(value: Any) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return 0.0
+        try:
+            number = float(value)
+        except (OverflowError, TypeError, ValueError):
+            return 0.0
+        return round(number, 2) if math.isfinite(number) and number >= 0 else 0.0
     for item in action_queues[:64]:
         if not isinstance(item, dict):
             continue
@@ -369,14 +377,6 @@ def build_diagnostics(
             continue
         if not isinstance(queue_status, str) or queue_status not in {"idle", "pending", "busy", "paused", "full"}:
             queue_status = "unknown"
-        def safe_seconds(value: Any) -> float:
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                return 0.0
-            try:
-                number = float(value)
-            except (OverflowError, TypeError, ValueError):
-                return 0.0
-            return round(number, 2) if math.isfinite(number) and number >= 0 else 0.0
         safe_action_queues.append({
             "id": queue_id, "status": queue_status,
             "capacity": _safe_nonnegative_int(item.get("capacity")),
@@ -429,9 +429,7 @@ def build_diagnostics(
     if runtime.get("last_error"):
         warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
     if action_degraded:
-        add_issue("Native Actions", "warning", "Native Actions scheduler is degraded",
-                  "The scheduler reports a worker, queue, shutdown or invocation-journal health problem.",
-                  "Inspect queue pressure and worker availability; resolve journal persistence/recovery problems before relying on durable invocation guarantees.")
+        warnings.append("Native Actions scheduler health is degraded; inspect worker availability, queue pressure and invocation-journal state.")
     elif action_summary["pending_jobs"] or action_summary["running_jobs"]:
         warnings.append("Native Actions has queued or running work; inspect per-queue pressure and oldest-job age if execution appears delayed.")
     if queue_capacity and queue_ratio >= 0.8:
@@ -551,6 +549,10 @@ def build_diagnostics(
         if isinstance(possible_cause, str) and possible_cause.strip():
             issue["possible_cause"] = possible_cause.strip()[:500]
         issues.append(issue)
+    if action_degraded:
+        add_issue("Native Actions", "warning", "Native Actions scheduler is degraded",
+                  "The scheduler reports a worker, queue, shutdown or invocation-journal health problem.",
+                  "Inspect queue pressure and worker availability; resolve journal persistence/recovery problems before relying on durable invocation guarantees.")
     if not llama_ready:
         add_issue("llama.cpp", "error", "Inference model is not ready",
                   "The local inference endpoint is not reporting a loaded model.",

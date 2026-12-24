@@ -437,15 +437,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             }
         snapshot["provider_registry"] = list(self.provider_registry.health_snapshot())
         snapshot["provider_capabilities"] = list(self.provider_registry.capability_snapshot())
-        try:
-            # Service summary excludes invocation arguments, action payloads and job identifiers.
-            snapshot["native_actions"] = self.native_action_service.health_snapshot()
-        except BaseException as exc:
-            snapshot["native_actions"] = {
-                "scheduler": {"status": "unavailable", "diagnostic_error_type": type(exc).__name__},
-                "history": {"status": "unavailable"},
-                "timers": {"status": "unavailable"},
-            }
         return snapshot
 
     def _notify(callback: Callable[..., None], *args: Any) -> None:
