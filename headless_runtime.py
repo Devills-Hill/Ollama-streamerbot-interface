@@ -369,66 +369,70 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             }
 
     def snapshot(self) -> dict[str, Any]:
+        # Adapter capability discovery may execute provider-owned code and can
+        # block on lifecycle locks. Never hold the runtime state lock while
+        # querying the registry: dashboard polling must not stall event intake,
+        # shutdown interlocks or unrelated runtime state updates.
         with self._lock:
             transcript_bytes, transcript_backup_bytes = self._transcript_diagnostics()
             offline_mode = self.settings_provider().get("offline_mode") is True
-            return {
-                "running": bool(self.worker and self.worker.is_alive()),
-                "uptime_seconds": (
-                    max(0.0, time.monotonic() - self._runtime_started_monotonic)
-                    if self.worker and self.worker.is_alive() and self._runtime_started_monotonic is not None
-                    else 0.0
-                ),
-                "runtime_start_settings": dict(self._runtime_start_settings) if self._runtime_start_settings is not None else None,
-                "runtime_connection_url_source": self._runtime_connection_url_source,
-                "connected": self.connected.is_set(),
-                "streamerbot_last_connected_at": self._streamerbot_connected_at,
-                "streamerbot_last_disconnected_at": self._streamerbot_disconnected_at,
-                "stream_live": self.stream_live.is_set(),
-                "stream_state": self.stream_state,
-                "stream_state_source": self.stream_state_source,
-                "stream_state_checked_at": self.stream_state_checked_at,
-                "stream_state_detail": self.stream_state_detail,
-                "offline_mode": offline_mode,
-                "emergency_stop": emergency_stop_active(self.data_dir),
-                "offline_outputs": list(self._offline_outputs[-20:]),
-                "output_diagnostics": [dict(item) for item in self._output_diagnostics[-50:]],
-                "handled_events": self._handled_events,
-                "replies_sent": self._replies_sent,
-                "dropped_events": self._dropped_events,
-                "overflow_admitted_events": self._overflow_admitted_events,
-                "overflow_dropped_events": self._overflow_dropped_events,
-                "stale_connection_events": self._stale_connection_events,
-                "event_consumer_errors": self._event_consumer_error_count,
-                "event_queue_depth": self.event_queue.qsize() + len(self._event_overflow),
-                "event_queue_primary_depth": self.event_queue.qsize(),
-                "event_queue_overflow_depth": len(self._event_overflow),
-                "event_queue_capacity": self.event_queue.maxsize + self._event_overflow_capacity,
-                "event_queue_primary_capacity": self.event_queue.maxsize,
-                "event_queue_overflow_capacity": self._event_overflow_capacity,
-                "chat_messages_seen": self._chat_messages_seen,
-                "generation_active": self._generation_active,
-                "current_viewer": self._current_viewer,
-                "capability_status": self.capability_status,
-                "native_twitch_state": self.native_twitch_state,
-                "provider_registry": list(self.provider_registry.health_snapshot()),
-                "provider_capabilities": list(self.provider_registry.capability_snapshot()),
-                "conversation_context_messages": len(self.conversation_history),
-                "conversation_context_characters": sum(len(item.get("content", "")) for item in self.conversation_history),
-                "transcript_bytes": transcript_bytes,
-                "transcript_backup_bytes": transcript_backup_bytes,
-                "stream_memory_topics": len(self.stream_topic_counts),
-                "proactive_messages_sent": self._proactive_sent,
-                "event_reactions_sent": self._event_reactions_sent,
-                "last_error": self._last_error,
-                "last_error_at": self._last_error_at,
-                "last_response_at": self._last_response_at,
-                "last_response_latency_ms": self._last_response_latency_ms,
-                "recent_logs": list(self._logs[-30:]),
-                "recent_activity": [dict(item) for item in self._activity[-80:]],
+            snapshot = {
+                    "running": bool(self.worker and self.worker.is_alive()),
+                    "uptime_seconds": (
+                        max(0.0, time.monotonic() - self._runtime_started_monotonic)
+                        if self.worker and self.worker.is_alive() and self._runtime_started_monotonic is not None
+                        else 0.0
+                    ),
+                    "runtime_start_settings": dict(self._runtime_start_settings) if self._runtime_start_settings is not None else None,
+                    "runtime_connection_url_source": self._runtime_connection_url_source,
+                    "connected": self.connected.is_set(),
+                    "streamerbot_last_connected_at": self._streamerbot_connected_at,
+                    "streamerbot_last_disconnected_at": self._streamerbot_disconnected_at,
+                    "stream_live": self.stream_live.is_set(),
+                    "stream_state": self.stream_state,
+                    "stream_state_source": self.stream_state_source,
+                    "stream_state_checked_at": self.stream_state_checked_at,
+                    "stream_state_detail": self.stream_state_detail,
+                    "offline_mode": offline_mode,
+                    "emergency_stop": emergency_stop_active(self.data_dir),
+                    "offline_outputs": list(self._offline_outputs[-20:]),
+                    "output_diagnostics": [dict(item) for item in self._output_diagnostics[-50:]],
+                    "handled_events": self._handled_events,
+                    "replies_sent": self._replies_sent,
+                    "dropped_events": self._dropped_events,
+                    "overflow_admitted_events": self._overflow_admitted_events,
+                    "overflow_dropped_events": self._overflow_dropped_events,
+                    "stale_connection_events": self._stale_connection_events,
+                    "event_consumer_errors": self._event_consumer_error_count,
+                    "event_queue_depth": self.event_queue.qsize() + len(self._event_overflow),
+                    "event_queue_primary_depth": self.event_queue.qsize(),
+                    "event_queue_overflow_depth": len(self._event_overflow),
+                    "event_queue_capacity": self.event_queue.maxsize + self._event_overflow_capacity,
+                    "event_queue_primary_capacity": self.event_queue.maxsize,
+                    "event_queue_overflow_capacity": self._event_overflow_capacity,
+                    "chat_messages_seen": self._chat_messages_seen,
+                    "generation_active": self._generation_active,
+                    "current_viewer": self._current_viewer,
+                    "capability_status": self.capability_status,
+                    "native_twitch_state": self.native_twitch_state,
+                    "conversation_context_messages": len(self.conversation_history),
+                    "conversation_context_characters": sum(len(item.get("content", "")) for item in self.conversation_history),
+                    "transcript_bytes": transcript_bytes,
+                    "transcript_backup_bytes": transcript_backup_bytes,
+                    "stream_memory_topics": len(self.stream_topic_counts),
+                    "proactive_messages_sent": self._proactive_sent,
+                    "event_reactions_sent": self._event_reactions_sent,
+                    "last_error": self._last_error,
+                    "last_error_at": self._last_error_at,
+                    "last_response_at": self._last_response_at,
+                    "last_response_latency_ms": self._last_response_latency_ms,
+                    "recent_logs": list(self._logs[-30:]),
+                    "recent_activity": [dict(item) for item in self._activity[-80:]],
             }
+        snapshot["provider_registry"] = list(self.provider_registry.health_snapshot())
+        snapshot["provider_capabilities"] = list(self.provider_registry.capability_snapshot())
+        return snapshot
 
-    @staticmethod
     def _notify(callback: Callable[..., None], *args: Any) -> None:
         """Prevent consumer callbacks from terminating runtime worker threads."""
         try:
