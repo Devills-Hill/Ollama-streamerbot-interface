@@ -4884,3 +4884,11 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Add a deterministic worker-loop regression that requests Stop during reconnect backoff.
 - [x] Verify the worker exits in the stopped state without attempting another WebSocket connection.
 - [ ] Execute EventSub worker lifecycle tests, including repeated stop/start and real socket shutdown timing. No GitHub Actions.
+
+
+## Native Twitch EventSub — reconnect handoff failure recovery — December 24, 2026
+
+- [x] Contain failures while connecting to or welcoming a Twitch-provided reconnect URL so they cannot escape and terminate the EventSub worker thread.
+- [x] Fall back to a fresh EventSub session URL with bounded exponential backoff when a handoff fails; stop cleanly when shutdown is already requested.
+- [x] Add a worker-loop regression proving failed handoff attempts fall back to a fresh session and the worker remains operational.
+- [ ] Execute EventSub protocol/worker tests and exercise reconnect handoff failure against controlled socket fixtures. Recovery is transport-only and does not imply replay of notifications already received. No GitHub Actions.
