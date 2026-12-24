@@ -93,7 +93,8 @@ def validate_profile(value: Any) -> dict[str, Any]:
     allowed = {"schema_version", "id", "kind", "display_name", "enabled", "mode",
                "prompt", "template", "handler", "cooldown_seconds",
                "per_user_cooldown_seconds", "rate_limit_per_minute", "permission",
-               "output_destination", "random_values"}
+               "output_destination", "random_values", "identity_provider",
+               "account_id", "resource_id", "identity_scope"}
     if set(value) - allowed:
         raise ValueError("Profile contains unsupported fields.")
     if value.get("schema_version", PROFILE_SCHEMA_VERSION) != PROFILE_SCHEMA_VERSION:
@@ -125,6 +126,13 @@ def validate_profile(value: Any) -> dict[str, Any]:
         )
     if resource_kind != kind:
         raise ValueError("Profile kind does not match its stable provider resource identity.")
+    derived_identity = {
+        "identity_provider": identity_provider, "account_id": account_id,
+        "resource_id": resource_id, "identity_scope": identity_scope,
+    }
+    if any(field in value and value[field] != expected
+           for field, expected in derived_identity.items()):
+        raise ValueError("Stored provider/account identity metadata does not match the stable profile id.")
     display_name = value.get("display_name", "")
     if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 160:
         raise ValueError("Profile display_name must contain 1-160 characters.")
