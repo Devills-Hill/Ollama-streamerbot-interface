@@ -58,10 +58,12 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
         elif trigger.get("type") == "channel.follow":
             allowed = common_keys
-        else:
+        elif trigger.get("type") == "channel.reward_redemption":
             reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
                            "maximum_cost", "user_input_contains"}
-            allowed = common_keys | (reward_keys if event.event_type == "channel.reward_redemption" else set())
+            allowed = common_keys | reward_keys
+        else:
+            allowed = common_keys
         if not isinstance(config, Mapping) or set(config) - allowed:
             return False
         checks = {
