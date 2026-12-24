@@ -17,6 +17,11 @@ class TestRunnerSelectionTests(unittest.TestCase):
         self.root = pathlib.Path(self.temp_dir.name)
         (self.root / "tests").mkdir()
         shutil.copy2(ROOT / "run-tests.sh", self.root / "run-tests.sh")
+        (self.root / "tools").mkdir()
+        shutil.copy2(
+            ROOT / "tools" / "validate_test_run.py",
+            self.root / "tools" / "validate_test_run.py",
+        )
 
     def tearDown(self):
         self.temp_dir.cleanup()
