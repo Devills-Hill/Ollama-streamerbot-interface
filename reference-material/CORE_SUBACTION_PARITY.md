@@ -204,3 +204,7 @@ The native trigger router now fails closed for invalid raid viewer-count and rew
 ## Trigger regression test syntax correction
 
 Source review caught and corrected a missing closing parenthesis in the final valid-range assertion added to `tests/test_action_trigger_router.py`. The test file is now corrected in the repository, but no Python interpreter was available to execute compilation or tests in this session. Treat all related regression coverage as present but unverified.
+
+## Chat-command trigger configuration hardening
+
+The native trigger router now fails closed for malformed command configuration: `case_sensitive` must be a boolean when supplied, and the command must be one non-empty token without surrounding whitespace. Regression cases cover invalid boolean substitutes and empty, padded and multi-token commands, including delivery-claim preservation. This is native trigger input validation, not additional legacy sub-action parity. Tests remain unexecuted.
