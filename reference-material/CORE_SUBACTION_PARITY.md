@@ -349,3 +349,8 @@ Pre-restore backup source read/validation failures are no longer masked by descr
 ### V2.0 recovery infrastructure follow-up — 2026-12-24
 
 Restore confirmation now validates stable active-journal descriptor metadata across its bounded read and preserves the primary read error if descriptor close also fails. Regression committed; execution remains pending. This is infrastructure hardening, not evidence of Core sub-action runtime parity.
+
+
+### V2.0 recovery infrastructure follow-up — pinned verification
+
+The pinned active-journal restore verification now checks stable device/inode, size, timestamps and mode, and preserves read-error precedence over descriptor-close failure. Regression committed but not executed. This is recovery infrastructure hardening, not a Core sub-action parity claim.
