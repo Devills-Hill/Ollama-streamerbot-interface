@@ -5613,3 +5613,8 @@ The image-level Docker HEALTHCHECK probed `/`, which serves the dashboard HTML a
 ### Docker healthcheck startup grace alignment — 2026-12-24
 
 After aligning the Dockerfile liveness path with Compose, compared the remaining probe timing. Compose allows a 30-second startup grace and a 5-second probe timeout, while the image-level HEALTHCHECK allowed only 10 seconds and 3 seconds. Aligned the Dockerfile values to Compose (30-second start period, 5-second timeout; 30-second interval and three retries were already consistent) to avoid the image reporting unhealthy earlier than the deployment's Compose health policy during slower cold starts. This is configuration consistency only; no Docker build or container startup was run.
+
+
+### Docker source-manifest and build-context cross-check — 2026-12-24
+
+A follow-up consistency pass compared every Python filename in the Dockerfile's explicit application COPY manifest against the current `develop` Git tree and confirmed all 79 listed source files exist. The referenced `data/reference/` build input also exists as `data/reference/sub_actions.core.index.json`, and the current `.dockerignore` explicitly re-includes that directory and its contents after excluding other data. This validates manifest path existence and the known reference-data inclusion rule only; it does not prove the full transitive runtime import graph or substitute for a clean Docker build. Runtime/container acceptance remains outstanding.
