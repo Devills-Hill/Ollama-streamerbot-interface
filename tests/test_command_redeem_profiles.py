@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from command_redeem_profiles import (
     EventRollStore, generate_random_values, render_template,
-    validate_profile, validate_rng_sources,
+    validate_profile, validate_rng_sources, streamerbot_command_profile_id,
 )
 
 
@@ -44,6 +44,15 @@ class CommandRedeemProfileTests(unittest.TestCase):
         self.assertEqual(streamerbot["identity_provider"], "streamerbot")
         self.assertEqual(streamerbot["account_id"], "local-instance")
         self.assertEqual(streamerbot["resource_id"], "provider-42")
+
+    def test_streamerbot_command_identity_is_bounded_and_case_normalized(self):
+        stable = streamerbot_command_profile_id("provider-42", "!Hello")
+        self.assertEqual(stable, "streamerbot:command:provider-42")
+        first = streamerbot_command_profile_id(None, "!Hello World")
+        second = streamerbot_command_profile_id(None, "!hello world")
+        self.assertEqual(first, second)
+        self.assertLessEqual(len(first), 200)
+        self.assertTrue(first.startswith("streamerbot:command-name:"))
 
     def test_profile_identity_metadata_cannot_be_spoofed(self):
         base = {
