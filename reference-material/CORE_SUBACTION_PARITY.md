@@ -374,3 +374,8 @@ Evidence preview now retains both cleanup exceptions if the pinned recovery-dire
 ## Cross-cutting recovery safety — active journal parser close precedence
 
 The active journal reader now preserves JSON/parser errors when closing its owned text stream also fails, retaining the close failure as chained context. Deep-nesting parser errors remain translated to ValueError. Regression committed, not executed; recovery safety only, not a Core sub-action implementation claim.
+
+
+## Cross-cutting recovery safety — active journal raw-descriptor cleanup
+
+The active journal reader now preserves a pre-stream setup/validation failure if cleanup of its still-owned raw descriptor also fails. The raw descriptor is closed once and the close failure is chained; regression committed, not executed. Recovery safety only, not a Core sub-action implementation claim.
