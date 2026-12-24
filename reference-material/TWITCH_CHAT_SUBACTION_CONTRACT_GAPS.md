@@ -8,7 +8,7 @@
 
 | Reference page | Documented contract | Current native disposition |
 |---|---|---|
-| Send Message | Message text; choose bot or broadcaster account; optional fallback to broadcaster. | Partial schema-level analogue: `chat.send` accepts message and platform. Inspected schema has no account-selection/fallback fields; end-to-end sender behavior is not established by this review. |
+| Send Message | Message text; choose bot or broadcaster account; optional fallback to broadcaster. | Partial executable analogue: `chat.send` is registered by `NativeActionService`; `HeadlessChatbotRuntime` injects the chat callback, which sends through the active provider adapter. The current schema/runtime does not establish legacy bot-versus-broadcaster selection or fallback semantics. |
 | Reply to Message | Reply target message ID (defaults from `%msgId%`); message text; bot/broadcaster selection and fallback. | Partial schema-level analogue: `chat.reply` accepts message only and derives context elsewhere; explicit reply ID and account/fallback contract are absent from its definition schema. |
 | Send Announcement | Preferred bot/broadcaster account, announcement color and message. | No dedicated announcement action or color/account contract identified. Generic `chat.send` must not be presented as announcement parity. |
 | Clear Chat Messages | Clear all chat messages; outputs `clearSuccess`. | No dedicated clear-chat action or result variable identified. |
@@ -28,7 +28,7 @@ The inspected `action_definitions.py` allowlist includes:
 
 The inspected `twitch_moderation.py` exposes dedicated timeout, permanent-ban and unban transport operations. It requires dedicated moderation authorization and validates acknowledgements. Ambiguous transport outcomes are represented as unknown rather than being blindly retried.
 
-This audit did not verify the full runtime dispatch wiring for `chat.send` or `chat.reply`; schema presence alone is not proof of executable capability.
+Current-source follow-up confirms runtime wiring for both operations: `NativeActionService` registers `chat.send` and `chat.reply`; the runtime injects `_send_native_action_chat`; the callback resolves the active provider adapter; and the Twitch adapter exposes Helix chat send. `chat.reply` obtains the verified triggering message ID from the execution context and sends it as the reply parent. This establishes an executable native path in source, not passing tests or live acceptance. Legacy account selection/fallback and announcement, clear-chat and pinned-message parity remain absent.
 
 ## Compatibility and safety gaps
 
@@ -62,4 +62,4 @@ This audit did not verify the full runtime dispatch wiring for `chat.send` or `c
   - `update-pinned-chat-message-duration.md`
 - Current `action_definitions.py` and `twitch_moderation.py` on `develop`.
 
-No runtime source changed and no tests were executed.
+No runtime source changed and no tests were executed. Runtime wiring was confirmed by inspecting `action_service.py`, `headless_runtime.py` and `twitch_provider_adapter.py`; exact-HEAD test execution and live acceptance remain open.
