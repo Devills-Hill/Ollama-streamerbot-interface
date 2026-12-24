@@ -1060,6 +1060,7 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 except OSError:
                     pass
             raise
+    source_error = None
     try:
         source_info = os.fstat(source_fd)
         if not stat.S_ISREG(source_info.st_mode) or source_info.st_size > MAX_BYTES:
@@ -1085,8 +1086,16 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 or len(payload) != source_info.st_size
                 or hashlib.sha256(payload).hexdigest() != expected_evidence_sha256):
             raise ValueError("Journal evidence changed after validation.")
+    except Exception as exc:
+        source_error = exc
+        raise
     finally:
-        os.close(source_fd)
+        try:
+            os.close(source_fd)
+        except OSError as close_exc:
+            if source_error is not None:
+                raise source_error from close_exc
+            raise
     doc = _validate_document(_strict_json_loads(payload.decode("utf-8")))
     if doc["revision"] >= 2**63 - 1:
         raise ValueError("Restored journal revision cannot be incremented safely.")
