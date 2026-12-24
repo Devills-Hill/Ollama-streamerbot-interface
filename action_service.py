@@ -322,6 +322,9 @@ class NativeActionService:
                                     pass
                     return None
                 if not target.is_file():
+                    if kind == "file.read_lines":
+                        context.variables.set(config.get("file_found_variable", "fileFound"), False)
+                        context.variables.set(config.get("line_count_variable", "lineCount"), 0)
                     return StepExecutionOutcome("Requested action file does not exist.")
                 if target.stat().st_size > 1_000_000:
                     return StepExecutionOutcome("Action file exceeds the 1 MB read limit.")
@@ -334,6 +337,14 @@ class NativeActionService:
                     return StepExecutionOutcome("File result variable name is invalid.")
                 if kind == "file.read_lines":
                     value = lines
+                    found_variable = config.get("file_found_variable", "fileFound")
+                    count_variable = config.get("line_count_variable", "lineCount")
+                    if (not isinstance(found_variable, str) or not found_variable.strip() or len(found_variable) > 64
+                            or not isinstance(count_variable, str) or not count_variable.strip() or len(count_variable) > 64
+                            or found_variable == count_variable or found_variable == variable or count_variable == variable):
+                        return StepExecutionOutcome("File result metadata variable names are invalid.")
+                    context.variables.set(found_variable, True)
+                    context.variables.set(count_variable, len(lines))
                 elif kind == "file.read_random_line":
                     if not lines:
                         return StepExecutionOutcome("Action file contains no lines.")
