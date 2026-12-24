@@ -5861,3 +5861,5 @@ A lifecycle review found that the deferred timer safety guard checked its genera
 - [x] Validate NativeActionService shutdown flags and timeout before stopping either worker subsystem. Invalid arguments previously could stop the timer loop before the execution scheduler rejected the same call. Added regressions proving invalid flags and non-finite timeout leave both subsystems running; execution remains pending.
 
 - [x] Reject arbitrarily large integer shutdown timeouts before lifecycle mutation in both NativeActionService and ActionQueueScheduler. Float conversion overflow is normalized to ValueError; regressions verify the service remains running and a directly used queue scheduler still accepts and completes work. Execution remains pending.
+
+- [x] Make ActionQueueScheduler.shutdown safe when invoked by one of its own worker callbacks: skip joining the current worker while still joining other workers within the shared deadline. Added a regression proving self-initiated shutdown completes without `RuntimeError`; execution remains pending.
