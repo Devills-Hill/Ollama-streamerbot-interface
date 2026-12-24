@@ -420,6 +420,8 @@ class ActionQueueScheduler:
         external side effect before reporting failure, so retrying can duplicate it.
         The original job record is retained and the retry receives a new job ID.
         """
+        if not isinstance(job_id, str) or not job_id or len(job_id) > MAX_JOB_ID_LENGTH:
+            raise ValueError("Job id must contain 1-64 characters.")
         if confirmed is not True:
             raise ValueError("Explicit confirmation is required before retrying an action.")
         with self._condition:
