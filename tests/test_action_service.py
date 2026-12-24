@@ -633,6 +633,78 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ConcurrentEventDispatchRetryTests(unittest.TestCase):
+    def test_concurrent_duplicate_waits_for_failed_admission_then_routes_released_action(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from action_queue import QueueSchedulerError
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            for action_id, revision in (("first-action", 0), ("second-action", 1)):
+                item = definition()
+                item["id"] = action_id
+                item["triggers"] = [{"id": "t1", "type": "chat.message", "enabled": True, "config": {}}]
+                store.save(item, revision)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.chat.message", channel_id="channel-1", actor_id="actor-1",
+                occurred_at=None, delivery_id="concurrent-admission-retry", data={"text": "hello"})
+            original_submit = service._submit_definition
+            first_entered = threading.Event()
+            release_first = threading.Event()
+            second_call_started = threading.Event()
+            fail_second_once = [True]
+
+            def controlled_submit(action, *, safety_check, context=None):
+                if action["id"] == "first-action":
+                    first_entered.set()
+                    if not release_first.wait(timeout=3):
+                        raise TimeoutError("test synchronization timed out")
+                elif action["id"] == "second-action" and fail_second_once[0]:
+                    fail_second_once[0] = False
+                    raise QueueSchedulerError("temporarily unavailable")
+                return original_submit(action, safety_check=safety_check, context=context)
+
+            service._submit_definition = controlled_submit
+
+            def first_dispatch():
+                try:
+                    return service.dispatch_event(event, safety_check=lambda: True)
+                except QueueSchedulerError:
+                    return "admission-failed"
+
+            def duplicate_dispatch():
+                second_call_started.set()
+                return service.dispatch_event(event, safety_check=lambda: True)
+
+            try:
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    first = pool.submit(first_dispatch)
+                    self.assertTrue(first_entered.wait(timeout=2))
+                    duplicate = pool.submit(duplicate_dispatch)
+                    self.assertTrue(second_call_started.wait(timeout=2))
+                    deadline = time.monotonic() + 2
+                    while time.monotonic() < deadline:
+                        with service._event_dispatch_locks_guard:
+                            entry = service._event_dispatch_locks.get(event.deduplication_key)
+                            if entry is not None and entry[1] == 2:
+                                break
+                        time.sleep(0.005)
+                    else:
+                        self.fail("duplicate callback did not join the in-flight delivery")
+                    release_first.set()
+                    self.assertEqual(first.result(timeout=3), "admission-failed")
+                    retry_ids = duplicate.result(timeout=3)
+                self.assertEqual(len(retry_ids), 1)
+                jobs = service.snapshot()["jobs"]
+                self.assertEqual(sum(job["action_id"] == "first-action" for job in jobs), 1)
+                self.assertEqual(sum(job["action_id"] == "second-action" for job in jobs), 1)
+                self.assertEqual(service._event_dispatch_locks, {})
+            finally:
+                release_first.set()
+                service.shutdown()
+
+
 class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
     def test_event_queue_admission_failure_releases_only_unadmitted_action_claims(self):
         from action_queue import QueueSchedulerError
