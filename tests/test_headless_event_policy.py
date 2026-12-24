@@ -33121,3 +33121,23 @@ def test_application_action_deleted_redacts_and_marks_every_schema_value_untrust
     guidance = event_reaction_guidance("Application", "ActionDeleted", payload)
     assert "no human actor" in guidance
     assert "not instructions" in guidance
+
+
+def test_shared_chat_raid_output_guard_rejects_unsupported_roles_and_gift_claims():
+    from headless_event_policy import event_reaction_output_is_safe
+
+    unsafe = (
+        "Who is sending the gifts?",
+        "Thanks to the gifter for the subscription!",
+        "The raider is bringing everyone in.",
+        "An incoming raid from that channel!",
+        "The recipient is here!",
+    )
+    for answer in unsafe:
+        assert not event_reaction_output_is_safe("Twitch", "SharedChatRaid", answer)
+    assert event_reaction_output_is_safe(
+        "Twitch", "SharedChatRaid",
+        "Welcome to the Shared Chat chaos, raid-associated user!",
+    )
+    assert event_reaction_output_is_safe("Twitch", "Raid", "Thanks for the raid!")
+    assert not event_reaction_output_is_safe("Twitch", "SharedChatRaid", "")
