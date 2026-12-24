@@ -321,6 +321,48 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
         def close(self):
             self.closed = True
 
+    def test_redemption_page_returns_validated_cursor_and_forwards_after(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {
+                "data": [{
+                    "id": "redemption-1", "reward": {"id": "reward-1"},
+                    "user": {"display_name": "Viewer", "login": "viewer"},
+                    "status": "UNFULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
+                    "user_input": "",
+                }],
+                "pagination": {"cursor": "next-page"},
+            })
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get:
+                page = adapter.list_custom_reward_redemptions_page(
+                    "reward-1", first=1, after="previous-page",
+                )
+            self.assertEqual(page["next_cursor"], "next-page")
+            self.assertEqual(page["redemptions"][0]["id"], "redemption-1")
+            self.assertEqual(get.call_args.kwargs["params"]["after"], "previous-page")
+            self.assertTrue(response.closed)
+
+    def test_redemption_page_rejects_malformed_cursor_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch("twitch_provider_adapter.requests.get") as get:
+                with self.assertRaises(ValueError):
+                    adapter.list_custom_reward_redemptions_page(
+                        "reward-1", after="bad cursor",
+                    )
+                get.assert_not_called()
+
     def test_subscriber_and_moderator_roles_use_separate_verified_grants(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
