@@ -335,3 +335,8 @@ The backup helper now reports `JournalRestoreBackupDurabilityUncertain` with bac
 ## P0 forensic backup sync uncertainty — 2026-12-24
 
 File `fsync()` and post-publication recovery-directory `fsync()` failures now report `JournalRestoreBackupDurabilityUncertain` with preserved backup identity after complete payload publication. Restore is aborted before active-journal replacement. Separate regressions committed, not executed; exact-HEAD validation remains open.
+
+
+## P0 candidate publication close uncertainty — 2026-12-24
+
+Candidate creation now reports `JournalCandidateDurabilityUncertain` with filename and digest if the pinned recovery-directory descriptor close fails after successful rename. Pre-publication cleanup is not classified as published uncertainty. Regression committed, not executed; exact-HEAD validation remains open.
