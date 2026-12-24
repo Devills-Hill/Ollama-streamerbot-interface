@@ -212,3 +212,7 @@ The native trigger router now fails closed for malformed command configuration: 
 ## Malformed trigger-type validation
 
 The native trigger router now checks that a configured trigger type is a string before testing membership in the supported trigger set. This prevents malformed list/mapping values from raising during matching. Regression coverage verifies fail-closed behavior and delivery-claim preservation. This is native trigger configuration hardening, not additional legacy sub-action parity. Tests remain unexecuted.
+
+## Native trigger filter allowlist correction
+
+Source review found reward-redemption filter keys were accepted by the generic trigger allowlist for stream lifecycle triggers, although those filters were never evaluated outside redemption events. The router now restricts reward-specific keys to reward-redemption triggers; stream lifecycle triggers fail closed on reward ID, cost and user-input filters. Regression coverage includes online/offline triggers and delivery-claim preservation. Tests remain unexecuted; no additional legacy sub-action parity or live acceptance is claimed.
