@@ -278,6 +278,13 @@ The scheduler now catches BaseException at the invocation boundary, marks the jo
 
 Commits: source 18f0ba57a5561a74c2aaa2659b9bb98069325a69; regression 9f32c7dbd0defb2b1588077974b40282f2e448b1. Test execution is pending; no runnable current checkout is available through the connected GitHub source interface. P0 exact-HEAD compile, focused/full regression, clean container build and startup gates remain open.
 
+
+### 2026-12-24 — Action concurrency isolation across named queues
+
+Source review found that `allow_concurrent` invocations were not mutually exclusive with serial invocations, and active concurrent invocations were counted only within their own queue. Updated `ActionQueueScheduler._take_next_job_locked()` so serial invocations wait for every active invocation of the same action, while concurrent invocations wait for an active serial invocation and count active same-action work across all queues. Added `tests/test_action_queue_concurrency_isolation.py` with three event-gated regressions covering same-queue and cross-queue mode exclusion.
+
+Commits: implementation `161f08dc1c325eedfb785e4de40c53c9a4667562`; tests `8cdd8716bba9f0b504f9b2aefb480548fce579cc`; work log `f316df6d25a408389c3529d052bd9c5f38653872`. **Status: implemented — untested.** The current local attachment is an older `main` snapshot, and the connected GitHub source interface cannot execute tests. Do not mark the new tests passed. P0.1 remains open for exact-`develop` compile, focused queue/journal tests, full regression, clean container build and startup.
+
 ## 6. Work-package definition of done
 
 A work package is complete only when all applicable items are satisfied:
