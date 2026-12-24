@@ -141,3 +141,8 @@ Reject unrecognized subtype strings whenever a generic `channel.subscription` en
 ## Offline replay consumer-error visibility — 2026-12-24
 
 The P0 replay harness now checks the runtime's recorded event-consumer error after queue drainage. This closes a false-success gap because the consumer acknowledges queue tasks in a `finally` block even after an event handler exception. A focused regression injects that exception. The source and test are committed, but neither this regression nor the wider suite has been executed. This does not close P0 or establish live-provider acceptance.
+
+
+## Queue pause declaration syntax repair — 2026-12-24
+
+Current `develop` source inspection found a missing colon on `ActionQueueScheduler.pause`, making the scheduler module syntactically invalid. Corrected in commit `5b551d70774aa6dacf0cb0c8a935e16d87acd37e`. No compilation or tests were executed; P0 exact-HEAD validation remains the next gate.
