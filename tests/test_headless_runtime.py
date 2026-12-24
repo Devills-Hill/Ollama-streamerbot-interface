@@ -3556,6 +3556,44 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_moderation_rechecks_global_execution_and_offline_permissions(self):
+        for blocked_settings in (
+            {"action_execution_enabled": False, "offline_mode": False},
+            {"action_execution_enabled": True, "offline_mode": True},
+        ):
+            with self.subTest(settings=blocked_settings):
+                runtime = self.make_runtime()
+                runtime.settings_provider = lambda: blocked_settings
+                adapter = self.make_adapter()
+                runtime.native_twitch_adapter = adapter
+                results = [
+                    runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
+                    runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
+                    runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
+                ]
+                self.assertTrue(all(result.status == "permanent_failure" for result in results))
+                self.assertTrue(all("moderation permissions" in result.detail for result in results))
+                self.assertEqual(adapter.calls, [])
+                runtime.native_action_service.shutdown()
+
+    def test_moderation_fails_closed_when_current_settings_cannot_be_read(self):
+        runtime = self.make_runtime()
+        adapter = self.make_adapter()
+        runtime.native_twitch_adapter = adapter
+
+        def unavailable_settings():
+            raise SystemExit("settings backend secret")
+
+        runtime.settings_provider = unavailable_settings
+        results = [
+            runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
+            runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
+            runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
+        ]
+        self.assertTrue(all(result.status == "permanent_failure" for result in results))
+        self.assertEqual(adapter.calls, [])
+        runtime.native_action_service.shutdown()
+
     def test_authorized_native_moderation_operations_reach_only_matching_transport_methods(self):
         runtime = self.make_runtime()
         adapter = self.make_adapter()
