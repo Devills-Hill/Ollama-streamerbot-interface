@@ -5583,3 +5583,8 @@ A follow-up audit of the actual web application and headless runtime import decl
 ### Docker build-context reference data exclusion — 2026-12-24
 
 A clean-build context audit found `.dockerignore` excluded the entire `data/` directory while `Dockerfile` explicitly runs `COPY data/reference /app/data/reference`. The tracked `data/reference/sub_actions.core.index.json` therefore could not reach the Docker build context, making that COPY fail on a normal Docker build. Narrowed the ignore rule to exclude data children while explicitly retaining `data/reference/` and its contents. This resolves the static ignore/COPY contradiction; Docker build execution remains outstanding.
+
+
+### README development-status alignment — 2026-12-24
+
+A documentation consistency check found the README still described `develop` as V1.3 work and linked to the removed `ROADMAP_V1.3.md`, despite the consolidated V2.0 roadmap already being the active development plan. Updated the project-status notice and production-deployment warning to identify V2.0 development and link to the V2.0 roadmap and feature/acceptance inventory. The stable `main` release description remains unchanged. Documentation-only correction; no application behavior changed.
