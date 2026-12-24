@@ -5643,3 +5643,8 @@ Reviewed 13 additional Core reference pages covering arbitrary C# code/method ex
 ### Core control-flow, interactive input and annotation audit — 2026-12-24
 
 Reviewed seven additional Core reference pages: Break, Get Input, Loop Break, Loop Continue, Switch, While and Comment. Added `reference-material/CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md` and linked it from the parity matrix. The native engine has sequential/random groups and condition branches but no loop lifecycle or dedicated control-flow signals; Break must not be misrepresented as cancellation. No interactive input broker or non-executable comment annotation schema exists. Documented requirements for bounded loop frames, explicit flow outcomes, operator-facing input, cancellation/timeout behavior and editor-only annotation metadata. The 82-entry Core index is not yet fully audited page-by-page. No runtime code changed and no tests were run.
+
+
+### Core MIDI and network I/O contract audit — 2026-12-24
+
+Reviewed five additional Core reference pages: MIDI Control Change, Generic MIDI Event, Note On, Fetch URL and UDP Broadcast. Added `reference-material/CORE_MIDI_NETWORK_CONTRACT_GAPS.md` and linked it from the parity matrix. No MIDI device registry/output transport, generic HTTP-fetch action or generic UDP executor was identified in the inspected native action definitions/service registry. Twitch-specific HTTP clients are not generic URL-fetch equivalents. Documented MIDI device/lifecycle requirements and network SSRF, DNS rebinding, redirect, response-bound, authorization and UDP destination/acknowledgement requirements. The Core 82-page inventory is still not fully audited page-by-page. No runtime code changed and no tests were run.
