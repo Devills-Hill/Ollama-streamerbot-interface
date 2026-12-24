@@ -527,6 +527,8 @@ class ActionQueueScheduler:
         if not math.isfinite(numeric_timeout) or numeric_timeout < 0:
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
         with self._condition:
+            if wait:
+                self._shutdown_wait_timed_out = False
             self._stopping = True
             self._drain_on_shutdown = not cancel_pending
             for queue in self._queues.values():
