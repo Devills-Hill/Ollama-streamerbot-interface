@@ -311,7 +311,7 @@ class WebUIContractTests(unittest.TestCase):
         nav_end = self.html.index("</nav>", nav_start)
         nav = self.html[nav_start:nav_end]
         self.assertNotIn('role="tablist"', nav)
-        self.assertEqual(nav.count('role="group"'), 8)
+        self.assertEqual(nav.count('role="group"'), 9)
         for category in ("dashboard", "companion", "stream", "models", "safety", "system"):
             with self.subTest(category=category):
                 self.assertIn(f'data-workspace-subnav="{category}"', nav)
