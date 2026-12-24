@@ -4693,3 +4693,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Release the timed-out waiter reference and remove the keyed registry entry when no callback remains.
 - [x] Add regression coverage for bounded wait expiry and registry cleanup.
 - [ ] Execute action-service concurrency tests and verify provider callback retry behavior under a saturated dispatch workload. No GitHub Actions.
+
+
+## Native Actions — interrupted delivery-lock acquisition cleanup — December 24, 2026
+
+- [x] Release the pre-registered keyed-lock reference if lock acquisition itself raises or is interrupted.
+- [x] Preserve bounded timeout behavior and remove the registry entry when no active or waiting dispatch remains.
+- [x] Add regression coverage simulating an interrupted lock acquisition and asserting registry cleanup.
+- [x] Move the action-service test module's unittest entry point after all test classes so direct execution discovers the added concurrency tests.
+- [ ] Execute action-service concurrency tests and verify no lock-registry leaks under interruption. No GitHub Actions.
