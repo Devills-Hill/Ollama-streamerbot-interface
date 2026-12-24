@@ -26,27 +26,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
 
     def test_event_consumer_failure_updates_error_timestamp(self):
-        from datetime import datetime
+        from datetime import datetime, timezone
 
         runtime = self.make_runtime()
-        generation = runtime.session_generation
-        runtime.event_queue.put(({}, generation))
-        with patch.object(runtime, "_handle_event", side_effect=RuntimeError("consumer failed")):
-            consumer = threading.Thread(target=runtime._consume_events, daemon=True)
-            consumer.start()
-            deadline = time.monotonic() + 2
-            while runtime.event_queue.unfinished_tasks and time.monotonic() < deadline:
-                time.sleep(0.01)
+        consumer = None
+        try:
+            generation = runtime.session_generation
+            runtime.event_queue.put(({}, generation))
+            with patch.object(runtime, "_handle_event", side_effect=RuntimeError("consumer failed")):
+                consumer = threading.Thread(target=runtime._consume_events, daemon=True)
+                consumer.start()
+                deadline = time.monotonic() + 2
+                while runtime.event_queue.unfinished_tasks and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertEqual(runtime.event_queue.unfinished_tasks, 0)
+
             runtime.stop_event.set()
             consumer.join(timeout=1)
-
-        snapshot = runtime.snapshot()
-        self.assertFalse(consumer.is_alive())
-        self.assertEqual(snapshot["last_error"], "RuntimeError: consumer failed")
-        self.assertTrue(snapshot["last_error_at"])
-        datetime.fromisoformat(snapshot["last_error_at"])
-        self.assertEqual(runtime._event_consumer_error_count, 1)
-        runtime.native_action_service.shutdown()
+            snapshot = runtime.snapshot()
+            self.assertFalse(consumer.is_alive())
+            self.assertEqual(snapshot["last_error"], "RuntimeError: consumer failed")
+            timestamp = datetime.fromisoformat(snapshot["last_error_at"])
+            self.assertEqual(timestamp.utcoffset(), timezone.utc.utcoffset(timestamp))
+            self.assertEqual(runtime._event_consumer_error_count, 1)
+        finally:
+            runtime.stop_event.set()
+            if consumer is not None:
+                consumer.join(timeout=1)
+            runtime.native_action_service.shutdown()
 
     def test_stop_invalidates_runtime_interlocks_before_scheduler_shutdown(self):
         import inspect
