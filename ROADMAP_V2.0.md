@@ -4901,3 +4901,13 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Add regression coverage for a blocked worker, bounded Stop wait, and eventual worker exit.
 - [x] Update worker-thread Stop expectations to distinguish a stop request from completed shutdown.
 - [ ] Execute EventSub shutdown, reconnect and repeated start/stop lifecycle tests; verify adapter/runtime diagnostics handle the stopping state accurately. No GitHub Actions.
+
+
+## Native Twitch EventSub — runtime and dashboard shutdown-state propagation — December 24, 2026
+
+- [x] Retain the native Twitch transport state in runtime snapshots after the provider adapter is unregistered during Stop.
+- [x] Capture the adapter's final state after bounded disconnect, including `stopping` when its worker has not exited.
+- [x] Accept only the old worker's terminal `stopped` notification after Stop has advanced the connection generation; reject stale nonterminal notifications and notifications while a replacement adapter is active.
+- [x] Expose the transport state in the dashboard runtime details.
+- [x] Add runtime, adapter and dashboard regression coverage for stopping-versus-connected semantics and eventual terminal-state propagation.
+- [ ] Execute EventSub, provider-adapter, runtime and dashboard tests; verify repeated Stop/Start and a genuinely blocked WebSocket worker on the supported deployment. No GitHub Actions.
