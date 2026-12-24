@@ -421,6 +421,9 @@ class ProfileStore:
         if not isinstance(profiles, list) or len(profiles) > MAX_PROFILES:
             raise ValueError("A bounded profile list is required.")
         normalized = [validate_profile(item) for item in profiles]
+        for item in normalized:
+            if item["identity_scope"] == "legacy_unscoped":
+                item["enabled"] = False
         identities = {(item["kind"], item["id"].casefold()) for item in normalized}
         if len(identities) != len(normalized):
             raise ValueError("Profile migration produced duplicate identities.")
