@@ -293,3 +293,6 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 
 
 **P0 recovery inventory cleanup follow-up:** directory descriptor cleanup errors are now contained across candidate-temp, unverified-evidence and pre-restore-backup inventories, preventing diagnostic cleanup failures from escaping startup recovery. Regression coverage is committed but not executed; exact-HEAD validation remains outstanding. No Twitch capability is added or claimed.
+
+
+**P0 forensic inventory cleanup containment:** the pre-restore backup inspector now suppresses an individual descriptor-close `OSError` after checksum completion, preserving the verified diagnostic result and preventing cleanup noise from downgrading the inventory. Focused regression committed, not executed; this does not change Twitch capability or live-acceptance status.
