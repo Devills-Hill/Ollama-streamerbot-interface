@@ -9,7 +9,8 @@ from urllib.parse import urlencode
 
 import requests
 
-from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
+from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, OutboundMessage,
+                                ProviderIdentity, ProviderResourceIdentity)
 from twitch_chat_sender import TwitchChatSender
 from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
                              STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
@@ -18,6 +19,13 @@ from twitch_credentials import read_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
 from twitch_http import read_bounded_json
 
+
+def _twitch_resource_key(account_id: str, resource_type: str, resource_id: str) -> str:
+    """Return a canonical provider-neutral key for a Twitch-owned resource."""
+    return ProviderResourceIdentity(
+        provider="twitch", platform="twitch", account_id=account_id,
+        resource_type=resource_type, resource_id=resource_id,
+    ).key
 
 
 def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
@@ -428,6 +436,7 @@ class NativeTwitchProviderAdapter:
             self._reward_catalog_cache = []
         return {
             "id": confirmed_id, "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{confirmed_id}",
+            "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", confirmed_id),
             "title": title[:45], "cost": cost,
             "is_enabled": item.get("is_enabled") is True,
             "is_user_input_required": item.get("is_user_input_required") is True,
@@ -498,6 +507,7 @@ class NativeTwitchProviderAdapter:
                 seen.add(reward_id)
                 rewards.append({
                     "id": reward_id, "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{reward_id}",
+                    "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id),
                     "title": title[:160], "cost": cost,
                     "is_enabled": item.get("is_enabled") is True,
                     "is_user_input_required": item.get("is_user_input_required") is True,
@@ -579,6 +589,8 @@ class NativeTwitchProviderAdapter:
             seen.add(redemption_id)
             result.append({
                 "id": redemption_id, "reward_id": reward_id,
+                "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id),
                 "user_name": str(user.get("display_name", ""))[:80],
                 "user_login": str(user.get("login", ""))[:80],
                 "user_input": str(item.get("user_input", ""))[:500],
@@ -625,7 +637,9 @@ class NativeTwitchProviderAdapter:
                 or not isinstance(records[0], dict) or records[0].get("id") != redemption_id
                 or records[0].get("status") != status):
             raise ConnectionError("Twitch redemption status update could not be confirmed.")
-        return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status}
+        return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status,
+                "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id)}
 
     def resolve_reward_permission(self, permission: str, user_id: str) -> bool:
         """Resolve redemption roles against Twitch's authenticated Helix role APIs.
