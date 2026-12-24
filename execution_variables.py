@@ -83,6 +83,19 @@ class ExecutionArgumentStack:
             raise IndexError("Argument stack is empty.")
         self._frames.pop()
 
+    def set(self, name: str, value: Any) -> None:
+        """Set a value in the current argument frame without mutating parent frames."""
+        if not isinstance(name, str) or not name or len(name) > MAX_VARIABLE_NAME:
+            raise ValueError("Argument name must be 1-64 characters.")
+        normalized = _validate_json_value(value)
+        candidate = dict(self._frames[-1]) if self._frames else {}
+        candidate[name] = normalized
+        validated = _bounded_mapping(candidate, "Arguments")
+        if self._frames:
+            self._frames[-1] = validated
+        else:
+            self._frames.append(validated)
+
     def lookup(self, name: str) -> VariableLookup:
         if not isinstance(name, str):
             raise ValueError("Argument name must be text.")
