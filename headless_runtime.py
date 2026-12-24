@@ -1526,13 +1526,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 and not emergency_stop_active(self.data_dir)
             )
 
+    def _native_action_final_safety_allows(self, safety_check: Callable[[], bool]) -> bool:
+        """Fail closed if authorization or emergency-stop inspection raises."""
+        try:
+            return safety_check() is True and not emergency_stop_active(self.data_dir)
+        except BaseException:
+            return False
+
     def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool]):
         """Send one native action message through the active provider under current interlocks."""
         from provider_contracts import DeliveryResult
         if not isinstance(outbound, OutboundMessage) or not callable(safety_check):
             raise ValueError("A validated outbound message and runtime safety check are required.")
         with OUTBOUND_EFFECT_LOCK:
-            if safety_check() is not True or emergency_stop_active(self.data_dir):
+            if not self._native_action_final_safety_allows(safety_check):
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
                                       detail="Runtime safety interlocks blocked chat output.")
             # Action execution permission and chat-output permission are
@@ -1586,7 +1593,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not callable(safety_check):
             raise ValueError("A runtime safety check is required.")
         with OUTBOUND_EFFECT_LOCK:
-            if safety_check() is not True or emergency_stop_active(self.data_dir):
+            if not self._native_action_final_safety_allows(safety_check):
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="Runtime safety interlocks blocked moderation.")
             # Moderation is an external side effect, not merely an Action
@@ -1643,7 +1650,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if operation not in {"ban", "unban"} or not callable(safety_check):
             return DeliveryResult("runtime", "twitch", "rejected", detail="Unsupported moderation operation.")
         with OUTBOUND_EFFECT_LOCK:
-            if safety_check() is not True or emergency_stop_active(self.data_dir):
+            if not self._native_action_final_safety_allows(safety_check):
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="Runtime safety interlocks blocked moderation.")
             # Moderation is an external side effect, not merely an Action
