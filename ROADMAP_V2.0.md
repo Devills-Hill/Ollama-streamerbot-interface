@@ -5952,3 +5952,8 @@ A source review found that the durable invocation journal and its recovery-evide
 ## Durable invocation journal parser depth containment — 2026-12-24
 
 A follow-up review identified a second parser boundary: deeply nested JSON can make Python's decoder raise RecursionError even when the file is within the journal's byte limit. Active journal loading and recovery evidence parsing now translate that parser-limit failure into the journal's bounded ValueError validation failure. Regression fixtures exercise 1,500-level nesting for both active journal startup and recovery-evidence preview. This prevents a malformed bounded-size journal from escaping the normal validation error contract. Tests are committed but not executed; Phase 0 exact-HEAD validation remains open.
+
+
+## Native event replay — admitted-event handling completeness — 2026-12-24
+
+A review of the HeadlessRuntime replay harness found that it treated queue drainage plus absence of consumer exceptions as sufficient evidence of success. The consumer can intentionally return without raising before dispatch accounting (for example, because of a stale-session or ignored-event path), so a fixture could be reported as successful even though an admitted event was never handled. The harness now accounts for explicit duplicate suppressions and requires every other admitted fixture event to increment the runtime handled-event counter. Added a regression that replaces the event handler with a silent no-op and verifies replay fails. This is a replay-harness correctness improvement, not evidence of live Twitch delivery or production runtime acceptance. Tests are committed but not executed; Phase 0 exact-HEAD validation remains open.
