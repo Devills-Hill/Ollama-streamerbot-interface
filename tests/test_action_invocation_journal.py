@@ -1463,3 +1463,27 @@ class JournalEvidencePreservationFailureTests(unittest.TestCase):
             self.assertTrue(result["source_unchanged"])
             self.assertEqual(source.read_bytes(), original)
             self.assertFalse((root / "journal-recovery").exists())
+
+
+class UnverifiedEvidenceInventoryTests(unittest.TestCase):
+    def test_startup_reports_partial_evidence_copy_without_opening_or_modifying_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            partial = recovery / "native_action_invocations-20261224T120000-abcd.evidence"
+            payload = b"partial forensic copy"
+            partial.write_bytes(payload)
+            before = partial.stat()
+
+            snapshot = ActionInvocationJournal(root / "native_action_invocations.json").snapshot()
+            inventory = snapshot["recovery"]["unverified_evidence_files"]
+
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["count"], 1)
+            self.assertEqual(inventory["items"][0]["filename"], partial.name)
+            self.assertEqual(inventory["items"][0]["category"], "unverified")
+            self.assertEqual(partial.read_bytes(), payload)
+            after = partial.stat()
+            self.assertEqual((before.st_ino, before.st_size, before.st_mtime_ns),
+                             (after.st_ino, after.st_size, after.st_mtime_ns))
