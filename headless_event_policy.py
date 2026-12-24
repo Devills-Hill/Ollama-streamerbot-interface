@@ -15081,9 +15081,14 @@ def stable_event_key(
     import math
 
     message = data.get("message")
+    meta = data.get("meta")
+    provider_delivery_id = None
+    if (isinstance(meta, dict) and isinstance(meta.get("provider"), str)
+            and meta["provider"].casefold() == str(source or "").casefold()):
+        provider_delivery_id = meta.get("delivery_id")
     candidates = [
-        data.get("eventId"), data.get("event_id"), data.get("messageId"),
-        data.get("message_id"), data.get("id"),
+        provider_delivery_id, data.get("eventId"), data.get("event_id"),
+        data.get("messageId"), data.get("message_id"), data.get("id"),
     ]
     if isinstance(message, dict):
         candidates.extend((
