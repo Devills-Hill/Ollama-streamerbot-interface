@@ -18,6 +18,7 @@ from typing import Any
 
 PROFILE_SCHEMA_VERSION = 1
 MAX_PROFILES = 2000
+MAX_PROFILE_DOCUMENT_BYTES = 32 * 1024 * 1024
 MAX_PROMPT_LENGTH = 8000
 MAX_TEMPLATE_LENGTH = 4000
 MAX_RNG_SOURCES = 16
@@ -278,9 +279,15 @@ class ProfileStore:
 
     def _read(self) -> dict[str, Any]:
         try:
-            value = json.loads(self.path.read_text(encoding="utf-8"))
+            with self.path.open("rb") as handle:
+                raw = handle.read(MAX_PROFILE_DOCUMENT_BYTES + 1)
+            if len(raw) > MAX_PROFILE_DOCUMENT_BYTES:
+                raise ValueError("Stored command/redeem profile document exceeds the size limit.")
+            value = json.loads(raw.decode("utf-8"))
         except FileNotFoundError:
             return {"schema_version": 1, "revision": 0, "profiles": []}
+        except ValueError:
+            raise
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("Stored command/redeem profiles are unreadable.") from exc
         if (not isinstance(value, dict) or value.get("schema_version") != 1
@@ -296,10 +303,13 @@ class ProfileStore:
 
     def _write(self, document: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        encoded = json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+        if len(encoded) > MAX_PROFILE_DOCUMENT_BYTES:
+            raise ValueError("Command/redeem profile document exceeds the size limit.")
         fd, temporary = tempfile.mkstemp(prefix=".command-redeem-profiles-", dir=self.path.parent)
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(encoded)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, self.path)
