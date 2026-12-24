@@ -5858,7 +5858,14 @@ class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
         restore = source[source.index("const restoreReusableSetRecovery="):source.index("const importSubactionSets=")]
         self.assertIn('loadSubactionSets({duringWrite:true})', restore)
         self.assertNotIn("await inspectReusableSetRecovery()", restore)
-        self.assertIn('withSubactionSetWrite(restoreReusableSetRecovery).then(()=>inspectReusableSetRecovery())', source)
+        self.assertIn('withSubactionSetWrite(restoreReusableSetRecovery).then(acquired=>{if(acquired!==false)inspectReusableSetRecovery()})', source)
+
+    def test_busy_write_guard_does_not_trigger_recovery_inspection(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        wrapper = source[source.index("const withSubactionSetWrite="):source.index("const renderSubactionSets=")]
+        handler = source[source.index('byId("actions-subaction-set-recovery-restore").addEventListener'):source.index('byId("actions-subaction-set-picker").addEventListener')]
+        self.assertIn('return false}', wrapper)
+        self.assertIn('if(acquired!==false)inspectReusableSetRecovery()', handler)
 
     def test_recovery_controls_are_disabled_during_library_mutations(self):
         source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
