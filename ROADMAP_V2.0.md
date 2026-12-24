@@ -233,7 +233,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [ ] Finalize shared identity, variables, permissions, cooldown, rate-limit, RNG, safety, audit and output services.
 - [ ] Ensure Actions and Commands & Redeems use the same validated event model and safety/output boundaries.
 - [x] Provide deterministic offline fixtures/replay with no provider side effects. The harness covers validated fixtures, native trigger routing, `NativeActionService` queue/execution/history and `HeadlessRuntime` normalized chat intake, bounded queue/consumer, native trigger dispatch and final fake chat transport; it constructs no provider transport, inference client or moderation callback. Runtime replay is deliberately restricted to chat-message fixtures and rejects nondeterministic random sub-actions.
-- [ ] Enforce global emergency stop and final-output authorization at the side-effect boundary.
+- [ ] Complete global emergency-stop and final-output authorization across every side-effect family. The HeadlessRuntime chat-output path has a fake-transport regression proving emergency-stop denial at the final chat boundary; moderation and other provider side effects still require equivalent boundary enforcement and tests.
 - [ ] Expose provider, event, queue, execution and output diagnostics.
 - [ ] Prove core runtime works with no Streamer.bot configured.
 
@@ -4959,7 +4959,7 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Execute `tests/test_offline_event_replay.py`, `tests/test_action_service.py`, `tests/test_action_queue.py` and the complete offline suite on current `develop`.
 - [x] Extend replay through `HeadlessRuntime` normalized-event admission, bounded queue/consumer, native action dispatch and fake output transport; separately test emergency-stop denial at the final output boundary.
 
-**Scope boundary:** the harness now reaches the native action-service queue and execution engine. It does not yet replay the complete `HeadlessRuntime` pipeline, model/inference path, provider transports or real moderation.
+**Scope boundary:** this action-service harness reaches the native action queue and execution engine. A separate, later HeadlessRuntime harness now covers normalized chat intake, the runtime event queue/consumer, native trigger dispatch and the final fake chat transport. Neither harness exercises model/inference, real provider transports or real moderation.
 
 ## V2.0 Phase 1 — HeadlessRuntime replay and final output interlocks — December 24, 2026
 
