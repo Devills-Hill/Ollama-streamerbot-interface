@@ -1593,6 +1593,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _native_action_final_effect_interlocks_allow(
         self, safety_check: Callable[[], bool], *, chat_output: bool = False,
+        platform: str | None = None,
     ) -> bool:
         """Re-read owner controls immediately before an external provider call."""
         if not self._native_action_final_safety_allows(safety_check):
@@ -1606,6 +1607,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and settings.get("action_execution_enabled") is True
             and settings.get("offline_mode") is not True
             and (not chat_output or settings.get("chat_output_enabled", True) is True)
+            and (platform is None or str(settings.get("send_platform") or "twitch") == platform)
         )
 
     def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool], *, diagnostic_kind: str = "action_chat"):
@@ -1674,7 +1676,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # code. Re-read all owner controls after that work, at the actual
             # transport boundary, so a slow/faulty capability property cannot
             # leave a stale authorization decision in force.
-            if not self._native_action_final_effect_interlocks_allow(safety_check, chat_output=True):
+            if not self._native_action_final_effect_interlocks_allow(
+                    safety_check, chat_output=True, platform=outbound.platform,
+            ):
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "authorization_blocked")
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
                                       detail="Runtime safety interlocks changed before chat delivery.")
