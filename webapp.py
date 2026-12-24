@@ -3234,6 +3234,26 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError) as exc:
                 self.send_json(503, {"error": str(exc)[:240]})
+        elif self.path == "/api/v1/commands-redeems/profile":
+            try:
+                query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+                if set(query) != {"kind", "id"} or any(len(values) != 1 for values in query.values()):
+                    raise ValueError("A profile kind and stable identity are required.")
+                profile = COMMAND_REDEEM_PROFILE_STORE.get(query["kind"][0], query["id"][0])
+                if profile is None:
+                    self.send_json(404, {"error": "Command or redeem profile was not found."})
+                else:
+                    self.send_json(200, {
+                        "profile": profile,
+                        "identity": {
+                            "provider": profile["identity_provider"],
+                            "account_id": profile["account_id"],
+                            "resource_id": profile["resource_id"],
+                            "scope": profile["identity_scope"],
+                        },
+                    })
+            except ValueError:
+                self.send_json(400, {"error": "Profile kind or stable identity is invalid."})
         elif self.path.startswith("/api/v1/commands-redeems/history"):
             try:
                 query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
