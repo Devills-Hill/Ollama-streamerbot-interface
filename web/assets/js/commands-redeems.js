@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], nativeBroadcasterId="", selected=null, busy=false;
+let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], nativeBroadcasterId="", selected=null, busy=false;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){return item.identity||("streamerbot:command-name:"+item.name)}
@@ -41,10 +41,23 @@ function selectItem(item,existing){
  $("commands-redeems-permission").value=profile.permission;
  $("commands-redeems-editor-title").textContent=item.kind==="command"?"Command profile":"Redeem profile";
  $("commands-redeems-preview-result").textContent="Preview has not been run.";
+ renderHistory(profile.id);
+}
+function renderHistory(profileId){
+ const anchor=$("commands-redeems-preview-result");if(!anchor)return;
+ let panel=$("commands-redeems-history");
+ if(!panel){panel=document.createElement("section");panel.id="commands-redeems-history";panel.className="card";panel.style.marginTop="12px";anchor.parentElement.append(panel);}
+ panel.replaceChildren();
+ const heading=document.createElement("h3");heading.textContent="Recent dispatch history";panel.append(heading);
+ const records=historyRecords.filter(item=>item.profile_id===profileId).slice(0,20);
+ if(!records.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No retained dispatch history for this profile.";panel.append(empty);return;}
+ const list=document.createElement("ol");
+ records.forEach(item=>{const row=document.createElement("li");row.textContent=item.occurred_at+" · "+item.outcome+" · event "+item.event_fingerprint;list.append(row);});
+ panel.append(list);
 }
 async function load(){
  try{
-  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
+  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
   $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   renderList();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){status("Could not load profiles: "+error.message)}
