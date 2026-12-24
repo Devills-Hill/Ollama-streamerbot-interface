@@ -6078,3 +6078,8 @@ Review of the candidate writer found that a failed `os.close(destination_fd)` le
 ## Candidate cleanup-error precedence — 2026-12-24
 
 The candidate writer could correctly detect failure to remove an unpublished temporary, but a subsequent recovery-directory descriptor close failure in the outer `finally` could mask the more actionable `JournalCandidateCleanupError`. The writer now retains that cleanup exception and re-raises it if the final directory close also fails; the close error remains chained as its cause, while the temporary filename and original operation/cleanup error types remain available. Added a regression injecting candidate-file sync failure, temporary unlink failure and directory-close failure together, asserting the cleanup exception identity and preserved source evidence. Source/test committed; execution remains pending.
+
+
+## Candidate source-read error precedence — 2026-12-24
+
+The candidate-copy reader previously allowed an `os.close(source_fd)` failure in its `finally` block to replace an earlier source validation/read error. The source descriptor is still closed only once, but when a primary read/validation exception exists it is now re-raised with the close failure chained, preserving the actionable original failure. Added a regression that injects both a source read error and a close-after-release error, asserting the read error remains primary, close is attempted once, and no candidate/temp is published while source evidence remains unchanged. Source/test committed; execution remains pending.
