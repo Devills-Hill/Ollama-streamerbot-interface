@@ -5354,3 +5354,8 @@ A size-bounded EventSub JSON frame could still exceed Python's JSON decoder recu
 ### Twitch EventSub reconnect URL control-character validation — 2026-12-24
 
 A reconnect URL is received from the provider and later passed to the WebSocket client. The host, scheme, port, path, credentials and fragment were already constrained, but raw control characters (including CR/LF and tabs) were not rejected before URL parsing and transport handoff. The connection boundary now rejects non-string/empty URLs and every ASCII control or whitespace character before parsing. Regression cases cover CR/LF header-like input and a tab suffix. Source and tests are committed; execution remains pending. Full EventSub, clean-checkout, container and live-provider acceptance remain open.
+
+
+### Twitch EventSub reconnect URL length bound — 2026-12-24
+
+The reconnect URL handler already rejected values longer than 4,096 characters, but the lower-level WebSocket connection boundary did not enforce the same bound independently. The connection boundary now applies the 4,096-character maximum itself, alongside type, empty-value and control-character checks, so direct callers cannot bypass the resource bound. Added an oversized URL regression. Source and test are committed; execution remains pending. Clean-checkout, lifecycle, full-suite, container and live-provider acceptance remain open.
