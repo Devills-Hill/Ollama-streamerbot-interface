@@ -158,3 +158,8 @@ Reviewed all three follower lookup reference pages and added [`TWITCH_FOLLOWER_S
 ### Twitch subscriber sub-action and trigger audit
 
 Reviewed both subscriber lookup actions and eight subscription lifecycle trigger pages. Added [`TWITCH_SUBSCRIBER_SUBACTION_TRIGGER_CONTRACT_GAPS.md`](TWITCH_SUBSCRIBER_SUBACTION_TRIGGER_CONTRACT_GAPS.md). Existing EventSub subscription ingestion and generic subscription trigger configuration are partial support only. No native latest-subscriber/count query actions were identified; dedicated gift-bomb aggregation, upgrade/pay-it-forward classifications and sub-counter rollover remain unestablished. Documented typed event mapping, authorization, points/count semantics, deduplication and end-to-end routing requirements. No runtime code changed and no tests were run.
+
+
+## Twitch Channel Points rewards
+
+See `reference-material/TWITCH_REWARD_SUBACTION_CONTRACT_GAPS.md` for the 17-page reward sub-action audit. Redemption EventSub intake is a partial native foundation; reward discovery/info, reward mutations, redemption status changes and counter operations have no verified native executor mapping. Configure/group behavior needs application-owned semantics. No parity or live acceptance is claimed.
