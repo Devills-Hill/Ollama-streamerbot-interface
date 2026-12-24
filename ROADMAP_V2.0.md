@@ -5369,3 +5369,11 @@ A shutdown request could arrive while the worker was blocked in a WebSocket conn
 ### Twitch EventSub reconnect socket ownership during shutdown — 2026-12-24
 
 The reconnect replacement socket was held only in a worker-local variable until its welcome arrived. During that handoff window, stop() could close the old socket but could not interrupt the pending replacement welcome, leaving shutdown dependent on its timeout. The worker now publishes the replacement socket as the active socket immediately after connection, allowing stop() to close it. Failed or cancelled handoffs close and clear that published socket; successful handoff promotes it to the active candidate. Added a lifecycle regression that blocks replacement welcome, requests stop and verifies the replacement socket closes before the welcome is released. Test execution and live-provider acceptance remain open.
+
+
+### EventSub socket publication versus shutdown — 2026-12-24
+
+- A follow-up race audit found that publishing a newly connected socket and shutdown capturing the active socket were unsynchronized. If shutdown captured the old socket immediately before a worker published a late connection, the late socket could escape shutdown's close operation until the worker reached its next state check.
+- Added a dedicated socket-ownership lock. Socket publication now fails once shutdown has begun; shutdown sets its stop flag and captures the active socket under the same lock. Identity-checked cleanup also uses the lock, and reconnect promotion retains the already-published replacement rather than republishing it.
+- Added a deterministic regression proving a socket cannot be published after shutdown has captured the active socket.
+- Source and regression are committed; tests remain unexecuted in this remote-only workflow. Full-suite, clean-container and live-provider acceptance remain open.
