@@ -1246,6 +1246,90 @@ class OfflineSafeConditionTests(unittest.TestCase):
         self.assertFalse(NativeActionService._offline_safe_definition(action))
 
 
+
+
+class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
+    def _wait_for_terminal(self, service, job_id):
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+            if job and job["status"] in {"completed", "failed", "cancelled", "timed_out"}:
+                return job
+            time.sleep(0.01)
+        self.fail("Queued action did not reach a terminal state.")
+
+    def test_revoked_authorization_before_worker_start_blocks_queued_chat(self):
+        from action_queue import ActionQueueScheduler
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "send", "type": "chat.send", "enabled": True,
+                "name": "Queued greeting", "config": {"message": "Must not send"},
+            }]
+            store.save(item, 0)
+            scheduler = ActionQueueScheduler()
+            scheduler.pause()
+            authorization = {"allowed": True}
+            calls = []
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                scheduler=scheduler,
+                chat_sender=lambda message, safety: (
+                    calls.append(message) or DeliveryResult("twitch", message.platform, "sent")),
+            )
+            try:
+                job_id = service.submit(
+                    "native-test", safety_check=lambda: authorization["allowed"] is True,
+                )
+                authorization["allowed"] = False
+                scheduler.resume()
+                job = self._wait_for_terminal(service, job_id)
+                self.assertEqual(job["status"], "failed")
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
+    def test_revoked_authorization_before_worker_start_blocks_queued_moderation(self):
+        from action_queue import ActionQueueScheduler
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "timeout", "type": "moderation.timeout", "enabled": True,
+                "name": "Queued timeout",
+                "config": {"duration_seconds": 60, "reason": "Policy violation"},
+            }]
+            store.save(item, 0)
+            scheduler = ActionQueueScheduler()
+            scheduler.pause()
+            authorization = {"allowed": True}
+            calls = []
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                scheduler=scheduler,
+                moderation_timeout=lambda user, duration, reason, safety: (
+                    calls.append((user, duration, reason)) or
+                    DeliveryResult("twitch", "twitch", "sent")),
+            )
+            try:
+                job_id = service.submit(
+                    "native-test",
+                    safety_check=lambda: authorization["allowed"] is True,
+                    context=ExecutionContext(arguments={"actor_id": "verified-actor"}),
+                )
+                authorization["allowed"] = False
+                scheduler.resume()
+                job = self._wait_for_terminal(service, job_id)
+                self.assertEqual(job["status"], "failed")
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
+
 if __name__ == "__main__":
     unittest.main()
 
