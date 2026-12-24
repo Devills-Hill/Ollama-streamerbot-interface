@@ -274,3 +274,6 @@ P1 recovery-diagnostics wiring correction: the sentinel accepted and exposed evi
 
 
 **P1 recovery-diagnostics startup isolation:** an unexpected exception from one recovery inventory inspector can no longer prevent the unavailable invocation-journal sentinel from being constructed. Each bounded inventory degrades independently to an explicit unavailable status; the journal stays fail-closed. A regression is committed but not executed. No new Twitch capability is claimed.
+
+
+**P1 recovery inventory result validation:** isolated startup inspectors must now return a bounded, internally consistent inventory envelope. Malformed status/count/items/truncation values degrade to unavailable diagnostics; they cannot leak malformed state into the fail-closed sentinel. Regression committed, not executed. No new Twitch capability is claimed.
