@@ -192,3 +192,7 @@ The HeadlessRuntime offline replay harness now accepts all event families suppor
 ## Native Twitch subscription replay detail
 
 The offline HeadlessRuntime replay now includes all four subscription event types supported by the current normalized Twitch mapper: `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message` and `channel.subscription.end`. Each maps through the shared `channel.subscription` action trigger. Regression assertions include action identity and per-variant dispatch count; tests remain unexecuted, and this does not establish legacy subscription semantic parity or live acceptance.
+
+## Subscription trigger subtype parity repair
+
+The shared `channel.subscription` trigger receives normalized events whose `data.event_type` retains the original Twitch EventSub subtype. Gift classification now consults this subtype when `is_gift` is absent, while an explicit boolean `is_gift` takes precedence. Regression tests cover gift notifications, non-gift resubscriptions and explicit override. Three trigger-router tests previously nested under the `__main__` guard were restored to unittest discovery; the guard now follows all test classes. Tests remain unexecuted.
