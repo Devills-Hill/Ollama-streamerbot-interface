@@ -5741,3 +5741,10 @@ This is committed test coverage, not an executed test result. No compile, focuse
 - Extended deterministic HeadlessRuntime fixtures to cover all four subscription event types accepted by the native mapper: `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message` and `channel.subscription.end`.
 - Strengthened assertions to verify the correct action is dispatched for each event and that all four variants reach the shared `channel.subscription` trigger path.
 - Regression coverage is committed but not executed. This is mapper/replay coverage only; gift-bomb aggregation, upgrade/pay-it-forward classification, full subscription semantics and live acceptance remain open.
+
+### Subscription trigger classification and test discovery repair — 2026-12-24
+
+- Source review found that the HeadlessRuntime mapper preserves the original EventSub subscription subtype in `event.data.event_type` while normalizing the shared action event to `channel.subscription`. The trigger router previously inferred gift status only from the normalized event type, so a gift notification without an explicit `is_gift` field could incorrectly fail an `is_gift=true` trigger.
+- The router now uses the preserved provider event subtype as the fallback classification, while an explicit boolean `is_gift` remains authoritative.
+- The same review found three trigger-router test methods placed inside the `__main__` guard, so unittest discovery on import skipped them. They are restored to the test class, and the guard is moved after all test classes so direct execution also discovers the complete module.
+- Added regression assertions for gift subtype metadata, non-gift resubscription, and explicit `is_gift` override. Tests are committed but not executed; Phase 0 compile/test acceptance remains open.
