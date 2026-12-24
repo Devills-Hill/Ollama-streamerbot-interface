@@ -235,7 +235,14 @@ class NativeActionTriggerRouter:
             "platform": event.platform,
             "provider": event.provider,
             "channel_id": event.channel_id,
-            "account_id": event.account_id,
+            # Preserve the Twitch legacy envelope contract: older EventSub
+            # fixtures may carry broadcaster scope only in channel_id. Never
+            # infer account identity for other providers.
+            "account_id": (
+                event.account_id
+                if event.account_id is not None
+                else (event.channel_id if event.provider == "twitch" else None)
+            ),
             "actor_id": event.actor_id,
             "occurred_at": event.occurred_at,
             "delivery_id": event.delivery_id,
