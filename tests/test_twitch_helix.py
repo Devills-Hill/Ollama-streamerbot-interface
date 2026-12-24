@@ -258,5 +258,21 @@ class TwitchHelixTests(unittest.TestCase):
                     self.client.get_streams(user_ids=["123"])
                 self.assertTrue(self.session.response.closed)
 
+    def test_user_lookup_rejects_unrequested_duplicate_and_incomplete_records(self):
+        invalid_payloads = [
+            {"data": [{"id": "999", "login": "other", "display_name": "Other"}]},
+            {"data": [
+                {"id": "123", "login": "someuser", "display_name": "SomeUser"},
+                {"id": "123", "login": "someuser", "display_name": "SomeUser"},
+            ]},
+            {"data": [{"id": "123", "login": None, "display_name": "SomeUser"}]},
+        ]
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                self.session.response = FakeResponse(payload=payload)
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_users(logins=["someuser"])
+                self.assertTrue(self.session.response.closed)
+
 if __name__ == "__main__":
     unittest.main()
