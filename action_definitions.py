@@ -27,7 +27,7 @@ _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
     "channel.follow", "channel.subscription", "channel.raid",
-    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "timer.interval", "file.tail", "manual",
+    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "timer.interval", "file.tail", "manual",
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
