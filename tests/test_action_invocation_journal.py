@@ -2416,3 +2416,36 @@ class JournalEvidenceDoubleCloseFailureTests(unittest.TestCase):
             self.assertEqual(close_attempts, {"directory": 1, "evidence": 1})
             self.assertIsNotNone(raised.exception.__cause__)
             self.assertRegex(str(raised.exception.__cause__), "evidence descriptor close failure")
+
+
+class JournalReadStreamClosePrecedenceTests(unittest.TestCase):
+    def test_json_parse_error_is_not_masked_by_stream_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(path)
+            path.write_text("{", encoding="utf-8")
+            real_fdopen = os.fdopen
+            close_attempts = []
+
+            class CloseFailingStream:
+                def __init__(self, stream):
+                    self.stream = stream
+
+                def read(self, *args, **kwargs):
+                    return self.stream.read(*args, **kwargs)
+
+                def close(self):
+                    close_attempts.append(True)
+                    self.stream.close()
+                    raise OSError("injected journal stream close failure")
+
+            def wrapped_fdopen(*args, **kwargs):
+                return CloseFailingStream(real_fdopen(*args, **kwargs))
+
+            with patch.object(journal_module.os, "fdopen", side_effect=wrapped_fdopen):
+                with self.assertRaises(json.JSONDecodeError) as raised:
+                    journal._read()
+
+            self.assertEqual(len(close_attempts), 1)
+            self.assertIsInstance(raised.exception.__cause__, OSError)
+            self.assertRegex(str(raised.exception.__cause__), "stream close failure")
