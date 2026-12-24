@@ -2512,7 +2512,7 @@ class JournalBoundedReadRaceTests(unittest.TestCase):
                     return self.stream.close()
 
             with patch.object(journal_module.os, "fdopen", side_effect=lambda *a, **k: GrowingStream(real_fdopen(*a, **k))):
-                with self.assertRaisesRegex(ValueError, "changed while being read"):
+                with self.assertRaisesRegex(ValueError, "changed or exceeded its size limit while being read"):
                     journal._read()
 
     def test_read_is_limited_to_max_bytes_plus_one(self):
