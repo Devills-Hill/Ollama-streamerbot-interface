@@ -25,6 +25,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_event_consumer_failure_updates_error_timestamp(self):
+        from datetime import datetime
+
+        runtime = self.make_runtime()
+        generation = runtime.session_generation
+        runtime.event_queue.put(({}, generation))
+        with patch.object(runtime, "_handle_event", side_effect=RuntimeError("consumer failed")):
+            consumer = threading.Thread(target=runtime._consume_events, daemon=True)
+            consumer.start()
+            deadline = time.monotonic() + 2
+            while runtime.event_queue.unfinished_tasks and time.monotonic() < deadline:
+                time.sleep(0.01)
+            runtime.stop_event.set()
+            consumer.join(timeout=1)
+
+        snapshot = runtime.snapshot()
+        self.assertFalse(consumer.is_alive())
+        self.assertEqual(snapshot["last_error"], "RuntimeError: consumer failed")
+        self.assertTrue(snapshot["last_error_at"])
+        datetime.fromisoformat(snapshot["last_error_at"])
+        self.assertEqual(runtime._event_consumer_error_count, 1)
+        runtime.native_action_service.shutdown()
+
     def test_stop_invalidates_runtime_interlocks_before_scheduler_shutdown(self):
         import inspect
         source = inspect.getsource(HeadlessChatbotRuntime._stop_locked)
