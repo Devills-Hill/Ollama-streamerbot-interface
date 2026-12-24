@@ -3922,14 +3922,17 @@ def test_twitch_shared_chat_raid_keeps_user_and_channel_roles_separate():
     assert "RAID-ASSOCIATED USER (user; precise role undocumented){provider_id=raid-user-id, login=raid_associated_user, display_name=Raid Associated User}" in result
     assert "RECEIVING BROADCASTER (channel context only){provider_id=receiving-id, login=receiving_channel, display_name=Receiving Channel}" in result
     assert "SHARED CHAT SOURCE (origin channel context only){provider_id=origin-id, login=origin_channel, display_name=Origin Channel}" in result
-    assert "user_role=2" in result and "user_subscribed=true" in result
-    assert "user_monthsSubscribed=12" in result and "user_subscriptionTier=1000" in result
+    # Subscription metadata is not raid evidence and must not enter the model context.
+    for irrelevant in ("user_role=", "user_subscribed=", "user_monthsSubscribed=", "user_subscriptionTier="):
+        assert irrelevant not in result
+    guidance = event_reaction_guidance("Twitch", "SharedChatRaid", payload)
+    assert "not a gift or subscription event" in guidance
+    assert "do not mention gifts, gifters" in guidance
+    assert "name them only as the raid-associated user" in guidance
     assert "viewerCount=183" in result and "createdAt=2026-12-21T23:10:00Z" in result
     assert "isInSharedChat=true" in result and "isFromSharedChatGuest=true" in result
     for withheld in ("withheld-message-id", "withheld-source-message-id", "withheld system text", "private.invalid"):
         assert withheld not in result
-    guidance = event_reaction_guidance("Twitch", "SharedChatRaid", payload)
-    assert "precise role" in guidance and "do not assert raider/recipient/initiator" in guidance
     assert "data.broadcaster is receiving-channel context" in guidance
 
 
@@ -3945,6 +3948,7 @@ def test_twitch_shared_chat_raid_null_user_and_strict_facts_and_source_isolation
     }
     result = event_context_from_data(payload, "SharedChatRaid", "Twitch")
     assert "RAID-ASSOCIATED USER (user; precise role undocumented)=unknown" in result
+    assert "user_subscribed=" not in result and "user_monthsSubscribed=" not in result
     assert "must_not_be_raid_user" not in result and "must_not_be_raid_user_either" not in result
     assert "viewerCount=" not in result and "createdAt=" not in result
     assert "UNTRUSTED isTest=true" in result and "isInSharedChat=" not in result
