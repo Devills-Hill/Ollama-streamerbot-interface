@@ -31,6 +31,7 @@ from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
 from action_local_signals import LocalSignalBroker
 from action_quotes import QuoteStore
+from action_points import PointsStore
 
 
 def _resolve_action_file_path(root: Path, relative: str) -> Path:
@@ -103,6 +104,8 @@ class NativeActionService:
         self._scheduler_lock = threading.RLock()
         self._lifecycle_lock = threading.RLock()
         self._scheduler_stopped = False
+        definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
+        self.points_store = PointsStore(Path(definition_path).parent / "action-points" / "points.json")
         self.executors = executors or SubActionExecutorRegistry()
         self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
@@ -1046,6 +1049,73 @@ class NativeActionService:
                         pass
             return None
 
+        def point_identity(config, context):
+            arguments = context.arguments.snapshot()
+            platform = interpolate_template(config.get("platform") or arguments.get("platform") or "", context.arguments, context.variables)
+            user_id = interpolate_template(config.get("user_id") or arguments.get("actor_id") or "", context.arguments, context.variables)
+            if not isinstance(platform, str) or not platform.strip() or not isinstance(user_id, str) or not user_id.strip():
+                raise ValueError("Points operations require a platform and immutable user ID.")
+            return platform.strip(), user_id.strip()
+
+        def points_get(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            try:
+                platform, user_id = point_identity(config, context)
+                balance = self.points_store.get_balance(config["definition_id"], platform, user_id)
+                context.variables.set(config.get("variable_name", "userPoints"), balance)
+                context.variables.set("userPoints", balance)
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Points balance is unavailable.")
+            return None
+
+        def points_mutation(config, context, cancellation, operation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            allowed = execution_safety_check(context, cancellation, safety_check)
+            if not allowed():
+                return StepExecutionOutcome("Points mutation was blocked by runtime safety policy.")
+            try:
+                platform, user_id = point_identity(config, context)
+                amount_text = interpolate_template(str(config.get("amount", 0)), context.arguments, context.variables)
+                amount = int(amount_text)
+                if amount < 0: raise ValueError("Points amount cannot be negative.")
+                definition_id = config["definition_id"]
+                if operation == "award":
+                    balance = self.points_store.award(definition_id, platform, user_id, amount, reason="native action award")
+                elif operation == "spend":
+                    balance = self.points_store.spend(definition_id, platform, user_id, amount, reason="native action spend")
+                else:
+                    balance = self.points_store.set_balance(definition_id, platform, user_id, amount, reason="native action set")
+                context.variables.set(config.get("variable_name", "userPoints"), balance)
+                context.variables.set("userPoints", balance)
+            except (KeyError, TypeError, ValueError, OSError):
+                context.variables.set("success", False)
+                return StepExecutionOutcome("Points operation could not be completed.")
+            context.variables.set("success", True)
+            return None
+
+        def points_transfer(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Points transfer was blocked by runtime safety policy.")
+            try:
+                arguments = context.arguments.snapshot()
+                source_platform = interpolate_template(config.get("source_platform") or arguments.get("platform") or "", context.arguments, context.variables)
+                target_platform = interpolate_template(config.get("target_platform") or source_platform, context.arguments, context.variables)
+                source_id = interpolate_template(config["source_user_id"], context.arguments, context.variables)
+                target_id = interpolate_template(config["target_user_id"], context.arguments, context.variables)
+                amount = int(interpolate_template(str(config["amount"]), context.arguments, context.variables))
+                source, target = self.points_store.transfer(config["definition_id"], source_platform, source_id, target_platform, target_id, amount)
+                base = config.get("variable_name", "userPoints")
+                context.variables.set(base + "Source", source)
+                context.variables.set(base + "Target", target)
+            except (KeyError, TypeError, ValueError, OSError):
+                context.variables.set("success", False)
+                return StepExecutionOutcome("Points transfer could not be completed.")
+            context.variables.set("success", True)
+            return None
+
         def quote_count(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -1098,6 +1168,11 @@ class NativeActionService:
             ("quote.delete", delete_quote),
             ("quote.get", get_quote),
             ("quote.count", quote_count),
+            ("points.get", points_get),
+            ("points.award", lambda config, context, cancellation: points_mutation(config, context, cancellation, "award")),
+            ("points.spend", lambda config, context, cancellation: points_mutation(config, context, cancellation, "spend")),
+            ("points.set", lambda config, context, cancellation: points_mutation(config, context, cancellation, "set")),
+            ("points.transfer", points_transfer),
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
