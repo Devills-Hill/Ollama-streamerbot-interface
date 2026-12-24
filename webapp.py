@@ -103,16 +103,28 @@ def _build_unavailable_action_invocation_journal(
     category: str,
     evidence: dict[str, Any] | None = None,
 ) -> UnavailableActionInvocationJournal:
-    """Capture every bounded recovery inventory before failing action admission closed."""
+    """Capture bounded recovery inventories without letting diagnostics block safe startup."""
     root = Path(data_dir)
     recovery_dir = root / "journal-recovery"
+
+    def inspect_safely(inspector, directory: Path) -> dict[str, Any]:
+        try:
+            result = inspector(directory)
+            if isinstance(result, dict) and result.get("status") in {"clear", "detected", "unavailable"}:
+                return result
+        except Exception:
+            # The journal remains unavailable regardless; a diagnostic failure must not
+            # replace the fail-closed sentinel with a second startup exception.
+            pass
+        return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+
     return UnavailableActionInvocationJournal(
         category,
         evidence=evidence,
-        recovery_artifacts=inspect_interrupted_restore_temps(root),
-        candidate_artifacts=inspect_interrupted_candidate_temps(recovery_dir),
-        backup_artifacts=inspect_pre_restore_backups(recovery_dir),
-        evidence_artifacts=inspect_unverified_evidence_files(recovery_dir),
+        recovery_artifacts=inspect_safely(inspect_interrupted_restore_temps, root),
+        candidate_artifacts=inspect_safely(inspect_interrupted_candidate_temps, recovery_dir),
+        backup_artifacts=inspect_safely(inspect_pre_restore_backups, recovery_dir),
+        evidence_artifacts=inspect_safely(inspect_unverified_evidence_files, recovery_dir),
     )
 
 
