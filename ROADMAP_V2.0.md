@@ -6143,3 +6143,8 @@ A source review found that the active journal reader trusted the initial fstat s
 ## Active-journal bounded-read regression follow-up — 2026-12-24
 
 Corrected the concurrent-growth regression's expected message to match the reader's earlier size-mismatch rejection path. Added a second race fixture that rewrites the journal with different same-length content during the read, exercising the post-read metadata stability check independently of the size check. The tests are committed but not executed; exact-HEAD validation remains open.
+
+
+## Journal write temporary-descriptor setup cleanup — 2026-12-24
+
+Review of the atomic journal writer found that failures from fchmod or fdopen occurred before stream ownership transfer and could leave the mkstemp descriptor open. The writer now explicitly transfers ownership only after fdopen succeeds and closes the still-owned raw descriptor in a finally path. If setup/write fails and raw close also fails, the original failure remains primary with the close failure chained. Added regressions for both fchmod and fdopen setup failures, asserting one close attempt, a closed descriptor and removal of the temporary file. Tests are committed but not executed; Phase 0 validation remains open.
