@@ -286,6 +286,25 @@ class OfflineEventReplayTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "event consumer reported an error"):
                 execute_runtime_event_fixture(fixture([runtime_chat_event()]), [])
 
+    def test_runtime_replay_ignores_preexisting_general_runtime_error(self):
+        from headless_runtime import HeadlessChatbotRuntime
+
+        original_init = HeadlessChatbotRuntime.__init__
+
+        def init_with_existing_diagnostic(runtime, *args, **kwargs):
+            original_init(runtime, *args, **kwargs)
+            runtime._last_error = "Unrelated startup diagnostic"
+
+        with patch(
+            "headless_runtime.HeadlessChatbotRuntime.__init__",
+            new=init_with_existing_diagnostic,
+        ):
+            result = execute_runtime_event_fixture(fixture([runtime_chat_event()]), [])
+
+        self.assertEqual(result["events_admitted"], 1)
+        self.assertEqual(result["events_handled"], 1)
+        self.assertEqual(result["jobs"], [])
+
     def test_runtime_replay_offline_mode_blocks_native_action_delivery(self):
         definition = executable_action()
         definition["triggers"] = [{
