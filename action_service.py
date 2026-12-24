@@ -1090,16 +1090,31 @@ class NativeActionService:
                 return StepExecutionOutcome("Points mutation was blocked by runtime safety policy.")
             try:
                 platform, user_id = point_identity(config, context)
-                amount_text = interpolate_template(str(config.get("amount", 0)), context.arguments, context.variables)
-                amount = int(amount_text)
-                if amount < 0: raise ValueError("Points amount cannot be negative.")
                 definition_id = config["definition_id"]
-                if operation == "award":
-                    balance = self.points_store.award(definition_id, platform, user_id, amount, reason="native action award")
-                elif operation == "spend":
-                    balance = self.points_store.spend(definition_id, platform, user_id, amount, reason="native action spend")
+                if operation == "check":
+                    balance = self.points_store.get_balance(definition_id, platform, user_id)
+                    required = int(interpolate_template(str(config.get("amount", 0)), context.arguments, context.variables))
+                    enough = balance >= required
+                    context.variables.set(config.get("variable_name", "userPoints"), balance)
+                    context.variables.set("userPoints", balance)
+                    context.variables.set("success", enough)
+                    if not enough and config.get("break_on_failure", True):
+                        return StepExecutionOutcome("User has insufficient points.")
+                    return None
+                if operation in {"reset", "delete"}:
+                    balance = self.points_store.set_balance(definition_id, platform, user_id, 0, reason="native action reset")
                 else:
-                    balance = self.points_store.set_balance(definition_id, platform, user_id, amount, reason="native action set")
+                    amount_text = interpolate_template(str(config.get("amount", 0)), context.arguments, context.variables)
+                    amount = int(amount_text)
+                    if operation != "update" and amount < 0: raise ValueError("Points amount cannot be negative.")
+                    if operation == "award":
+                        balance = self.points_store.award(definition_id, platform, user_id, amount, reason="native action award")
+                    elif operation == "spend":
+                        balance = self.points_store.spend(definition_id, platform, user_id, amount, reason="native action spend")
+                    elif operation == "update":
+                        balance = self.points_store.update(definition_id, platform, user_id, amount, reason="native action update")
+                    else:
+                        balance = self.points_store.set_balance(definition_id, platform, user_id, amount, reason="native action set")
                 context.variables.set(config.get("variable_name", "userPoints"), balance)
                 context.variables.set("userPoints", balance)
             except (KeyError, TypeError, ValueError, OSError):
@@ -1184,9 +1199,13 @@ class NativeActionService:
             ("quote.count", quote_count),
             ("points.definition.create", points_define),
             ("points.get", points_get),
+            ("points.check", lambda config, context, cancellation: points_mutation(config, context, cancellation, "check")),
             ("points.award", lambda config, context, cancellation: points_mutation(config, context, cancellation, "award")),
             ("points.spend", lambda config, context, cancellation: points_mutation(config, context, cancellation, "spend")),
             ("points.set", lambda config, context, cancellation: points_mutation(config, context, cancellation, "set")),
+            ("points.update", lambda config, context, cancellation: points_mutation(config, context, cancellation, "update")),
+            ("points.reset", lambda config, context, cancellation: points_mutation(config, context, cancellation, "reset")),
+            ("points.delete", lambda config, context, cancellation: points_mutation(config, context, cancellation, "delete")),
             ("points.transfer", points_transfer),
         ):
             if self.executors.get(kind) is None:
