@@ -158,7 +158,7 @@ class OfflineEventReplayTests(unittest.TestCase):
 
     def test_fixture_rejects_invalid_unicode_text(self):
         with self.assertRaises(ValueError):
-            parse_event_fixture("\\ud800")
+            parse_event_fixture(chr(0xD800))
 
     def test_fixture_rejects_oversized_and_invalid_event_payloads(self):
         with self.assertRaises(ValueError):
