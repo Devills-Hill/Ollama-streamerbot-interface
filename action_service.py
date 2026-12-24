@@ -337,7 +337,10 @@ class NativeActionService:
                     continue
                 if step.get("type") not in safe_types:
                     return False
-                if step.get("type") in {"group", "condition"} and not safe_steps(step.get("children", []), depth + 1):
+                step_type = step.get("type")
+                if step_type in {"group", "condition"} and not safe_steps(step.get("children", []), depth + 1):
+                    return False
+                if step_type == "condition" and not safe_steps(step.get("else_children", []), depth + 1):
                     return False
             return True
         return safe_steps(action.get("subactions", []))
