@@ -94,8 +94,20 @@ class ProviderRegistry:
                     # connection transitions through report_lifecycle_state().
                     # Preserve a callback that arrived while connect() returned.
                     if health.get("state_revision", 0) == operation_revision:
+                        adapter_connected = None
+                        if operation == "connect":
+                            try:
+                                adapter_connected = getattr(adapter, "is_connected", None)
+                            except BaseException:
+                                # A broken optional status property must not
+                                # turn a successfully started adapter into a
+                                # falsely healthy connection.
+                                adapter_connected = False
                         health.update({
-                            "state": "connected" if operation == "connect" else "registered",
+                            "state": (
+                                "connecting" if operation == "connect" and adapter_connected is False
+                                else ("connected" if operation == "connect" else "registered")
+                            ),
                             "last_error": "", "last_error_detail": None,
                             "updated_at_monotonic": time.monotonic(),
                         })
