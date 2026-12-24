@@ -20,6 +20,23 @@ class ProviderContractTests(unittest.TestCase):
         )
         self.assertEqual(event.deduplication_key, '["native","twitch","channel-1","event-123"]')
 
+    def test_explicit_account_identity_scopes_delivery_independently_of_channel(self):
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="channel-display-scope", account_id="broadcaster-account",
+            actor_id="viewer-1", occurred_at=None, delivery_id="delivery-1", data={},
+        )
+        self.assertEqual(event.deduplication_key,
+                         '["native","twitch","broadcaster-account","delivery-1"]')
+
+    def test_missing_account_and_channel_identity_has_no_delivery_key(self):
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id=None, account_id=None, actor_id=None, occurred_at=None,
+            delivery_id="delivery-1", data={},
+        )
+        self.assertIsNone(event.deduplication_key)
+
     def test_normalized_event_detaches_nested_provider_payload_containers(self):
         source = {"message": {"text": "original"}, "tags": ["first"]}
         event = NormalizedEvent(
