@@ -1800,3 +1800,32 @@ class TwitchEventSubSubscriptionShutdownTests(unittest.TestCase):
         self.assertNotIn("raids", result)
         self.assertNotIn("reward_redemptions", result)
         self.assertNotIn("channel_subscriptions", result)
+
+
+class TwitchEventSubWorkerSubscriptionShutdownTests(unittest.TestCase):
+    def test_worker_does_not_serve_or_report_connected_after_subscription_shutdown(self):
+        served = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+
+        class Socket(FakeSocket):
+            pass
+
+        client._connect = lambda _url: Socket()
+        client._welcome = lambda _sock, **_kwargs: ("session-1", 10)
+
+        def subscribe(_session_id):
+            client._request_stop()
+
+        client._subscribe = subscribe
+        client._serve = lambda sock: served.append(sock)
+
+        self.assertTrue(client.start())
+        client._thread.join(timeout=1)
+
+        self.assertFalse(client._thread.is_alive())
+        self.assertEqual(served, [])
+        self.assertEqual(client.state, "stopped")
