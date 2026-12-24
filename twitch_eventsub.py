@@ -858,6 +858,7 @@ class TwitchEventSubWebSocketClient:
         self._stop = threading.Event()
         self._thread = None
         self._lifecycle_lock = threading.RLock()
+        self._socket_lock = threading.Lock()
         self._socket = None
         self._state_lock = threading.Lock()
         self._state = "stopped"
@@ -878,6 +879,19 @@ class TwitchEventSubWebSocketClient:
         except Exception:
             pass
 
+    def _publish_socket(self, sock):
+        """Publish a connected socket unless shutdown has already begun."""
+        with self._socket_lock:
+            if self._stop.is_set():
+                return False
+            self._socket = sock
+            return True
+
+    def _clear_socket(self, sock):
+        with self._socket_lock:
+            if self._socket is sock:
+                self._socket = None
+
     def start(self):
         with self._lifecycle_lock:
             if self._thread and self._thread.is_alive():
@@ -890,8 +904,9 @@ class TwitchEventSubWebSocketClient:
 
     def stop(self, timeout=5):
         with self._lifecycle_lock:
-            self._stop.set()
-            sock = self._socket
+            with self._socket_lock:
+                self._stop.set()
+                sock = self._socket
             if sock is not None:
                 try:
                     sock.close()
@@ -1249,8 +1264,7 @@ class TwitchEventSubWebSocketClient:
             candidate = None
             try:
                 candidate = self._connect(next_url)
-                self._socket = candidate
-                if self._stop.is_set():
+                if not self._publish_socket(candidate):
                     break
                 self._set_state("awaiting_welcome")
                 session_id, timeout = self._welcome(candidate)
@@ -1273,10 +1287,10 @@ class TwitchEventSubWebSocketClient:
                 replacement = None
                 try:
                     replacement = self._connect(reconnect.url)
-                    # Publish the in-progress handoff socket so stop() can
-                    # close it while the replacement welcome is pending.
-                    self._socket = replacement
-                    if self._stop.is_set():
+                    # Publication and stop's socket capture share a lock: a
+                    # late connect can never publish after shutdown captured
+                    # the previous socket.
+                    if not self._publish_socket(replacement):
                         break
                     new_id, timeout = self._welcome(replacement, old_socket=candidate, deadline_seconds=24.0)
                     if self._stop.is_set():
@@ -1284,7 +1298,6 @@ class TwitchEventSubWebSocketClient:
                     old = candidate
                     candidate = replacement
                     replacement = None
-                    self._socket = candidate
                     self._session_id = new_id
                     self._keepalive_timeout = timeout
                     try:
@@ -1313,8 +1326,7 @@ class TwitchEventSubWebSocketClient:
                             replacement.close()
                         except Exception:
                             pass
-                        if replacement is self._socket:
-                            self._socket = None
+                        self._clear_socket(replacement)
             except TwitchEventSubAuthenticationError:
                 self._set_state("authorization_error")
                 self._stop.set()
@@ -1329,8 +1341,7 @@ class TwitchEventSubWebSocketClient:
                         candidate.close()
                     except Exception:
                         pass
-                if candidate is self._socket:
-                    self._socket = None
+                self._clear_socket(candidate)
         # Preserve terminal authorization states for diagnostics. A plain
         # stopped state would hide why the worker exited and could make a
         # revoked connection look like an ordinary user shutdown.
