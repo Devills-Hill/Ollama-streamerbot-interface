@@ -192,3 +192,8 @@ The committed result-status/cancellation regression had an incorrect `completed`
 ## Cancellation diagnostic consistency — 2026-12-24
 
 When cancellation wins an exceptional runner exit, the job is now marked cancelled without retaining the generic execution-failed error. Genuine uncancelled runner exceptions still report failure. The deterministic regression checks the cancelled status and empty error field. P0 executable validation remains outstanding.
+
+
+## Scheduler progress timestamp validation — 2026-12-24
+
+Progress timestamps are now converted once and checked for float representability and finiteness before being stored. Invalid NaN/infinite values and oversized integers fail closed instead of contaminating snapshots or raising during conversion. Regression coverage also verifies boolean rejection and preservation of valid timestamps. P0 executable validation remains outstanding.
