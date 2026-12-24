@@ -1342,7 +1342,7 @@ class TwitchEventSubWebSocketClient:
                 if family in {"reward_redemptions", "channel_subscriptions"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
-                        for name in ("reward_redemptions", "channel_subscriptions")
+                        for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks")
                     ]
                     self.broadcaster_subscriptions_status = (
                         "enabled" if all(item == "enabled" for item in broadcaster_states)
@@ -1549,7 +1549,7 @@ class TwitchEventSubWebSocketClient:
                 return result
             self._subscribe_optional(
                 "ad_breaks",
-                self.broadcaster_subscription_client.subscribe_ad_break_begin,
+                getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[{
                     "type": AD_BREAK_BEGIN_TYPE, "version": AD_BREAK_BEGIN_VERSION,
@@ -1560,7 +1560,7 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             states = [self.optional_subscription_status.get(name, {}).get("status")
-                      for name in ("reward_redemptions", "channel_subscriptions")]
+                      for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks")]
             if states and all(state == "enabled" for state in states):
                 self.broadcaster_subscriptions_status = "enabled"
                 self.broadcaster_subscriptions_error = ""
