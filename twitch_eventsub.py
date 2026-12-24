@@ -981,6 +981,9 @@ class TwitchEventSubWebSocketClient:
         self._sleep = sleeper
         self._thread = None
         self._lifecycle_lock = threading.RLock()
+        # Serialize notification admission with public shutdown so no new
+        # application callback can begin after stop has been published.
+        self._notification_lock = threading.Lock()
         self._socket_lock = threading.Lock()
         self._socket = None
         self._state_lock = threading.Lock()
@@ -1059,8 +1062,9 @@ class TwitchEventSubWebSocketClient:
                 or not math.isfinite(timeout) or timeout < 0):
             raise ValueError("EventSub shutdown timeout must be a finite non-negative number.")
         with self._lifecycle_lock:
-            with self._socket_lock:
+            with self._notification_lock:
                 self._request_stop()
+            with self._socket_lock:
                 sock = self._socket
             if sock is not None:
                 try:
@@ -1186,22 +1190,28 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_reward_redemption_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
-            try:
-                admitted = self.on_event(event)
-            except BaseException:
-                # A local consumer failure is not a transport failure. Twitch
-                # does not replay notifications after reconnect, so reconnecting
-                # cannot recover this delivery and would amplify local overload.
-                self._notification_callback_errors += 1
-                self._notification_rejected += 1
+            with self._notification_lock:
+                # stop() takes this same lock before publishing shutdown. A
+                # frame already decoded when shutdown begins is therefore
+                # discarded rather than admitted after the runtime disconnects.
+                if self._stop.is_set():
+                    return
+                try:
+                    admitted = self.on_event(event)
+                except BaseException:
+                    # A local consumer failure is not a transport failure. Twitch
+                    # does not replay notifications after reconnect, so reconnecting
+                    # cannot recover this delivery and would amplify local overload.
+                    self._notification_callback_errors += 1
+                    self._notification_rejected += 1
+                    return
+                if admitted is False:
+                    # The bounded local queue explicitly rejected this event. Keep
+                    # the healthy socket alive; the runtime owns overload reporting.
+                    self._notification_rejected += 1
+                    return
+                self._notification_admitted += 1
                 return
-            if admitted is False:
-                # The bounded local queue explicitly rejected this event. Keep
-                # the healthy socket alive; the runtime owns overload reporting.
-                self._notification_rejected += 1
-                return
-            self._notification_admitted += 1
-            return
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
             revoked_type = subscription.get("type")
