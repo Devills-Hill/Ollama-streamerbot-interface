@@ -150,7 +150,7 @@ class PointsStore:
             if not isinstance(entry["reason"], str) or len(entry["reason"]) > 512:
                 raise ValueError("Points ledger reason is invalid.")
         for operation_id in d["operation_ids"]:
-            cls._text(operation_id, "Operation ID", 128)
+            cls._text(operation_id, "Operation ID", 160)
         if len(set(d["operation_ids"])) != len(d["operation_ids"]):
             raise ValueError("Points operation IDs are duplicated.")
         if len(d["ledger"]) != len(d["operation_ids"]):
