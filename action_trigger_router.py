@@ -43,7 +43,8 @@ class NativeActionTriggerRouter:
     @staticmethod
     def _matches(trigger: Mapping[str, Any], event: NormalizedEvent) -> bool:
         accepted = EVENT_TRIGGER_TYPES.get(event.event_type, set())
-        if trigger.get("type") not in accepted:
+        trigger_type = trigger.get("type")
+        if not isinstance(trigger_type, str) or trigger_type not in accepted:
             return False
         config = trigger.get("config", {})
         common_keys = {"platform", "channel_id", "actor_id"}
