@@ -45,7 +45,8 @@ def _read_file(data_dir: Path) -> dict[str, str] | None:
         info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_CREDENTIAL_BYTES:
             raise ValueError("Twitch credential storage is invalid.")
-        os.fchmod(descriptor, 0o600)
+        if stat.S_IMODE(info.st_mode) & 0o077:
+            raise ValueError("Twitch credential storage permissions must be private.")
         with os.fdopen(descriptor, "rb") as handle:
             descriptor = -1
             raw = handle.read(_MAX_CREDENTIAL_BYTES + 1)
