@@ -99,6 +99,8 @@
 
 ## Initial findings
 
+A follow-up contract review of the five candidate analogues is recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md). All five are only partial conceptual analogues; none is source-compatible or behaviorally verified.
+
 - Reference inventory: **82** Core sub-actions.
 - Broad native analogues identified for further contract review: **5**.
 - Entries with no verified direct native mapping: **77**.
