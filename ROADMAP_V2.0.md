@@ -6103,3 +6103,8 @@ The confirmed restore path had the same exception-precedence gap previously corr
 ## Restore active-journal confirmation read hardening — 2026-12-24
 
 The initial active-journal confirmation read in `restore_journal_evidence()` now preserves a read/validation exception if descriptor close also fails, chaining the close error instead of masking the primary failure. It also compares descriptor identity, size, timestamps and mode before/after the bounded read and rejects short or concurrently changed content. Added a combined read/close failure regression asserting one close attempt and unchanged active journal. Source/test committed; tests remain unexecuted and Phase 0 validation remains open.
+
+
+## Pinned active-journal restore verification hardening — 2026-12-24
+
+The two installation-time active-journal checks now share the same stability expectations: device/inode, size, modification/change timestamps and mode must remain unchanged, and the bounded read must match the initial size. The pinned-directory verification reader also preserves its primary read/validation exception if descriptor close fails, chaining the close error. Added a combined read/close failure regression that verifies one close attempt, unchanged active bytes and removal of the unpublished restore temporary. Tests are committed but unexecuted; Phase 0 validation remains open.
