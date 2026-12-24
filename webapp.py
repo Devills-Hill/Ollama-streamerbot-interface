@@ -3269,9 +3269,15 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception as exc:
                         redeem_discovery = "unavailable"
                         redeem_note = "Twitch reward discovery is unavailable (" + type(exc).__name__ + ")."
+                dispatch_diagnostics = (
+                    runtime.command_redeem_dispatch.diagnostics_snapshot()
+                    if runtime and getattr(runtime, "command_redeem_dispatch", None)
+                    else {"profiles": [], "tracked_profiles": 0, "queue_depth": 0, "worker_count": 0}
+                )
                 self.send_json(200, {
                     "revision": stored["revision"],
                     "profiles": stored["profiles"],
+                    "dispatch_diagnostics": dispatch_diagnostics,
                     "discovery": {
                         "status": capability_snapshot.get("status", "not_loaded"),
                         "native_broadcaster_id": getattr(getattr(native_adapter, "identity", None), "account_id", "") if native_adapter else "",
