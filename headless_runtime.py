@@ -1567,12 +1567,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "runtime", outbound.platform, "permanent_failure",
                     detail="The active runtime does not provide a chat transport for this platform.",
                 )
-            adapter = self._active_provider_adapter()
-            if adapter is None or not bool(getattr(adapter, "is_connected", False)):
+            try:
+                adapter = self._active_provider_adapter()
+                connected = adapter is not None and bool(getattr(adapter, "is_connected", False))
+                sender = getattr(adapter, "send_chat", None) if connected else None
+            except BaseException as exc:
+                # Selection and capability properties run before any provider
+                # call. Contain fatal adapter integration failures separately
+                # from ambiguous transport outcomes so a safe retry remains
+                # possible and the action worker survives.
+                self._record_output_diagnostic(
+                    "action_chat", outbound.platform, "unknown",
+                    "provider_capability_exception",
+                )
+                return DeliveryResult(
+                    "runtime", outbound.platform, "retryable_failure",
+                    detail=f"Chat provider capability is unavailable ({type(exc).__name__}).",
+                )
+            if not connected:
                 return DeliveryResult("runtime", outbound.platform, "retryable_failure",
                                       detail="The active chat provider is disconnected.")
+            if not callable(sender):
+                return DeliveryResult("runtime", outbound.platform, "permanent_failure",
+                                      detail="The active chat provider does not support chat output.")
             try:
-                delivery = adapter.send_chat(outbound)
+                delivery = sender(outbound)
                 self._record_output_diagnostic("action_chat", outbound.platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
             except BaseException as exc:
                 self._record_output_diagnostic("action_chat", outbound.platform, "unknown", "provider_exception")
@@ -1580,8 +1599,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # leaves delivery outcome ambiguous. Never retry automatically:
                 # contain it at the final side-effect boundary and report unknown.
                 return DeliveryResult(
-                    getattr(getattr(adapter, "identity", None), "provider", "runtime"),
-                    outbound.platform, "unknown",
+                    "twitch", outbound.platform, "unknown",
                     detail=f"Provider delivery failed ({type(exc).__name__}); do not retry automatically.",
                 )
             return delivery
