@@ -1,1 +1,0 @@
-JavaScript syntax check failed: web/assets/js/app.js (exit 1)
