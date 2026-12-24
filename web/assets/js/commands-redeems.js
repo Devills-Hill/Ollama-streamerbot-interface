@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0;
+let revision=0, nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -37,8 +37,74 @@ function renderList(){
   button.onclick=()=>selectItem(item,profile);root.append(button);
  }
 }
+function initNativeRewardEditor(){
+ const workspace=$("commands-redeems-workspace"),list=$("commands-redeems-list");
+ if(!workspace||!list||$("commands-redeems-reward-manager"))return;
+ const section=document.createElement("section");section.id="commands-redeems-reward-manager";section.className="card";section.style.marginTop="12px";
+ const heading=document.createElement("h3");heading.textContent="Native Twitch Channel Points reward manager";
+ const help=document.createElement("p");help.className="muted";help.textContent="Create a new reward or edit a reward owned by this application. Changes are sent directly to Twitch and require the broadcaster channel:manage:redemptions grant. New rewards are disabled by default.";
+ const grid=document.createElement("div");grid.className="grid";
+ const addField=(id,label,type,value)=>{
+  const wrap=document.createElement("div"),caption=document.createElement("label"),input=document.createElement("input");
+  caption.htmlFor=id;caption.textContent=label;input.id=id;input.type=type;input.value=value??"";
+  if(type==="checkbox"){input.checked=Boolean(value);input.style.width="auto";caption.prepend(input);}
+  else wrap.append(caption,input);
+  grid.append(wrap);return input;
+ };
+ const title=addField("native-reward-title","Reward title","text","");title.maxLength=45;
+ const cost=addField("native-reward-cost","Channel Points cost","number",100);cost.min="1";cost.max="1000000000";cost.step="1";
+ const promptWrap=document.createElement("div"),promptLabel=document.createElement("label"),prompt=document.createElement("textarea");
+ promptLabel.htmlFor="native-reward-prompt";promptLabel.textContent="Viewer prompt";prompt.id="native-reward-prompt";prompt.maxLength=200;prompt.rows=2;promptWrap.append(promptLabel,prompt);grid.append(promptWrap);
+ const color=addField("native-reward-color","Background color","text","#9147FF");color.pattern="#[0-9A-Fa-f]{6}";
+ const enabled=addField("native-reward-enabled","Reward enabled","checkbox",false);
+ const inputRequired=addField("native-reward-input-required","Require viewer input","checkbox",false);
+ const paused=addField("native-reward-paused","Pause reward","checkbox",false);
+ const skip=addField("native-reward-skip-queue","Automatically fulfil redemptions","checkbox",false);
+ const actions=document.createElement("div");actions.className="row";
+ const create=document.createElement("button");create.type="button";create.id="native-reward-create";create.textContent="Create Twitch reward";
+ const update=document.createElement("button");update.type="button";update.className="secondary";update.id="native-reward-update";update.textContent="Update selected reward";update.disabled=true;
+ const clear=document.createElement("button");clear.type="button";clear.className="secondary";clear.textContent="New reward draft";
+ const state=document.createElement("p");state.id="native-reward-manager-status";state.className="muted";state.setAttribute("role","status");state.setAttribute("aria-live","polite");state.textContent="Connect the native broadcaster account to manage rewards.";
+ actions.append(create,update,clear);section.append(heading,help,grid,actions,state);
+ list.parentElement.parentElement.insertBefore(section,list.parentElement);
+ const setFields=reward=>{
+  nativeRewardId=reward?.id||"";
+  title.value=reward?.title||"";cost.value=reward?.cost??100;prompt.value=reward?.prompt||"";
+  color.value=reward?.background_color||"#9147FF";enabled.checked=reward?.is_enabled===true;
+  inputRequired.checked=reward?.is_user_input_required===true;paused.checked=reward?.is_paused===true;
+  skip.checked=reward?.should_redemptions_skip_request_queue===true;
+  update.disabled=!nativeRewardId;
+  create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;
+ };
+ const submit=async action=>{
+  if(busy)return;
+  if(!nativeBroadcasterId){state.textContent="Connect the native Twitch broadcaster account first.";return;}
+  if(action==="update"&&!nativeRewardId){state.textContent="Select a discovered native Twitch reward before updating.";return;}
+  const fields={title:title.value.trim(),cost:Number(cost.value),prompt:prompt.value,
+   background_color:color.value,is_enabled:enabled.checked,is_user_input_required:inputRequired.checked,
+   is_paused:paused.checked,should_redemptions_skip_request_queue:skip.checked};
+  if(!title.value.trim()||!Number.isSafeInteger(fields.cost)||fields.cost<1||fields.cost>1000000000){
+   state.textContent="Enter a reward title and a whole-number cost from 1 to 1,000,000,000.";return;
+  }
+  if(inputRequired.checked&&!prompt.value.trim()){state.textContent="Enter a viewer prompt when viewer input is required.";return;}
+  if(!/^#[0-9A-Fa-f]{6}$/.test(color.value)){state.textContent="Background color must use #RRGGBB format.";return;}
+  const verb=action==="create"?"Create a new Twitch reward?":"Update this Twitch reward?";
+  if(!confirm(verb+" This change is applied directly to the connected channel."))return;
+  busy=true;create.disabled=update.disabled=true;state.textContent="Waiting for Twitch confirmation…";
+  try{
+   const body={action,fields};if(action==="update")body.reward_id=nativeRewardId;
+   const result=await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify(body)});
+   const reward=result.reward;state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";
+   setFields(reward);await load();
+  }catch(error){state.textContent="Twitch did not confirm the reward change. Refresh discovery before retrying. "+error.message;}
+  finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;}
+ };
+ create.onclick=()=>submit("create");update.onclick=()=>submit("update");clear.onclick=()=>setFields(null);
+ section._setReward=setFields;
+}
 async function selectItem(item,existing){
  selected={kind:item.kind,id:item.id,name:item.name};
+ if($("commands-redeems-reward-manager"))$("commands-redeems-reward-manager")._setReward(item.kind==="redeem"?item.reward||null:null);
  if(existing){
   try{
    const detail=await api("/api/v1/commands-redeems/profile?"+new URLSearchParams({kind:item.kind,id:item.id}).toString());
@@ -151,6 +217,8 @@ async function load(){
  try{
   const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
   $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
+  initNativeRewardEditor();
+  const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
   renderList();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){status("Could not load profiles: "+error.message)}
 }
@@ -242,6 +310,7 @@ async function preview(){
 }
 function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;
+ initNativeRewardEditor();
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
  $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
  $("commands-redeems-mode").addEventListener("change",()=>{$("commands-redeems-handler-wrap").hidden=$("commands-redeems-mode").value!=="built_in";});$("commands-redeems-delete").onclick=removeProfile;
