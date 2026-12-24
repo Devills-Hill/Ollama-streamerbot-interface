@@ -2506,6 +2506,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             "user_id": user.get("userId", ""),
                             "user": user.get("userName") or user.get("userLogin") or "",
                             "channel": meta.get("channel_id", ""),
+                            "roles": user.get("roles", []),
                             "runtime_generation": generation,
                         },
                         profiles,
