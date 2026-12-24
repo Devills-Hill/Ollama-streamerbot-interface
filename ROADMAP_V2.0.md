@@ -4943,9 +4943,9 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Keep replay matching-only: it has no provider adapters, queue, executor, inference client or outbound sink, and returns only event/match metadata.
 - [x] Add regression coverage for deterministic output, duplicate delivery suppression, missing delivery IDs, strict fixture validation and the no-execution result contract.
 - [ ] Execute the offline replay and trigger-router tests on current `develop`.
-- [ ] Extend the harness through `HeadlessRuntime` normalized-event admission and the final output authorization boundary. Current coverage exercises `NativeActionService` queue admission and execution with a fake output sink; it does not yet prove the complete runtime's offline mode.
+- [x] Extend replay through `HeadlessRuntime` normalized-event admission, its bounded event queue/consumer, native action dispatch and final output authorization using an injected fake adapter; verify offline mode blocks action delivery and emergency stop blocks at the final output boundary.
 
-**Scope boundary:** matching-only replay remains available for pure routing checks. The execution path now covers `NativeActionService` queueing, execution/history and fake chat delivery; `HeadlessRuntime` admission and its final output authorization boundary are still not replayed.
+**Scope boundary:** matching-only replay remains available for pure routing checks. The execution path covers `NativeActionService` queueing, execution/history and fake chat delivery. A second path now exercises `HeadlessRuntime` normalized intake, event queue/consumer, native trigger dispatch and the final fake transport; provider transports, inference and real moderation remain unreachable.
 
 ## V2.0 Phase 1 — native action queue/execution replay extension — December 24, 2026
 
@@ -4957,7 +4957,18 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Leave moderation callbacks absent and verify moderation sub-actions fail closed; verify offline-unsafe chat output is filtered before queue admission.
 - [x] Cover duplicate delivery suppression and missing delivery IDs through the actual action-service dispatch path.
 - [ ] Execute `tests/test_offline_event_replay.py`, `tests/test_action_service.py`, `tests/test_action_queue.py` and the complete offline suite on current `develop`.
-- [ ] Extend replay through `HeadlessRuntime` normalized-event admission and the final runtime output authorization boundary.
+- [x] Extend replay through `HeadlessRuntime` normalized-event admission, bounded queue/consumer, native action dispatch and fake output transport; separately test emergency-stop denial at the final output boundary.
 
 **Scope boundary:** the harness now reaches the native action-service queue and execution engine. It does not yet replay the complete `HeadlessRuntime` pipeline, model/inference path, provider transports or real moderation.
+
+## V2.0 Phase 1 — HeadlessRuntime replay and final output interlocks — December 24, 2026
+
+- [x] Add the missing normalized Twitch-to-runtime event mapper used by `HeadlessChatbotRuntime.queue_normalized_provider_event`; support chat messages, stream lifecycle, follows, raids, subscriptions and reward redemptions, and reject unknown event types.
+- [x] Extend offline execution replay through the actual `HeadlessChatbotRuntime` normalized-event intake, bounded queue, consumer thread, native action trigger dispatch and runtime chat-output gate.
+- [x] Inject only an in-memory connected adapter at the final transport boundary; the harness does not construct provider sockets/SDKs, inference clients or moderation callbacks.
+- [x] Verify an enabled chat-message action completes and is captured by the fake adapter; verify runtime Offline mode prevents action delivery.
+- [x] Add a runtime regression proving emergency stop blocks output even when the caller-supplied safety callback returns true.
+- [ ] Execute the expanded offline replay, runtime, action-service, queue and complete offline test suites on the current `develop` SHA.
+
+**Scope boundary:** runtime replay covers the Twitch chat-message route end-to-end through fake output, plus the mapper's supported event families. It does not establish live Twitch contract acceptance, real provider transport, inference behaviour or real moderation.
 
