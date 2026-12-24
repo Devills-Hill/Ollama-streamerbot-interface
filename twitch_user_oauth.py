@@ -22,6 +22,7 @@ from urllib.parse import urlencode
 import requests
 
 from twitch_credentials import read_twitch_credentials
+from twitch_http import read_bounded_json
 
 AUTHORIZE_URL = "https://id.twitch.tv/oauth2/authorize"
 TOKEN_URL = "https://id.twitch.tv/oauth2/token"
@@ -278,10 +279,13 @@ class TwitchUserOAuthClient:
                 "client_id": credentials["client_id"], "client_secret": credentials["client_secret"],
                 "code": code, "grant_type": "authorization_code", "redirect_uri": redirect_uri,
                 "code_verifier": verifier,
-            }, timeout=_TIMEOUT)
-            if response.status_code != 200:
-                raise TwitchUserOAuthError("Twitch authorization-code exchange was rejected.")
-            payload = response.json()
+            }, timeout=_TIMEOUT, stream=True)
+            try:
+                if response.status_code != 200:
+                    raise TwitchUserOAuthError("Twitch authorization-code exchange was rejected.")
+                payload = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
+            finally:
+                response.close()
         except TwitchUserOAuthError:
             raise
         except (requests.RequestException, ValueError, TypeError):
@@ -301,10 +305,16 @@ class TwitchUserOAuthClient:
                 or not isinstance(scopes, list) or not all(isinstance(s, str) for s in scopes)):
             raise TwitchUserOAuthError("Twitch token response is invalid.")
         try:
-            response = self.session.get(VALIDATE_URL, headers={"Authorization": "OAuth " + access}, timeout=_TIMEOUT)
-            if response.status_code != 200:
-                raise TwitchUserOAuthError("Twitch user token validation failed.")
-            validated = response.json()
+            response = self.session.get(
+                VALIDATE_URL, headers={"Authorization": "OAuth " + access},
+                timeout=_TIMEOUT, stream=True,
+            )
+            try:
+                if response.status_code != 200:
+                    raise TwitchUserOAuthError("Twitch user token validation failed.")
+                validated = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
+            finally:
+                response.close()
         except TwitchUserOAuthError:
             raise
         except (requests.RequestException, ValueError, TypeError):
@@ -339,10 +349,13 @@ class TwitchUserOAuthClient:
                 response = self.session.post(TOKEN_URL, data={
                     "client_id": credentials["client_id"], "client_secret": credentials["client_secret"],
                     "grant_type": "refresh_token", "refresh_token": record["refresh_token"],
-                }, timeout=_TIMEOUT)
-                if response.status_code != 200:
-                    raise TwitchUserOAuthError("Twitch user token refresh was rejected; reconnect the bot account.")
-                payload = response.json()
+                }, timeout=_TIMEOUT, stream=True)
+                try:
+                    if response.status_code != 200:
+                        raise TwitchUserOAuthError("Twitch user token refresh was rejected; reconnect the bot account.")
+                    payload = read_bounded_json(response, max_bytes=_MAX_TOKEN_BYTES)
+                finally:
+                    response.close()
             except TwitchUserOAuthError:
                 raise
             except (requests.RequestException, ValueError, TypeError):
@@ -367,9 +380,12 @@ class TwitchUserOAuthClient:
         try:
             response = self.session.post(REVOKE_URL, data={
                 "client_id": credentials["client_id"], "token": record["access_token"],
-            }, timeout=_TIMEOUT)
-            if response.status_code not in (200, 204):
-                raise TwitchUserOAuthError("Twitch token revocation was rejected; local credentials were retained.")
+            }, timeout=_TIMEOUT, stream=True)
+            try:
+                if response.status_code not in (200, 204):
+                    raise TwitchUserOAuthError("Twitch token revocation was rejected; local credentials were retained.")
+            finally:
+                response.close()
         except TwitchUserOAuthError:
             raise
         except requests.RequestException:
