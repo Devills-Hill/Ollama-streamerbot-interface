@@ -123,3 +123,7 @@ A source review found malformed `case_sensitive` values were treated as false an
 ## Malformed trigger-type validation — 2026-12-24
 
 Source review found unhashable list/mapping values in persisted trigger `type` fields could raise during supported-type set membership. The router now validates string type before membership; regressions verify fail-closed behavior and delivery-claim preservation. Tests remain unexecuted. P0 exact-HEAD compilation and regression remain outstanding.
+
+## Runtime replay scope update — 2026-12-24
+
+The current HeadlessRuntime replay harness and fixtures cover mapper-supported chat, follow, incoming raid, all four mapped subscription notification subtypes, reward redemption, and stream online/offline lifecycle. This is source/test coverage through normalized intake, queue/consumer, trigger routing and execution with fake/no provider transports; it is not proof of live Twitch behavior. Exact-HEAD test execution remains part of P0, and controlled provider acceptance remains part of P1.
