@@ -196,3 +196,7 @@ The offline HeadlessRuntime replay now includes all four subscription event type
 ## Subscription trigger subtype parity repair
 
 The shared `channel.subscription` trigger receives normalized events whose `data.event_type` retains the original Twitch EventSub subtype. Gift classification now consults this subtype when `is_gift` is absent, while an explicit boolean `is_gift` takes precedence. Regression tests cover gift notifications, non-gift resubscriptions and explicit override. Three trigger-router tests previously nested under the `__main__` guard were restored to unittest discovery; the guard now follows all test classes. Tests remain unexecuted.
+
+## Native trigger numeric filter validation
+
+The native trigger router now fails closed for invalid raid viewer-count and reward-cost range configuration: bounds must be non-negative integers (not booleans), minimum must not exceed maximum, and event values must be valid non-negative integers when range filtering is active. Added malformed-config regression cases and a delivery-claim preservation assertion. Tests remain unexecuted; this is defensive router validation, not additional legacy sub-action parity.
