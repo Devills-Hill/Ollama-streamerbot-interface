@@ -269,3 +269,8 @@ Candidate-temp, unverified-evidence and pre-restore-backup inventory inspectors 
 ## Cross-cutting runtime safety evidence
 
 Forensic backup inventory now has a committed regression for immutable filename digest mismatch: it reports the mismatch and computed digest without modifying evidence bytes. This is recovery-diagnostic coverage, not a Core sub-action parity claim; test execution remains pending.
+
+
+## Recovery evidence preview descriptor cleanup
+
+`inspect_journal_evidence()` now closes its opened evidence descriptor if cleanup of the pinned recovery-directory descriptor fails, preventing a file-descriptor leak on the fail-closed preview path. Regression coverage is committed but unexecuted. This is recovery hardening, not additional sub-action parity or live acceptance.
