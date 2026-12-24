@@ -1717,3 +1717,53 @@ class TwitchEventSubReconnectShutdownTests(unittest.TestCase):
         self.assertEqual(len(sockets), 1)
         self.assertTrue(sockets[0].closed)
         self.assertEqual(client.state, "stopped")
+
+
+class TwitchEventSubChainedReconnectTests(unittest.TestCase):
+    def test_reconnect_from_replacement_session_is_honoured(self):
+        reconnect_one = "wss://eventsub.wss.twitch.tv/ws?session=reconnect-one"
+        reconnect_two = "wss://eventsub.wss.twitch.tv/ws?session=reconnect-two"
+        connected_urls = []
+        sockets = []
+        serve_count = []
+
+        class Socket:
+            def __init__(self):
+                self.closed = False
+            def close(self):
+                self.closed = True
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            sleeper=lambda delay: None,
+        )
+
+        def connect(url):
+            connected_urls.append(url)
+            sock = Socket()
+            sockets.append(sock)
+            return sock
+
+        def serve(_sock):
+            serve_count.append(len(serve_count) + 1)
+            if len(serve_count) == 1:
+                raise _ReconnectRequested(reconnect_one)
+            if len(serve_count) == 2:
+                raise _ReconnectRequested(reconnect_two)
+            client._request_stop()
+
+        client._connect = connect
+        client._welcome = lambda _sock, **_kwargs: ("session", 10)
+        client._subscribe = lambda _session_id: None
+        client._serve = serve
+
+        self.assertTrue(client.start())
+        client._thread.join(timeout=2)
+
+        self.assertFalse(client._thread.is_alive())
+        self.assertEqual(connected_urls, [EVENTSUB_URL, reconnect_one, reconnect_two])
+        self.assertEqual(len(sockets), 3)
+        self.assertTrue(all(sock.closed for sock in sockets))
+        self.assertEqual(client.state, "stopped")
