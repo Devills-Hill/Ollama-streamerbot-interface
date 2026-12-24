@@ -152,6 +152,46 @@ class TestRunnerSelectionTests(unittest.TestCase):
         self.assertEqual(report.count("Ran 1 test in "), 5)
         self.assertEqual(report.count("Ran 0 tests in "), 1)
 
+    def test_zip_creation_failure_fails_run_and_corrects_summary(self):
+        (self.root / "tests" / "test_example.py").write_text(
+            "import unittest\\n"
+            "class Example(unittest.TestCase):\\n"
+            "    def test_ok(self):\\n"
+            "        self.assertTrue(True)\\n",
+            encoding="utf-8",
+        )
+        fake_python = self.root / "fake-python"
+        fake_python.write_text(
+            "#!/bin/sh\\n"
+            'if [ "$1" = "-" ]; then\\n'
+            '  input="$(cat)"\\n'
+            '  case "$input" in *"zipfile.ZipFile"*) exit 74 ;; esac\\n'
+            '  printf "%s\\n" "$input" | "$REAL_PYTHON" "$@"\\n'
+            "else\\n"
+            '  exec "$REAL_PYTHON" "$@"\\n'
+            "fi\\n",
+            encoding="utf-8",
+        )
+        fake_python.chmod(0o755)
+        env = os.environ.copy()
+        env["PYTHON"] = str(fake_python)
+        env["REAL_PYTHON"] = shutil.which("python3") or shutil.which("python") or "python3"
+
+        result = self.run_runner("--focus", "test_example.py", env=env)
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        report_dir = pathlib.Path(
+            (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
+        )
+        summary = (report_dir / "summary.txt").read_text(encoding="utf-8")
+        self.assertIn("Result: FAIL", summary)
+        self.assertIn("Report packaging: FAIL", summary)
+        self.assertNotIn("Result: PASS", summary)
+        self.assertIn(
+            "Test report ZIP creation failed",
+            (report_dir / "failures.txt").read_text(encoding="utf-8"),
+        )
+
     def test_focus_rejects_pattern_that_matches_no_test_module(self):
         result = self.run_runner(
             "--focus", "test_module_that_does_not_exist_v2.py"
