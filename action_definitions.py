@@ -252,6 +252,20 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000:
                         raise ValueError("File line number must be from 1 to 100000.")
                     allowed.add("line_number")
+                if kind == "file.read_lines":
+                    found_variable = _bounded_text(
+                        config.get("file_found_variable", "fileFound"),
+                        "File found result variable", 64,
+                    )
+                    count_variable = _bounded_text(
+                        config.get("line_count_variable", "lineCount"),
+                        "File line-count result variable", 64,
+                    )
+                    if found_variable == count_variable or found_variable == variable or count_variable == variable:
+                        raise ValueError("File result metadata variables must be distinct.")
+                    config["file_found_variable"] = found_variable
+                    config["line_count_variable"] = count_variable
+                    allowed.update({"file_found_variable", "line_count_variable"})
             else:
                 content = config.get("content")
                 append = config.get("append", False)
