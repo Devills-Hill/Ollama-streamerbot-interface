@@ -643,6 +643,28 @@ class LiveQueueProgressTests(unittest.TestCase):
             release.set()
             scheduler.shutdown(wait=True)
 
+    def test_progress_rejects_action_id_that_does_not_match_job(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        started, release = threading.Event(), threading.Event()
+        try:
+            job_id = scheduler.submit("actual-action", lambda _cancel: (started.set(), release.wait(2)))
+            self.assertTrue(started.wait(1))
+            payload = {
+                "step_id": "step-1",
+                "step_type": "action",
+                "step_name": "Example",
+                "state": "running",
+                "action_id": "different-action",
+                "depth": 0,
+                "step_started_at_monotonic": time.monotonic(),
+            }
+            self.assertFalse(scheduler.update_progress(job_id, payload))
+            job = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
+            self.assertIsNone(job["progress"])
+        finally:
+            release.set()
+            scheduler.shutdown(wait=True, timeout=2)
+
     def test_progress_rejects_invalid_depth_and_clock(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         started, release = threading.Event(), threading.Event()
