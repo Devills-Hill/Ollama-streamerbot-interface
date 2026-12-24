@@ -4753,3 +4753,5 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Reject native callbacks immediately after the runtime stop signal, even before the connection-generation counter is advanced; add a transition-window regression.
 
 - [x] Recheck the stop signal after bounded queue admission so a callback racing with Stop is not acknowledged as accepted when shutdown will discard it; add a deterministic race regression.
+
+- [x] Classify a queue wait that expires after Stop/supersession as a stale callback rather than ordinary queue saturation; retain separate dropped-event accounting for active connections.
