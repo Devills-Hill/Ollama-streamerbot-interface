@@ -119,6 +119,21 @@ def replay_event_fixture(
     return results
 
 
+def _reject_nondeterministic_steps(steps: Any) -> None:
+    if not isinstance(steps, list):
+        return
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        kind = step.get("type")
+        config = step.get("config", {})
+        if kind == "random.number" or (kind == "group" and isinstance(config, dict)
+                                       and config.get("random") is True):
+            raise ValueError("Offline execution replay does not allow nondeterministic random sub-actions.")
+        _reject_nondeterministic_steps(step.get("children", []))
+        _reject_nondeterministic_steps(step.get("else_children", []))
+
+
 def execute_event_fixture(
     raw: str | bytes,
     definitions: list[dict[str, Any]],
@@ -170,6 +185,11 @@ def execute_event_fixture(
                 raise ValueError("Offline replay action definitions must be objects.")
             saved = store.save(definition, revision)
             revision = saved["revision"]
+
+        # Replay must be reproducible. Reject random primitives/groups even
+        # when nested; matching-only replay remains available for such actions.
+        for saved_action in store.snapshot()["actions"]:
+            _reject_nondeterministic_steps(saved_action.get("subactions", []))
 
         history = ActionExecutionHistoryStore(root / "history.json")
         service = NativeActionService(
