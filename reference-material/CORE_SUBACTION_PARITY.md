@@ -99,7 +99,7 @@
 
 ## Initial findings
 
-Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md), [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md) and [`CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`](CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the 15 control-plane entries have no exact native matches, and the 13 file/global/custom-code entries have no verified native equivalents. Per-queue pause/resume is only a low-level partial capability. No source-compatible or behaviorally verified parity is claimed.
+Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md), [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md), [`CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`](CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md) and [`CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md`](CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the 15 control-plane entries and 13 file/global/custom-code entries have no exact native matches. The seven control-flow/input/annotation entries also have no exact or partial behavioral matches. Per-queue pause/resume is only a low-level partial capability. No source-compatible or behaviorally verified parity is claimed.
 
 - Reference inventory: **82** Core sub-actions.
 - Broad native analogues identified for further contract review: **5**.
