@@ -109,9 +109,11 @@ class NativeActionService:
             duration = config.get("duration_seconds")
             reason = config.get("reason", "")
             safety_check = context.metadata.get("_native_action_safety_check")
-            if (not isinstance(actor_id, str) or not actor_id.strip()
+            if (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256
                     or isinstance(duration, bool) or not isinstance(duration, int)
-                    or not isinstance(reason, str) or not callable(safety_check)
+                    or not 1 <= duration <= 1_209_600
+                    or not isinstance(reason, str) or len(reason) > 500
+                    or not callable(safety_check)
                     or not _safety_check_allows(safety_check)):
                 return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
