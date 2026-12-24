@@ -1306,6 +1306,10 @@ class TwitchEventSubWebSocketClient:
                 next_url = EVENTSUB_URL
                 self._serve(candidate)
             except _ReconnectRequested as reconnect:
+                # A reconnect signal can race with stop() after _serve exits.
+                # Do not open a replacement transport once shutdown is visible.
+                if self._stop.is_set():
+                    break
                 self._set_state("reconnecting")
                 replacement = None
                 try:
