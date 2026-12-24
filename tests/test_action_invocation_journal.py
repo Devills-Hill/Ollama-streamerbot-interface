@@ -2337,3 +2337,42 @@ class JournalEvidencePreviewClosePrecedenceTests(unittest.TestCase):
 
             self.assertEqual(close_attempts, 1)
             self.assertEqual(evidence_path.read_bytes(), evidence_before)
+
+
+class JournalEvidenceDirectoryOpenPrecedenceTests(unittest.TestCase):
+    def test_evidence_open_error_is_not_masked_by_directory_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            recovery = root / "journal-recovery"
+            real_open, real_close = os.open, os.close
+            directory_fd = None
+            close_attempts = 0
+
+            def fail_evidence_open(path, flags, *args, **kwargs):
+                nonlocal directory_fd
+                if Path(path) == recovery:
+                    directory_fd = real_open(path, flags, *args, **kwargs)
+                    return directory_fd
+                if path == evidence["filename"]:
+                    raise OSError("injected evidence preview open failure")
+                return real_open(path, flags, *args, **kwargs)
+
+            def close_directory_then_raise(fd):
+                nonlocal close_attempts
+                if directory_fd is not None and fd == directory_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected evidence directory close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=fail_evidence_open):
+                with patch.object(journal_module.os, "close", side_effect=close_directory_then_raise):
+                    with self.assertRaisesRegex(OSError, "evidence preview open failure"):
+                        journal_module.inspect_journal_evidence(root, evidence["filename"])
+
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(
+                (root / "journal-recovery" / evidence["filename"]).read_bytes(),
+                (root / "journal-recovery" / evidence["filename"]).read_bytes(),
+            )
