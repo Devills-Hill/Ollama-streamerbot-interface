@@ -371,6 +371,10 @@ class ActionInvocationJournal:
             read_error = None
             try:
                 doc = json.load(stream, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant)
+            except RecursionError as exc:
+                read_error = ValueError("Invocation journal JSON nesting exceeds the parser limit.")
+                read_error.__cause__ = exc
+                raise read_error from exc
             except BaseException as exc:
                 read_error = exc
                 raise
@@ -381,8 +385,6 @@ class ActionInvocationJournal:
                     if read_error is not None:
                         raise read_error from close_exc
                     raise
-            if isinstance(read_error, RecursionError):
-                raise ValueError("Invocation journal JSON nesting exceeds the parser limit.") from read_error
         finally:
             if fd >= 0:
                 os.close(fd)
