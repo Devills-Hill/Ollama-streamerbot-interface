@@ -99,7 +99,7 @@
 
 ## Initial findings
 
-A follow-up contract review of the five candidate analogues is recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md). All five are only partial conceptual analogues; none is source-compatible or behaviorally verified.
+Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md) and [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the additional 15 control-plane entries have no exact native matches (per-queue pause/resume is only a low-level partial capability). No source-compatible or behaviorally verified parity is claimed.
 
 - Reference inventory: **82** Core sub-actions.
 - Broad native analogues identified for further contract review: **5**.
