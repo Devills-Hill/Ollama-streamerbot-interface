@@ -5888,3 +5888,8 @@ A lifecycle review found `last_shutdown_wait_timed_out` remained true after a la
 ## Worker-initiated shutdown diagnostic correction — 2026-12-24
 
 A follow-up review found that shutdown correctly skipped joining the calling worker, but then included that same still-running thread in the post-join timeout check. A worker calling shutdown could therefore report a timeout even when every other worker had stopped. The timeout check now excludes the calling worker, which is expected to return naturally after its callback completes. The worker-initiated shutdown regression now asserts that this intentional self-exclusion is not reported as a timeout. Test execution and exact-HEAD validation remain pending.
+
+
+## Worker-initiated shutdown with another active worker — 2026-12-24
+
+The previous worker-initiated shutdown regression proved that the caller's own thread is not misreported as a timeout, but did not prove that excluding the caller still detects a different worker that exceeds the deadline. Added a two-worker regression: one worker remains blocked while the other requests shutdown, verifies the timeout is reported, then releases the blocked worker and verifies a subsequent successful shutdown clears the diagnostic. Test execution remains pending; exact-HEAD validation remains open.
