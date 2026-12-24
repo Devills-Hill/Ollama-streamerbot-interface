@@ -5364,3 +5364,8 @@ The reconnect URL handler already rejected values longer than 4,096 characters, 
 ### Twitch EventSub shutdown handoff guard — 2026-12-24
 
 A shutdown request could arrive while the worker was blocked in a WebSocket connect call. When that call returned, the worker proceeded into welcome handling (and, in a narrow timing window, subscription setup) despite shutdown already being requested. The worker now checks the stop signal immediately after initial and replacement connections and again after welcome, exiting through socket cleanup before advancing the lifecycle. The blocked-connect lifecycle regression now asserts that neither welcome processing nor subscription setup occurs after stop. The regression is committed but not executed; clean-checkout, full-suite, container and live-provider acceptance remain open.
+
+
+### Twitch EventSub reconnect socket ownership during shutdown — 2026-12-24
+
+The reconnect replacement socket was held only in a worker-local variable until its welcome arrived. During that handoff window, stop() could close the old socket but could not interrupt the pending replacement welcome, leaving shutdown dependent on its timeout. The worker now publishes the replacement socket as the active socket immediately after connection, allowing stop() to close it. Failed or cancelled handoffs close and clear that published socket; successful handoff promotes it to the active candidate. Added a lifecycle regression that blocks replacement welcome, requests stop and verifies the replacement socket closes before the welcome is released. Test execution and live-provider acceptance remain open.
