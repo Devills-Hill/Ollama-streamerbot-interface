@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0;
+let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -234,8 +234,85 @@ async function load(){
   $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" app-manageable channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
-  renderList();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
+  renderList();await loadMigrationInventory();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){status("Could not load profiles: "+error.message)}
+}
+async function loadMigrationInventory(){
+ const panel=$("commands-redeems-migration");if(!panel)return;
+ try{
+  const data=await api("/api/v1/commands-redeems/migration");
+  migrationRevision=data.revision;
+  const legacy=data.legacy_profiles||[],targets=data.targets||[],checkpoints=data.checkpoints||[];
+  const root=$("commands-redeems-migration-rows");root.replaceChildren();
+  legacy.forEach(profile=>{
+   const row=document.createElement("div");row.className="grid";row.style.cssText="grid-template-columns:minmax(180px,1fr) minmax(220px,1.5fr);gap:8px;align-items:end";
+   row.dataset.kind=profile.kind;row.dataset.oldId=profile.id;
+   const description=document.createElement("div"),name=document.createElement("strong"),identity=document.createElement("small");
+   name.textContent=(profile.kind==="command"?"COMMAND · ":"REDEEM · ")+profile.display_name;
+   identity.className="muted";identity.textContent=profile.id+" · "+profile.mode+(profile.was_enabled?" · previously enabled":"");
+   description.append(name,document.createElement("br"),identity);
+   const label=document.createElement("label");label.textContent="Migrate to discovered resource";
+   const select=document.createElement("select");select.setAttribute("aria-label","Destination for "+profile.display_name);
+   const empty=document.createElement("option");empty.value="";empty.textContent="Choose a discovered "+profile.kind;select.append(empty);
+   targets.filter(target=>target.kind===profile.kind).forEach(target=>{
+    const option=document.createElement("option");option.value=target.id;option.textContent=target.provider+" · "+target.name+" · "+target.id;select.append(option);
+   });
+   label.append(select);row.append(description,label);root.append(row);
+  });
+  const result=$("commands-redeems-migration-result");
+  if(legacy.length){panel.hidden=false;result.textContent=legacy.length+" unscoped legacy profile(s) need an explicit destination. Only currently discovered resources can be selected.";}
+  else if(checkpoints.length){panel.hidden=false;result.textContent="No unscoped legacy profiles remain. A migration checkpoint is available for profile-only rollback.";}
+  else{panel.hidden=true;result.textContent="No unscoped legacy profiles or migration checkpoints.";}
+  const select=$("commands-redeems-migration-checkpoint");select.replaceChildren();
+  checkpoints.forEach(item=>{const option=document.createElement("option");option.value=item.filename;option.textContent=item.filename+" · "+item.size_bytes+" bytes";select.append(option);});
+  $("commands-redeems-migration-rollback-row").hidden=!checkpoints.length;
+  $("commands-redeems-migration-apply").disabled=true;migrationPreview=null;
+ }catch(error){panel.hidden=false;$("commands-redeems-migration-result").textContent="Migration inventory unavailable: "+error.message;}
+}
+function selectedMigrationMappings(){
+ return Array.from($("commands-redeems-migration-rows").children).map(row=>({
+  kind:row.dataset.kind,old_id:row.dataset.oldId,new_id:row.querySelector("select").value
+ })).filter(item=>item.new_id);
+}
+async function previewMigration(){
+ if(busy)return;
+ const mappings=selectedMigrationMappings();
+ if(!mappings.length){$("commands-redeems-migration-result").textContent="Choose at least one discovered destination before previewing.";return;}
+ try{
+  const result=await api("/api/v1/commands-redeems/migration/preview",{method:"POST",body:JSON.stringify({mappings,expected_revision:migrationRevision})});
+  migrationPreview={mappings,revision:migrationRevision};
+  $("commands-redeems-migration-result").textContent=JSON.stringify(result,null,2)+"\n\nNo data has been changed. Import requires a full application backup and explicit confirmation.";
+  $("commands-redeems-migration-apply").disabled=false;
+ }catch(error){migrationPreview=null;$("commands-redeems-migration-apply").disabled=true;$("commands-redeems-migration-result").textContent="Migration preview rejected: "+error.message;}
+}
+async function applyMigration(){
+ if(busy||!migrationPreview)return;
+ if(!confirm("Create an application backup and import "+migrationPreview.mappings.length+" profile(s) as DISABLED drafts? Existing profile settings are preserved. No provider resources will be changed."))return;
+ busy=true;$("commands-redeems-migration-apply").disabled=true;
+ try{
+  const result=await api("/api/v1/commands-redeems/migration/apply",{method:"POST",body:JSON.stringify({
+   mappings:migrationPreview.mappings,expected_revision:migrationPreview.revision,confirmation:"IMPORT DISABLED PROFILES"
+  })});
+  migrationCheckpoint=result.checkpoint;
+  $("commands-redeems-migration-result").textContent="Imported "+result.imported+" disabled draft(s).\nApplication backup: "+result.application_backup+"\nProfile rollback checkpoint: "+result.checkpoint+"\n\n"+JSON.stringify(result.warnings,null,2);
+  migrationPreview=null;await load();
+ }catch(error){$("commands-redeems-migration-result").textContent="Migration was not confirmed: "+error.message+" Refresh the inventory before retrying.";}
+ finally{busy=false;}
+}
+async function rollbackMigration(){
+ if(busy)return;
+ const checkpoint=$("commands-redeems-migration-checkpoint").value;
+ if(!checkpoint){$("commands-redeems-migration-result").textContent="Choose a migration checkpoint to roll back.";return;}
+ if(!confirm("Restore the Commands & Redeems profile store from "+checkpoint+"? This replaces current profile definitions with the checkpoint contents; unrelated application data is not changed."))return;
+ busy=true;
+ try{
+  const result=await api("/api/v1/commands-redeems/migration/rollback",{method:"POST",body:JSON.stringify({
+   checkpoint,expected_revision:migrationRevision,confirmation:"ROLL BACK COMMANDS REDEEMS MIGRATION"
+  })});
+  $("commands-redeems-migration-result").textContent="Profile migration rolled back. Restored "+result.profile_count+" profiles. Revision "+result.revision+".";
+  await load();
+ }catch(error){$("commands-redeems-migration-result").textContent="Rollback was not applied: "+error.message+" Refresh inventory and review profile changes.";}
+ finally{busy=false;}
 }
 function renderRandomSources(sources){
  const root=$("commands-redeems-rng-sources");if(!root)return;root.replaceChildren();
@@ -327,6 +404,8 @@ function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;
  initNativeRewardEditor();
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
+ $("commands-redeems-migration-refresh").onclick=loadMigrationInventory;$("commands-redeems-migration-preview").onclick=previewMigration;
+ $("commands-redeems-migration-apply").onclick=applyMigration;$("commands-redeems-migration-rollback").onclick=rollbackMigration;
  $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
  $("commands-redeems-mode").addEventListener("change",()=>{$("commands-redeems-handler-wrap").hidden=$("commands-redeems-mode").value!=="built_in";});$("commands-redeems-delete").onclick=removeProfile;
  $("commands-redeems-rng-add").onclick=()=>addRandomSourceRow({name:"result",minimum:1,maximum:30,type:"integer"});
