@@ -1187,27 +1187,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         or generation != self.session_generation):
                     continue
                 self._generate_and_send(display, text, settings, generation, viewer_id)
-            except Exception as exc:
-                detail = ""
-                if isinstance(exc, requests.HTTPError) and exc.response is not None:
-                    # llama.cpp returns the useful reason for HTTP 400 in its
-                    # response body (e.g. unsupported request field or context
-                    # overflow); don't reduce every inference failure to a URL.
-                    try:
-                        body = exc.response.json()
-                        if isinstance(body, dict):
-                            error = body.get("error", body)
-                            if isinstance(error, dict):
-                                message = error.get("message") or error.get("type") or str(error)
-                            else:
-                                message = str(error)
-                        else:
-                            message = str(body)
-                    except (ValueError, TypeError):
-                        message = str(exc.response.text or "")
-                    message = " ".join(str(message).split())[:320]
-                    detail = f" (HTTP {exc.response.status_code}: {message})" if message else f" (HTTP {exc.response.status_code})"
-                self._log(f"Reply worker failed: {type(exc).__name__}: {exc}{detail}")
+            except BaseException as exc:
+                # The reply worker is a long-lived runtime consumer. Extension,
+                # inference and provider boundaries may raise SystemExit-like
+                # failures; contain them so one bad reply cannot silently kill
+                # all subsequent addressed-chat processing. Exception text and
+                # response bodies are deliberately excluded from diagnostics.
+                self._log(f"Reply worker failed: {type(exc).__name__}.")
             finally:
                 self.reply_queue.task_done()
 
