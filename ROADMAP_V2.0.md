@@ -5568,3 +5568,8 @@ The shared bounded JSON reader accepted any positive integer as its requested st
 ### Twitch HTTP chunk-size regression coverage correction — 2026-12-24
 
 A follow-up review of the previous chunk-size change found its regression fixture had accidentally added the oversized values to the response-byte-limit cases rather than the chunk-size cases. Corrected the chunk-size test to reject 65,537 and an arbitrary-precision integer before response iteration, and added a positive test for the exact 65,536-byte upper bound. This is a test-coverage correction; the implementation is unchanged. Tests are committed but not executed.
+
+
+### Docker image includes shared Twitch HTTP transport module — 2026-12-24
+
+A clean-image source audit found that `twitch_eventsub.py`, `twitch_app_token.py`, `twitch_helix.py` and `twitch_user_oauth.py` import the shared `twitch_http.py` module, but the Dockerfile uses an explicit Python source allowlist and did not copy that module into `/app`. Native Twitch provider imports could therefore fail in the built image even though the source files existed in the repository. Added `twitch_http.py` to the Dockerfile source copy list. This closes a concrete packaging omission; image build/startup remains unverified because no current local checkout/container runtime was available.
