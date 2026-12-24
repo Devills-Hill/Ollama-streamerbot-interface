@@ -3908,7 +3908,7 @@ class NativeManualTriggerInvocationTests(unittest.TestCase):
         self.assertIn('trigger.get("type") != "manual"', source)
         self.assertIn('trigger.get("enabled") is not True', source)
         self.assertIn('"matched_trigger_types": ["manual"]', source)
-        self.assertIn('runtime.submit_native_action(action_id, context=context)', source)
+        self.assertIn('runtime.submit_native_action_definition(action, context=context)', source)
         self.assertIn('"/api/v1/actions/native/trigger"', script)
         self.assertIn("Invoke manual trigger", script)
         self.assertIn("if(trigger.type!==\"manual\"||state.dirty)return", script)
