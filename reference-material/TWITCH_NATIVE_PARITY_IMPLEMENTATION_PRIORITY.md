@@ -390,3 +390,8 @@ Restore's pinned active-journal verification now validates stable descriptor met
 ## P0 evidence-preview close precedence — 2026-12-24
 
 Evidence preview read/validation failures remain primary if descriptor close also fails; the close error is chained and the descriptor is closed once. Regression verifies unchanged evidence bytes. Committed, not executed; exact-HEAD P0 validation remains open.
+
+
+## P0 evidence-preview directory-open precedence — 2026-12-24
+
+Evidence preview directory validation/open failures remain primary if pinned recovery-directory descriptor close also fails. Any opened evidence descriptor is closed best-effort; the close error is chained. Regression verifies unchanged evidence bytes. Committed, not executed; exact-HEAD P0 validation remains open.
