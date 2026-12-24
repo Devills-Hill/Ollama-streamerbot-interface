@@ -8,6 +8,7 @@ from twitch_user_oauth import TwitchUserOAuthTransientError
 
 from twitch_eventsub import (
     EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
+    TwitchEventSubShutdownError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
     normalize_follow_notification, build_follow_subscription,
