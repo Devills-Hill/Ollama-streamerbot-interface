@@ -65,7 +65,7 @@ def parse_event_fixture(raw: str | bytes) -> list[NormalizedEvent]:
         raise ValueError("Offline event fixture has an invalid document shape.")
     version = document.get("schema_version")
     events = document.get("events")
-    if isinstance(version, bool) or version != 1 or not isinstance(events, list):
+    if isinstance(version, bool) or not isinstance(version, int) or version != 1 or not isinstance(events, list):
         raise ValueError("Offline event fixture version or events list is invalid.")
     if len(events) > MAX_FIXTURE_EVENTS:
         raise ValueError("Offline event fixture contains too many events.")
