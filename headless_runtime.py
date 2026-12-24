@@ -2176,7 +2176,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         try:
             with self._lock:
                 if (connection_generation is not None
-                        and connection_generation != self._connection_generation):
+                        and (self.stop_event.is_set()
+                             or connection_generation != self._connection_generation)):
                     self._stale_connection_events += 1
                     return False
                 generation = self.session_generation
