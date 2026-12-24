@@ -23,6 +23,28 @@ MAX_BYTES = 4 * 1024 * 1024
 TERMINAL = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled", "interrupted"}
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate keys instead of silently accepting the last value."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Invocation journal JSON contains duplicate object keys.")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError("Invocation journal JSON contains a non-standard numeric constant.")
+
+
+def _strict_json_loads(payload: str) -> Any:
+    return json.loads(
+        payload,
+        object_pairs_hook=_unique_json_object,
+        parse_constant=_reject_json_constant,
+    )
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -271,7 +293,7 @@ class ActionInvocationJournal:
                 raise ValueError("Invocation journal exceeds its size limit.")
             with os.fdopen(fd, "r", encoding="utf-8") as stream:
                 fd = -1
-                doc = json.load(stream)
+                doc = json.load(stream, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant)
         finally:
             if fd >= 0:
                 os.close(fd)
@@ -529,7 +551,7 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
     if len(payload) != info.st_size or len(payload) > MAX_BYTES:
         raise ValueError("Journal evidence size changed or exceeds its limit.")
     try:
-        doc = json.loads(payload.decode("utf-8"))
+        doc = _strict_json_loads(payload.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("Journal evidence is not valid UTF-8 JSON.") from exc
     _validate_document(doc, max_records)
@@ -896,7 +918,7 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
             raise ValueError("Journal evidence changed after validation.")
     finally:
         os.close(source_fd)
-    doc = _validate_document(json.loads(payload.decode("utf-8")))
+    doc = _validate_document(_strict_json_loads(payload.decode("utf-8")))
     if doc["revision"] >= 2**63 - 1:
         raise ValueError("Restored journal revision cannot be incremented safely.")
     now = _now()
