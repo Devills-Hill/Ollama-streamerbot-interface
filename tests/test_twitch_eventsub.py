@@ -722,5 +722,34 @@ class TwitchEventSubReconnectHandoffFailureTests(unittest.TestCase):
         self.assertIn("reconnecting", states)
         self.assertEqual(client.state, "stopped")
 
+class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
+    def test_stop_reports_stopping_until_worker_really_exits(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+
+        def worker():
+            entered.set()
+            release.wait(timeout=2)
+            client._set_state("stopped")
+
+        thread = threading.Thread(target=worker, daemon=True)
+        client._thread = thread
+        thread.start()
+        self.assertTrue(entered.wait(timeout=1))
+        client.stop(timeout=0.01)
+        self.assertTrue(thread.is_alive())
+        self.assertEqual(client.state, "stopping")
+        release.set()
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(client.state, "stopped")
+
 if __name__ == "__main__":
     unittest.main()
