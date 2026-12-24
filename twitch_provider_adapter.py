@@ -271,11 +271,6 @@ class NativeTwitchProviderAdapter:
                 return "unsupported"
             return "unknown"
 
-        broadcaster_subscription_capability = (
-            "supported" if broadcaster_subscription_state == "enabled"
-            else "unsupported" if broadcaster_subscription_state == "unavailable"
-            else "unknown"
-        )
         return [
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
@@ -283,8 +278,8 @@ class NativeTwitchProviderAdapter:
             Capability("stream.lifecycle", subscription_capability("stream_lifecycle"), "Availability reflects the latest EventSub stream lifecycle subscription attempt."),
             Capability("channel.follow", subscription_capability("follows"), "Availability reflects the latest EventSub follow subscription attempt."),
             Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
-            Capability("channel.subscription", broadcaster_subscription_capability, "Broadcaster-owned subscription events require a matching broadcaster grant with channel:read:subscriptions; authorization failures do not interrupt chat."),
-            Capability("channel.reward_redemption", broadcaster_subscription_capability, "Channel Points redemptions require a matching broadcaster grant with channel:read:redemptions; authorization failures do not interrupt chat."),
+            Capability("channel.subscription", subscription_capability("channel_subscriptions"), "Availability reflects the latest broadcaster channel-subscription EventSub attempt and matching broadcaster grant."),
+            Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
             Capability("chat.moderation",
                        "supported" if (self._moderation_client is not None
                            and self._moderation_oauth is not None
