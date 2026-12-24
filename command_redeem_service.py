@@ -17,17 +17,21 @@ from command_redeem_catalog import resolve_discovered_command_profile
 from command_redeem_dispatch import build_command_context
 from command_redeem_queue import BoundedDispatchQueue, DispatchEnvelope
 from command_redeem_runtime import DispatchGate
+from command_redeem_history import CommandRedeemHistoryStore
 
 
 class NativeDispatchService:
     def __init__(self, *, queue_size: int = 128, dedupe_entries: int = 5000,
                  gate: DispatchGate | None = None,
-                 roll_store: EventRollStore | None = None):
+                 roll_store: EventRollStore | None = None,
+                 history_store: CommandRedeemHistoryStore | None = None):
         self.queue = BoundedDispatchQueue(maxsize=queue_size, dedupe_entries=dedupe_entries)
         self.gate = gate or DispatchGate()
         # RNG is opt-in and must use the persistent event-roll store. A profile
         # with configured sources fails closed if the caller did not provide it.
         self.roll_store = roll_store
+        self.history_store = history_store
+        self._history_error = False
         self._worker_lock = threading.RLock()
         self._workers: list[threading.Thread] = []
         self._worker_stop = threading.Event()
@@ -69,7 +73,8 @@ class NativeDispatchService:
             return {"profiles": [dict(item) for item in items[:2000]],
                     "tracked_profiles": len(items),
                     "queue_depth": self.queue.size,
-                    "worker_count": self.worker_count}
+                    "worker_count": self.worker_count,
+                    "history_status": "degraded" if self._history_error else ("enabled" if self.history_store else "disabled")}
 
     @property
     def worker_count(self) -> int:
@@ -154,7 +159,13 @@ class NativeDispatchService:
         if len(encoded.encode("utf-8")) > 16 * 1024:
             return False, "context_too_large"
         accepted, reason = self.queue.submit(provider_event_id, profile, context)
-        self._record_diagnostic(profile, "admitted" if accepted else reason)
+        outcome = "admitted" if accepted else (reason if reason in {"queue_full", "duplicate", "invalid_profile"} else "suppressed")
+        self._record_diagnostic(profile, outcome)
+        if self.history_store is not None:
+            try:
+                self.history_store.append(profile, provider_event_id, outcome)
+            except Exception:
+                self._history_error = True
         return accepted, reason
 
     def submit_command_event(self, provider_delivery_id: str, raw_event: Any,
@@ -337,4 +348,10 @@ class NativeDispatchService:
         processed_profile = outcome.get("profile")
         if processed_profile is not None:
             self._record_diagnostic(processed_profile, str(result))
+            if self.history_store is not None and result != "empty":
+                try:
+                    self.history_store.append(processed_profile, result_event_id or "", 
+                                              str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "rng_failed", "rng_unavailable", "reservation_lost"} else "suppressed")
+                except Exception:
+                    self._history_error = True
         return result == "dispatched_to_handler", str(result)
