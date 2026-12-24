@@ -567,7 +567,10 @@ class TwitchEventSubWebSocketClient:
         thread = self._thread
         if thread and thread is not threading.current_thread():
             thread.join(max(0.1, min(float(timeout), 10.0)))
-        self._set_state("stopped")
+        if thread is not None and thread.is_alive():
+            self._set_state("stopping", "EventSub worker has not exited within the shutdown wait.")
+        else:
+            self._set_state("stopped")
 
     def _connect(self, url):
         if self._factory is None:
