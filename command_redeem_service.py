@@ -7,6 +7,7 @@ service validates, queues, gates and prepares retry-stable event-scoped values.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from typing import Any, Callable
@@ -165,9 +166,17 @@ class NativeDispatchService:
         command = parts[0]
         if not command.startswith("!") or len(command) > 160:
             return False, "not_a_command"
+        channel_id = context.get("channel") if isinstance(context, dict) else None
+        if not isinstance(channel_id, str) or not channel_id.isdigit() or len(channel_id) > 64:
+            return False, "account_identity_missing"
+        command_key = command[1:].casefold()
+        if not re.fullmatch(r"[a-z0-9_-]{1,120}", command_key):
+            return False, "invalid_command_name"
+        canonical_id = f"twitch:{channel_id}:command:{command_key}"
         matches = [
             item for item in profiles
             if isinstance(item, dict) and item.get("kind") == "command"
+            and item.get("id") == canonical_id
             and isinstance(item.get("display_name"), str)
             and item["display_name"].strip().casefold() == command.casefold()
         ]
@@ -196,11 +205,14 @@ class NativeDispatchService:
         if not isinstance(reward, dict):
             return False, "invalid_reward"
         reward_id = reward.get("id")
-        if not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 160:
+        if not isinstance(reward_id, str) or not reward_id.isdigit() or len(reward_id) > 64:
             return False, "reward_identity_missing"
         if not isinstance(profiles, list):
             return False, "invalid_profiles"
-        canonical_id = "twitch:redeem:" + reward_id.strip()
+        channel_id = context.get("channel") if isinstance(context, dict) else None
+        if not isinstance(channel_id, str) or not channel_id.isdigit() or len(channel_id) > 64:
+            return False, "account_identity_missing"
+        canonical_id = f"twitch:{channel_id}:redeem:{reward_id}"
         matches = [
             item for item in profiles
             if isinstance(item, dict) and item.get("kind") == "redeem"
