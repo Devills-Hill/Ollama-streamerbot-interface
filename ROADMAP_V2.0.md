@@ -244,6 +244,9 @@ A committed test is not a passing test. A source implementation is not live-prov
 
 **Exit gate:** reproducible baseline, full gap inventory, known provider contracts and evidence-based test plan.
 
+
+- [x] Add an explicit native-runtime replay regression for duplicate delivery suppression: two admitted fixtures with the same verified delivery identity must produce one handled event, without being mistaken for a silently ignored event. Test committed; execution remains pending.
+
 ### Phase 1 — Shared application-owned automation platform
 
 - [ ] Finalize provider-neutral identity, capability, event, delivery, error, lifecycle and health contracts.
