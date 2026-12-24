@@ -5458,3 +5458,8 @@ The native chat sender previously caught the transient OAuth subtype as its perm
 
  
 - [x] Reject scalar strings and byte strings at native Twitch Helix lookup collection boundaries. A single login or user ID string must not be interpreted as an iterable of individual characters/bytes; callers must provide a collection. Added regressions for user lookup by login/ID and stream lookup. Tests are committed but not executed; compile, full-suite and live-provider acceptance remain open.
+
+
+### Native Twitch Helix collection type boundary — 2026-12-24
+
+A follow-up input audit found that non-iterable scalar values (for example integers) escaped the Helix lookup validation boundary as raw TypeError. Mapping objects were also accepted as collections, causing their keys to be treated as login/user-ID values. The shared collection normalizer now rejects mappings and translates non-iterable inputs into its documented ValueError boundary before token acquisition or HTTP access. Added user and stream lookup regressions for numeric scalars and mappings, asserting no provider request occurs. Source and tests are committed; tests and compilation remain unexecuted, and full Phase 0 acceptance remains open.
