@@ -5986,10 +5986,24 @@ class Handler(BaseHTTPRequestHandler):
                         "random_values": values,
                         "note": "Offline prompt/context preview only; no inference or message delivery was performed.",
                     }
+                elif profile["mode"] == "built_in":
+                    if profile["handler"] == "greet_user":
+                        user = safe_context.get("user", "").strip()[:80]
+                        preview = (f"Hey {user}, thanks for joining in!"
+                                   if user else {"note": "A user name is required for this handler."})
+                    elif profile["handler"] == "random_roll":
+                        rendered = ", ".join(
+                            f"{name}: {value}" for name, value in sorted(values.items())
+                        )
+                        preview = f"Your roll: {rendered}" if rendered else {
+                            "note": "Configure at least one random value to preview this handler."
+                        }
+                    else:
+                        preview = {"note": "This built-in handler is not available for preview."}
                 elif profile["mode"] == "observe_only":
                     preview = {"note": "Observe-only profiles do not produce a response."}
                 else:
-                    preview = {"note": "Built-in handler preview is unavailable until a typed handler is registered."}
+                    preview = {"note": "Unsupported profile mode."}
                 self.send_json(200, {"preview": True, "sent": False, "simulated_random_values": values, "result": preview})
                 return
             if self.path == "/api/v1/streamerbot/capabilities/refresh":
