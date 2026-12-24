@@ -177,14 +177,17 @@ class TwitchHelixClient:
         if len(payload["data"]) > len(ids):
             raise TwitchHelixRequestError("Twitch stream lookup returned too many records.")
         streams = []
+        seen_user_ids = set()
         for item in payload["data"]:
             if not isinstance(item, dict):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
             user_id, stream_id, started_at = item.get("user_id"), item.get("id"), item.get("started_at")
             if (not isinstance(user_id, str) or user_id not in ids
-                    or not isinstance(stream_id, str) or not stream_id
-                    or not isinstance(started_at, str) or len(started_at) > 80):
+                    or user_id in seen_user_ids
+                    or not isinstance(stream_id, str) or not stream_id.strip()
+                    or not isinstance(started_at, str) or not started_at.strip() or len(started_at) > 80):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
+            seen_user_ids.add(user_id)
             streams.append({"user_id": user_id, "stream_id": stream_id, "started_at": started_at})
         return streams
 
