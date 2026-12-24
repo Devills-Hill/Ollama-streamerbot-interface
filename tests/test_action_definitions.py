@@ -1011,6 +1011,24 @@ class NativeActionFlowControlDefinitionTests(unittest.TestCase):
             validate_action_definition(definition)
 
 
+class NativeLoopControlDefinitionTests(unittest.TestCase):
+    def test_loop_controls_are_allowlisted_and_accept_empty_config(self):
+        for kind in ("logic.loop-break", "logic.loop-continue"):
+            definition = {"id":"loop-control","name":"Loop control","enabled":True,
+                "options":{"enabled":True},"triggers":[],
+                "subactions":[{"id":"step","type":kind,"enabled":True,"config":{}}]}
+            normalized = validate_action_definition(definition)
+            self.assertEqual(normalized["subactions"][0]["type"], kind)
+
+    def test_loop_controls_reject_configuration(self):
+        for kind in ("logic.loop-break", "logic.loop-continue"):
+            definition = {"id":"loop-control","name":"Loop control","enabled":True,
+                "options":{"enabled":True},"triggers":[],
+                "subactions":[{"id":"step","type":kind,"enabled":True,"config":{"target":"outer"}}]}
+            with self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
 class NativeQueueControlDefinitionTests(unittest.TestCase):
     def test_queue_control_steps_accept_named_or_all_queue(self):
         from action_definitions import validate_action_definition
