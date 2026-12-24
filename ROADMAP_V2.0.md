@@ -6083,3 +6083,8 @@ The candidate writer could correctly detect failure to remove an unpublished tem
 ## Candidate source-read error precedence — 2026-12-24
 
 The candidate-copy reader previously allowed an `os.close(source_fd)` failure in its `finally` block to replace an earlier source validation/read error. The source descriptor is still closed only once, but when a primary read/validation exception exists it is now re-raised with the close failure chained, preserving the actionable original failure. Added a regression that injects both a source read error and a close-after-release error, asserting the read error remains primary, close is attempted once, and no candidate/temp is published while source evidence remains unchanged. Source/test committed; execution remains pending.
+
+
+## Restore candidate source-read error precedence — 2026-12-24
+
+The confirmed restore path had the same exception-precedence gap previously corrected in candidate creation: an error while reading/validating the restore candidate could be replaced by an `os.close(source_fd)` failure in `finally`. The restore reader now closes once and preserves the primary read/validation exception, chaining a close failure as secondary context. Added a regression that allows the preview read, then injects a restore-time candidate read failure followed by close-after-release; it asserts the original error remains primary, the candidate and active journal remain unchanged, and no restore temporary is left behind. Source/test committed; execution remains pending.
