@@ -35,5 +35,8 @@ def read_bounded_json(response, max_bytes: int, *, chunk_size: int = 4096):
             raise ValueError("Response exceeds its size limit.")
     # Provider JSON is UTF-8; do not auto-detect UTF-16/32 encodings.
     decoded = bytes(body).decode("utf-8")
-    return json.loads(decoded, parse_constant=_reject_json_constant,
-                      object_pairs_hook=_unique_json_object)
+    try:
+        return json.loads(decoded, parse_constant=_reject_json_constant,
+                          object_pairs_hook=_unique_json_object)
+    except RecursionError:
+        raise ValueError("Response JSON exceeds the supported nesting depth.") from None
