@@ -12,9 +12,9 @@
 - Get Quote Count
 - Get Quote
 
-The reference describes a durable quote collection with add/delete operations, random or specific-ID retrieval, stable IDs that are not compacted by deletion, count semantics independent of the highest ID, and output metadata including timestamp, author identity, platform and game/category. The native action allowlist and inspected execution/service modules expose no quote store or quote CRUD/retrieval actions. No native persistence, ID allocation, provider attribution or quote-added event contract was identified.
+Native `QuoteStore` now provides durable JSON persistence, monotonic numeric IDs that are not compacted after deletion, bounded quote text/metadata and count independent of the highest ID. Mutations use a cross-process lock file and atomically replace/fsync the store; reads reject symlinks, non-regular files, oversized/corrupt documents and unsafe permissions. `quote.add` captures caller identity/platform/category from execution arguments and writes the documented output variables; `quote.delete` preserves stable IDs and returns success/error outputs; `quote.get` supports random/specific ID; `quote.count` reports current count. The editor exposes all four actions.
 
-A future implementation would need transactional ID allocation, durable storage, stable deletion semantics, authorization for destructive operations, bounded quote text, provider-qualified author identity and explicit output-variable schemas. Random retrieval and count must operate on the same consistent store snapshot.
+Remaining contract work: map exact provider-specific caller metadata fields, reproduce operating-system short-date formatting, define the no-quotes/missing-ID output behavior exactly, and provide operator authorization/confirmation for destructive deletion. The reference Quote Added trigger is not yet implemented; no trigger parity is claimed.
 
 ### Local signals (2)
 - Send Local Signal
