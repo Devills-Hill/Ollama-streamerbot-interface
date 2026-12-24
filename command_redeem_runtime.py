@@ -81,17 +81,27 @@ class DispatchGate:
                 user_last = self._user_last.get(user_key)
                 if user_last is not None and timestamp - user_last[0] < per_user:
                     return False, "per_user_cooldown", None
-            events = self._profile_events.setdefault(profile_key, deque())
-            while events and timestamp - events[0][0] >= 60:
-                events.popleft()
-            if len(events) >= limit:
+            # Inspect an existing rate window without allocating state for a
+            # profile that may subsequently be rejected for capacity.
+            events = self._profile_events.get(profile_key)
+            if events is not None:
+                while events and timestamp - events[0][0] >= 60:
+                    events.popleft()
+            if events is not None and len(events) >= limit:
                 return False, "rate_limit", None
 
-            # Bound retained keys before recording a pending reservation.
-            if profile_key not in self._profile_last and len(self._profile_last) >= self._max_profiles:
-                oldest = next(iter(self._profile_last))
-                # Never evict a profile with in-flight work.
-                if any(item[0] == oldest for item in self._reservations.values()):
+            # Bound the union of profile cooldown and rate-window keys. The
+            # previous setdefault() above this gate could allocate an empty
+            # deque for every rejected profile while all retained profiles
+            # had in-flight reservations, allowing unbounded memory growth.
+            retained_profiles = set(self._profile_last) | set(self._profile_events)
+            if profile_key not in retained_profiles and len(retained_profiles) >= self._max_profiles:
+                reserved_profiles = {item[0] for item in self._reservations.values()}
+                eviction_order = list(self._profile_last) + [
+                    key for key in self._profile_events if key not in self._profile_last
+                ]
+                oldest = next((key for key in eviction_order if key not in reserved_profiles), None)
+                if oldest is None:
                     return False, "capacity", None
                 self._profile_last.pop(oldest, None)
                 self._profile_events.pop(oldest, None)
@@ -105,6 +115,9 @@ class DispatchGate:
                     return False, "capacity", None
                 self._user_last.pop(evictable, None)
 
+            # Allocate the rate-window deque only after every admission
+            # capacity check has succeeded.
+            events = self._profile_events.setdefault(profile_key, deque())
             token = object()
             previous_profile = self._profile_last.get(profile_key)
             previous_user = self._user_last.get(user_key) if user_key is not None else None
