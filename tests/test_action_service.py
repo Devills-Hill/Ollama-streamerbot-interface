@@ -981,6 +981,32 @@ class OfflineSafeConditionTests(unittest.TestCase):
         }]
         self.assertTrue(NativeActionService._offline_safe_definition(action))
 
+    def test_offline_safe_allows_local_else_branch(self):
+        action = definition()
+        action["options"]["offline_safe"] = True
+        action["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "preview", "operator": "truthy"},
+            "children": [{"id": "true-log", "type": "log.write", "enabled": True,
+                          "config": {"message": "true", "level": "info"}}],
+            "else_children": [{"id": "false-log", "type": "log.write", "enabled": True,
+                               "config": {"message": "false", "level": "info"}}],
+        }]
+        self.assertTrue(NativeActionService._offline_safe_definition(action))
+
+    def test_offline_safe_rejects_external_else_branch(self):
+        action = definition()
+        action["options"]["offline_safe"] = True
+        action["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "preview", "operator": "truthy"},
+            "children": [{"id": "true-log", "type": "log.write", "enabled": True,
+                          "config": {"message": "true", "level": "info"}}],
+            "else_children": [{"id": "false-send", "type": "chat.send", "enabled": True,
+                               "config": {"message": "must not send offline"}}],
+        }]
+        self.assertFalse(NativeActionService._offline_safe_definition(action))
+
     def test_offline_safe_rejects_condition_with_external_child(self):
         action = definition()
         action["options"]["offline_safe"] = True
