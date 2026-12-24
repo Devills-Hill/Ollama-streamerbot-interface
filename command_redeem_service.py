@@ -308,11 +308,35 @@ class NativeDispatchService:
         event_context = dict(context) if isinstance(context, dict) else None
         if event_context is None:
             return False, "invalid_context"
+        redemption_id = event_context.get("provider_redemption_id")
+        if (not isinstance(redemption_id, str) or not redemption_id.strip()
+                or len(redemption_id) > 256
+                or any(ord(char) < 32 or ord(char) == 127 for char in redemption_id)):
+            return False, "redemption_identity_missing"
+        redeemer_id = event_context.get("redeemer_user_id", event_context.get("user_id"))
+        if (not isinstance(redeemer_id, str) or not redeemer_id.isdigit()
+                or len(redeemer_id) > 32):
+            return False, "redeemer_identity_missing"
+        redeemed_at = event_context.get("redeemed_at", "")
+        if (not isinstance(redeemed_at, str) or len(redeemed_at) > 64
+                or any(ord(char) < 32 or ord(char) == 127 for char in redeemed_at)):
+            return False, "invalid_redemption_timestamp"
+        redeemer_login = event_context.get("redeemer_login", "")
+        redeemer_name = event_context.get("redeemer_display_name", event_context.get("user", ""))
+        for value, maximum in ((redeemer_login, 64), (redeemer_name, 120)):
+            if (not isinstance(value, str) or len(value) > maximum
+                    or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                return False, "invalid_redeemer_identity"
         event_context.update({
             "kind": "redeem",
             "reward": reward.get("title", ""),
             "reward_cost": reward.get("cost", 0),
             "provider_delivery_id": provider_delivery_id.strip(),
+            "provider_redemption_id": redemption_id.strip(),
+            "redeemer_user_id": redeemer_id,
+            "redeemer_login": redeemer_login,
+            "redeemer_display_name": redeemer_name,
+            "redeemed_at": redeemed_at,
         })
         return self.submit(provider_delivery_id.strip(), matches[0], event_context)
 
