@@ -5062,3 +5062,11 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Browser-accept the documented edit-during-execution behavior before claiming full composition parity.
 
 **Contract:** nested references are late-bound per edge, not frozen as one invocation-wide action graph. Once a given child snapshot is captured, edits after that capture do not mutate that child invocation. Subsequent nested references resolve independently when reached.
+
+
+### Nested execution wall-clock budget regression — 2026-12-24
+
+- Added a regression proving a nested action inherits the root invocation's monotonic deadline rather than receiving a fresh time allowance at child entry.
+- The scenario uses a 50 ms root budget and an 80 ms child delay; the nested call must time out against the original deadline.
+- The engine checks the deadline after an executor returns. This is cooperative/boundary enforcement: a synchronous executor that does not observe cancellation/deadline can overrun before the engine regains control. Do not describe the deadline as preemptive.
+- Regression is committed but not executed; acceptance remains open until the focused suite runs from a current checkout.
