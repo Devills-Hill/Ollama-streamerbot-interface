@@ -92,6 +92,13 @@ class TwitchChatSenderTests(unittest.TestCase):
         })
 
 
+    def test_non_utf8_acknowledgement_is_unknown_and_closed(self):
+        response = FakeResponse(chunks=['{"data": []}'.encode("utf-16")])
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(response.closed)
+
     def test_oversized_acknowledgement_is_unknown_and_closed(self):
         response = FakeResponse(chunks=[b"x" * (64 * 1024 + 1)])
         sender, session, _ = self.make_sender(response)
