@@ -359,3 +359,8 @@ The pinned active-journal restore verification now checks stable device/inode, s
 ## Cross-cutting recovery safety — evidence preview close precedence
 
 Evidence preview now preserves the primary read/validation error when closing its pinned evidence descriptor also fails. The close error is chained and close is attempted once; regression confirms evidence bytes remain unchanged. Recovery safety only, not a Core sub-action implementation claim. Committed, not executed.
+
+
+## Cross-cutting recovery safety — evidence preview directory-open precedence
+
+Evidence preview now retains its primary directory validation or evidence-open exception if closing the pinned recovery-directory descriptor also fails. An already-open evidence descriptor is closed best-effort; the close error is chained. Regression verifies the evidence remains unchanged. Recovery safety only, not a Core sub-action implementation claim. Committed, not executed.
