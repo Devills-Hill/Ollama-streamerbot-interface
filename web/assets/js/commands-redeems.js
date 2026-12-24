@@ -72,7 +72,7 @@ function initNativeRewardEditor(){
  const clear=document.createElement("button");clear.type="button";clear.className="secondary";clear.textContent="New reward draft";
  const state=document.createElement("p");state.id="native-reward-manager-status";state.className="muted";state.setAttribute("role","status");state.setAttribute("aria-live","polite");state.textContent="Connect the native broadcaster account to manage rewards.";
  actions.append(create,update,clear);section.append(heading,help,grid,actions,state);
- list.parentElement.parentElement.insertBefore(section,list.parentElement);
+ list.parentElement.parentElement.parentElement.insertBefore(section,list.parentElement.parentElement);
  const setFields=reward=>{
   nativeRewardId=reward?.id||"";
   title.value=reward?.title||"";cost.value=reward?.cost??100;prompt.value=reward?.prompt||"";
