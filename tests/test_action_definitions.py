@@ -713,7 +713,7 @@ class ConditionalActionDefinitionTests(unittest.TestCase):
         self.assertEqual(validated["subactions"][0]["children"][0]["id"], "inside")
 
     def test_argument_set_accepts_bounded_json_values_and_rejects_unknown_fields(self):
-        definition = self._definition()
+        definition = sample_action()
         definition["subactions"] = [{
             "id": "set-argument", "type": "argument.set", "enabled": True,
             "config": {"name": "viewer", "value": "alice"},
