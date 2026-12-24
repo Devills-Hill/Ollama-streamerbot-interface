@@ -31,6 +31,11 @@ class ProviderContractTests(unittest.TestCase):
         source["tags"].append("second")
         self.assertEqual(event.data["message"]["text"], "original")
         self.assertEqual(event.data["tags"], ["first"])
+        exposed = event.data
+        exposed["message"]["text"] = "mutated through event"
+        exposed["tags"].append("third")
+        self.assertEqual(event.data["message"]["text"], "original")
+        self.assertEqual(event.data["tags"], ["first"])
 
     def test_missing_delivery_id_does_not_fabricate_dedupe_key(self):
         event = NormalizedEvent(
