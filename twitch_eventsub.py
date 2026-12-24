@@ -651,6 +651,11 @@ class TwitchEventSubSubscriptionClient:
         inventory = self.list_subscriptions()
         plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
         created = []
+        # Keep locally acknowledged creations authoritative during this call.
+        # A concurrent provider inventory refresh may lag behind a successful
+        # create; dropping those records could make the final plan report a
+        # subscription we just created as missing.
+        confirmed_created_inventory = []
         conflicts = 0
         for candidate in list(plan["missing"]):
             body = {
@@ -664,18 +669,25 @@ class TwitchEventSubSubscriptionClient:
                         body, expected_type=candidate["type"], session_id=session_id,
                     )
                     created.append(result)
-                    inventory.append({
+                    confirmed_record = {
                         "id": result["subscription_id"], "type": candidate["type"],
                         "version": candidate["version"], "status": "enabled",
                         "condition": candidate["condition"],
                         "transport": candidate["transport"],
-                    })
+                    }
+                    confirmed_created_inventory.append(confirmed_record)
+                    inventory.append(confirmed_record)
                     break
                 except TwitchEventSubConflictError:
                     if conflicts >= max_conflict_retries:
                         raise
                     conflicts += 1
                     inventory = self.list_subscriptions()
+                    inventory_ids = {item["id"] for item in inventory}
+                    inventory.extend(
+                        item for item in confirmed_created_inventory
+                        if item["id"] not in inventory_ids
+                    )
                     refreshed = plan_subscription_reconciliation(
                         desired, inventory, session_id=session_id,
                     )
