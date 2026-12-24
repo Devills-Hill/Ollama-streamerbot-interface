@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from typing import Callable
+from urllib.parse import urlencode
+
+import requests
 
 from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity
 from twitch_chat_sender import TwitchChatSender
@@ -10,6 +13,7 @@ from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWeb
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
+from twitch_http import read_bounded_json
 
 
 
@@ -292,6 +296,76 @@ class NativeTwitchProviderAdapter:
                        else "unsupported",
                        "Timeout, permanent ban and unban require the separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
         ]
+
+    def resolve_reward_permission(self, permission: str, user_id: str) -> bool:
+        """Resolve redemption roles against Twitch's authenticated Helix role APIs.
+
+        The reward EventSub payload itself carries no badge/role evidence. This
+        method therefore uses the broadcaster grant for subscription/VIP checks
+        and the separately authorized moderator grant for moderator checks.
+        Any missing grant, malformed response or API failure fails closed.
+        """
+        if (permission not in {"subscriber", "vip", "moderator", "broadcaster"}
+                or not isinstance(user_id, str) or not user_id.isdigit()
+                or len(user_id) > 32):
+            return False
+        if user_id == self.broadcaster_user_id:
+            return True
+
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+
+        def lookup(oauth, required_scope: str, endpoint: str) -> bool:
+            if oauth is None:
+                raise PermissionError("The required Twitch role authorization is unavailable.")
+            status = oauth.store.status()
+            scopes = status.get("scopes", []) if isinstance(status, dict) else []
+            if (status.get("connected") is not True
+                    or required_scope not in scopes
+                    or status.get("user_id") is None):
+                raise PermissionError("The required Twitch role authorization is unavailable.")
+            token = oauth.get_valid_access_token()
+            response = requests.get(
+                endpoint,
+                params={"broadcaster_id": self.broadcaster_user_id, "user_id": user_id},
+                headers={"Authorization": "Bearer " + token,
+                         "Client-Id": credentials["client_id"]},
+                timeout=(5, 15), stream=True,
+            )
+            try:
+                if response.status_code != 200:
+                    raise ConnectionError("Twitch role lookup was not authorized or is unavailable.")
+                payload = read_bounded_json(response, max_bytes=256 * 1024)
+            except (ValueError, TypeError):
+                raise ConnectionError("Twitch role lookup returned invalid data.") from None
+            finally:
+                response.close()
+            records = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(records, list) or len(records) > 1:
+                raise ConnectionError("Twitch role lookup returned an invalid result set.")
+            if not records:
+                return False
+            record = records[0]
+            return isinstance(record, dict) and record.get("user_id") == user_id
+
+        if permission in {"subscriber", "vip"}:
+            scope = ("channel:read:subscriptions" if permission == "subscriber"
+                     else "channel:read:vips")
+            endpoint = ("https://api.twitch.tv/helix/subscriptions" if permission == "subscriber"
+                        else "https://api.twitch.tv/helix/channels/vips")
+            if lookup(self.broadcaster_oauth, scope, endpoint):
+                return True
+        if permission in {"subscriber", "vip", "moderator"}:
+            if self._moderation_oauth is None:
+                raise PermissionError("Moderator role authorization is unavailable.")
+            moderator_scope = "moderator:read:moderators"
+            if lookup(
+                self._moderation_oauth, moderator_scope,
+                "https://api.twitch.tv/helix/moderation/moderators",
+            ):
+                return True
+        return False
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
         return self._chat_sender.send_chat(message)
