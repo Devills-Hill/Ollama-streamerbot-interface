@@ -1606,6 +1606,38 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_invalid_shutdown_flags_leave_service_running(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            service.start(timer_safety_check=lambda: True)
+            try:
+                with self.assertRaisesRegex(ValueError, "flags must be booleans"):
+                    service.shutdown(cancel_pending=1)
+                self.assertFalse(service._scheduler_stopped)
+                self.assertFalse(service.scheduler.is_stopped)
+                self.assertEqual(service.timer_scheduler.snapshot()["status"], "running")
+            finally:
+                service.shutdown()
+
+    def test_invalid_shutdown_timeout_leaves_service_running(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            service.start(timer_safety_check=lambda: True)
+            try:
+                with self.assertRaisesRegex(ValueError, "finite non-negative"):
+                    service.shutdown(timeout=float("nan"))
+                self.assertFalse(service._scheduler_stopped)
+                self.assertFalse(service.scheduler.is_stopped)
+                self.assertEqual(service.timer_scheduler.snapshot()["status"], "running")
+            finally:
+                service.shutdown()
+
     def test_timer_start_failure_rolls_back_recreated_execution_scheduler(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
