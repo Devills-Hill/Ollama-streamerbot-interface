@@ -1559,3 +1559,20 @@ class TwitchEventSubReconnectStopOwnershipTests(unittest.TestCase):
         thread.join(timeout=1)
         self.assertFalse(thread.is_alive())
         self.assertIsNone(client._socket)
+
+
+class TwitchEventSubSocketPublicationTests(unittest.TestCase):
+    def test_socket_cannot_be_published_after_stop_has_captured_socket(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        original = FakeSocket()
+        late = FakeSocket()
+        self.assertTrue(client._publish_socket(original))
+        with client._socket_lock:
+            client._stop.set()
+            captured = client._socket
+        self.assertIs(captured, original)
+        self.assertFalse(client._publish_socket(late))
+        self.assertIs(client._socket, original)
