@@ -712,6 +712,21 @@ class ConditionalActionDefinitionTests(unittest.TestCase):
         self.assertEqual(validated["subactions"][0]["type"], "condition")
         self.assertEqual(validated["subactions"][0]["children"][0]["id"], "inside")
 
+    def test_argument_set_accepts_bounded_json_values_and_rejects_unknown_fields(self):
+        definition = self._definition()
+        definition["subactions"] = [{
+            "id": "set-argument", "type": "argument.set", "enabled": True,
+            "config": {"name": "viewer", "value": "alice"},
+        }]
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["subactions"][0]["config"]["value"], "alice")
+        definition["subactions"][0]["config"]["extra"] = True
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+        definition["subactions"][0]["config"] = {"name": "viewer"}
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+
     def test_rejects_invalid_condition_source_operator_value_and_children(self):
         base = {"id": "condition-1", "type": "condition", "enabled": True,
                 "name": "Check", "config": {"source": "variable", "name": "x",
