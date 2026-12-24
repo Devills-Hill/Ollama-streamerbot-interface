@@ -9,6 +9,7 @@ from twitch_credentials import read_twitch_credentials
 BANS_URL = "https://api.twitch.tv/helix/moderation/bans"
 MODERATION_SCOPE = "moderator:manage:banned_users"
 _TIMEOUT = (5, 15)
+_MAX_ACKNOWLEDGEMENT_BYTES = 16 * 1024
 
 
 class TwitchModerationClient:
@@ -55,6 +56,9 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Moderation request outcome is unknown.")
         if response.status_code == 200:
             try:
+                raw = getattr(response, "content", None)
+                if isinstance(raw, (bytes, bytearray)) and len(raw) > _MAX_ACKNOWLEDGEMENT_BYTES:
+                    raise ValueError("oversized acknowledgement")
                 payload = response.json()
                 records = payload.get("data") if isinstance(payload, dict) else None
                 if (not isinstance(records, list) or len(records) != 1
@@ -123,6 +127,9 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "sent", detail="Unban confirmed by Twitch.")
         if operation == "ban" and response.status_code == 200:
             try:
+                raw = getattr(response, "content", None)
+                if isinstance(raw, (bytes, bytearray)) and len(raw) > _MAX_ACKNOWLEDGEMENT_BYTES:
+                    raise ValueError("oversized acknowledgement")
                 payload = response.json()
                 records = payload.get("data") if isinstance(payload, dict) else None
                 if (not isinstance(records, list) or len(records) != 1
