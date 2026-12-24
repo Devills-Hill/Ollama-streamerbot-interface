@@ -112,6 +112,15 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertNotEqual(first, second)
             self.assertFalse((Path(directory) / "rolls.json").exists())
 
+    def test_profile_store_rejects_oversized_document_before_json_parse(self):
+        from command_redeem_profiles import MAX_PROFILE_DOCUMENT_BYTES, ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            path.write_bytes(b" " * (MAX_PROFILE_DOCUMENT_BYTES + 1))
+            store = ProfileStore(path)
+            with self.assertRaisesRegex(ValueError, "size limit"):
+                store.snapshot()
+
     def test_profile_store_saves_with_revision_and_rejects_stale_editor(self):
         from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
