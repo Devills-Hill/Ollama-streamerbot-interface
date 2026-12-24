@@ -4702,3 +4702,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage simulating an interrupted lock acquisition and asserting registry cleanup.
 - [x] Move the action-service test module's unittest entry point after all test classes so direct execution discovers the added concurrency tests.
 - [ ] Execute action-service concurrency tests and verify no lock-registry leaks under interruption. No GitHub Actions.
+
+
+## Native Twitch EventSub — bounded runtime queue admission — December 24, 2026
+
+- [x] Make the bounded runtime event queue report whether a normalized provider event was admitted.
+- [x] Reject stale-generation and queue-full events explicitly rather than reporting successful admission.
+- [x] Count and safely log native queue saturation; preserve the bounded non-blocking callback path.
+- [x] Make EventSub treat an explicit callback rejection as a transient transport failure instead of silently accepting a notification the runtime discarded.
+- [x] Add runtime queue-saturation and EventSub callback-rejection regression tests.
+- [ ] Execute runtime and EventSub suites; validate operational recovery behavior during sustained queue saturation. No GitHub Actions.
