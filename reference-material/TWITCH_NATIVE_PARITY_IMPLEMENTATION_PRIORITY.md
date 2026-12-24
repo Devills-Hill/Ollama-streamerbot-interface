@@ -290,3 +290,6 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 
 
 **P0 recovery-diagnostics cleanup containment:** restore-temp inventory descriptor-close errors are now contained so startup diagnostics cannot escape while building the unavailable-journal sentinel. A focused regression is committed but not executed; exact-HEAD validation remains outstanding. No Twitch capability is added or claimed.
+
+
+**P0 recovery inventory cleanup follow-up:** directory descriptor cleanup errors are now contained across candidate-temp, unverified-evidence and pre-restore-backup inventories, preventing diagnostic cleanup failures from escaping startup recovery. Regression coverage is committed but not executed; exact-HEAD validation remains outstanding. No Twitch capability is added or claimed.
