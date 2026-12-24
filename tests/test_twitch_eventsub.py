@@ -9,6 +9,7 @@ from twitch_user_oauth import TwitchUserOAuthTransientError
 from twitch_eventsub import (
     EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
     TwitchEventSubShutdownError,
+    TwitchEventSubDeadlineError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
     normalize_follow_notification, build_follow_subscription,
@@ -154,8 +155,11 @@ class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
                     "transport": {"method": "websocket", "session_id": "s"}}]
         # The token provider advances time while resolving credentials.
         class SlowTokenProvider:
+            def __init__(self): self.calls = 0
             def get_valid_access_token(self):
-                clock["now"] += 3
+                self.calls += 1
+                if self.calls == 2:
+                    clock["now"] += 3
                 return "token"
         client.token_provider = SlowTokenProvider()
         with self.assertRaises(TwitchEventSubDeadlineError):
