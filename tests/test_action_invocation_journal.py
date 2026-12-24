@@ -1899,3 +1899,48 @@ class CandidatePublishedDirectoryCloseTests(unittest.TestCase):
             self.assertEqual(candidate.read_bytes(), payload)
             self.assertEqual(raised.exception.sha256, hashlib.sha256(payload).hexdigest())
             self.assertEqual(evidence.read_bytes(), payload)
+
+
+class CandidateDescriptorCloseNoRetryTests(unittest.TestCase):
+    def test_failed_candidate_file_close_is_not_retried(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            evidence_name = "native_action_invocations-preserved.evidence"
+            evidence = recovery / evidence_name
+            payload = json.dumps(
+                {"schema_version": 1, "revision": 0, "records": []},
+                separators=(",", ":"),
+            ).encode()
+            evidence.write_bytes(payload)
+            evidence.chmod(0o600)
+            real_open = os.open
+            real_close = os.close
+            destination_fd = None
+            close_attempts = 0
+
+            def capture_destination_open(path, flags, *args, **kwargs):
+                nonlocal destination_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if isinstance(path, str) and path.startswith(".native-action-invocation-candidate-"):
+                    destination_fd = fd
+                return fd
+
+            def fail_after_closing_destination(fd):
+                nonlocal close_attempts
+                if destination_fd is not None and fd == destination_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected ambiguous candidate descriptor close")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_destination_open):
+                with patch.object(journal_module.os, "close", side_effect=fail_after_closing_destination):
+                    with self.assertRaisesRegex(OSError, "ambiguous candidate descriptor close"):
+                        create_journal_restore_candidate(root, evidence_name)
+
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(evidence.read_bytes(), payload)
+            self.assertEqual(list(recovery.glob("*.candidate")), [])
+            self.assertEqual(list(recovery.glob(".*.tmp")), [])
