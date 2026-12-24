@@ -656,6 +656,22 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.client.state, "authorization_revoked")
         self.assertTrue(self.client._stop.is_set())
 
+    def test_revocation_marks_only_affected_optional_family_unavailable(self):
+        self.client.optional_subscription_status = {
+            "follows": {"status": "enabled", "reason": ""},
+            "raids": {"status": "enabled", "reason": ""},
+        }
+        frame = {
+            "metadata": {"message_id": "revoke-follow-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "authorization_revoked"
+            }},
+        }
+        self.client._handle_frame(frame)
+        self.assertEqual(self.client.optional_subscription_status["follows"]["status"], "unavailable")
+        self.assertEqual(self.client.optional_subscription_status["follows"]["reason"], "subscription_revoked")
+        self.assertEqual(self.client.optional_subscription_status["raids"]["status"], "enabled")
+
     def test_reconnect_message_preserves_exact_url(self):
         url = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30&opaque=1"
         frame = {
@@ -667,6 +683,27 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(raised.exception.url, url)
 
 
+
+class TwitchEventSubTerminalStateTests(unittest.TestCase):
+    def test_worker_exit_preserves_authorization_revoked_state(self):
+        class RevokedWorker(TwitchEventSubWebSocketClient):
+            def _connect(self, url):
+                return FakeSocket()
+            def _welcome(self, sock):
+                return "session-1", 30
+            def _subscribe(self, session_id):
+                return {}
+            def _serve(self, sock):
+                self._set_state("authorization_revoked", "revoked")
+                self._stop.set()
+        client = RevokedWorker(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+            sleeper=lambda delay: None,
+        )
+        client._run()
+        self.assertEqual(client.state, "authorization_revoked")
 
 class TwitchEventSubAdmissionRecoveryTests(unittest.TestCase):
     def test_runtime_queue_rejection_enters_reconnect_loop(self):
