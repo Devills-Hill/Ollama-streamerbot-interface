@@ -5043,3 +5043,11 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Decide and document the product-level binding policy for nested references (latest committed definition at nested-entry time versus invocation-wide graph snapshot) before claiming full composition parity.
 
 **Scope boundary:** nested references currently resolve the latest stored child definition when the parent reaches the nested step. Once resolved, that detached snapshot is used for the entire child invocation; edits committed afterward do not rewrite the in-flight child.
+
+
+## V2.0 Native Actions — nested snapshot regression harness correction — December 24, 2026
+
+- [x] Make the nested-definition snapshot regression self-contained rather than relying on a polling helper defined on a different test class.
+- [ ] Execute the nested snapshot and authorization regressions and the focused service/runtime suites on current `develop`.
+
+**Evidence boundary:** this repairs a test-harness dependency found during source review; it is not a test-pass claim.
