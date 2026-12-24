@@ -1,6 +1,7 @@
 from __future__ import annotations
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from twitch_credentials import (
@@ -27,6 +28,14 @@ class TwitchCredentialStorageTests(unittest.TestCase):
         self.assertEqual(path.stat().st_mode & 0o777, 0o600)
         self.assertTrue(twitch_credentials_revision(self.data_dir).startswith("dashboard:"))
         self.assertNotIn("secret-value", twitch_credentials_revision(self.data_dir))
+
+    def test_atomic_save_does_not_chmod_replaced_path(self):
+        credentials = {"client_id": "client-123", "client_secret": "secret-value"}
+        with patch("twitch_credentials.os.chmod") as path_chmod:
+            save_twitch_credentials(self.data_dir, credentials)
+        path_chmod.assert_not_called()
+        path = self.data_dir / "twitch-app-credentials.json"
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
     def test_environment_fallback_requires_both_values(self):
         self.assertEqual(
