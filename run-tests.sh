@@ -81,12 +81,22 @@ fi
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 REPORT_ROOT="$ROOT_DIR/test-results"
-mkdir -p "$REPORT_ROOT"
+if ! mkdir -p "$REPORT_ROOT"; then
+  echo "ERROR: could not create test report directory: $REPORT_ROOT" >&2
+  exit 1
+fi
 # Multiple local runs can start in the same second. Give each run an atomic,
 # collision-free directory so logs and ZIP reports are never overwritten.
-REPORT_DIR="$(mktemp -d "$REPORT_ROOT/$STAMP.XXXXXX")"
+if ! REPORT_DIR="$(mktemp -d "$REPORT_ROOT/$STAMP.XXXXXX")"; then
+  echo "ERROR: could not allocate a unique test report directory under: $REPORT_ROOT" >&2
+  exit 1
+fi
 RUN_ID="$(basename "$REPORT_DIR")"
-TEST_DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/localcast-ai-tests.XXXXXX")"
+if ! TEST_DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/localcast-ai-tests.XXXXXX")"; then
+  rmdir "$REPORT_DIR" 2>/dev/null || true
+  echo "ERROR: could not allocate disposable test data directory." >&2
+  exit 1
+fi
 cleanup_test_data() {
   rm -rf -- "$TEST_DATA_DIR"
 }
