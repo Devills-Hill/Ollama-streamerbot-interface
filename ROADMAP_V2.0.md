@@ -5292,3 +5292,10 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Update the README's development and roadmap references to point at the V2.0 master roadmap and feature status.
 - [ ] Execute the documented commands from a clean checkout and record interpreter/test counts; documentation alone is not test evidence.
 - [ ] Complete clean container, browser, migration/restore and controlled live-provider acceptance.
+
+
+### Bounded Twitch HTTP reader input validation — 2026-12-24
+
+- [x] Reject invalid `chunk_size` values (booleans, non-integers, zero and negative values) before invoking the response iterator.
+- [x] Add focused helper tests for exact-limit split JSON, overflow, invalid byte limits, invalid chunk sizes and non-byte chunks.
+- [ ] Execute the new helper tests and the wider Twitch transport suite on a clean current-head checkout; full Phase 0 validation remains open.
