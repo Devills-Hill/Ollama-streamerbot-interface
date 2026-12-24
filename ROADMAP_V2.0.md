@@ -5772,3 +5772,8 @@ A source review found that reward-redemption-only filter keys were inadvertently
 ### Strict normalized-event schema version validation — 2026-12-24
 
 A contract-boundary review found Python numeric equality allowed floating-point `1.0` to pass as schema version 1. The normalized event contract and offline replay fixture parser now require an actual integer version (booleans, floats and strings are rejected). Regression coverage was added for both boundaries. This is input-contract hardening only; exact-HEAD compilation and tests remain unexecuted, and Phase 0 verification stays open.
+
+
+### Native trigger string-filter validation — 2026-12-24
+
+A router boundary review found that explicitly present null, empty or non-string string filters could be treated as omitted (notably null identity filters), silently broadening a saved trigger. The router now rejects malformed present values for common identity filters, message contains, subscription tier, raid source ID and reward string filters. Added regression cases assert fail-closed routing and that malformed definitions do not consume delivery claims. Source and tests are committed; tests remain unexecuted. Phase 0 compile and regression gates remain open.
