@@ -5913,3 +5913,8 @@ Reviewing the committed cancellation regression exposed two issues: its expected
 ## Cancellation error reporting consistency — 2026-12-24
 
 The exceptional runner-exit path correctly selected `cancelled` when cancellation had been accepted, but still attached the generic `Action execution failed.` diagnostic. This made a successfully cancelled job look like an execution failure in snapshots and operator-facing status. The worker now leaves the error field empty for cancelled outcomes and retains the generic diagnostic only for genuine failed outcomes. The controlled cancellation/exception regression now asserts both the cancelled status and absence of a failure diagnostic. Runtime execution remains pending; Phase 0 validation is still open.
+
+
+## Scheduler progress timestamp validation — 2026-12-24
+
+A boundary review of `update_progress()` found that numeric timestamps were type-checked but not checked for finiteness or float representability. NaN and infinities could enter job snapshots, while sufficiently large integers could raise `OverflowError` during conversion instead of being rejected as invalid progress. The scheduler now converts the timestamp once, rejects conversion failures and non-finite values, and stores the validated float. Added regression coverage for NaN, positive/negative infinity, an unrepresentably large integer and boolean input, while confirming a valid timestamp remains unchanged. Test execution remains pending; Phase 0 validation is still open.
