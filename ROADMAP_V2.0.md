@@ -233,7 +233,8 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [ ] Finalize shared identity, variables, permissions, cooldown, rate-limit, RNG, safety, audit and output services.
 - [ ] Ensure Actions and Commands & Redeems use the same validated event model and safety/output boundaries.
 - [x] Provide deterministic offline fixtures/replay with no provider side effects. The harness covers validated fixtures, native trigger routing, `NativeActionService` queue/execution/history and `HeadlessRuntime` normalized chat intake, bounded queue/consumer, native trigger dispatch and final fake chat transport; it constructs no provider transport, inference client or moderation callback. Runtime replay is deliberately restricted to chat-message fixtures and rejects nondeterministic random sub-actions.
-- [ ] Complete global emergency-stop and final-output authorization across every side-effect family. The HeadlessRuntime chat-output path has a fake-transport regression proving emergency-stop denial at the final chat boundary; moderation and other provider side effects still require equivalent boundary enforcement and tests.
+- [x] Apply the shared outbound-effect lock to native chat and moderation final transport calls and to durable emergency-stop updates. Fake-transport regressions now prove chat and moderation calls serialize with each other, emergency-stop activation waits behind an already-started transport call, and subsequent moderation is blocked after activation. The in-flight external request cannot be retracted; activation takes effect after the current locked call returns.
+- [ ] Extend the same final-boundary interlock and concurrency proof to every future provider side-effect family; execute focused tests and full regression.
 - [ ] Expose provider, event, queue, execution and output diagnostics.
 - [ ] Prove core runtime works with no Streamer.bot configured.
 
@@ -4994,3 +4995,14 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Add equivalent coverage for future side-effect executors and verify authorization is re-evaluated at each final provider boundary.
 
 **Scope boundary:** this covers revocation before a queued job begins. It does not cancel a provider request already in flight; the shared outbound-effect lock serializes emergency-stop state changes with final transport calls, but cannot retract an external request after it has started.
+
+
+## V2.0 Phase 1 — shared outbound-effect serialization and emergency-stop concurrency — December 24, 2026
+
+- [x] Add a deterministic fake-adapter test proving native chat and moderation provider calls share the same outbound-effect lock and do not overlap.
+- [x] Add a deterministic blocked-chat test proving emergency-stop persistence waits for an already-started transport call to release the lock.
+- [x] Verify that the in-flight call may complete, but a subsequent moderation attempt is denied after emergency stop becomes active.
+- [ ] Execute the focused concurrency tests, existing chat/moderation boundary tests and full HeadlessRuntime suite on current `develop`.
+- [ ] Extend this lock discipline and regression coverage to any newly introduced provider side-effect boundary.
+
+**Scope boundary:** the lock serializes the start/finish window of local provider calls against emergency-stop updates. It cannot cancel or retract a remote request already accepted or in progress; the stop becomes durable after the current locked operation exits, and blocks later operations.
