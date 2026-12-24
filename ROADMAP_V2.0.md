@@ -4738,3 +4738,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Retain explicit rejection and dropped-event accounting when the queue remains full; do not claim reconnect guarantees delivery of an already-received notification.
 - [x] Add regression coverage for native bounded waiting and compatibility non-blocking behavior.
 - [ ] Execute runtime/EventSub tests and stress-test queue saturation, callback latency and shutdown interaction. No GitHub Actions.
+
+## Native Twitch EventSub — stale native connection callback fencing — December 24, 2026
+
+- [x] Bind each native Twitch EventSub callback to the connection generation that created its adapter.
+- [x] Reject late callbacks from superseded native connections before they enter the current runtime session queue.
+- [x] Count stale native callbacks separately from queue saturation.
+- [x] Add regression coverage proving a superseded native callback is rejected and leaves the queue unchanged.
+- [ ] Execute runtime lifecycle and EventSub reconnect tests, including stop/restart races. No GitHub Actions.
