@@ -1437,7 +1437,15 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 with patch.object(store, "snapshot", side_effect=snapshot_then_edit):
                     with self.assertLogs("native_actions", level="WARNING") as captured:
                         job_id = service.submit("native-test", safety_check=lambda: True)
-                        job = self._wait_for_terminal(service, job_id)
+                        deadline = time.monotonic() + 2
+                        job = None
+                        while time.monotonic() < deadline:
+                            job = next((entry for entry in service.snapshot()["jobs"]
+                                        if entry["id"] == job_id), None)
+                            if job and job["status"] in {"completed", "failed", "cancelled", "timed_out"}:
+                                break
+                            time.sleep(0.01)
+                self.assertIsNotNone(job)
                 self.assertEqual(job["status"], "completed")
                 self.assertEqual(snapshot_calls["count"], 2)
                 self.assertIn("validated revision", captured.output[-1])
