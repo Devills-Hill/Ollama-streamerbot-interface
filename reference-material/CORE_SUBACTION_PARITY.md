@@ -437,3 +437,6 @@ Cross-cutting P0 scheduler reliability: fatal exceptions during durable pending-
 
 
 Cross-cutting P0 scheduler reliability: fatal journal exceptions during direct pending cancellation and shutdown cancellation are contained; cancellation remains effective in memory, journal health degrades under lock, and shutdown cleanup continues. Regression committed, not executed; this is shared runtime reliability, not Core sub-action parity.
+
+
+Cross-cutting P0 scheduler reliability: added regression coverage proving an invocation journal already unavailable at scheduler construction keeps admission fail-closed, exposes restart-required health, and receives no writes. Test committed, not executed; shared runtime reliability, not Core sub-action parity.
