@@ -120,6 +120,56 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_file_and_folder_existence_actions_are_sandboxed_and_set_boolean_variables(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "action-files"
+            root.mkdir()
+            (root / "present.txt").write_text("private contents", encoding="utf-8")
+            (root / "assets").mkdir()
+            outside = Path(directory) / "outside.txt"
+            outside.write_text("outside", encoding="utf-8")
+            try:
+                (root / "outside-link.txt").symlink_to(outside)
+            except (OSError, NotImplementedError):
+                pass
+
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                file_root=root,
+            )
+            try:
+                context = ExecutionContext()
+                cancellation = threading.Event()
+                self.assertIsNone(service.executors.get("file.exists")(
+                    {"path": "present.txt"}, context, cancellation,
+                ))
+                self.assertIs(context.variables.lookup("fileExists").value, True)
+                self.assertIsNone(service.executors.get("folder.exists")(
+                    {"path": "assets"}, context, cancellation,
+                ))
+                self.assertIs(context.variables.lookup("folderExists").value, True)
+                self.assertIsNone(service.executors.get("file.exists")(
+                    {"path": "missing.txt", "variable_name": "missingFile"}, context, cancellation,
+                ))
+                self.assertIs(context.variables.lookup("missingFile").value, False)
+
+                traversal = service.executors.get("file.exists")(
+                    {"path": "../outside.txt", "variable_name": "escape"}, context, cancellation,
+                )
+                self.assertIsNotNone(traversal)
+                self.assertFalse(context.variables.lookup("escape").found)
+
+                if (root / "outside-link.txt").is_symlink():
+                    symlink = service.executors.get("file.exists")(
+                        {"path": "outside-link.txt", "variable_name": "linked"}, context, cancellation,
+                    )
+                    self.assertIsNotNone(symlink)
+                    self.assertFalse(context.variables.lookup("linked").found)
+            finally:
+                service.shutdown()
+
     def test_native_log_write_interpolates_to_bounded_application_logger(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
