@@ -415,6 +415,29 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
             self.assertEqual(backup["sets"][0]["name"], first["name"])
             self.assertEqual(store.snapshot()["sets"][0]["name"], "Updated template")
 
+    def test_recovery_preview_does_not_create_a_backup_lock_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Newer"), 1)
+            backup_lock = Path(str(store.backup_path) + ".lock")
+            self.assertFalse(backup_lock.exists())
+            preview = store.recovery_preview()
+            self.assertEqual(preview["backup_status"], "healthy")
+            self.assertFalse(backup_lock.exists())
+
+    def test_recovery_restore_does_not_create_a_backup_lock_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ReusableSubactionSetStore(Path(directory) / "sets.json")
+            store.save(sample_set(), 0)
+            store.save(dict(sample_set(), name="Newer"), 1)
+            store.path.write_text("{corrupt", encoding="utf-8")
+            preview = store.recovery_preview()
+            backup_lock = Path(str(store.backup_path) + ".lock")
+            self.assertFalse(backup_lock.exists())
+            store.restore_last_good(preview["active_fingerprint"], "RESTORE_LAST_GOOD_REUSABLE_SETS")
+            self.assertFalse(backup_lock.exists())
+
     def test_explicit_recovery_restores_backup_only_if_active_file_is_still_damaged(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sets.json"
