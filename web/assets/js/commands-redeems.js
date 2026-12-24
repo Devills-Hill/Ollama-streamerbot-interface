@@ -85,7 +85,13 @@ async function loadHistory(profileId,offset=0){
   try{const result=await api("/api/v1/commands-redeems/history/delete",{method:"POST",body:JSON.stringify({profile_id:profileId,expected_revision:historyRevision})});historyRevision=result.revision;status("Deleted "+result.removed+" history record(s).");await loadHistory(profileId,0);}
   catch(error){status("History was not deleted. Refresh and retry if appropriate. "+error.message);clear.disabled=false;}
   finally{busy=false;}
- };controls.append(clear);panel.append(controls);
+ };controls.append(clear);
+ const clearAll=document.createElement("button");clearAll.type="button";clearAll.className="secondary";clearAll.textContent="Delete all retained history";
+ clearAll.onclick=async()=>{if(busy||!confirm("Permanently delete ALL retained Commands & Redeems dispatch history? This cannot be undone."))return;busy=true;clearAll.disabled=true;
+  try{const result=await api("/api/v1/commands-redeems/history/delete",{method:"POST",body:JSON.stringify({expected_revision:historyRevision})});historyRevision=result.revision;status("Deleted all "+result.removed+" retained history record(s).");await loadHistory(profileId,0);}
+  catch(error){status("History was not deleted. Refresh and retry if appropriate. "+error.message);clearAll.disabled=false;}
+  finally{busy=false;}
+ };controls.append(clearAll);panel.append(controls);
  const list=document.createElement("ol");
  try{
   const query=new URLSearchParams({profile_id:profileId,limit:"20",offset:String(offset)});if(historyOutcome)query.set("outcome",historyOutcome);
