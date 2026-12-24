@@ -846,25 +846,33 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if not dispatch_stopped:
                 shutdown_pending = True
                 self._log("Command/redeem workers have not exited; shutdown remains pending.")
-        except Exception as exc:
+        except BaseException as exc:
             shutdown_pending = True
             self._log(f"Command/redeem worker shutdown failed ({type(exc).__name__}).")
         try:
             self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
-        except Exception as exc:
+        except BaseException as exc:
             shutdown_pending = True
             self._log(f"Native Actions shutdown failed ({type(exc).__name__}).")
         scheduler = getattr(self.native_action_service, "scheduler", None)
         if scheduler is not None and not getattr(scheduler, "is_stopped", True):
             shutdown_pending = True
             self._log("Native Actions workers have not exited; shutdown remains pending.")
-        self._discard_queued_events()
-        self._discard_queued_replies()
+        try:
+            self._discard_queued_events()
+        except BaseException as exc:
+            shutdown_pending = True
+            self._log(f"Event queue shutdown failed ({type(exc).__name__}).")
+        try:
+            self._discard_queued_replies()
+        except BaseException as exc:
+            shutdown_pending = True
+            self._log(f"Reply queue shutdown failed ({type(exc).__name__}).")
         native_adapter = self.native_twitch_adapter
         if native_adapter is not None:
             try:
                 removed = self.provider_registry.unregister(native_adapter.identity)
-            except Exception as exc:
+            except BaseException as exc:
                 # Keep the adapter reference and registry entry so a later Stop
                 # can retry disconnect; Start must not replace a live transport.
                 shutdown_pending = True
@@ -889,7 +897,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if adapter is not None:
             try:
                 removed = self.provider_registry.unregister(adapter.identity)
-            except Exception as exc:
+            except BaseException as exc:
                 shutdown_pending = True
                 self._log(
                     "Streamer.bot provider shutdown failed; registration retained for retry "
@@ -905,7 +913,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         elif connection is not None:
             try:
                 connection.stop()
-            except Exception as exc:
+            except BaseException as exc:
                 shutdown_pending = True
                 self._log(f"Streamer.bot transport shutdown failed; retry is required ({type(exc).__name__}).")
             else:
@@ -913,10 +921,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
         worker = self.worker
         if worker and worker is not threading.current_thread():
-            worker.join(timeout=3)
-        if worker and worker.is_alive():
-            shutdown_pending = True
-            self._log("Runtime event consumer has not exited; shutdown remains pending.")
+            try:
+                worker.join(timeout=3)
+            except BaseException as exc:
+                shutdown_pending = True
+                self._log(f"Runtime event consumer join failed ({type(exc).__name__}).")
+        if worker:
+            try:
+                if worker.is_alive():
+                    shutdown_pending = True
+                    self._log("Runtime event consumer has not exited; shutdown remains pending.")
+            except BaseException as exc:
+                shutdown_pending = True
+                self._log(f"Runtime event consumer state check failed ({type(exc).__name__}).")
         # These daemon workers persist across Stop/Start. A slow inference may still
         # be unwinding; reusing the same worker prevents duplicate workers on restart.
         self._reset_stream_context()
