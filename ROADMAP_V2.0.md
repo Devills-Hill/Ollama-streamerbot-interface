@@ -5923,3 +5923,8 @@ A boundary review of `update_progress()` found that numeric timestamps were type
 ## Scheduler progress/action identity consistency — 2026-12-24
 
 A follow-up review found that structurally valid progress could name a different `action_id` from the running job receiving it. That could misattribute execution details in queue snapshots. The scheduler now checks the bounded progress action identity against the job's immutable action identity while holding the scheduler condition lock and rejects mismatches without mutating progress. Added a regression verifying a mismatched identity is rejected and the job retains no progress payload. Tests remain unexecuted; Phase 0 validation is still open.
+
+
+## Scheduler progress clock ordering — 2026-12-24
+
+The progress timestamp boundary now also rejects finite timestamps later than the scheduler's current monotonic clock. Such a future start time would otherwise be accepted and displayed as zero elapsed time until the clock caught up, concealing invalid progress data. The scheduler samples the current monotonic clock while holding its condition lock, rejects future timestamps before mutation, and reuses that sample for the update time. The timestamp regression now includes a future monotonic value. Tests remain unexecuted; Phase 0 validation is still open.
