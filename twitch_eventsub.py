@@ -139,14 +139,47 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     message = event.get("message")
     if message is not None:
         message = _object(message, "subscription message")
-        text_value = message.get("text", "")
+        text_value = message.get("text")
         if not isinstance(text_value, str) or len(text_value) > 5000:
             raise TwitchEventSubError("EventSub subscription message is invalid.")
         data["message"] = {"text": text_value}
+
+    # Validate the distinct EventSub schemas instead of accepting a partially
+    # populated envelope as a real subscription lifecycle event.
+    tier = data.get("tier")
+    if tier not in {"1000", "2000", "3000"}:
+        raise TwitchEventSubError("EventSub subscription tier is invalid.")
+    if event_type == "channel.subscription.gift":
+        if (not isinstance(data.get("is_anonymous"), bool)
+                or isinstance(data.get("total"), bool)
+                or not isinstance(data.get("total"), int)
+                or data["total"] < 1 or data["total"] > 10000000):
+            raise TwitchEventSubError("EventSub gifted subscription details are incomplete.")
+        # Twitch omits gifter identity for anonymous gifts; non-anonymous gifts
+        # must carry all three stable/display identity fields.
+        if not data["is_anonymous"] and not all(
+                isinstance(data.get(key), str) and data[key].strip() and len(data[key]) <= 256
+                for key in ("user_id", "user_login", "user_name")):
+            raise TwitchEventSubError("EventSub gifter identity is incomplete.")
+    else:
+        if not all(isinstance(data.get(key), str) and data[key].strip() and len(data[key]) <= 256
+                   for key in ("user_id", "user_login", "user_name")):
+            raise TwitchEventSubError("EventSub subscriber identity is incomplete.")
+        if event_type in {"channel.subscribe", "channel.subscription.end"}:
+            if not isinstance(data.get("is_gift"), bool):
+                raise TwitchEventSubError("EventSub subscription gift flag is invalid.")
+        if event_type == "channel.subscription.message":
+            if ("message" not in data or isinstance(data.get("cumulative_months"), bool)
+                    or not isinstance(data.get("cumulative_months"), int)
+                    or data["cumulative_months"] < 1 or data["cumulative_months"] > 10000000):
+                raise TwitchEventSubError("EventSub subscription message details are incomplete.")
+
     actor_id = data.get("user_id")
     if actor_id is not None and (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256):
         raise TwitchEventSubError("EventSub subscriber identity is invalid.")
     occurred_at = metadata.get("message_timestamp")
+    if not isinstance(occurred_at, str) or not occurred_at.strip() or len(occurred_at) > 80:
+        raise TwitchEventSubError("EventSub subscription timestamp is invalid.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id if isinstance(actor_id, str) else None,
