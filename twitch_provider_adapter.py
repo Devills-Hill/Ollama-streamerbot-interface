@@ -258,16 +258,31 @@ class NativeTwitchProviderAdapter:
             getattr(self._websocket, "broadcaster_subscriptions_status", "not_configured")
             if self._websocket is not None else "not_configured"
         )
+        optional_status = (
+            getattr(self._websocket, "optional_subscription_status", {})
+            if self._websocket is not None else {}
+        )
+        def subscription_capability(name):
+            item = optional_status.get(name) if isinstance(optional_status, dict) else None
+            state = item.get("status") if isinstance(item, dict) else None
+            if state == "enabled":
+                return "supported"
+            if state == "unavailable":
+                return "unsupported"
+            return "unknown"
+
         broadcaster_subscription_capability = (
-            "supported" if broadcaster_subscription_state == "enabled" else "unknown"
+            "supported" if broadcaster_subscription_state == "enabled"
+            else "unsupported" if broadcaster_subscription_state == "unavailable"
+            else "unknown"
         )
         return [
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
             Capability("chat.reply", "supported", "Helix Send Chat Message replies to the verified triggering chat message ID."),
-            Capability("stream.lifecycle", "supported", "EventSub stream.online and stream.offline subscriptions are enabled."),
-            Capability("channel.follow", "supported", "EventSub channel.follow v2 uses the authorized moderator account."),
-            Capability("channel.raid", "supported", "EventSub channel.raid v1 is subscribed for the configured target broadcaster; Twitch requires no event-specific scope."),
+            Capability("stream.lifecycle", subscription_capability("stream_lifecycle"), "Availability reflects the latest EventSub stream lifecycle subscription attempt."),
+            Capability("channel.follow", subscription_capability("follows"), "Availability reflects the latest EventSub follow subscription attempt."),
+            Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
             Capability("channel.subscription", broadcaster_subscription_capability, "Broadcaster-owned subscription events require a matching broadcaster grant with channel:read:subscriptions; authorization failures do not interrupt chat."),
             Capability("channel.reward_redemption", broadcaster_subscription_capability, "Channel Points redemptions require a matching broadcaster grant with channel:read:redemptions; authorization failures do not interrupt chat."),
             Capability("chat.moderation",
