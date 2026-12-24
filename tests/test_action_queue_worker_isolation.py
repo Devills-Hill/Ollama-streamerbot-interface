@@ -139,3 +139,46 @@ class QueueWorkerIsolationTests(unittest.TestCase):
             self.assertEqual(next_job["status"], "completed")
         finally:
             scheduler.shutdown(wait=True, timeout=2)
+
+    def test_fatal_running_journal_error_blocks_side_effects_and_admission(self):
+        class FatalStartJournal:
+            unavailable = False
+
+            def record(self, job_id, action_id, queue_id, state):
+                if state == "running":
+                    raise SystemExit("journal backend terminated during start write")
+
+        journal = FatalStartJournal()
+        scheduler = ActionQueueScheduler(
+            default_capacity=2,
+            default_workers=1,
+            invocation_journal=journal,
+        )
+        invoked = threading.Event()
+        try:
+            job_id = scheduler.submit(
+                "fatal-start-journal",
+                lambda _cancel: invoked.set(),
+            )
+            deadline = time.monotonic() + 2
+            job = None
+            while time.monotonic() < deadline:
+                job = next(
+                    (item for item in scheduler.snapshot(include_completed=True)["jobs"]
+                     if item["id"] == job_id),
+                    None,
+                )
+                if job is not None and job["status"] == "failed":
+                    break
+                time.sleep(0.01)
+
+            self.assertIsNotNone(job)
+            self.assertEqual(job["status"], "failed")
+            self.assertFalse(invoked.is_set())
+            health = scheduler.lifecycle_snapshot()
+            self.assertTrue(health["invocation_journal_degraded"])
+            self.assertEqual(health["workers_alive"], 8)
+            with self.assertRaises(Exception):
+                scheduler.submit("must-remain-blocked", lambda _cancel: None)
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
