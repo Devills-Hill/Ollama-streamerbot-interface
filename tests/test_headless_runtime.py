@@ -2660,7 +2660,7 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
                 data={"user_id": "viewer-1"},
             )
             stale_generation = runtime._connection_generation
-            runtime._connection_generation += 1
+            runtime.stop()
             self.assertFalse(runtime.queue_normalized_provider_event(
                 event, connection_generation=stale_generation,
             ))
