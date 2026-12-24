@@ -353,6 +353,50 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class SandboxedFileExistenceDefinitionTests(unittest.TestCase):
+    def test_file_and_folder_existence_schemas_normalize_paths_and_defaults(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "file", "type": "file.exists", "enabled": True,
+            "name": "Check file", "config": {"path": "assets\\\welcome.txt"},
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(validated["subactions"][0]["config"], {
+            "path": "assets/welcome.txt", "variable_name": "fileExists",
+        })
+
+        action["subactions"] = [{
+            "id": "folder", "type": "folder.exists", "enabled": True,
+            "name": "Check folder", "config": {"path": "assets", "variable_name": "hasAssets"},
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(validated["subactions"][0]["config"]["variable_name"], "hasAssets")
+
+    def test_file_and_folder_existence_schemas_reject_escape_paths_and_unknown_fields(self):
+        for kind, path in (
+            ("file.exists", "../secret.txt"),
+            ("folder.exists", "/etc"),
+            ("file.exists", "C:/Windows"),
+            ("folder.exists", "assets/../../secret"),
+        ):
+            with self.subTest(kind=kind, path=path):
+                action = sample_action()
+                action["subactions"] = [{
+                    "id": "check", "type": kind, "enabled": True,
+                    "name": "Check", "config": {"path": path},
+                }]
+                with self.assertRaises(ValueError):
+                    validate_action_definition(action)
+
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "check", "type": "file.exists", "enabled": True,
+            "name": "Check", "config": {"path": "safe.txt", "arbitrary": True},
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+
 class NativeSubscriptionTriggerConfigTests(unittest.TestCase):
     def test_subscription_trigger_accepts_bounded_tier_and_gift_filters(self):
         from action_definitions import validate_action_definition
