@@ -25,6 +25,10 @@ class TestRunnerSelectionTests(unittest.TestCase):
             ROOT / "tools" / "validate_test_run.py",
             self.root / "tools" / "validate_test_run.py",
         )
+        shutil.copy2(
+            ROOT / "tools" / "redact_test_output.py",
+            self.root / "tools" / "redact_test_output.py",
+        )
 
     def tearDown(self):
         self.temp_dir.cleanup()
@@ -208,6 +212,8 @@ class TestRunnerSelectionTests(unittest.TestCase):
         result = self.run_runner("--focus", "test_example.py")
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("SUCCESS_PATH_SECRET", result.stdout + result.stderr)
+        self.assertIn("[REDACTED: first-run dashboard access token]", result.stdout)
         report_dir = pathlib.Path(
             (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
         )
