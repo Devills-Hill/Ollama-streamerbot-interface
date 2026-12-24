@@ -2692,6 +2692,30 @@ class NativeEventQueueShutdownContentionTests(unittest.TestCase):
 
 
 class NativeTwitchStaleCallbackTests(unittest.TestCase):
+    def test_native_callback_is_rejected_after_stop_signal_before_generation_changes(self):
+        from provider_contracts import NormalizedEvent
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        try:
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", channel_id="channel-1",
+                event_type="channel.follow", delivery_id="delivery-stopping",
+                data={"user_id": "viewer-1"},
+            )
+            generation = runtime._connection_generation
+            runtime.stop_event.set()
+            self.assertFalse(runtime.queue_normalized_provider_event(
+                event, connection_generation=generation,
+            ))
+            snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["stale_connection_events"], 1)
+            self.assertEqual(snapshot["event_queue_depth"], 0)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_callback_from_superseded_connection_is_rejected(self):
         from provider_contracts import NormalizedEvent
         runtime = HeadlessChatbotRuntime(
