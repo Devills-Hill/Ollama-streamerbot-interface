@@ -464,7 +464,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         elif kind == "condition":
             source = config.get("source")
             operator = config.get("operator")
-            operators = {"equals", "not_equals", "equals_ignore_case", "not_equals_ignore_case", "contains", "greater_than",
+            operators = {"equals", "not_equals", "equals_ignore_case", "not_equals_ignore_case", "contains", "regex_match", "greater_than",
                          "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists", "one_of", "not_one_of", "truthy", "falsy"}
             if source == "membership_group":
                 if operator not in {"is_member", "is_not_member"}:
@@ -492,6 +492,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                         raise ValueError("Membership condition values must be JSON scalars.")
                 elif isinstance(comparison, (dict, list)):
                     raise ValueError("Condition comparison value must be a JSON scalar.")
+                if operator == "regex_match" and (not isinstance(comparison, str) or not comparison or len(comparison) > 256):
+                    raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
             if "children" not in raw:
                 raise ValueError("Condition sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)

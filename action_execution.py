@@ -579,8 +579,29 @@ class ActionExecutionEngine:
                                 matched = actual is False
                             elif operator == "equals":
                                 matched = type(actual) is type(expected) and actual == expected
-                            elif operator == "not_equals":
-                                matched = not (type(actual) is type(expected) and actual == expected)
+                            elif operator == "regex_match":
+                                if not isinstance(actual, str) or not isinstance(expected, str):
+                                    raise TypeError("Regex Match requires text input and a text pattern.")
+                                if len(actual) > 4096 or len(expected) > 256:
+                                    raise ValueError("Regex Match input exceeds its safety limit.")
+                                # Restrict constructs that can trigger unbounded backtracking.
+                                if re.search(r"\\\\[1-9]|\\(\\?[=!<]|\\(\\?>|\\(\\?\\(", expected):
+                                    raise ValueError("Regex construct is outside the supported safe subset.")
+                                if re.search(r"\\)(?:[*+?]|\\{[0-9])", expected):
+                                    raise ValueError("Quantified regex groups are not supported.")
+                                pattern = re.sub(r"\\(\\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\\1>", expected)
+                                pattern = re.sub(r"\\(\\?'([A-Za-z_][A-Za-z0-9_]*)'", r"(?P<\\1>", pattern)
+                                compiled = re.compile(pattern)
+                                if compiled.groups > 32:
+                                    raise ValueError("Regex Match supports at most 32 capture groups.")
+                                found_match = compiled.search(actual)
+                                matched = found_match is not None
+                                context.variables.set("match.count", compiled.groups + 1 if found_match else 0)
+                                context.variables.set("match[0]", found_match.group(0) if found_match else "")
+                                for capture_index in range(1, compiled.groups + 1):
+                                    context.variables.set(f"match[{capture_index}]", (found_match.group(capture_index) or "") if found_match else "")
+                                for capture_name in compiled.groupindex:
+                                    context.variables.set(capture_name, (found_match.group(capture_name) or "") if found_match else "")
                             elif operator in {"equals_ignore_case", "not_equals_ignore_case"}:
                                 if not isinstance(actual, str) or not isinstance(expected, str):
                                     raise TypeError("Case-insensitive equality requires text values.")
