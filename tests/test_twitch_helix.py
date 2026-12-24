@@ -213,5 +213,18 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(self.session.calls, [])
 
 
+    def test_lookup_rejects_scalar_string_inputs(self):
+        with self.assertRaises(ValueError):
+            self.client.get_users(logins="someuser")
+        with self.assertRaises(ValueError):
+            self.client.get_users(user_ids="123")
+        self.assertEqual(self.session.calls, [])
+
+    def test_stream_lookup_rejects_scalar_string_inputs(self):
+        with self.assertRaises(ValueError):
+            self.client.get_streams(user_ids="123")
+        self.assertEqual(self.session.calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()
