@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -90,6 +90,19 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         step = {"id": step_id, "type": kind, "enabled": enabled,
                 "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
                 "config": config, "weight": weight}
+        if kind == "logic.while":
+            source, name, operator = config.get("source"), config.get("name"), config.get("operator")
+            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
+                raise ValueError("While requires a variable or argument name.")
+            if operator not in {"equals", "not_equals", "less_than", "greater_than"} or "value" not in config:
+                raise ValueError("While comparison is unsupported or missing a value.")
+            maximum = config.get("max_iterations", 100)
+            if isinstance(maximum, bool) or not isinstance(maximum, int) or not 1 <= maximum <= 1000:
+                raise ValueError("While maximum iterations must be from 1 to 1000.")
+            if not isinstance(config.get("ignore_case", False), bool):
+                raise ValueError("While ignore_case must be boolean.")
+            if set(config) - {"source", "name", "operator", "value", "max_iterations", "ignore_case"}:
+                raise ValueError("While contains unsupported configuration fields.")
         if kind == "flow.stop" and config:
             raise ValueError("Stop-flow does not accept configuration fields.")
         if kind == "log.write":
