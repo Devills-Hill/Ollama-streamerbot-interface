@@ -5930,6 +5930,25 @@ class UnavailableInvocationJournalInventoryTests(unittest.TestCase):
             )
             self.assertEqual(artifact.read_bytes(), b"partial")
 
+    def test_malformed_inventory_result_is_reported_as_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+
+            with patch.object(
+                webapp, "inspect_unverified_evidence_files",
+                return_value={"status": "detected", "count": "one", "items": [], "truncated": False},
+            ):
+                journal = webapp._build_unavailable_action_invocation_journal(
+                    root, "storage_unavailable"
+                )
+
+            self.assertEqual(
+                journal.snapshot()["recovery"]["unverified_evidence_files"],
+                {"status": "unavailable", "count": 0, "items": [], "truncated": False},
+            )
+
     def test_storage_failure_retains_all_recovery_inventories(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
