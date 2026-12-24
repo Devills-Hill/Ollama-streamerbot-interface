@@ -657,10 +657,11 @@ class NativeActionService:
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
             queue_id = config.get("queue_id", "default")
+            clear_pending = config.get("clear_pending", False)
             try:
-                self.scheduler.pause(queue_id)
+                self.scheduler.pause(queue_id, clear_pending=clear_pending)
             except (TypeError, ValueError):
-                return StepExecutionOutcome("Action queue could not be paused; check the queue ID.")
+                return StepExecutionOutcome("Action queue could not be paused; check the queue ID and clear-pending setting.")
             return None
 
         def queue_resume(config: Mapping[str, Any], context: ExecutionContext,

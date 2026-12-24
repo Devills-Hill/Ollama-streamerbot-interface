@@ -208,7 +208,15 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if not isinstance(queue_id, str) or not re.fullmatch(r"(?:all|[A-Za-z0-9._-]{1,64})", queue_id):
                 raise ValueError("Queue control requires a valid queue ID or all.")
             config["queue_id"] = queue_id
-            if set(config) - {"queue_id"}:
+            if kind == "queue.pause":
+                clear_pending = config.get("clear_pending", False)
+                if not isinstance(clear_pending, bool):
+                    raise ValueError("Queue pause clear_pending must be a boolean.")
+                config["clear_pending"] = clear_pending
+                allowed_queue_fields = {"queue_id", "clear_pending"}
+            else:
+                allowed_queue_fields = {"queue_id"}
+            if set(config) - allowed_queue_fields:
                 raise ValueError("Queue control contains unsupported configuration fields.")
         if kind in {"file.exists", "folder.exists"}:
             path = config.get("path")

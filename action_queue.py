@@ -422,7 +422,15 @@ class ActionQueueScheduler:
             self._condition.notify_all()
             return True
 
-    def pause(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
+    def pause(self, queue_id: str = DEFAULT_QUEUE_ID, *, clear_pending: bool = False) -> int:
+        """Pause admission atomically, optionally cancelling all pending jobs.
+
+        The pause flag and pending cancellation share the scheduler condition
+        lock, so no worker can dequeue another pending job between the two
+        operations. Running jobs are deliberately not interrupted.
+        """
+        if type(clear_pending) is not bool:
+            raise TypeError("clear_pending must be a boolean.")
         with self._condition:
             validated = self._validate_queue_id(queue_id)
             if validated == "all":
@@ -434,7 +442,28 @@ class ActionQueueScheduler:
                 targets = (queue,)
             for queue in targets:
                 queue.paused = True
+            cancelled = 0
+            if clear_pending:
+                now = time.monotonic()
+                for queue in targets:
+                    while queue.pending:
+                        job_id = queue.pending.popleft()
+                        job = self._jobs.get(job_id)
+                        if job is None or job.status != "pending":
+                            continue
+                        job.cancellation.set()
+                        job.status = "cancelled"
+                        job.finished_at = now
+                        cancelled += 1
+                        if self._invocation_journal is not None:
+                            try:
+                                self._invocation_journal.record(
+                                    job.job_id, job.action_id, job.queue_id, "cancelled",
+                                )
+                            except BaseException:
+                                self._journal_degraded = True
             self._condition.notify_all()
+            return cancelled
 
     def resume(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
         with self._condition:
