@@ -5758,6 +5758,21 @@ void initialiseDashboardAccess();
      const random=make("input");random.type="checkbox";random.checked=step.config.random===true;const randomLabel=make("label","Choose children randomly (weighted) ");randomLabel.prepend(random);row.append(randomLabel);
      random.addEventListener("change",()=>{step.config.random=random.checked;markDirty()});
      const addChild=make("button","Add child step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetElseId=null;state.targetGroupId=step.id;state.targetActionId=state.selectedId;byId("actions-step-type").focus();status("New sub-actions will be added inside "+step.name+".")});row.append(addChild);
+    }else if(step.type==="logic.switch"){
+      const switchName=make("input");switchName.maxLength=64;switchName.value=step.config.name||"";switchName.setAttribute("aria-label","Switch value name");
+      const source=make("select");[["variable","Execution variable"],["argument","Event argument"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;source.append(option)});source.value=step.config.source||"variable";
+      row.append(make("label","Switch value source"),source,make("label","Value name"),switchName);
+      readStepConfig=()=>({source:source.value,name:switchName.value});
+      const addCase=make("button","Add case","secondary");addCase.type="button";addCase.addEventListener("click",()=>{step.children.push({id:"case-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"logic.case",enabled:true,name:"Case",config:{value:""},children:[],weight:1});markDirty();renderDetail()});row.append(addCase);
+      const addDefault=make("button","Add default branch","secondary");addDefault.type="button";addDefault.disabled=step.children.some(branch=>branch.type==="logic.default");addDefault.addEventListener("click",()=>{step.children.push({id:"default-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:"logic.default",enabled:true,name:"Default",config:{},children:[],weight:1});markDirty();renderDetail()});row.append(addDefault);
+    }else if(step.type==="logic.case"){
+      const caseValue=make("textarea");caseValue.rows=2;caseValue.value=JSON.stringify(step.config.value??"",null,2);caseValue.setAttribute("aria-label","Switch case value as JSON scalar");
+      row.append(make("label","Match value (JSON scalar)"),caseValue);
+      readStepConfig=()=>{const value=JSON.parse(caseValue.value);if(value!==null&&typeof value==="object")throw new Error("Case values must be JSON scalars.");return {value}};
+      const addChild=make("button","Add case step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetElseId=null;state.targetGroupId=step.id;state.targetActionId=state.selectedId;byId("actions-step-type").focus();status("New sub-actions will run when this case matches.")});row.append(addChild);
+    }else if(step.type==="logic.default"){
+      readStepConfig=()=>({});
+      const addChild=make("button","Add default step","secondary");addChild.type="button";addChild.addEventListener("click",()=>{state.targetElseId=null;state.targetGroupId=step.id;state.targetActionId=state.selectedId;byId("actions-step-type").focus();status("New sub-actions will run when no case matches.")});row.append(addChild);
     }else if(step.type==="condition"){
       const conditionName=make("input");conditionName.value=step.name||"Condition";conditionName.maxLength=160;conditionName.setAttribute("aria-label","Condition name");conditionName.addEventListener("input",()=>{step.name=conditionName.value;markDirty()});row.append(make("label","Condition name"),conditionName);
       const source=make("select");[["variable","Execution variable"],["argument","Event argument"],["membership_group","Viewer membership group"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;source.append(option)});source.value=step.config.source||"variable";
@@ -5870,7 +5885,7 @@ void initialiseDashboardAccess();
      }
      const apply=make("button","Apply step config","secondary");apply.type="button";apply.addEventListener("click",()=>{try{step.config=readStepConfig();markDirty();status("Sub-action configuration updated in the draft.")}catch(error){status("Invalid sub-action configuration: "+error.message)}});row.append(apply);
     }
-    steps.append(row);if((step.type==="group"||step.type==="condition")&&step.children)renderSteps(step.children,depth+1);if(step.type==="condition"&&Array.isArray(step.else_children)&&step.else_children.length){const branch=make("p","Else branch · runs when condition does not match");branch.className="muted";branch.style.marginLeft=((depth+1)*14)+"px";steps.append(branch);renderSteps(step.else_children,depth+1)}
+    steps.append(row);if((step.type==="group"||step.type==="condition"||step.type==="logic.switch"||step.type==="logic.case"||step.type==="logic.default")&&step.children)renderSteps(step.children,depth+1);if(step.type==="condition"&&Array.isArray(step.else_children)&&step.else_children.length){const branch=make("p","Else branch · runs when condition does not match");branch.className="muted";branch.style.marginLeft=((depth+1)*14)+"px";steps.append(branch);renderSteps(step.else_children,depth+1)}
    });
   };
   renderSteps(a.subactions);if(!a.subactions.length)steps.append(make("p","No sub-actions yet."));
@@ -6287,6 +6302,7 @@ void initialiseDashboardAccess();
   "action.run":{purpose:"Runs another saved native action inline as a nested action.",settings:"Select the target action ID and optional validated argument object.",requirements:"Target must exist and be enabled; cycles, nesting depth, shared step budget and deadline are enforced."},
   "group":{purpose:"Organizes steps into a nested sequential or weighted-random group.",settings:"Group name and optional random selection mode; child weights control selection probability.",requirements:"Nested depth and shared execution budgets are bounded; empty or all-disabled random groups have no side effects."},
   "condition":{purpose:"Runs nested steps only when a typed variable or event argument satisfies a condition.",settings:"Choose variable or argument source, exact name, comparison operator and an optional scalar value.",requirements:"Missing values and incompatible comparisons fail closed; nested steps share execution limits and cancellation."},
+  "logic.switch":{purpose:"Runs exactly one matching case branch based on a live variable or event argument.",settings:"Choose the source and name, then add typed case values and an optional default branch.",requirements:"Comparison is exact and type-sensitive; only the first matching case executes; duplicate cases and multiple/non-final defaults are rejected."},
   "logic.while":{purpose:"Repeats child steps while a live variable or argument comparison remains true.",settings:"Configure source, name, operator, typed comparison value and a maximum iteration count (1–1,000).",requirements:"The condition is re-evaluated every iteration; cancellation, deadline and shared step budgets apply."},
   "logic.loop-break":{purpose:"Exits the nearest enclosing While loop and continues the parent action.",settings:"No configuration.",requirements:"Must execute inside a While loop; nested loops are isolated."},
   "logic.loop-continue":{purpose:"Skips the rest of the current iteration and re-evaluates the nearest While condition.",settings:"No configuration.",requirements:"Must execute inside a While loop; nested loops are isolated."}
@@ -6310,6 +6326,7 @@ void initialiseDashboardAccess();
   else if(type==="action.run")config={action_id:value};
   else if(type==="condition")config={source:"variable",name:value||"value",operator:"equals",value:""};
   else if(type==="logic.while")config={source:"variable",name:value||"value",operator:"equals",value:true,max_iterations:100,ignore_case:false};
+  else if(type==="logic.switch")config={source:"variable",name:value||"value"};
   else if(type==="logic.loop-break"||type==="logic.loop-continue"||type==="flow.stop"||type==="logic.break")config={};
   else if(type==="comment")config={text:value||""};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
@@ -6317,7 +6334,7 @@ void initialiseDashboardAccess();
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
   else if(type==="folder.exists")config={path:value||"",variable_name:"folderExists"};
   else config={message:value};
-  const item={id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config,weight:1};if(type==="condition")item.children=[];items.push(item);
+  const item={id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config,weight:1};if(["condition","logic.switch"].includes(type))item.children=[];items.push(item);
   recordRecentType(type);
  };
  const recordRecentType=type=>{state.recentTypes=[type,...state.recentTypes.filter(item=>item!==type)].slice(0,5);saveTypeLists();renderQuickAdd()};
