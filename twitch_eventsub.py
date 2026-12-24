@@ -989,7 +989,7 @@ class TwitchEventSubWebSocketClient:
                     ]
                     self.broadcaster_subscriptions_status = (
                         "enabled" if all(item == "enabled" for item in broadcaster_states)
-                        else "partial" if any(item == "enabled" for item in broadcaster_states)
+                        else "partial" if any(item in {"enabled", "partial"} for item in broadcaster_states)
                         else "unavailable"
                     )
                     self.broadcaster_subscriptions_error = "subscription_revoked"
@@ -1050,7 +1050,7 @@ class TwitchEventSubWebSocketClient:
             states = [item["status"] for item in value.values()]
             family_status = (
                 "enabled" if all(state == "enabled" for state in states)
-                else "partial" if any(state == "enabled" for state in states)
+                else "partial" if any(state in {"enabled", "partial"} for state in states)
                 else "unavailable"
             )
             reasons = [item.get("reason", "") for item in value.values()
@@ -1170,7 +1170,7 @@ class TwitchEventSubWebSocketClient:
                             if self.optional_subscription_status.get(name, {}).get("status") != "enabled"]
                 self.broadcaster_subscriptions_error = failures[0] if failures else "Unavailable"
                 result["broadcaster_subscriptions"] = {
-                    "status": "partial" if any(state == "enabled" for state in states) else "unavailable",
+                    "status": "partial" if any(state in {"enabled", "partial"} for state in states) else "unavailable",
                     "reason": self.broadcaster_subscriptions_error,
                 }
         self._session_id = session_id
