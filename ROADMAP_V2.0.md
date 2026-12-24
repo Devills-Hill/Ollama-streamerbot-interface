@@ -4877,3 +4877,10 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - Stable release and development branch are separate: do not present `develop` as production-ready.
 - Verification is local/manual; do not use GitHub Actions.
 
+
+
+### EventSub stop-during-backoff regression — December 24, 2026
+
+- [x] Add a deterministic worker-loop regression that requests Stop during reconnect backoff.
+- [x] Verify the worker exits in the stopped state without attempting another WebSocket connection.
+- [ ] Execute EventSub worker lifecycle tests, including repeated stop/start and real socket shutdown timing. No GitHub Actions.
