@@ -5533,3 +5533,8 @@ The credential writer already sets mode 0600 on the newly created temporary file
 ### Twitch credential reads reject permissive file modes — 2026-12-24
 
 Credential reads previously changed an existing file's mode through its open descriptor before parsing. If that inode had another hard link, this could unexpectedly change permissions on the linked path too. Reads now fail closed when group or other permission bits are present, without mutating the existing inode. Credential creation continues to set mode 0600 before atomic replacement. Added a regression proving a 0644 file is rejected and its permissions remain unchanged. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
+
+
+### Native Twitch credential API acceptance regressions — 2026-12-24
+
+Added HTTP integration regressions for the dashboard credential lifecycle: authenticated status reports only configured/source/revision metadata; credential save never echoes secret material; stale editor revisions return 409 without overwriting the current secret; and clear removes dashboard credentials without exposing secret values. These tests are committed but not executed. Browser, full regression, clean-container and live OAuth acceptance remain open.
