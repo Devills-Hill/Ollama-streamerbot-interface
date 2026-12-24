@@ -39,6 +39,52 @@ class ProviderIdentity:
 
 
 @dataclass(frozen=True)
+class ProviderResourceIdentity:
+    """Stable identity for a provider-owned resource within one account."""
+
+    provider: str
+    platform: str
+    account_id: str
+    resource_type: str
+    resource_id: str
+
+    def __post_init__(self) -> None:
+        for field in ("provider", "platform", "account_id", "resource_type", "resource_id"):
+            maximum = MAX_EVENT_TYPE if field == "resource_type" else MAX_ID
+            object.__setattr__(self, field, _bounded_text(getattr(self, field), field, maximum))
+
+    @property
+    def key(self) -> str:
+        import json
+        return json.dumps(
+            [self.provider, self.platform, self.account_id, self.resource_type, self.resource_id],
+            ensure_ascii=False, separators=(",", ":"),
+        )
+
+
+@dataclass(frozen=True)
+class ProviderDeliveryIdentity:
+    """A provider-issued delivery identity scoped to its owning account."""
+
+    provider: str
+    platform: str
+    account_id: str
+    delivery_id: str
+
+    def __post_init__(self) -> None:
+        for field in ("provider", "platform", "account_id", "delivery_id"):
+            object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
+
+    @property
+    def key(self) -> str:
+        import json
+        return json.dumps(
+            [self.provider, self.platform, self.account_id, self.delivery_id],
+            ensure_ascii=False, separators=(",", ":"),
+        )
+
+
+@dataclass(frozen=True)
 class NormalizedEvent:
     provider: str
     platform: str
