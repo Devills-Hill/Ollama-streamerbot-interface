@@ -1228,6 +1228,13 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
             self.assertTrue(journal.terminal_attempted.wait(1))
 
             deadline = time.monotonic() + 1
+            while time.monotonic() < deadline:
+                if scheduler.lifecycle_snapshot()["invocation_journal_degraded"]:
+                    break
+                time.sleep(0.01)
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+
+            deadline = time.monotonic() + 1
             job = None
             while time.monotonic() < deadline:
                 job = next(
