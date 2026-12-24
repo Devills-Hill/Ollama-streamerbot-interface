@@ -5947,6 +5947,14 @@ void initialiseDashboardAccess();
       readStepConfig=()=>{const result={name:name.value,scope:scope.value,persisted:persisted.checked,mode:mode.value};
        if(mode.value==="set"||value.value.trim())result.value=JSON.parse(value.value);
        return result};
+     }else if(step.type==="points.definition.create"){
+      const id=make("input");id.maxLength=64;id.value=step.config.definition_id||"points";
+      const name=make("input");name.maxLength=128;name.value=step.config.name||"Points";
+      const currency=make("input");currency.maxLength=64;currency.value=step.config.currency||"Points";
+      const starting=make("input");starting.type="number";starting.min="0";starting.step="1";starting.value=String(step.config.starting_balance??0);
+      row.append(make("label","Definition ID"),id,make("label","Display name"),name,
+       make("label","Currency label"),currency,make("label","Starting balance for new users"),starting);
+      readStepConfig=()=>({definition_id:id.value,name:name.value,currency:currency.value,starting_balance:Number(starting.value)});
      }else if(["points.get","points.award","points.spend","points.set"].includes(step.type)){
       const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
       const platform=make("input");platform.maxLength=48;platform.value=step.config.platform||"";
