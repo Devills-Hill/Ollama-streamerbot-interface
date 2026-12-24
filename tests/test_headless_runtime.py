@@ -192,6 +192,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(adapter.sent, [])
         runtime.native_action_service.shutdown()
 
+    def test_output_diagnostics_are_bounded_privacy_safe_and_in_snapshot(self):
+        runtime = self.make_runtime()
+        for _ in range(60):
+            runtime._record_output_diagnostic(
+                "action_chat", "TWITCH", "sent", "provider_confirmed",
+            )
+        snapshot = runtime.snapshot()
+        self.assertEqual(len(snapshot["output_diagnostics"]), 50)
+        self.assertEqual(snapshot["output_diagnostics"][-1]["kind"], "action_chat")
+        self.assertEqual(snapshot["output_diagnostics"][-1]["platform"], "twitch")
+        self.assertEqual(snapshot["output_diagnostics"][-1]["status"], "sent")
+        self.assertNotIn("message", snapshot["output_diagnostics"][-1])
+        runtime._record_output_diagnostic(
+            "arbitrary", "provider-secret", "unexpected", "viewer payload and token",
+        )
+        entry = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(entry["kind"], "chat")
+        self.assertEqual(entry["platform"], "unknown")
+        self.assertEqual(entry["status"], "unknown")
+        self.assertEqual(entry["reason"], "provider_rejected")
+        self.assertNotIn("viewer payload", repr(entry))
+        runtime.native_action_service.shutdown()
+
     def test_native_action_chat_uses_active_provider_and_rechecks_safety(self):
         from provider_contracts import DeliveryResult, OutboundMessage
         runtime = self.make_runtime()
