@@ -1376,6 +1376,43 @@ class JournalRestoreBackupBoundaryTests(unittest.TestCase):
             self.assertEqual(backup.read_bytes(), original_active)
 
 
+    def test_backup_descriptor_close_failure_reports_preserved_backup_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            original_active = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            real_open = os.open
+            real_close = os.close
+            backup_fds = set()
+
+            def track_backup_open(path, flags, *args, **kwargs):
+                fd = real_open(path, flags, *args, **kwargs)
+                if isinstance(path, str) and path.startswith("native_action_invocations-pre-restore-"):
+                    backup_fds.add(fd)
+                return fd
+
+            def close_backup_then_raise(fd):
+                real_close(fd)
+                if fd in backup_fds:
+                    backup_fds.remove(fd)
+                    raise OSError("injected pre-restore backup close failure")
+
+            with patch.object(journal_module.os, "open", side_effect=track_backup_open), \\
+                    patch.object(journal_module.os, "close", side_effect=close_backup_then_raise):
+                with self.assertRaises(journal_module.JournalRestoreBackupDurabilityUncertain) as raised:
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                             preview["sha256"], preview["active_sha256"])
+
+            error = raised.exception
+            backup = root / "journal-recovery" / error.filename
+            self.assertEqual(backup.read_bytes(), original_active)
+            self.assertEqual(error.size_bytes, len(original_active))
+            self.assertEqual(error.sha256, hashlib.sha256(original_active).hexdigest())
+            self.assertEqual(active.read_bytes(), original_active)
+
+
 class PreRestoreBackupInventoryTests(unittest.TestCase):
     def test_startup_reports_preserved_pre_restore_backups_without_opening_them(self):
         with tempfile.TemporaryDirectory() as directory:
