@@ -225,3 +225,8 @@ The provider-neutral NormalizedEvent contract and offline replay fixture parser 
 ## Native trigger string-filter validation
 
 The trigger router now rejects present null, empty or non-string values for common identity filters and the applicable chat, subscription, raid and reward string filters. This prevents malformed persisted configuration from being treated as an omitted filter and silently broadening a trigger. Regression coverage verifies fail-closed routing and delivery-claim preservation. This is native trigger hardening, not additional legacy sub-action parity; tests remain unexecuted.
+
+
+## Authoritative subscription subtype matching
+
+The native trigger router now treats a specific normalized subscription event type as authoritative when deriving gift status. Only a generic `channel.subscription` envelope may use a recognized subtype from payload metadata; contradictory subtype/gift metadata fails closed. Regression coverage is committed but unexecuted. This is native event-routing hardening, not additional legacy sub-action parity or live acceptance.
