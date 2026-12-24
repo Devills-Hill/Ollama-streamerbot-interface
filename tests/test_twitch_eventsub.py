@@ -165,6 +165,41 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(reward["type"], "channel.channel_points_custom_reward_redemption.add")
         self.assertEqual(session.calls[-1]["headers"]["Authorization"], "Bearer broadcaster-user-token")
 
+    def test_channel_subscription_family_propagates_transient_failure(self):
+        from twitch_eventsub import TwitchEventSubTransientError
+        class TokenProvider:
+            def get_valid_access_token(self):
+                return "broadcaster-user-token"
+        class Session:
+            pass
+        client = TwitchEventSubSubscriptionClient("client-id", TokenProvider(), session=Session())
+        attempts = []
+        def create(body, *, expected_type, session_id):
+            attempts.append(expected_type)
+            if expected_type == "channel.subscription.gift":
+                raise TwitchEventSubTransientError("temporary service failure")
+            return {"status": "enabled", "type": expected_type}
+        client._create_subscription = create
+        with self.assertRaises(TwitchEventSubTransientError):
+            client.subscribe_channel_subscriptions(
+                broadcaster_user_id="channel-1", session_id="session-1",
+            )
+        self.assertEqual(attempts, ["channel.subscribe", "channel.subscription.gift"])
+
+    def test_optional_subscription_propagates_transient_failure(self):
+        from twitch_eventsub import TwitchEventSubTransientError
+        class BotSubscriptions:
+            def subscribe_chat_messages(self, **kwargs):
+                return {"chat": {"status": "enabled"}}
+            def subscribe_stream_lifecycle(self, **kwargs):
+                raise TwitchEventSubTransientError("temporary service failure")
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=BotSubscriptions(), on_event=lambda event: True,
+        )
+        with self.assertRaises(TwitchEventSubTransientError):
+            client._subscribe("session-1")
+
     def test_channel_subscription_family_preserves_partial_success(self):
         class TokenProvider:
             def get_valid_access_token(self):
