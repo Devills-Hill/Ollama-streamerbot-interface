@@ -6010,3 +6010,8 @@ A recovery review found that a failed forensic evidence write followed by failed
 ### P0 follow-up — startup recovery diagnostics isolation
 
 Unavailable invocation-journal startup now isolates each bounded recovery inventory inspector. An unexpected diagnostic exception or malformed inspector result is represented as an `unavailable` inventory and cannot prevent construction of the fail-closed journal sentinel. The original journal remains unavailable and action admission remains closed. A focused regression covers an unexpected evidence-inventory exception; execution and exact-HEAD validation remain outstanding.
+
+
+### P0 follow-up — recovery inventory result-shape validation
+
+The isolated startup inventory boundary now validates the shared result envelope before accepting inspector output: status, bounded integer count, bounded item list, count/list agreement, boolean truncation flag and mapping-shaped items. Malformed results degrade to an explicit unavailable inventory rather than being exposed as if trustworthy diagnostics. Added a malformed-count regression. Test execution and exact-HEAD validation remain outstanding.
