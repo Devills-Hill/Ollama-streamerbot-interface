@@ -314,3 +314,8 @@ A late pinned recovery-directory descriptor close failure after candidate rename
 ## Cross-cutting recovery safety — candidate publication tracking correction
 
 Corrected candidate digest initialization and publication-state tracking for the late directory-close uncertainty path. The path now activates only after successful rename. Existing regression exercises the published candidate identity. Committed, not executed; recovery hardening only.
+
+
+## Cross-cutting recovery safety — candidate descriptor close no-retry
+
+Candidate file close errors are no longer retried because descriptor state may be ambiguous and the numeric fd may have been reused. Candidate publication aborts and temporary cleanup proceeds. Regression verifies a single close attempt and no published/temp artifact. Committed, not executed; recovery safety only.
