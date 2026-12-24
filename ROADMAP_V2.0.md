@@ -6098,3 +6098,8 @@ The confirmed restore path had the same exception-precedence gap previously corr
 ## Pre-restore backup source-read error precedence — 2026-12-24
 
 `_preserve_active_journal_snapshot()` could allow a source read/validation exception to be replaced by an `os.close(source_fd)` failure. It now preserves the original exception and chains the close failure, while attempting descriptor close once. Added a combined-failure regression that verifies the active journal remains byte-for-byte unchanged and no partial pre-restore backup is published. Source/test committed; execution remains pending.
+
+
+## Restore active-journal confirmation read hardening — 2026-12-24
+
+The initial active-journal confirmation read in `restore_journal_evidence()` now preserves a read/validation exception if descriptor close also fails, chaining the close error instead of masking the primary failure. It also compares descriptor identity, size, timestamps and mode before/after the bounded read and rejects short or concurrently changed content. Added a combined read/close failure regression asserting one close attempt and unchanged active journal. Source/test committed; tests remain unexecuted and Phase 0 validation remains open.
