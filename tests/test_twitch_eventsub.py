@@ -456,6 +456,72 @@ class TwitchEventSubTests(unittest.TestCase):
             plan_subscription_reconciliation(desired, [dict(id="same", type="x", version="1", status="enabled", condition={}, transport={"method": "websocket", "session_id": "s"}),
                                                        dict(id="same", type="x", version="1", status="enabled", condition={}, transport={"method": "websocket", "session_id": "s"})], session_id="s")
 
+    def test_reconcile_subscriptions_creates_only_missing_and_never_deletes(self):
+        class ReconcileSession:
+            def __init__(self): self.get_calls = 0; self.posts = []
+            def get(self, url, **kwargs):
+                self.get_calls += 1
+                return FakeResponse(status=200, payload={"data": [{
+                    "id": "already", "type": "channel.chat.message", "version": "1",
+                    "status": "enabled", "condition": {"broadcaster_user_id": "c"},
+                    "transport": {"method": "websocket", "session_id": "s"},
+                }], "pagination": {}})
+            def post(self, url, **kwargs):
+                self.posts.append(kwargs["json"])
+                body = kwargs["json"]
+                return FakeResponse(status=202, payload={"data": [{
+                    "id": "created", "type": body["type"], "status": "enabled",
+                    "transport": {"session_id": "s"},
+                }]})
+        session = ReconcileSession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        desired = [
+            {"type": "channel.chat.message", "version": "1", "condition": {"broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+            {"type": "channel.raid", "version": "1", "condition": {"to_broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+        ]
+        result = client.reconcile_subscriptions(desired, session_id="s")
+        self.assertEqual(len(session.posts), 1)
+        self.assertEqual(session.posts[0]["type"], "channel.raid")
+        self.assertEqual([item["subscription_id"] for item in result["matched"]], ["already", "created"])
+        self.assertEqual(result["missing"], [])
+        self.assertEqual(result["created"][0]["subscription_id"], "created")
+
+    def test_reconcile_subscriptions_recovers_provider_conflict_from_fresh_inventory(self):
+        from twitch_eventsub import TwitchEventSubConflictError
+        class ConflictSession:
+            def __init__(self): self.get_calls = 0; self.post_calls = 0
+            def get(self, url, **kwargs):
+                self.get_calls += 1
+                data = [] if self.get_calls == 1 else [{
+                    "id": "raced", "type": "channel.raid", "version": "1", "status": "enabled",
+                    "condition": {"to_broadcaster_user_id": "c"},
+                    "transport": {"method": "websocket", "session_id": "s"},
+                }]
+                return FakeResponse(status=200, payload={"data": data, "pagination": {}})
+            def post(self, url, **kwargs):
+                self.post_calls += 1
+                raise AssertionError("Use a conflict response rather than an exception")
+        session = ConflictSession()
+        def post(url, **kwargs):
+            session.post_calls += 1
+            return FakeResponse(status=409, payload={})
+        session.post = post
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        desired = [{"type": "channel.raid", "version": "1", "condition": {"to_broadcaster_user_id": "c"},
+                    "transport": {"method": "websocket", "session_id": "s"}}]
+        result = client.reconcile_subscriptions(desired, session_id="s")
+        self.assertEqual(session.post_calls, 1)
+        self.assertEqual(session.get_calls, 2)
+        self.assertEqual(result["matched"][0]["subscription_id"], "raced")
+        self.assertEqual(result["conflicts_recovered"], 1)
+
+    def test_reconcile_subscriptions_rejects_invalid_retry_bound_before_network(self):
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider())
+        with self.assertRaises(ValueError):
+            client.reconcile_subscriptions([], session_id="s", max_conflict_retries=4)
+
     def test_subscription_uses_user_token_and_checks_enabled_ack(self):
         session = FakeSession(FakeResponse())
         client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
