@@ -136,14 +136,16 @@ class DurableDispatchDedupeStore:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
-            try:
+            # On POSIX, the claim is not considered durable until the
+            # directory entry created by os.replace() has itself been synced.
+            # Swallowing this error would report a successful claim even though
+            # a crash could roll the rename back and permit a replay after restart.
+            if os.name == "posix":
                 directory_fd = os.open(self.path.parent, os.O_RDONLY)
                 try:
                     os.fsync(directory_fd)
                 finally:
                     os.close(directory_fd)
-            except OSError:
-                pass
         except Exception:
             try:
                 os.unlink(temporary)
