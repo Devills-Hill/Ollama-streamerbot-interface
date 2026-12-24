@@ -179,6 +179,14 @@
 <h2>Commands &amp; Redeems</h2>
 <p class="muted">Configure separate response profiles for Streamer.bot commands, native Twitch commands and discovered channel-point rewards. Discovery never enables a response. Live native Twitch dispatch uses the shared runtime; keep any legacy passthrough until migration and acceptance are complete.</p>
 <div class="row"><button type="button" id="commands-redeems-refresh">Refresh discovery &amp; profiles</button><button type="button" class="secondary" id="commands-redeems-new-command">Add command profile</button><span id="commands-redeems-discovery-status" class="muted">Not loaded</span></div>
+<section id="commands-redeems-migration" class="card" style="margin-top:14px" hidden>
+<h3>Legacy profile migration</h3>
+<p class="muted">Map each unscoped legacy profile to a currently discovered Streamer.bot command or Twitch reward. Preview validates the mapping without changing data. Import creates a full application backup and a profile-only rollback checkpoint. Every migrated profile remains disabled for manual review; no provider commands or rewards are changed.</p>
+<div id="commands-redeems-migration-rows" class="grid" style="gap:8px"></div>
+<div class="row"><button type="button" class="secondary" id="commands-redeems-migration-preview">Preview selected mappings</button><button type="button" id="commands-redeems-migration-apply" disabled>Import as disabled drafts</button><button type="button" class="secondary" id="commands-redeems-migration-refresh">Refresh migration inventory</button></div>
+<pre id="commands-redeems-migration-result" class="muted" role="status" aria-live="polite">No migration preview has been generated.</pre>
+<div class="row" id="commands-redeems-migration-rollback-row" hidden><label for="commands-redeems-migration-checkpoint">Rollback checkpoint</label><select id="commands-redeems-migration-checkpoint"></select><button type="button" class="secondary" id="commands-redeems-migration-rollback">Roll back imported profiles</button></div>
+</section>
 <div class="grid" style="grid-template-columns:minmax(220px,0.8fr) minmax(0,1.4fr);gap:14px;margin-top:14px">
 <div><label for="commands-redeems-search">Search commands and profiles</label><input id="commands-redeems-search" type="search" placeholder="Search name or identity"><div id="commands-redeems-list" class="grid" style="gap:6px" aria-label="Commands and redeem profiles"></div></div>
 <div id="commands-redeems-editor" class="card" style="margin:0" hidden>
