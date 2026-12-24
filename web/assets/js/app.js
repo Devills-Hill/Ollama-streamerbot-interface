@@ -5947,6 +5947,35 @@ void initialiseDashboardAccess();
       readStepConfig=()=>{const result={name:name.value,scope:scope.value,persisted:persisted.checked,mode:mode.value};
        if(mode.value==="set"||value.value.trim())result.value=JSON.parse(value.value);
        return result};
+     }else if(["points.get","points.award","points.spend","points.set"].includes(step.type)){
+      const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
+      const platform=make("input");platform.maxLength=48;platform.value=step.config.platform||"";
+      const user=make("input");user.maxLength=256;user.value=step.config.user_id||"";
+      const amount=make("input");amount.type="text";amount.maxLength=128;amount.value=String(step.config.amount??0);
+      const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"userPoints";
+      row.append(make("label","Points definition ID"),definition,make("label","Platform (blank = event platform)"),platform,
+       make("label","Immutable user ID (blank = triggering actor)"),user);
+      if(step.type!=="points.get")row.append(make("label","Amount (integer or %variable%)"),amount);
+      row.append(make("label","Output variable"),variable);
+      readStepConfig=()=>{const result={definition_id:definition.value,variable_name:variable.value};
+       if(platform.value.trim())result.platform=platform.value.trim();if(user.value.trim())result.user_id=user.value.trim();
+       if(step.type!=="points.get")result.amount=/^-?\\d+$/.test(amount.value.trim())?Number(amount.value):amount.value;
+       return result};
+     }else if(step.type==="points.transfer"){
+      const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
+      const sourcePlatform=make("input");sourcePlatform.maxLength=48;sourcePlatform.value=step.config.source_platform||"";
+      const source=make("input");source.maxLength=256;source.value=step.config.source_user_id||"";
+      const targetPlatform=make("input");targetPlatform.maxLength=48;targetPlatform.value=step.config.target_platform||"";
+      const target=make("input");target.maxLength=256;target.value=step.config.target_user_id||"";
+      const amount=make("input");amount.type="text";amount.maxLength=128;amount.value=String(step.config.amount??0);
+      const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"userPoints";
+      row.append(make("label","Points definition ID"),definition,make("label","Source platform"),sourcePlatform,
+       make("label","Source immutable user ID"),source,make("label","Target platform"),targetPlatform,
+       make("label","Target immutable user ID"),target,make("label","Amount (integer or %variable%)"),amount,
+       make("label","Output base variable (Source/Target suffixes)"),variable);
+      readStepConfig=()=>({definition_id:definition.value,source_platform:sourcePlatform.value,source_user_id:source.value,
+       target_platform:targetPlatform.value,target_user_id:target.value,
+       amount:/^-?\\d+$/.test(amount.value.trim())?Number(amount.value):amount.value,variable_name:variable.value});
      }else if(step.type==="quote.add"){
       const quote=make("textarea");quote.rows=3;quote.maxLength=4000;quote.value=step.config.quote||"";
       row.append(make("label","Quote text (supports ${name} variable/argument interpolation)"),quote);
