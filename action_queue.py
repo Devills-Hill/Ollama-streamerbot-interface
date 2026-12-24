@@ -373,10 +373,16 @@ class ActionQueueScheduler:
                 or isinstance(progress.get("step_started_at_monotonic"), bool)
                 or not isinstance(progress.get("step_started_at_monotonic"), (int, float))):
             return False
+        try:
+            step_started_at = float(progress["step_started_at_monotonic"])
+        except (OverflowError, TypeError, ValueError):
+            return False
+        if not math.isfinite(step_started_at):
+            return False
         bounded = {key: progress[key][:limit] for key, limit in
                    (("step_id", 128), ("step_type", 64), ("step_name", 100), ("state", 32), ("action_id", 128))}
         bounded["depth"] = progress["depth"]
-        bounded["step_started_at_monotonic"] = float(progress["step_started_at_monotonic"])
+        bounded["step_started_at_monotonic"] = step_started_at
         with self._condition:
             job = self._jobs.get(job_id)
             if job is None or job.status != "running":
