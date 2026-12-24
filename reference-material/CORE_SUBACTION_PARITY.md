@@ -81,8 +81,8 @@
 | `core/quotes/delete-quote` | Delete Quote | No verified native mapping; unsupported for compatibility claims. |
 | `core/quotes/get-quote-count` | Get Quote Count | No verified native mapping; unsupported for compatibility claims. |
 | `core/quotes/get-quote` | Get Quote | No verified native mapping; unsupported for compatibility claims. |
-| `core/signals/send-local-signal` | Send Local Signal | No verified native mapping; unsupported for compatibility claims. |
-| `core/signals/wait-for-local-signal` | Wait for Local Signal | No verified native mapping; unsupported for compatibility claims. |
+| `core/signals/send-local-signal` | Send Local Signal | `signal.send` — bounded in-process FIFO signal publication with JSON-object payloads, optional queue-before-waiter behavior, 1,000 total / 100 per-name retained-message limits and 30-second TTL. Native analogue; upstream argument transfer and no-waiter behavior acceptance remain open. |
+| `core/signals/wait-for-local-signal` | Wait for Local Signal | `signal.wait` — FIFO wait by name with 1–30 second timeout, cancellation polling and optional overwrite protection; payload keys become execution variables and `signalReceived` is true on delivery. Broker is process-local and clears on shutdown. Native analogue; exact upstream argument collision/timeout semantics remain open. |
 | `core/sounds/play-sound-from-folder` | Play Sound From Folder | No verified native mapping; unsupported for compatibility claims. |
 | `core/sounds/play-sound` | Play Sound | No verified native mapping; unsupported for compatibility claims. |
 | `core/sounds/stop-all-sound-playback` | Stop All Sound Playback | No verified native mapping; unsupported for compatibility claims. |
