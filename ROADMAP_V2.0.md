@@ -5070,3 +5070,13 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - The scenario uses a 50 ms root budget and an 80 ms child delay; the nested call must time out against the original deadline.
 - The engine checks the deadline after an executor returns. This is cooperative/boundary enforcement: a synchronous executor that does not observe cancellation/deadline can overrun before the engine regains control. Do not describe the deadline as preemptive.
 - Regression is committed but not executed; acceptance remains open until the focused suite runs from a current checkout.
+
+
+## V2.0 Native Actions — cooperative delay deadline enforcement — December 24, 2026
+
+- [x] Make the built-in delay executor cap its wait at the shared root `ExecutionBudget.deadline`, rather than waiting for its independently configured duration after the invocation deadline has expired.
+- [x] Preserve cancellation responsiveness and distinguish the root deadline from a normally completed delay.
+- [x] Strengthen the nested deadline regression: an 80 ms child delay under a 50 ms root budget must return `timed_out` promptly (under a bounded 75 ms test threshold), rather than merely eventually failing after the child delay.
+- [ ] Execute the focused delay/nested-action tests and complete action-service suite on current `develop`.
+
+**Scope boundary:** this makes the built-in delay executor cooperative with the root deadline. It does not preempt arbitrary synchronous executors or provider calls; those require their own bounded timeouts and final-boundary safety checks.
