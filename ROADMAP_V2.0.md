@@ -5166,3 +5166,14 @@ Transport boundary: the parser retains no more than 1 MiB plus one overflow byte
 - [ ] Execute focused chat/OAuth/Helix/app-token tests and the complete suite; live Twitch delivery acceptance remains open.
 
 Transport boundary: the parser retains no more than 64 KiB plus one overflow byte before JSON decoding. A request timeout or acknowledgement interruption can occur after Twitch accepted the message; outcome remains unknown and must not be automatically retried. Requests streaming bounds application-consumed bytes, not a strict socket-level receive cap.
+
+
+## Native Twitch provider — broadcaster grant refresh on restart — December 24, 2026
+
+- [x] Re-evaluate the optional broadcaster OAuth grant on every native provider start rather than retaining the previously composed subscription client.
+- [x] Replace the reused EventSub worker's broadcaster subscription client before restart, including clearing it when the broadcaster grant is disconnected, belongs to another account, or lacks required scopes.
+- [x] Add regressions proving a revoked grant is removed and a replacement grant is used after disconnect/reconnect.
+- [ ] Execute the focused provider-adapter reauthorization tests, EventSub/provider lifecycle suites and full regression suite against current `develop`.
+- [ ] Verify broadcaster OAuth revocation and reauthorization with controlled Twitch accounts. No GitHub Actions.
+
+**Safety boundary:** bot chat/follow/raid authorization remains independently validated. This change only refreshes the optional broadcaster-owned subscription path; it does not claim delivery replay or live authorization acceptance.
