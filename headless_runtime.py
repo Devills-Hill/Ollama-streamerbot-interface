@@ -2862,8 +2862,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("No native runtime event mapper is registered for this provider.")
         runtime_event = normalized_twitch_event_to_runtime(event)
         # EventSub callbacks execute on the socket worker. Never make that
-        # transport wait for local consumer capacity: a full bounded queue is
-        # reported as a rejected delivery and surfaced through dropped_events.
+        # transport wait for local consumer capacity: a full primary queue
+        # spills into bounded FIFO overflow; only exhaustion of both tiers is
+        # reported as a rejected delivery and surfaced through drop diagnostics.
         return self._queue_event(runtime_event, connection_generation=connection_generation,
                                  admission_timeout=0.0)
 
