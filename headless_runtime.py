@@ -1040,17 +1040,46 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         from provider_contracts import OutboundMessage
         profile = envelope.profile
         mode = profile.get("mode")
+        context = envelope.context if isinstance(envelope.context, dict) else {}
         if mode == "fixed_template":
             response = render_template(
-                profile.get("template", ""), envelope.context,
-                envelope.context.get("random_values", {}),
+                profile.get("template", ""), context,
+                context.get("random_values", {}),
             ).strip()
+        elif mode == "built_in":
+            handler = profile.get("handler")
+            values = context.get("random_values", {})
+            if not isinstance(values, dict):
+                self._log("Native command/redeem built-in skipped: random values are invalid.")
+                return
+            if handler == "greet_user":
+                user = context.get("user")
+                user = " ".join(user.split())[:80] if isinstance(user, str) else ""
+                if not user:
+                    self._log("Native command/redeem greeting skipped: user identity is unavailable.")
+                    return
+                response = f"Hey {user}, thanks for joining in!"
+            elif handler == "random_roll":
+                if not values:
+                    self._log("Native command/redeem random-roll skipped: no configured random values.")
+                    return
+                rendered = ", ".join(
+                    f"{name}: {value}" for name, value in sorted(values.items())
+                    if isinstance(name, str) and isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                )
+                if not rendered:
+                    self._log("Native command/redeem random-roll skipped: no valid random values.")
+                    return
+                response = f"Your roll: {rendered}"
+            else:
+                self._log("Native command/redeem profile referenced an unsupported built-in handler.")
+                return
         elif mode == "ai_prompt":
             # Keep provider content in a separate JSON data message. It is never
             # interpolated into the trusted instruction text, and the model has
             # no tools or ability to execute prompt-supplied commands.
             settings = self.settings_provider()
-            context = envelope.context if isinstance(envelope.context, dict) else {}
             safe_context = {
                 key: context.get(key)
                 for key in (
