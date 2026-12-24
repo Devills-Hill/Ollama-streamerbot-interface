@@ -27,15 +27,23 @@ class FakeTokens:
 
 
 class FakeResponse:
-    def __init__(self, status=200, payload=None):
+    def __init__(self, status=200, payload=None, chunks=None):
         self.status_code = status
         self.payload = payload if payload is not None else {
             "data": [{"is_sent": True, "message_id": "msg-1"}]
         }
-        self.content = b"{}"
+        self.chunks = chunks
+        self.closed = False
 
-    def json(self):
-        return self.payload
+    def iter_content(self, chunk_size=4096):
+        if self.chunks is not None:
+            yield from self.chunks
+        else:
+            import json
+            yield json.dumps(self.payload).encode("utf-8")
+
+    def close(self):
+        self.closed = True
 
 
 class FakeSession:
@@ -69,6 +77,8 @@ class TwitchChatSenderTests(unittest.TestCase):
             "broadcaster_id": "channel-1", "sender_id": "bot-1", "message": "hello"
         })
         self.assertEqual(call["timeout"], (5, 15))
+        self.assertTrue(call["stream"])
+        self.assertTrue(session.response.closed)
 
     def test_sends_reply_parent_message_id_to_twitch(self):
         sender, session, _ = self.make_sender()
@@ -81,6 +91,33 @@ class TwitchChatSenderTests(unittest.TestCase):
             "message": "reply text", "reply_parent_message_id": "parent-message-7",
         })
 
+
+    def test_oversized_acknowledgement_is_unknown_and_closed(self):
+        response = FakeResponse(chunks=[b"x" * (64 * 1024 + 1)])
+        sender, session, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(response.closed)
+        self.assertTrue(session.calls[0][1]["stream"])
+
+    def test_interrupted_acknowledgement_is_unknown_and_sanitized(self):
+        class BrokenResponse(FakeResponse):
+            def iter_content(self, chunk_size=4096):
+                yield b'{"data":'
+                raise requests.ConnectionError("private response detail")
+        response = BrokenResponse()
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("private response detail", result.detail)
+        self.assertTrue(response.closed)
+
+    def test_rejected_http_response_is_closed_without_reading_body(self):
+        response = FakeResponse(status=403, chunks=[b"must not parse"])
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "rejected")
+        self.assertTrue(response.closed)
     def test_rejected_acknowledgement_is_not_reported_as_sent(self):
         sender, _, _ = self.make_sender(FakeResponse(payload={"data": [{"is_sent": False}]}))
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "rejected")
