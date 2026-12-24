@@ -897,38 +897,41 @@ class NativeActionService:
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
             try:
-                payload = config.get("payload", {})
-                # Resolve only the explicitly supported scalar template syntax
-                # by preserving structured JSON values as data.
+                payload = dict(context.arguments.snapshot()) if config.get("include_arguments") is True else {}
+                # Explicitly selected arguments are always included, whether or
+                # not the complete invocation argument frame is requested.
+                payload.update(config.get("arguments", {}))
                 delivered = self.local_signal_broker.send(
                     config["name"], payload,
-                    queue_if_unmatched=config.get("queue_if_unmatched", True),
+                    queue_if_unmatched=config.get("queue_signal", True),
                 )
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Local signal configuration is invalid.")
             if not delivered:
-                return StepExecutionOutcome("Local signal could not be queued (capacity reached or no waiter).")
+                return StepExecutionOutcome("Local signal was not delivered (no waiter or queue capacity reached).")
             return None
 
         def wait_local_signal(config, context, cancellation):
             try:
                 payload = self.local_signal_broker.wait(
-                    config["name"], config["timeout_seconds"], cancellation,
-                    overwrite_variables=config.get("overwrite_variables", True),
+                    config["name"], config["timeout_ms"] / 1000.0, cancellation,
                 )
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Local signal wait configuration is invalid.")
             if payload is None:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution cancelled while waiting for a local signal.")
-                return StepExecutionOutcome("Local signal wait timed out.")
+                context.variables.set("signalTimeout", True)
+                return None
             try:
                 for key, value in payload.items():
                     if config.get("overwrite_variables", True) or not context.variables.lookup(key).found:
                         context.variables.set(key, value)
-                context.variables.set("signalReceived", True)
+                context.variables.set("signalTimeout", False)
+                context.variables.set("hasResult", True)
+                context.variables.set("signalName", config["name"])
             except (TypeError, ValueError):
-                return StepExecutionOutcome("Local signal payload could not be assigned to execution variables.")
+                return StepExecutionOutcome("Local signal arguments could not be assigned to execution variables.")
             return None
 
         for kind, executor in (
