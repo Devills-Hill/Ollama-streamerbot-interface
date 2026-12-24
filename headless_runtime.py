@@ -1481,6 +1481,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if safety_check() is not True or emergency_stop_active(self.data_dir):
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
                                       detail="Runtime safety interlocks blocked chat output.")
+            # Action execution permission and chat-output permission are
+            # independent controls. Re-read the shared output master switch at
+            # the final side-effect boundary so a caller-supplied action safety
+            # callback cannot bypass an owner disabling public chat output.
+            try:
+                current_settings = self.settings_provider()
+            except BaseException:
+                current_settings = None
+            if (not isinstance(current_settings, dict)
+                    or current_settings.get("chat_output_enabled", True) is not True
+                    or current_settings.get("offline_mode") is True):
+                return DeliveryResult(
+                    "runtime", outbound.platform, "permanent_failure",
+                    detail="Current chat-output permissions block public delivery.",
+                )
             # The active runtime currently has a Twitch transport only (native
             # Twitch or the Twitch-oriented Streamer.bot compatibility adapter).
             # Never pass a YouTube/Kick-labelled request to that transport: the
