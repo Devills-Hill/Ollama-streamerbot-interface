@@ -382,6 +382,12 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             clock=lambda: 100.0, sleeper=lambda delay: None,
         )
 
+    def test_rejected_runtime_event_callback_surfaces_transient_failure(self):
+        from twitch_eventsub import TwitchEventSubTransientError
+        self.client.on_event = lambda event: False
+        with self.assertRaises(TwitchEventSubTransientError):
+            self.client._handle_frame(self.frame())
+
     def test_broadcaster_subscription_events_use_separate_authorized_client(self):
         class BroadcasterSubscriptions:
             def __init__(self): self.calls = []
