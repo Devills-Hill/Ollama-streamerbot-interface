@@ -5538,3 +5538,8 @@ Credential reads previously changed an existing file's mode through its open des
 ### Native Twitch credential API acceptance regressions — 2026-12-24
 
 Added HTTP integration regressions for the dashboard credential lifecycle: authenticated status reports only configured/source/revision metadata; credential save never echoes secret material; stale editor revisions return 409 without overwriting the current secret; and clear removes dashboard credentials without exposing secret values. These tests are committed but not executed. Browser, full regression, clean-container and live OAuth acceptance remain open.
+
+
+### Native Twitch credential API malformed-input regressions — 2026-12-24
+
+The credential update endpoint now has explicit HTTP regression coverage for malformed payload shapes: missing revision, unexpected fields, incomplete credential pairs, non-boolean clear flags, and attempts to combine clear with secret fields. Each request must fail with HTTP 400 without creating a credential file or reflecting secret material. Tests are committed but not executed; focused suite execution, full regression, clean-container and live OAuth acceptance remain open.
