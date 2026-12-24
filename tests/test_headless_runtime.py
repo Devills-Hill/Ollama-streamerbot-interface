@@ -25,6 +25,17 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_native_command_permissions_require_normalized_role_evidence(self):
+        resolver = HeadlessChatbotRuntime._resolve_native_command_permission
+        self.assertTrue(resolver("everyone", {}))
+        self.assertTrue(resolver("subscriber", {"roles": ["subscriber"]}))
+        self.assertTrue(resolver("vip", {"roles": ["vip"]}))
+        self.assertTrue(resolver("moderator", {"roles": ["moderator"]}))
+        self.assertTrue(resolver("broadcaster", {"roles": ["broadcaster"]}))
+        self.assertFalse(resolver("moderator", {}))
+        self.assertFalse(resolver("vip", {"roles": ["subscriber"]}))
+        self.assertFalse(resolver("broadcaster", {"roles": ["moderator"]}))
+
     def test_event_consumer_failure_updates_error_timestamp(self):
         from datetime import datetime, timezone
 
