@@ -13,10 +13,61 @@ from twitch_eventsub import (
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
     normalize_follow_notification, build_follow_subscription,
+    build_ad_break_begin_subscription, normalize_ad_break_begin_notification,
     normalize_raid_notification, build_raid_subscription,
     build_stream_lifecycle_subscription, parse_eventsub_frame,
     TwitchEventSubWebSocketClient, _ReconnectRequested,
 )
+
+
+class TwitchAdBreakEventSubTests(unittest.TestCase):
+    def frame(self, **overrides):
+        event = {
+            "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
+            "is_automatic": True, "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+            "requester_user_id": "channel-1", "requester_user_login": "streamer",
+            "requester_user_name": "Streamer",
+        }
+        event.update(overrides)
+        return {
+            "metadata": {"message_type": "notification",
+                         "subscription_type": "channel.ad_break.begin",
+                         "message_id": "ad-delivery-1"},
+            "payload": {"event": event},
+        }
+
+    def test_build_ad_break_subscription_uses_broadcaster_and_current_session(self):
+        self.assertEqual(build_ad_break_begin_subscription(
+            broadcaster_user_id=" channel-1 ", session_id=" session-1 ",
+        ), {
+            "type": "channel.ad_break.begin", "version": "1",
+            "condition": {"broadcaster_user_id": "channel-1"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        })
+
+    def test_normalize_ad_break_notification_preserves_documented_facts(self):
+        event = normalize_ad_break_begin_notification(
+            self.frame(), broadcaster_user_id="channel-1",
+        )
+        self.assertEqual(event.event_type, "channel.ad_break.begin")
+        self.assertEqual(event.account_id, "channel-1")
+        self.assertEqual(event.actor_id, "channel-1")
+        self.assertEqual(event.delivery_id, "ad-delivery-1")
+        self.assertEqual(event.data["duration_seconds"], 90)
+        self.assertIs(event.data["is_automatic"], True)
+
+    def test_normalize_ad_break_rejects_wrong_channel_and_invalid_fields(self):
+        with self.assertRaises(TwitchEventSubError):
+            normalize_ad_break_begin_notification(self.frame(), broadcaster_user_id="other")
+        for overrides in (
+            {"duration_seconds": True}, {"duration_seconds": 86401},
+            {"is_automatic": "true"}, {"started_at": ""},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(TwitchEventSubError):
+                normalize_ad_break_begin_notification(
+                    self.frame(**overrides), broadcaster_user_id="channel-1",
+                )
 
 
 class FakeTokenProvider:
