@@ -193,10 +193,13 @@ def execute_event_fixture(
             _reject_nondeterministic_steps(saved_action.get("subactions", []))
 
         history = ActionExecutionHistoryStore(root / "history.json")
+        action_files_root = root / "action-files"
+        action_files_root.mkdir(parents=True, exist_ok=True)
         service = NativeActionService(
             store, history, chat_sender=fake_chat_sender,
             # No moderation callbacks are provided: moderation actions fail closed.
             moderation_timeout=None, moderation_action=None,
+            file_root=action_files_root,
         )
         event_results: list[dict[str, Any]] = []
         all_job_ids: list[str] = []
