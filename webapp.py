@@ -3026,9 +3026,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(500, {"error": "Twitch account status could not be read safely."})
         elif self.path == "/api/v1/twitch/credentials/status":
             try:
-                credentials = read_twitch_credentials(DATA_DIR)
-                revision = twitch_credentials_revision(DATA_DIR)
-                source = "dashboard" if revision != "none" else ("environment" if credentials else "none")
+                # Keep the configured/source/revision fields from one coherent
+                # view while credential writes use the same lock.
+                with SETTINGS_LOCK:
+                    credentials = read_twitch_credentials(DATA_DIR)
+                    revision = twitch_credentials_revision(DATA_DIR)
+                    source = "dashboard" if revision != "none" else ("environment" if credentials else "none")
                 self.send_json(200, {
                     "configured": credentials is not None,
                     "source": source,
