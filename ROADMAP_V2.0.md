@@ -5558,3 +5558,8 @@ The authenticated credential-status handler previously read the configured crede
 ### Twitch credential status lock regression portability — 2026-12-24
 
 The credential status synchronization regression initially inspected the private CPython RLock ownership method. Replaced that implementation-specific assertion with a public-behavior probe: a separate thread attempts a non-blocking acquisition while each status read is in progress and must fail to acquire the lock. This preserves the concurrency assertion without relying on a private runtime API. Test is committed but not executed; focused suite, full regression, clean-container and live OAuth acceptance remain outstanding.
+
+
+### Twitch HTTP response chunk-size ceiling — 2026-12-24
+
+The shared bounded JSON reader accepted any positive integer as its requested stream chunk size. Although retained response bytes were capped, an accidentally oversized chunk-size argument could ask the underlying HTTP library to buffer an unnecessarily large chunk. The helper now caps requested chunks at 64 KiB and rejects larger values (including arbitrary-precision integers) before reading the response. Added regressions proving invalid chunk sizes do not invoke the response iterator. Tests are committed but not executed; focused transport suites, full regression, clean-container and live-provider acceptance remain outstanding.
