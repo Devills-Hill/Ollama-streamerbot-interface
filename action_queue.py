@@ -518,6 +518,8 @@ class ActionQueueScheduler:
     def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
         if not isinstance(cancel_pending, bool) or not isinstance(wait, bool):
             raise ValueError("Shutdown flags must be booleans.")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise ValueError("Shutdown timeout must be a finite non-negative number.")
         try:
             numeric_timeout = float(timeout)
         except (OverflowError, TypeError, ValueError):
