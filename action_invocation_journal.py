@@ -1185,6 +1185,7 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                     )
                 except FileNotFoundError:
                     return None
+                current_read_error = None
                 try:
                     current_info = os.fstat(current_fd)
                     if not stat.S_ISREG(current_info.st_mode) or current_info.st_size > MAX_BYTES:
@@ -1201,13 +1202,25 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                         raise ValueError("Active journal exceeds its size limit.")
                     current_bytes = b"".join(current_chunks)
                     current_after = os.fstat(current_fd)
-                    if (len(current_bytes) != current_info.st_size
-                            or (current_after.st_ino, current_after.st_size, current_after.st_mtime_ns)
-                            != (current_info.st_ino, current_info.st_size, current_info.st_mtime_ns)):
+                    if ((current_after.st_dev, current_after.st_ino, current_after.st_size,
+                         current_after.st_mtime_ns, current_after.st_ctime_ns,
+                         stat.S_IMODE(current_after.st_mode))
+                            != (current_info.st_dev, current_info.st_ino, current_info.st_size,
+                                current_info.st_mtime_ns, current_info.st_ctime_ns,
+                                stat.S_IMODE(current_info.st_mode))
+                            or len(current_bytes) != current_info.st_size):
                         raise ValueError("Active journal changed during final verification.")
                     return hashlib.sha256(current_bytes).hexdigest()
+                except Exception as exc:
+                    current_read_error = exc
+                    raise
                 finally:
-                    os.close(current_fd)
+                    try:
+                        os.close(current_fd)
+                    except OSError as close_exc:
+                        if current_read_error is not None:
+                            raise current_read_error from close_exc
+                        raise
 
             if active_hash_from_pinned_directory() != expected_active_sha256:
                 raise ValueError("Active journal changed immediately before installation.")
