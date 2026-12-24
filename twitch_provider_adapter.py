@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from typing import Callable
+import threading
+import time
 from urllib.parse import urlencode
 
 import requests
@@ -199,6 +201,9 @@ class NativeTwitchProviderAdapter:
             if moderation_oauth_client is not None else None
         )
         self._websocket = websocket_client
+        self._reward_catalog_lock = threading.RLock()
+        self._reward_catalog_cache: list[dict] = []
+        self._reward_catalog_cached_at = 0.0
         self._identity = ProviderIdentity(
             provider=self.PROVIDER_KEY,
             platform="twitch",
@@ -296,6 +301,65 @@ class NativeTwitchProviderAdapter:
                        else "unsupported",
                        "Timeout, permanent ban and unban require the separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
         ]
+
+    def list_custom_rewards(self, *, force_refresh: bool = False) -> list[dict]:
+        """Discover channel point rewards using the broadcaster's read grant."""
+        with self._reward_catalog_lock:
+            if (not force_refresh and self._reward_catalog_cached_at
+                    and time.monotonic() - self._reward_catalog_cached_at < 60):
+                return [dict(item) for item in self._reward_catalog_cache]
+            oauth = self.broadcaster_oauth
+            status = oauth.store.status() if oauth is not None else {}
+            scopes = status.get("scopes", []) if isinstance(status, dict) else []
+            if (not isinstance(status, dict) or status.get("connected") is not True
+                    or status.get("user_id") != self.broadcaster_user_id
+                    or "channel:read:redemptions" not in scopes):
+                raise PermissionError("The broadcaster reward-discovery grant is unavailable.")
+            credentials = read_twitch_credentials(self.data_dir)
+            if credentials is None:
+                raise ConnectionError("Twitch application credentials are unavailable.")
+            token = oauth.get_valid_access_token()
+            response = requests.get(
+                "https://api.twitch.tv/helix/channel_points/custom_rewards",
+                params={"broadcaster_id": self.broadcaster_user_id},
+                headers={"Authorization": "Bearer " + token,
+                         "Client-Id": credentials["client_id"]},
+                timeout=(5, 15), stream=True,
+            )
+            try:
+                if response.status_code != 200:
+                    raise ConnectionError("Twitch reward discovery was not authorized or is unavailable.")
+                payload = read_bounded_json(response, max_bytes=1024 * 1024)
+            except (ValueError, TypeError):
+                raise ConnectionError("Twitch reward discovery returned invalid data.") from None
+            finally:
+                response.close()
+            records = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(records, list) or len(records) > 1000:
+                raise ConnectionError("Twitch reward discovery returned an invalid result set.")
+            rewards = []
+            seen = set()
+            for item in records:
+                if not isinstance(item, dict):
+                    raise ConnectionError("Twitch reward discovery returned a malformed record.")
+                reward_id, title, cost = item.get("id"), item.get("title"), item.get("cost")
+                if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                        or reward_id in seen or not isinstance(title, str) or not title.strip()
+                        or len(title) > 256 or isinstance(cost, bool) or not isinstance(cost, int)
+                        or cost < 1):
+                    raise ConnectionError("Twitch reward discovery returned an invalid reward.")
+                seen.add(reward_id)
+                rewards.append({
+                    "id": reward_id, "title": title[:160], "cost": cost,
+                    "is_enabled": item.get("is_enabled") is True,
+                    "is_user_input_required": item.get("is_user_input_required") is True,
+                    "prompt": item.get("prompt", "")[:500] if isinstance(item.get("prompt", ""), str) else "",
+                    "is_paused": item.get("is_paused") is True,
+                    "is_in_stock": item.get("is_in_stock") is True,
+                })
+            self._reward_catalog_cache = rewards
+            self._reward_catalog_cached_at = time.monotonic()
+            return [dict(item) for item in rewards]
 
     def resolve_reward_permission(self, permission: str, user_id: str) -> bool:
         """Resolve redemption roles against Twitch's authenticated Helix role APIs.
