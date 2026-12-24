@@ -1,0 +1,10 @@
+Collected (UTC): 2026-12-24T10:57:09Z
+Python command: /home/administrator/Ollama-streamerbot-interface/.venv/bin/python
+Python 3.12.16
+Python executable: /home/administrator/Ollama-streamerbot-interface/.venv/bin/python
+Platform: Linux-7.3.9-zen1-1-zen-x86_64-with-glibc2.44
+Working directory: /home/administrator/Ollama-streamerbot-interface
+Application version: 1.2-dev
+Git branch: develop
+Git commit: e1da88365a80ecdda1735efb491a3b29de6066a7
+Git worktree: has-local-changes
