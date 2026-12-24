@@ -5810,6 +5810,12 @@ void initialiseDashboardAccess();
       const level=make("select");[["debug","Debug"],["info","Information"],["warning","Warning"],["error","Error"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;level.append(option)});level.value=step.config.level||"info";
       row.append(make("label","Log message (supports ${variable} interpolation)"),message,make("label","Log level"),level);
       readStepConfig=()=>({message:message.value,level:level.value});
+     }else if(step.type==="file.exists"||step.type==="folder.exists"){
+      const path=make("input");path.type="text";path.maxLength=512;path.value=step.config.path||"";path.setAttribute("aria-label","Relative path under data/action-files");
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.variable_name||(step.type==="file.exists"?"fileExists":"folderExists");variableName.setAttribute("aria-label","Boolean result variable name");
+      row.append(make("label","Relative path under data/action-files (no .. or absolute paths)"),path,make("label","Store boolean result in variable"),variableName);
+      readStepConfig=()=>({path:path.value,variable_name:variableName.value});
+      const note=make("p","Checks only file/folder existence. Files are confined to the application's action-files directory; file contents are not read.");note.className="muted";row.append(note);
      }else if(step.type==="delay"){
       const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");row.append(make("label","Delay duration (milliseconds)"),milliseconds);
       readStepConfig=()=>{if(!milliseconds.value.trim())throw new Error("Enter a delay duration.");return {milliseconds:Number(milliseconds.value)}};
@@ -6256,6 +6262,8 @@ void initialiseDashboardAccess();
   "variable.set":{purpose:"Creates or replaces a variable in this execution scope.",settings:"Variable name and JSON-compatible value; later steps can interpolate it.",requirements:"Changes are local to this execution and child scopes inherit parent values read-only."},
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
   "log.write":{purpose:"Writes a diagnostic message to the application log.",settings:"Message template and Debug, Information, Warning or Error severity.",requirements:"Writes only to the application logger; arbitrary file paths are not supported."},
+  "file.exists":{purpose:"Checks whether a file exists in the native action-files sandbox.",settings:"Relative path under data/action-files and the variable name for the boolean result (default fileExists).",requirements:"Absolute paths, parent traversal and resolved paths outside the sandbox are rejected; no file contents are read."},
+  "folder.exists":{purpose:"Checks whether a folder exists in the native action-files sandbox.",settings:"Relative path under data/action-files and the variable name for the boolean result (default folderExists).",requirements:"Absolute paths, parent traversal and resolved paths outside the sandbox are rejected; no file contents are read."},
   "action.run":{purpose:"Runs another saved native action inline as a nested action.",settings:"Select the target action ID and optional validated argument object.",requirements:"Target must exist and be enabled; cycles, nesting depth, shared step budget and deadline are enforced."},
   "group":{purpose:"Organizes steps into a nested sequential or weighted-random group.",settings:"Group name and optional random selection mode; child weights control selection probability.",requirements:"Nested depth and shared execution budgets are bounded; empty or all-disabled random groups have no side effects."},
   "condition":{purpose:"Runs nested steps only when a typed variable or event argument satisfies a condition.",settings:"Choose variable or argument source, exact name, comparison operator and an optional scalar value.",requirements:"Missing values and incompatible comparisons fail closed; nested steps share execution limits and cancellation."}
@@ -6279,6 +6287,8 @@ void initialiseDashboardAccess();
   else if(type==="action.run")config={action_id:value};
   else if(type==="condition")config={source:"variable",name:value||"value",operator:"equals",value:""};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
+  else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
+  else if(type==="folder.exists")config={path:value||"",variable_name:"folderExists"};
   else config={message:value};
   const item={id:"step-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type,enabled:true,name:type,config,weight:1};if(type==="condition")item.children=[];items.push(item);
   recordRecentType(type);
