@@ -287,9 +287,31 @@ class PointsStore:
         return self._change(definition_id, platform, user_id, -amount, operation_id=operation_id, reason=reason)
 
     def set_balance(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        platform = self._text(platform, "Platform", 48)
+        user_id = self._text(user_id, "User ID", 256)
         amount = self._amount(amount)
-        current = self.get_balance(definition_id, platform, user_id)
-        return self._change(definition_id, platform, user_id, amount-current, operation_id=operation_id, reason=reason)
+        if amount < 0:
+            raise ValueError("Points balance cannot be negative.")
+        op_id = self._text(operation_id, "Operation ID", 128) if operation_id is not None else ""
+        key = self._balance_key(definition_id, platform, user_id)
+        def op(d):
+            if definition_id not in d["definitions"]:
+                raise KeyError("Points definition not found.")
+            if op_id and op_id in d["operation_ids"]:
+                return d["balances"].get(key, d["definitions"][definition_id]["starting_balance"]), False
+            old = d["balances"].get(key, d["definitions"][definition_id]["starting_balance"])
+            delta = amount - old
+            if len(d["ledger"]) >= MAX_LEDGER or len(d["operation_ids"]) >= MAX_LEDGER:
+                raise ValueError("Points ledger capacity reached.")
+            d["balances"][key] = amount
+            entry_id = op_id or f"ledger-{len(d['ledger']) + 1}"
+            d["ledger"].append({"operation_id": entry_id, "timestamp": datetime.now(timezone.utc).isoformat(),
+                                "definition_id": definition_id, "platform": platform, "user_id": user_id,
+                                "delta": delta, "balance": amount, "reason": reason})
+            d["operation_ids"].append(entry_id)
+            return amount, True
+        return self._mutate(op)
 
     def transfer(self, definition_id, source_platform, source_id, target_platform, target_id, amount, *, operation_id=None) -> tuple[int, int]:
         definition_id = self._text(definition_id, "Definition ID", 64)
@@ -365,7 +387,14 @@ class PointsStore:
         if not isinstance(user_ids, list) or len(user_ids) > MAX_BALANCES: raise ValueError("Group member list is invalid.")
         members = sorted({self._text(user_id, "User ID", 256) for user_id in user_ids})
         key = json.dumps([platform.casefold(), group.casefold()], separators=(",", ":"))
-        return self._mutate(lambda d: (len(members), not (d["memberships"].__setitem__(key, members) is None and False)))
+        def op(d):
+            if len(d["memberships"]) >= MAX_BALANCES and key not in d["memberships"]:
+                raise ValueError("Group membership capacity reached.")
+            if d["memberships"].get(key) == members:
+                return len(members), False
+            d["memberships"][key] = members
+            return len(members), True
+        return self._mutate(op)
 
     def leaderboard(self, definition_id, count=10, offset=0, platform=None):
         definition_id = self._text(definition_id, "Definition ID", 64)
