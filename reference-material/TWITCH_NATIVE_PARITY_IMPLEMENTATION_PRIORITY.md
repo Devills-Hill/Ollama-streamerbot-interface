@@ -262,3 +262,6 @@ The HeadlessRuntime replay harness previously could return success when an admit
 
 
 **P1 recovery diagnostics:** startup now inventories bounded sets of ordinary forensic evidence files that may remain after interrupted writes or failed cleanup. These are reported as unverified and are never opened, trusted or promoted by the inventory. Pre-restore backup checksum checks remain separate. Regression coverage is committed but not executed; P0 validation remains open.
+
+
+**P1 recovery-diagnostics boundary follow-up:** the unavailable-journal sentinel referenced an unverified-evidence inventory value without accepting it in its constructor. The constructor contract is now consistent, and tests cover sentinel snapshot propagation, symlink-safe entry/directory handling and the 16-item inventory bound. Tests remain unexecuted; P0 validation remains open.
