@@ -26,6 +26,7 @@ from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
 from execution_variables import interpolate_template
 from action_timer_scheduler import NativeActionTimerScheduler
+from action_input_prompts import InputPromptBroker
 
 
 def _safety_check_allows(safety_check: Any) -> bool:
@@ -55,6 +56,7 @@ class NativeActionService:
         moderation_action: Callable[[str, str, str, Callable[[], bool]], DeliveryResult] | None = None,
         membership_group_resolver: Callable[[str, Mapping[str, Any]], bool] | None = None,
         file_root: Path | None = None,
+        input_prompt_broker: InputPromptBroker | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -92,6 +94,9 @@ class NativeActionService:
             raise ValueError("Native action file root must be a pathlib Path.")
         self.file_root = file_root.resolve(strict=False) if file_root is not None else None
         self._file_io_lock = threading.RLock()
+        if input_prompt_broker is not None and not isinstance(input_prompt_broker, InputPromptBroker):
+            raise ValueError("Input prompt broker must be an InputPromptBroker.")
+        self.input_prompt_broker = input_prompt_broker or InputPromptBroker()
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
 
     def _register_safe_native_executors(self) -> None:
@@ -325,6 +330,63 @@ class NativeActionService:
         def file_write(config, context, cancellation):
             return file_operation("file.write", config, context, cancellation)
 
+        def get_operator_input(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            prompt = config.get("prompt")
+            input_type = config.get("input_type")
+            variable_name = config.get("variable_name")
+            success_variable = config.get("success_variable")
+            timeout_seconds = config.get("timeout_seconds", 30)
+            required = config.get("required", True)
+            placeholder = config.get("placeholder", "")
+            choices = config.get("choices", [])
+            if (not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 500
+                    or input_type not in {"text", "number", "boolean", "choice"}
+                    or not isinstance(variable_name, str) or not variable_name.strip() or len(variable_name) > 64
+                    or not isinstance(success_variable, str) or not success_variable.strip()
+                    or len(success_variable) > 64 or success_variable == variable_name
+                    or isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int)
+                    or not 1 <= timeout_seconds <= 60 or not isinstance(required, bool)
+                    or not isinstance(placeholder, str) or len(placeholder) > 120):
+                return StepExecutionOutcome("Get Input configuration is invalid.")
+            if input_type == "choice":
+                if (not isinstance(choices, list) or not 1 <= len(choices) <= 20
+                        or any(not isinstance(item, str) or not item.strip() or len(item) > 100 for item in choices)
+                        or len(set(choices)) != len(choices)):
+                    return StepExecutionOutcome("Get Input choices are invalid.")
+            elif choices:
+                return StepExecutionOutcome("Choices are only valid for choice input.")
+            budget = context.metadata.get("_native_action_execution_budget")
+            deadline = budget.deadline if isinstance(budget, ExecutionBudget) else time.monotonic() + timeout_seconds
+            try:
+                result = self.input_prompt_broker.request(
+                    prompt=prompt, input_type=input_type, placeholder=placeholder,
+                    required=required, choices=choices, timeout_seconds=timeout_seconds,
+                    cancellation=cancellation, execution_deadline=deadline,
+                )
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Get Input could not create a safe operator prompt.")
+            status = result.get("status")
+            if status == "answered":
+                try:
+                    context.variables.set(variable_name, result.get("value"))
+                    context.variables.set(success_variable, True)
+                except (TypeError, ValueError):
+                    return StepExecutionOutcome("Get Input response could not be stored.")
+                return None
+            if status in {"timed_out", "operator_disconnected", "dismissed"}:
+                try:
+                    context.variables.set(success_variable, False)
+                except (TypeError, ValueError):
+                    return StepExecutionOutcome("Get Input result could not be stored.")
+                return None
+            if status == "cancelled" or cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            if status == "capacity":
+                return StepExecutionOutcome("The operator prompt queue is full.")
+            return StepExecutionOutcome("Get Input did not complete.")
+
         def set_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -555,6 +617,7 @@ class NativeActionService:
             ("moderation.timeout", moderation_timeout),
             ("moderation.ban", moderation_ban),
             ("moderation.unban", moderation_unban),
+            ("input.get", get_operator_input),
             ("variable.set", set_variable),
             ("argument.set", set_argument),
             ("variable.increment", increment_variable),
