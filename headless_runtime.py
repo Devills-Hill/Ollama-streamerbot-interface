@@ -2284,7 +2284,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             try:
                 if self._is_current_runtime_event(generation):
                     self._handle_event(event, generation)
-            except Exception as exc:
+            except BaseException as exc:
+                # A fatal exception from one event handler must not silently
+                # terminate the sole consumer and strand every later event.
+                # Keep the failure visible and release the queue task exactly
+                # once; the next event can then be processed independently.
                 with self._lock:
                     self._last_error = f"{type(exc).__name__}: {exc}"[:300]
                     self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
