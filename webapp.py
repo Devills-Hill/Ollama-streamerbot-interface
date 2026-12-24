@@ -2661,6 +2661,13 @@ class Handler(BaseHTTPRequestHandler):
                 })
             else:
                 self.send_json(200, runtime.native_action_service.health_snapshot())
+        elif urlsplit(self.path).path == "/api/v1/actions/prompts":
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            if runtime is None:
+                self.send_json(200, {"prompts": [], "operator_connected": False})
+            else:
+                self.send_json(200, runtime.native_action_service.input_prompt_broker.list_pending())
         elif self.path == "/api/v1/actions/queues":
             with RUNTIME_LOCK:
                 runtime = RUNTIME
@@ -3495,7 +3502,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding"):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
-        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
+        if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/actions/prompts/respond", "/api/v1/actions/prompts/cancel", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
             "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/membership-groups/create", "/api/v1/membership-groups/rename", "/api/v1/membership-groups/delete", "/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove", "/api/v1/membership-groups/import/preview", "/api/v1/membership-groups/import", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
@@ -4897,6 +4904,33 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/v1/models/download":
                 start_model_download(payload)
                 self.send_json(202, {"started": True, "download": model_download_snapshot()})
+                return
+            if self.path in {"/api/v1/actions/prompts/respond", "/api/v1/actions/prompts/cancel"}:
+                required_fields = {"prompt_id", "value"} if self.path.endswith("/respond") else {"prompt_id"}
+                if not isinstance(payload, dict) or set(payload) != required_fields:
+                    raise ValueError("Operator prompt request contains unsupported fields.")
+                prompt_id = payload.get("prompt_id")
+                if not isinstance(prompt_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", prompt_id):
+                    raise ValueError("Operator prompt identifier is invalid.")
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                if runtime is None:
+                    self.send_json(503, {"error": "Native action runtime is unavailable."})
+                    return
+                broker = runtime.native_action_service.input_prompt_broker
+                try:
+                    if self.path.endswith("/respond"):
+                        broker.respond(prompt_id, payload["value"])
+                        self.send_json(200, {"responded": True})
+                    else:
+                        broker.cancel(prompt_id)
+                        self.send_json(200, {"cancelled": True})
+                except KeyError:
+                    self.send_json(409, {"error": "This operator prompt is no longer pending."})
+                except PermissionError:
+                    self.send_json(409, {"error": "The operator prompt session has expired."})
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)[:200]})
                 return
             if self.path == "/api/v1/actions/definitions/trigger-test":
                 fields = {"action_id", "trigger_id", "event"}
