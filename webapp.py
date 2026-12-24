@@ -3380,7 +3380,7 @@ class Handler(BaseHTTPRequestHandler):
                 dispatch_diagnostics = (
                     runtime.command_redeem_dispatch.diagnostics_snapshot()
                     if runtime and getattr(runtime, "command_redeem_dispatch", None)
-                    else {"profiles": [], "tracked_profiles": 0, "queue_depth": 0, "worker_count": 0, "history_status": "unavailable"}
+                    else {"profiles": [], "tracked_profiles": 0, "queue_depth": 0, "worker_count": 0, "history_status": "unavailable", "dedupe_status": "unavailable"}
                 )
                 dispatch_history = (
                     runtime.command_redeem_history.snapshot(limit=100)
@@ -3430,8 +3430,8 @@ class Handler(BaseHTTPRequestHandler):
                         warnings.append("runtime_not_running")
                     if dispatch_diagnostics.get("worker_count", 0) < 1:
                         warnings.append("dispatch_workers_not_running")
-                    if dispatch_diagnostics.get("history_status") == "degraded":
-                        warnings.append("dispatch_history_degraded")
+                    from command_redeem_service import dispatch_persistence_warnings
+                    warnings.extend(dispatch_persistence_warnings(dispatch_diagnostics))
                     if blockers:
                         readiness = "blocked"
                     elif not profile.get("enabled") or profile.get("mode") == "observe_only":
