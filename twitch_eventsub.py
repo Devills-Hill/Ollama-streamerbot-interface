@@ -583,6 +583,11 @@ class TwitchEventSubSubscriptionClient:
                 max(0.001, min(_SUBSCRIPTION_TIMEOUT[1], remaining)))
 
     def _access_token(self, deadline=None):
+        timeout_provider = getattr(
+            self.token_provider, "get_valid_access_token_with_timeout_provider", None,
+        )
+        if callable(timeout_provider):
+            return timeout_provider(lambda: self._remaining_timeout(deadline))
         timeout = self._remaining_timeout(deadline)
         bounded = getattr(self.token_provider, "get_valid_access_token_with_timeout", None)
         if callable(bounded):
