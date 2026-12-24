@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -306,6 +307,10 @@ class TwitchEventSubShutdownError(TwitchEventSubError):
     """An EventSub operation was abandoned between provider requests."""
 
 
+class TwitchEventSubDeadlineError(TwitchEventSubTransientError):
+    """The bounded EventSub reconciliation budget was exhausted."""
+
+
 def _object(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise TwitchEventSubError(f"EventSub {label} is invalid.")
@@ -558,7 +563,7 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
 class TwitchEventSubSubscriptionClient:
     """Create chat and stream lifecycle subscriptions on one user-token socket."""
 
-    def __init__(self, client_id: str, token_provider, *, session=None):
+    def __init__(self, client_id: str, token_provider, *, session=None, monotonic=None):
         if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256:
             raise ValueError("A valid Twitch application client ID is required.")
         if not callable(getattr(token_provider, "get_valid_access_token", None)):
@@ -566,19 +571,31 @@ class TwitchEventSubSubscriptionClient:
         self.client_id = client_id.strip()
         self.token_provider = token_provider
         self.session = session or requests.Session()
+        self._monotonic = monotonic or time.monotonic
+
+    def _remaining_timeout(self, deadline):
+        if deadline is None:
+            return _SUBSCRIPTION_TIMEOUT
+        remaining = deadline - self._monotonic()
+        if remaining <= 0:
+            raise TwitchEventSubDeadlineError("EventSub reconciliation deadline exceeded.")
+        return (max(0.001, min(_SUBSCRIPTION_TIMEOUT[0], remaining)),
+                max(0.001, min(_SUBSCRIPTION_TIMEOUT[1], remaining)))
 
     def _create_subscription(self, body: dict[str, Any], *, expected_type: str,
-                             session_id: str) -> dict[str, str]:
+                             session_id: str, deadline=None) -> dict[str, str]:
+        timeout = self._remaining_timeout(deadline)
         try:
             token = self.token_provider.get_valid_access_token()
         except TwitchUserOAuthTransientError:
             raise TwitchEventSubTransientError("Twitch user authorization is temporarily unavailable.") from None
+        timeout = self._remaining_timeout(deadline)
         try:
             response = self.session.post(
                 SUBSCRIPTIONS_URL, json=body,
                 headers={"Authorization": "Bearer " + token,
                          "Client-Id": self.client_id, "Content-Type": "application/json"},
-                timeout=_SUBSCRIPTION_TIMEOUT, stream=True,
+                timeout=timeout, stream=True,
             )
         except requests.RequestException:
             raise TwitchEventSubTransientError("Twitch EventSub subscription request failed.") from None
@@ -614,7 +631,8 @@ class TwitchEventSubSubscriptionClient:
                 close()
 
     def list_subscriptions(self, *, status: str | None = None,
-                           max_pages: int = 20, should_stop=None) -> list[dict[str, Any]]:
+                           max_pages: int = 20, should_stop=None,
+                           deadline=None) -> list[dict[str, Any]]:
         """Read the authorized account's EventSub inventory with bounded pagination.
 
         Returns only validated, non-secret subscription metadata. This is
@@ -634,10 +652,12 @@ class TwitchEventSubSubscriptionClient:
         for _ in range(max_pages):
             if should_stop is not None and should_stop():
                 raise TwitchEventSubShutdownError("EventSub inventory stopped during shutdown.")
+            timeout = self._remaining_timeout(deadline)
             try:
                 token = self.token_provider.get_valid_access_token()
             except TwitchUserOAuthTransientError:
                 raise TwitchEventSubTransientError("Twitch user authorization is temporarily unavailable.") from None
+            timeout = self._remaining_timeout(deadline)
             params = {"first": "100"}
             if status is not None:
                 params["status"] = status
@@ -648,7 +668,7 @@ class TwitchEventSubSubscriptionClient:
                     SUBSCRIPTIONS_URL, params=params,
                     headers={"Authorization": "Bearer " + token,
                              "Client-Id": self.client_id},
-                    timeout=_SUBSCRIPTION_TIMEOUT, stream=True,
+                    timeout=timeout, stream=True,
                 )
             except requests.RequestException:
                 raise TwitchEventSubTransientError("Twitch EventSub inventory request failed.") from None
@@ -714,7 +734,8 @@ class TwitchEventSubSubscriptionClient:
 
     def reconcile_subscriptions(self, desired: list[dict[str, Any]], *,
                                 session_id: str, max_conflict_retries: int = 2,
-                                should_stop=None) -> dict[str, Any]:
+                                should_stop=None, timeout_seconds: float = 45.0
+                                ) -> dict[str, Any]:
         """Create missing current-session subscriptions after a fresh inventory read.
 
         This operation never deletes subscriptions. A provider conflict triggers
@@ -727,13 +748,18 @@ class TwitchEventSubSubscriptionClient:
             raise ValueError("EventSub conflict retry bound is invalid.")
         if should_stop is not None and not callable(should_stop):
             raise ValueError("EventSub shutdown callback is invalid.")
+        if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+                or not 1 <= timeout_seconds <= 180):
+            raise ValueError("EventSub reconciliation timeout is invalid.")
+        deadline = self._monotonic() + float(timeout_seconds)
         def check_shutdown():
             if should_stop is not None and should_stop():
                 raise TwitchEventSubShutdownError("EventSub reconciliation stopped during shutdown.")
+            self._remaining_timeout(deadline)
         # Validate and normalize the desired specifications before any network call.
         plan_subscription_reconciliation(desired, [], session_id=session_id)
         check_shutdown()
-        inventory = self.list_subscriptions(should_stop=should_stop)
+        inventory = self.list_subscriptions(should_stop=should_stop, deadline=deadline)
         check_shutdown()
         plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
         created = []
@@ -755,6 +781,7 @@ class TwitchEventSubSubscriptionClient:
                     check_shutdown()
                     result = self._create_subscription(
                         body, expected_type=candidate["type"], session_id=session_id,
+                        deadline=deadline,
                     )
                     created.append(result)
                     check_shutdown()
@@ -774,7 +801,7 @@ class TwitchEventSubSubscriptionClient:
                     if conflicts >= max_conflict_retries:
                         raise
                     conflicts += 1
-                    inventory = self.list_subscriptions(should_stop=should_stop)
+                    inventory = self.list_subscriptions(should_stop=should_stop, deadline=deadline)
                     check_shutdown()
                     inventory_ids = {item["id"] for item in inventory}
                     inventory.extend(
