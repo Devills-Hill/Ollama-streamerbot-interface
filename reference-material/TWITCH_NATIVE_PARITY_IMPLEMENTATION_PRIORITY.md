@@ -202,3 +202,8 @@ Progress timestamps are now converted once and checked for float representabilit
 ## Scheduler progress/action identity consistency — 2026-12-24
 
 Queue progress now must identify the same action as its running job. Mismatches fail closed under the scheduler lock, preventing progress snapshots from attributing one action's execution details to another. Regression coverage confirms rejection leaves progress unset. P0 executable validation remains outstanding.
+
+
+## Scheduler progress clock ordering — 2026-12-24
+
+Finite progress timestamps that lie in the future relative to the scheduler's monotonic clock now fail closed. The clock is sampled under the scheduler lock and reused as the progress update time, preventing future-dated step starts from being accepted and appearing to have zero elapsed duration. Regression coverage includes a future timestamp. P0 executable validation remains outstanding.
