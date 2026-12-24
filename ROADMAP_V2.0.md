@@ -19390,3 +19390,6 @@ Runner regression subprocess timeout was increased from 5 to 20 seconds because 
 
 
 **2026-12-24 smoke-log attribution hardening:** source review found that the smoke validator checked the six named group sections but ignored the log preamble. A stray `Ran N tests` summary before the first group could therefore be accepted despite not belonging to any required smoke group. The validator now rejects unittest summaries outside named groups, with a regression covering the false-green case. Implementation commit: `57ecaa8`; regression commit: `a710344`. Source and test additions are committed; tests remain **not executed** on an exact checkout. P0.2 focused runner/validator execution and P0.1 integration gates remain open.
+
+
+**Follow-up correction:** review of the committed validator source caught an escaping error in the unittest-count regex introduced during the attribution hardening edit. Restored the intended `\\d+` regex source (`\d+` at runtime) in commit `bc08ff6`. This correction is source-verified only; no tests have been executed. Keep the validator work unaccepted until focused tests run.
