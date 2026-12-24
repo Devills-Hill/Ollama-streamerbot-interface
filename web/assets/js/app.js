@@ -5996,7 +5996,7 @@ void initialiseDashboardAccess();
   const result=[];
   (items||[]).forEach(step=>{
    if(selectedIds.has(step.id)){result.push(JSON.parse(JSON.stringify(step)));return}
-   if(step.type==="group"||step.type==="condition"){
+   if(["group","condition","logic.switch","logic.case","logic.default"].includes(step.type)){
     const shell=JSON.parse(JSON.stringify(step));
     shell.children=collectSelectedSetSteps(step.children||[],selectedIds);
     if(step.type==="condition")shell.else_children=collectSelectedSetSteps(step.else_children||[],selectedIds);
