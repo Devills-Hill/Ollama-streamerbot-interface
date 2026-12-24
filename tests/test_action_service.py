@@ -634,6 +634,57 @@ if __name__ == "__main__":
 
 
 class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
+    def test_event_queue_admission_failure_releases_only_unadmitted_action_claims(self):
+        from action_queue import QueueSchedulerError
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            for action_id, revision in (("first-action", 0), ("second-action", 1)):
+                item = definition()
+                item["id"] = action_id
+                item["triggers"] = [{"id": "t1", "type": "chat.message", "enabled": True, "config": {}}]
+                store.save(item, revision)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.chat.message", channel_id="channel-1", actor_id="actor-1",
+                occurred_at=None, delivery_id="queue-admission-retry", data={"text": "hello"})
+            original_submit = service._submit_definition
+            def fail_second(action, *, safety_check, context=None):
+                if action["id"] == "second-action":
+                    raise QueueSchedulerError("temporarily unavailable")
+                return original_submit(action, safety_check=safety_check, context=context)
+            service._submit_definition = fail_second
+            try:
+                with self.assertRaises(QueueSchedulerError):
+                    service.dispatch_event(event, safety_check=lambda: True)
+                service._submit_definition = original_submit
+                retry_ids = service.dispatch_event(event, safety_check=lambda: True)
+                self.assertEqual(len(retry_ids), 1)
+                jobs = service.snapshot()["jobs"]
+                self.assertEqual(sum(job["action_id"] == "first-action" for job in jobs), 1)
+                self.assertEqual(sum(job["action_id"] == "second-action" for job in jobs), 1)
+            finally:
+                service.shutdown()
+
+    def test_offline_unsafe_action_does_not_consume_delivery_claim(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["id"] = "offline-action"
+            item["options"]["offline_safe"] = False
+            item["triggers"] = [{"id": "t1", "type": "stream.offline", "enabled": True, "config": {}}]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="stream.offline", channel_id="channel-1", actor_id=None,
+                occurred_at=None, delivery_id="offline-policy-filter", data={})
+            try:
+                self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), [])
+                self.assertEqual(len(service.trigger_router._seen), 0)
+            finally:
+                service.shutdown()
+
     def test_offline_dispatch_queues_the_same_definition_snapshot_it_validated(self):
         from provider_contracts import DeliveryResult, NormalizedEvent
         with tempfile.TemporaryDirectory() as directory:
