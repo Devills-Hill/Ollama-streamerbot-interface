@@ -416,3 +416,6 @@ Active journal setup/validation failures remain primary if closing the raw descr
 
 
 **P0 bounded-read regression follow-up:** corrected the growth-test expected error and added a same-length journal rewrite case to cover metadata-based mutation detection beyond the byte-count check. Tests are committed but not executed; P0 validation remains open.
+
+
+**P0 journal writer cleanup:** temporary journal descriptors now remain explicitly owned until fdopen succeeds and are closed on setup failure. Regressions cover fchmod/fdopen failure paths; tests are committed but not executed. Exact-HEAD P0 validation remains open.
