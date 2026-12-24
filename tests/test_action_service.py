@@ -1454,6 +1454,75 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 service.shutdown(wait=True, timeout=2)
 
 
+    def test_each_nested_reference_resolves_latest_definition_at_its_own_entry(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            grandchild = definition()
+            grandchild.update({"id": "nested-grandchild", "name": "Nested grandchild"})
+            grandchild["subactions"] = [{
+                "id": "grandchild-log", "type": "log.write", "enabled": True,
+                "name": "Grandchild log",
+                "config": {"message": "old grandchild revision", "level": "warning"},
+            }]
+            child = definition()
+            child.update({"id": "nested-child", "name": "Nested child"})
+            child["subactions"] = [{
+                "id": "run-grandchild", "type": "action.run", "enabled": True,
+                "name": "Run grandchild", "config": {"action_id": "nested-grandchild"},
+            }]
+            parent = definition()
+            parent["subactions"] = [{
+                "id": "run-child", "type": "action.run", "enabled": True,
+                "name": "Run child", "config": {"action_id": "nested-child"},
+            }]
+            revision = store.save(grandchild, 0)
+            revision = store.save(child, revision)
+            store.save(parent, revision)
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            original_snapshot = store.snapshot
+            snapshot_calls = {"count": 0}
+
+            def snapshot_then_edit_grandchild():
+                snapshot = original_snapshot()
+                snapshot_calls["count"] += 1
+                if snapshot_calls["count"] == 2:
+                    edited = next(
+                        item for item in snapshot["actions"]
+                        if item["id"] == "nested-grandchild"
+                    )
+                    edited["subactions"][0]["config"]["message"] = "latest grandchild revision"
+                    store.save(edited, snapshot["revision"])
+                return snapshot
+
+            try:
+                with patch.object(store, "snapshot", side_effect=snapshot_then_edit_grandchild):
+                    with self.assertLogs("native_actions", level="WARNING") as captured:
+                        job_id = service.submit("native-test", safety_check=lambda: True)
+                        deadline = time.monotonic() + 2
+                        job = None
+                        while time.monotonic() < deadline:
+                            job = next(
+                                (entry for entry in service.snapshot()["jobs"]
+                                 if entry["id"] == job_id),
+                                None,
+                            )
+                            if job and job["status"] in {
+                                "completed", "failed", "cancelled", "timed_out",
+                            }:
+                                break
+                            time.sleep(0.01)
+                self.assertIsNotNone(job)
+                self.assertEqual(job["status"], "completed")
+                self.assertEqual(snapshot_calls["count"], 3)
+                self.assertIn("latest grandchild revision", captured.output[-1])
+                self.assertNotIn("old grandchild revision", captured.output[-1])
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
+
 if __name__ == "__main__":
     unittest.main()
 
