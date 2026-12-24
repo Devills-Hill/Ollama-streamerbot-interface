@@ -77,6 +77,23 @@ class CommandRedeemMigrationTests(unittest.TestCase):
             self.assertEqual(restored["profiles"][0]["id"], "twitch:redeem:reward-1")
             self.assertFalse(restored["profiles"][0]["enabled"])
 
+    def test_rollback_rejects_stale_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = ProfileStore(root / "command_redeem_profiles.json")
+            store.save(legacy_reward(), 0)
+            applied = apply_migration(
+                store,
+                [{"kind": "redeem", "old_id": "twitch:redeem:reward-1",
+                  "new_id": "twitch:12345:redeem:reward-1"}],
+                {("redeem", "twitch:12345:redeem:reward-1")},
+                1, root,
+            )
+            with self.assertRaises(RuntimeError):
+                rollback_migration(store, root, applied["checkpoint"], 1)
+            self.assertEqual(store.snapshot()["profiles"][0]["id"],
+                             "twitch:12345:redeem:reward-1")
+
     def test_apply_rejects_stale_revision_without_changing_profiles(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
