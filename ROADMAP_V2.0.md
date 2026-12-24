@@ -5377,3 +5377,11 @@ The reconnect replacement socket was held only in a worker-local variable until 
 - Added a dedicated socket-ownership lock. Socket publication now fails once shutdown has begun; shutdown sets its stop flag and captures the active socket under the same lock. Identity-checked cleanup also uses the lock, and reconnect promotion retains the already-published replacement rather than republishing it.
 - Added a deterministic regression proving a socket cannot be published after shutdown has captured the active socket.
 - Source and regression are committed; tests remain unexecuted in this remote-only workflow. Full-suite, clean-container and live-provider acceptance remain open.
+
+
+### EventSub shutdown state reporting guard — 2026-12-24
+
+- Lifecycle review found a late worker callback could overwrite the visible stopping state with connected or another active state after stop() had set the shutdown event. The worker would eventually report stopped, but diagnostics could briefly advertise an active session during shutdown.
+- _set_state now ignores non-terminal active-state updates after shutdown is requested while still allowing stopping, stopped and terminal authorization outcomes to be reported.
+- Added regressions for suppressing a late connected update and preserving authorization-revoked diagnostics during shutdown.
+- Source and tests are committed; tests remain unexecuted in this remote-only workflow. Full-suite, clean-container and live-provider acceptance remain open.
