@@ -950,3 +950,27 @@ class NativeActionFlowControlDefinitionTests(unittest.TestCase):
                             "config": {"target": "other"}}]}
         with self.assertRaises(ValueError):
             validate_action_definition(definition)
+
+
+class NativeQueueControlDefinitionTests(unittest.TestCase):
+    def test_queue_control_steps_accept_named_or_all_queue(self):
+        from action_definitions import validate_action_definition
+        for kind in ("queue.pause", "queue.resume", "queue.clear"):
+            for queue_id in ("default", "secondary.queue-1", "all"):
+                definition = {"id": "queue-control", "name": "Queue control",
+                    "enabled": True, "options": {"enabled": True}, "triggers": [],
+                    "subactions": [{"id": "step", "type": kind, "enabled": True,
+                                    "config": {"queue_id": queue_id}}]}
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["subactions"][0]["config"]["queue_id"], queue_id)
+
+    def test_queue_control_rejects_invalid_or_extra_configuration(self):
+        from action_definitions import validate_action_definition
+        for config in ({"queue_id": ""}, {"queue_id": "bad id"},
+                       {"queue_id": "default", "force": True}):
+            definition = {"id": "queue-control", "name": "Queue control",
+                "enabled": True, "options": {"enabled": True}, "triggers": [],
+                "subactions": [{"id": "step", "type": "queue.clear", "enabled": True,
+                                "config": config}]}
+            with self.assertRaises(ValueError):
+                validate_action_definition(definition)
