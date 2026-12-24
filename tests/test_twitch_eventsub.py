@@ -1128,6 +1128,38 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
 
+    def test_subscription_notification_rejects_incomplete_family_payloads(self):
+        from twitch_eventsub import normalize_subscription_notification
+        base = {
+            "metadata": {"message_id": "sub-event-2", "message_type": "notification",
+                         "subscription_type": "channel.subscription.message",
+                         "message_timestamp": "2026-12-24T12:10:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+                "cumulative_months": 4, "message": {"text": "Thanks!"},
+            }},
+        }
+        missing_message = json.loads(json.dumps(base))
+        del missing_message["payload"]["event"]["message"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(missing_message, broadcaster_user_id="channel-1")
+
+        missing_identity = json.loads(json.dumps(base))
+        del missing_identity["payload"]["event"]["user_id"]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(missing_identity, broadcaster_user_id="channel-1")
+
+        invalid_tier = json.loads(json.dumps(base))
+        invalid_tier["payload"]["event"]["tier"] = "500"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(invalid_tier, broadcaster_user_id="channel-1")
+
+        invalid_timestamp = json.loads(json.dumps(base))
+        invalid_timestamp["metadata"]["message_timestamp"] = "x" * 81
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(invalid_timestamp, broadcaster_user_id="channel-1")
+
     def test_broadcaster_subscription_failure_does_not_break_bot_eventsub(self):
         class FailingBroadcasterSubscriptions:
             def subscribe_reward_redemptions(self, **kwargs):
