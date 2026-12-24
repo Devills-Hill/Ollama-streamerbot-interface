@@ -1889,15 +1889,7 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 self.assertFalse(service._scheduler_stopped)
                 self.assertFalse(existing.is_stopped)
             finally:
-                service.shutdown()
-
-if __name__ == "__main__":
-    unittest.main()
-
-
-
-
-class NativeQueueControlSubActionTests(unittest.TestCase):
+                service.shutdown()class NativeQueueControlSubActionTests(unittest.TestCase):
     def test_queue_control_subactions_are_registered_and_operational(self):
         from action_execution import ActionExecutionEngine, ExecutionContext
         from action_definitions import validate_action_definition
@@ -1920,3 +1912,33 @@ class NativeQueueControlSubActionTests(unittest.TestCase):
                     self.assertEqual(result.status.value, "completed")
             finally:
                 service.shutdown(wait=True)
+
+
+class NativeOfflineSafeFlowControlTests(unittest.TestCase):
+    def test_flow_stop_is_allowed_in_offline_safe_actions(self):
+        from action_definitions import validate_action_definition
+        definition_value = validate_action_definition({
+            "id": "offline-stop", "name": "Offline stop", "enabled": True,
+            "options": {"enabled": True, "offline_safe": True}, "triggers": [],
+            "subactions": [
+                {"id": "stop", "type": "flow.stop", "enabled": True, "config": {}},
+                {"id": "log", "type": "log.write", "enabled": True,
+                 "config": {"message": "must be skipped"}},
+            ],
+        })
+        self.assertTrue(NativeActionService._offline_safe_definition(definition_value))
+
+    def test_nested_flow_stop_is_allowed_in_offline_safe_actions(self):
+        from action_definitions import validate_action_definition
+        definition_value = validate_action_definition({
+            "id": "offline-nested-stop", "name": "Offline nested stop", "enabled": True,
+            "options": {"enabled": True, "offline_safe": True}, "triggers": [],
+            "subactions": [{
+                "id": "group", "type": "group", "enabled": True, "config": {"random": False},
+                "children": [{"id": "stop", "type": "flow.stop", "enabled": True, "config": {}}],
+            }],
+        })
+        self.assertTrue(NativeActionService._offline_safe_definition(definition_value))
+
+if __name__ == "__main__":
+    unittest.main()
