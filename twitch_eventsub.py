@@ -529,28 +529,33 @@ class TwitchEventSubSubscriptionClient:
             )
         except requests.RequestException:
             raise TwitchEventSubTransientError("Twitch EventSub subscription request failed.") from None
-        if response.status_code == 401:
-            raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
-        if response.status_code == 409:
-            raise TwitchEventSubConflictError("Twitch reports an existing EventSub subscription.")
-        if response.status_code == 429 or response.status_code >= 500:
-            raise TwitchEventSubTransientError("Twitch EventSub subscription service is temporarily unavailable.")
-        if response.status_code != 202:
-            raise TwitchEventSubError("Twitch rejected an EventSub subscription.")
         try:
-            record = response.json()["data"][0]
-            subscription_id = record["id"]
-            status = record["status"]
-            kind = record["type"]
-            accepted_session = record["transport"]["session_id"]
-        except (ValueError, TypeError, KeyError, IndexError):
-            raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
-        if (not isinstance(subscription_id, str) or not subscription_id
-                or status != "enabled" or kind != expected_type
-                or accepted_session != session_id):
-            raise TwitchEventSubError("Twitch did not enable the requested EventSub subscription.")
-        return {"subscription_id": subscription_id, "status": status,
-                "session_id": accepted_session, "type": expected_type}
+            if response.status_code == 401:
+                raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+            if response.status_code == 409:
+                raise TwitchEventSubConflictError("Twitch reports an existing EventSub subscription.")
+            if response.status_code == 429 or response.status_code >= 500:
+                raise TwitchEventSubTransientError("Twitch EventSub subscription service is temporarily unavailable.")
+            if response.status_code != 202:
+                raise TwitchEventSubError("Twitch rejected an EventSub subscription.")
+            try:
+                record = response.json()["data"][0]
+                subscription_id = record["id"]
+                status = record["status"]
+                kind = record["type"]
+                accepted_session = record["transport"]["session_id"]
+            except (ValueError, TypeError, KeyError, IndexError):
+                raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
+            if (not isinstance(subscription_id, str) or not subscription_id
+                    or status != "enabled" or kind != expected_type
+                    or accepted_session != session_id):
+                raise TwitchEventSubError("Twitch did not enable the requested EventSub subscription.")
+            return {"subscription_id": subscription_id, "status": status,
+                    "session_id": accepted_session, "type": expected_type}
+        finally:
+            close = getattr(response, "close", None)
+            if callable(close):
+                close()
 
     def list_subscriptions(self, *, status: str | None = None,
                            max_pages: int = 20) -> list[dict[str, Any]]:
