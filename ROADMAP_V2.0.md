@@ -5764,3 +5764,7 @@ A source review found that malformed `case_sensitive` values (for example the st
 ## Malformed trigger-type fail-closed handling — 2026-12-24
 
 A further router review found that a persisted trigger whose `type` was a list or mapping could raise `TypeError` during membership testing against the supported trigger-type set. Trigger matching now requires a string trigger type before set membership. Regression coverage supplies list and mapping values, confirms routing fails closed without consuming the delivery claim, and confirms a valid definition can subsequently route the same delivery. Tests remain unexecuted; Phase 0 compile and regression gates remain open.
+
+### Native trigger filter allowlist correction — 2026-12-24
+
+A source review found that reward-redemption-only filter keys were inadvertently allowed on stream lifecycle triggers because the generic fallback allowlist included them. Since reward-specific comparisons only run for redemption events, a stream trigger carrying a reward filter could otherwise match while silently ignoring that filter. The router now permits reward fields only on channel.reward_redemption; other trigger types accept only their applicable common identity filters. Added regression coverage for reward ID, minimum cost and user-input filters on both stream-online and stream-offline triggers, including confirmation that invalid definitions do not consume delivery claims. Tests remain unexecuted; Phase 0 compile and regression gates remain open.
