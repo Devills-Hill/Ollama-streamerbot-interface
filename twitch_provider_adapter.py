@@ -497,6 +497,9 @@ class NativeTwitchProviderAdapter:
                     "is_in_stock": item.get("is_in_stock") is True,
                     "background_color": item.get("background_color", "#9147FF")[:7] if isinstance(item.get("background_color", "#9147FF"), str) else "#9147FF",
                     "should_redemptions_skip_request_queue": item.get("should_redemptions_skip_request_queue") is True,
+                    "max_per_stream_setting": item.get("max_per_stream_setting") if isinstance(item.get("max_per_stream_setting"), dict) else {"is_enabled": False, "max_per_stream": 0},
+                    "max_per_user_per_stream_setting": item.get("max_per_user_per_stream_setting") if isinstance(item.get("max_per_user_per_stream_setting"), dict) else {"is_enabled": False, "max_per_user_per_stream": 0},
+                    "global_cooldown_setting": item.get("global_cooldown_setting") if isinstance(item.get("global_cooldown_setting"), dict) else {"is_enabled": False, "global_cooldown_seconds": 0},
                 })
             self._reward_catalog_cache = rewards
             self._reward_catalog_cached_at = time.monotonic()
