@@ -5129,5 +5129,18 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Apply streaming and a 32 KiB response bound to the Twitch application client-credentials token exchange.
 - [x] Close token responses on both accepted and rejected status paths, including oversized, malformed and interrupted bodies.
 - [x] Add focused regressions for oversized and interrupted token streams, sanitized failures, response closure and streaming request configuration.
-- [ ] Apply the same bounded-stream policy to remaining native Twitch OAuth token exchange, validation, refresh and revocation paths and Helix lookups.
+- [x] Apply bounded streaming JSON parsing to native user OAuth code exchange, token validation and refresh; stream revocation requests without parsing a body and close every response.
+- [ ] Apply the same bounded-stream policy to native Twitch Helix user and stream lookups.
 - [ ] Execute focused token/Helix/OAuth tests and the full suite; live provider acceptance remains separate.
+
+
+### Native Twitch user OAuth response bounds — 2026-12-24
+
+- [x] Authorization-code exchange, user-token validation and refresh now use Requests streaming and the shared bounded JSON reader with a 32 KiB parsing limit.
+- [x] Revocation uses streaming without consuming an unnecessary response body; all OAuth responses close in a finally boundary on success, rejected status and parsing/transport failure.
+- [x] Preserve existing sanitized OAuth errors, scope/client/account validation, refresh-token rotation and clear-only-after-success revocation behavior.
+- [x] Add regressions for oversized exchange bodies, interrupted validation streams, response closure, non-success closure and streaming request configuration.
+- [ ] Apply bounded streaming JSON parsing to Helix user and stream lookups.
+- [ ] Execute focused OAuth/app-token/Helix tests and the full suite. Source and committed tests are not evidence of execution; browser and live-provider acceptance remain open.
+
+Transport boundary: the parser retains no more than 32 KiB plus one overflow byte before JSON decoding. Requests streaming bounds application-consumed bytes; finite (5, 15) timeouts remain separate and this is not a strict socket-level receive cap.
