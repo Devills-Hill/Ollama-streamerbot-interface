@@ -259,3 +259,6 @@ The HeadlessRuntime replay harness previously could return success when an admit
 
 
 **P1 forensic recovery diagnostics follow-up:** evidence preservation now reports destination permission/storage failures as `preservation_failed` rather than incorrectly labelling the source journal unsafe. A regression verifies failed destination preparation leaves the original bytes untouched and explicitly reports that evidence was not preserved. Source/test commits are present; tests remain unexecuted. This does not close the P0 exact-HEAD verification gate.
+
+
+**P1 recovery diagnostics:** startup now inventories bounded sets of ordinary forensic evidence files that may remain after interrupted writes or failed cleanup. These are reported as unverified and are never opened, trusted or promoted by the inventory. Pre-restore backup checksum checks remain separate. Regression coverage is committed but not executed; P0 validation remains open.
