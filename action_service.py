@@ -27,6 +27,7 @@ from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
 from execution_variables import interpolate_template
 from action_timer_scheduler import NativeActionTimerScheduler
 from action_input_prompts import InputPromptBroker
+from action_global_variables import GlobalVariableStore
 
 
 def _safety_check_allows(safety_check: Any) -> bool:
@@ -57,6 +58,7 @@ class NativeActionService:
         membership_group_resolver: Callable[[str, Mapping[str, Any]], bool] | None = None,
         file_root: Path | None = None,
         input_prompt_broker: InputPromptBroker | None = None,
+        global_variable_store: GlobalVariableStore | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -97,6 +99,10 @@ class NativeActionService:
         if input_prompt_broker is not None and not isinstance(input_prompt_broker, InputPromptBroker):
             raise ValueError("Input prompt broker must be an InputPromptBroker.")
         self.input_prompt_broker = input_prompt_broker or InputPromptBroker()
+        if global_variable_store is not None and not isinstance(global_variable_store, GlobalVariableStore):
+            raise ValueError("Global variable store must be a GlobalVariableStore.")
+        definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
+        self.global_variable_store = global_variable_store or GlobalVariableStore(Path(definition_path).parent / "action_global_variables.json")
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
 
     def _register_safe_native_executors(self) -> None:
@@ -399,6 +405,50 @@ class NativeActionService:
                 return StepExecutionOutcome("Variable assignment value is invalid.")
             return None
 
+        def global_user_identity(context: ExecutionContext):
+            arguments = context.arguments.snapshot()
+            return {"platform": arguments.get("platform"), "account_id": arguments.get("account_id"), "actor_id": arguments.get("actor_id")}
+
+        def global_get(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                found, value = self.global_variable_store.get(
+                    config["name"], scope=config.get("scope", "global"), persisted=config.get("persisted", True),
+                    user_identity=global_user_identity(context) if config.get("scope", "global") == "user" else None,
+                    create_if_missing=config.get("create_if_missing", False), default_value=config.get("default_value"))
+                context.variables.set(config["variable_name"], value if found else None)
+                if config.get("found_variable"):
+                    context.variables.set(config["found_variable"], found)
+            except (KeyError, TypeError, ValueError, OSError, OverflowError):
+                return StepExecutionOutcome("Global variable could not be read; verify scope, identity and store health.")
+            return None
+
+        def global_set(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                self.global_variable_store.set(
+                    config["name"], config.get("value"), scope=config.get("scope", "global"),
+                    persisted=config.get("persisted", True),
+                    user_identity=global_user_identity(context) if config.get("scope", "global") == "user" else None,
+                    mode=config.get("mode", "set"))
+            except (KeyError, TypeError, ValueError, OSError, OverflowError):
+                return StepExecutionOutcome("Global variable could not be updated; verify scope, identity and store health.")
+            return None
+
+        def global_clear(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event, *, user: bool = False):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                if user:
+                    self.global_variable_store.clear_non_persisted_user_globals()
+                else:
+                    self.global_variable_store.clear_non_persisted_globals()
+            except (TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Non-persisted global variables could not be cleared.")
+            return None
+
         def set_argument(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -618,6 +668,10 @@ class NativeActionService:
             ("moderation.ban", moderation_ban),
             ("moderation.unban", moderation_unban),
             ("input.get", get_operator_input),
+            ("global.get", global_get),
+            ("global.set", global_set),
+            ("global.clear_non_persisted", lambda config, context, cancellation: global_clear(config, context, cancellation)),
+            ("global.clear_non_persisted_user", lambda config, context, cancellation: global_clear(config, context, cancellation, user=True)),
             ("variable.set", set_variable),
             ("argument.set", set_argument),
             ("variable.increment", increment_variable),
