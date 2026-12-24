@@ -2488,6 +2488,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self._is_duplicate_event(source, event_type, data, event.get("timestamp")):
             self._log(f"Duplicate Streamer.bot event suppressed: {source}.{event_type}.")
             return
+        with self._lock:
+            if generation != self.session_generation:
+                return
+            self._handled_events += 1
         if source.casefold() == "twitch" and event_type.casefold() == "chatmessage":
             meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
             message = data.get("message") if isinstance(data.get("message"), dict) else {}
@@ -2539,10 +2543,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self._log(f"Native Twitch reward redemption was not admitted ({reason}).")
                 except Exception as exc:
                     self._log(f"Native Twitch reward admission unavailable ({type(exc).__name__}).")
-        with self._lock:
-            if generation != self.session_generation:
-                return
-            self._handled_events += 1
         if route != "chat":
             self._record_activity(f"Received {source}.{event_type} event.", "event")
         if (source.casefold() == "twitch" and event_type.casefold() == "follow"
