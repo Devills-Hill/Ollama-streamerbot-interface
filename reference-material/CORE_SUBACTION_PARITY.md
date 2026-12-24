@@ -299,3 +299,8 @@ A late close failure on the pinned recovery-directory descriptor after pre-resto
 ## Cross-cutting recovery safety — owned recovery-directory close
 
 The forensic backup helper now preserves backup identity when closing its internally owned recovery-directory descriptor fails after publication. It raises `JournalRestoreBackupDurabilityUncertain` with filename, size and digest and does not mask an earlier uncertainty. A regression verifies backup bytes and unchanged active journal. Committed, not executed; this is recovery hardening, not sub-action parity or provider acceptance.
+
+
+## Cross-cutting recovery safety — forensic backup sync uncertainty
+
+Complete pre-restore backup file-sync and recovery-directory-sync failures now preserve explicit backup identity through `JournalRestoreBackupDurabilityUncertain`; the artifact is retained and restore is aborted before active-journal replacement. Two regressions verify bytes, digest and unchanged active journal. Committed, not executed; this is recovery hardening, not parity acceptance.
