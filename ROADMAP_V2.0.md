@@ -6133,3 +6133,8 @@ ActionInvocationJournal._read() now closes its owned text stream explicitly and 
 ## Active journal raw-descriptor cleanup precedence — 2026-12-24
 
 ActionInvocationJournal._read() now preserves failures that occur before ownership transfers to the text stream (including fdopen and descriptor validation failures) if closing the still-owned raw descriptor also fails. The raw descriptor is closed once, and the original read/setup error remains primary with the close failure chained. Added a combined fdopen/close regression. Source/test committed; execution remains pending. Phase 0 validation remains open.
+
+
+## Active invocation journal bounded-read race protection — 2026-12-24
+
+A source review found that the active journal reader trusted the initial fstat size and passed the live stream directly to json.load. A concurrently growing journal could therefore exceed the configured byte limit after the initial check. The reader now consumes at most MAX_BYTES + 1 bytes, checks descriptor metadata again after the read, rejects size/content races and decodes strict UTF-8 before JSON parsing. Added regressions for a file growing during the read and for the exact bounded read request. Source and tests are committed; tests remain unexecuted and Phase 0 exact-HEAD validation remains open.
