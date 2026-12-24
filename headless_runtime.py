@@ -585,10 +585,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._status("Starting native Twitch")
 
     def _native_twitch_status(self, state: str, detail: str = "", generation: int | None = None) -> None:
+        normalized = state.casefold() if isinstance(state, str) else "unknown"
+        invalidate_session = normalized in {"reconnecting", "handoff", "failed", "stopped"}
         with self._lock:
             if generation is not None and generation != self._connection_generation:
                 return
-            normalized = state.casefold() if isinstance(state, str) else "unknown"
             if normalized == "connected":
                 self.connected.set()
                 self.capability_status = "loaded"
@@ -597,7 +598,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     for item in self.native_twitch_adapter.capabilities()
                 } if self.native_twitch_adapter else {}
                 self._streamerbot_connected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            elif normalized in {"reconnecting", "handoff", "failed", "stopped"}:
+            elif invalidate_session:
                 self.connected.clear()
                 self.stream_live.clear()
                 self.stream_state = "unknown"
@@ -608,9 +609,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.session_generation += 1
                 self.capability_status = "not_loaded"
                 self.capabilities = {}
-                self._discard_queued_events()
-                self._discard_queued_replies()
-                self._reset_stream_context()
+        # Never acquire the admission lock while holding the runtime state lock:
+        # producers use admission-lock -> state-lock ordering.
+        if invalidate_session:
+            self._discard_queued_events()
+            self._discard_queued_replies()
+            self._reset_stream_context()
         if normalized == "connected" and self.native_twitch_adapter:
             broadcaster_id = self.native_twitch_adapter.identity.account_id
             threading.Thread(
