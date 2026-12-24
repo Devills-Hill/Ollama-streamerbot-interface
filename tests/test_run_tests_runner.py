@@ -154,22 +154,22 @@ class TestRunnerSelectionTests(unittest.TestCase):
 
     def test_zip_creation_failure_fails_run_and_corrects_summary(self):
         (self.root / "tests" / "test_example.py").write_text(
-            "import unittest\\n"
-            "class Example(unittest.TestCase):\\n"
-            "    def test_ok(self):\\n"
-            "        self.assertTrue(True)\\n",
+            "import unittest\n"
+            "class Example(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n",
             encoding="utf-8",
         )
         fake_python = self.root / "fake-python"
         fake_python.write_text(
-            "#!/bin/sh\\n"
-            'if [ "$1" = "-" ]; then\\n'
-            '  input="$(cat)"\\n'
-            '  case "$input" in *"zipfile.ZipFile"*) exit 74 ;; esac\\n'
-            '  printf "%s\\n" "$input" | "$REAL_PYTHON" "$@"\\n'
-            "else\\n"
-            '  exec "$REAL_PYTHON" "$@"\\n'
-            "fi\\n",
+            "#!/bin/sh\n"
+            'if [ "$1" = "-" ]; then\n'
+            '  input="$(cat)"\n'
+            '  case "$input" in *"zipfile.ZipFile"*) exit 74 ;; esac\n'
+            '  printf "%s\n" "$input" | "$REAL_PYTHON" "$@"\n'
+            "else\n"
+            '  exec "$REAL_PYTHON" "$@"\n'
+            "fi\n",
             encoding="utf-8",
         )
         fake_python.chmod(0o755)
