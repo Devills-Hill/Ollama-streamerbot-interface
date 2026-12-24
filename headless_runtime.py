@@ -2472,9 +2472,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not answer:
             return False
         chunks = self._chat_chunks(answer)
-        if self._active_provider_adapter() is None:
-            self._record_usage(record_delivery_failure, len(chunks))
-            return False
         settings = self.settings_provider()
         platform = str(settings.get("send_platform") or "twitch")
         if platform not in {"twitch", "youtube", "kick"}:
@@ -3901,9 +3898,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     offline_mode = True
             if not offline_mode:
                 connection = self.connection
-                if self._active_provider_adapter() is None:
-                    self._record_usage(record_delivery_failure, len(chunks))
-                    return ""
                 for index, chunk in enumerate(chunks):
                     with OUTBOUND_EFFECT_LOCK:
                         current_settings = self.settings_provider()
