@@ -1511,11 +1511,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except BaseException:
                 current_settings = None
             if (not isinstance(current_settings, dict)
+                    or current_settings.get("action_execution_enabled") is not True
                     or current_settings.get("chat_output_enabled", True) is not True
                     or current_settings.get("offline_mode") is True):
                 return DeliveryResult(
                     "runtime", outbound.platform, "permanent_failure",
-                    detail="Current chat-output permissions block public delivery.",
+                    detail="Current action-execution or chat-output permissions block public delivery.",
                 )
             # The active runtime currently has a Twitch transport only (native
             # Twitch or the Twitch-oriented Streamer.bot compatibility adapter).
