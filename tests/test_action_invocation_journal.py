@@ -2245,3 +2245,54 @@ class RestoreActiveConfirmationReadPrecedenceTests(unittest.TestCase):
             self.assertEqual(active.read_bytes(), active_before)
             self.assertFalse(any(p.name.startswith(".action-invocations-restore-")
                                  for p in root.iterdir()))
+
+
+class RestorePinnedActiveVerificationPrecedenceTests(unittest.TestCase):
+    def test_pinned_read_error_is_not_masked_by_descriptor_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            active_before = active.read_bytes()
+            real_open, real_read, real_close = os.open, os.read, os.close
+            active_opens = 0
+            pinned_fd = None
+            close_attempts = 0
+
+            def capture_active(path, flags, *args, **kwargs):
+                nonlocal active_opens, pinned_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if Path(path) == active or path == active.name:
+                    active_opens += 1
+                    if active_opens == 2:
+                        pinned_fd = fd
+                return fd
+
+            def fail_pinned_read(fd, size):
+                if pinned_fd is not None and fd == pinned_fd:
+                    raise OSError("injected pinned verification read failure")
+                return real_read(fd, size)
+
+            def close_pinned_then_raise(fd):
+                nonlocal close_attempts
+                if pinned_fd is not None and fd == pinned_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected pinned verification close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_active):
+                with patch.object(journal_module.os, "read", side_effect=fail_pinned_read):
+                    with patch.object(journal_module.os, "close", side_effect=close_pinned_then_raise):
+                        with self.assertRaisesRegex(OSError, "pinned verification read failure"):
+                            restore_journal_evidence(
+                                root, active, candidate["filename"],
+                                preview["sha256"], preview["active_sha256"],
+                            )
+
+            self.assertEqual(active_opens, 2)
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(active.read_bytes(), active_before)
+            self.assertFalse(any(p.name.startswith(".action-invocations-restore-")
+                                 for p in root.iterdir()))
