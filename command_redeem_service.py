@@ -36,6 +36,7 @@ class NativeDispatchService:
         self.history_store = history_store
         self.dedupe_store = dedupe_store
         self._history_error = False
+        self._dedupe_error = False
         self._worker_lock = threading.RLock()
         self._workers: list[threading.Thread] = []
         self._worker_stop = threading.Event()
@@ -75,15 +76,31 @@ class NativeDispatchService:
             item["last_seen_at"] = time.time()
 
     def diagnostics_snapshot(self) -> dict[str, Any]:
-        """Return bounded counters without event payloads, user IDs or delivery IDs."""
+        """Return bounded counters and persistence health without event identities."""
+        dedupe_snapshot = None
+        dedupe_status = "disabled"
+        if self.dedupe_store is not None:
+            try:
+                dedupe_snapshot = self.dedupe_store.snapshot()
+                dedupe_status = "degraded" if self._dedupe_error else "healthy"
+            except BaseException:
+                self._dedupe_error = True
+                dedupe_status = "degraded"
         with self._diagnostic_lock:
             items = sorted(self._profile_diagnostics.values(),
                            key=lambda item: (item["kind"], item["profile_id"]))
-            return {"profiles": [dict(item) for item in items[:2000]],
-                    "tracked_profiles": len(items),
-                    "queue_depth": self.queue.size,
-                    "worker_count": self.worker_count,
-                    "history_status": "degraded" if self._history_error else ("enabled" if self.history_store else "disabled")}
+            result = {"profiles": [dict(item) for item in items[:2000]],
+                      "tracked_profiles": len(items),
+                      "queue_depth": self.queue.size,
+                      "worker_count": self.worker_count,
+                      "history_status": "degraded" if self._history_error else ("enabled" if self.history_store else "disabled"),
+                      "dedupe_status": dedupe_status}
+            if isinstance(dedupe_snapshot, dict):
+                for key in ("revision", "retained", "retention_limit"):
+                    value = dedupe_snapshot.get(key)
+                    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                        result["dedupe_" + key] = value
+            return result
 
     @property
     def worker_count(self) -> int:
@@ -179,8 +196,9 @@ class NativeDispatchService:
             try:
                 claimed = self.dedupe_store.claim(provider_event_id)
             except BaseException:
-                self._history_error = True
+                self._dedupe_error = True
                 return False, "durable_dedupe_unavailable"
+            self._dedupe_error = False
             if not claimed:
                 return False, "duplicate"
         accepted, reason = self.queue.submit(provider_event_id, profile, context)
@@ -190,8 +208,9 @@ class NativeDispatchService:
             except BaseException:
                 # A retained claim is safer than admitting a potentially
                 # duplicate delivery; report degraded persistence explicitly.
-                self._history_error = True
+                self._dedupe_error = True
                 return False, "durable_dedupe_release_failed"
+            self._dedupe_error = False
         outcome = "admitted" if accepted else (reason if reason in {"queue_full", "duplicate", "invalid_profile"} else "suppressed")
         self._record_diagnostic(profile, outcome)
         if self.history_store is not None:
