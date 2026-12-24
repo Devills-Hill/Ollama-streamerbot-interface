@@ -306,6 +306,47 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit("new-delivery", configured,
                                         {"kind": "command"}), (True, "queued"))
 
+    def test_rng_unavailable_releases_durable_claim_for_same_delivery_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            service = NativeDispatchService(dedupe_store=store)
+            profile = valid_profile(random_values=[
+                {"name": "roll", "minimum": 1, "maximum": 10},
+            ])
+            self.assertEqual(service.submit("durable-rng-retry", profile,
+                                             {"kind": "command"}), (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (False, "rng_unavailable"))
+
+            service.roll_store = EventRollStore(Path(directory) / "rolls.json")
+            self.assertEqual(service.submit("durable-rng-retry", profile,
+                                             {"kind": "command"}), (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (True, "dispatched_to_handler"))
+
+    def test_durable_claim_release_failure_suppresses_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            underlying = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+
+            class ReleaseFailureStore:
+                def claim(self, event_id):
+                    return underlying.claim(event_id)
+
+                def release(self, event_id):
+                    raise OSError("storage unavailable")
+
+            service = NativeDispatchService(dedupe_store=ReleaseFailureStore())
+            profile = valid_profile(random_values=[
+                {"name": "roll", "minimum": 1, "maximum": 10},
+            ])
+            self.assertEqual(service.submit("release-failure", profile,
+                                             {"kind": "command"}), (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (False, "durable_dedupe_release_failed"))
+            self.assertEqual(service.submit("release-failure", profile,
+                                             {"kind": "command"}),
+                             (False, "duplicate"))
+
     def test_rng_unavailable_allows_same_delivery_retry(self):
         service = NativeDispatchService()
         with_rng = valid_profile(random_values=[
