@@ -79,6 +79,37 @@ class TestRunnerSelectionTests(unittest.TestCase):
         self.assertTrue(report_root.is_dir())
         self.assertEqual(list(report_root.iterdir()), [])
 
+    def test_focus_rejects_existing_module_with_zero_tests(self):
+        (self.root / "tests" / "test_empty_module.py").write_text(
+            "# Deliberately contains no unittest cases.\\n", encoding="utf-8"
+        )
+
+        result = self.run_runner("--focus", "test_empty_module.py")
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("expected 1 non-empty unittest run", result.stderr)
+        self.assertIn("Ran 0 tests", result.stdout + result.stderr)
+
+    def test_smoke_rejects_modules_with_zero_tests(self):
+        required_modules = (
+            "test_provider_contracts.py",
+            "test_offline_event_replay.py",
+            "test_action_execution.py",
+            "test_command_redeem_runtime.py",
+            "test_safety_controls.py",
+            "test_web_ui_contracts.py",
+        )
+        for module in required_modules:
+            (self.root / "tests" / module).write_text(
+                "# Deliberately contains no unittest cases.\\n", encoding="utf-8"
+            )
+
+        result = self.run_runner("--smoke")
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("expected 6 non-empty unittest run", result.stderr)
+        self.assertIn("Ran 0 tests", result.stdout + result.stderr)
+
     def test_focus_rejects_pattern_that_matches_no_test_module(self):
         result = self.run_runner(
             "--focus", "test_module_that_does_not_exist_v2.py"
