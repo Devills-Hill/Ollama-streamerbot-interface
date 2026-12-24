@@ -113,6 +113,38 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.connect()
             self.assertIsNone(adapter._broadcaster_subscription_client)
 
+    def test_redemption_management_requires_explicit_broadcaster_scope(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with self.assertRaises(PermissionError):
+                adapter.update_custom_reward_redemption("reward-1", "redemption-1", "FULFILLED")
+
+    def test_redemption_management_rejects_invalid_status_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.patch") as request:
+                with self.assertRaises(ValueError):
+                    adapter.update_custom_reward_redemption("reward-1", "redemption-1", ["FULFILLED"])
+                request.assert_not_called()
+
+    def test_redemption_listing_rejects_invalid_query_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:read:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.get") as request:
+                with self.assertRaises(ValueError):
+                    adapter.list_custom_reward_redemptions("reward-1", status=["UNFULFILLED"])
+                request.assert_not_called()
+
     def test_send_chat_delegates_to_native_sender(self):
         with tempfile.TemporaryDirectory() as root:
             sender = Mock()
