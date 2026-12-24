@@ -68,7 +68,9 @@ class NormalizedEvent:
             raise ValueError("data must contain finite JSON-compatible values.") from exc
         if len(encoded.encode("utf-8")) > MAX_TEXT * 4:
             raise ValueError("data exceeds the normalized event size limit.")
-        object.__setattr__(self, "data", dict(self.data))
+        # Detach nested lists/objects as well as the top-level mapping; a frozen
+        # event must not retain mutable containers owned by the provider callback.
+        object.__setattr__(self, "data", json.loads(encoded))
 
     @property
     def deduplication_key(self) -> str | None:
