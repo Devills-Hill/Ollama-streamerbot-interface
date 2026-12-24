@@ -6,10 +6,6 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-import shutil
-import subprocess
-import tempfile
-import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -45,7 +41,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
         fake_bin = self.root / "fake-bin"
         fake_bin.mkdir()
         fake_mktemp = fake_bin / "mktemp"
-        fake_mktemp.write_text("#!/bin/sh\\nexit 73\\n", encoding="utf-8")
+        fake_mktemp.write_text("#!/bin/sh\nexit 73\n", encoding="utf-8")
         fake_mktemp.chmod(0o755)
         env = os.environ.copy()
         env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
@@ -55,6 +51,33 @@ class TestRunnerSelectionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("could not allocate a unique test report directory", result.stderr)
         self.assertFalse(any((self.root / "test-results").iterdir()))
+
+    def test_disposable_data_allocation_failure_removes_report_directory(self):
+        fake_bin = self.root / "fake-bin"
+        fake_bin.mkdir()
+        fake_mktemp = fake_bin / "mktemp"
+        fake_mktemp.write_text(
+            "#!/bin/sh\n"
+            'if [ ! -f "$MK_TEMP_CALLED" ]; then\n'
+            '  : > "$MK_TEMP_CALLED"\n'
+            '  exec "$REAL_MKTEMP" "$@"\n'
+            "fi\n"
+            "exit 73\n",
+            encoding="utf-8",
+        )
+        fake_mktemp.chmod(0o755)
+        env = os.environ.copy()
+        env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
+        env["MK_TEMP_CALLED"] = str(self.root / "mktemp-called")
+        env["REAL_MKTEMP"] = shutil.which("mktemp") or "/usr/bin/mktemp"
+
+        result = self.run_runner("--focus", "test_example.py", env=env)
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("could not allocate disposable test data directory", result.stderr)
+        report_root = self.root / "test-results"
+        self.assertTrue(report_root.is_dir())
+        self.assertEqual(list(report_root.iterdir()), [])
 
     def test_focus_rejects_pattern_that_matches_no_test_module(self):
         result = self.run_runner(
