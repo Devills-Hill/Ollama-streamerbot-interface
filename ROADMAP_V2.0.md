@@ -230,6 +230,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [x] Honour a second reconnect request received on a replacement EventSub session; carry its reconnect URL into the worker loop instead of downgrading it to a fresh-session retry. Added chained-reconnect regression coverage; execution remains pending.
 
 - [x] Stop EventSub subscription setup between provider operations when shutdown is requested, and prevent the worker from publishing a connected state or entering the receive loop after subscription setup returns during shutdown. Added focused regression coverage; execution remains pending.
+- [x] Verify the worker-level shutdown boundary: if subscription setup returns after a stop request, the receive loop is not entered and no connected state is published. Added a focused worker regression; execution remains pending.
 
 **Exit gate:** reproducible baseline, full gap inventory, known provider contracts and evidence-based test plan.
 
