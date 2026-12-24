@@ -59,19 +59,19 @@
 | `core/misc/log` | Log | `log.write` — Native analogue; logging destinations and formatting semantics not parity-verified. |
 | `core/network/fetch-url` | Fetch URL | No verified native mapping; unsupported for compatibility claims. |
 | `core/network/udp-broadcast` | UDP Broadcast | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/admin/get-points-definition` | Get Points Definition | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/admin/get-points-definition` | Get Points Definition | `points.definition.get` — returns the selected durable definition as `pointsDefinition` plus name, currency and starting-balance variables. Native analogue only; selector inventory and exact output naming remain open. |
 | `core/points/admin/reset-points-definition` | Reset Points Definition | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/bulk/award-points-to-all` | Award Points to All | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/groups/award-points-to-group` | Award Points to Group | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/groups/get-group-multiplier` | Get Group Multiplier | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/groups/remove-group-multiplier` | Remove Group Multiplier | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/groups/set-group-multiplier` | Set Group Multiplier | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/leaderboards/get-points-leaderboard` | Get Points Leaderboard | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/groups/get-group-multiplier` | Get Group Multiplier | `points.group_multiplier.get` — reads the definition/group multiplier into a configurable variable (default `groupMultiplier`). Native analogue only; multiplier application precedence remains open. |
+| `core/points/groups/remove-group-multiplier` | Remove Group Multiplier | `points.group_multiplier.remove` — removes the persisted multiplier override for a definition/group pair. Native analogue only; exact default/absence semantics remain open. |
+| `core/points/groups/set-group-multiplier` | Set Group Multiplier | `points.group_multiplier.set` — stores a finite multiplier from 0 to 1000 for a definition/group pair. Native analogue only; multiplier application precedence remains open. |
+| `core/points/leaderboards/get-points-leaderboard` | Get Points Leaderboard | `points.leaderboard` — deterministic points-descending/platform/user-ID tie ordering with bounded count (1–100) and offset; writes `pointsLeaderboard` and `pointsLeaderboardCount`. Native analogue only; exact Core serialization and privacy policy remain open. |
 | `core/points/user/award-points` | Award Points | `points.award` — durable integer balance credit scoped by definition/platform/immutable user ID; optional variable interpolation; final safety interlock and bounded ledger. Native analogue only; multipliers, source metadata and exact output semantics remain open. |
 | `core/points/user/check-points` | Check Points | `points.check` — reads the durable balance, compares a required integer amount and writes the balance/success result; configurable break-on-failure. Native analogue only; exact output/threshold semantics remain open. |
 | `core/points/user/delete-points` | Delete Points | `points.delete` — atomically sets the selected user's balance to zero and records the delta. Native analogue only; exact deletion/default-balance semantics remain open. |
 | `core/points/user/get-points` | Get Points | `points.get` — reads durable balance by definition/platform/immutable user ID and writes a configurable output variable (default `userPoints`). Native analogue only; missing-user/default and exact output semantics remain open. |
-| `core/points/user/get-user-multiplier` | Get User Multiplier | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/get-user-multiplier` | Get User Multiplier | `points.user_multiplier.get` — reads the definition/platform/immutable-user scoped multiplier into a configurable variable (default `userMultiplier`). Native analogue only; exact effective multiplier semantics remain open. |
 | `core/points/user/reset-user-points` | Reset User Points | `points.reset` — atomically resets the selected user's balance to zero and records the delta. Native analogue only; exact output semantics remain open. |
 | `core/points/user/set-points` | Set Points | `points.set` — atomically sets a non-negative integer balance and records the balance delta in the durable ledger. Native analogue only; exact output/authorization semantics remain open. |
 | `core/points/user/spend-points` | Spend Points | `points.spend` — atomically debits a non-negative integer amount; insufficient balances fail without mutation. Native analogue only; break-action checkbox and exact output semantics remain open. |
