@@ -6,6 +6,7 @@ dashboard integration are a later, separately tested layer.
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -370,8 +371,23 @@ class TwitchUserOAuthClient:
             raise ValueError("An OAuth HTTP timeout provider is required.")
         return self._get_valid_access_token(timeout_provider=timeout_provider)
 
+    @contextmanager
+    def _refresh_guard(self, timeout, timeout_provider):
+        if timeout_provider is None:
+            self._refresh_lock.acquire()
+        else:
+            lock_timeout = min(self._request_timeout(timeout, timeout_provider))
+            if not self._refresh_lock.acquire(timeout=lock_timeout):
+                raise TwitchUserOAuthTransientError(
+                    "Twitch user token refresh is busy; retry shortly."
+                )
+        try:
+            yield
+        finally:
+            self._refresh_lock.release()
+
     def _get_valid_access_token(self, *, timeout=_TIMEOUT, timeout_provider=None) -> str:
-        with self._refresh_lock:
+        with self._refresh_guard(timeout, timeout_provider):
             record = self.store.read()
             if record is None:
                 raise TwitchUserOAuthError("A Twitch bot account has not been connected.")
