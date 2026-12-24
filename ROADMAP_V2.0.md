@@ -289,6 +289,8 @@ The report's Python compile diagnostics identified malformed test source in five
 - [ ] Complete provider registry lifecycle, bounded event intake, backpressure, deduplication, reconnect and shutdown behavior.
 - [ ] Complete shared identity, variables, permissions, cooldown, rate-limit, RNG, safety, audit and output services.
 - [ ] Extend deterministic offline replay across event parsing, policy, trigger routing, queue admission, execution and fake output.
+**2026-12-24 native chat transport fatal-failure containment — implemented, untested:** the final provider-send boundaries for event/proactive output, native headless chat replies and Native Actions chat/reply now contain `BaseException`, not only ordinary exceptions. Because a fatal transport interruption can occur after provider acceptance, the headless workers record a delivery failure, emit only the exception class in a fixed safe diagnostic, stop the current output sequence and suppress automatic resend. Native Actions returns an explicit unknown-outcome/no-automatic-retry result so a worker is not terminated and ambiguous sends are not blindly repeated. This extends the existing ban/unban/timeout containment pattern to all three chat-send paths. Regression tests and exact-HEAD execution remain deferred by owner direction; provider delivery acceptance remains open. Commits: `f3110b82bbe2d5343fc0ca256a94464d42f09503`, `7c9c2e17c5edc55c50200ca3db289b52716f08c0`, `90dfef733b2c6a230f26afe22a8ba99180abb5ce`.
+
 - [ ] Prove final-boundary authorization and emergency-stop behavior for every supported side-effect family.
 - [ ] Prove native runtime startup, operation and recovery with Streamer.bot absent.
 - [ ] Expose actionable provider, event, queue, execution and output diagnostics.
