@@ -5956,6 +5956,32 @@ void initialiseDashboardAccess();
       const queue=make("input");queue.maxLength=64;queue.value=step.config.queue_id||"default";queue.setAttribute("aria-label","Queue ID (or all)");
       row.append(make("label","Queue ID (use all for every queue)"),queue);
       readStepConfig=()=>{const value=queue.value.trim();if(!/^(?:all|[A-Za-z0-9._-]{1,64})$/.test(value))throw new Error("Enter a valid queue ID or all.");return {queue_id:value}};
+     }else if(["action.get_state","action.set_state"].includes(step.type)){
+      const target=make("select");target.setAttribute("aria-label","Target action");
+      state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;target.append(option)});
+      target.value=step.config.action_id||"";
+      if(step.type==="action.get_state"){
+       const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"actionState";
+       row.append(make("label","Action"),target,make("label","Store enabled state in"),variable);
+       readStepConfig=()=>({action_id:target.value,variable_name:variable.value});
+      }else{
+       const statePicker=make("select");["Enabled","Disabled","Toggle"].forEach(value=>{const option=make("option",value);option.value=value;statePicker.append(option)});statePicker.value=step.config.state||"Enabled";
+       row.append(make("label","Action"),target,make("label","New state"),statePicker);
+       readStepConfig=()=>({action_id:target.value,state:statePicker.value});
+      }
+     }else if(["action.get_group_state","action.set_group_state"].includes(step.type)){
+      const group=make("input");group.maxLength=80;group.value=step.config.group||"";
+      if(step.type==="action.get_group_state"){
+       const stateVar=make("input"),enabledVar=make("input"),disabledVar=make("input");
+       stateVar.value=step.config.state_variable||"actionGroupState";enabledVar.value=step.config.enabled_variable||"actionsEnabled";disabledVar.value=step.config.disabled_variable||"actionsDisabled";
+       [stateVar,enabledVar,disabledVar].forEach(input=>input.maxLength=64);
+       row.append(make("label","Exact action group"),group,make("label","State variable (0 disabled, 1 enabled, 2 mixed)"),stateVar,make("label","Enabled action IDs variable"),enabledVar,make("label","Disabled action IDs variable"),disabledVar);
+       readStepConfig=()=>({group:group.value,state_variable:stateVar.value,enabled_variable:enabledVar.value,disabled_variable:disabledVar.value});
+      }else{
+       const statePicker=make("select");["Enabled","Disabled","Toggle"].forEach(value=>{const option=make("option",value);option.value=value;statePicker.append(option)});statePicker.value=step.config.state||"Enabled";
+       row.append(make("label","Exact action group"),group,make("label","New state"),statePicker);
+       readStepConfig=()=>({group:group.value,state:statePicker.value});
+      }
      }else if(step.type==="action.run"){
       const target=make("select");target.setAttribute("aria-label","Action to run");
       state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;target.append(option)});

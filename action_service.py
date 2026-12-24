@@ -439,6 +439,38 @@ class NativeActionService:
         def file_write(config, context, cancellation):
             return file_operation("file.write", config, context, cancellation)
 
+        def action_state_operation(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                if config.get("_operation") == "get":
+                    value = self.definitions.get_action_state(config["action_id"])
+                    context.variables.set(config["variable_name"], value)
+                else:
+                    self.definitions.set_action_state(config["action_id"], config["state"])
+            except KeyError:
+                return StepExecutionOutcome("Target native action was not found.")
+            except (OSError, RuntimeError, TypeError, ValueError):
+                return StepExecutionOutcome("Target native action state could not be updated safely.")
+            return None
+
+        def action_group_state_operation(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                if config.get("_operation") == "get":
+                    result = self.definitions.get_action_group_state(config["group"])
+                    context.variables.set(config["state_variable"], result["state"])
+                    context.variables.set(config["enabled_variable"], result["enabled"])
+                    context.variables.set(config["disabled_variable"], result["disabled"])
+                else:
+                    self.definitions.set_action_group_state(config["group"], config["state"])
+            except KeyError:
+                return StepExecutionOutcome("Target action group was not found.")
+            except (OSError, RuntimeError, TypeError, ValueError):
+                return StepExecutionOutcome("Target action group state could not be updated safely.")
+            return None
+
         def get_operator_input(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -809,6 +841,10 @@ class NativeActionService:
             ("random.number", random_number),
             ("delay", delay),
             ("action.run", run_nested_action),
+            ("action.get_state", lambda config, context, cancellation: action_state_operation({**config, "_operation": "get"}, context, cancellation)),
+            ("action.set_state", lambda config, context, cancellation: action_state_operation({**config, "_operation": "set"}, context, cancellation)),
+            ("action.get_group_state", lambda config, context, cancellation: action_group_state_operation({**config, "_operation": "get"}, context, cancellation)),
+            ("action.set_group_state", lambda config, context, cancellation: action_group_state_operation({**config, "_operation": "set"}, context, cancellation)),
             ("log.write", write_log),
             ("file.exists", file_exists),
             ("folder.exists", folder_exists),

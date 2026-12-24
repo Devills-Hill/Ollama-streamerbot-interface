@@ -17,11 +17,11 @@
 | `core/action-queues/clear-action-queue` | Clear Action Queue | `queue.clear` — cancels pending jobs in the selected queue (or all queues); running jobs are not interrupted. Native analogue only; upstream blocking/clear edge semantics remain unverified. |
 | `core/action-queues/set-action-queue-blocking-state` | Set Action Queue Blocking State | No verified native mapping; unsupported for compatibility claims. |
 | `core/action-queues/set-action-queue-pause-state` | Set Action Queue Pause State | `queue.pause` / `queue.resume` — pause or resume admission to worker execution for a named queue (or all queues); already-running jobs continue. Native analogue only; exact upstream state semantics remain unverified. |
-| `core/actions/get-action-group-state` | Get Action Group State | No verified native mapping; unsupported for compatibility claims. |
-| `core/actions/get-action-state` | Get Action State | No verified native mapping; unsupported for compatibility claims. |
+| `core/actions/get-action-group-state` | Get Action Group State | `action.get_group_state` — emits 0 (all disabled), 1 (all enabled), or 2 (mixed), plus enabled/disabled action ID arrays. Native analogue; exact group identity parity remains unverified. |
+| `core/actions/get-action-state` | Get Action State | `action.get_state` — emits a boolean enabled state for a selected action ID. Native analogue; source selector serialization remains unverified. |
 | `core/actions/run-action` | Run Action | `action.run` — inline mode returns child-local variables after successful completion; independent mode admits the selected action snapshot to its configured queue and returns immediately with an isolated context. Child arguments remain isolated. Source selector/import mapping remains open. |
-| `core/actions/set-action-group-state` | Set Action Group State | No verified native mapping; unsupported for compatibility claims. |
-| `core/actions/set-action-state` | Set Action State | No verified native mapping; unsupported for compatibility claims. |
+| `core/actions/set-action-group-state` | Set Action Group State | `action.set_group_state` — enables, disables, or toggles each action in an exact named group in one atomic revision write. Native analogue; upstream group selector semantics remain unverified. |
+| `core/actions/set-action-state` | Set Action State | `action.set_state` — enables, disables, or toggles one action ID and synchronizes both enabled flags in one revision write. Native analogue; source selector serialization remains unverified. |
 | `core/actions/set-sub-action-state` | Set Sub-Action State | No verified native mapping; unsupported for compatibility claims. |
 | `core/actions/set-sub-action-weight` | Set Sub-Action Weight | No verified native mapping; unsupported for compatibility claims. |
 | `core/arguments/set-argument` | Set Argument | `argument.set` — implemented as a bounded JSON assignment to the current invocation argument frame; nested action frames are isolated. Native analogue only; upstream serialization and exact compatibility remain unverified. |

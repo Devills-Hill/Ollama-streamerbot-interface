@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -392,6 +392,37 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Argument assignment contains unsupported configuration fields.")
         if kind == "random.number" and "variable" in config:
             _bounded_text(config["variable"], "Random result variable", 64)
+        if kind in {"action.get_state", "action.set_state"}:
+            _validate_id(config.get("action_id"), "Target action id")
+            if kind == "action.get_state":
+                config["variable_name"] = _bounded_text(config.get("variable_name", "actionState"), "Action state variable", 64)
+                expected = {"action_id", "variable_name"}
+            else:
+                state = config.get("state")
+                if state not in {"Enabled", "Disabled", "Toggle"}:
+                    raise ValueError("Action state must be Enabled, Disabled or Toggle.")
+                expected = {"action_id", "state"}
+            if set(config) != expected:
+                raise ValueError("Action state operation contains unsupported configuration fields.")
+        if kind in {"action.get_group_state", "action.set_group_state"}:
+            config["group"] = _bounded_text(config.get("group"), "Action group", 80)
+            if kind == "action.get_group_state":
+                names = {
+                    "state_variable": _bounded_text(config.get("state_variable", "actionGroupState"), "Action group state variable", 64),
+                    "enabled_variable": _bounded_text(config.get("enabled_variable", "actionsEnabled"), "Enabled actions variable", 64),
+                    "disabled_variable": _bounded_text(config.get("disabled_variable", "actionsDisabled"), "Disabled actions variable", 64),
+                }
+                if len(set(names.values())) != 3:
+                    raise ValueError("Action group result variables must be distinct.")
+                config.update(names)
+                expected = {"group", *names}
+            else:
+                state = config.get("state")
+                if state not in {"Enabled", "Disabled", "Toggle"}:
+                    raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
+                expected = {"group", "state"}
+            if set(config) != expected:
+                raise ValueError("Action group state operation contains unsupported configuration fields.")
         if kind == "action.run":
             _validate_id(config.get("action_id"), "Nested action id")
             if "arguments" in config:
@@ -960,6 +991,67 @@ class ActionDefinitionStore:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return self._read()
+
+    def get_action_state(self, action_id: Any) -> bool:
+        _validate_id(action_id, "Target action id")
+        with self._lock:
+            action = next((item for item in self._read()["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            return bool(action["enabled"] and action["options"]["enabled"])
+
+    def set_action_state(self, action_id: Any, state: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Target action id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Action state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            enabled = not bool(action["enabled"] and action["options"]["enabled"]) if state == "Toggle" else state == "Enabled"
+            if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
+                action["enabled"] = enabled
+                action["options"]["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"], "enabled": enabled}
+
+    def get_action_group_state(self, group: Any) -> dict[str, Any]:
+        name = _bounded_text(group, "Action group", 80)
+        with self._lock:
+            actions = [item for item in self._read()["actions"] if item["group"] == name]
+            if not actions:
+                raise KeyError("group_not_found")
+            enabled = [item["id"] for item in actions if item["enabled"] and item["options"]["enabled"]]
+            disabled = [item["id"] for item in actions if item["id"] not in enabled]
+            state = 0 if not enabled else 1 if not disabled else 2
+            return {"state": state, "enabled": enabled, "disabled": disabled}
+
+    def set_action_group_state(self, group: Any, state: Any) -> dict[str, Any]:
+        name = _bounded_text(group, "Action group", 80)
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            actions = [item for item in document["actions"] if item["group"] == name]
+            if not actions:
+                raise KeyError("group_not_found")
+            changed = False
+            for action in actions:
+                current = bool(action["enabled"] and action["options"]["enabled"])
+                enabled = not current if state == "Toggle" else state == "Enabled"
+                if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
+                    action["enabled"] = enabled
+                    action["options"]["enabled"] = enabled
+                    changed = True
+            if changed:
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "group": name, "state": state,
+                    "changed": changed, "action_count": len(actions)}
 
     def save(self, definition: Any, expected_revision: Any) -> dict[str, Any]:
         normalized = validate_action_definition(definition)

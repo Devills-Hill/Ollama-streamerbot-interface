@@ -116,6 +116,10 @@ All five prior mappings remain **partial conceptual analogues only**. In particu
 No implementation behavior was changed by this audit. No tests were run. The ZIP is a historical reference snapshot, not the current repository checkout.
 
 
+## Action state operations — 2026-12-24
+
+Implemented native analogues for Get/Set Action State and Get/Set Action Group State. Mutations use the versioned definition store lock and atomic persistence; group toggles invert each member's current effective state. Get Group State returns the documented 0/1/2 aggregate and enabled/disabled action ID lists. Exact imported action/group selector serialization and upstream behavior during already-running invocations remain unverified.
+
 ## Run Action — caller-visible variable return (2026-12-24)
 
 The native executor now implements the documented variable-return behavior for successful inline nested execution. After the child action completes, only values written into its local variable scope are merged into the caller's variable scope. Inherited caller values are not redundantly copied, and child argument frames remain isolated. Failed, cancelled or safety-interlock-rejected child executions do not publish partial variable results.

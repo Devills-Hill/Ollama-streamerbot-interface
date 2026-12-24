@@ -415,6 +415,8 @@ The report's Python compile diagnostics identified malformed test source in five
 
 
 
+**2026-12-24 Native Actions Action State operations — implemented, untested:** added Get/Set Action State and Get/Set Action Group State native analogues. Reads return boolean or documented 0/1/2 group state plus enabled/disabled ID lists. Mutations update the versioned definition store atomically; group Toggle inverts each member's effective current state. Editor controls and parity/gap documentation updated. Exact upstream selector serialization and in-flight invocation semantics remain open. No tests/builds/browser/runtime checks were run per owner direction.
+
 **2026-12-24 Run Action execution modes — implemented, untested:** `action.run` exposes Run Action Immediately (default true). Inline mode returns child-local variables after successful completion; independent mode submits the nested definition snapshot to its configured queue and returns after admission using an isolated context. Exact imported source-selector/queue serialization and upstream variable-collision semantics remain open. No tests/builds/browser checks were run per owner direction.
 
 **2026-12-24 Native Actions Read Specific Line contract completion — implemented, untested:** `file.read_line` now uses the documented `line` output and line 1 defaults, exposes configurable `fileFound`, and sets it false for a missing file versus true for an existing file even when the requested line is out of range. The editor and parity/gap documentation reflect this behavior. Arbitrary host paths remain intentionally unsupported. No tests, builds, compilation, browser or runtime checks were run per owner direction.
