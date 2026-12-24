@@ -259,3 +259,8 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 ## Restore-temporary inventory cleanup containment
 
 The read-only startup restore-temp inventory now contains directory-descriptor cleanup `OSError` so diagnostic cleanup cannot escape the fail-closed startup boundary. A focused regression is committed but unexecuted. This is recovery hardening, not additional sub-action parity or live acceptance.
+
+
+## Recovery inventory descriptor cleanup containment
+
+Candidate-temp, unverified-evidence and pre-restore-backup inventory inspectors now contain directory descriptor cleanup `OSError`, matching restore-temp diagnostics. Regression coverage is committed but unexecuted. This is startup recovery hardening, not additional sub-action parity or live acceptance.
