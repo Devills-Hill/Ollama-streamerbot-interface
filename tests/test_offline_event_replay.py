@@ -209,6 +209,28 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertFalse(result["moderation_callbacks_configured"])
 
 
+    def test_runtime_replay_waits_for_overflow_events_not_only_primary_queue(self):
+        import time
+
+        from headless_runtime import HeadlessChatbotRuntime
+
+        original_handle = HeadlessChatbotRuntime._handle_event
+
+        def slow_handle(runtime, event, generation):
+            time.sleep(0.01)
+            return original_handle(runtime, event, generation)
+
+        events = [runtime_chat_event(f"overflow-delivery-{index}") for index in range(90)]
+        with patch.object(HeadlessChatbotRuntime, "_handle_event", slow_handle):
+            result = execute_runtime_event_fixture(
+                fixture(events), [], max_wait_seconds=5.0,
+            )
+
+        self.assertEqual(result["events_admitted"], len(events))
+        self.assertEqual(result["events_handled"], len(events))
+        self.assertEqual(result["jobs"], [])
+        self.assertEqual(result["fake_outputs"], [])
+
     def test_runtime_replay_routes_supported_native_event_families(self):
         events = runtime_native_event_fixtures()
         trigger_types = [
