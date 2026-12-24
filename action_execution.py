@@ -330,6 +330,10 @@ class ActionExecutionEngine:
             if context.metadata.get("_native_action_stop_requested") is True:
                 record_skipped(steps[step_index:])
                 return ActionExecutionStatus.COMPLETED, None
+            loop_frames = context.metadata.get("_native_action_loop_frames")
+            if isinstance(loop_frames, list) and loop_frames and loop_frames[-1].get("signal") in {"break", "continue"}:
+                record_skipped(steps[step_index:])
+                return ActionExecutionStatus.COMPLETED, None
             if cancellation.is_set():
                 return ActionExecutionStatus.CANCELLED, "Execution was cancelled."
             if time.monotonic() >= deadline:
