@@ -372,6 +372,11 @@ class ActionExecutionEngine:
                                 matched = type(actual) is type(expected) and actual == expected
                             elif operator == "not_equals":
                                 matched = not (type(actual) is type(expected) and actual == expected)
+                            elif operator in {"equals_ignore_case", "not_equals_ignore_case"}:
+                                if not isinstance(actual, str) or not isinstance(expected, str):
+                                    raise TypeError("Case-insensitive equality requires text values.")
+                                equal = actual.casefold() == expected.casefold()
+                                matched = equal if operator == "equals_ignore_case" else not equal
                             elif operator in {"one_of", "not_one_of"}:
                                 if not isinstance(expected, list):
                                     raise TypeError("Membership condition requires a list.")
