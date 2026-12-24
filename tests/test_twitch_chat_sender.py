@@ -162,6 +162,12 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertNotIn("private authorization details", result.detail)
         self.assertEqual(session.calls, [])
 
+    def test_connection_failure_after_send_begins_is_unknown(self):
+        sender, session, _ = self.make_sender(error=requests.ConnectionError("sensitive transport detail"))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("sensitive transport detail", result.detail)
+        self.assertEqual(len(session.calls), 1)
     def test_timeout_is_unknown_to_prevent_unsafe_retry(self):
         sender, _, _ = self.make_sender(error=requests.Timeout("sensitive"))
         result = sender.send_chat(OutboundMessage("twitch", "hello"))
