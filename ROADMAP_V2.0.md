@@ -6034,3 +6034,6 @@ The restore-temp startup inspector now contains an `OSError` raised while closin
 ## Recovery inventory descriptor cleanup containment — 2026-12-24
 
 Extended the descriptor-close containment to the candidate-temp, unverified-evidence and pre-restore-backup inventories. These diagnostics now cannot escape startup recovery if directory descriptor cleanup reports an `OSError`; per-file backup close errors continue to be classified as unverified/changed rather than trusted. Added focused regression coverage across all three inventory functions. Tests committed but not executed; Phase 0 exact-HEAD validation remains open.
+
+
+**Forensic backup checksum-mismatch regression:** `tests/test_action_invocation_backup_inventory_cleanup.py` now verifies that a backup whose immutable filename digest does not match its bytes is reported as `checksum_mismatch` / `mismatch`, while preserving the computed digest and leaving the evidence bytes unchanged. Test committed, not executed; no restore or promotion behavior is implied.
