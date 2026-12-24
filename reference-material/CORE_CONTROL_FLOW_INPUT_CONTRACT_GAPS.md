@@ -1,50 +1,44 @@
 # Core control-flow, input and annotation contract gaps
 
 **Reference snapshot:** user-supplied `streambot.web-main.zip`, reviewed 2026-12-23.  
-**Repository baseline:** `develop`, reviewed 2026-12-24.  
+**Repository baseline:** `develop`, reconciled 2026-12-24.  
 **Scope:** 7 Core sub-action pages: Break, Get Input, Loop Break, Loop Continue, Switch, While and Comment.
 
-## Control flow
+## Current native disposition
 
-| Reference entry | Documented contract | Current native disposition |
+| Reference entry | Current native disposition | Remaining parity gap |
 |---|---|---|
-| `logic/break` | Stop execution of the current action entirely. | The execution engine supports completion, failure, cancellation, timeout and unsupported outcomes, but no dedicated successful early-termination signal. Returning cancellation would incorrectly classify a deliberate Break as cancelled. Unsupported. |
-| `logic/loop-break` | Exit only the current loop, then continue the remaining action steps. | Native execution has bounded nested group/condition traversal but no loop construct or loop-control signal. Unsupported. |
-| `logic/loop-continue` | Skip the remainder of the current loop iteration and begin the next iteration. | No loop frame, iteration lifecycle or continue signal exists. Unsupported. |
-| `logic/switch` | Evaluate a parsed input; optionally auto-type; execute only the first matching case, otherwise the default case. Cases can contain multiple matching values. | Native `condition` supports explicit true/false branches and typed comparisons, while `group` supports sequential/random children. Neither provides ordered multi-case matching, first-match/default semantics or switch-specific auto-typing. Unsupported as a switch contract. |
-| `logic/while` | Re-evaluate Input against Value using Equals, Not Equals, Less Than or Greater Than; optional Auto Type and Ignore Case; execute children repeatedly while true. | Native groups execute their child list once (sequentially or random selection). There is no repeated condition evaluation, loop budget, iteration progress contract or loop-control signal. Unsupported. |
+| `logic/break` | `logic.break` stops the current action successfully and records remaining executable work as skipped. | Native analogue only; upstream serialization and exact propagation contract unverified. |
+| `logic/loop-break` | `logic.loop-break` exits the nearest lexical While frame and continues the parent sequence. | Native analogue only; upstream serialization/flow propagation unverified. |
+| `logic/loop-continue` | `logic.loop-continue` skips the remainder of the current iteration and re-evaluates the nearest While condition. | Native analogue only; upstream serialization/flow propagation unverified. |
+| `logic/switch` | `logic.switch` reads a variable/argument and selects the first exact type-sensitive `logic.case`; optional `logic.default` runs only when no case matches. | Native analogue only; upstream auto-type, multiple-value case syntax, coercion and serialization remain unverified. |
+| `logic/while` | `logic.while` re-evaluates a bounded variable/argument comparison, with shared step/deadline/cancellation budgets and nested loop controls. | Native analogue only; upstream auto-type and exact comparison contract remain unverified. |
+| `logic/get-input` | No native implementation. | Still unsupported: requires an operator-facing prompt broker, response routing, cancellation/timeout/disconnect policy, authorization, secret-input handling and bounded typed output. |
+| `misc/comment` | `comment` is persisted editor annotation metadata, omitted from runtime execution budgets, progress and execution history. | Native analogue only; optional Color and exact upstream serialized shape remain unsupported/unverified. |
 
-### Control-flow design requirements
+## Switch schema and editor contract
 
-1. Introduce explicit internal flow outcomes (continue, break-action, break-loop, continue-loop) rather than overloading cancellation, failure or success.
-2. Define lexical loop frames so nested loops target the nearest active loop; reject break/continue outside a loop deterministically.
-3. Re-evaluate While conditions against the live execution context on each iteration. Enforce global step, iteration, deadline and cancellation budgets.
-4. Define Switch case ordering, type coercion, equality rules, multiple-value behavior and default handling in the versioned schema.
-5. Preserve execution history/progress records for skipped branches and loop iterations without allowing unbounded record growth.
-6. Ensure child groups and nested actions propagate flow signals only to their documented boundary.
+- Switch source is explicitly `variable` or `argument`; missing values fail closed.
+- Cases are ordered and accept JSON scalar values only; equality is type-sensitive.
+- Duplicate values of the same JSON type are rejected.
+- At most one default branch is allowed, and it must be last.
+- Only case/default containers may be direct Switch children; orphan branch steps are rejected.
+- Only the selected branch executes. Other branches and their descendants are recorded as skipped.
+- Branches support normal nested action steps and are preserved by editor duplication and reusable-set operations.
+- Offline-safe classification recursively validates every Switch branch and nested While body; external side effects remain disallowed.
 
-## Interactive input
+## Comment annotation contract
 
-| Reference entry | Documented contract | Current native disposition |
-|---|---|---|
-| `logic/get-input` | Display a dialog with Title, Prompt and optional Original Text; write the response to a configurable output variable (default `inputResult`); emit boolean `success`; optional Auto Type Output defaults false. OK produces success true; cancel/close produces false. | No interactive input broker, browser/operator prompt channel, timeout/cancellation contract or typed output assignment exists in the native execution service. Unsupported. |
+Comment text is bounded to 2,000 characters and editable in the Actions workspace. It remains in persisted definitions and import/export data but is not executable work: it does not consume the shared step budget, emit progress or create completed/skipped history records. It never writes to logs, chat or external systems. Upstream optional Color is not yet mapped.
 
-Interactive input is a host/UI capability, not a blocking console read. Any future implementation needs a defined operator-facing UI, authorization, cancellation, timeout, disconnect handling, secret-input policy and a bounded response size. It must not block a scheduler worker indefinitely.
+## Remaining requirements
 
-## Editor annotation
-
-| Reference entry | Documented contract | Current native disposition |
-|---|---|---|
-| `misc/comment` | Add a non-executable annotation to the sub-action list, with required Comment text and optional Color. | The native step schema has no comment/annotation type. This is editor metadata rather than a runtime executor; adding it should not consume an execution step or appear as an unsupported runtime action. Unsupported in current schema/editor. |
-
-A future annotation representation should be explicitly non-executable, preserved by import/export and excluded from execution budgets, runtime side effects and action history.
+Interactive Get Input is the only one of these seven entries without a native functional analogue. It must not be emulated with a blocking console read or an indefinitely blocked queue worker. Implement it only with a bounded, authenticated operator prompt workflow that can complete, cancel, expire or fail on operator disconnect while safely returning `success` and a typed output value.
 
 ## Summary
 
-- Reference pages reviewed in this slice: **7**.
-- Exact behavioral matches: **0**.
-- Partial native matches: **0**.
-- Native sequential/random groups and condition branches provide reusable primitives, but they do not establish Switch/While/Break/Loop Break/Loop Continue parity.
-- Interactive input and editor annotations require separate UI/schema capabilities, not fabricated runtime executors.
-
-No runtime code changed and no tests were run. The ZIP is a historical reference snapshot, not the current repository checkout.
+- Reference pages reviewed: **7**.
+- Native analogues implemented: **6** (Break, Loop Break, Loop Continue, Switch, While, Comment).
+- No native mapping: **1** (Interactive Get Input).
+- Exact upstream serialized/behavioral parity established: **0**.
+- Tests and runtime/browser acceptance remain separate gates and are not claimed as passed.
