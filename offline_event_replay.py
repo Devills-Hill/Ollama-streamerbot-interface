@@ -331,9 +331,10 @@ def execute_runtime_event_fixture(
         runtime.stream_live.set()
         runtime.stream_state = "live"
         generation = runtime.session_generation
-        runtime.native_action_service.start(
-            timer_safety_check=lambda: runtime._native_action_safety_check(generation)
-        )
+        # This harness replays provider events only. Keep the runtime-owned
+        # timer loop inert so unrelated timer triggers cannot enqueue jobs or
+        # contaminate the fixture's event-to-action result set.
+        runtime.native_action_service.start(timer_safety_check=lambda: False)
         consumer = threading.Thread(
             target=runtime._consume_events, name="offline-runtime-replay-consumer", daemon=True,
         )
