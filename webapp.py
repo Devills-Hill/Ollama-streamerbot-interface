@@ -3307,7 +3307,7 @@ class Handler(BaseHTTPRequestHandler):
                 checkpoints = []
                 if backup_root.is_dir() and not backup_root.is_symlink():
                     for entry in backup_root.iterdir():
-                        if entry.is_file() and not entry.is_symlink() and re.fullmatch(r"commands-redeems-pre-migration-[a-f0-9]{16}\\.json", entry.name):
+                        if entry.is_file() and not entry.is_symlink() and re.fullmatch(r"commands-redeems-pre-migration-[a-f0-9]{16}\.json", entry.name):
                             checkpoints.append({"filename": entry.name, "size_bytes": entry.stat().st_size})
                 self.send_json(200, {
                     "revision": stored["revision"], "legacy_profiles": legacy,
