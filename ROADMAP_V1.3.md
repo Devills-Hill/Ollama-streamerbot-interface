@@ -27,6 +27,16 @@ V1.3 focuses on complete Streamer.bot event coverage and identity correctness, w
 - [ ] Run end-to-end replay tests through event parsing, identity resolution, policy, context, inference/fake sink and outbound acknowledgement; assert prohibited side effects as well as expected output.
 - [ ] Perform live operator acceptance for reconnects, event bursts, duplicate delivery, cancellation, queue saturation, model failure and Streamer.bot acknowledgement failure.
 
+## Response-quality and unexpected-output investigation
+
+Treat unexpected or malformed chat responses as a tracked reliability workstream, not as isolated prompt tweaks.
+
+- [ ] Collect reproducible, sanitized examples with the model identifier/revision, relevant generation settings, prompt/context boundaries and runtime state; never include secrets or unnecessary viewer data.
+- [ ] Classify each failure as prompt/personality, context assembly, event-to-user attribution, model behaviour, generation parameters, queue/concurrency, response parsing or outbound delivery.
+- [ ] Build deterministic offline replay fixtures for each confirmed failure and assert both the expected response contract and prohibited side effects.
+- [ ] Add regression tests before changing production behaviour; distinguish a model-quality limitation from a code defect.
+- [ ] Verify fixes across representative models and normal/edge-case messages, then perform live Twitch acceptance.
+
 ## Cross-cutting remaining work
 
 - Improve application-only coverage reporting; do not treat repository-wide coverage (which includes tests/tooling) as application coverage or chase a percentage.
