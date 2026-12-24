@@ -19393,3 +19393,6 @@ Runner regression subprocess timeout was increased from 5 to 20 seconds because 
 
 
 **Follow-up correction:** review of the committed validator source caught an escaping error in the unittest-count regex introduced during the attribution hardening edit. Restored the intended `\\d+` regex source (`\d+` at runtime) in commit `bc08ff6`. This correction is source-verified only; no tests have been executed. Keep the validator work unaccepted until focused tests run.
+
+
+**Smoke preamble regression fixture correction — 2026-12-24:** source review found the new stray-summary test used a literal backslash-n sequence, so the alleged preamble summary was not on its own log line and did not actually exercise the validator's line-anchored matcher. Corrected the fixture to insert a real newline in commit `f1ef969`. The regression is now correctly shaped at source level; it remains unexecuted. P0.2 is still open pending exact-HEAD focused and runner-mode execution.
