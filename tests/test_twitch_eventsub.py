@@ -1314,6 +1314,9 @@ class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
             return FakeSocket()
 
         client._connect = blocked_connect
+        lifecycle_calls = []
+        client._welcome = lambda sock, **kwargs: lifecycle_calls.append("welcome") or ("unexpected", 10)
+        client._subscribe = lambda session_id: lifecycle_calls.append("subscribe") or {}
         self.assertTrue(client.start())
         self.assertTrue(entered.wait(timeout=1))
         client.stop(timeout=0.01)
@@ -1324,6 +1327,7 @@ class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
         first_thread.join(timeout=1)
         self.assertFalse(first_thread.is_alive())
         self.assertEqual(client.state, "stopped")
+        self.assertEqual(lifecycle_calls, [])
 
         client._connect = lambda url: FakeSocket()
         client._welcome = lambda sock, **kwargs: ("session-restarted", 10)
