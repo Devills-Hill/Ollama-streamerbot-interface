@@ -239,3 +239,8 @@ The provider-neutral `NormalizedEvent` constructor now converts excessive JSON n
 ## Subscription gift-filter type validation
 
 The native trigger router now requires a present `channel.subscription` `is_gift` filter to be a boolean. Regression coverage rejects string, integer, null, list and mapping substitutes and confirms malformed definitions do not consume delivery claims. This is native trigger configuration hardening, not additional legacy sub-action parity. Tests remain unexecuted.
+
+
+## Generic subscription subtype allowlist
+
+Generic `channel.subscription` payloads may use `data.event_type` only when it is one of the four mapper-supported subtypes. Present unknown strings now fail closed rather than being ignored; absent subtype metadata may still use an explicit boolean gift flag. Regression coverage is committed but not executed. This is defensive event-routing validation, not additional legacy parity or live acceptance.
