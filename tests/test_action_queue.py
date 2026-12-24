@@ -1397,3 +1397,53 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
             self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_recovery_requires_restart"])
         finally:
             scheduler.shutdown(wait=True)
+
+
+class QueueBulkControlTests(unittest.TestCase):
+    def test_pause_and_resume_all_queues(self):
+        scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1)
+        try:
+            scheduler.configure("secondary", capacity=4, workers=1)
+            scheduler.pause("all")
+            states = {item["id"]: item["paused"] for item in scheduler.snapshot()["queues"]}
+            self.assertEqual(states, {"default": True, "secondary": True})
+            scheduler.resume("all")
+            states = {item["id"]: item["paused"] for item in scheduler.snapshot()["queues"]}
+            self.assertEqual(states, {"default": False, "secondary": False})
+        finally:
+            scheduler.shutdown(wait=True)
+
+    def test_clear_pending_cancels_only_selected_queue_and_preserves_running_jobs(self):
+        scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1)
+        started = threading.Event()
+        release = threading.Event()
+        try:
+            scheduler.configure("secondary", capacity=4, workers=1)
+            running_id = scheduler.submit("running", lambda cancel: (started.set(), release.wait(2)))
+            self.assertTrue(started.wait(1))
+            pending_default = scheduler.submit("pending-default", lambda cancel: None)
+            pending_secondary = scheduler.submit("pending-secondary", lambda cancel: None, queue_id="secondary")
+            self.assertEqual(scheduler.clear_pending("secondary"), 1)
+            statuses = {job["id"]: job["status"] for job in scheduler.snapshot(include_completed=True)["jobs"]}
+            self.assertEqual(statuses[running_id], "running")
+            self.assertEqual(statuses[pending_default], "pending")
+            self.assertEqual(statuses[pending_secondary], "cancelled")
+        finally:
+            release.set()
+            scheduler.shutdown(wait=True)
+
+    def test_clear_all_cancels_pending_jobs_and_keeps_running_jobs(self):
+        scheduler = ActionQueueScheduler(default_capacity=4, default_workers=1)
+        started = threading.Event()
+        release = threading.Event()
+        try:
+            scheduler.submit("running", lambda cancel: (started.set(), release.wait(2)))
+            self.assertTrue(started.wait(1))
+            pending = scheduler.submit("pending", lambda cancel: None)
+            self.assertEqual(scheduler.clear_pending("all"), 1)
+            statuses = {job["id"]: job["status"] for job in scheduler.snapshot(include_completed=True)["jobs"]}
+            self.assertEqual(statuses[pending], "cancelled")
+            self.assertEqual(statuses[next(job["id"] for job in scheduler.snapshot(include_completed=True)["jobs"] if job["action_id"] == "running")], "running")
+        finally:
+            release.set()
+            scheduler.shutdown(wait=True)
