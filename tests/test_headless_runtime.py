@@ -4522,3 +4522,52 @@ class NativeRewardPermissionResolutionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_compatibility_provider_connect_failure_rolls_back_startup(self):
+        runtime = self.make_runtime()
+        connection = Mock()
+        connection.connected = threading.Event()
+        connection.discovered = {}
+        with patch("headless_runtime.StreamerBotConnection", return_value=connection), \
+             patch.object(runtime.native_action_service, "start"), \
+             patch.object(runtime.native_action_service, "shutdown") as shutdown, \
+             patch.object(runtime, "_ensure_background_workers"), \
+             patch.object(runtime, "_reset_stream_context"), \
+             patch.object(runtime, "_status") as status:
+            runtime.provider_registry.connect = Mock(side_effect=RuntimeError("private connect detail"))
+            with self.assertRaisesRegex(RuntimeError, "private connect detail"):
+                runtime.start()
+
+        self.assertTrue(runtime.stop_event.is_set())
+        self.assertIsNone(runtime.provider_adapter)
+        self.assertIsNone(runtime.connection)
+        self.assertIsNone(runtime.worker)
+        self.assertEqual(runtime.provider_registry.snapshot(), ())
+        connection.stop.assert_called_once_with()
+        shutdown.assert_called_once_with(cancel_pending=True, wait=True, timeout=3.0)
+        self.assertIn("RuntimeError", runtime.snapshot()["last_error"])
+        self.assertNotIn("private connect detail", runtime.snapshot()["last_error"])
+        status.assert_called_with("Error")
+
+    def test_compatibility_provider_startup_retains_registration_when_rollback_disconnect_fails(self):
+        runtime = self.make_runtime()
+        connection = Mock()
+        connection.connected = threading.Event()
+        connection.discovered = {}
+        connection.stop.side_effect = OSError("private disconnect detail")
+        with patch("headless_runtime.StreamerBotConnection", return_value=connection), \
+             patch.object(runtime.native_action_service, "start"), \
+             patch.object(runtime.native_action_service, "shutdown"), \
+             patch.object(runtime, "_ensure_background_workers"), \
+             patch.object(runtime, "_reset_stream_context"), \
+             patch.object(runtime, "_status"):
+            runtime.provider_registry.connect = Mock(side_effect=RuntimeError("private connect detail"))
+            with self.assertRaisesRegex(RuntimeError, "private connect detail"):
+                runtime.start()
+
+        self.assertIsNotNone(runtime.provider_adapter)
+        self.assertIsNotNone(runtime.connection)
+        self.assertEqual(len(runtime.provider_registry.snapshot()), 1)
+        self.assertIn("OSError", runtime.snapshot()["last_error"])
+        self.assertNotIn("private disconnect detail", runtime.snapshot()["last_error"])
