@@ -65,6 +65,7 @@ from headless_event_policy import (
     scene_name_from_event as extract_headless_scene_name,
     stable_event_key as build_headless_stable_event_key,
     event_reaction_guidance as build_headless_event_reaction_guidance,
+    event_reaction_output_is_safe as validate_headless_event_reaction_output,
     event_reaction_cooldown_key,
     event_reaction_cooldown_seconds,
 )
@@ -2045,6 +2046,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
         answer = llama_response_text(response).strip()
         if not answer or answer.casefold() == "[skip]":
+            return ""
+        if not validate_headless_event_reaction_output(source, event_type, answer):
+            self._log(
+                f"Event reaction suppressed for {source}.{event_type}: "
+                "generated text asserted an undocumented participant role or unrelated event category."
+            )
             return ""
         return " ".join(answer.split())[:220].strip()
 
