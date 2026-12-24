@@ -3377,10 +3377,41 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
                 raise AssertionError("native provider callback must not perform a blocking queue put")
 
             runtime.event_queue.put = blocking_put
-            self.assertFalse(runtime.queue_normalized_provider_event(event))
+            self.assertTrue(runtime.queue_normalized_provider_event(event))
             snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["dropped_events"], 0)
+            self.assertEqual(snapshot["overflow_admitted_events"], 1)
+            self.assertEqual(snapshot["event_queue_depth"], runtime.event_queue.maxsize + 1)
+            self.assertEqual(snapshot["event_queue_overflow_depth"], 1)
+        finally:
+            runtime._discard_queued_events()
+            runtime.native_action_service.shutdown()
+
+    def test_native_event_overflow_is_bounded_and_preserves_fifo_order(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        try:
+            for index in range(runtime.event_queue.maxsize):
+                runtime.event_queue.put_nowait(({"index": index}, runtime.session_generation))
+            for index in range(runtime._event_overflow_capacity):
+                self.assertTrue(runtime._queue_event({"index": runtime.event_queue.maxsize + index}))
+            self.assertFalse(runtime._queue_event({"index": 999999}))
+            snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["event_queue_depth"], runtime.event_queue.maxsize + runtime._event_overflow_capacity)
+            self.assertEqual(snapshot["overflow_dropped_events"], 1)
             self.assertEqual(snapshot["dropped_events"], 1)
-            self.assertEqual(snapshot["event_queue_depth"], runtime.event_queue.maxsize)
+            observed = []
+            for _ in range(runtime.event_queue.maxsize + runtime._event_overflow_capacity):
+                item = runtime._take_queued_event()
+                self.assertIsNotNone(item)
+                (event, _generation), primary = item
+                observed.append(event["index"])
+                if primary:
+                    runtime.event_queue.task_done()
+            self.assertEqual(observed, list(range(runtime.event_queue.maxsize + runtime._event_overflow_capacity)))
         finally:
             runtime._discard_queued_events()
             runtime.native_action_service.shutdown()
