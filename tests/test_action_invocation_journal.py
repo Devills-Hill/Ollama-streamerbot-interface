@@ -2049,3 +2049,61 @@ class CandidateSourceReadErrorPrecedenceTests(unittest.TestCase):
             self.assertEqual(evidence.read_bytes(), payload)
             self.assertEqual(list(recovery.glob("*.candidate")), [])
             self.assertEqual(list(recovery.glob(".*.tmp")), [])
+
+
+class RestoreCandidateSourceReadErrorPrecedenceTests(unittest.TestCase):
+    def test_candidate_close_failure_does_not_mask_restore_read_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            real_open = os.open
+            real_read = os.read
+            real_close = os.close
+            candidate_opens = 0
+            restore_source_fd = None
+            source_close_attempts = 0
+
+            def capture_restore_candidate(path, flags, *args, **kwargs):
+                nonlocal candidate_opens, restore_source_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if path == candidate["filename"]:
+                    candidate_opens += 1
+                    if candidate_opens == 2:
+                        restore_source_fd = fd
+                return fd
+
+            def fail_restore_candidate_read(fd, size):
+                if restore_source_fd is not None and fd == restore_source_fd:
+                    raise OSError("injected restore candidate read failure")
+                return real_read(fd, size)
+
+            def close_restore_candidate_then_raise(fd):
+                nonlocal source_close_attempts
+                if restore_source_fd is not None and fd == restore_source_fd:
+                    source_close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected restore candidate close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_restore_candidate):
+                with patch.object(journal_module.os, "read", side_effect=fail_restore_candidate_read):
+                    with patch.object(journal_module.os, "close", side_effect=close_restore_candidate_then_raise):
+                        with self.assertRaisesRegex(OSError, "restore candidate read failure"):
+                            restore_journal_evidence(
+                                root, active, candidate["filename"],
+                                preview["sha256"], preview["active_sha256"],
+                            )
+
+            self.assertEqual(candidate_opens, 2)
+            self.assertEqual(source_close_attempts, 1)
+            self.assertEqual(active.read_text(), "corrupt original")
+            self.assertEqual(
+                (root / "journal-recovery" / candidate["filename"]).read_bytes(),
+                (root / "journal-recovery" / candidate["filename"]).read_bytes(),
+            )
+            self.assertEqual(
+                [p.name for p in root.iterdir() if p.name.startswith(".action-invocations-restore-")],
+                [],
+            )
