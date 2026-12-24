@@ -277,6 +277,63 @@ class NativeTwitchModerationAdapterTests(unittest.TestCase):
             self.assertEqual(result.status, "sent")
             sender.timeout_user.assert_called_once_with("viewer-1", 60, "reason")
 
+class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
+    class Response:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self.payload = payload
+            self.closed = False
+        def iter_content(self, chunk_size=4096):
+            import json
+            yield json.dumps(self.payload).encode("utf-8")
+        def close(self):
+            self.closed = True
+
+    def test_subscriber_and_moderator_roles_use_separate_verified_grants(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = [
+                "channel:read:subscriptions", "channel:read:vips",
+            ]
+            moderator = FakeOAuth("moderator-account")
+            moderator.store.status.return_value["scopes"] = ["moderator:read:moderators"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+                moderation_oauth_client=moderator,
+            )
+            subscriber = self.Response(200, {"data": [{"user_id": "viewer-1"}]})
+            moderator_response = self.Response(200, {"data": [{"user_id": "viewer-1"}]})
+            with patch("twitch_provider_adapter.requests.get",
+                       side_effect=[subscriber, moderator_response]) as get:
+                self.assertTrue(adapter.resolve_reward_permission("subscriber", "viewer-1"))
+                self.assertTrue(adapter.resolve_reward_permission("moderator", "viewer-1"))
+            self.assertEqual(get.call_count, 2)
+            self.assertTrue(subscriber.closed)
+            self.assertTrue(moderator_response.closed)
+
+    def test_reward_role_lookup_fails_closed_without_required_scope(self):
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = []
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            with self.assertRaises(PermissionError):
+                adapter.resolve_reward_permission("subscriber", "viewer-1")
+            self.assertTrue(adapter.resolve_reward_permission("broadcaster", "channel-1"))
+
+
 if __name__ == "__main__":
     unittest.main()
 
