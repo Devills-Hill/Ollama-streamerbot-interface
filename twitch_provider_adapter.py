@@ -381,7 +381,7 @@ class NativeTwitchProviderAdapter:
             timeout=(5, 15), stream=True,
         )
         try:
-            expected_status = 201 if method == "POST" else 200
+            expected_status = 200
             if response.status_code != expected_status:
                 raise ConnectionError("Twitch reward change was not confirmed.")
             payload = read_bounded_json(response, max_bytes=128 * 1024)
