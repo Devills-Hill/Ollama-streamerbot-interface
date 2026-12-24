@@ -8,34 +8,36 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
 MODE="${1:---all}"
-if [[ "$#" -gt 1 ]]; then
-  echo "Usage: bash run-tests.sh [--all|--ui]" >&2
+TEST_PATTERN="${2:-}"
+if [[ "$#" -gt 2 ]]; then
+  echo "Usage: bash run-tests.sh [--all|--smoke|--ui|--focus test_*.py]" >&2
   exit 2
 fi
-
 case "$MODE" in
   --help|-h)
     cat <<'HELP'
-Usage: bash run-tests.sh [--all|--ui]
-
-  --all  Run the complete regression suite, coverage, and all available static/integration checks (default).
-  --ui   Run only dashboard UI contract tests plus static checks (without coverage).
-
-Every run creates a timestamped report directory under test-results/,
-plus a ZIP bundle and a latest-report.txt pointer. Reports include summary, environment, static-check, Python-test, and one
-complete failures.txt file containing every extracted failure/error traceback.
+Usage: bash run-tests.sh [--all|--smoke|--ui|--focus test_*.py]
+  --all              Complete regression suite with branch coverage and static checks (default).
+  --smoke            Curated cross-subsystem smoke suite plus static checks (no coverage).
+  --ui               Dashboard UI contract tests plus static checks (no coverage).
+  --focus PATTERN    Matching test modules, e.g. --focus test_action_execution.py (no coverage).
+Use smoke/focus for fast feedback during implementation. Run --all at
+integration checkpoints and before release candidates.
+Each run creates a timestamped report directory, ZIP bundle and latest-report.txt.
 The runner does not use Docker, access the network, or deploy. Tests receive
-a disposable APP_DATA_DIR under the system temporary directory; it is removed
-when the runner exits. The test-results directory is ignored by Git.
+disposable APP_DATA_DIR data removed when the runner exits.
 HELP
-    exit 0
-    ;;
-  --all|--ui) ;;
+    exit 0 ;;
+  --all|--smoke|--ui)
+    if [[ -n "$TEST_PATTERN" ]]; then echo "$MODE does not accept a test pattern." >&2; exit 2; fi ;;
+  --focus)
+    if [[ ! "$TEST_PATTERN" == test_*.py || "$TEST_PATTERN" == */* ]]; then
+      echo "Focus pattern must be a test_*.py filename pattern (no paths)." >&2; exit 2
+    fi ;;
   *)
     echo "Unknown option: $MODE" >&2
-    echo "Usage: bash run-tests.sh [--all|--ui]" >&2
-    exit 2
-    ;;
+    echo "Usage: bash run-tests.sh [--all|--smoke|--ui|--focus test_*.py]" >&2
+    exit 2 ;;
 esac
 
 if [[ -n "${PYTHON:-}" ]]; then
@@ -71,6 +73,7 @@ FAILURES="$REPORT_DIR/failures.txt"
   echo "Streamer.bot AI — automated test report"
   echo "Run ID: $STAMP"
   echo "Mode: $MODE"
+  if [[ -n "$TEST_PATTERN" ]]; then echo "Test selector: $TEST_PATTERN"; fi
   echo "Started (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "Repository directory: $ROOT_DIR"
   echo
@@ -184,33 +187,56 @@ export PYTHONDONTWRITEBYTECODE=1
 export PYTHONUNBUFFERED=1
 COVERAGE_LOG="$REPORT_DIR/coverage.txt"
 : > "$COVERAGE_LOG"
-if [[ "$MODE" == "--ui" ]]; then
-  COVERAGE_STATUS=2
-  echo "SKIP: coverage is not collected in --ui mode." > "$COVERAGE_LOG"
-  TEST_DESCRIPTION="Dashboard UI contract tests"
-  "$PYTHON" -m unittest discover -s tests -p 'test_web_ui_contracts.py' -v > "$PYTHON_LOG" 2>&1
-  PYTHON_STATUS=$?
-else
-  TEST_DESCRIPTION="Complete Python regression suite (with branch coverage)"
-  if "$PYTHON" -m coverage --version >/dev/null 2>&1; then
-    "$PYTHON" -m coverage run --branch --data-file="$TEST_DATA_DIR/.coverage" --source=. -m unittest discover -s tests -p 'test_*.py' -v > "$PYTHON_LOG" 2>&1
-    PYTHON_STATUS=$?
-    if [[ "$PYTHON_STATUS" -eq 0 ]]; then
-      if "$PYTHON" -m coverage report --data-file="$TEST_DATA_DIR/.coverage" --skip-empty --show-missing > "$COVERAGE_LOG" 2>&1; then
-        COVERAGE_STATUS=0
-      else
-        status=$?
-        COVERAGE_STATUS=1
-        printf 'Coverage report failed (exit %s).\n' "$status" >> "$FAILURES"
-      fi
-    fi
-  else
-    echo "ERROR: coverage is missing. Install development dependencies with: $PYTHON -m pip install -r requirements-dev.txt" > "$PYTHON_LOG"
-    echo "Coverage is required for --all; install requirements-dev.txt." > "$COVERAGE_LOG"
-    PYTHON_STATUS=127
-    COVERAGE_STATUS=1
-  fi
+COVERAGE_STATUS=2
+if [[ "$MODE" != "--all" ]]; then
+  echo "SKIP: coverage is collected only by --all." > "$COVERAGE_LOG"
 fi
+case "$MODE" in
+  --ui)
+    TEST_DESCRIPTION="Dashboard UI contract tests"
+    "$PYTHON" -m unittest discover -s tests -p 'test_web_ui_contracts.py' -v > "$PYTHON_LOG" 2>&1
+    PYTHON_STATUS=$? ;;
+  --focus)
+    TEST_DESCRIPTION="Focused Python tests matching $TEST_PATTERN"
+    "$PYTHON" -m unittest discover -s tests -p "$TEST_PATTERN" -v > "$PYTHON_LOG" 2>&1
+    PYTHON_STATUS=$? ;;
+  --smoke)
+    TEST_DESCRIPTION="Curated cross-subsystem smoke suite"
+    PYTHON_STATUS=0
+    for pattern in \
+      test_provider_contracts.py \
+      test_offline_event_replay.py \
+      test_action_execution.py \
+      test_command_redeem_runtime.py \
+      test_safety_controls.py \
+      test_web_ui_contracts.py; do
+      {
+        echo
+        echo "===== SMOKE GROUP: $pattern ====="
+        "$PYTHON" -m unittest discover -s tests -p "$pattern" -v
+      } >> "$PYTHON_LOG" 2>&1 || PYTHON_STATUS=1
+    done ;;
+  --all)
+    TEST_DESCRIPTION="Complete Python regression suite (with branch coverage)"
+    if "$PYTHON" -m coverage --version >/dev/null 2>&1; then
+      "$PYTHON" -m coverage run --branch --data-file="$TEST_DATA_DIR/.coverage" --source=. -m unittest discover -s tests -p 'test_*.py' -v > "$PYTHON_LOG" 2>&1
+      PYTHON_STATUS=$?
+      if [[ "$PYTHON_STATUS" -eq 0 ]]; then
+        if "$PYTHON" -m coverage report --data-file="$TEST_DATA_DIR/.coverage" --skip-empty --show-missing > "$COVERAGE_LOG" 2>&1; then
+          COVERAGE_STATUS=0
+        else
+          status=$?
+          COVERAGE_STATUS=1
+          printf 'Coverage report failed (exit %s).\\n' "$status" >> "$FAILURES"
+        fi
+      fi
+    else
+      echo "ERROR: coverage is missing. Install development dependencies with: $PYTHON -m pip install -r requirements-dev.txt" > "$PYTHON_LOG"
+      echo "Coverage is required for --all; install requirements-dev.txt." > "$COVERAGE_LOG"
+      PYTHON_STATUS=127
+      COVERAGE_STATUS=1
+    fi ;;
+esac
 
 # First-run test environments may emit the generated dashboard bearer token
 # into captured application logs. Redact it before reports, failure extraction,
@@ -263,7 +289,7 @@ PY
 fi
 
 
-if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 && ( "$MODE" == "--ui" || "$COVERAGE_STATUS" -eq 0 ) ]]; then
+if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 && ( "$MODE" != "--all" || "$COVERAGE_STATUS" -eq 0 ) ]]; then
   RESULT="PASS"
 else
   RESULT="FAIL"

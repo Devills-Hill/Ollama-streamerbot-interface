@@ -151,6 +151,19 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **Exit gate:** exact-HEAD compile, regression, build and startup results are recorded; all failures have owners/next actions; no unverified item is described as passed.
 
+### P0.2 — Fast local test feedback and actionable reports
+
+**Outcome:** contributors can run a representative smoke suite, any single affected test module, or the complete regression/coverage suite through one safe local entry point.
+
+- [ ] Add and verify `bash run-tests.sh --smoke` for provider contracts, offline replay, Actions execution, Commands & Redeems runtime, safety controls and UI contracts.
+- [ ] Add and verify `bash run-tests.sh --focus test_<area>.py` for one affected test module without running the full suite.
+- [ ] Preserve `bash run-tests.sh --all` as the complete regression and branch-coverage integration gate.
+- [ ] Confirm every mode records exact branch/commit, environment, command, test output, failures and a shareable ZIP report.
+- [ ] Verify disposable test data and token redaction remain active in every mode.
+- [ ] Document when to use smoke, focus and full modes; never report an unexecuted mode as passing.
+
+**Exit gate:** smoke, focus and full modes are executed locally; expected test selection is confirmed; reports are readable and do not expose secrets; full-suite status remains visible at integration checkpoints.
+
 ### P1 — Finish the shared native runtime and provider foundation
 
 **Outcome:** a reliable application-owned event-to-action runtime works without Streamer.bot.

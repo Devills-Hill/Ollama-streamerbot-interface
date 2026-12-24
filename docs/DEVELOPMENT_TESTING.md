@@ -26,6 +26,17 @@ On Windows PowerShell, use `.venv\\Scripts\\python.exe` in place of `.venv/bin/p
 
 ## Run checks
 
+Use the consolidated local runner for development feedback:
+
+```bash
+bash run-tests.sh --smoke
+bash run-tests.sh --focus test_action_execution.py
+bash run-tests.sh --all
+```
+
+The runner creates a timestamped report directory and ZIP under `test-results/`. Start with `summary.txt`; inspect `failures.txt` and `python-tests.txt` when a check fails. `--smoke` covers provider contracts, offline replay, Actions execution, Commands & Redeems runtime, safety controls and dashboard UI contracts. `--focus` accepts a test filename pattern beginning `test_` and ending `.py`, without a path. Focused modes still run static checks but skip coverage; they do not replace the full regression run.
+
+
 Run the repository's unittest suite:
 
 ```bash
