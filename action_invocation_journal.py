@@ -652,6 +652,7 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
         destination_fd = os.open(
             destination_name, destination_flags, 0o600, dir_fd=directory_fd
         )
+        destination_write_error = None
         try:
             view = memoryview(payload)
             while view:
@@ -660,8 +661,16 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
                     raise OSError("Evidence copy did not complete.")
                 view = view[written:]
             os.fsync(destination_fd)
+        except BaseException as exc:
+            destination_write_error = exc
+            raise
         finally:
-            os.close(destination_fd)
+            try:
+                os.close(destination_fd)
+            except OSError as close_exc:
+                if destination_write_error is not None:
+                    raise destination_write_error from close_exc
+                raise
 
         if os.name == "posix":
             os.fsync(directory_fd)
