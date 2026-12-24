@@ -229,6 +229,7 @@ class NativeActionTriggerRouter:
             "platform": event.platform,
             "provider": event.provider,
             "channel_id": event.channel_id,
+            "account_id": event.account_id,
             "actor_id": event.actor_id,
             "occurred_at": event.occurred_at,
             "delivery_id": event.delivery_id,
