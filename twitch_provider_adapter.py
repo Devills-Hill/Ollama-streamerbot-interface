@@ -226,10 +226,13 @@ class NativeTwitchProviderAdapter:
             if (broadcaster_status.get("connected")
                     and broadcaster_status.get("user_id") == self.broadcaster_user_id
                     and not broadcaster_status.get("missing_required_scopes")):
-                self._broadcaster_subscription_client = TwitchEventSubSubscriptionClient(
+                broadcaster_subscription_client = TwitchEventSubSubscriptionClient(
                     self.client_id, self.broadcaster_oauth
                 )
-                broadcaster_subscription_client = self._broadcaster_subscription_client
+        # Re-evaluate the optional broadcaster grant on every start. The
+        # WebSocket worker is reused after disconnect, so its subscription
+        # client must not retain a grant that has since been revoked or changed.
+        self._broadcaster_subscription_client = broadcaster_subscription_client
         if self._websocket is None:
             self._websocket = TwitchEventSubWebSocketClient(
                 broadcaster_user_id=self.broadcaster_user_id,
@@ -241,6 +244,8 @@ class NativeTwitchProviderAdapter:
             )
         elif self._websocket.bot_user_id != bot_user_id:
             raise RuntimeError("The authorized Twitch bot identity changed; rebuild the provider adapter.")
+        else:
+            self._websocket.broadcaster_subscription_client = broadcaster_subscription_client
         self._websocket.start()
 
     def disconnect(self) -> None:
