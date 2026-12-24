@@ -1201,6 +1201,68 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True)
 
+    def test_shutdown_attempts_every_pending_cancellation_after_journal_failures(self):
+        class BatchCancellationFailingJournal:
+            unavailable = False
+
+            def __init__(self):
+                self.records = []
+                self.failed_cancellations = []
+
+            def record(self, job_id, action_id, queue_id, status):
+                self.records.append((job_id, action_id, queue_id, status))
+                if status == "cancelled":
+                    self.failed_cancellations.append(job_id)
+                    raise OSError("batch cancellation journal write failed")
+                return {"job_id": job_id, "status": status}
+
+        journal = BatchCancellationFailingJournal()
+        scheduler = ActionQueueScheduler(
+            default_capacity=5, default_workers=1, invocation_journal=journal,
+        )
+        running_started = threading.Event()
+        release_running = threading.Event()
+        pending_ids = []
+        try:
+            running_id = scheduler.submit(
+                "batch-blocker",
+                lambda _cancel: (running_started.set(), release_running.wait(2)),
+            )
+            self.assertTrue(running_started.wait(1))
+            for index in range(3):
+                pending_ids.append(scheduler.submit(
+                    f"batch-pending-{index}",
+                    lambda _cancel: self.fail(
+                        "No queued invocation may run after cancellation shutdown."
+                    ),
+                ))
+
+            scheduler.shutdown(cancel_pending=True, wait=False)
+
+            self.assertEqual(journal.failed_cancellations, pending_ids)
+            jobs = {
+                item["id"]: item
+                for item in scheduler.snapshot(include_completed=True)["jobs"]
+            }
+            self.assertEqual(
+                [jobs[job_id]["status"] for job_id in pending_ids],
+                ["cancelled", "cancelled", "cancelled"],
+            )
+            self.assertEqual(jobs[running_id]["status"], "running")
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+            self.assertTrue(
+                scheduler.lifecycle_snapshot()["invocation_journal_recovery_requires_restart"]
+            )
+            for job_id in pending_ids:
+                self.assertEqual(
+                    [status for recorded_id, _, _, status in journal.records
+                     if recorded_id == job_id],
+                    ["pending", "cancelled"],
+                )
+        finally:
+            release_running.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_shutdown_pending_cancellation_journal_failure_marks_recovery_degraded(self):
         class PendingCancellationWriteFailingJournal:
             unavailable = False
