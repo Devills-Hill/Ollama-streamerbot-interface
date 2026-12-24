@@ -5951,7 +5951,7 @@ void initialiseDashboardAccess();
   try{
    const result=await api("/api/v1/actions/subaction-sets/import",{method:"POST",body:JSON.stringify({bundle,expected_revision:state.setsRevision,conflict})});
    state.setsRevision=result.revision;state.sets=result.sets;input.value="";renderSubactionSets();
-   status("Import complete: "+result.imported+" added, "+result.replaced+" replaced, "+result.skipped+" skipped. Existing actions remain unchanged.");
+   status("Import complete: "+result.imported+" added, "+result.replaced+" replaced, "+result.skipped+" skipped. Existing actions remain unchanged."+(result.audit_recorded===false?" Audit logging failed after the import committed. Do not retry; refresh the library.":""));
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before importing.":"Import failed: "+error.message)}
  };
  const updateSelectedSubactionSet=async()=>{
@@ -5970,7 +5970,7 @@ void initialiseDashboardAccess();
    if(actionId&&state.selectedId===actionId)state.selectedSetStepIds.clear();
    renderSubactionSets();
    byId("actions-subaction-set-picker").value=item.id;renderSubactionSets();
-   status(selectedSteps.length?"Reusable set updated from the selected edited steps.":"Reusable set updated from the current action workflow. Existing action definitions are unchanged.");
+   status((selectedSteps.length?"Reusable set updated from the selected edited steps.":"Reusable set updated from the current action workflow. Existing action definitions are unchanged.")+(data.audit_recorded===false?" Audit logging failed after the update committed. Do not retry; the updated set is already saved.":""));
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before updating.":"Reusable set update failed: "+error.message)}
  };
  const insertSelectedSubactionSet=()=>{
@@ -5989,7 +5989,7 @@ void initialiseDashboardAccess();
   if(!item||!window.confirm("Delete reusable set '"+item.name+"'? Existing actions that already contain copied steps are unaffected."))return;
   try{
    const data=await api("/api/v1/actions/subaction-sets/delete",{method:"POST",body:JSON.stringify({set_id:item.id,expected_revision:state.setsRevision})});
-   state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();status("Reusable set deleted. Existing action definitions are unchanged.");
+   state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();status("Reusable set deleted. Existing action definitions are unchanged."+(data.audit_recorded===false?" Audit logging failed after deletion committed. Do not retry; the set is already deleted.":""));
   }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before deleting.":"Reusable set delete failed: "+error.message)}
  };
  const newAction=()=>{
