@@ -65,12 +65,27 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             read_credentials = webapp.read_twitch_credentials
             read_revision = webapp.twitch_credentials_revision
 
+            def assert_settings_lock_held():
+                probe = {}
+
+                def try_acquire_from_another_thread():
+                    acquired = webapp.SETTINGS_LOCK.acquire(blocking=False)
+                    probe["acquired"] = acquired
+                    if acquired:
+                        webapp.SETTINGS_LOCK.release()
+
+                contender = threading.Thread(target=try_acquire_from_another_thread)
+                contender.start()
+                contender.join(1)
+                self.assertFalse(contender.is_alive())
+                self.assertFalse(probe.get("acquired", True))
+
             def checked_read_credentials(*args, **kwargs):
-                self.assertTrue(webapp.SETTINGS_LOCK._is_owned())
+                assert_settings_lock_held()
                 return read_credentials(*args, **kwargs)
 
             def checked_read_revision(*args, **kwargs):
-                self.assertTrue(webapp.SETTINGS_LOCK._is_owned())
+                assert_settings_lock_held()
                 return read_revision(*args, **kwargs)
 
             with patch.object(webapp, "read_twitch_credentials", side_effect=checked_read_credentials), \
