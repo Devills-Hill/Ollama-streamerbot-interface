@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import os
 import pathlib
+import shutil
+import subprocess
+import tempfile
+import unittest
 import shutil
 import subprocess
 import tempfile
@@ -20,7 +25,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
-    def run_runner(self, *args):
+    def run_runner(self, *args, env=None):
         return subprocess.run(
             ["bash", str(self.root / "run-tests.sh"), *args],
             cwd=self.root,
@@ -28,12 +33,28 @@ class TestRunnerSelectionTests(unittest.TestCase):
             text=True,
             timeout=5,
             check=False,
+            env=env,
         )
 
     def assert_rejected_before_reports(self, result, expected_message):
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn(expected_message, result.stderr)
         self.assertFalse((self.root / "test-results").exists())
+
+    def test_report_directory_allocation_failure_exits_cleanly(self):
+        fake_bin = self.root / "fake-bin"
+        fake_bin.mkdir()
+        fake_mktemp = fake_bin / "mktemp"
+        fake_mktemp.write_text("#!/bin/sh\\nexit 73\\n", encoding="utf-8")
+        fake_mktemp.chmod(0o755)
+        env = os.environ.copy()
+        env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
+
+        result = self.run_runner("--focus", "test_example.py", env=env)
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("could not allocate a unique test report directory", result.stderr)
+        self.assertFalse(any((self.root / "test-results").iterdir()))
 
     def test_focus_rejects_pattern_that_matches_no_test_module(self):
         result = self.run_runner(
