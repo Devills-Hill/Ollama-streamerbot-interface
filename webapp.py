@@ -3272,12 +3272,18 @@ class Handler(BaseHTTPRequestHandler):
                 dispatch_diagnostics = (
                     runtime.command_redeem_dispatch.diagnostics_snapshot()
                     if runtime and getattr(runtime, "command_redeem_dispatch", None)
-                    else {"profiles": [], "tracked_profiles": 0, "queue_depth": 0, "worker_count": 0}
+                    else {"profiles": [], "tracked_profiles": 0, "queue_depth": 0, "worker_count": 0, "history_status": "unavailable"}
+                )
+                dispatch_history = (
+                    runtime.command_redeem_history.snapshot(limit=100)
+                    if runtime and getattr(runtime, "command_redeem_history", None)
+                    else {"revision": 0, "records": [], "retained": 0, "matching": 0, "retention_limit": 2000}
                 )
                 self.send_json(200, {
                     "revision": stored["revision"],
                     "profiles": stored["profiles"],
                     "dispatch_diagnostics": dispatch_diagnostics,
+                    "dispatch_history": dispatch_history,
                     "discovery": {
                         "status": capability_snapshot.get("status", "not_loaded"),
                         "native_broadcaster_id": getattr(getattr(native_adapter, "identity", None), "account_id", "") if native_adapter else "",
