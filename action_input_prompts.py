@@ -34,7 +34,11 @@ def _validate_response(prompt: Mapping[str, Any], value: Any) -> Any:
             raise ValueError("A response is required.")
         return value
     if kind == "number":
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        try:
+            finite = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(float(value))
+        except (OverflowError, TypeError, ValueError):
+            finite = False
+        if not finite:
             raise ValueError("A finite number response is required.")
         return value
     if kind == "boolean":
