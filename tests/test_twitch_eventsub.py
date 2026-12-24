@@ -336,6 +336,33 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_reward_redemption_notification(broken, broadcaster_user_id="channel-1")
 
+    def test_reward_redemption_update_notification_is_normalized(self):
+        from twitch_eventsub import (
+            REWARD_REDEMPTION_UPDATE_TYPE,
+            normalize_reward_redemption_update_notification,
+        )
+        frame = {
+            "metadata": {"message_id": "update-delivery-1", "message_type": "notification",
+                         "subscription_type": REWARD_REDEMPTION_UPDATE_TYPE},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer",
+                "id": "redemption-1", "status": "fulfilled",
+                "user_input": "hello", "redeemed_at": "2026-12-24T12:15:00Z",
+                "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100},
+            }},
+        }
+        event = normalize_reward_redemption_update_notification(
+            frame, broadcaster_user_id="channel-1",
+        )
+        self.assertEqual(event.event_type, "channel.reward_redemption_update")
+        self.assertEqual(event.data["status"], "fulfilled")
+        self.assertEqual(event.delivery_id, "update-delivery-1")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_reward_redemption_update_notification(
+                frame, broadcaster_user_id="other",
+            )
+
     def test_broadcaster_subscription_client_uses_its_own_user_token(self):
         class TokenProvider:
             def get_valid_access_token(self): return "broadcaster-user-token"
