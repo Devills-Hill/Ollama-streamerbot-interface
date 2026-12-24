@@ -5726,3 +5726,12 @@ Reviewed eleven historical Twitch operations across outgoing raid control, subsc
 Added `reference-material/TWITCH_NATIVE_PARITY_IMPLEMENTATION_PRIORITY.md`, consolidating the recent Twitch contract audits into ranked packages. The sequence puts Phase 0 compile/regression/container verification first; then verifies the existing native event-to-action vertical slice; then prioritizes provider-neutral user membership groups and application-owned counter/reward semantics before provider-dependent reads and side effects. It explicitly gates provider work on current official endpoint/scope contracts and rejects inferred presence, fabricated counts and blind mutation retries.
 
 A cross-layer source reinspection also corrected two earlier audit conclusions: `NativeActionService` registers chat send/reply and timeout/ban/unban executors; `HeadlessChatbotRuntime` injects the callbacks and dispatches normalized native events; the active Twitch adapter supplies chat and dedicated moderation transports. The generic execution engine remains transport-agnostic, but the service/runtime integration exists. See the corrected chat and moderation audit files. This is source inspection only; no tests, browser checks, container build or live-provider acceptance were run. Phase 0 remains open.
+
+
+## V2.0 Phase 1 — expanded native Twitch event-family runtime replay — December 24, 2026
+
+Extended `execute_runtime_event_fixture` so its accepted event boundary is the production `normalized_twitch_event_to_runtime` mapper rather than a chat-only hard-coded restriction. The deterministic HeadlessRuntime harness now admits supported chat, follow, raid, subscription, reward-redemption and stream lifecycle events; unsupported types still fail closed at the mapper boundary.
+
+Added regression coverage for the six online/event families, stream-offline handling, unsupported-event rejection and the existing runtime safety-setting boundary. Fixtures use empty action bodies to verify event normalization, runtime queue/consumer handling, trigger routing and action admission without invoking provider side effects. The fake adapter remains isolated; no real provider transport, inference or moderation callback is used.
+
+This is committed test coverage, not an executed test result. No compile, focused test, full regression, browser, container or live-provider acceptance was performed in this session. Phase 0 remains open and must still be run locally against this exact `develop` HEAD; this Phase 1 replay expansion does not waive that gate.
