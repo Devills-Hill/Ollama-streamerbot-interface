@@ -9,7 +9,9 @@ from __future__ import annotations
 import logging
 import math
 import random
+import re
 import threading
+from pathlib import Path
 from contextlib import contextmanager
 import time
 from typing import Any, Callable, Mapping
@@ -50,6 +52,7 @@ class NativeActionService:
         moderation_timeout: Callable[[str, int, str, Callable[[], bool]], DeliveryResult] | None = None,
         moderation_action: Callable[[str, str, str, Callable[[], bool]], DeliveryResult] | None = None,
         membership_group_resolver: Callable[[str, Mapping[str, Any]], bool] | None = None,
+        file_root: Path | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -83,6 +86,9 @@ class NativeActionService:
         if membership_group_resolver is not None and not callable(membership_group_resolver):
             raise ValueError("Membership group resolver must be callable.")
         self.membership_group_resolver = membership_group_resolver
+        if file_root is not None and not isinstance(file_root, Path):
+            raise ValueError("Native action file root must be a pathlib Path.")
+        self.file_root = file_root.resolve(strict=False) if file_root is not None else None
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
 
     def _register_safe_native_executors(self) -> None:
@@ -177,6 +183,44 @@ class NativeActionService:
 
         def moderation_unban(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             return moderation_action("unban", config, context, cancellation)
+
+        def file_presence(kind: str, config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            root = self.file_root
+            relative = config.get("path")
+            variable_name = config.get(
+                "variable_name", "fileExists" if kind == "file.exists" else "folderExists",
+            )
+            if root is None:
+                return StepExecutionOutcome("Native action file access is not configured.")
+            if (not isinstance(relative, str) or not relative.strip() or len(relative) > 512
+                    or any(ord(char) < 32 or ord(char) == 127 for char in relative)
+                    or not isinstance(variable_name, str) or not variable_name.strip()
+                    or len(variable_name) > 64):
+                return StepExecutionOutcome("File or folder check configuration is invalid.")
+            normalized = relative.replace("\\", "/")
+            parts = normalized.split("/")
+            if (normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized)
+                    or any(part in {"", ".", ".."} for part in parts)):
+                return StepExecutionOutcome("File and folder paths must stay inside the action-files directory.")
+            try:
+                target = (root / Path(*parts)).resolve(strict=False)
+                target.relative_to(root)
+                exists = target.is_file() if kind == "file.exists" else target.is_dir()
+                context.variables.set(variable_name, exists)
+            except (OSError, RuntimeError, TypeError, ValueError):
+                return StepExecutionOutcome("File or folder could not be inspected safely.")
+            return None
+
+        def file_exists(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event):
+            return file_presence("file.exists", config, context, cancellation)
+
+        def folder_exists(config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event):
+            return file_presence("folder.exists", config, context, cancellation)
 
         def set_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
@@ -402,6 +446,8 @@ class NativeActionService:
             ("delay", delay),
             ("action.run", run_nested_action),
             ("log.write", write_log),
+            ("file.exists", file_exists),
+            ("folder.exists", folder_exists),
             ("queue.pause", queue_pause),
             ("queue.resume", queue_resume),
             ("queue.clear", queue_clear),
