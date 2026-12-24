@@ -1686,6 +1686,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("A runtime safety check is required.")
         with OUTBOUND_EFFECT_LOCK:
             if not self._native_action_final_safety_allows(safety_check):
+                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="Runtime safety interlocks blocked moderation.")
             # Moderation is an external side effect, not merely an Action
@@ -1698,6 +1699,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if (not isinstance(current_settings, dict)
                     or current_settings.get("action_execution_enabled") is not True
                     or current_settings.get("offline_mode") is True):
+                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
                 return DeliveryResult(
                     "runtime", "twitch", "permanent_failure",
                     detail="Current moderation permissions block provider delivery.",
@@ -1717,9 +1719,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     detail=f"Provider moderation capability is unavailable ({type(exc).__name__}).",
                 )
             if not connected:
+                self._record_output_diagnostic("moderation", "twitch", "retryable_failure", "provider_disconnected")
                 return DeliveryResult("runtime", "twitch", "retryable_failure",
                                       detail="The active Twitch provider is disconnected.")
             if not callable(moderator):
+                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support moderation.")
             try:
@@ -1775,6 +1779,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return DeliveryResult("runtime", "twitch", "retryable_failure",
                                       detail="The active Twitch provider is disconnected.")
             if not callable(method):
+                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support this moderation operation.")
             try:
