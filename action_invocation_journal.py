@@ -1035,6 +1035,9 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
     # this descriptor, so a concurrent pathname/symlink swap cannot redirect it.
     target_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     target_directory_fd = os.open(target.parent, target_flags)
+    replacement_completed = False
+    active_backup = None
+    restored_sha256 = hashlib.sha256(encoded).hexdigest()
     try:
         target_directory_info = os.fstat(target_directory_fd)
         if not stat.S_ISDIR(target_directory_info.st_mode):
@@ -1149,7 +1152,16 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 "restart_required": True, "replayed": False,
                 "active_backup": active_backup}
     finally:
-        os.close(target_directory_fd)
+        try:
+            os.close(target_directory_fd)
+        except OSError as exc:
+            # The replacement may already be visible and synced. Preserve the
+            # explicit uncertain-durability result instead of reporting a plain failure.
+            if replacement_completed:
+                raise JournalRestoreDurabilityUncertain(
+                    filename, restored_sha256, active_backup
+                ) from exc
+            raise
 
 
 
