@@ -7543,3 +7543,42 @@ async function disconnectTwitchBroadcasterOAuth(){
 $("twitch-broadcaster-oauth-connect")?.addEventListener("click",connectTwitchBroadcasterOAuth);
 $("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBroadcasterOAuthStatus);
 $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwitchBroadcasterOAuth);
+
+
+/* Native viewer membership-group workspace. */
+(()=>{
+ const $m=id=>document.getElementById(id);let snapshot={schema_version:1,revision:0,groups:[]};let selected="";
+ const status=message=>{const node=$m("membership-groups-status");if(node)node.textContent=message};
+ const request=async(path,payload)=>api("/api/v1/membership-groups"+path,{method:"POST",body:JSON.stringify(payload)});
+ const current=()=>snapshot.groups.find(group=>group.id===selected)||null;
+ const render=()=>{
+  const select=$m("membership-group-select");if(!select)return;
+  select.replaceChildren();snapshot.groups.forEach(group=>{const option=document.createElement("option");option.value=group.id;option.textContent=group.name+" ("+group.members.length+")";select.append(option)});
+  if(!snapshot.groups.some(group=>group.id===selected))selected=snapshot.groups[0]?.id||"";
+  select.value=selected;
+  const group=current();$m("membership-group-rename").value=group?.name||"";
+  $m("membership-group-summary").textContent=group?"Revision "+snapshot.revision+" · "+group.members.length+" members · group ID "+group.id:"No groups yet. Create a group to use membership conditions.";
+  const list=$m("membership-group-members");list.replaceChildren();
+  if(!group){list.textContent="No group selected.";return}
+  if(!group.members.length){list.textContent="This group has no members.";return}
+  group.members.forEach(member=>{
+   const row=document.createElement("div");row.className="card";
+   const identity=document.createElement("span");identity.textContent=[member.display_name||member.login||member.user_id,member.provider+"/"+member.platform,"account "+member.account_id,"user "+member.user_id].join(" · ");row.append(identity);
+   const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";remove.addEventListener("click",()=>void mutate("/members/remove",{group_id:group.id,member:identityObject(member)}));row.append(remove);list.append(row);
+  });
+ };
+ const identityObject=m=>({provider:m.provider,platform:m.platform,account_id:m.account_id,user_id:m.user_id,login:m.login??null,display_name:m.display_name??null});
+ const refresh=async()=>{try{snapshot=await api("/api/v1/membership-groups",{feedback:false});if(!snapshot||!Array.isArray(snapshot.groups)||!Number.isInteger(snapshot.revision))throw new Error("Invalid membership response.");render();status("Loaded "+snapshot.groups.length+" groups · revision "+snapshot.revision)}catch(error){status("Could not load membership groups: "+error.message)}};
+ const mutate=async(path,fields)=>{const payload={...fields,expected_revision:snapshot.revision};try{await request(path,payload);await refresh()}catch(error){if(error.status===409){status("Another change was saved. Refreshing the latest revision…");await refresh()}else status("Membership change failed: "+error.message)}};
+ $m("membership-groups-refresh")?.addEventListener("click",refresh);
+ $m("membership-group-select")?.addEventListener("change",event=>{selected=event.target.value;render()});
+ $m("membership-group-create")?.addEventListener("click",()=>{const name=$m("membership-group-new-name").value.trim();if(!name){status("Enter a group name.");return}void (async()=>{try{const result=await request("/create",{name,expected_revision:snapshot.revision});selected=result.group.id;$m("membership-group-new-name").value="";await refresh()}catch(error){status("Could not create group: "+error.message)}})()});
+ $m("membership-group-rename-button")?.addEventListener("click",()=>{const group=current();if(group)void mutate("/rename",{group_id:group.id,name:$m("membership-group-rename").value.trim()})});
+ $m("membership-group-delete")?.addEventListener("click",()=>{const group=current();if(group&&window.confirm("Delete the group "+group.name+" and all its membership records?"))void mutate("/delete",{group_id:group.id})});
+ $m("membership-member-add")?.addEventListener("click",()=>{const group=current();if(!group){status("Create or select a group first.");return}
+  const member={provider:$m("membership-member-provider").value.trim(),platform:$m("membership-member-platform").value.trim(),account_id:$m("membership-member-account").value.trim(),user_id:$m("membership-member-user").value.trim(),login:$m("membership-member-login").value.trim()||null,display_name:$m("membership-member-display").value.trim()||null};
+  if(!member.provider||!member.platform||!member.account_id||!member.user_id){status("Provider, platform, broadcaster account ID and provider user ID are required.");return}
+  void mutate("/members/add",{group_id:group.id,member});
+ });
+ const panel=$m("membership-groups-workspace");if(panel){new MutationObserver(()=>{if(!panel.hidden)void refresh()}).observe(panel,{attributes:true,attributeFilter:["hidden"]});}
+})();
