@@ -5394,3 +5394,11 @@ The reconnect replacement socket was held only in a worker-local variable until 
 - Status callbacks are serialized with state publication so a delayed older notification cannot be delivered after the shutdown notification.
 - Added a concurrency regression that blocks the connected callback while shutdown overlaps it, then verifies notifications remain ordered and the final state is stopped.
 - Source, regression and this roadmap update are committed. Execution remains pending; full-suite, clean-container and live-provider acceptance remain open.
+
+
+### EventSub internal shutdown request synchronization — 2026-12-24
+
+- A follow-up audit found authorization-revocation and authentication-failure paths set the shutdown event directly, outside the state lock used by normal stop(). That left the same state-publication race reachable through provider-initiated shutdown.
+- Added one synchronized shutdown-request helper and routed user stop, authorization revocation and authentication failure through it. Startup clears the event under the same state lock.
+- Added a lock-coordination regression proving an internal shutdown request cannot publish its event while a state transition owns the state lock.
+- Source and regression are committed; execution remains pending. Full-suite, clean-container and live-provider acceptance remain open.
