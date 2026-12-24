@@ -178,6 +178,10 @@ class NativeActionTriggerRouter:
                 for action_id, context in matches:
                     claim_key = json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":"))
                     if claim_key in self._seen:
+                        # A duplicate observation is still evidence that this
+                        # delivery remains active; keep its claim recent so
+                        # unrelated traffic does not evict a hot duplicate.
+                        self._seen.move_to_end(claim_key)
                         continue
                     self._seen[claim_key] = None
                     self._seen.move_to_end(claim_key)
