@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import random
 import re
+import tempfile
 import threading
 from pathlib import Path
 from contextlib import contextmanager
@@ -89,6 +91,7 @@ class NativeActionService:
         if file_root is not None and not isinstance(file_root, Path):
             raise ValueError("Native action file root must be a pathlib Path.")
         self.file_root = file_root.resolve(strict=False) if file_root is not None else None
+        self._file_io_lock = threading.RLock()
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
 
     def _register_safe_native_executors(self) -> None:
@@ -244,14 +247,44 @@ class NativeActionService:
                     content, append = config.get("content"), config.get("append", False)
                     if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000 or not isinstance(append, bool):
                         return StepExecutionOutcome("File write configuration is invalid.")
+                    encoded_content = content.encode("utf-8")
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    if target.exists() and not target.is_file():
-                        return StepExecutionOutcome("File write target is not a regular file.")
-                    size = target.stat().st_size if target.exists() else 0
-                    if size + len(content.encode("utf-8")) > 1_000_000:
-                        return StepExecutionOutcome("File exceeds the 1 MB action-file limit.")
-                    with target.open("a" if append else "w", encoding="utf-8", newline="") as stream:
-                        stream.write(content)
+                    # Serialize append read/modify/write and publish every
+                    # write with an adjacent temporary file. A process
+                    # interruption cannot leave a partially-written target.
+                    with self._file_io_lock:
+                        existing = b""
+                        if append and target.exists():
+                            if target.is_symlink() or not target.is_file():
+                                return StepExecutionOutcome("File write target is not a regular file.")
+                            with target.open("rb") as source:
+                                existing = source.read(1_000_001)
+                            if len(existing) > 1_000_000:
+                                return StepExecutionOutcome("File exceeds the 1 MB action-file limit.")
+                            existing.decode("utf-8")
+                        elif target.is_symlink() or (target.exists() and not target.is_file()):
+                            return StepExecutionOutcome("File write target is not a regular file.")
+                        combined = existing + encoded_content if append else encoded_content
+                        if len(combined) > 1_000_000:
+                            return StepExecutionOutcome("File exceeds the 1 MB action-file limit.")
+                        temporary_path = None
+                        try:
+                            with tempfile.NamedTemporaryFile(
+                                mode="wb", prefix=".native-action-", suffix=".tmp",
+                                dir=target.parent, delete=False,
+                            ) as temporary:
+                                temporary_path = Path(temporary.name)
+                                temporary.write(combined)
+                                temporary.flush()
+                                os.fsync(temporary.fileno())
+                            os.replace(temporary_path, target)
+                            temporary_path = None
+                        finally:
+                            if temporary_path is not None:
+                                try:
+                                    temporary_path.unlink(missing_ok=True)
+                                except OSError:
+                                    pass
                     return None
                 if not target.is_file():
                     return StepExecutionOutcome("Requested action file does not exist.")
