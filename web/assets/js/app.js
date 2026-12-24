@@ -5816,6 +5816,24 @@ void initialiseDashboardAccess();
       row.append(make("label","Relative path under data/action-files (no .. or absolute paths)"),path,make("label","Store boolean result in variable"),variableName);
       readStepConfig=()=>({path:path.value,variable_name:variableName.value});
       const note=make("p","Checks only file/folder existence. Files are confined to the application's action-files directory; file contents are not read.");note.className="muted";row.append(note);
+     }else if(["file.read_lines","file.read_random_line","file.read_line","file.write"].includes(step.type)){
+      const path=make("input");path.type="text";path.maxLength=512;path.value=step.config.path||"";path.setAttribute("aria-label","Relative action file path");
+      row.append(make("label","Relative path under data/action-files"),path);
+      if(step.type==="file.write"){
+       const content=make("textarea");content.rows=4;content.maxLength=1000000;content.value=step.config.content||"";content.setAttribute("aria-label","File content");
+       const append=make("input");append.type="checkbox";append.checked=step.config.append===true;
+       row.append(make("label","UTF-8 content (maximum 1 MB)"),content,make("label","Append instead of replacing"),append);
+       readStepConfig=()=>({path:path.value,content:content.value,append:append.checked});
+      }else{
+       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.variable_name||(step.type==="file.read_lines"?"fileLines":"fileLine");variableName.setAttribute("aria-label","File result variable");
+       row.append(make("label","Store result in variable"),variableName);
+       if(step.type==="file.read_line"){
+        const lineNumber=make("input");lineNumber.type="number";lineNumber.min="1";lineNumber.max="100000";lineNumber.step="1";lineNumber.value=String(step.config.line_number||1);
+        row.append(make("label","Line number (1-based)"),lineNumber);
+        readStepConfig=()=>({path:path.value,variable_name:variableName.value,line_number:Number(lineNumber.value)});
+       }else readStepConfig=()=>({path:path.value,variable_name:variableName.value});
+      }
+      const note=make("p","File access is confined to data/action-files. Reads are limited to 1 MB and 10000 lines; writes are limited to 1 MB.");note.className="muted";row.append(note);
      }else if(step.type==="delay"){
       const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");row.append(make("label","Delay duration (milliseconds)"),milliseconds);
       readStepConfig=()=>{if(!milliseconds.value.trim())throw new Error("Enter a delay duration.");return {milliseconds:Number(milliseconds.value)}};
