@@ -495,7 +495,8 @@ class NativeTwitchProviderAdapter:
                     raise ConnectionError("Twitch reward discovery returned an invalid reward.")
                 seen.add(reward_id)
                 rewards.append({
-                    "id": reward_id, "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{reward_id}",\n                    "title": title[:160], "cost": cost,
+                    "id": reward_id, "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{reward_id}",
+                    "title": title[:160], "cost": cost,
                     "is_enabled": item.get("is_enabled") is True,
                     "is_user_input_required": item.get("is_user_input_required") is True,
                     "prompt": item.get("prompt", "")[:500] if isinstance(item.get("prompt", ""), str) else "",
