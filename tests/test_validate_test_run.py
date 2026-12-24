@@ -55,6 +55,12 @@ class ValidateTestRunTests(unittest.TestCase):
         self.assertIsNotNone(error)
         self.assertIn(SMOKE_GROUPS[2], error)
 
+    def test_rejects_unittest_summary_outside_smoke_groups(self):
+        log = "Ran 99 tests in 0.1s\\n" + smoke_log([1, 1, 1, 1, 1, 1])
+        error = validate_test_log(log, "--smoke")
+        self.assertIsNotNone(error)
+        self.assertIn("outside a named smoke group", error)
+
     def test_rejects_unexpected_extra_smoke_group(self):
         log = smoke_log([1, 1, 1, 1, 1, 1])
         log += "===== SMOKE GROUP: test_unexpected.py =====\nRan 1 test in 0.001s\n"
