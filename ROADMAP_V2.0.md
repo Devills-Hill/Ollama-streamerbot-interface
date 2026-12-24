@@ -6118,3 +6118,8 @@ The two installation-time active-journal checks now share the same stability exp
 ## Evidence-preview directory-open/cleanup precedence — 2026-12-24
 
 `inspect_journal_evidence()` now also preserves a recovery-directory validation or evidence-open failure when closing the pinned directory descriptor fails. If the evidence descriptor was already opened, it is closed best-effort before the primary error is re-raised with the directory-close failure chained. Added a combined evidence-open/directory-close regression, including unchanged evidence bytes and a single directory-close attempt. Source/test committed; execution remains pending. Phase 0 validation remains open.
+
+
+## Evidence-preview dual descriptor-close failure — 2026-12-24
+
+`inspect_journal_evidence()` now retains both cleanup failures when closing the pinned recovery-directory descriptor fails and best-effort closure of an already-open evidence descriptor also fails. The directory-close failure remains the surfaced cleanup error, with the evidence-descriptor close failure retained as its cause; an earlier validation/open error still remains primary. Added a regression asserting both close attempts occur exactly once and both failures remain in the exception chain. Source/test committed; execution remains pending. Phase 0 validation remains open.
