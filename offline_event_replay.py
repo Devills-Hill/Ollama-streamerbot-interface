@@ -1,7 +1,8 @@
-"""Deterministic, side-effect-free replay of normalized-event fixtures.
+"""Bounded offline replay of normalized-event fixtures.
 
-This harness deliberately stops at trigger matching. It has no provider adapters,
-queue, executor, inference client or outbound sink.
+Matching-only replay has no execution side effects. The opt-in execution path uses
+the native queue and engine with temporary stores and an in-memory fake output sink;
+it never constructs a provider adapter or network/inference client.
 """
 from __future__ import annotations
 
