@@ -389,7 +389,16 @@ class NativeActionService:
                 self._event_dispatch_locks[key] = entry
             entry[1] += 1
         lock = entry[0]
-        acquired = lock.acquire(timeout=self._event_dispatch_lock_timeout_seconds)
+        try:
+            acquired = lock.acquire(timeout=self._event_dispatch_lock_timeout_seconds)
+        except BaseException:
+            # Even an interrupted acquire must release the reference reserved
+            # before waiting, otherwise this key can permanently consume a slot.
+            with self._event_dispatch_locks_guard:
+                entry[1] -= 1
+                if entry[1] == 0 and self._event_dispatch_locks.get(key) is entry:
+                    del self._event_dispatch_locks[key]
+            raise
         if not acquired:
             with self._event_dispatch_locks_guard:
                 entry[1] -= 1
