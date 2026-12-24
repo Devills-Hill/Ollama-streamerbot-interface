@@ -196,7 +196,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             event_type="channel.subscription.gift", channel_id="channel-1",
             actor_id="gifter-1", occurred_at="2026-12-23T12:30:00Z",
             delivery_id="gift-1", data={"broadcaster_user_id": "channel-1",
-                "tier": "2000", "is_gift": True})
+                "tier": "2000", "event_type": "channel.subscription.gift"})
         matching = [action("gift-tier-two", "channel.subscription",
             config={"tier": "2000", "is_gift": True})]
         self.assertEqual([item[0] for item in router.route(event, matching)], ["gift-tier-two"])
@@ -204,6 +204,18 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("not-gift", "channel.subscription", config={"is_gift": False})]), [])
         self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("wrong-tier", "channel.subscription", config={"tier": "3000"})]), [])
+        non_gift_resub = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.subscription", channel_id="channel-1",
+            actor_id="viewer-2", occurred_at="2026-12-23T12:31:00Z",
+            delivery_id="resub-1", data={"broadcaster_user_id": "channel-1",
+                "tier": "2000", "event_type": "channel.subscription.message"})
+        self.assertEqual(NativeActionTriggerRouter().route(non_gift_resub, matching), [])
+        explicit_non_gift = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.subscription", channel_id="channel-1",
+            actor_id="viewer-3", occurred_at="2026-12-23T12:32:00Z",
+            delivery_id="explicit-non-gift", data={"broadcaster_user_id": "channel-1",
+                "tier": "2000", "event_type": "channel.subscription.gift", "is_gift": False})
+        self.assertEqual(NativeActionTriggerRouter().route(explicit_non_gift, matching), [])
 
 
     def test_raid_trigger_matches_source_and_viewer_range(self):
@@ -227,8 +239,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("follow-no-match", "channel.follow", config={"actor_id": "other"})]), [])
 
-if __name__ == "__main__":
-    unittest.main()
+
 
 
 
@@ -306,3 +317,7 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
             ], ensure_ascii=False, separators=(",", ":")),
         ])
         self.assertEqual(router.route(first, definition), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
