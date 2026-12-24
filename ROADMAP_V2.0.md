@@ -5623,3 +5623,8 @@ A follow-up consistency pass compared every Python filename in the Dockerfile's 
 ### Initial Core sub-action parity matrix — 2026-12-24
 
 Created `reference-material/CORE_SUBACTION_PARITY.md` as the first bounded slice of the outstanding archive parity audit. It enumerates all 82 Core sub-action documentation keys and records conservative dispositions against the current native definition allowlist and built-in executor registry. Five entries are identified only as broad native analogues (`action.run`, `delay`, `random.number`, `condition`, `log.write`); none is claimed behaviorally or serialization-compatible. The other 77 remain explicitly unmapped/unsupported for compatibility claims. This is not the complete archive-wide matrix: individual page schemas, active-scope Twitch/OBS sub-actions and trigger catalogues remain to be audited; no tests or runtime acceptance were performed.
+
+
+### Core sub-action contract gap extraction — 2026-12-24
+
+Inspected the five original Core reference pages corresponding to the broad native analogues and compared their documented parameters, outputs and behavior with the current native validators/executors. Added `reference-material/CORE_SUBACTION_CONTRACT_GAPS.md` and linked it from the parity matrix. Findings: Run Action lacks the source immediate/independent queue mode and verified variable-return mapping; Delay lacks random range behavior; Get Random Number lacks float/percentage outputs; If/Else lacks regex captures, case-insensitive comparison and source interpolation/Auto Type semantics; Log targets a different logging destination and has a different level set. All five are partial conceptual analogues only; no compatibility claim is made. No runtime code changed and no tests were run.
