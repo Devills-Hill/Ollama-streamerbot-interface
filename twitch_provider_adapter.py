@@ -312,6 +312,114 @@ class NativeTwitchProviderAdapter:
                        "Timeout, permanent ban and unban require the separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
         ]
 
+    @staticmethod
+    def _validate_custom_reward_fields(fields: dict, *, creating: bool) -> dict:
+        """Validate the deliberately supported, side-effecting custom reward fields."""
+        if not isinstance(fields, dict):
+            raise ValueError("Reward fields must be an object.")
+        allowed = {
+            "title", "cost", "prompt", "is_enabled", "is_user_input_required",
+            "is_paused", "background_color", "should_redemptions_skip_request_queue",
+        }
+        if not fields or set(fields) - allowed:
+            raise ValueError("Reward fields are empty or contain unsupported properties.")
+        result = dict(fields)
+        if creating and not {"title", "cost"}.issubset(result):
+            raise ValueError("Creating a reward requires a title and point cost.")
+        if "title" in result and (
+            not isinstance(result["title"], str) or not result["title"].strip()
+            or len(result["title"]) > 45
+        ):
+            raise ValueError("Reward title must contain 1 to 45 characters.")
+        if "cost" in result and (
+            isinstance(result["cost"], bool) or not isinstance(result["cost"], int)
+            or not 1 <= result["cost"] <= 1_000_000_000
+        ):
+            raise ValueError("Reward cost must be between 1 and 1,000,000,000 points.")
+        if "prompt" in result and (
+            not isinstance(result["prompt"], str) or len(result["prompt"]) > 200
+        ):
+            raise ValueError("Reward prompt must be at most 200 characters.")
+        for key in ("is_enabled", "is_user_input_required", "is_paused",
+                    "should_redemptions_skip_request_queue"):
+            if key in result and not isinstance(result[key], bool):
+                raise ValueError(f"{key} must be a boolean.")
+        if "background_color" in result and (
+            not isinstance(result["background_color"], str)
+            or not re.fullmatch(r"#[0-9A-Fa-f]{6}", result["background_color"])
+        ):
+            raise ValueError("Reward background color must be a six-digit hex color.")
+        if result.get("is_user_input_required") is True and not result.get("prompt", "").strip():
+            raise ValueError("A prompt is required when viewer input is enabled.")
+        return result
+
+    def _mutate_custom_reward(self, method: str, fields: dict, reward_id: str | None = None) -> dict:
+        if method not in {"POST", "PATCH"}:
+            raise ValueError("Unsupported reward operation.")
+        if method == "PATCH" and (
+            not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+        ):
+            raise ValueError("A valid reward ID is required.")
+        body = self._validate_custom_reward_fields(fields, creating=method == "POST")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else {}
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+                or "channel:manage:redemptions" not in scopes):
+            raise PermissionError("The broadcaster reward-management grant is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+        params = {"broadcaster_id": self.broadcaster_user_id}
+        if reward_id is not None:
+            params["id"] = reward_id
+        response = requests.request(
+            method, "https://api.twitch.tv/helix/channel_points/custom_rewards",
+            params=params, json=body,
+            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                     "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+            timeout=(5, 15), stream=True,
+        )
+        try:
+            expected_status = 201 if method == "POST" else 200
+            if response.status_code != expected_status:
+                raise ConnectionError("Twitch reward change was not confirmed.")
+            payload = read_bounded_json(response, max_bytes=128 * 1024)
+        except (ValueError, TypeError):
+            raise ConnectionError("Twitch reward change returned an invalid acknowledgement.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise ConnectionError("Twitch reward change could not be confirmed.")
+        item = records[0]
+        confirmed_id, title, cost = item.get("id"), item.get("title"), item.get("cost")
+        if (not isinstance(confirmed_id, str) or not confirmed_id or len(confirmed_id) > 256
+                or (reward_id is not None and confirmed_id != reward_id)
+                or not isinstance(title, str) or not title.strip()
+                or isinstance(cost, bool) or not isinstance(cost, int) or cost < 1):
+            raise ConnectionError("Twitch reward acknowledgement failed identity validation.")
+        with self._reward_catalog_lock:
+            self._reward_catalog_cached_at = 0.0
+            self._reward_catalog_cache = []
+        return {
+            "id": confirmed_id, "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{confirmed_id}",
+            "title": title[:45], "cost": cost,
+            "is_enabled": item.get("is_enabled") is True,
+            "is_user_input_required": item.get("is_user_input_required") is True,
+            "prompt": item.get("prompt", "")[:200] if isinstance(item.get("prompt", ""), str) else "",
+            "is_paused": item.get("is_paused") is True,
+            "is_in_stock": item.get("is_in_stock") is True,
+        }
+
+    def create_custom_reward(self, fields: dict) -> dict:
+        """Create a reward using the connected broadcaster's manage grant."""
+        return self._mutate_custom_reward("POST", fields)
+
+    def update_custom_reward(self, reward_id: str, fields: dict) -> dict:
+        """Update a reward created by this application; Twitch enforces ownership."""
+        return self._mutate_custom_reward("PATCH", fields, reward_id)
+
     def list_custom_rewards(self, *, force_refresh: bool = False) -> list[dict]:
         """Discover channel point rewards using the broadcaster's read grant."""
         with self._reward_catalog_lock:
