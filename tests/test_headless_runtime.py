@@ -97,6 +97,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.event_queue.task_done()
         runtime.native_action_service.shutdown()
 
+    def test_normalized_native_event_reports_full_runtime_queue(self):
+        import queue
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.event_queue = queue.Queue(maxsize=1)
+        runtime.event_queue.put_nowait(({}, runtime.session_generation))
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
+            delivery_id="queue-full-delivery", data={"message": "hello"},
+        )
+        try:
+            self.assertFalse(runtime.queue_normalized_provider_event(event))
+            self.assertEqual(runtime._dropped_events, 1)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_reward_redemption_dispatches_to_action_triggers(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
