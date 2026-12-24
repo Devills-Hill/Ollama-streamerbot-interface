@@ -2647,6 +2647,50 @@ class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 class NativeEventQueueShutdownContentionTests(unittest.TestCase):
+    def test_native_admission_reports_rejection_if_stop_signals_during_queue_wait(self):
+        from provider_contracts import NormalizedEvent
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.event_queue = type(runtime.event_queue)(maxsize=1)
+        runtime.event_queue.put_nowait(({"type": "filler"}, runtime.session_generation))
+        admission_entered = threading.Event()
+        original_put = runtime.event_queue.put
+
+        def observed_put(item, block=True, timeout=None):
+            admission_entered.set()
+            return original_put(item, block=block, timeout=timeout)
+
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", channel_id="channel-1",
+            event_type="channel.follow", delivery_id="delivery-stop-race",
+            data={"user_id": "viewer-1"},
+        )
+        result = {}
+        producer = threading.Thread(target=lambda: result.setdefault(
+            "accepted", runtime.queue_normalized_provider_event(
+                event, connection_generation=runtime._connection_generation,
+            ),
+        ))
+        try:
+            with patch.object(runtime.event_queue, "put", side_effect=observed_put):
+                producer.start()
+                self.assertTrue(admission_entered.wait(1.0))
+                runtime.stop_event.set()
+                runtime.event_queue.get_nowait()
+                runtime.event_queue.task_done()
+                producer.join(2.0)
+            self.assertFalse(producer.is_alive())
+            self.assertFalse(result["accepted"])
+            self.assertEqual(runtime.snapshot()["stale_connection_events"], 1)
+            runtime.stop()
+            self.assertEqual(runtime.snapshot()["event_queue_depth"], 0)
+        finally:
+            runtime.native_action_service.shutdown()
+
+
     def test_stop_completes_when_native_admission_waits_on_a_full_queue(self):
         from provider_contracts import NormalizedEvent
         runtime = HeadlessChatbotRuntime(
