@@ -453,3 +453,6 @@ Cross-cutting P0 scheduler reliability: fatal runner exceptions are isolated at 
 
 
 Cross-cutting P0 scheduler reliability: fatal exceptions from terminal invocation-journal writes are contained during worker cleanup; health is marked degraded and worker bookkeeping proceeds. Regression checks worker-pool survival and subsequent-job completion. This is shared runtime hardening, not Twitch parity progress; test execution remains pending.
+
+
+Cross-cutting P0 scheduler reliability: fatal exceptions from the durable `running` journal transition now fail closed before action side effects, mark journal health degraded and block new admission. Regression committed, not executed; no Twitch parity or live acceptance is implied.
