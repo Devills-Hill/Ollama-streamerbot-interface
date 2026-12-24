@@ -98,6 +98,28 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             self.assertEqual(cleared["source"], "none")
             self.assertNotIn("private-secret", json.dumps(cleared))
 
+    def test_twitch_credential_save_rejects_malformed_payloads_without_writing(self):
+        invalid_payloads = [
+            {"client_id": "id", "client_secret": "secret"},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": "none", "extra": True},
+            {"client_id": "id", "expected_revision": "none"},
+            {"clear": "true", "expected_revision": "none"},
+            {"clear": True, "client_secret": "secret", "expected_revision": "none"},
+        ]
+        with tempfile.TemporaryDirectory() as directory, \\
+             patch.object(webapp, "DATA_DIR", Path(directory)), \\
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}), \\
+             patch.object(webapp, "append_audit_event"):
+            for payload in invalid_payloads:
+                with self.subTest(payload=payload):
+                    status, response, _ = self.request(
+                        "/api/v1/twitch/credentials", method="POST", body=payload,
+                    )
+                    self.assertEqual(status, 400)
+                    self.assertNotIn("secret", json.dumps(response))
+            self.assertFalse((Path(directory) / "twitch_credentials.json").exists())
+            self.assertIsNone(webapp.read_twitch_credentials(Path(directory), environ={}))
+
     def test_oauth_status_is_authenticated_and_never_exposes_tokens(self):
         with patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
              patch.object(webapp, "read_twitch_credentials", return_value={"client_id": "id", "client_secret": "secret"}):
