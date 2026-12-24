@@ -630,7 +630,7 @@ Maintain one current status row per capability in `docs/V2.0_FEATURE_STATUS.md`,
 |---|---|---|---|---|---|---|
 | Shared runtime | Unverified until P0 audit | Unverified | Unverified | Unverified | N/A until P1 | P0.1 exact-HEAD audit |
 | Native Twitch | Foundations recorded; reconcile source | Unverified | Unverified | Unverified | Open | P0.1 then P2 |
-| Native Actions | Partial — durable quote CRUD/retrieval/count, Quote Added/Shown triggers, local signal send/wait, and transactional points definition and user balance get/check/award/spend/set/update/reset/delete/transfer workflows implemented; continue remaining documented sub-action parity | Unverified — deferred by owner | Unverified — deferred by owner | Unverified | Open | Continue P3 with next safe, documented Core parity slice |
+| Native Actions | Partial — durable quote CRUD/retrieval/count, Quote Added/Shown triggers, local signal send/wait, and transactional points definition read/create, user balance get/check/award/spend/set/update/reset/delete/transfer, multiplier reads/overrides and leaderboard workflows implemented; continue remaining documented sub-action parity | Unverified — deferred by owner | Unverified — deferred by owner | Unverified | Open | Continue P3 with next safe, documented Core parity slice |
 | Commands & Redeems | Foundations recorded; dispatch remains gated | Unverified | Unverified | Unverified | Open | P0.1 then P4 |
 | Migration/release | Open | Unverified | Unverified | Unverified | Open | P6 |
 
@@ -20173,3 +20173,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-25 Native Points user-operation expansion — implemented, untested:** added Check, Update, Reset User Points and Delete Points to the points ledger workflow. Check supports break-on-failure; Update accepts signed integer deltas but rejects negative balances; Reset/Delete zero the balance atomically and retain ledger history. Schema, runtime, editor, palette and parity matrix updated. Commits: store adjustment `2ab8bdaaf4eaa4a0e33808cd171b80e93de17123`, schema `9286bf9c13bf3d8d0c6aef569580114f7cf35547`, validation correction `d096527003e436fcf672623da86eb8037a7d0507`, runtime `d9488995ed63a45de845df8058aea30ca639d2a6`, editor `e113b4d67a412eb793353db1033ae060934455b6`, palette/cache `eccb8b2965b64710b38dbda2f705ef7f4ab23373`, parity `cbc37cf50a1f334069d909b80efbd04138fc0f3b`. No tests, builds, compilation, browser or runtime checks were run by owner direction.
+
+
+**2026-12-25 Native Points parity expansion — implemented, untested:** added definition read, user/group multiplier retrieval, group multiplier set/remove and bounded deterministic leaderboard operations. Schema, runtime, editor and palette are connected. Commits: schema `e451f1dd7e01aa8d7d9f9fc47f3efbbde49f389f`, runtime `0a48419b9e1e5635af075dbc98a763d74c6cdd1f`, editor `855c05c6ac7199f9d2ab0a8311549dac36cc8b08`, palette/cache `f1d244f8f62d205d482f9d1dd0b351c66e5df0ca`, parity `37617eea554d82f0da20f21ba205bd6575396b69`. No tests, builds, compilation, browser or runtime checks were run. Bulk/group awards and multiplier application remain open.
