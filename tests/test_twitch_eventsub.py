@@ -786,7 +786,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
                 if event_type == "channel.chat.message":
                     return {"matched": [{"subscription_id": "chat-sub", "status": "enabled"}],
                             "created": [], "missing": []}
-                if event_type == STREAM_ONLINE_TYPE:
+                if event_type == "stream.online":
                     self.client._stop.set()
                     return {"matched": [{"subscription_id": "online-sub", "status": "enabled"}],
                             "created": [], "missing": []}
@@ -794,7 +794,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         subscriptions = ReconciledSubscriptions()
         self.client.subscription_client = subscriptions
         result = self.client._subscribe("fresh-session")
-        self.assertEqual(calls, ["channel.chat.message", STREAM_ONLINE_TYPE])
+        self.assertEqual(calls, ["channel.chat.message", "stream.online"])
         self.assertEqual(self.client.optional_subscription_status["stream_lifecycle"]["status"], "partial")
         self.assertEqual(
             self.client.optional_subscription_status["stream_lifecycle"]["reason"],
