@@ -422,3 +422,6 @@ Cross-cutting P0 recovery reliability: corrupt-journal evidence preservation now
 
 
 Cross-cutting P0 recovery reliability: corrupt-journal evidence copying now preserves a destination write/fsync failure when destination descriptor close also fails, chaining the close error and avoiding a second close attempt. Regression committed, not executed. This is recovery infrastructure, not a Core sub-action parity claim.
+
+
+Cross-cutting P0 scheduler reliability: fatal runner exceptions are isolated at the invocation boundary; regression coverage now checks both worker survival and the durable pending → running → failed state sequence. Not a Core sub-action parity claim; test execution remains pending.
