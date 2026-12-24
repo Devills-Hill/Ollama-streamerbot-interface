@@ -286,9 +286,12 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             else:
                 content = config.get("content")
                 append = config.get("append", False)
-                if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000 or not isinstance(append, bool):
-                    raise ValueError("File write content must be bounded UTF-8 text and append must be boolean.")
-                allowed.update({"content", "append"})
+                interpolate = config.get("interpolate", True)
+                if (not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000
+                        or not isinstance(append, bool) or not isinstance(interpolate, bool)):
+                    raise ValueError("File write content must be bounded UTF-8 text; append and interpolate must be boolean.")
+                config["interpolate"] = interpolate
+                allowed.update({"content", "append", "interpolate"})
             if set(config) - allowed:
                 raise ValueError("File operation contains unsupported configuration fields.")
             config["path"] = normalized_path

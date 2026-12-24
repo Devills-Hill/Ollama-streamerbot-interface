@@ -280,8 +280,14 @@ class NativeActionService:
                 target = _resolve_action_file_path(root, relative)
                 if kind == "file.write":
                     content, append = config.get("content"), config.get("append", False)
-                    if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000 or not isinstance(append, bool):
+                    interpolate = config.get("interpolate", True)
+                    if (not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000
+                            or not isinstance(append, bool) or not isinstance(interpolate, bool)):
                         return StepExecutionOutcome("File write configuration is invalid.")
+                    if interpolate:
+                        content = interpolate_template(content, context.arguments, context.variables)
+                    if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000:
+                        return StepExecutionOutcome("Interpolated file content exceeds the 1 MB limit.")
                     encoded_content = content.encode("utf-8")
                     target.parent.mkdir(parents=True, exist_ok=True)
                     # Serialize append read/modify/write and publish every

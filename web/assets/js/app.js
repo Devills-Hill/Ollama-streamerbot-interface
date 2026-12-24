@@ -5861,8 +5861,9 @@ void initialiseDashboardAccess();
       if(step.type==="file.write"){
        const content=make("textarea");content.rows=4;content.maxLength=1000000;content.value=step.config.content||"";content.setAttribute("aria-label","File content");
        const append=make("input");append.type="checkbox";append.checked=step.config.append===true;
-       row.append(make("label","UTF-8 content (maximum 1 MB)"),content,make("label","Append instead of replacing"),append);
-       readStepConfig=()=>({path:path.value,content:content.value,append:append.checked});
+       const interpolate=make("input");interpolate.type="checkbox";interpolate.checked=step.config.interpolate!==false;
+       row.append(make("label","UTF-8 content (maximum 1 MB; supports ${variable} interpolation)"),content,make("label","Append instead of replacing"),append,make("label","Interpolate execution variables before writing"),interpolate);
+       readStepConfig=()=>({path:path.value,content:content.value,append:append.checked,interpolate:interpolate.checked});
       }else{
        const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.variable_name||(step.type==="file.read_lines"?"fileLines":"fileLine");variableName.setAttribute("aria-label","File result variable");
        row.append(make("label","Store result in variable"),variableName);
