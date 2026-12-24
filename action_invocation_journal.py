@@ -1119,6 +1119,7 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 Path(directory) / "journal-recovery",
                 os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
             )
+            backup_error = None
             try:
                 recovery_backup_info = os.fstat(recovery_backup_fd)
                 if (not stat.S_ISDIR(recovery_backup_info.st_mode)
@@ -1129,8 +1130,21 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                     active_directory_fd=target_directory_fd,
                     recovery_directory_fd=recovery_backup_fd,
                 )
+            except JournalRestoreBackupDurabilityUncertain as exc:
+                backup_error = exc
+                raise
             finally:
-                os.close(recovery_backup_fd)
+                try:
+                    os.close(recovery_backup_fd)
+                except OSError as close_exc:
+                    if backup_error is not None:
+                        raise backup_error
+                    if active_backup is not None:
+                        raise JournalRestoreBackupDurabilityUncertain(
+                            active_backup["filename"], active_backup["size_bytes"],
+                            active_backup["sha256"]
+                        ) from close_exc
+                    raise
             if active_hash_from_pinned_directory() != expected_active_sha256:
                 raise ValueError("Active journal changed after its forensic backup.")
 
