@@ -138,3 +138,8 @@ Reviewed all 16 Twitch moderation reference pages and added [`TWITCH_MODERATION_
 ### Twitch channel sub-action contract audit
 
 Reviewed the five Twitch channel reference pages (six operations) and added [`TWITCH_CHANNEL_SUBACTION_CONTRACT_GAPS.md`](TWITCH_CHANNEL_SUBACTION_CONTRACT_GAPS.md). No native viewer-count, clip, stream-marker, branded-content, channel-category or title action/transport was identified. Raid event viewer counts are not current concurrent viewer counts. Documented broadcaster identity, scopes, freshness, canonical game-ID, side-effect ambiguity, output-variable and executor acceptance requirements. No runtime code changed and no tests were run.
+
+
+### Twitch advertising sub-action contract audit
+
+Reviewed all four Twitch advertising reference pages and added [`TWITCH_ADVERTISING_SUBACTION_CONTRACT_GAPS.md`](TWITCH_ADVERTISING_SUBACTION_CONTRACT_GAPS.md). No native ad schedule, pre-roll, commercial or snooze action/transport was identified. Documented duration validation, distinct advertising authorization, output freshness, broadcaster identity and ambiguous side-effect handling. Verify current provider endpoint/scope contracts before implementation. No runtime code changed and no tests were run.
