@@ -656,9 +656,11 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
 
         if os.name == "posix":
             os.fsync(directory_fd)
-        # A failed close is not reported as a successful preservation.
-        os.close(directory_fd)
+        # Relinquish ownership before close: an error may follow descriptor release,
+        # so retrying cleanup with the same integer could target a reused descriptor.
+        closing_directory_fd = directory_fd
         directory_fd = None
+        os.close(closing_directory_fd)
         return {
             "status": "preserved",
             "filename": destination_name,
