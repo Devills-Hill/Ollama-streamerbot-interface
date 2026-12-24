@@ -2573,10 +2573,6 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class NativeOfflineActionSafetyTests(unittest.TestCase):
     def test_offline_safety_requires_confirmed_offline_and_all_global_interlocks(self):
         runtime = HeadlessChatbotRuntime(
@@ -2649,3 +2645,6 @@ class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
             self.assertTrue(captured["called"])
         finally:
             runtime.native_action_service.shutdown()
+
+if __name__ == "__main__":
+    unittest.main()
