@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 import requests
 
 from provider_contracts import NormalizedEvent
+from twitch_http import read_bounded_json
 
 EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
 SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/eventsub/subscriptions"
@@ -277,7 +278,9 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
 
 
 _TIMEOUT = (5, 15)
-_SUBSCRIPTION_TIMEOUT = (3, 5)  # Keep the request inside Twitch's 10-second welcome window.
+_SUBSCRIPTION_TIMEOUT = (3, 5)  # Bound connect/read stalls for each provider request.
+_MAX_SUBSCRIPTION_RESPONSE_BYTES = 1024 * 1024
+_MAX_INVENTORY_RESPONSE_BYTES = 4 * 1024 * 1024
 _MAX_FRAME_BYTES = 256 * 1024
 _MAX_KEEPALIVE_SECONDS = 600
 
@@ -567,7 +570,7 @@ class TwitchEventSubSubscriptionClient:
                 SUBSCRIPTIONS_URL, json=body,
                 headers={"Authorization": "Bearer " + token,
                          "Client-Id": self.client_id, "Content-Type": "application/json"},
-                timeout=_SUBSCRIPTION_TIMEOUT,
+                timeout=_SUBSCRIPTION_TIMEOUT, stream=True,
             )
         except requests.RequestException:
             raise TwitchEventSubTransientError("Twitch EventSub subscription request failed.") from None
@@ -581,12 +584,13 @@ class TwitchEventSubSubscriptionClient:
             if response.status_code != 202:
                 raise TwitchEventSubError("Twitch rejected an EventSub subscription.")
             try:
-                record = response.json()["data"][0]
+                payload = read_bounded_json(response, _MAX_SUBSCRIPTION_RESPONSE_BYTES)
+                record = payload["data"][0]
                 subscription_id = record["id"]
                 status = record["status"]
                 kind = record["type"]
                 accepted_session = record["transport"]["session_id"]
-            except (ValueError, TypeError, KeyError, IndexError):
+            except (ValueError, TypeError, KeyError, IndexError, RecursionError):
                 raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
             if (not isinstance(subscription_id, str) or not subscription_id
                     or status != "enabled" or kind != expected_type
@@ -627,7 +631,7 @@ class TwitchEventSubSubscriptionClient:
                     SUBSCRIPTIONS_URL, params=params,
                     headers={"Authorization": "Bearer " + token,
                              "Client-Id": self.client_id},
-                    timeout=_SUBSCRIPTION_TIMEOUT,
+                    timeout=_SUBSCRIPTION_TIMEOUT, stream=True,
                 )
             except requests.RequestException:
                 raise TwitchEventSubTransientError("Twitch EventSub inventory request failed.") from None
@@ -639,7 +643,7 @@ class TwitchEventSubSubscriptionClient:
                 if response.status_code != 200:
                     raise TwitchEventSubError("Twitch rejected the EventSub inventory request.")
                 try:
-                    payload = response.json()
+                    payload = read_bounded_json(response, _MAX_INVENTORY_RESPONSE_BYTES)
                     page = payload["data"]
                     pagination = payload.get("pagination", {})
                     if not isinstance(page, list) or not isinstance(pagination, dict):
@@ -677,7 +681,7 @@ class TwitchEventSubSubscriptionClient:
                         raise ValueError
                     seen_cursors.add(next_cursor)
                     cursor = next_cursor
-                except (ValueError, TypeError, KeyError):
+                except (ValueError, TypeError, KeyError, RecursionError):
                     raise TwitchEventSubError("Twitch returned an invalid EventSub inventory.") from None
             finally:
                 close = getattr(response, "close", None)
