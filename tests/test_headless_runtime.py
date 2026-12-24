@@ -33,6 +33,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertLess(source.index("self.session_generation += 1"),
                         source.index("self.native_action_service.shutdown"))
 
+
+    def test_native_action_chat_final_boundary_blocks_emergency_stop(self):
+        from provider_contracts import OutboundMessage
+        from safety_controls import set_emergency_stop
+        runtime = self.make_runtime()
+        class FakeAdapter:
+            is_connected = True
+            def __init__(self): self.sent = []
+            def send_chat(self, message):
+                self.sent.append(message)
+                from provider_contracts import DeliveryResult
+                return DeliveryResult("twitch", message.platform, "sent")
+        adapter = FakeAdapter()
+        runtime.native_twitch_adapter = adapter
+        set_emergency_stop(runtime.data_dir, True)
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="must not escape"),
+            lambda: True,
+        )
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertEqual(adapter.sent, [])
+        runtime.native_action_service.shutdown()
+
     def test_native_action_chat_uses_active_provider_and_rechecks_safety(self):
         from provider_contracts import DeliveryResult, OutboundMessage
         runtime = self.make_runtime()
