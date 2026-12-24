@@ -26,8 +26,14 @@ function renderList(){
   button.onclick=()=>selectItem(item,profile);root.append(button);
  }
 }
-function selectItem(item,existing){
+async function selectItem(item,existing){
  selected={kind:item.kind,id:item.id,name:item.name};
+ if(existing){
+  try{
+   const detail=await api("/api/v1/commands-redeems/profile?"+new URLSearchParams({kind:item.kind,id:item.id}).toString());
+   existing=detail.profile||existing;
+  }catch(error){status("Could not load the selected profile details: "+error.message);return;}
+ }
  const profile=existing||{schema_version:1,id:item.id,kind:item.kind,display_name:item.name,enabled:false,mode:"observe_only",prompt:"",template:"",handler:"",cooldown_seconds:0,per_user_cooldown_seconds:0,rate_limit_per_minute:1,permission:"everyone",output_destination:"default",random_values:[]};
  $("commands-redeems-editor").hidden=false;
  $("commands-redeems-delete").hidden=!existing;
