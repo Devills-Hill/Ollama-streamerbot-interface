@@ -530,20 +530,9 @@ def _twitch_shared_chat_raid_context(data: dict | None) -> str:
         identity("RECEIVING BROADCASTER (channel context only)", data.get("broadcaster")),
         identity("SHARED CHAT SOURCE (origin channel context only)", data.get("source")),
     ]
-    if isinstance(user, dict):
-        role = user.get("role")
-        if isinstance(role, int) and not isinstance(role, bool) and role in (0, 1, 2, 3, 4):
-            parts.append(f"user_role={role}")
-        subscribed = user.get("subscribed")
-        if isinstance(subscribed, bool):
-            parts.append(f"user_subscribed={str(subscribed).lower()}")
-        months = user.get("monthsSubscribed")
-        if isinstance(months, int) and not isinstance(months, bool) and 0 <= months <= 2_147_483_647:
-            parts.append(f"user_monthsSubscribed={months}")
-        for field in ("type", "subscriptionTier", "color"):
-            value = user.get(field)
-            if isinstance(value, str) and value.strip() and len(value.strip()) <= 40 and not any(ord(ch) < 32 for ch in value):
-                parts.append(f"user_{field}={' '.join(value.split())}")
+    # Subscription and role metadata are unrelated to the Shared Chat raid
+    # contract. Exposing them here makes the model conflate a raid with a gift
+    # or subscription event, so retain identity only.
     viewer_count = data.get("viewerCount")
     if isinstance(viewer_count, int) and not isinstance(viewer_count, bool) and -2_147_483_648 <= viewer_count <= 2_147_483_647:
         parts.append(f"viewerCount={viewer_count}")
@@ -16001,7 +15990,7 @@ def event_reaction_guidance(
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatresub":
         return "Twitch.SharedChatResub is schema-backed (TwitchChatNotification_SharedResubEvent). data.user is the nullable subscriber whose subscription renewed; data.gifter is a distinct optional original gifter; data.broadcaster is channel context and data.source is shared-chat origin-channel context only. Never substitute channels or gifter for a missing subscriber, or swap subscriber and gifter. gifterIsAnonymous=true suppresses gifter identity even when populated; false permits bounded identity; null/missing/invalid leaves gifter unknown. Use only bounded documented subscriber identity/subscription metadata, cumulativeMonths, durationMonths, streakMonths, subTier, createdAt and strict isPrime/isGift/shared-chat/test booleans. Do not expose text, parts, messageId, sourceMessageId, systemMessage, badges or badge image URLs."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatraid":
-        return "Twitch.SharedChatRaid is schema-backed (TwitchChatNotification_SharedRaid). data.user is the nullable raid-associated user, but the WebSocket schema does not define the person's precise role; do not assert raider/recipient/initiator without further evidence. data.broadcaster is receiving-channel context and data.source is shared-chat origin-channel context only. Never substitute either channel for a missing user. Null/malformed identities remain unknown. Use only bounded documented user identity/subscription fields, viewerCount, createdAt and strict shared-chat/test booleans. Do not expose messageId, sourceMessageId, systemMessage, badges or badge image URLs. The Shared Chat Raid Action trigger page is marked Documentation Needed; its absence is not a reason to infer additional payload fields."
+        return "Twitch.SharedChatRaid is schema-backed (TwitchChatNotification_SharedRaid). data.user is the nullable raid-associated user, but the WebSocket schema does not define the person's precise role; do not assert raider/recipient/initiator without further evidence. data.broadcaster is receiving-channel context and data.source is shared-chat origin-channel context only. Never substitute either channel for a missing user. Null/malformed identities remain unknown. This is a raid notification, not a gift or subscription event: do not mention gifts, gifters, gifted subscriptions, or subscription status. Use only bounded data.user id/login/name/type identity, viewerCount, createdAt and strict shared-chat/test booleans. Acknowledge the Shared Chat raid neutrally; if the associated user's identity is present, name them only as the raid-associated user, not as the confirmed raider. Do not invent raid direction or receiving/sending roles. Do not expose messageId, sourceMessageId, systemMessage, badges or badge image URLs. The Shared Chat Raid Action trigger page is marked Documentation Needed; its absence is not a reason to infer additional payload fields."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatprimepaidupgrade":
         return "Twitch.SharedChatPrimePaidUpgrade is schema-backed. data.user is the nullable subscriber upgrading from Prime; data.broadcaster is receiving-channel context only and data.source is shared-chat origin-channel context only. Never substitute either channel for a missing subscriber. The schema defines no gifter role or anonymity flag; do not infer one. Null/malformed identities remain unknown. Use only bounded documented subscriber identity/type/role/subscribed/monthsSubscribed/subscriptionTier, upgradeTier/upgradeTierString, createdAt and strict shared-chat/test booleans. Do not expose messageId, sourceMessageId, systemMessage, badges or badge image URLs."
     if str(source or "").strip().casefold() == "twitch" and name == "sharedchatpayitforward":
