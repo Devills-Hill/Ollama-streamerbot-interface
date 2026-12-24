@@ -223,6 +223,8 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [ ] Reconfirm command invocation identity and reward API/event contract findings against documented contracts and controlled packets.
 - [ ] Keep existing supported paths operational until replacements pass acceptance.
 
+- [x] Make EventSub welcome polling and reconnect backoff waits interruptible by shutdown; retain injectable sleepers for deterministic fixtures. Added focused regression coverage; execution remains pending.
+
 **Exit gate:** reproducible baseline, full gap inventory, known provider contracts and evidence-based test plan.
 
 ### Phase 1 — Shared application-owned automation platform
