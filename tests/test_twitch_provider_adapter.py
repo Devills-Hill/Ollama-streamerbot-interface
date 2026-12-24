@@ -317,6 +317,55 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             self.assertTrue(subscriber.closed)
             self.assertTrue(moderator_response.closed)
 
+    def test_reward_discovery_uses_broadcaster_grant_and_caches_results(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {"data": [{
+                "id": "reward-1", "title": "Hydrate", "cost": 100,
+                "is_enabled": True, "is_user_input_required": False,
+                "prompt": "", "is_paused": False, "is_in_stock": True,
+            }]})
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get:
+                first = adapter.list_custom_rewards()
+                second = adapter.list_custom_rewards()
+            self.assertEqual(first, second)
+            self.assertEqual(first[0]["id"], "reward-1")
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual(get.call_args.kwargs["params"], {"broadcaster_id": "channel-1"})
+            self.assertTrue(response.closed)
+
+    def test_reward_discovery_rejects_duplicate_or_malformed_reward_ids(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {"data": [
+                {"id": "reward-1", "title": "One", "cost": 100},
+                {"id": "reward-1", "title": "Duplicate", "cost": 200},
+            ]})
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                with self.assertRaises(ConnectionError):
+                    adapter.list_custom_rewards(force_refresh=True)
+            self.assertTrue(response.closed)
+
     def test_reward_role_lookup_fails_closed_without_required_scope(self):
         with tempfile.TemporaryDirectory() as root:
             credentials = Path(root) / "twitch-app-credentials.json"
