@@ -32,7 +32,7 @@
 | `core/commands/set-command-state` | Set Command State | No verified native mapping; unsupported for compatibility claims. |
 | `core/csharp/execute-csharp-code` | Execute C# Code | No verified native mapping; unsupported for compatibility claims. |
 | `core/csharp/execute-csharp-method` | Execute C# Method | No verified native mapping; unsupported for compatibility claims. |
-| `core/delay` | Delay | `delay` — Native analogue; timing/flow semantics not yet parity-verified. |
+| `core/delay` | Delay | `delay` — fixed or random inclusive integer millisecond wait (`random=true`, `to_milliseconds` upper bound); cancellation-aware and bounded by the shared execution deadline. Native analogue; fractional duration and exact source serialization remain unverified. |
 | `core/file-io/file-exists` | File Exists | file.exists — implemented sandboxed boolean check under data/action-files; variable defaults to fileExists. Not compatible with arbitrary host paths. |
 | `core/file-io/folder-exists` | Folder Exists | folder.exists — implemented sandboxed boolean check under data/action-files; variable defaults to folderExists. Not compatible with arbitrary host paths. |
 | `core/file-io/read-lines-from-file` | Read Lines From File | `file.read_lines` — sandboxed UTF-8 array plus indexed `<variable_name>0...N` values, with `lineCount`/`fileFound`; 1 MB / 10000-line bounds. Native analogue; upstream naming/defaults and coercion edge cases remain unverified. |
