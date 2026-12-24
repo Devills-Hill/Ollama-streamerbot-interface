@@ -5830,23 +5830,23 @@ void initialiseDashboardAccess();
   ["actions-edit-set-name","actions-edit-set-description","actions-edit-set-category","actions-edit-set-tags"].forEach(id=>byId(id).disabled=!current);
   byId("actions-update-subaction-set").disabled=!current;
  };
- const loadSubactionSets=async()=>{
-  if(state.setsWriteInFlight)return;
+ const loadSubactionSets=async({duringWrite=false}={})=>{
+  if(state.setsWriteInFlight&&!duringWrite)return false;
   const generation=++state.setsLoadGeneration;
   try{
    const data=await api("/api/v1/actions/subaction-sets",{feedback:false});
-   if(generation!==state.setsLoadGeneration||state.setsWriteInFlight)return;
+   if(generation!==state.setsLoadGeneration||(state.setsWriteInFlight&&!duringWrite))return false;
    if(!Number.isInteger(data.revision)||!Array.isArray(data.sets))throw new Error("Invalid reusable-set response.");
    state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();return true;
   }catch(error){
-   if(generation===state.setsLoadGeneration&&!state.setsWriteInFlight)status("Reusable sub-action sets unavailable: "+error.message);
+   if(generation===state.setsLoadGeneration&&(!state.setsWriteInFlight||duringWrite))status("Reusable sub-action sets unavailable: "+error.message);
    return false;
   }
  };
  const handleReusableSetMutationError=async(error,operation)=>{
   if(error.status===409){status("Reusable sets changed elsewhere. Reload the Actions tab before "+operation+".");return}
   if(!error.status||error.status>=500){
-   const refreshed=await loadSubactionSets();
+   const refreshed=await loadSubactionSets({duringWrite:true});
    status("Could not confirm whether the reusable-set "+operation+" committed. "+(refreshed?"The library has been refreshed; inspect it before deciding whether to retry.":"The library could not be refreshed; reload the Actions tab before retrying.")+" "+error.message);
    return;
   }
@@ -5895,8 +5895,8 @@ void initialiseDashboardAccess();
    if(state.selectedId===actionId){state.selectedSetStepIds.clear();renderDetail()}
    renderSubactionSets();
    byId("actions-subaction-set-picker").value=value.id;renderSubactionSets();
-   status("Selected sub-actions saved as a reusable set, preserving nested group structure.");
-  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before saving.":"Reusable set save failed: "+error.message)}
+   status("Selected sub-actions saved as a reusable set, preserving nested group structure."+(data.audit_recorded===false?" Audit logging failed after the save committed. Do not retry; the set is already saved.":""));
+  }catch(error){await handleReusableSetMutationError(error,"save")}
  };
  const saveSelectedSubactionSet=async()=>{
   const action=selected();if(!action)return;
@@ -5908,8 +5908,8 @@ void initialiseDashboardAccess();
    const data=await api("/api/v1/actions/subaction-sets/save",{method:"POST",body:JSON.stringify({set:value,expected_revision:state.setsRevision})});
    state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();
    byId("actions-subaction-set-picker").value=value.id;renderSubactionSets();
-   status("Reusable set saved. It is a template and is not executed until inserted into an action and explicitly saved.");
-  }catch(error){status(error.status===409?"Reusable sets changed elsewhere. Reload the Actions tab before saving.":"Reusable set save failed: "+error.message)}
+   status("Reusable set saved. It is a template and is not executed until inserted into an action and explicitly saved."+(data.audit_recorded===false?" Audit logging failed after the save committed. Do not retry; the set is already saved.":""));
+  }catch(error){await handleReusableSetMutationError(error,"save")}
  };
  const exportSubactionSets=async()=>{
   try{
