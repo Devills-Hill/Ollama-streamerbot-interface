@@ -9,6 +9,7 @@ import base64
 from contextlib import contextmanager
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -304,7 +305,7 @@ class TwitchUserOAuthClient:
         value = timeout_provider() if timeout_provider is not None else timeout
         if (not isinstance(value, tuple) or len(value) != 2
                 or any(isinstance(item, bool) or not isinstance(item, (int, float))
-                       or item <= 0 for item in value)):
+                       or not math.isfinite(item) or item <= 0 for item in value)):
             raise ValueError("A positive OAuth HTTP timeout is required.")
         return value
 
@@ -361,7 +362,7 @@ class TwitchUserOAuthClient:
         """Refresh and validate using a caller-supplied bounded HTTP timeout."""
         if (not isinstance(timeout, tuple) or len(timeout) != 2
                 or any(isinstance(value, bool) or not isinstance(value, (int, float))
-                       or value <= 0 for value in timeout)):
+                       or not math.isfinite(value) or value <= 0 for value in timeout)):
             raise ValueError("A positive OAuth HTTP timeout is required.")
         return self._get_valid_access_token(timeout=timeout)
 
