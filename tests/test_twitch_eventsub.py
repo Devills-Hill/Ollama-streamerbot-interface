@@ -21,15 +21,19 @@ class FakeTokenProvider:
 
 
 class FakeResponse:
-    def __init__(self, status=202, payload=None):
+    def __init__(self, status=202, payload=None, raw_body=None):
         self.status_code = status
         self.payload = payload if payload is not None else {"data": [{
             "id": "sub-1", "status": "enabled", "type": "channel.chat.message",
             "transport": {"session_id": "session-1"},
         }]}
+        self.raw_body = raw_body if raw_body is not None else json.dumps(self.payload).encode("utf-8")
+        self.requested_chunk_sizes = []
 
-    def json(self):
-        return self.payload
+    def iter_content(self, chunk_size):
+        self.requested_chunk_sizes.append(chunk_size)
+        for offset in range(0, len(self.raw_body), chunk_size):
+            yield self.raw_body[offset:offset + chunk_size]
 
     def close(self):
         self.closed = True
@@ -622,6 +626,8 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(call["headers"]["Authorization"], "Bearer user-access-token")
         self.assertEqual(call["headers"]["Client-Id"], "client-id")
         self.assertEqual(call["json"]["transport"]["session_id"], "session-1")
+        self.assertTrue(call["stream"])
+        self.assertEqual(call["timeout"], (3, 5))
         self.assertEqual(call["timeout"], (3, 5))
         self.assertTrue(session.response.closed)
 
@@ -1829,3 +1835,33 @@ class TwitchEventSubWorkerSubscriptionShutdownTests(unittest.TestCase):
         self.assertFalse(client._thread.is_alive())
         self.assertEqual(served, [])
         self.assertEqual(client.state, "stopped")
+
+
+class TwitchEventSubBoundedHTTPResponseTests(unittest.TestCase):
+    def test_subscription_acknowledgement_rejects_oversized_streamed_body(self):
+        response = FakeResponse(
+            status=202, raw_body=b'{"data":[{"id":"' + b"x" * (1024 * 1024) + b'"}]}',
+        )
+        session = FakeSession(response)
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        with self.assertRaisesRegex(TwitchEventSubError, "invalid subscription response"):
+            client.subscribe_chat_messages(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1",
+            )
+        self.assertTrue(response.closed)
+        self.assertEqual(response.requested_chunk_sizes, [4096])
+
+    def test_inventory_rejects_oversized_streamed_body_and_closes_response(self):
+        response = FakeResponse(status=200, raw_body=b" " * (4 * 1024 * 1024 + 1))
+        class Session:
+            def get(self, url, **kwargs):
+                self.kwargs = kwargs
+                return response
+        session = Session()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        with self.assertRaisesRegex(TwitchEventSubError, "invalid EventSub inventory"):
+            client.list_subscriptions()
+        self.assertTrue(session.kwargs["stream"])
+        self.assertEqual(session.kwargs["timeout"], (3, 5))
+        self.assertTrue(response.closed)
+        self.assertEqual(response.requested_chunk_sizes, [4096])
