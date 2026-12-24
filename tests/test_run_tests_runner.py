@@ -3,8 +3,10 @@ from __future__ import annotations
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 import zipfile
 
@@ -223,6 +225,57 @@ class TestRunnerSelectionTests(unittest.TestCase):
             )
         self.assertNotIn("SUCCESS_PATH_SECRET", packaged_text)
         self.assertIn("[REDACTED: first-run dashboard access token]", packaged_text)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX process-group signal handling")
+    def test_interrupted_run_redacts_partial_log_before_exit(self):
+        (self.root / "tests" / "test_example.py").write_text(
+            "import time\n"
+            "import unittest\n"
+            "class Example(unittest.TestCase):\n"
+            "    def test_interrupt(self):\n"
+            "        print('First-run web UI token (shown once): INTERRUPT_SECRET', flush=True)\n"
+            "        time.sleep(30)\n",
+            encoding="utf-8",
+        )
+        env = os.environ.copy()
+        env["PYTHON"] = shutil.which("python3") or shutil.which("python") or "python3"
+        process = subprocess.Popen(
+            ["bash", str(self.root / "run-tests.sh"), "--focus", "test_example.py"],
+            cwd=self.root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, start_new_session=True,
+        )
+        report_log = None
+        deadline = time.monotonic() + 10
+        try:
+            while time.monotonic() < deadline and process.poll() is None:
+                candidates = list((self.root / "test-results").glob("*/python-tests.txt"))
+                for candidate in candidates:
+                    content = candidate.read_text(encoding="utf-8", errors="replace")
+                    if "INTERRUPT_SECRET" in content:
+                        report_log = candidate
+                        break
+                if report_log is not None:
+                    break
+                time.sleep(0.05)
+            self.assertIsNotNone(report_log, "test output did not reach the report log before timeout")
+            os.killpg(process.pid, signal.SIGINT)
+            stdout, stderr = process.communicate(timeout=10)
+            self.assertNotEqual(process.returncode, 0, stdout + stderr)
+            log = report_log.read_text(encoding="utf-8")
+            self.assertNotIn("INTERRUPT_SECRET", log)
+            self.assertIn("[REDACTED: first-run dashboard access token]", log)
+            report_dir = report_log.parent
+            summary = (report_dir / "summary.txt").read_text(encoding="utf-8")
+            self.assertIn("Run status: INCOMPLETE", summary)
+            self.assertNotIn("Result: PASS", summary)
+            self.assertIn("Run interrupted before report finalization", (
+                report_dir / "failures.txt"
+            ).read_text(encoding="utf-8"))
+            self.assertFalse(list((self.root / "test-results").glob("test-report-*.zip")))
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.communicate(timeout=10)
 
     def test_redaction_failure_withholds_original_log_and_fails_run(self):
         (self.root / "tests" / "test_example.py").write_text(
