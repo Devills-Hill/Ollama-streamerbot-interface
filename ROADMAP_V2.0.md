@@ -4584,3 +4584,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Apply the same serialized direct read during explicit restore so recovery does not create an unnecessary secondary lock file.
 - [x] Add regression coverage proving preview and restore leave no backup lock-file side effect.
 - [ ] Execute focused storage/recovery tests and inspect filesystem changes on supported deployment platforms. No GitHub Actions.
+
+
+## Native Actions — offline-safe conditional ELSE traversal — December 24, 2026
+
+- [x] Include condition ELSE descendants when validating that an opt-in stream-offline action contains only local, side-effect-free sub-actions.
+- [x] Keep the offline allowlist deny-by-default and reject a condition if either executable branch contains an external operation.
+- [x] Add regression coverage for local ELSE branches and an external chat-send ELSE branch.
+- [ ] Execute focused action-service tests and verify offline event dispatch cannot queue a branch containing external effects. No GitHub Actions.
