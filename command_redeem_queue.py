@@ -99,8 +99,9 @@ class BoundedDispatchQueue:
             handler(envelope)
             succeeded = True
             return True
-        except Exception:
-            # Isolate a bad profile/handler so the consumer loop can continue.
+        except BaseException:
+            # Isolate even process-control exceptions from an untrusted handler;
+            # the worker owns queue cleanup and must remain available.
             return False
         finally:
             with self._lock:
@@ -122,7 +123,9 @@ class BoundedDispatchQueue:
         try:
             try:
                 return True, processor(envelope)
-            except Exception:
+            except BaseException:
+                # A processor failure is represented as an empty result; callers
+                # decide retry policy while this queue always completes bookkeeping.
                 return True, None
         finally:
             with self._lock:
