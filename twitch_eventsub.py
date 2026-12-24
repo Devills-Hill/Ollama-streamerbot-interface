@@ -14,6 +14,7 @@ import requests
 
 from provider_contracts import NormalizedEvent
 from twitch_http import read_bounded_json
+from twitch_user_oauth import TwitchUserOAuthTransientError
 
 EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
 SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/eventsub/subscriptions"
@@ -564,7 +565,10 @@ class TwitchEventSubSubscriptionClient:
 
     def _create_subscription(self, body: dict[str, Any], *, expected_type: str,
                              session_id: str) -> dict[str, str]:
-        token = self.token_provider.get_valid_access_token()
+        try:
+            token = self.token_provider.get_valid_access_token()
+        except TwitchUserOAuthTransientError:
+            raise TwitchEventSubTransientError("Twitch user authorization is temporarily unavailable.") from None
         try:
             response = self.session.post(
                 SUBSCRIPTIONS_URL, json=body,
@@ -622,7 +626,10 @@ class TwitchEventSubSubscriptionClient:
         cursor = None
         seen_cursors = set()
         for _ in range(max_pages):
-            token = self.token_provider.get_valid_access_token()
+            try:
+                token = self.token_provider.get_valid_access_token()
+            except TwitchUserOAuthTransientError:
+                raise TwitchEventSubTransientError("Twitch user authorization is temporarily unavailable.") from None
             params = {"first": "100"}
             if status is not None:
                 params["status"] = status
