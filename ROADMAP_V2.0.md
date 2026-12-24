@@ -237,6 +237,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [ ] Extend the same final-boundary interlock and concurrency proof to every future provider side-effect family; execute focused tests and full regression.
 - [ ] Expose provider, event, queue, execution and output diagnostics.
 - [x] Add a deterministic, side-effect-free Twitch EventSub reconciliation planner.\n- [x] Add bounded current-session EventSub reconciliation execution: refresh inventory, create only missing subscriptions, recover provider conflicts only when a fresh inventory confirms the exact subscription is enabled, and never delete stale or previous-session subscriptions. It matches exact enabled subscriptions for the current WebSocket session, reports missing desired subscriptions, classifies same-type/condition stale records, and leaves other sessions/unrelated types untouched. It rejects malformed/duplicate input and emits stable ordering. Creation/deletion automation remains deliberately separate.
+- [x] Preserve locally acknowledged EventSub creations across conflict-triggered inventory refreshes. A lagging provider snapshot can no longer erase an earlier successful create from the in-flight reconciliation result; regression coverage includes a successful create followed by a conflict on another desired subscription.
 - [ ] Prove core runtime works with no Streamer.bot configured.
 
 **Exit gate:** stable native event/execution core without Streamer.bot dependency.
