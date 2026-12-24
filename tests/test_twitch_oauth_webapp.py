@@ -117,7 +117,7 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                     )
                     self.assertEqual(status, 400)
                     self.assertNotIn("secret", json.dumps(response))
-            self.assertFalse((Path(directory) / "twitch_credentials.json").exists())
+            self.assertFalse((Path(directory) / "twitch-app-credentials.json").exists())
             self.assertIsNone(webapp.read_twitch_credentials(Path(directory), environ={}))
 
     def test_oauth_status_is_authenticated_and_never_exposes_tokens(self):
