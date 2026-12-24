@@ -93,8 +93,16 @@ class NativeActionTriggerRouter:
             viewers = event.data.get("viewers")
             if "source_channel_id" in config and source_id != config["source_channel_id"]:
                 return False
+            for key in ("minimum_viewers", "maximum_viewers"):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int) or value < 0):
+                    return False
+            if ("minimum_viewers" in config and "maximum_viewers" in config
+                    and config["minimum_viewers"] > config["maximum_viewers"]):
+                return False
             if ("minimum_viewers" in config or "maximum_viewers" in config) and (
-                    isinstance(viewers, bool) or not isinstance(viewers, int)):
+                    isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0):
                 return False
             if "minimum_viewers" in config and viewers < config["minimum_viewers"]:
                 return False
@@ -123,8 +131,16 @@ class NativeActionTriggerRouter:
                 if expected is not None and expected != actual:
                     return False
             cost = reward.get("cost")
+            for key in ("minimum_cost", "maximum_cost"):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int) or value < 0):
+                    return False
+            if ("minimum_cost" in config and "maximum_cost" in config
+                    and config["minimum_cost"] > config["maximum_cost"]):
+                return False
             if ("minimum_cost" in config or "maximum_cost" in config) and (
-                    isinstance(cost, bool) or not isinstance(cost, int)):
+                    isinstance(cost, bool) or not isinstance(cost, int) or cost < 0):
                 return False
             if "minimum_cost" in config and cost < config["minimum_cost"]:
                 return False
