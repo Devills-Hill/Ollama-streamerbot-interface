@@ -554,11 +554,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             broadcaster_user_id=broadcaster_id.strip(),
             broadcaster_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-broadcaster-user-token.json",
-                required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions"}),
+                required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips"}),
             ),
             moderation_oauth_client=TwitchUserOAuthClient(
                 self.data_dir, token_file="twitch-moderation-user-token.json",
-                required_scopes=frozenset({"moderator:manage:banned_users"}),
+                required_scopes=frozenset({"moderator:manage:banned_users", "moderator:read:moderators"}),
             ),
             on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
             on_status=lambda state, detail="": self._native_twitch_status(
@@ -1016,15 +1016,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 and not emergency_stop_active(self.data_dir)
             )
 
-    @staticmethod
-    def _resolve_native_command_permission(permission: str, context: dict[str, Any]) -> bool:
-        """Resolve only role evidence carried by the validated native chat event."""
-        roles = context.get("roles")
+    def _resolve_native_command_permission(self, permission: str, context: dict[str, Any]) -> bool:
+        """Resolve chat badge evidence or query trusted Helix roles for redemptions."""
+        if permission == "everyone":
+            return True
+        if isinstance(context, dict) and context.get("kind") == "redeem":
+            adapter = self.native_twitch_adapter
+            resolver = getattr(adapter, "resolve_reward_permission", None)
+            if not callable(resolver):
+                return False
+            try:
+                return resolver(permission, context.get("user_id", "")) is True
+            except Exception:
+                # Missing scopes, API failures and malformed role responses all
+                # fail closed at the permission boundary.
+                return False
+        roles = context.get("roles") if isinstance(context, dict) else None
         if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles):
             return False
         normalized = {role.casefold() for role in roles}
-        if permission == "everyone":
-            return True
         if permission == "subscriber":
             return bool(normalized & {"subscriber", "moderator", "broadcaster"})
         if permission == "vip":
