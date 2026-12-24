@@ -18,7 +18,7 @@ class ProviderContractTests(unittest.TestCase):
             channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
             delivery_id="event-123", data={"text": "hello"},
         )
-        self.assertEqual(event.deduplication_key, "native:twitch:event-123")
+        self.assertEqual(event.deduplication_key, '["native","twitch","channel-1","event-123"]')
 
     def test_normalized_event_detaches_nested_provider_payload_containers(self):
         source = {"message": {"text": "original"}, "tags": ["first"]}
