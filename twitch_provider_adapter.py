@@ -13,7 +13,8 @@ from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, Out
                                 ProviderIdentity, ProviderResourceIdentity)
 from twitch_chat_sender import TwitchChatSender
 from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
-                             STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
+                             STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE,
+                             AD_BREAK_BEGIN_TYPE)
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
@@ -36,6 +37,38 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise ValueError("Only normalized Twitch events are supported.")
     if event.account_id is not None and event.account_id != event.channel_id:
         raise ValueError("Normalized Twitch event account does not match its broadcaster channel.")
+    if event.event_type == AD_BREAK_BEGIN_TYPE:
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch ad-break event has an invalid broadcaster identity.")
+        duration = data.get("duration_seconds")
+        automatic = data.get("is_automatic")
+        started_at = data.get("started_at")
+        if (isinstance(duration, bool) or not isinstance(duration, int)
+                or not 0 <= duration <= 86400 or not isinstance(automatic, bool)
+                or not isinstance(started_at, str) or not started_at.strip()):
+            raise ValueError("Normalized Twitch ad-break event is incomplete.")
+        requester = {
+            "id": data.get("requester_user_id"),
+            "login": data.get("requester_user_login"),
+            "name": data.get("requester_user_name"),
+        }
+        broadcaster = {
+            "id": event.channel_id,
+            "login": data.get("broadcaster_user_login"),
+            "name": data.get("broadcaster_user_name"),
+        }
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "AdBreakStarting",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "lengthSeconds": duration, "isAutomatic": automatic,
+                "createdAt": started_at, "requestor": requester,
+                "broadcaster": broadcaster,
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id},
+            },
+        }
     if event.event_type == "channel.follow":
         data = event.data
         if data.get("broadcaster_user_id") != event.channel_id:
@@ -314,6 +347,7 @@ class NativeTwitchProviderAdapter:
             Capability("stream.lifecycle", subscription_capability("stream_lifecycle"), "Availability reflects the latest EventSub stream lifecycle subscription attempt."),
             Capability("channel.follow", subscription_capability("follows"), "Availability reflects the latest EventSub follow subscription attempt."),
             Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
+            Capability("channel.ad_break.begin", subscription_capability("ad_breaks"), "Requires the broadcaster Twitch grant with channel:read:ads; availability reflects the latest EventSub ad-break subscription attempt."),
             Capability("channel.subscription", subscription_capability("channel_subscriptions"), "Availability reflects the latest broadcaster channel-subscription EventSub attempt and matching broadcaster grant."),
             Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
             Capability("chat.moderation",
