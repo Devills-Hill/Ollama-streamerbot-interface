@@ -733,6 +733,7 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
         token = uuid.uuid4().hex
         name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{token}.candidate"
         temp_name = f".native-action-invocation-candidate-{token}.tmp"
+        digest = hashlib.sha256(payload).hexdigest()
         published_name = name
         published_digest = digest
         destination_fd = os.open(
@@ -741,7 +742,6 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
         )
         descriptor_open = True
         published = False
-        digest = hashlib.sha256(payload).hexdigest()
         try:
             view = memoryview(payload)
             while view:
@@ -754,6 +754,7 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
             descriptor_open = False
             os.rename(temp_name, name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
             published = True
+            candidate_published = True
             if os.name == "posix":
                 try:
                     os.fsync(directory_fd)
