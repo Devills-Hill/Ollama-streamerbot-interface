@@ -441,3 +441,6 @@ P0 journal durability follow-up: parent-directory fsync failure is preserved whe
 
 
 Pinned-directory cleanup follow-up: ownership is relinquished before closing the recovery-directory descriptor. A close error is not retried against a possibly reused descriptor; a regression verifies one close attempt and retains the evidence artifact for manual inspection when close outcome is uncertain. Tests remain unexecuted.
+
+
+**P0 journal evidence cleanup follow-up:** source read/validation errors during corrupt-journal evidence preservation remain primary when source descriptor close also fails; the close error is chained and close is attempted once. Regression committed, not executed. This is baseline recovery reliability only; Twitch parity and P0 validation remain open.
