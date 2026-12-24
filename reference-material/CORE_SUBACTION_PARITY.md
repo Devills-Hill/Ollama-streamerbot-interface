@@ -264,3 +264,8 @@ The read-only startup restore-temp inventory now contains directory-descriptor c
 ## Recovery inventory descriptor cleanup containment
 
 Candidate-temp, unverified-evidence and pre-restore-backup inventory inspectors now contain directory descriptor cleanup `OSError`, matching restore-temp diagnostics. Regression coverage is committed but unexecuted. This is startup recovery hardening, not additional sub-action parity or live acceptance.
+
+
+## Cross-cutting runtime safety evidence
+
+Forensic backup inventory now has a committed regression for immutable filename digest mismatch: it reports the mismatch and computed digest without modifying evidence bytes. This is recovery-diagnostic coverage, not a Core sub-action parity claim; test execution remains pending.
