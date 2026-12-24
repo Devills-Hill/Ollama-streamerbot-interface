@@ -355,3 +355,8 @@ The candidate writer now avoids retrying a failed file-descriptor close, prevent
 ## P0 candidate cleanup-error precedence — 2026-12-24
 
 Candidate temporary cleanup diagnostics now survive a subsequent recovery-directory close failure: `JournalCandidateCleanupError` retains the temporary filename and error classifications, with the close failure chained. Combined-failure regression committed, not executed; exact-HEAD validation remains open.
+
+
+## P0 candidate source-read error precedence — 2026-12-24
+
+Candidate source read/validation errors are no longer masked by a subsequent source descriptor close failure. The original exception remains primary, with close failure chained; regression checks single close attempt and no candidate/temp publication. Committed, not executed; exact-HEAD validation remains open.
