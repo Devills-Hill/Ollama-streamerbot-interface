@@ -16335,8 +16335,8 @@ def event_reaction_output_is_safe(source: str, event_type: str, answer: str) -> 
     # The SharedChatRaid payload's user has no documented raider/recipient/
     # initiator role, and the event is not a gift/subscription notification.
     unsupported = re.compile(
-        r"\\b(?:gift(?:s|ed)?|gifter(?:s)?|subscription(?:s)?|subscriber(?:s)?|"
-        r"raider|recipient|initiator|incoming|outgoing|sending|sent)\\b",
+        r"\b(?:gift(?:s|ed)?|gifter(?:s)?|subscription(?:s)?|subscriber(?:s)?|"
+        r"raider|recipient|initiator|incoming|outgoing|sending|sent)\b",
         re.IGNORECASE,
     )
     return unsupported.search(answer) is None
