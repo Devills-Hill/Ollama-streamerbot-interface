@@ -90,6 +90,7 @@ class NativeActionTriggerRouter:
         checks = {
             "platform": event.platform,
             "channel_id": event.channel_id,
+            "account_id": event.account_id or event.channel_id,
             "actor_id": event.actor_id,
         }
         for key, actual in checks.items():
