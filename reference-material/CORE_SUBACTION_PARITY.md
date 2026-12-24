@@ -397,3 +397,6 @@ The atomic journal writer now closes its still-owned temporary-file descriptor w
 
 
 Cross-cutting execution reliability note: the durable invocation journal now preserves the original temporary-stream write/flush/fsync failure when stream close also fails, chaining cleanup failure for diagnosis. This is recovery-safety infrastructure, not a Core sub-action parity claim; regression execution remains pending.
+
+
+Cross-cutting recovery safety: journal directory-fsync failures now remain primary when parent-directory descriptor close also fails after replacement; the close error is chained. Regression committed, not executed. This is durability/error-reporting infrastructure, not Core sub-action parity.
