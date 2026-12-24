@@ -135,7 +135,8 @@ class TwitchHelixClient:
                 )
             except (KeyError, TypeError, ValueError):
                 raise TwitchHelixRequestError("Twitch user lookup returned an invalid user record.") from None
-            if (user.user_id in seen_user_ids
+            if (user.login is None or user.display_name is None
+                    or user.user_id in seen_user_ids
                     or (user.user_id not in requested_ids and user.login.casefold() not in requested_logins)):
                 raise TwitchHelixRequestError("Twitch user lookup returned an unexpected or duplicate user.")
             seen_user_ids.add(user.user_id)
