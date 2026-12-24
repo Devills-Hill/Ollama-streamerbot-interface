@@ -60,6 +60,12 @@ function initNativeRewardEditor(){
  const inputRequired=addField("native-reward-input-required","Require viewer input","checkbox",false);
  const paused=addField("native-reward-paused","Pause reward","checkbox",false);
  const skip=addField("native-reward-skip-queue","Automatically fulfil redemptions","checkbox",false);
+ const maxStreamEnabled=addField("native-reward-max-stream-enabled","Limit redemptions per stream","checkbox",false);
+ const maxStream=addField("native-reward-max-stream","Maximum per stream","number",1);maxStream.min="1";maxStream.max="1000000000";
+ const maxUserEnabled=addField("native-reward-max-user-enabled","Limit per viewer per stream","checkbox",false);
+ const maxUser=addField("native-reward-max-user","Maximum per viewer per stream","number",1);maxUser.min="1";maxUser.max="1000000000";
+ const cooldownEnabled=addField("native-reward-cooldown-enabled","Enable global cooldown","checkbox",false);
+ const cooldown=addField("native-reward-cooldown","Global cooldown seconds","number",60);cooldown.min="1";cooldown.max="1000000000";
  const actions=document.createElement("div");actions.className="row";
  const create=document.createElement("button");create.type="button";create.id="native-reward-create";create.textContent="Create Twitch reward";
  const update=document.createElement("button");update.type="button";update.className="secondary";update.id="native-reward-update";update.textContent="Update selected reward";update.disabled=true;
@@ -73,6 +79,10 @@ function initNativeRewardEditor(){
   color.value=reward?.background_color||"#9147FF";enabled.checked=reward?.is_enabled===true;
   inputRequired.checked=reward?.is_user_input_required===true;paused.checked=reward?.is_paused===true;
   skip.checked=reward?.should_redemptions_skip_request_queue===true;
+  const streamSetting=reward?.max_per_stream_setting||{},userSetting=reward?.max_per_user_per_stream_setting||{},cooldownSetting=reward?.global_cooldown_setting||{};
+  maxStreamEnabled.checked=streamSetting.is_enabled===true;maxStream.value=streamSetting.max_per_stream||1;
+  maxUserEnabled.checked=userSetting.is_enabled===true;maxUser.value=userSetting.max_per_user_per_stream||1;
+  cooldownEnabled.checked=cooldownSetting.is_enabled===true;cooldown.value=cooldownSetting.global_cooldown_seconds||60;
   update.disabled=!nativeRewardId;
   create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;
  };
@@ -82,13 +92,17 @@ function initNativeRewardEditor(){
   if(action==="update"&&!nativeRewardId){state.textContent="Select a discovered native Twitch reward before updating.";return;}
   const fields={title:title.value.trim(),cost:Number(cost.value),prompt:prompt.value,
    background_color:color.value,is_enabled:enabled.checked,is_user_input_required:inputRequired.checked,
-   should_redemptions_skip_request_queue:skip.checked};
+   should_redemptions_skip_request_queue:skip.checked,
+   is_max_per_stream_enabled:maxStreamEnabled.checked,max_per_stream:Number(maxStream.value),
+   is_max_per_user_per_stream_enabled:maxUserEnabled.checked,max_per_user_per_stream:Number(maxUser.value),
+   is_global_cooldown_enabled:cooldownEnabled.checked,global_cooldown_seconds:Number(cooldown.value)};
   if(action==="update")fields.is_paused=paused.checked;
   if(!title.value.trim()||!Number.isSafeInteger(fields.cost)||fields.cost<1||fields.cost>1000000000){
    state.textContent="Enter a reward title and a whole-number cost from 1 to 1,000,000,000.";return;
   }
   if(inputRequired.checked&&!prompt.value.trim()){state.textContent="Enter a viewer prompt when viewer input is required.";return;}
   if(!/^#[0-9A-Fa-f]{6}$/.test(color.value)){state.textContent="Background color must use #RRGGBB format.";return;}
+  if(!Number.isSafeInteger(fields.max_per_stream)||fields.max_per_stream<1||!Number.isSafeInteger(fields.max_per_user_per_stream)||fields.max_per_user_per_stream<1||!Number.isSafeInteger(fields.global_cooldown_seconds)||fields.global_cooldown_seconds<1){state.textContent="Reward limits and cooldown must be positive whole numbers.";return;}
   const verb=action==="create"?"Create a new Twitch reward?":"Update this Twitch reward?";
   if(!confirm(verb+" This change is applied directly to the connected channel."))return;
   busy=true;create.disabled=update.disabled=true;state.textContent="Waiting for Twitch confirmation…";
