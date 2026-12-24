@@ -561,9 +561,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
         password = os.environ.get("STREAMERBOT_PASSWORD", "")
         self.stop_event.clear()
-        with self._lock:
-            self._connection_generation += 1
-            connection_generation = self._connection_generation
+        # Queue admission and generation changes share one lock. Otherwise a
+        # callback can pass the initial generation check, enqueue an event,
+        # then discover it is stale only after the stale item is already live.
+        with self._event_admission_lock:
+            with self._lock:
+                self._connection_generation += 1
+                connection_generation = self._connection_generation
         # Keep the existing transport and event queue, but make the adapter
         # the boundary between provider-specific callback envelopes and the
         # shared event contract. Missing provider identity remains explicit.
@@ -678,10 +682,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not isinstance(broadcaster_id, str) or not broadcaster_id.strip().isdigit():
             raise ValueError("Configure the Twitch broadcaster user ID before selecting native Twitch.")
         self.stop_event.clear()
-        with self._lock:
-            self._connection_generation += 1
-            generation = self._connection_generation
-            self.session_generation += 1
+        # Keep provider generation changes atomic with event admission so no
+        # old-session callback can publish an item between the two checks.
+        with self._event_admission_lock:
+            with self._lock:
+                self._connection_generation += 1
+                generation = self._connection_generation
+                self.session_generation += 1
             self.connected.clear()
             self.stream_live.clear()
             self.stream_state = "unknown"
@@ -919,12 +926,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.stream_state_source = "none"
         self.stream_state_detail = "Runtime stopped; stream state is unknown."
         self._stream_state_revision += 1
-        with self._lock:
-            self._runtime_started_monotonic = None
-            self._connection_generation += 1
-            self.session_generation += 1
-            self.capabilities = {}
-            self.capability_status = "disconnected"
+        # Invalidate callbacks while holding the same admission lock used by
+        # _queue_event; after this point no stale callback can enqueue work.
+        with self._event_admission_lock:
+            with self._lock:
+                self._runtime_started_monotonic = None
+                self._connection_generation += 1
+                self.session_generation += 1
+                self.capabilities = {}
+                self.capability_status = "disconnected"
         shutdown_pending = False
         try:
             dispatch_stopped = self.command_redeem_dispatch.stop_workers(timeout=3.0)
