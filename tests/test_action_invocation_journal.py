@@ -221,6 +221,27 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
             self.assertIsNone(inventory["items"][0]["size_bytes"])
             self.assertEqual(target.read_bytes(), b"private target")
 
+    def test_inventory_rejects_symlinked_directory_without_scanning_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target"
+            target.mkdir(mode=0o700)
+            orphan = target / ".action-invocations-restore-hidden.tmp"
+            orphan.write_bytes(b"must not be inventoried")
+            linked = root / "linked"
+            try:
+                linked.symlink_to(target, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("Directory symlinks unavailable")
+
+            inventory = journal_module.inspect_interrupted_restore_temps(linked)
+
+            self.assertEqual(
+                inventory,
+                {"status": "unavailable", "count": 0, "items": [], "truncated": False},
+            )
+            self.assertEqual(orphan.read_bytes(), b"must not be inventoried")
+
     def test_inventory_classifies_oversized_file_from_metadata_only(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
