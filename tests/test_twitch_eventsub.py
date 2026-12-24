@@ -1579,6 +1579,38 @@ class TwitchEventSubSocketPublicationTests(unittest.TestCase):
 
 
 class TwitchEventSubShutdownStateReportingTests(unittest.TestCase):
+    def test_status_notifications_remain_ordered_when_shutdown_overlaps_callback(self):
+        callback_entered = threading.Event()
+        release_callback = threading.Event()
+        reported = []
+
+        def on_status(state, detail=""):
+            reported.append(state)
+            if state == "connected":
+                callback_entered.set()
+                release_callback.wait(timeout=2)
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            on_status=on_status,
+        )
+        update_thread = threading.Thread(target=lambda: client._set_state("connected"))
+        update_thread.start()
+        self.assertTrue(callback_entered.wait(timeout=1))
+
+        stop_thread = threading.Thread(target=lambda: client.stop(timeout=0.1))
+        stop_thread.start()
+        self.assertTrue(client._stop.wait(timeout=1))
+        release_callback.set()
+        update_thread.join(timeout=1)
+        stop_thread.join(timeout=1)
+
+        self.assertFalse(update_thread.is_alive())
+        self.assertFalse(stop_thread.is_alive())
+        self.assertEqual(reported, ["connected", "stopped"])
+        self.assertEqual(client.state, "stopped")
+
     def test_late_active_state_is_ignored_after_shutdown_request(self):
         reported = []
         client = TwitchEventSubWebSocketClient(
