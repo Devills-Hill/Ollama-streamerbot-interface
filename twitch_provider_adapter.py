@@ -34,6 +34,8 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         raise TypeError("event must be a NormalizedEvent.")
     if event.provider != "twitch" or event.platform != "twitch":
         raise ValueError("Only normalized Twitch events are supported.")
+    if event.account_id is not None and event.account_id != event.channel_id:
+        raise ValueError("Normalized Twitch event account does not match its broadcaster channel.")
     if event.event_type == "channel.follow":
         data = event.data
         if data.get("broadcaster_user_id") != event.channel_id:
@@ -83,7 +85,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         mapped = normalized_twitch_event_to_runtime(NormalizedEvent(
             provider=event.provider, platform=event.platform,
             event_type="channel.reward_redemption", channel_id=event.channel_id,
-            actor_id=event.actor_id, occurred_at=event.occurred_at,
+            account_id=event.account_id, actor_id=event.actor_id, occurred_at=event.occurred_at,
             delivery_id=event.delivery_id, data=event.data,
         ))
         mapped["type"] = "RewardRedemptionUpdate"
