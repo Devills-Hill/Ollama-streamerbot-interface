@@ -154,6 +154,22 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("contains", "chat.message", config={"message_contains": "hello"})
         ])), 1)
 
+    def test_unhashable_trigger_types_fail_closed_without_claiming_delivery(self):
+        router = NativeActionTriggerRouter()
+        event = self.event(delivery_id="malformed-trigger-type")
+        malformed = [
+            {"id": "list-type", "enabled": True, "options": {"enabled": True},
+             "triggers": [{"type": [], "enabled": True, "config": {}}]},
+            {"id": "mapping-type", "enabled": True, "options": {"enabled": True},
+             "triggers": [{"type": {}, "enabled": True, "config": {}}]},
+        ]
+        self.assertEqual(router.route(event, malformed), [])
+        self.assertEqual(len(router._seen), 0)
+        self.assertEqual(
+            [item[0] for item in router.route(event, [action("valid", "chat.message")])],
+            ["valid"],
+        )
+
     def test_unknown_trigger_types_and_unknown_filter_keys_fail_closed(self):
         router = NativeActionTriggerRouter()
         self.assertEqual(router.route(self.event(event_type="unknown.event"),
