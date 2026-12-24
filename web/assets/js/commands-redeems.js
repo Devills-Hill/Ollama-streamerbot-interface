@@ -458,6 +458,10 @@ async function preview(){
   const context={
    user:$("commands-redeems-preview-user").value.trim(),
    user_id:$("commands-redeems-preview-user-id").value.trim(),
+   redeemer_user_id:$("commands-redeems-preview-user-id").value.trim(),
+   redeemer_login:$("commands-redeems-preview-user").value.trim(),
+   redeemer_display_name:$("commands-redeems-preview-user").value.trim(),
+   redemption_id:"preview-redemption",redeemed_at:"",
    input:$("commands-redeems-preview-input").value,
    roles,command:selected?.kind==="command"?(selected?.name||""):"",
    reward:selected?.kind==="redeem"?(selected?.name||""):"",
