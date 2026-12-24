@@ -961,6 +961,28 @@ class NativeActionService:
                                              platform=platform, game=game)
                 context.variables.set("success", True)
                 quote_outputs(context, quote)
+                # A quote-added trigger is a local domain event, not a provider
+                # delivery. Do not recursively emit it from a quote-added action.
+                if arguments.get("event_type") != "quote.added":
+                    safety_check = context.metadata.get("_native_action_safety_check")
+                    if callable(safety_check):
+                        try:
+                            quote_event = NormalizedEvent(
+                                provider="localcast",
+                                platform=platform or "localcast",
+                                event_type="quote.added",
+                                channel_id=arguments.get("channel_id"),
+                                account_id=arguments.get("account_id") or arguments.get("channel_id") or "localcast",
+                                actor_id=author_id or None,
+                                occurred_at=quote["timestamp"],
+                                delivery_id=f"quote:{quote['id']}",
+                                data={"quote": quote},
+                            )
+                            self.dispatch_event(quote_event, safety_check=safety_check)
+                        except BaseException:
+                            # Quote persistence is authoritative; a full or
+                            # unavailable trigger queue must not undo the quote.
+                            pass
             except (TypeError, ValueError, OSError):
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Quote could not be stored.")
