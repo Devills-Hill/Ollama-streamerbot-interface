@@ -1125,9 +1125,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def inspect_native_command_redeem(self, profile: dict[str, Any],
                                       context: dict[str, Any]) -> dict[str, Any]:
         """Explain current local eligibility without reserving queue or cooldown capacity."""
-        resolver = self._resolve_native_command_permission if profile.get("kind") == "command" else None
+        # Commands use normalized chat badge context; rewards use authenticated
+        # Helix role lookups. Both paths share the same fail-closed resolver.
         eligible, reason = self.command_redeem_dispatch.gate.inspect(
-            profile, context, permission_resolver=resolver,
+            profile, context, permission_resolver=self._resolve_native_command_permission,
         )
         return {"eligible": eligible, "reason": reason, "checked": "read_only"}
 
