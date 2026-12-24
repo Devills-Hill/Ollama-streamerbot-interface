@@ -5791,3 +5791,7 @@ A provider-contract boundary review found that excessively nested JSON-compatibl
 ### Runtime replay scope reconciliation — 2026-12-24
 
 The Phase 1 replay milestone above predates the expanded runtime-mode fixtures. The current `execute_runtime_event_fixture` path accepts the native Twitch event families supported by the mapper: chat message, follow, incoming raid, subscription notifications (all four mapped subscription subtypes), Channel Points reward redemption, and stream online/offline lifecycle. Regression fixtures exercise normalized intake, the runtime queue/consumer, native trigger dispatch and execution using fake/no provider transports. Unsupported normalized event types are rejected. This is deterministic offline source/test coverage only: the tests remain unexecuted, and it does not establish live Twitch contract or provider acceptance. The older chat-only wording is superseded by this clarification; no broader event-family support is implied.
+
+### Subscription gift-filter type validation — 2026-12-24
+
+A router review found `channel.subscription` trigger configuration did not explicitly require `is_gift` to be a boolean. Non-boolean values happened to fail comparison, but were not rejected at the configuration boundary. The router now validates the filter type before matching; regression coverage includes strings, integers, null, lists and mappings, and verifies malformed definitions do not consume the delivery claim. Source and tests are committed; tests remain unexecuted and Phase 0 acceptance is still open.
