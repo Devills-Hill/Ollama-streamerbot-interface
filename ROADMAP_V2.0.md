@@ -5813,3 +5813,7 @@ The replay harness now checks a dedicated event-consumer error counter rather th
 ## Offline replay diagnostic-isolation regression — 2026-12-24
 
 Added a regression that seeds HeadlessRuntime's general last-error diagnostic with an unrelated startup message before replay. The fixture must still succeed when its event consumer raises no exception. Together with the injected consumer-failure test, this protects both sides of the dedicated counter contract: genuine replay failures are surfaced and pre-existing unrelated diagnostics do not create false failures. Tests are committed but unexecuted; Phase 0 remains open.
+
+## Event-consumer diagnostic timestamp — 2026-12-24
+
+A source audit found the event-consumer exception handler updated the shared last-error text but not its timestamp, unlike the capability-discovery failure path. The handler now records an ISO-8601 UTC timestamp under the same runtime lock as the error text and dedicated replay-error counter. This keeps the health snapshot's last-error fields coherent. Source inspection only; exact-HEAD tests and runtime acceptance remain open.
