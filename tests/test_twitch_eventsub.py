@@ -1579,6 +1579,23 @@ class TwitchEventSubSocketPublicationTests(unittest.TestCase):
 
 
 class TwitchEventSubShutdownStateReportingTests(unittest.TestCase):
+    def test_internal_shutdown_request_waits_for_state_publication_lock(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        entered = threading.Event()
+        with client._state_lock:
+            thread = threading.Thread(
+                target=lambda: (entered.set(), client._request_stop())
+            )
+            thread.start()
+            self.assertTrue(entered.wait(timeout=1))
+            self.assertFalse(client._stop.is_set())
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        self.assertTrue(client._stop.is_set())
+
     def test_status_notifications_remain_ordered_when_shutdown_overlaps_callback(self):
         callback_entered = threading.Event()
         release_callback = threading.Event()
