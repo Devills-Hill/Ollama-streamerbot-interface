@@ -707,6 +707,24 @@ class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
         self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "unavailable")
 
 class TwitchEventSubTerminalStateTests(unittest.TestCase):
+    def test_stop_preserves_authorization_revoked_state_after_worker_exit(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._set_state("authorization_revoked", "revoked")
+        client.stop()
+        self.assertEqual(client.state, "authorization_revoked")
+
+    def test_stop_preserves_authorization_error_after_worker_exit(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._set_state("authorization_error", "authorization failed")
+        client.stop()
+        self.assertEqual(client.state, "authorization_error")
+
     def test_worker_exit_preserves_authorization_revoked_state(self):
         class RevokedWorker(TwitchEventSubWebSocketClient):
             def _connect(self, url):
