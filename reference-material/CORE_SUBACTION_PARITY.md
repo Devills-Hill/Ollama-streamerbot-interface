@@ -389,3 +389,8 @@ The active invocation journal reader now caps the actual read at MAX_BYTES + 1 a
 ## Cross-cutting recovery safety — bounded-read regression follow-up
 
 Corrected the journal-growth regression assertion and added same-size content-rewrite coverage to exercise the post-read metadata check. Tests are committed but not executed; this remains recovery hardening only, not Core sub-action parity.
+
+
+## Cross-cutting recovery safety — journal write descriptor cleanup
+
+The atomic journal writer now closes its still-owned temporary-file descriptor when fchmod or fdopen setup fails, preserving the primary failure if cleanup also fails. Regressions cover both setup failures and temporary-file cleanup. Committed, not executed; this is recovery safety, not a Core sub-action parity claim.
