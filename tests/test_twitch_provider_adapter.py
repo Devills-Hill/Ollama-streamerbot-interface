@@ -134,13 +134,14 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             data={"message": "hello", "user_id": "viewer-1",
                   "user_login": "viewer", "user_name": "Viewer",
                   "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
-                  "message_type": "chat"},
+                  "message_type": "chat", "roles": ["subscriber", "moderator"]},
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["source"], "Twitch")
         self.assertEqual(mapped["type"], "ChatMessage")
         self.assertEqual(mapped["data"]["message"]["text"], "hello")
         self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["user"]["roles"], ["subscriber", "moderator"])
         self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
