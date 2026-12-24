@@ -199,6 +199,10 @@ When cancellation wins an exceptional runner exit, the job is now marked cancell
 Progress timestamps are now converted once and checked for float representability and finiteness before being stored. Invalid NaN/infinite values and oversized integers fail closed instead of contaminating snapshots or raising during conversion. Regression coverage also verifies boolean rejection and preservation of valid timestamps. P0 executable validation remains outstanding.
 
 
+## Scheduler cancellation job-identifier validation — 2026-12-24
+
+`cancel()` now validates the job identifier before dictionary lookup and returns `False` for malformed values, including unhashable values that previously could raise `TypeError`. Focused regression coverage was added; exact-HEAD execution remains outstanding under P0.
+
 ## Scheduler progress job-identifier validation — 2026-12-24
 
 `update_progress()` now validates the job identifier before using it as a scheduler dictionary key, returning `False` for non-string, empty or overlength values instead of raising on unhashable input. Regression coverage has been added; exact-HEAD execution remains outstanding under P0.
