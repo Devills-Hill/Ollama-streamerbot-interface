@@ -153,6 +153,10 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **2026-12-24 startup blocker — duplicate `global` declaration:** local Docker logs at `develop` HEAD `0371c683` showed the backend could not start because `webapp.py` declared `global RECOVERY_COORDINATED_TRANSACTION` again after assigning it earlier in `do_POST`. Removed the two redundant declarations, retaining the first declaration in that method. Fix committed to `develop` as `3093eec58e018af155b2aca376bf1aecacdba16b`. Implementation committed; syntax compilation, focused recovery tests, container rebuild and startup verification remain pending on the user's updated checkout. Do not mark P0 startup accepted until those checks pass.
 
+
+
+**2026-12-24 second startup blocker — recovery evidence scan indentation:** after the first `webapp.py` syntax fix, the user's backend log exposed an `IndentationError` in `recovery_checkpoint_outbox.py` at the `for entry in entries` loop. Corrected the loop indentation (nested under `with entries`) in commit `f7a6346e0300e0f104e0af472c46035e14dd1ab5`. This is an implementation fix only; no compile/test/build/startup verification has yet been run on the resulting exact HEAD. Next action: update local `develop`, rebuild backend, inspect logs and health, then run focused recovery-outbox tests and the P0 baseline commands.
+
 **Exit gate:** exact-HEAD compile, regression, build and startup results are recorded; all failures have owners/next actions; no unverified item is described as passed.
 
 ### P0.2 — Fast local test feedback and actionable reports
