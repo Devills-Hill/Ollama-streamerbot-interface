@@ -2150,3 +2150,51 @@ class JournalRestorePreviewClosePrecedenceTests(unittest.TestCase):
 
             self.assertEqual(close_attempts, 1)
             self.assertEqual(active.read_text(), "corrupt original")
+
+
+class ActiveBackupSourceClosePrecedenceTests(unittest.TestCase):
+    def test_backup_source_read_error_is_not_masked_by_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, _, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            active_bytes = active.read_bytes()
+            expected_hash = hashlib.sha256(active_bytes).hexdigest()
+            real_open = os.open
+            real_read = os.read
+            real_close = os.close
+            source_fd = None
+            close_attempts = 0
+
+            def capture_active_open(path, flags, *args, **kwargs):
+                nonlocal source_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if Path(path) == active:
+                    source_fd = fd
+                return fd
+
+            def fail_active_read(fd, size):
+                if source_fd is not None and fd == source_fd:
+                    raise OSError("injected active backup read failure")
+                return real_read(fd, size)
+
+            def close_active_then_raise(fd):
+                nonlocal close_attempts
+                if source_fd is not None and fd == source_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected active backup close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_active_open):
+                with patch.object(journal_module.os, "read", side_effect=fail_active_read):
+                    with patch.object(journal_module.os, "close", side_effect=close_active_then_raise):
+                        with self.assertRaisesRegex(OSError, "active backup read failure"):
+                            journal_module._preserve_active_journal_snapshot(
+                                active, root, expected_hash
+                            )
+
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(active.read_bytes(), active_bytes)
+            recovery = root / "journal-recovery"
+            self.assertFalse(any(p.name.startswith("native_action_invocations-pre-restore-")
+                                 for p in recovery.iterdir()))
