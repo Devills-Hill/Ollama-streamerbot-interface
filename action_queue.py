@@ -6,6 +6,7 @@ side effects and never evaluates action definitions itself.
 """
 from __future__ import annotations
 
+import math
 import threading
 import time
 import uuid
@@ -517,6 +518,12 @@ class ActionQueueScheduler:
     def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
         if not isinstance(cancel_pending, bool) or not isinstance(wait, bool):
             raise ValueError("Shutdown flags must be booleans.")
+        try:
+            numeric_timeout = float(timeout)
+        except (OverflowError, TypeError, ValueError):
+            raise ValueError("Shutdown timeout must be a finite non-negative number.") from None
+        if not math.isfinite(numeric_timeout) or numeric_timeout < 0:
+            raise ValueError("Shutdown timeout must be a finite non-negative number.")
         with self._condition:
             self._stopping = True
             self._drain_on_shutdown = not cancel_pending
@@ -543,7 +550,7 @@ class ActionQueueScheduler:
                             job.cancellation.set()
             self._condition.notify_all()
         if wait:
-            deadline = time.monotonic() + max(0.0, min(float(timeout), 30.0))
+            deadline = time.monotonic() + max(0.0, min(numeric_timeout, 30.0))
             for worker in self._workers:
                 worker.join(max(0.0, deadline - time.monotonic()))
             with self._condition:
