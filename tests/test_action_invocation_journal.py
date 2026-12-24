@@ -1376,6 +1376,52 @@ class JournalRestoreBackupBoundaryTests(unittest.TestCase):
             self.assertEqual(backup.read_bytes(), original_active)
 
 
+    def test_recovery_directory_close_failure_reports_completed_backup_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = self._fixture(root)
+            original_active = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            recovery = root / "journal-recovery"
+            recovery_stat = recovery.stat()
+            real_close = os.close
+            injected = {"done": False}
+
+            def close_recovery_directory_then_raise(fd):
+                try:
+                    info = os.fstat(fd)
+                except OSError:
+                    info = None
+                is_target = (
+                    info is not None
+                    and stat.S_ISDIR(info.st_mode)
+                    and (info.st_dev, info.st_ino) == (recovery_stat.st_dev, recovery_stat.st_ino)
+                )
+                has_backup = any(
+                    item.name.startswith("native_action_invocations-pre-restore-")
+                    for item in recovery.iterdir()
+                )
+                real_close(fd)
+                if is_target and has_backup and not injected["done"]:
+                    injected["done"] = True
+                    raise OSError("injected recovery directory close failure")
+
+            with patch.object(journal_module.os, "close",
+                              side_effect=close_recovery_directory_then_raise):
+                with self.assertRaises(journal_module.JournalRestoreBackupDurabilityUncertain) as raised:
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                             preview["sha256"], preview["active_sha256"])
+
+            self.assertTrue(injected["done"])
+            error = raised.exception
+            backup = recovery / error.filename
+            self.assertEqual(backup.read_bytes(), original_active)
+            self.assertEqual(error.size_bytes, len(original_active))
+            self.assertEqual(error.sha256, hashlib.sha256(original_active).hexdigest())
+            self.assertEqual(active.read_bytes(), original_active)
+
+
     def test_backup_descriptor_close_failure_reports_preserved_backup_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
