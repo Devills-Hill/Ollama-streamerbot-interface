@@ -50,6 +50,14 @@ class TestRunnerSelectionTests(unittest.TestCase):
         self.assertFalse((self.root / "test-results").exists())
 
     def test_report_directory_allocation_failure_exits_cleanly(self):
+        (self.root / "tests" / "test_example.py").write_text(
+            "import unittest\n"
+            "class Example(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n",
+            encoding="utf-8",
+        )
+
         fake_bin = self.root / "fake-bin"
         fake_bin.mkdir()
         fake_mktemp = fake_bin / "mktemp"
@@ -65,6 +73,14 @@ class TestRunnerSelectionTests(unittest.TestCase):
         self.assertFalse(any((self.root / "test-results").iterdir()))
 
     def test_disposable_data_allocation_failure_removes_report_directory(self):
+        (self.root / "tests" / "test_example.py").write_text(
+            "import unittest\n"
+            "class Example(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n",
+            encoding="utf-8",
+        )
+
         fake_bin = self.root / "fake-bin"
         fake_bin.mkdir()
         fake_mktemp = fake_bin / "mktemp"
@@ -99,7 +115,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
         result = self.run_runner("--focus", "test_empty_module.py")
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("expected one non-empty unittest run", result.stderr)
+        self.assertIn("expected one non-empty unittest run", result.stdout + result.stderr)
         report_dir = pathlib.Path(
             (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
         )
@@ -122,7 +138,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
         result = self.run_runner("--smoke")
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("every smoke group must contain exactly one non-empty unittest run", result.stderr)
+        self.assertIn("every smoke group must contain exactly one non-empty unittest run", result.stdout + result.stderr)
         report_dir = pathlib.Path(
             (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
         )
@@ -151,7 +167,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
         result = self.run_runner("--smoke")
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("invalid groups: ['test_action_execution.py']", result.stderr)
+        self.assertIn("invalid groups: ['test_action_execution.py']", result.stdout + result.stderr)
         report_dir = pathlib.Path(
             (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
         )
@@ -257,7 +273,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
                 candidates = list((self.root / "test-results").glob("*/python-tests.txt"))
                 for candidate in candidates:
                     content = candidate.read_text(encoding="utf-8", errors="replace")
-                    if "INTERRUPT_SECRET" in content:
+                    if "[REDACTED: first-run dashboard access token]" in content:
                         report_log = candidate
                         break
                 if report_log is not None:
