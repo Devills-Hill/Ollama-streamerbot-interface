@@ -19248,3 +19248,7 @@ Pinned-directory cleanup follow-up: ownership is relinquished before closing the
 - Evidence preservation now retains the original source read/validation exception if closing the source descriptor also fails; the close error is chained and the descriptor is not retried.
 - Added a regression injecting a source validation failure and a close-after-release failure, asserting primary-error precedence, one close attempt, unchanged source bytes and no published evidence file.
 - Focused and exact-HEAD tests remain unexecuted; P0 validation remains open.
+### P0 corrupt-journal evidence destination-close error precedence
+- Evidence preservation now retains the original destination write/fsync exception if closing the evidence-file descriptor also fails; the close error is chained and the descriptor is not retried.
+- Added a regression injecting a destination write failure and close-after-release failure, asserting one close attempt, bounded failure reporting, unchanged source bytes and removal of the incomplete evidence artifact.
+- Focused and exact-HEAD tests remain unexecuted; P0 validation remains open.
