@@ -854,8 +854,8 @@ class TwitchEventSubWebSocketClient:
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
         self._clock = clock or time.monotonic
-        self._sleep = sleeper or time.sleep
         self._stop = threading.Event()
+        self._sleep = sleeper
         self._thread = None
         self._lifecycle_lock = threading.RLock()
         self._socket_lock = threading.Lock()
@@ -866,6 +866,13 @@ class TwitchEventSubWebSocketClient:
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
+
+    def _wait(self, delay):
+        """Wait for a retry/poll interval, waking immediately on shutdown."""
+        if self._sleep is not None:
+            self._sleep(delay)
+            return self._stop.is_set()
+        return self._stop.wait(max(0.0, delay))
 
     @property
     def state(self):
@@ -1014,7 +1021,7 @@ class TwitchEventSubWebSocketClient:
                 else:
                     if old_frame is not None:
                         self._handle_frame(old_frame)
-            self._sleep(0.01)
+            self._wait(0.01)
         raise TwitchEventSubTransientError("Twitch EventSub welcome deadline expired.")
 
     def _handle_frame(self, frame):
@@ -1334,7 +1341,7 @@ class TwitchEventSubWebSocketClient:
                     if not self._stop.is_set():
                         self._set_state("reconnecting")
                         next_url = EVENTSUB_URL
-                        self._sleep(min(30.0, backoff) + random.random() * 0.25)
+                        self._wait(min(30.0, backoff) + random.random() * 0.25)
                         backoff = min(30.0, backoff * 2)
                 finally:
                     if replacement is not None:
@@ -1349,7 +1356,7 @@ class TwitchEventSubWebSocketClient:
             except Exception:
                 if not self._stop.is_set():
                     self._set_state("reconnecting")
-                    self._sleep(min(30.0, backoff) + random.random() * 0.25)
+                    self._wait(min(30.0, backoff) + random.random() * 0.25)
                     backoff = min(30.0, backoff * 2)
             finally:
                 if candidate is not None:
