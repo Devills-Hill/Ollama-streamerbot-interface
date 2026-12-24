@@ -266,6 +266,10 @@ class TwitchHelixTests(unittest.TestCase):
                 {"id": "123", "login": "someuser", "display_name": "SomeUser"},
             ]},
             {"data": [{"id": "123", "login": None, "display_name": "SomeUser"}]},
+            {"data": [
+                {"id": "123", "login": "someuser", "display_name": "SomeUser"},
+                {"id": "456", "login": "SOMEUSER", "display_name": "Some User"},
+            ]},
         ]
         for payload in invalid_payloads:
             with self.subTest(payload=payload):
