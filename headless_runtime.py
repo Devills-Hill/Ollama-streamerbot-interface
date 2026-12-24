@@ -639,13 +639,39 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._ensure_background_workers()
         try:
             self.provider_registry.connect(identity)
-        except Exception:
-            self.provider_registry.unregister(identity)
-            self.native_twitch_adapter = None
+        except BaseException:
+            # Startup is not committed until the provider connection succeeds.
+            # A fatal adapter failure must not strand the dispatch workers or
+            # replace the original connection error with a cleanup failure.
+            cleanup_failures: list[str] = []
             self.stop_event.set()
-            self._discard_queued_events()
-            self.command_redeem_dispatch.stop_workers(timeout=3.0)
-            self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
+            try:
+                self.provider_registry.unregister(identity)
+            except BaseException as cleanup_error:
+                cleanup_failures.append(type(cleanup_error).__name__)
+            else:
+                self.native_twitch_adapter = None
+            try:
+                self._discard_queued_events()
+            except BaseException as cleanup_error:
+                cleanup_failures.append(type(cleanup_error).__name__)
+            try:
+                self.command_redeem_dispatch.stop_workers(timeout=3.0)
+            except BaseException as cleanup_error:
+                cleanup_failures.append(type(cleanup_error).__name__)
+            try:
+                self.native_action_service.shutdown(
+                    cancel_pending=True, wait=True, timeout=3.0
+                )
+            except BaseException as cleanup_error:
+                cleanup_failures.append(type(cleanup_error).__name__)
+            self.native_twitch_state = "error"
+            if cleanup_failures:
+                self._last_error = (
+                    "Native Twitch startup cleanup incomplete: "
+                    + ", ".join(cleanup_failures[:4])
+                )
+                self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
             raise
         self._status("Starting native Twitch")
 
