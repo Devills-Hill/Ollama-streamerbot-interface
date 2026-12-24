@@ -333,6 +333,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "handled_events": self._handled_events,
                 "replies_sent": self._replies_sent,
                 "dropped_events": self._dropped_events,
+                "event_queue_depth": self.event_queue.qsize(),
+                "event_queue_capacity": self.event_queue.maxsize,
                 "chat_messages_seen": self._chat_messages_seen,
                 "generation_active": self._generation_active,
                 "current_viewer": self._current_viewer,
