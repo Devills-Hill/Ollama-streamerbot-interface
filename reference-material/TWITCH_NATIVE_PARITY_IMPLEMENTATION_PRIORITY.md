@@ -350,3 +350,8 @@ Corrected digest initialization and the post-rename publication flag for candida
 ## P0 candidate descriptor close no-retry — 2026-12-24
 
 The candidate writer now avoids retrying a failed file-descriptor close, preventing a possible close of a reused descriptor. Publication aborts and temporary cleanup is attempted. Regression verifies exactly one close attempt and no candidate/temp artifact; committed, not executed.
+
+
+## P0 candidate cleanup-error precedence — 2026-12-24
+
+Candidate temporary cleanup diagnostics now survive a subsequent recovery-directory close failure: `JournalCandidateCleanupError` retains the temporary filename and error classifications, with the close failure chained. Combined-failure regression committed, not executed; exact-HEAD validation remains open.
