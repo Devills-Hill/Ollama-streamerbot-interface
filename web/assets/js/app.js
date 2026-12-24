@@ -5932,11 +5932,20 @@ void initialiseDashboardAccess();
       row.append(make("label","Variable name"),variableName,make("label","Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
      }else if(step.type==="random.number"){
+      const mode=make("select");mode.setAttribute("aria-label","Random number mode");
+      [["between","Between (inclusive integer)"],["float","Next Float (0 to less than 1)"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;mode.append(option)});
+      mode.value=step.config.mode||"between";
       const minimum=make("input");minimum.type="number";minimum.step="1";minimum.min="-1000000000";minimum.max="1000000000";minimum.value=String(step.config.minimum??1);minimum.setAttribute("aria-label","Minimum random number");
       const maximum=make("input");maximum.type="number";maximum.step="1";maximum.min="-1000000000";maximum.max="1000000000";maximum.value=String(step.config.maximum??100);maximum.setAttribute("aria-label","Maximum random number");
-      const target=make("input");target.maxLength=64;target.value=step.config.variable||"random_number";target.setAttribute("aria-label","Random result variable");
-      row.append(make("label","Minimum (inclusive)"),minimum,make("label","Maximum (inclusive)"),maximum,make("label","Store result in variable"),target);
-      readStepConfig=()=>{if(!minimum.value.trim()||!maximum.value.trim())throw new Error("Enter both random number bounds.");return {minimum:Number(minimum.value),maximum:Number(maximum.value),variable:target.value}};
+      const target=make("input");target.maxLength=64;target.value=step.config.variable||(mode.value==="float"?"randomFloat":"random_number");target.setAttribute("aria-label","Random result variable");
+      const bounds=make("div");bounds.append(make("label","Minimum (inclusive)"),minimum,make("label","Maximum (inclusive)"),maximum);
+      const note=make("p","Between writes randomNumber and random_number; Next Float writes randomFloat and randomPercent (rounded integer percentage). The optional result variable receives the selected value.");
+      note.className="muted";
+      const updateMode=()=>{bounds.hidden=mode.value!=="between";if(mode.value==="float"&&!step.config.variable)target.value="randomFloat";else if(mode.value==="between"&&!step.config.variable)target.value="random_number"};
+      mode.addEventListener("change",updateMode);
+      row.append(make("label","Mode"),mode,bounds,make("label","Optional result variable"),target,note);
+      updateMode();
+      readStepConfig=()=>{const variable=target.value.trim();if(mode.value==="float")return {mode:"float",...(variable?{variable}:{})};if(!minimum.value.trim()||!maximum.value.trim())throw new Error("Enter both random number bounds.");return {mode:"between",minimum:Number(minimum.value),maximum:Number(maximum.value),...(variable?{variable}:{})}};
      }else if(["queue.pause","queue.resume","queue.clear"].includes(step.type)){
       const queue=make("input");queue.maxLength=64;queue.value=step.config.queue_id||"default";queue.setAttribute("aria-label","Queue ID (or all)");
       row.append(make("label","Queue ID (use all for every queue)"),queue);

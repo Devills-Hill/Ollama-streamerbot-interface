@@ -431,6 +431,8 @@ The report's Python compile diagnostics identified malformed test source in five
 
 **Exit gate:** every agreed core workflow is mapped and accepted; unsupported capabilities are clearly disabled and documented; no 1:1 parity claim exceeds evidence.
 
+
+**2026-12-24 Get Random Number editor parity — implemented, untested:** the existing `random.number` runtime already supported inclusive integer Between and Next Float modes, including the `randomFloat` / `randomPercent` outputs, but the Actions editor exposed only integer bounds. The editor now exposes both modes, hides bounds for float mode, and documents the built-in outputs and optional destination variable. Canonical parity and contract-gap references now reflect the implemented native behavior; imported source serialization/defaults and exact percentage rounding remain unverified. No tests/builds/browser/runtime checks were run per owner direction.
 ### P4 — Complete native Commands & Redeems
 
 **Outcome:** command and reward workflows are native, safe and use the shared runtime.

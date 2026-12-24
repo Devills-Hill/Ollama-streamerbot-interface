@@ -57,11 +57,11 @@ Documented outputs:
 - The page references `Between` and `NextDouble` C# methods.
 
 Native analogue:
-- `random.number` accepts integer `minimum`, `maximum`, and optional `variable`.
-- It writes one inclusive integer using `SystemRandom().randint`; default output variable is `random_number`.
-- It has no float mode or documented output trio.
+- `random.number` supports `mode=between` with bounded inclusive integer `minimum`/`maximum`, and `mode=float` using a cryptographically-backed source in the half-open interval [0, 1).
+- Integer mode writes both `randomNumber` and `random_number`; float mode writes `randomFloat` and `randomPercent` (rounded integer percentage). An optional configured variable receives the selected value.
+- The editor now exposes both modes and hides integer bounds for float mode.
 
-**Disposition:** partial integer-only analogue. Float generation, percentage rounding, output names/types, default range and source-bound mapping remain open.
+**Disposition:** functional native analogue for both documented modes; exact imported source-field mapping, default range and percentage-rounding compatibility remain open.
 
 ## 4. If / Else
 
