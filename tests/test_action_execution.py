@@ -26,8 +26,19 @@ def step(step_id, step_type, config=None, *, enabled=True, children=None):
 
 class NativeActionExecutionContractTests(unittest.TestCase):
     def test_execution_budget_rejects_non_finite_and_unrepresentable_values(self):
-        for value in (float("nan"), float("inf"), float("-inf"), 0, -1, 60.1, True, "1", 10 ** 10000):
-            with self.subTest(max_seconds=repr(value)[:40]):
+        invalid_values = (
+            ("nan", float("nan")),
+            ("positive_infinity", float("inf")),
+            ("negative_infinity", float("-inf")),
+            ("zero", 0),
+            ("negative", -1),
+            ("fractional_over_limit", 60.1),
+            ("boolean", True),
+            ("text", "1"),
+            ("oversized_integer", 10 ** 10000),
+        )
+        for label, value in invalid_values:
+            with self.subTest(max_seconds=label):
                 with self.assertRaises(ValueError):
                     ActionExecutionEngine(SubActionExecutorRegistry(), max_seconds=value)
 
