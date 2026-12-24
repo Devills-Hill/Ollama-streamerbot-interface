@@ -42,6 +42,25 @@ class ValidateTestRunTests(unittest.TestCase):
         log += f"===== SMOKE GROUP: {SMOKE_GROUPS[-1]} =====\nRan 1 test in 0.001s\n"
         self.assertIsNotNone(validate_test_log(log, "--smoke"))
 
+
+    def test_rejects_smoke_group_with_multiple_run_summaries(self):
+        log = smoke_log([1, 1, 1, 1, 1, 1])
+        log = log.replace(
+            f"===== SMOKE GROUP: {SMOKE_GROUPS[2]} =====\\n"
+            "Ran 1 test in 0.001s",
+            f"===== SMOKE GROUP: {SMOKE_GROUPS[2]} =====\\n"
+            "Ran 1 test in 0.001s\\nRan 2 tests in 0.002s",
+        )
+        error = validate_test_log(log, "--smoke")
+        self.assertIsNotNone(error)
+        self.assertIn(SMOKE_GROUPS[2], error)
+
+    def test_rejects_unexpected_extra_smoke_group(self):
+        log = smoke_log([1, 1, 1, 1, 1, 1])
+        log += "===== SMOKE GROUP: test_unexpected.py =====\\nRan 1 test in 0.001s\\n"
+        error = validate_test_log(log, "--smoke")
+        self.assertIsNotNone(error)
+
     def test_accepts_one_non_empty_focused_run(self):
         self.assertIsNone(validate_test_log("Ran 7 tests in 0.1s\n", "--focus"))
 
