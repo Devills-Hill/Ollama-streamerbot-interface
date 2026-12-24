@@ -408,6 +408,15 @@ class NativeActionService:
                     value = normalize_line(lines[line_number - 1])
                     context.variables.set("fileFound", True)
                 context.variables.set(variable, value)
+                # Preserve the aggregate result while also exposing Core-style per-line variables.
+                if kind == "file.read_lines":
+                    for index, line_value in enumerate(value):
+                        context.variables.set(f"{variable}{index}", line_value)
+                elif kind == "file.read_random_line":
+                    for index, line_value in enumerate(selected_lines):
+                        suffix = "" if index == 0 else str(index)
+                        context.variables.set(f"{variable}{suffix}", line_value)
+                        context.variables.set(f"{variable}Number{suffix}", selected_indices[index])
             except (OSError, UnicodeError, RuntimeError, TypeError, ValueError):
                 return StepExecutionOutcome("Action file operation could not be completed safely.")
             return None
