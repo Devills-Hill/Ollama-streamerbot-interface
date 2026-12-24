@@ -5920,6 +5920,10 @@ The exceptional runner-exit path correctly selected `cancelled` when cancellatio
 A boundary review of `update_progress()` found that numeric timestamps were type-checked but not checked for finiteness or float representability. NaN and infinities could enter job snapshots, while sufficiently large integers could raise `OverflowError` during conversion instead of being rejected as invalid progress. The scheduler now converts the timestamp once, rejects conversion failures and non-finite values, and stores the validated float. Added regression coverage for NaN, positive/negative infinity, an unrepresentably large integer and boolean input, while confirming a valid timestamp remains unchanged. Test execution remains pending; Phase 0 validation is still open.
 
 
+## Scheduler retry job-identifier validation — 2026-12-24
+
+The adjacent `retry_failed()` public API also looked up caller-supplied job IDs without validating their type or length. It now rejects non-string, empty and over-limit identifiers with `ValueError` before dictionary access or retry processing. Regression coverage includes null, empty, unhashable, numeric and overlength values. Explicit operator confirmation remains required for valid retries; no automatic retry behavior was introduced.
+
 ## Scheduler cancellation job-identifier validation — 2026-12-24
 
 Reviewing adjacent public scheduler entry points found that `cancel()` also used an untrusted job identifier directly as a dictionary key. It now returns `False` for non-string, empty and over-limit identifiers before lookup, matching the safe rejection behavior of progress updates. Regression coverage includes null, empty, unhashable, numeric and overlength values. Tests remain unexecuted; Phase 0 validation remains open.
