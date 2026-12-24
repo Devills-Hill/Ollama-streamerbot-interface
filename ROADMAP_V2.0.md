@@ -5709,3 +5709,8 @@ Reviewed all three historical follower lookup sub-actions against current Helix,
 ### Twitch subscriber sub-action and trigger audit — 2026-12-24
 
 Reviewed both subscriber lookup actions and all eight subscription lifecycle trigger reference pages against current EventSub, Helix, action-definition, provider-contract and execution-engine source. Added `reference-material/TWITCH_SUBSCRIBER_SUBACTION_TRIGGER_CONTRACT_GAPS.md`. Existing subscription event subscriptions and a generic bounded normalizer provide partial ingestion; a generic subscription trigger config exists, but dedicated legacy classification, complete trigger mappings, gift-bomb aggregation, paid-upgrade/pay-it-forward handling, counter rollover and subscriber lookup actions are not established. Documented authorization, query semantics, event classification, deduplication and end-to-end integration requirements. No runtime source changed and no tests were run.
+
+
+### Twitch charity and Guest Star sub-action contract audit — 2026-12-24
+
+Reviewed one historical Twitch charity operation and twelve Guest Star operations against current native action definitions, executor registration, provider capabilities, EventSub and Helix source. Added `reference-material/TWITCH_CHARITY_GUEST_STAR_SUBACTION_CONTRACT_GAPS.md`. No native charity campaign lookup or Guest Star session/invite/slot/settings actions or transports were identified; three Guest Star read contracts are themselves WIP. Documented integer-cent handling, verified-provider-contract requirements, identity/scopes, bounded slot/settings validation and unknown mutation outcomes. Documentation/source inspection only; no runtime source changed and no tests were run.
