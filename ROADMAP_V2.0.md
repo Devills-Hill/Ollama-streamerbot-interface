@@ -5202,3 +5202,8 @@ A capability audit found that Channel Points redemption and channel-subscription
 ## Native action delivery deduplication retention — 2026-12-24
 
 A bounded-LRU audit found that duplicate observations were suppressed but did not refresh the existing delivery/action claim's recency. Under sustained unrelated event traffic, a frequently redelivered event could therefore be evicted earlier than a less recently observed claim and later be admitted again. Duplicate observations now refresh claim recency without changing the claim or dispatching the action. Added a bounded-retention regression proving the active duplicate remains claimed while the least-recently-observed unrelated claim is evicted. Tests are committed but **not executed**; this does not provide durable or cross-process exactly-once delivery.
+
+
+## Native EventSub reconnect capability-state invalidation — 2026-12-24
+
+A reconnect audit found that optional subscription capability observations were cleared only after the required chat subscription succeeded. If required chat subscription failed on a replacement session, capability queries could continue reporting optional families as enabled based on the previous session. The subscription attempt now invalidates previous per-family observations and broadcaster aggregate state before attempting required chat. A regression seeds prior enabled states, simulates required-chat failure, and verifies that no stale optional capability remains. Tests are committed but **not executed**; live reconnect and provider acceptance remain open.
