@@ -279,3 +279,8 @@ Forensic backup inventory now has a committed regression for immutable filename 
 ## Cross-cutting recovery safety note — 2026-12-24
 
 The V2.0 recovery implementation now contains the restore-candidate descriptor cleanup path when pinned recovery-directory close fails after opening the candidate. A focused regression is committed but not executed. This is storage/recovery hardening, not evidence of sub-action parity or runtime acceptance.
+
+
+## Cross-cutting recovery safety note — 2026-12-24
+
+The restore installation path now preserves its explicit uncertain-durability outcome if closing the pinned active-journal parent descriptor fails after replacement. This is a recovery/error-reporting boundary improvement, not sub-action parity or runtime acceptance. Regression committed, not executed.
