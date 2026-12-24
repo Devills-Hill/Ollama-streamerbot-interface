@@ -788,6 +788,18 @@ class TwitchEventSubWebSocketClient:
                     backoff = 1.0
                     next_url = EVENTSUB_URL
                     self._serve(candidate)
+                except TwitchEventSubAuthenticationError:
+                    self._set_state("authorization_error")
+                    self._stop.set()
+                except Exception:
+                    # A failed handoff must not escape the worker thread. Drop
+                    # the old session and fall back to a fresh session URL.
+                    # This restores transport availability, not lost events.
+                    if not self._stop.is_set():
+                        self._set_state("reconnecting")
+                        next_url = EVENTSUB_URL
+                        self._sleep(min(30.0, backoff) + random.random() * 0.25)
+                        backoff = min(30.0, backoff * 2)
                 finally:
                     if replacement is not None:
                         try:
