@@ -106,7 +106,7 @@ ENVIRONMENT="$REPORT_DIR/environment.txt"
 SHELL_LOG="$REPORT_DIR/shell-checks.txt"
 PYTHON_LOG="$REPORT_DIR/python-tests.txt"
 FAILURES="$REPORT_DIR/failures.txt"
- : > "$FAILURES"
+: > "$FAILURES"
 REDACTION_STATUS=0
 RUN_FINALIZED=0
 
