@@ -137,7 +137,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "delivery_identity_missing"))
         self.assertEqual(service.submit_twitch_chat_command_event(
             "delivery-1", "!hello", {"user_id": "viewer", "channel": "12345"},
-            [profile, valid_profile(id="twitch:12345:command:hello2", display_name="!hello")]),
+            [profile, valid_profile(id="twitch:12345:command:hello", display_name="!hello")]),
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
