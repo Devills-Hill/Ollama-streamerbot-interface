@@ -512,6 +512,7 @@ class NativeActionService:
     def start(self, *, timer_safety_check: Callable[[], bool] | None = None) -> None:
         """Start execution workers and optionally the runtime-owned timer trigger loop."""
         with self._lifecycle_lock:
+            recreated_scheduler = False
             with self._scheduler_lock:
                 if self._scheduler_stopped:
                     if not self._owns_scheduler:
@@ -523,6 +524,7 @@ class NativeActionService:
                     # sentinel must never be replaced by an unjournaled scheduler.
                     self.scheduler = ActionQueueScheduler(invocation_journal=self._invocation_journal)
                     self._scheduler_stopped = False
+                    recreated_scheduler = True
             if timer_safety_check is not None:
                 try:
                     self.timer_scheduler.start(timer_safety_check)
@@ -530,7 +532,7 @@ class NativeActionService:
                     # Timer startup is part of the service lifecycle. Do not
                     # leave a freshly recreated execution scheduler running
                     # after the timer component rejected the restart.
-                    if self._owns_scheduler:
+                    if self._owns_scheduler and recreated_scheduler:
                         with self._scheduler_lock:
                             self._scheduler_stopped = True
                             scheduler = self.scheduler
