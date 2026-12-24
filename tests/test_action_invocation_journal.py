@@ -2060,6 +2060,8 @@ class RestoreCandidateSourceReadErrorPrecedenceTests(unittest.TestCase):
             active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
             candidate = create_journal_restore_candidate(root, evidence["filename"])
             preview = journal_restore_preview(root, active, candidate["filename"])
+            candidate_path = root / "journal-recovery" / candidate["filename"]
+            candidate_before = candidate_path.read_bytes()
             real_open = os.open
             real_read = os.read
             real_close = os.close
@@ -2106,3 +2108,44 @@ class RestoreCandidateSourceReadErrorPrecedenceTests(unittest.TestCase):
                 [p.name for p in root.iterdir() if p.name.startswith(".action-invocations-restore-")],
                 [],
             )
+
+
+class JournalRestorePreviewClosePrecedenceTests(unittest.TestCase):
+    def test_active_preview_read_error_is_not_masked_by_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            real_open = os.open
+            real_read = os.read
+            real_close = os.close
+            active_fd = None
+            close_attempts = 0
+
+            def capture_active_open(path, flags, *args, **kwargs):
+                nonlocal active_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if Path(path) == active:
+                    active_fd = fd
+                return fd
+
+            def fail_active_read(fd, size):
+                if active_fd is not None and fd == active_fd:
+                    raise OSError("injected active preview read failure")
+                return real_read(fd, size)
+
+            def close_active_then_raise(fd):
+                nonlocal close_attempts
+                if active_fd is not None and fd == active_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected active preview close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_active_open):
+                with patch.object(journal_module.os, "read", side_effect=fail_active_read):
+                    with patch.object(journal_module.os, "close", side_effect=close_active_then_raise):
+                        with self.assertRaisesRegex(OSError, "active preview read failure"):
+                            journal_restore_preview(root, active, evidence["filename"])
+
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(active.read_text(), "corrupt original")
