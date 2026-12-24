@@ -1020,6 +1020,30 @@ class NativeActionService:
                 return StepExecutionOutcome("No matching quote exists.")
             quote_outputs(context, quote)
             context.variables.set("hasResult", True)
+            arguments = context.arguments.snapshot()
+            # A Get Quote inside a Quote Shown action must not recursively
+            # produce another Quote Shown event.
+            if arguments.get("event_type") != "quote.shown":
+                safety_check = context.metadata.get("_native_action_safety_check")
+                if callable(safety_check):
+                    try:
+                        author_id = quote.get("author_id") or ""
+                        platform = quote.get("platform") or arguments.get("platform") or "localcast"
+                        shown_event = NormalizedEvent(
+                            provider="localcast",
+                            platform=platform,
+                            event_type="quote.shown",
+                            channel_id=arguments.get("channel_id"),
+                            account_id=arguments.get("account_id") or arguments.get("channel_id") or "localcast",
+                            actor_id=author_id or None,
+                            occurred_at=quote["timestamp"],
+                            data={"quote": quote},
+                        )
+                        self.dispatch_event(shown_event, safety_check=safety_check)
+                    except BaseException:
+                        # Retrieval has succeeded; trigger admission must not
+                        # turn a valid quote result into a failed Get Quote.
+                        pass
             return None
 
         def quote_count(config, context, cancellation):
