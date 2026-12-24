@@ -951,7 +951,7 @@ class NativeActionService:
                 return StepExecutionOutcome("Execution cancelled.")
             try:
                 arguments = context.arguments.snapshot()
-                text = interpolate_template(config["quote"], context.variables, arguments)
+                text = interpolate_template(config["quote"], context.arguments, context.variables)
                 author_id = arguments.get("actor_id") or arguments.get("user_id") or ""
                 author = (arguments.get("display_name") or arguments.get("user_name")
                           or arguments.get("username") or arguments.get("user") or "")
