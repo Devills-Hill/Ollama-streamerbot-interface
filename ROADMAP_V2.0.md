@@ -209,6 +209,9 @@ The V1.5 roadmap records a substantial Native Actions implementation stream targ
 
 A committed test is not a passing test. A source implementation is not live-provider acceptance.
 
+
+- [x] Audit all 17 historical Twitch Channel Points reward sub-action contracts against current native source. Redemption EventSub intake exists, but reward discovery/info, mutations, counters and redemption status executors are not established; see `reference-material/TWITCH_REWARD_SUBACTION_CONTRACT_GAPS.md`. No runtime parity or live acceptance is claimed.
+
 ## 4. V2.0 delivery phases
 
 ### Phase 0 — Consolidate and verify the baseline
