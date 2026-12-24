@@ -163,6 +163,7 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 - [ ] Add and verify `bash run-tests.sh --smoke` for provider contracts, offline replay, Actions execution, Commands & Redeems runtime, safety controls and UI contracts.
 - [ ] Add and verify `bash run-tests.sh --focus test_<area>.py` for one affected test module without running the full suite.
+- [ ] Run `bash run-tests.sh --focus test_run_tests_runner.py` first to verify the runner's empty-selection and smoke/UI preflight guards; then run the focused module for the code change under review.
 - [ ] Preserve `bash run-tests.sh --all` as the complete regression and branch-coverage integration gate.
 - [ ] Confirm every mode records exact branch/commit, environment, command, test output, failures and a shareable ZIP report.
 - [ ] Verify disposable test data and token redaction remain active in every mode.
