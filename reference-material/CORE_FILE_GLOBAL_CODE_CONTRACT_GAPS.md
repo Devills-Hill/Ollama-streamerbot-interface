@@ -2,7 +2,7 @@
 
 **Reference snapshot:** user-supplied `streambot.web-main.zip`, reviewed 2026-12-23.  
 **Repository baseline:** `develop`, reviewed 2026-12-24.  
-**Scope:** 12 Core sub-action pages covering custom C# execution, file/folder operations, file tails and global variables.
+**Scope:** 13 Core sub-action pages covering custom C# execution, file/folder operations, file tails and global variables.
 
 ## Custom C# execution
 
@@ -57,7 +57,7 @@ A future implementation needs a bounded watcher service, path authorization, res
 
 ## Summary
 
-- Reference pages reviewed in this slice: **12**.
+- Reference pages reviewed in this slice: **13**.
 - Exact behavioral matches identified: **0**.
 - Partial native matches: **0**.
 - Unsupported categories: arbitrary C# execution, file/folder I/O, file-tail lifecycle and cross-invocation global state.
