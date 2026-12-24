@@ -6,6 +6,7 @@ intentionally small and exact; unsupported trigger semantics never match.
 from __future__ import annotations
 
 from collections import OrderedDict
+import json
 import threading
 from typing import Any, Mapping
 
@@ -168,17 +169,31 @@ class NativeActionTriggerRouter:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
                 matches.append((action_id, ExecutionContext(arguments=action_arguments)))
 
-        # Only claim a delivery after it has at least one valid destination.
-        # Unmatched or malformed snapshots must not poison the bounded cache
-        # and suppress a later retry after definitions become available.
         key = event.deduplication_key
-        if matches and key is not None:
-            # Claim and prune atomically across provider callback threads.
+        if key is not None and matches:
+            # Track claims per action: one queue-admission failure can be
+            # released and retried without replaying actions already admitted.
+            claimed: list[tuple[str, ExecutionContext]] = []
             with self._seen_lock:
-                if key in self._seen:
-                    return []
-                self._seen[key] = None
-                self._seen.move_to_end(key)
+                for action_id, context in matches:
+                    claim_key = json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":"))
+                    if claim_key in self._seen:
+                        continue
+                    self._seen[claim_key] = None
+                    self._seen.move_to_end(claim_key)
+                    claimed.append((action_id, context))
                 while len(self._seen) > self.max_seen_deliveries:
                     self._seen.popitem(last=False)
+            matches = claimed
         return matches
+
+    def release_claim(self, event: NormalizedEvent, action_id: str) -> None:
+        """Release one delivery/action claim when queue admission did not succeed."""
+        if not isinstance(event, NormalizedEvent) or not isinstance(action_id, str) or not action_id:
+            return
+        key = event.deduplication_key
+        if key is None:
+            return
+        claim_key = json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":"))
+        with self._seen_lock:
+            self._seen.pop(claim_key, None)
