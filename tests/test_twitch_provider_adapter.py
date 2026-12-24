@@ -234,6 +234,20 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             normalized_twitch_event_to_runtime(event)
 
 
+class NativeTwitchAdapterStoppingStateTests(unittest.TestCase):
+    def test_stopping_transport_is_not_reported_as_connected(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth=FakeOAuth(),
+                client_id="client-1", websocket_client=socket,
+            )
+            adapter.connect()
+            socket.state = "stopping"
+            self.assertEqual(adapter.state, "stopping")
+            self.assertFalse(adapter.is_connected)
+
 if __name__ == "__main__":
     unittest.main()
 
