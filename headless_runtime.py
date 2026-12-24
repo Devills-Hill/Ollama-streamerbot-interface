@@ -2685,7 +2685,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # Keep the failure visible and release the queue task exactly
                 # once; the next event can then be processed independently.
                 with self._lock:
-                    self._last_error = f"{type(exc).__name__}: {exc}"[:300]
+                    self._last_error = f"{type(exc).__name__}: event handler failed"
                     self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     self._event_consumer_error_count += 1
                 self._log(f"Event handling failed: {type(exc).__name__}.")
