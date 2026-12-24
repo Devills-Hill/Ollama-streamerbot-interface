@@ -107,3 +107,7 @@ This is meaningful implementation, not release acceptance. The offline replay ha
 3. Correct the earlier Twitch chat/moderation audit wording to reflect the service/runtime provider wiring now confirmed in source.
 4. Extend the deterministic HeadlessRuntime replay harness across mapper-supported native Twitch event families. The current slice admits chat, follow, raid, all four mapper-supported subscription event types (subscribe, gift, message/resub and end), reward-redemption and stream lifecycle fixtures, with regression cases for action identity, offline lifecycle handling and unsupported-event rejection. These tests are committed but not executed; this does not close P0.
 5. Start P2 user membership groups only after the baseline and runtime safety tests are green.
+
+## Trigger filter validation follow-up — 2026-12-24
+
+A focused router review found malformed numeric range filters could raise during comparisons rather than fail closed. Raid viewer-count and reward-cost bounds now require non-negative integer values (excluding booleans), reject inverted ranges and reject invalid event values when filtering. Regression coverage includes malformed types, booleans, negatives, inverted ranges and preservation of the delivery claim for a later valid definition. The source and test commits are present, but tests remain unexecuted. P0 exact-HEAD execution is still the next verification gate.
