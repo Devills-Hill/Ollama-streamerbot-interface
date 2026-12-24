@@ -1654,7 +1654,11 @@ class TwitchEventSubWebSocketClient:
                     self._keepalive_timeout = timeout
                     try:
                         old.close()
-                    except Exception:
+                    except BaseException:
+                        # The replacement has already completed its welcome and
+                        # now owns the active session. Failure to close the
+                        # retired socket must not tear down that healthy session
+                        # or trigger a redundant fresh-session reconciliation.
                         pass
                     finally:
                         # Retire the old handoff socket immediately; retaining
