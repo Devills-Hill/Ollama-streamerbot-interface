@@ -110,7 +110,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.action_files_root.mkdir(parents=True, exist_ok=True)
         self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
         self.membership_group_store = MembershipGroupStore(self.data_dir / "membership_groups.json")
-        self.action_global_variable_store = GlobalVariableStore(self.data_dir / "action_global_variables.json")
+        self.action_global_variable_store = GlobalVariableStore(self.data_dir / "action-global-variables" / "globals.json")
         self.native_action_service = NativeActionService(
             self.action_definition_store, self.action_execution_history,
             invocation_journal=invocation_journal,
