@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 import tempfile
 import threading
 from pathlib import Path
@@ -20,6 +21,42 @@ DEFAULT_RETENTION = 50000
 MAX_RETENTION = 50000
 MAX_BYTES = 8 * 1024 * 1024
 
+_PROCESS_LOCKS: dict[str, dict[str, Any]] = {}
+_PROCESS_LOCKS_GUARD = threading.RLock()
+
+
+def _acquire_process_lock(path: Path) -> tuple[int, threading.RLock]:
+    lock_path = path.with_name(path.name + ".lock")
+    key = str(lock_path.absolute())
+    with _PROCESS_LOCKS_GUARD:
+        existing = _PROCESS_LOCKS.get(key)
+        if existing is not None:
+            return existing["fd"], existing["thread_lock"]
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(lock_path, flags, 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise OSError("Durable deduplication lock is not a regular file.")
+            if os.name == "posix":
+                if info.st_uid != os.geteuid() or info.st_nlink != 1:
+                    raise OSError("Durable deduplication lock ownership or link count is unsafe.")
+                if stat.S_IMODE(info.st_mode) & 0o077:
+                    raise OSError("Durable deduplication lock permissions are too broad.")
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except Exception:
+            os.close(fd)
+            raise
+        thread_lock = threading.RLock()
+        _PROCESS_LOCKS[key] = {"fd": fd, "thread_lock": thread_lock}
+        return fd, thread_lock
+
 
 class DurableDispatchDedupeStore:
     def __init__(self, path: str | Path, *, max_entries: int = DEFAULT_RETENTION) -> None:
@@ -27,7 +64,7 @@ class DurableDispatchDedupeStore:
             raise ValueError("Durable deduplication retention is outside the supported range.")
         self.path = Path(path)
         self.max_entries = max_entries
-        self._lock = threading.RLock()
+        self._process_lock_fd, self._lock = _acquire_process_lock(self.path)
 
     @staticmethod
     def _fingerprint(event_id: str) -> str:
@@ -38,9 +75,24 @@ class DurableDispatchDedupeStore:
 
     def _read(self) -> dict[str, Any]:
         try:
-            raw = self.path.read_bytes()
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
             return {"schema_version": SCHEMA_VERSION, "revision": 0, "fingerprints": []}
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+                raise OSError("Durable deduplication store is unsafe or oversized.")
+            if os.name == "posix" and (
+                info.st_uid != os.geteuid() or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) & 0o077
+            ):
+                raise OSError("Durable deduplication store ownership or permissions are unsafe.")
+            with os.fdopen(fd, "rb") as stream:
+                fd = -1
+                raw = stream.read(MAX_BYTES + 1)
+        finally:
+            if fd >= 0:
+                os.close(fd)
         if len(raw) > MAX_BYTES:
             raise ValueError("Durable deduplication store exceeds its size limit.")
         value = json.loads(raw.decode("utf-8"))
@@ -57,6 +109,13 @@ class DurableDispatchDedupeStore:
 
     def _write(self, value: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        parent = self.path.parent.lstat()
+        if stat.S_ISLNK(parent.st_mode) or not stat.S_ISDIR(parent.st_mode):
+            raise OSError("Durable deduplication directory is unsafe.")
+        if os.name == "posix" and (
+            parent.st_uid != os.geteuid() or stat.S_IMODE(parent.st_mode) & 0o077
+        ):
+            raise OSError("Durable deduplication directory ownership or permissions are unsafe.")
         encoded = json.dumps(value, separators=(",", ":"), allow_nan=False).encode("utf-8")
         if len(encoded) > MAX_BYTES:
             raise ValueError("Durable deduplication store exceeds its size limit.")
