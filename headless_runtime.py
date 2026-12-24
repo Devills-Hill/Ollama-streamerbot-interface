@@ -3021,6 +3021,40 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native reward redemption action dispatch was blocked: {type(exc).__name__}.")
+        native_ad_break_event = (
+            source.casefold() == "twitch" and event_type.casefold() == "adbreakstarting"
+            and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+        )
+        if native_ad_break_event:
+            requester = data.get("requestor") if isinstance(data.get("requestor"), dict) else {}
+            broadcaster = data.get("broadcaster") if isinstance(data.get("broadcaster"), dict) else {}
+            try:
+                self.native_action_service.dispatch_event(
+                    NormalizedEvent(
+                        provider="twitch", platform="twitch",
+                        event_type="channel.ad_break.begin",
+                        channel_id=data["meta"].get("channel_id"),
+                        account_id=data["meta"].get("channel_id"),
+                        actor_id=requester.get("id") if isinstance(requester.get("id"), str) else None,
+                        occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                        delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                        data={
+                            "broadcaster_user_id": data["meta"].get("channel_id"),
+                            "broadcaster_user_login": broadcaster.get("login"),
+                            "broadcaster_user_name": broadcaster.get("name"),
+                            "requester_user_id": requester.get("id"),
+                            "requester_user_login": requester.get("login"),
+                            "requester_user_name": requester.get("name"),
+                            "duration_seconds": data.get("lengthSeconds"),
+                            "started_at": data.get("createdAt"),
+                            "is_automatic": data.get("isAutomatic"),
+                        },
+                    ),
+                    safety_check=lambda: self._native_action_safety_check(generation),
+                )
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native ad-break action dispatch was blocked: {type(exc).__name__}.")
         if native_reward_update_event:
             redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
             try:
