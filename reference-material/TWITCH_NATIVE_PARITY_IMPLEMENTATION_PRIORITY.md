@@ -410,3 +410,6 @@ The active journal reader preserves the primary JSON/parser exception if closing
 ## P0 active journal raw-descriptor cleanup precedence — 2026-12-24
 
 Active journal setup/validation failures remain primary if closing the raw descriptor before stream ownership transfer also fails. Regression committed, not executed; exact-HEAD validation remains pending and no Twitch live-provider acceptance is implied.
+
+
+**P0 journal-boundary update:** active invocation journal reads now enforce the byte cap during the read itself and verify descriptor stability afterward, closing a growth-after-fstat gap. Regression coverage is committed but not executed. This is baseline safety work only; P0 compile/test/container validation remains open.
