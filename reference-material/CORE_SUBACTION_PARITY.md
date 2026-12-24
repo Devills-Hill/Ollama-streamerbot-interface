@@ -48,8 +48,8 @@
 | `core/logic/get-input` | Get Input | No verified native mapping; unsupported for compatibility claims. |
 | `core/logic/get-random-number` | Get Random Number | `random.number` — Native analogue; bounds, precision and output-variable semantics not parity-verified. |
 | `core/logic/if-else` | If / Else | `condition` — Native conditional branch exists; upstream condition/config semantics not parity-verified. |
-| `core/logic/loop-break` | Loop Break | No verified native mapping; unsupported for compatibility claims. |
-| `core/logic/loop-continue` | Loop Continue | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/loop-break` | Loop Break | `logic.loop-break` — exits only the nearest active lexical While frame; parent action continues. Outside-loop use fails closed. Native analogue only; serialized contract remains unverified. |
+| `core/logic/loop-continue` | Loop Continue | `logic.loop-continue` — skips the remainder of the current iteration and re-evaluates the nearest active While condition. Outside-loop use fails closed. Native analogue only; serialized contract remains unverified. |
 | `core/logic/switch` | Switch | No verified native mapping; unsupported for compatibility claims. |
 | `core/logic/while` | While | `logic.while` — implemented with live variable/argument comparison, bounded 1–1,000 iteration cap, shared deadline/step/cancellation budgets and nested child execution. Native analogue only; upstream auto-type and exact comparison contract remain unverified. |
 | `core/midi/control-change` | Control Change | No verified native mapping; unsupported for compatibility claims. |
