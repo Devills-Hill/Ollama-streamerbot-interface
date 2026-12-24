@@ -20,6 +20,7 @@ class StrictInvocationJournalJsonTests(unittest.TestCase):
             '{"schema_version":1,"revision":0,"records":[{"job_id":"a","job_id":"b","action_id":"x","queue_id":"default","status":"pending","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]}',
             '{"schema_version":1,"revision":NaN,"records":[]}',
             '{"schema_version":1,"revision":Infinity,"records":[]}',
+            '{"schema_version":1,"revision":0,"records":' + '[' * 1500 + '0' + ']' * 1500 + '}',
         )
         for payload in invalid_documents:
             with self.subTest(payload=payload), tempfile.TemporaryDirectory() as directory:
@@ -34,6 +35,7 @@ class StrictInvocationJournalJsonTests(unittest.TestCase):
             '{"schema_version":1,"revision":0,"records":[{"job_id":"a","job_id":"b","action_id":"x","queue_id":"default","status":"pending","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]}',
             '{"schema_version":1,"revision":NaN,"records":[]}',
             '{"schema_version":1,"revision":-Infinity,"records":[]}',
+            '{"schema_version":1,"revision":0,"records":' + '[' * 1500 + '0' + ']' * 1500 + '}',
         )
         for payload in invalid_documents:
             with self.subTest(payload=payload), tempfile.TemporaryDirectory() as directory:
