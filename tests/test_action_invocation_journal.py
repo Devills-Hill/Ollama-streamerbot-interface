@@ -1944,3 +1944,56 @@ class CandidateDescriptorCloseNoRetryTests(unittest.TestCase):
             self.assertEqual(evidence.read_bytes(), payload)
             self.assertEqual(list(recovery.glob("*.candidate")), [])
             self.assertEqual(list(recovery.glob(".*.tmp")), [])
+
+
+class CandidateCleanupErrorPrecedenceTests(unittest.TestCase):
+    def test_directory_close_failure_does_not_mask_temporary_cleanup_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            evidence_name = "native_action_invocations-preserved.evidence"
+            evidence = recovery / evidence_name
+            payload = json.dumps(
+                {"schema_version": 1, "revision": 0, "records": []},
+                separators=(",", ":"),
+            ).encode()
+            evidence.write_bytes(payload)
+            evidence.chmod(0o600)
+            recovery_info = recovery.stat()
+            real_close = os.close
+            real_fsync = os.fsync
+            real_unlink = os.unlink
+
+            def fail_candidate_sync(fd):
+                info = os.fstat(fd)
+                if stat.S_ISREG(info.st_mode) and info.st_ino != evidence.stat().st_ino:
+                    raise OSError("injected candidate file sync failure")
+                return real_fsync(fd)
+
+            def fail_temp_unlink(path, *args, **kwargs):
+                if isinstance(path, str) and path.startswith(".native-action-invocation-candidate-"):
+                    raise OSError("injected temporary cleanup failure")
+                return real_unlink(path, *args, **kwargs)
+
+            def close_directory_then_raise(fd):
+                try:
+                    info = os.fstat(fd)
+                except OSError:
+                    return real_close(fd)
+                if (info.st_dev, info.st_ino) == (recovery_info.st_dev, recovery_info.st_ino):
+                    real_close(fd)
+                    raise OSError("injected recovery directory close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "fsync", side_effect=fail_candidate_sync):
+                with patch.object(journal_module.os, "unlink", side_effect=fail_temp_unlink):
+                    with patch.object(journal_module.os, "close", side_effect=close_directory_then_raise):
+                        with self.assertRaises(journal_module.JournalCandidateCleanupError) as raised:
+                            create_journal_restore_candidate(root, evidence_name)
+
+            self.assertTrue(raised.exception.filename.startswith(".native-action-invocation-candidate-"))
+            self.assertEqual(raised.exception.operation_error, "OSError")
+            self.assertEqual(raised.exception.cleanup_error, "OSError")
+            self.assertTrue(any(recovery.glob(".*.tmp")))
+            self.assertEqual(evidence.read_bytes(), payload)
