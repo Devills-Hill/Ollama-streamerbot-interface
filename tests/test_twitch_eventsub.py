@@ -1767,3 +1767,36 @@ class TwitchEventSubChainedReconnectTests(unittest.TestCase):
         self.assertEqual(len(sockets), 3)
         self.assertTrue(all(sock.closed for sock in sockets))
         self.assertEqual(client.state, "stopped")
+
+
+class TwitchEventSubSubscriptionShutdownTests(unittest.TestCase):
+    def test_shutdown_during_optional_reconciliation_skips_remaining_families(self):
+        calls = []
+        client = None
+
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                event_type = desired[0]["type"]
+                calls.append(event_type)
+                if event_type == "stream.online":
+                    client._request_stop()
+                return {
+                    "matched": [{"subscription_id": event_type, "status": "enabled"}],
+                    "created": [], "missing": [],
+                }
+
+        reconciler = Reconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=reconciler,
+            broadcaster_subscription_client=reconciler,
+            on_event=lambda event: True,
+        )
+
+        result = client._subscribe("session-1")
+
+        self.assertEqual(calls, [CHAT_MESSAGE_TYPE, "stream.online"])
+        self.assertNotIn("follows", result)
+        self.assertNotIn("raids", result)
+        self.assertNotIn("reward_redemptions", result)
+        self.assertNotIn("channel_subscriptions", result)
