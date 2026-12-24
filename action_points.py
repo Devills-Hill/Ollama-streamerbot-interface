@@ -286,6 +286,10 @@ class PointsStore:
         if amount < 0: raise ValueError("Spend amount cannot be negative.")
         return self._change(definition_id, platform, user_id, -amount, operation_id=operation_id, reason=reason)
 
+    def update(self, definition_id, platform, user_id, delta, *, operation_id=None, reason="") -> int:
+        return self._change(definition_id, platform, user_id, self._amount(delta, "Update amount"),
+                            operation_id=operation_id, reason=reason)
+
     def set_balance(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
         definition_id = self._text(definition_id, "Definition ID", 64)
         platform = self._text(platform, "Platform", 48)
