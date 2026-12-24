@@ -136,6 +136,29 @@ class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
         self.assertEqual(session.calls[1]["timeout"], (1, 1))
         self.assertTrue(all(response.closed for response in session.responses))
 
+    def test_remaining_deadline_is_passed_to_oauth_provider(self):
+        clock = {"now": 10.0}
+        class BoundedTokenProvider:
+            def __init__(self): self.timeouts = []
+            def get_valid_access_token(self):
+                raise AssertionError("Bounded OAuth method should be preferred")
+            def get_valid_access_token_with_timeout(self, timeout):
+                self.timeouts.append(timeout)
+                return "token"
+        class Session:
+            def get(self, url, **kwargs):
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+        provider = BoundedTokenProvider()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", provider, session=Session(),
+            monotonic=lambda: clock["now"],
+        )
+        self.assertEqual(
+            client.list_subscriptions(deadline=15.0),
+            [],
+        )
+        self.assertEqual(provider.timeouts, [(3, 5)])
+
     def test_expired_deadline_prevents_create_request(self):
         clock = {"now": 10.0}
         class Session:
