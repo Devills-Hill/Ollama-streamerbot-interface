@@ -1591,6 +1591,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         except BaseException:
             return False
 
+    def _native_action_final_effect_interlocks_allow(
+        self, safety_check: Callable[[], bool], *, chat_output: bool = False,
+    ) -> bool:
+        """Re-read owner controls immediately before an external provider call."""
+        if not self._native_action_final_safety_allows(safety_check):
+            return False
+        try:
+            settings = self.settings_provider()
+        except BaseException:
+            return False
+        return (
+            isinstance(settings, dict)
+            and settings.get("action_execution_enabled") is True
+            and settings.get("offline_mode") is not True
+            and (not chat_output or settings.get("chat_output_enabled", True) is True)
+        )
+
     def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool], *, diagnostic_kind: str = "action_chat"):
         """Send one native action message through the active provider under current interlocks."""
         from provider_contracts import DeliveryResult
@@ -1653,6 +1670,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
                                       detail="The active chat provider does not support chat output.")
+            # Provider selection and capability discovery can execute adapter
+            # code. Re-read all owner controls after that work, at the actual
+            # transport boundary, so a slow/faulty capability property cannot
+            # leave a stale authorization decision in force.
+            if not self._native_action_final_effect_interlocks_allow(safety_check, chat_output=True):
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "authorization_blocked")
+                return DeliveryResult("runtime", outbound.platform, "permanent_failure",
+                                      detail="Runtime safety interlocks changed before chat delivery.")
             try:
                 delivery = sender(outbound)
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
@@ -1715,6 +1740,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support moderation.")
+            if not self._native_action_final_effect_interlocks_allow(safety_check):
+                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
+                return DeliveryResult("runtime", "twitch", "permanent_failure",
+                                      detail="Runtime safety interlocks changed before moderation.")
             try:
                 result = moderator(user_id, duration_seconds, reason)
                 self._record_output_diagnostic("moderation", "twitch", getattr(result, "status", "unknown"), "provider_confirmed" if getattr(result, "status", None) == "sent" else "provider_rejected")
@@ -1774,6 +1803,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support this moderation operation.")
+            if not self._native_action_final_effect_interlocks_allow(safety_check):
+                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
+                return DeliveryResult("runtime", "twitch", "permanent_failure",
+                                      detail="Runtime safety interlocks changed before moderation.")
             try:
                 result = method(user_id, reason) if operation == "ban" else method(user_id)
                 self._record_output_diagnostic("moderation", "twitch", getattr(result, "status", "unknown"), "provider_confirmed" if getattr(result, "status", None) == "sent" else "provider_rejected")
