@@ -6123,3 +6123,8 @@ The two installation-time active-journal checks now share the same stability exp
 ## Evidence-preview dual descriptor-close failure — 2026-12-24
 
 `inspect_journal_evidence()` now retains both cleanup failures when closing the pinned recovery-directory descriptor fails and best-effort closure of an already-open evidence descriptor also fails. The directory-close failure remains the surfaced cleanup error, with the evidence-descriptor close failure retained as its cause; an earlier validation/open error still remains primary. Added a regression asserting both close attempts occur exactly once and both failures remain in the exception chain. Source/test committed; execution remains pending. Phase 0 validation remains open.
+
+
+## Active journal parser stream-close error precedence — 2026-12-24
+
+ActionInvocationJournal._read() now closes its owned text stream explicitly and preserves a JSON/parser failure if stream closure also fails, chaining the close error instead of allowing the context-manager close to mask the primary failure. The bounded deep-nesting RecursionError translation remains a ValueError. Added a combined JSON-decode/stream-close regression asserting one close attempt and the primary parser exception. Source/test committed; execution remains pending. Phase 0 validation remains open.
