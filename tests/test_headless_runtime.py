@@ -3793,6 +3793,44 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+
+    def test_native_action_chat_contains_fatal_provider_capability_failures(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        for failure in ("adapter_selection", "connection_property"):
+            with self.subTest(failure=failure):
+                runtime = self.make_runtime()
+                calls = []
+
+                class BrokenAdapter:
+                    def send_chat(self, message):
+                        calls.append(message)
+                        return DeliveryResult("twitch", "twitch", "sent")
+
+                    @property
+                    def is_connected(self):
+                        raise SystemExit("private provider capability detail")
+
+                if failure == "adapter_selection":
+                    runtime._active_provider_adapter = Mock(
+                        side_effect=SystemExit("private adapter selection detail"),
+                    )
+                else:
+                    runtime.native_twitch_adapter = BrokenAdapter()
+
+                result = runtime._send_native_action_chat(
+                    OutboundMessage(platform="twitch", message="must not send"),
+                    lambda: True,
+                )
+                self.assertEqual(result.status, "retryable_failure")
+                self.assertIn("capability is unavailable", result.detail)
+                self.assertNotIn("private", result.detail)
+                self.assertEqual(calls, [])
+                diagnostics = runtime.snapshot()["output_diagnostics"]
+                self.assertEqual(diagnostics[-1]["reason"], "provider_capability_exception")
+                runtime.native_action_service.shutdown()
+
+
 class NativeOutboundEffectSerializationTests(unittest.TestCase):
     def make_runtime(self):
         return HeadlessChatbotRuntime(
