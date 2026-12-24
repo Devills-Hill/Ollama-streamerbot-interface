@@ -66,7 +66,7 @@ class NativeDispatchService:
                 item["admitted"] += 1
             elif outcome == "dispatched_to_handler":
                 item["dispatched"] += 1
-            elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost"}:
+            elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"}:
                 item["failed"] += 1
             else:
                 item["suppressed"] += 1
