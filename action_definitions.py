@@ -143,7 +143,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Delay contains unsupported configuration fields.")
         if kind == "random.number":
             mode = config.get("mode", "between")
-            if mode not in {"between", "float"}:
+            if not isinstance(mode, str) or mode not in {"between", "float"}:
                 raise ValueError("Random number mode must be between or float.")
             if mode == "between":
                 low, high = config.get("minimum"), config.get("maximum")
