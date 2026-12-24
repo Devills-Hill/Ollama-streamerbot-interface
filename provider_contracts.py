@@ -5,7 +5,7 @@ module intentionally imports no provider transport or SDK modules.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 import re
 
@@ -47,6 +47,17 @@ class NormalizedEvent:
     delivery_id: str | None
     data: dict[str, Any]
     version: int = CONTRACT_VERSION
+    _data_json: str = field(init=False, repr=False, compare=False)
+
+    def __getattribute__(self, name: str) -> Any:
+        if name == "data":
+            try:
+                encoded = object.__getattribute__(self, "_data_json")
+            except AttributeError:
+                return object.__getattribute__(self, name)
+            import json
+            return json.loads(encoded)
+        return object.__getattribute__(self, name)
 
     def __post_init__(self) -> None:
         for field in ("provider", "platform"):
@@ -68,9 +79,10 @@ class NormalizedEvent:
             raise ValueError("data must contain finite JSON-compatible values.") from exc
         if len(encoded.encode("utf-8")) > MAX_TEXT * 4:
             raise ValueError("data exceeds the normalized event size limit.")
-        # Detach nested lists/objects as well as the top-level mapping; a frozen
-        # event must not retain mutable containers owned by the provider callback.
-        object.__setattr__(self, "data", json.loads(encoded))
+        # Keep only canonical serialized state. Each read returns a detached
+        # mapping so callers cannot mutate the event through nested containers.
+        object.__setattr__(self, "_data_json", encoded)
+        object.__setattr__(self, "data", None)
 
     @property
     def deduplication_key(self) -> str | None:
