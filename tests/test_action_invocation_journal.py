@@ -2515,6 +2515,38 @@ class JournalBoundedReadRaceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "changed or exceeded its size limit while being read"):
                     journal._read()
 
+    def test_same_size_content_change_during_read_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(path)
+            original = b'{"schema_version":1,"revision":0,"records":[]}'
+            path.write_bytes(original)
+            real_fdopen = os.fdopen
+
+            class RewritingStream:
+                def __init__(self, stream):
+                    self.stream = stream
+
+                def read(self, size):
+                    data = self.stream.read(size)
+                    replacement = b'{"schema_version":1,"revision":1,"records":[]}'
+                    self.asserted_same_size = len(replacement) == len(original)
+                    with path.open("r+b") as target:
+                        target.write(replacement)
+                        target.flush()
+                        os.fsync(target.fileno())
+                    return data
+
+                def fileno(self):
+                    return self.stream.fileno()
+
+                def close(self):
+                    return self.stream.close()
+
+            with patch.object(journal_module.os, "fdopen", side_effect=lambda *a, **k: RewritingStream(real_fdopen(*a, **k))):
+                with self.assertRaisesRegex(ValueError, "changed while being read"):
+                    journal._read()
+
     def test_read_is_limited_to_max_bytes_plus_one(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "invocations.json"
