@@ -320,3 +320,8 @@ A late cleanup error after journal replacement could previously escape as a plai
 ## P0 pre-restore backup close boundary — 2026-12-24
 
 The restore backup writer now distinguishes descriptor-close failure after complete backup publication from ordinary pre-publication write failure. It raises `JournalRestoreBackupDurabilityUncertain` with backup identity and digest, while aborting before active-journal replacement. Regression verifies preserved backup bytes and unchanged active journal. Test committed, not executed; exact-HEAD validation remains open.
+
+
+## P0 recovery-directory close after backup publication — 2026-12-24
+
+Restore now classifies a late close failure on the pinned recovery-directory descriptor after forensic backup publication as `JournalRestoreBackupDurabilityUncertain`, preserving backup identity and aborting replacement. Secondary cleanup failure cannot mask the primary backup uncertainty. Regression committed, not executed; exact-HEAD validation remains open.
