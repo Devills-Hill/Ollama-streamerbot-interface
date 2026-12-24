@@ -18,6 +18,10 @@
 
 **P1 replay safety coverage update:** the deterministic HeadlessRuntime fixture suite now has a committed emergency-stop regression for native chat output. This is source/test coverage only; it does not establish passing execution or live Twitch acceptance. Exact-HEAD test execution remains part of P0/P1 exit evidence.
 
+
+
+**P1 replay safety coverage update:** deterministic HeadlessRuntime replay now has committed regressions for emergency stop, offline mode and the global native-action execution disable switch. These are source/test coverage only; execution and live-provider acceptance remain unverified.
+
 ## 2. Ranked work packages
 
 | Rank | Work package | Classification | Why this order | Exit evidence |
