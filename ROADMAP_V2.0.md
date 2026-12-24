@@ -5878,3 +5878,8 @@ A scheduler review found the invalid-worker-count error claimed a maximum of 32 
 ## Per-action worker-share minimum correction — 2026-12-24
 
 A scheduler policy review found the configured per-action worker percentage was not strictly honored at its lower boundary: `max(2, configured_worker_limit)` allowed two concurrent workers even when a 1% share on an eight-worker queue rounded up to one. The floor is now one worker, with the queue's configured worker count still acting as the ceiling. Added a concurrency regression that holds the first action worker, verifies a different action can progress, and verifies a second invocation of the restricted action cannot start. Source commit `9b3fb4c6063805168c53663797b891116a031d6d`; test commit `7db828f8ef805495c42d380f458f5c0be6db9b91`. Tests remain unexecuted; Phase 0 validation remains open.
+
+
+## Queue shutdown retry diagnostic reset — 2026-12-24
+
+A lifecycle review found `last_shutdown_wait_timed_out` remained true after a later successful blocking shutdown retry. The scheduler now clears that diagnostic at the start of each `wait=True` shutdown attempt, then sets it again only if that attempt still has live workers at its deadline. Non-blocking shutdown requests do not erase the result of the most recent wait attempt. Added a regression that forces an immediate timeout, releases the worker and verifies a successful retry clears the stale diagnostic. Source commit `327a5cfd4cf296c17702c29ea4d0db78d943c3f0`; test commit `38dc7869774ef91cb74e76cf3469bfd8ae2360c2`. Tests remain unexecuted; Phase 0 validation remains open.
