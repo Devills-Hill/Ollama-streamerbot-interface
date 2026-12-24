@@ -781,6 +781,25 @@ def test_stable_event_key_supports_nested_ids_and_rejects_unstable_values():
 
 
 
+def test_stable_event_key_uses_matching_provider_delivery_id():
+    first = stable_event_key("Twitch", "ChatMessage", {
+        "meta": {"provider": "twitch", "delivery_id": "eventsub-123"},
+    })
+    same = stable_event_key("twitch", "chatmessage", {
+        "meta": {"provider": "Twitch", "delivery_id": "eventsub-123"},
+    })
+    different = stable_event_key("Twitch", "ChatMessage", {
+        "meta": {"provider": "twitch", "delivery_id": "eventsub-124"},
+    })
+    mismatched_provider = stable_event_key("Twitch", "ChatMessage", {
+        "meta": {"provider": "other", "delivery_id": "eventsub-123"},
+    })
+    assert first
+    assert first == same
+    assert first != different
+    assert mismatched_provider is None
+
+
 def test_stable_event_key_falls_back_to_timestamp_and_canonical_payload():
     first = stable_event_key("Twitch", "Follow", {"userName": "Viewer"}, "2026-12-17T12:00:00Z")
     same = stable_event_key("twitch", "follow", {"userName": "Viewer"}, "2026-12-17T12:00:00Z")
