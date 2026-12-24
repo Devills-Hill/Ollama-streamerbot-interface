@@ -1,0 +1,390 @@
+"""Durable transactional points ledger for native automation.
+
+Balances are integer minor units, scoped by definition + platform + immutable user ID.
+Every mutation and its audit record publish in one atomic document replacement.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import stat
+import tempfile
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator
+
+SCHEMA_VERSION = 1
+MAX_STORE_BYTES = 64 * 1024 * 1024
+MAX_DEFINITIONS = 64
+MAX_BALANCES = 500_000
+MAX_LEDGER = 200_000
+MAX_GROUPS = 10_000
+MAX_TEXT = 256
+MAX_BALANCE = 2**53 - 1
+_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+class PointsStore:
+    """Concurrency-safe, atomic points definitions, balances and ledger."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
+        with _LOCKS_GUARD:
+            self._lock = _LOCKS.setdefault(str(self.path.absolute()), threading.RLock())
+
+    @contextmanager
+    def _guard(self) -> Iterator[None]:
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        info = self.path.parent.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise OSError("Unsafe points store directory.")
+        if os.name == "posix":
+            if info.st_uid != os.geteuid():
+                raise OSError("Unsafe points store directory owner.")
+            os.chmod(self.path.parent, 0o700)
+        with self._lock:
+            fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                lock_info = os.fstat(fd)
+                if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_nlink != 1:
+                    raise OSError("Unsafe points store lock.")
+                if os.name == "posix":
+                    if lock_info.st_uid != os.geteuid() or stat.S_IMODE(lock_info.st_mode) & 0o077:
+                        raise OSError("Unsafe points store lock permissions.")
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                else:
+                    import msvcrt
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                yield
+            finally:
+                try:
+                    if os.name == "posix":
+                        import fcntl
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    else:
+                        import msvcrt
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                finally:
+                    os.close(fd)
+
+    @staticmethod
+    def _text(value: Any, label: str, maximum: int = MAX_TEXT) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+            raise ValueError(f"{label} must be non-empty bounded text.")
+        if any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in value):
+            raise ValueError(f"{label} contains unsupported characters.")
+        value.encode("utf-8")
+        return value.strip()
+
+    @staticmethod
+    def _amount(value: Any, label: str = "Amount", *, allow_zero: bool = True) -> int:
+        if type(value) is not int or (not allow_zero and value == 0) or abs(value) > MAX_BALANCE:
+            raise ValueError(f"{label} must be a bounded integer.")
+        return value
+
+    @staticmethod
+    def _empty() -> dict[str, Any]:
+        return {"schema_version": SCHEMA_VERSION, "definitions": {}, "balances": {},
+                "user_multipliers": {}, "group_multipliers": {}, "memberships": {},
+                "ledger": [], "operation_ids": []}
+
+    @classmethod
+    def _validate(cls, d: Any) -> dict[str, Any]:
+        required = {"schema_version", "definitions", "balances", "user_multipliers",
+                    "group_multipliers", "memberships", "ledger", "operation_ids"}
+        if not isinstance(d, dict) or set(d) != required or type(d["schema_version"]) is not int or d["schema_version"] != SCHEMA_VERSION:
+            raise ValueError("Points store schema is invalid.")
+        limits = (("definitions", MAX_DEFINITIONS), ("balances", MAX_BALANCES),
+                  ("user_multipliers", MAX_BALANCES), ("group_multipliers", MAX_GROUPS),
+                  ("memberships", MAX_BALANCES), ("ledger", MAX_LEDGER), ("operation_ids", MAX_LEDGER))
+        for key, limit in limits:
+            if not isinstance(d[key], (dict, list)) or len(d[key]) > limit:
+                raise ValueError("Points store exceeds a collection limit.")
+        for definition_id, definition in d["definitions"].items():
+            cls._text(definition_id, "Definition ID", 64)
+            if (not isinstance(definition, dict) or set(definition) != {"name", "currency", "starting_balance"}
+                    or type(definition["starting_balance"]) is not int
+                    or not 0 <= definition["starting_balance"] <= MAX_BALANCE):
+                raise ValueError("Points definition is invalid.")
+            cls._text(definition["name"], "Definition name")
+            cls._text(definition["currency"], "Currency")
+        for key, value in d["balances"].items():
+            cls._text(key, "Balance key", 768)
+            cls._amount(value, "Balance")
+            if value < 0:
+                raise ValueError("Points balances cannot be negative.")
+        for key, value in d["user_multipliers"].items():
+            cls._text(key, "User multiplier key", 768)
+            if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 1000:
+                raise ValueError("User multiplier is invalid.")
+        for key, value in d["group_multipliers"].items():
+            cls._text(key, "Group multiplier key", 512)
+            if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 1000:
+                raise ValueError("Group multiplier is invalid.")
+        for key, members in d["memberships"].items():
+            cls._text(key, "Membership key", 768)
+            if not isinstance(members, list) or len(members) > MAX_BALANCES:
+                raise ValueError("Group membership is invalid.")
+            if len(set(members)) != len(members):
+                raise ValueError("Group membership contains duplicates.")
+            for member in members:
+                cls._text(member, "Group member", 768)
+        for entry in d["ledger"]:
+            if (not isinstance(entry, dict) or set(entry) != {"operation_id", "timestamp", "definition_id", "platform", "user_id", "delta", "balance", "reason"}
+                    or type(entry["delta"]) is not int or type(entry["balance"]) is not int
+                    or entry["balance"] < 0 or abs(entry["delta"]) > MAX_BALANCE):
+                raise ValueError("Points ledger entry is invalid.")
+        if len(set(d["operation_ids"])) != len(d["operation_ids"]):
+            raise ValueError("Points operation IDs are duplicated.")
+        return d
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except FileNotFoundError:
+            return self._empty()
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_STORE_BYTES:
+                raise OSError("Points store is unsafe or oversized.")
+            if os.name == "posix" and (info.st_uid != os.geteuid() or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) & 0o077):
+                raise OSError("Points store permissions are unsafe.")
+            with os.fdopen(fd, "rb") as stream:
+                fd = -1
+                raw = stream.read(MAX_STORE_BYTES + 1)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if len(raw) > MAX_STORE_BYTES:
+            raise ValueError("Points store exceeds its size limit.")
+        try:
+            return self._validate(json.loads(raw.decode("utf-8")))
+        except (UnicodeError, json.JSONDecodeError, RecursionError):
+            raise ValueError("Points store is corrupt.") from None
+
+    def _write(self, d: dict[str, Any]) -> None:
+        raw = json.dumps(self._validate(d), ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        if len(raw) > MAX_STORE_BYTES:
+            raise ValueError("Points store exceeds its size limit.")
+        fd, tmp = tempfile.mkstemp(prefix=".points-", dir=self.path.parent)
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+            os.replace(tmp, self.path)
+            directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        finally:
+            try: os.unlink(tmp)
+            except FileNotFoundError: pass
+
+    def _mutate(self, fn):
+        with self._guard():
+            d = self._read()
+            result, changed = fn(d)
+            if changed:
+                self._write(d)
+            return result
+
+    @staticmethod
+    def _balance_key(definition_id: str, platform: str, user_id: str) -> str:
+        return json.dumps([definition_id, platform.casefold(), user_id], ensure_ascii=False, separators=(",", ":"))
+
+    @staticmethod
+    def _multiplier_key(definition_id: str, platform: str, user_id: str) -> str:
+        return json.dumps([definition_id, platform.casefold(), user_id], ensure_ascii=False, separators=(",", ":"))
+
+    def define(self, definition_id: Any, name: Any, currency: Any, starting_balance: Any = 0) -> dict[str, Any]:
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        definition = {"name": self._text(name, "Definition name"),
+                      "currency": self._text(currency, "Currency"),
+                      "starting_balance": self._amount(starting_balance, "Starting balance")}
+        if definition["starting_balance"] < 0:
+            raise ValueError("Starting balance cannot be negative.")
+        def op(d):
+            if definition_id in d["definitions"]:
+                raise ValueError("Points definition already exists.")
+            if len(d["definitions"]) >= MAX_DEFINITIONS:
+                raise ValueError("Points definition capacity reached.")
+            d["definitions"][definition_id] = definition
+            return dict(definition), True
+        return self._mutate(op)
+
+    def get_definition(self, definition_id: Any) -> dict[str, Any] | None:
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        with self._guard():
+            value = self._read()["definitions"].get(definition_id)
+            return dict(value) if value else None
+
+    def reset_definition(self, definition_id: Any) -> bool:
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        def op(d):
+            if definition_id not in d["definitions"]:
+                return False, False
+            d["definitions"][definition_id]["starting_balance"] = 0
+            return True, True
+        return self._mutate(op)
+
+    def get_balance(self, definition_id: Any, platform: Any, user_id: Any) -> int:
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        platform = self._text(platform, "Platform", 48)
+        user_id = self._text(user_id, "User ID", 256)
+        with self._guard():
+            d = self._read()
+            if definition_id not in d["definitions"]:
+                raise KeyError("Points definition not found.")
+            return d["balances"].get(self._balance_key(definition_id, platform, user_id),
+                                     d["definitions"][definition_id]["starting_balance"])
+
+    def _change(self, definition_id, platform, user_id, delta, *, operation_id=None, reason="") -> int:
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        platform = self._text(platform, "Platform", 48)
+        user_id = self._text(user_id, "User ID", 256)
+        delta = self._amount(delta, allow_zero=True)
+        reason = self._text(reason, "Reason", 512) if reason else ""
+        op_id = self._text(operation_id, "Operation ID", 128) if operation_id is not None else ""
+        key = self._balance_key(definition_id, platform, user_id)
+        def op(d):
+            if definition_id not in d["definitions"]:
+                raise KeyError("Points definition not found.")
+            if op_id and op_id in d["operation_ids"]:
+                return d["balances"].get(key, d["definitions"][definition_id]["starting_balance"]), False
+            old = d["balances"].get(key, d["definitions"][definition_id]["starting_balance"])
+            new = old + delta
+            if not 0 <= new <= MAX_BALANCE:
+                raise ValueError("Points balance would be outside the supported range.")
+            if len(d["ledger"]) >= MAX_LEDGER or len(d["operation_ids"]) >= MAX_LEDGER:
+                raise ValueError("Points ledger capacity reached.")
+            d["balances"][key] = new
+            entry_id = op_id or f"ledger-{len(d['ledger']) + 1}"
+            d["ledger"].append({"operation_id": entry_id, "timestamp": datetime.now(timezone.utc).isoformat(),
+                                "definition_id": definition_id, "platform": platform, "user_id": user_id,
+                                "delta": delta, "balance": new, "reason": reason})
+            d["operation_ids"].append(entry_id)
+            return new, True
+        return self._mutate(op)
+
+    def award(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
+        amount = self._amount(amount)
+        if amount < 0: raise ValueError("Award amount cannot be negative.")
+        return self._change(definition_id, platform, user_id, amount, operation_id=operation_id, reason=reason)
+
+    def spend(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
+        amount = self._amount(amount)
+        if amount < 0: raise ValueError("Spend amount cannot be negative.")
+        return self._change(definition_id, platform, user_id, -amount, operation_id=operation_id, reason=reason)
+
+    def set_balance(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
+        amount = self._amount(amount)
+        current = self.get_balance(definition_id, platform, user_id)
+        return self._change(definition_id, platform, user_id, amount-current, operation_id=operation_id, reason=reason)
+
+    def transfer(self, definition_id, source_platform, source_id, target_platform, target_id, amount, *, operation_id=None) -> tuple[int, int]:
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        source_platform = self._text(source_platform, "Source platform", 48)
+        target_platform = self._text(target_platform, "Target platform", 48)
+        source_id = self._text(source_id, "Source user ID", 256)
+        target_id = self._text(target_id, "Target user ID", 256)
+        amount = self._amount(amount, allow_zero=False)
+        if amount < 0: raise ValueError("Transfer amount must be positive.")
+        if source_platform.casefold() == target_platform.casefold() and source_id == target_id:
+            raise ValueError("Cannot transfer points to the same user.")
+        op_id = self._text(operation_id, "Operation ID", 128) if operation_id is not None else ""
+        source_key = self._balance_key(definition_id, source_platform, source_id)
+        target_key = self._balance_key(definition_id, target_platform, target_id)
+        def op(d):
+            if definition_id not in d["definitions"]: raise KeyError("Points definition not found.")
+            if op_id and op_id in d["operation_ids"]:
+                return (d["balances"].get(source_key, 0), d["balances"].get(target_key, 0)), False
+            definition = d["definitions"][definition_id]
+            source = d["balances"].get(source_key, definition["starting_balance"])
+            target = d["balances"].get(target_key, definition["starting_balance"])
+            if source < amount: raise ValueError("Insufficient points.")
+            if target + amount > MAX_BALANCE: raise ValueError("Target points balance exceeds the supported range.")
+            if len(d["ledger"]) + 2 > MAX_LEDGER or len(d["operation_ids"]) + 2 > MAX_LEDGER:
+                raise ValueError("Points ledger capacity reached.")
+            source -= amount; target += amount
+            timestamp = datetime.now(timezone.utc).isoformat()
+            transfer_id = op_id or f"transfer-{len(d['ledger']) + 1}"
+            for suffix, platform, user_id, delta, balance in (("source", source_platform, source_id, -amount, source),
+                                                               ("target", target_platform, target_id, amount, target)):
+                ledger_id = transfer_id + ":" + suffix
+                d["ledger"].append({"operation_id": ledger_id, "timestamp": timestamp,
+                                    "definition_id": definition_id, "platform": platform, "user_id": user_id,
+                                    "delta": delta, "balance": balance, "reason": "transfer"})
+                d["operation_ids"].append(ledger_id)
+            d["balances"][source_key] = source; d["balances"][target_key] = target
+            return (source, target), True
+        return self._mutate(op)
+
+    def set_user_multiplier(self, definition_id, platform, user_id, multiplier):
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        key = self._multiplier_key(definition_id, self._text(platform, "Platform", 48), self._text(user_id, "User ID", 256))
+        if type(multiplier) not in (int, float) or not math.isfinite(multiplier) or not 0 <= multiplier <= 1000:
+            raise ValueError("Multiplier must be finite and between 0 and 1000.")
+        return self._mutate(lambda d: (d["user_multipliers"].__setitem__(key, float(multiplier)) or float(multiplier), True))
+
+    def get_user_multiplier(self, definition_id, platform, user_id):
+        key = self._multiplier_key(self._text(definition_id, "Definition ID", 64), self._text(platform, "Platform", 48), self._text(user_id, "User ID", 256))
+        with self._guard(): return self._read()["user_multipliers"].get(key, 1.0)
+
+    def set_group_multiplier(self, definition_id, group, multiplier):
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        group = self._text(group, "Group", 128)
+        if type(multiplier) not in (int, float) or not math.isfinite(multiplier) or not 0 <= multiplier <= 1000:
+            raise ValueError("Multiplier must be finite and between 0 and 1000.")
+        key = json.dumps([definition_id, group.casefold()], separators=(",", ":"))
+        def op(d): d["group_multipliers"][key] = float(multiplier); return float(multiplier), True
+        return self._mutate(op)
+
+    def get_group_multiplier(self, definition_id, group):
+        key = json.dumps([self._text(definition_id, "Definition ID", 64), self._text(group, "Group", 128).casefold()], separators=(",", ":"))
+        with self._guard(): return self._read()["group_multipliers"].get(key, 1.0)
+
+    def remove_group_multiplier(self, definition_id, group):
+        key = json.dumps([self._text(definition_id, "Definition ID", 64), self._text(group, "Group", 128).casefold()], separators=(",", ":"))
+        def op(d):
+            if key not in d["group_multipliers"]: return False, False
+            del d["group_multipliers"][key]; return True, True
+        return self._mutate(op)
+
+    def set_group_members(self, platform, group, user_ids):
+        platform = self._text(platform, "Platform", 48); group = self._text(group, "Group", 128)
+        if not isinstance(user_ids, list) or len(user_ids) > MAX_BALANCES: raise ValueError("Group member list is invalid.")
+        members = sorted({self._text(user_id, "User ID", 256) for user_id in user_ids})
+        key = json.dumps([platform.casefold(), group.casefold()], separators=(",", ":"))
+        return self._mutate(lambda d: (len(members), not (d["memberships"].__setitem__(key, members) is None and False)))
+
+    def leaderboard(self, definition_id, count=10, offset=0, platform=None):
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        if type(count) is not int or not 1 <= count <= 100 or type(offset) is not int or not 0 <= offset <= 100_000:
+            raise ValueError("Leaderboard count/offset is outside supported bounds.")
+        with self._guard():
+            d = self._read(); definition = d["definitions"].get(definition_id)
+            if definition is None: raise KeyError("Points definition not found.")
+            rows = []
+            for key, balance in d["balances"].items():
+                try: def_id, row_platform, user_id = json.loads(key)
+                except (ValueError, TypeError): continue
+                if def_id == definition_id and (platform is None or row_platform == platform.casefold()):
+                    rows.append({"platform": row_platform, "user_id": user_id, "points": balance})
+            rows.sort(key=lambda row: (-row["points"], row["platform"], row["user_id"]))
+            return rows[offset:offset+count]
+
+    def count_users(self, definition_id, platform=None):
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        with self._guard():
+            d = self._read()
+            return sum(1 for key in d["balances"] if (lambda parts: parts[0] == definition_id and (platform is None or parts[1] == platform.casefold()))(json.loads(key)))
