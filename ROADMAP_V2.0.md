@@ -5051,3 +5051,14 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Execute the nested snapshot and authorization regressions and the focused service/runtime suites on current `develop`.
 
 **Evidence boundary:** this repairs a test-harness dependency found during source review; it is not a test-pass claim.
+
+
+## V2.0 Native Actions — nested-reference revision policy — December 24, 2026
+
+- [x] Adopt latest-at-entry binding for each `action.run` reference: when a parent reaches a nested step, resolve the latest committed enabled child definition, capture its detached snapshot and execute that exact snapshot.
+- [x] Explicitly reject invocation-wide graph pinning for the current contract. Different nested edges in one root invocation may therefore observe different committed revisions if edits occur between their respective entry points.
+- [x] Add a deterministic three-level regression: edit the grandchild immediately after the child snapshot is captured, then prove the grandchild reference resolves and executes the newer revision when that nested step is reached.
+- [ ] Execute nested snapshot, authorization, cycle, depth, shared-step-budget and cancellation regressions plus focused action-service/runtime suites on current `develop`.
+- [ ] Browser-accept the documented edit-during-execution behavior before claiming full composition parity.
+
+**Contract:** nested references are late-bound per edge, not frozen as one invocation-wide action graph. Once a given child snapshot is captured, edits after that capture do not mutate that child invocation. Subsequent nested references resolve independently when reached.
