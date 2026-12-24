@@ -113,6 +113,56 @@ class DispatchGate:
             self._reservations[token] = (profile_key, user_key, previous_profile, previous_user)
             return True, "reserved", token
 
+    def inspect(self, profile: dict[str, Any], context: dict[str, Any], *,
+                permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
+                now: float | None = None) -> tuple[bool, str]:
+        """Read current eligibility without reserving or mutating throttle state."""
+        if not isinstance(profile, dict) or not isinstance(context, dict):
+            return False, "invalid_context"
+        if profile.get("enabled") is not True:
+            return False, "disabled"
+        if profile.get("mode") == "observe_only":
+            return False, "observe_only"
+        permission = profile.get("permission", "everyone")
+        if permission != "everyone":
+            if permission_resolver is None:
+                return False, "permission_unverified"
+            try:
+                if permission_resolver(permission, context) is not True:
+                    return False, "permission_denied"
+            except Exception:
+                return False, "permission_unverified"
+        timestamp = self._clock() if now is None else now
+        cooldown = profile.get("cooldown_seconds", 0)
+        per_user = profile.get("per_user_cooldown_seconds", 0)
+        limit = profile.get("rate_limit_per_minute", 1)
+        if (isinstance(timestamp, bool) or not isinstance(timestamp, (int, float))
+                or not math.isfinite(timestamp)
+                or isinstance(cooldown, bool) or not isinstance(cooldown, int) or cooldown < 0
+                or isinstance(per_user, bool) or not isinstance(per_user, int) or per_user < 0
+                or isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 120):
+            return False, "invalid_policy"
+        profile_key = self._key(profile)
+        user_id = context.get("user_id")
+        if per_user and (not isinstance(user_id, str) or not user_id.strip()):
+            return False, "user_identity_missing"
+        user_key = (profile_key, user_id.strip()[:256]) if per_user else None
+        with self._lock:
+            if any(item[0] == profile_key for item in self._reservations.values()):
+                return False, "in_flight"
+            last = self._profile_last.get(profile_key)
+            if last is not None and timestamp - last[0] < cooldown:
+                return False, "cooldown"
+            if user_key is not None:
+                user_last = self._user_last.get(user_key)
+                if user_last is not None and timestamp - user_last[0] < per_user:
+                    return False, "per_user_cooldown"
+            events = self._profile_events.get(profile_key, ())
+            recent = sum(1 for stamp, _ in events if 0 <= timestamp - stamp < 60)
+            if recent >= limit:
+                return False, "rate_limit"
+        return True, "eligible"
+
     def commit(self, token: object) -> bool:
         """Make a successful reservation permanent for cooldown/rate accounting."""
         with self._lock:
