@@ -5235,3 +5235,11 @@ A follow-up to revocation handling found the aggregate broadcaster subscription 
 ## EventSub terminal authorization state survives explicit stop — 2026-12-24
 
 A lifecycle review found that the worker's finalizer preserved `authorization_revoked` and `authorization_error`, but a later call to the public `stop()` method unconditionally replaced either terminal state with `stopped` when the worker had already exited. The stop path now preserves those authorization states while retaining normal `stopping`/ `stopped` behavior for ordinary shutdown. Added regressions for both authorization terminal states. Tests are committed but not executed. This is diagnostic-state correctness; provider-side subscription reconciliation and live recovery remain open.
+
+
+## Read-only Twitch EventSub inventory — 2026-12-24
+
+- Added `TwitchEventSubSubscriptionClient.list_subscriptions()` for authenticated Helix EventSub inventory retrieval, including optional status filtering and bounded pagination (maximum 20 pages of up to 100 records).
+- Validates subscription identifiers, type/version/status, condition and transport metadata; rejects malformed records, repeated cursors and pagination beyond the configured bound. Returns only selected non-secret metadata.
+- Authentication and transient HTTP failures retain their distinct worker-facing error semantics. This is a read-only inventory primitive; no subscription deletion, duplicate creation avoidance, or automatic reconciliation is claimed yet.
+- Added pagination, metadata and invalid-bound/cursor regressions. Tests are committed but not executed; live Twitch and full-suite acceptance remain open.
