@@ -6151,3 +6151,6 @@ Review of the atomic journal writer found that failures from fchmod or fdopen oc
 
 
 - [x] Preserve the primary journal write/flush/fsync exception when temporary-stream close also fails. The writer now closes explicitly and chains the close failure beneath the original error; a regression verifies the target is not published and the temporary file is removed. Test committed; execution remains pending.
+
+
+- [x] Preserve a directory-fsync failure when closing the pinned parent-directory descriptor also fails after journal replacement. The fsync error remains primary and the close error is chained; regression asserts one close attempt, published target visibility and no leftover temporary file. Test committed; execution remains pending.
