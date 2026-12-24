@@ -6043,3 +6043,8 @@ Extended the descriptor-close containment to the candidate-temp, unverified-evid
 
 
 **Evidence-preview descriptor cleanup regression:** `inspect_journal_evidence()` now closes an already-open evidence-file descriptor if closing the pinned recovery-directory descriptor raises `OSError`. This prevents a descriptor leak on the exceptional path while preserving fail-closed preview behavior. A focused regression injects the directory-close failure, verifies the evidence descriptor is closed, and confirms evidence bytes remain unchanged. Test committed, not executed.
+
+
+## Restore recovery-directory close after backup publication — 2026-12-24
+
+A close failure on the caller-owned pinned recovery-directory descriptor after the pre-restore backup helper returns could previously obscure the identity of a complete backup. Restore now raises `JournalRestoreBackupDurabilityUncertain` with filename, size and digest, aborting active-journal replacement. If the backup helper already raised that uncertainty, a secondary directory-close failure cannot mask it. Regression verifies the preserved backup and unchanged active journal. Test committed, not executed; Phase 0 exact-HEAD validation remains open.
