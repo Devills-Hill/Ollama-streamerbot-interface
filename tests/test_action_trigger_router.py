@@ -190,10 +190,6 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(len(router._seen), 2)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_subscription_trigger_matches_tier_and_gift_status(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
@@ -230,6 +226,10 @@ if __name__ == "__main__":
             action("follow-match", "channel.follow", config={"actor_id": "viewer-1"})])), 1)
         self.assertEqual(NativeActionTriggerRouter().route(event, [
             action("follow-no-match", "channel.follow", config={"actor_id": "other"})]), [])
+
+if __name__ == "__main__":
+    unittest.main()
+
 
 
 class StreamLifecycleTriggerRouterTests(unittest.TestCase):
