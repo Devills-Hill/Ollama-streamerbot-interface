@@ -634,6 +634,42 @@ if __name__ == "__main__":
 
 
 class ConcurrentEventDispatchRetryTests(unittest.TestCase):
+    def test_duplicate_delivery_wait_is_bounded_and_registry_entry_is_released(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from action_queue import QueueSchedulerError
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            service._event_dispatch_lock_timeout_seconds = 0.01
+            event = NormalizedEvent(provider="twitch", platform="twitch",
+                event_type="channel.chat.message", channel_id="channel-1", actor_id="actor-1",
+                occurred_at=None, delivery_id="bounded-lock-wait", data={"text": "hello"})
+            entered = threading.Event()
+            release = threading.Event()
+
+            def hold_delivery():
+                with service._event_dispatch_guard(event):
+                    entered.set()
+                    if not release.wait(timeout=2):
+                        raise TimeoutError("test synchronization timed out")
+
+            try:
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    holder = pool.submit(hold_delivery)
+                    self.assertTrue(entered.wait(timeout=1))
+                    with self.assertRaises(QueueSchedulerError):
+                        service.dispatch_event(event, safety_check=lambda: True)
+                    release.set()
+                    holder.result(timeout=2)
+                self.assertEqual(service._event_dispatch_locks, {})
+            finally:
+                release.set()
+                service.shutdown()
+
+
     def test_concurrent_duplicate_waits_for_failed_admission_then_routes_released_action(self):
         from concurrent.futures import ThreadPoolExecutor
         from action_queue import QueueSchedulerError
