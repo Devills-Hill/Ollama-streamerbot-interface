@@ -159,8 +159,8 @@ class ProviderContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Capability("chat.output", [])
         self.assertEqual(Capability("chat.output", "supported", "  Ready  ").reason, "Ready")
-        for reason in ("unsafe\nreason", "unsafe\x00reason", "unsafe\x7freason"):
-            with self.subTest(reason=repr(reason)), self.assertRaises(ValueError):
+        for reason in ("unsafe\nreason", "unsafe\x00reason", "unsafe\x7freason", "unsafe\ud800reason"):
+            with self.subTest(reason="invalid diagnostic text"), self.assertRaises(ValueError):
                 Capability("chat.output", "supported", reason)
         with self.assertRaises(ValueError):
             Capability("chat.output", "supported", "x" * 513)
@@ -217,8 +217,8 @@ class ProviderContractTests(unittest.TestCase):
         for status in ("maybe", [], None):
             with self.subTest(status=status), self.assertRaises(ValueError):
                 DeliveryResult("native", "twitch", status)
-        for detail in ("provider\nsecret", "provider\x00secret", "provider\x7fsecret"):
-            with self.subTest(detail=repr(detail)), self.assertRaises(ValueError):
+        for detail in ("provider\nsecret", "provider\x00secret", "provider\x7fsecret", "provider\ud800secret"):
+            with self.subTest(detail="invalid diagnostic text"), self.assertRaises(ValueError):
                 DeliveryResult("native", "twitch", "unknown", detail=detail)
         with self.assertRaises(ValueError):
             DeliveryResult("native", "twitch", "unknown", detail="x" * 513)
