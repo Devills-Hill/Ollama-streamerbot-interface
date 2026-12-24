@@ -3160,6 +3160,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
         entry = runtime.snapshot()["output_diagnostics"][-1]
         self.assertEqual((entry["kind"], entry["status"], entry["reason"]),
                          ("event", "retryable_failure", "provider_disconnected"))
+
+        class BrokenCapabilityAdapter:
+            @property
+            def is_connected(self):
+                raise SystemExit("private provider capability detail")
+            def send_chat(self, outbound):
+                raise AssertionError("capability failure must block transport")
+
+        runtime.native_twitch_adapter = BrokenCapabilityAdapter()
+        self.assertFalse(runtime._send_runtime_message(
+            "capability-failed event", runtime.session_generation,
+            output_kind="event", event_source="Twitch", event_type="Follow",
+        ))
+        entry = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual((entry["kind"], entry["status"], entry["reason"]),
+                         ("event", "retryable_failure", "provider_capability_exception"))
+        self.assertNotIn("private provider capability detail", repr(entry))
         runtime.native_action_service.shutdown()
 
     def test_event_reaction_emergency_stop_activated_during_generation_blocks_delivery(self):
