@@ -456,3 +456,6 @@ Cross-cutting P0 scheduler reliability: fatal exceptions from terminal invocatio
 
 
 Cross-cutting P0 scheduler reliability: fatal exceptions from the durable `running` journal transition now fail closed before action side effects, mark journal health degraded and block new admission. Regression committed, not executed; no Twitch parity or live acceptance is implied.
+
+
+Cross-cutting P0 scheduler reliability: fatal exceptions during durable pending-state admission now mark journal health degraded before propagation, preventing subsequent submissions after an ambiguous write. Regression committed, not executed; no Twitch parity or live acceptance is implied.
