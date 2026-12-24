@@ -80,7 +80,11 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.command":
             text = event.data.get("text")
             command = config.get("command")
-            if not isinstance(text, str) or not isinstance(command, str):
+            if ("case_sensitive" in config and not isinstance(config["case_sensitive"], bool)):
+                return False
+            if (not isinstance(text, str) or not isinstance(command, str)
+                    or not command or command != command.strip()
+                    or any(character.isspace() for character in command)):
                 return False
             actual = text.strip().split(maxsplit=1)[0] if text.strip() else ""
             if config.get("case_sensitive") is True:
