@@ -5513,3 +5513,8 @@ The native application-token boundary now validates access tokens against the RF
 ### Native Twitch credential JSON duplicate-key rejection — 2026-12-24
 
 The private native Twitch credential file was decoded with the standard JSON parser, which silently accepts duplicate object keys and keeps the last value. The file reader now rejects duplicate keys before validating the exact credential schema, preventing ambiguous credential documents from being interpreted differently by other tooling. Added a regression containing duplicate client_id fields. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
+
+
+### Native Twitch credential JSON nesting failure containment — 2026-12-24
+
+A bounded credential file can still contain deeply nested JSON that causes Python's decoder to raise RecursionError before schema validation. The credential reader now translates that parser-depth failure into its sanitized unreadable-storage ValueError, consistent with the boundary's malformed-JSON contract. Added a 2,000-level nesting regression. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
