@@ -32,6 +32,39 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.append(profile, "event-4", "raw_chat_payload")
 
+    def test_history_filters_and_paginates_newest_first(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = CommandRedeemHistoryStore(Path(directory) / "history.json")
+            command = {"kind": "command", "id": "command:one"}
+            redeem = {"kind": "redeem", "id": "redeem:one"}
+            store.append(command, "event-1", "admitted")
+            store.append(redeem, "event-2", "suppressed")
+            store.append(command, "event-3", "dispatched_to_handler")
+            page = store.snapshot(profile_id=command["id"], limit=1, offset=1)
+            self.assertEqual(page["records"][0]["outcome"], "admitted")
+            self.assertFalse(page["has_more"])
+            filtered = store.snapshot(outcome="suppressed")
+            self.assertEqual(filtered["matching"], 1)
+            self.assertEqual(filtered["records"][0]["profile_id"], redeem["id"])
+
+    def test_history_delete_is_revision_guarded_and_profile_scoped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = CommandRedeemHistoryStore(Path(directory) / "history.json")
+            command = {"kind": "command", "id": "command:one"}
+            redeem = {"kind": "redeem", "id": "redeem:one"}
+            store.append(command, "event-1", "admitted")
+            revision = store.snapshot()["revision"]
+            store.append(redeem, "event-2", "admitted")
+            with self.assertRaises(RuntimeError):
+                store.delete(profile_id=command["id"], expected_revision=revision)
+            current = store.snapshot()["revision"]
+            result = store.delete(profile_id=command["id"], expected_revision=current)
+            self.assertEqual(result["removed"], 1)
+            self.assertEqual(store.snapshot()["retained"], 1)
+            result = store.delete(expected_revision=result["revision"])
+            self.assertEqual(result["removed"], 1)
+            self.assertEqual(store.snapshot()["retained"], 0)
+
     def test_corrupt_history_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"
