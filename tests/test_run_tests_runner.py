@@ -88,7 +88,10 @@ class TestRunnerSelectionTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("expected 1 non-empty unittest run", result.stderr)
-        self.assertIn("Ran 0 tests", result.stdout + result.stderr)
+        report_dir = pathlib.Path(
+            (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
+        )
+        self.assertIn("Ran 0 tests", (report_dir / "python-tests.txt").read_text(encoding="utf-8"))
 
     def test_smoke_rejects_modules_with_zero_tests(self):
         required_modules = (
@@ -108,7 +111,10 @@ class TestRunnerSelectionTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("expected 6 non-empty unittest run", result.stderr)
-        self.assertIn("Ran 0 tests", result.stdout + result.stderr)
+        report_dir = pathlib.Path(
+            (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
+        )
+        self.assertIn("Ran 0 tests", (report_dir / "python-tests.txt").read_text(encoding="utf-8"))
 
     def test_focus_rejects_pattern_that_matches_no_test_module(self):
         result = self.run_runner(
