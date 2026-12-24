@@ -4764,3 +4764,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve lifecycle drain ordering so a callback racing with Stop/supersession is rejected and its queued item is drained before the lifecycle boundary completes.
 - [x] Add regression coverage proving runtime state-lock acquisition remains responsive while a producer waits on a full queue.
 - [ ] Execute runtime queue, shutdown and EventSub tests; stress-test lock ordering under simultaneous consumer, Stop and reconnect activity. No GitHub Actions.
+
+
+### Queue admission lock-order follow-up — December 24, 2026
+
+- [x] Move native connection-status queue draining outside the runtime state-lock critical section to preserve the admission-lock → state-lock order.
+- [x] Add a regression proving reconnect status can wait for queue draining without blocking independent runtime state access.
+- [ ] Execute both admission lock-order regressions plus runtime stop/reconnect tests; no execution evidence is available yet. No GitHub Actions.
