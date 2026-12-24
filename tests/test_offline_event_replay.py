@@ -1,7 +1,8 @@
 import json
 import unittest
 
-from offline_event_replay import execute_event_fixture, parse_event_fixture, replay_event_fixture
+from offline_event_replay import (execute_event_fixture, execute_runtime_event_fixture,
+                                  parse_event_fixture, replay_event_fixture)
 
 
 def fixture(events):
@@ -72,6 +73,41 @@ def executable_moderation_action():
 
 
 class OfflineEventReplayTests(unittest.TestCase):
+
+
+    def test_runtime_replay_uses_normalized_intake_queue_and_final_fake_transport(self):
+        definition = executable_action()
+        definition["triggers"] = [{
+            "id": "chat-message-trigger", "type": "chat.message",
+            "enabled": True, "config": {},
+        }]
+        result = execute_runtime_event_fixture(fixture([event()]), [definition])
+        self.assertEqual(result["events_admitted"], 1)
+        self.assertEqual(result["events_handled"], 1)
+        self.assertEqual(len(result["jobs"]), 1)
+        self.assertEqual(result["jobs"][0]["status"], "completed")
+        self.assertEqual(result["fake_outputs"], [{
+            "platform": "twitch", "message": "Hello viewer-1",
+        }])
+        self.assertTrue(result["runtime_connected"])
+        self.assertTrue(result["stream_live"])
+        self.assertFalse(result["provider_transports_used"])
+        self.assertFalse(result["inference_services_used"])
+        self.assertFalse(result["moderation_callbacks_configured"])
+
+    def test_runtime_replay_offline_mode_blocks_native_action_delivery(self):
+        definition = executable_action()
+        definition["triggers"] = [{
+            "id": "chat-message-trigger", "type": "chat.message",
+            "enabled": True, "config": {},
+        }]
+        result = execute_runtime_event_fixture(
+            fixture([event()]), [definition], runtime_settings={"offline_mode": True},
+        )
+        self.assertEqual(result["events_admitted"], 1)
+        self.assertEqual(result["events_handled"], 1)
+        self.assertEqual(result["jobs"], [])
+        self.assertEqual(result["fake_outputs"], [])
 
     def test_execution_replay_uses_native_queue_and_captures_chat_in_fake_sink(self):
         result = execute_event_fixture(fixture([event()]), [executable_action()])
