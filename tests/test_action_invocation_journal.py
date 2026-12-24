@@ -2296,3 +2296,44 @@ class RestorePinnedActiveVerificationPrecedenceTests(unittest.TestCase):
             self.assertEqual(active.read_bytes(), active_before)
             self.assertFalse(any(p.name.startswith(".action-invocations-restore-")
                                  for p in root.iterdir()))
+
+
+class JournalEvidencePreviewClosePrecedenceTests(unittest.TestCase):
+    def test_evidence_read_error_is_not_masked_by_descriptor_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            evidence_path = root / "journal-recovery" / evidence["filename"]
+            evidence_before = evidence_path.read_bytes()
+            real_open, real_read, real_close = os.open, os.read, os.close
+            evidence_fd = None
+            close_attempts = 0
+
+            def capture_evidence_open(path, flags, *args, **kwargs):
+                nonlocal evidence_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if path == evidence["filename"]:
+                    evidence_fd = fd
+                return fd
+
+            def fail_evidence_read(fd, size):
+                if evidence_fd is not None and fd == evidence_fd:
+                    raise OSError("injected evidence preview read failure")
+                return real_read(fd, size)
+
+            def close_evidence_then_raise(fd):
+                nonlocal close_attempts
+                if evidence_fd is not None and fd == evidence_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected evidence preview close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_evidence_open):
+                with patch.object(journal_module.os, "read", side_effect=fail_evidence_read):
+                    with patch.object(journal_module.os, "close", side_effect=close_evidence_then_raise):
+                        with self.assertRaisesRegex(OSError, "evidence preview read failure"):
+                            journal_module.inspect_journal_evidence(root, evidence["filename"])
+
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(evidence_path.read_bytes(), evidence_before)
