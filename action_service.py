@@ -49,6 +49,7 @@ class NativeActionService:
         chat_sender: Callable[[OutboundMessage, Callable[[], bool]], DeliveryResult] | None = None,
         moderation_timeout: Callable[[str, int, str, Callable[[], bool]], DeliveryResult] | None = None,
         moderation_action: Callable[[str, str, str, Callable[[], bool]], DeliveryResult] | None = None,
+        membership_group_resolver: Callable[[str, Mapping[str, Any]], bool] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -79,6 +80,9 @@ class NativeActionService:
         self.chat_sender = chat_sender
         self.moderation_timeout = moderation_timeout
         self.moderation_action = moderation_action
+        if membership_group_resolver is not None and not callable(membership_group_resolver):
+            raise ValueError("Membership group resolver must be callable.")
+        self.membership_group_resolver = membership_group_resolver
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
 
     def _register_safe_native_executors(self) -> None:
@@ -423,6 +427,8 @@ class NativeActionService:
             raise ValueError("A valid execution context is required.")
 
         frozen_context.metadata["_native_action_safety_check"] = safety_check
+        if self.membership_group_resolver is not None:
+            frozen_context.metadata["_native_action_membership_group_resolver"] = self.membership_group_resolver
 
         job_reference: list[str] = []
         def report_progress(progress: dict[str, Any]) -> None:
