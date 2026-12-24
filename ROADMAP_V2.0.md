@@ -5442,3 +5442,8 @@ The reconnect replacement socket was held only in a worker-local variable until 
 - [x] Reject timeout values above `threading.TIMEOUT_MAX` as well as non-finite, non-positive and invalid types. This prevents oversized finite values (including arbitrary-precision integers) from raising platform lock-acquisition overflow errors or escaping the intended sanitized validation boundary.
 - [x] Reuse one validator for static timeout tuples and dynamic timeout-provider values; add oversized integer and float regressions.
 - [ ] Execute focused OAuth tests and dependent EventSub suites from a clean checkout; Phase 0 acceptance remains open.
+
+
+## Shared Twitch HTTP JSON nesting boundary — 2026-12-24
+
+The shared bounded HTTP JSON reader now converts decoder `RecursionError` from deeply nested but byte-bounded provider responses into its documented `ValueError` parse-failure boundary. This prevents low-level recursion exceptions escaping OAuth and other consumers that classify malformed response data through `ValueError`; EventSub retains its existing defensive catch. Added a regression using a 2,000-level payload below the byte ceiling. Source and test are committed; execution, full regression, clean-container and live-provider acceptance remain open.
