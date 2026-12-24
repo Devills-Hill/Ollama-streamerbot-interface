@@ -355,6 +355,39 @@ class NativeActionService:
                             cancellation: threading.Event):
             return send_chat(config, context, cancellation, reply=True)
 
+        def queue_pause(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            queue_id = config.get("queue_id", "default")
+            try:
+                self.scheduler.pause(queue_id)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Action queue could not be paused; check the queue ID.")
+            return None
+
+        def queue_resume(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            queue_id = config.get("queue_id", "default")
+            try:
+                self.scheduler.resume(queue_id)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Action queue could not be resumed; check the queue ID.")
+            return None
+
+        def queue_clear(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            queue_id = config.get("queue_id", "default")
+            try:
+                self.scheduler.clear_pending(queue_id)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Pending actions could not be cleared; check the queue ID.")
+            return None
+
         for kind, executor in (
             ("chat.send", send_chat),
             ("chat.reply", send_chat_reply),
@@ -367,6 +400,9 @@ class NativeActionService:
             ("delay", delay),
             ("action.run", run_nested_action),
             ("log.write", write_log),
+            ("queue.pause", queue_pause),
+            ("queue.resume", queue_resume),
+            ("queue.clear", queue_clear),
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
