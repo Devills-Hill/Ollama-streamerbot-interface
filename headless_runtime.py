@@ -39,6 +39,7 @@ from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
 from action_service import NativeActionService
 from membership_groups import MembershipGroupStore
+from action_global_variables import GlobalVariableStore
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
@@ -109,6 +110,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.action_files_root.mkdir(parents=True, exist_ok=True)
         self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
         self.membership_group_store = MembershipGroupStore(self.data_dir / "membership_groups.json")
+        self.action_global_variable_store = GlobalVariableStore(self.data_dir / "action_global_variables.json")
         self.native_action_service = NativeActionService(
             self.action_definition_store, self.action_execution_history,
             invocation_journal=invocation_journal,
@@ -117,6 +119,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             moderation_action=self._moderate_native_action_user,
             membership_group_resolver=self._native_action_membership_group_contains,
             file_root=self.action_files_root,
+            global_variable_store=self.action_global_variable_store,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
