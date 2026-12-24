@@ -302,6 +302,10 @@ class TwitchEventSubTransientError(TwitchEventSubError):
     pass
 
 
+class TwitchEventSubShutdownError(TwitchEventSubError):
+    """An EventSub operation was abandoned between provider requests."""
+
+
 def _object(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise TwitchEventSubError(f"EventSub {label} is invalid.")
@@ -610,7 +614,7 @@ class TwitchEventSubSubscriptionClient:
                 close()
 
     def list_subscriptions(self, *, status: str | None = None,
-                           max_pages: int = 20) -> list[dict[str, Any]]:
+                           max_pages: int = 20, should_stop=None) -> list[dict[str, Any]]:
         """Read the authorized account's EventSub inventory with bounded pagination.
 
         Returns only validated, non-secret subscription metadata. This is
@@ -622,10 +626,14 @@ class TwitchEventSubSubscriptionClient:
             raise ValueError("A valid EventSub status filter is required.")
         if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 20:
             raise ValueError("EventSub inventory page bound is invalid.")
+        if should_stop is not None and not callable(should_stop):
+            raise ValueError("EventSub shutdown callback is invalid.")
         records = []
         cursor = None
         seen_cursors = set()
         for _ in range(max_pages):
+            if should_stop is not None and should_stop():
+                raise TwitchEventSubShutdownError("EventSub inventory stopped during shutdown.")
             try:
                 token = self.token_provider.get_valid_access_token()
             except TwitchUserOAuthTransientError:
@@ -653,6 +661,8 @@ class TwitchEventSubSubscriptionClient:
                     raise TwitchEventSubError("Twitch rejected the EventSub inventory request.")
                 try:
                     payload = read_bounded_json(response, _MAX_INVENTORY_RESPONSE_BYTES)
+                    if should_stop is not None and should_stop():
+                        raise TwitchEventSubShutdownError("EventSub inventory stopped during shutdown.")
                     page = payload["data"]
                     pagination = payload.get("pagination", {})
                     if not isinstance(page, list) or not isinstance(pagination, dict):
@@ -690,6 +700,8 @@ class TwitchEventSubSubscriptionClient:
                         raise ValueError
                     seen_cursors.add(next_cursor)
                     cursor = next_cursor
+                except TwitchEventSubShutdownError:
+                    raise
                 except requests.RequestException:
                     raise TwitchEventSubTransientError("Twitch EventSub inventory response failed.") from None
                 except (ValueError, TypeError, KeyError, RecursionError):
@@ -701,8 +713,8 @@ class TwitchEventSubSubscriptionClient:
         raise TwitchEventSubError("Twitch EventSub inventory exceeded the pagination limit.")
 
     def reconcile_subscriptions(self, desired: list[dict[str, Any]], *,
-                                session_id: str, max_conflict_retries: int = 2
-                                ) -> dict[str, Any]:
+                                session_id: str, max_conflict_retries: int = 2,
+                                should_stop=None) -> dict[str, Any]:
         """Create missing current-session subscriptions after a fresh inventory read.
 
         This operation never deletes subscriptions. A provider conflict triggers
@@ -713,9 +725,16 @@ class TwitchEventSubSubscriptionClient:
                 or not isinstance(max_conflict_retries, int)
                 or not 0 <= max_conflict_retries <= 3):
             raise ValueError("EventSub conflict retry bound is invalid.")
+        if should_stop is not None and not callable(should_stop):
+            raise ValueError("EventSub shutdown callback is invalid.")
+        def check_shutdown():
+            if should_stop is not None and should_stop():
+                raise TwitchEventSubShutdownError("EventSub reconciliation stopped during shutdown.")
         # Validate and normalize the desired specifications before any network call.
         plan_subscription_reconciliation(desired, [], session_id=session_id)
-        inventory = self.list_subscriptions()
+        check_shutdown()
+        inventory = self.list_subscriptions(should_stop=should_stop)
+        check_shutdown()
         plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
         created = []
         # Keep locally acknowledged creations authoritative during this call.
@@ -725,6 +744,7 @@ class TwitchEventSubSubscriptionClient:
         confirmed_created_inventory = []
         conflicts = 0
         for candidate in list(plan["missing"]):
+            check_shutdown()
             body = {
                 "type": candidate["type"], "version": candidate["version"],
                 "condition": candidate["condition"],
@@ -732,10 +752,12 @@ class TwitchEventSubSubscriptionClient:
             }
             while True:
                 try:
+                    check_shutdown()
                     result = self._create_subscription(
                         body, expected_type=candidate["type"], session_id=session_id,
                     )
                     created.append(result)
+                    check_shutdown()
                     confirmed_record = {
                         "id": result["subscription_id"], "type": candidate["type"],
                         "version": candidate["version"], "status": "enabled",
@@ -745,11 +767,15 @@ class TwitchEventSubSubscriptionClient:
                     confirmed_created_inventory.append(confirmed_record)
                     inventory.append(confirmed_record)
                     break
+                except TwitchEventSubShutdownError:
+                    raise
                 except TwitchEventSubConflictError:
+                    check_shutdown()
                     if conflicts >= max_conflict_retries:
                         raise
                     conflicts += 1
-                    inventory = self.list_subscriptions()
+                    inventory = self.list_subscriptions(should_stop=should_stop)
+                    check_shutdown()
                     inventory_ids = {item["id"] for item in inventory}
                     inventory.extend(
                         item for item in confirmed_created_inventory
@@ -1129,14 +1155,21 @@ class TwitchEventSubWebSocketClient:
                         }
                     break
                 try:
-                    state = reconcile([desired], session_id=kwargs["session_id"])
+                    if isinstance(reconciliation_client, TwitchEventSubSubscriptionClient):
+                        state = reconcile(
+                            [desired], session_id=kwargs["session_id"],
+                            should_stop=self._stop.is_set,
+                        )
+                    else:
+                        state = reconcile([desired], session_id=kwargs["session_id"])
                     if state.get("missing"):
                         raise TwitchEventSubError("Optional EventSub subscription remains missing.")
                     confirmed = state.get("matched") or state.get("created") or []
                     if len(confirmed) != 1:
                         raise TwitchEventSubError("Optional EventSub subscription was not confirmed.")
                     value[event_type] = {"status": "enabled"}
-                except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
+                except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError,
+                        TwitchEventSubShutdownError):
                     raise
                 except Exception as exc:
                     value[event_type] = {"status": "unavailable", "reason": type(exc).__name__}
@@ -1193,7 +1226,12 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id,
                 bot_user_id=self.bot_user_id, session_id=session_id,
             )
-            reconciliation = reconcile([desired_chat], session_id=session_id)
+            if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
+                reconciliation = reconcile(
+                    [desired_chat], session_id=session_id, should_stop=self._stop.is_set,
+                )
+            else:
+                reconciliation = reconcile([desired_chat], session_id=session_id)
             if reconciliation.get("missing"):
                 raise TwitchEventSubError(
                     "The required Twitch chat subscription remains missing after reconciliation."
