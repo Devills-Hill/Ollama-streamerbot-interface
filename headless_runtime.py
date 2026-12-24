@@ -69,7 +69,7 @@ from headless_event_policy import (
     event_reaction_cooldown_seconds,
 )
 from headless_chat_payload import parse_chat_payload as parse_headless_chat_payload
-from headless_chat_identity import normalize_bot_login, normalize_chat_identity, reply_target_login as parse_reply_target_login
+from headless_chat_identity import normalize_bot_login, normalize_chat_identity, resolve_bot_login, reply_target_login as parse_reply_target_login
 from headless_runtime_policy import bounded_int_setting
 from proactive_policy import proactive_eligible as evaluate_headless_proactive_eligibility
 from chat_trigger_policy import evaluate_chat_trigger
@@ -3151,7 +3151,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return
             self.last_chat_activity = time.monotonic()
         self._remember_stream_context(text, expected_generation=generation)
-        bot_login = normalize_bot_login(settings.get("bot_login"))
+        # In native Twitch mode the OAuth-validated bot account is authoritative.
+        # A stale/blank dashboard bot_login setting must not silently disable @mentions.
+        authenticated_bot_login = None
+        native_adapter = self.native_twitch_adapter
+        if native_adapter is not None:
+            try:
+                oauth_status = native_adapter.oauth.store.status()
+                if isinstance(oauth_status, dict):
+                    authenticated_bot_login = oauth_status.get("login")
+            except Exception:
+                # Keep the compatibility setting as a safe fallback; never guess an identity.
+                authenticated_bot_login = None
+        bot_login = resolve_bot_login(settings.get("bot_login"), authenticated_bot_login)
         login, display = normalize_chat_identity(chatter, data)
         if not bot_login or login == bot_login:
             return
