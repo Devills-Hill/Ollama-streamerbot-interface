@@ -5735,3 +5735,9 @@ Extended `execute_runtime_event_fixture` so its accepted event boundary is the p
 Added regression coverage for the six online/event families, stream-offline handling, unsupported-event rejection and the existing runtime safety-setting boundary. Fixtures use empty action bodies to verify event normalization, runtime queue/consumer handling, trigger routing and action admission without invoking provider side effects. The fake adapter remains isolated; no real provider transport, inference or moderation callback is used.
 
 This is committed test coverage, not an executed test result. No compile, focused test, full regression, browser, container or live-provider acceptance was performed in this session. Phase 0 remains open and must still be run locally against this exact `develop` HEAD; this Phase 1 replay expansion does not waive that gate.
+
+### Native subscription EventSub replay expansion — 2026-12-24
+
+- Extended deterministic HeadlessRuntime fixtures to cover all four subscription event types accepted by the native mapper: `channel.subscribe`, `channel.subscription.gift`, `channel.subscription.message` and `channel.subscription.end`.
+- Strengthened assertions to verify the correct action is dispatched for each event and that all four variants reach the shared `channel.subscription` trigger path.
+- Regression coverage is committed but not executed. This is mapper/replay coverage only; gift-bomb aggregation, upgrade/pay-it-forward classification, full subscription semantics and live acceptance remain open.
