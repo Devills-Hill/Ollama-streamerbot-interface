@@ -5826,3 +5826,20 @@ class ReusableSubactionSetAmbiguousResponseTests(unittest.TestCase):
         for operation in ("import", "update", "delete"):
             with self.subTest(operation=operation):
                 self.assertIn('handleReusableSetMutationError(error,"'+operation+'")', source)
+
+class ReusableSubactionSetSaveReconciliationTests(unittest.TestCase):
+    def test_reconciliation_can_refresh_while_mutation_wrapper_holds_write_guard(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        loader = source[source.index("const loadSubactionSets="):source.index("const handleReusableSetMutationError=")]
+        self.assertIn("({duringWrite=false}={})", loader)
+        self.assertIn("state.setsWriteInFlight&&!duringWrite", loader)
+        handler = source[source.index("const handleReusableSetMutationError="):source.index("const regenerateSubactionIds=")]
+        self.assertIn("loadSubactionSets({duringWrite:true})", handler)
+
+    def test_both_save_entry_points_warn_on_audit_failure_and_reconcile_ambiguous_errors(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        for start, end in (("const saveSelectedStepsAsSet=", "const saveSelectedSubactionSet="),
+                           ("const saveSelectedSubactionSet=", "const exportSubactionSets=")):
+            block = source[source.index(start):source.index(end)]
+            self.assertIn("data.audit_recorded===false", block)
+            self.assertIn('handleReusableSetMutationError(error,"save")', block)
