@@ -325,7 +325,13 @@ def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
             raw = raw.decode("utf-8")
         except UnicodeDecodeError:
             raise TwitchEventSubError("EventSub frame is not valid UTF-8.") from None
-    if not isinstance(raw, str) or len(raw.encode("utf-8")) > _MAX_FRAME_BYTES:
+    if not isinstance(raw, str):
+        raise TwitchEventSubError("EventSub frame is invalid.")
+    try:
+        encoded_size = len(raw.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise TwitchEventSubError("EventSub frame is not valid UTF-8.") from None
+    if encoded_size > _MAX_FRAME_BYTES:
         raise TwitchEventSubError("EventSub frame exceeds the size limit.")
     try:
         payload = json.loads(
