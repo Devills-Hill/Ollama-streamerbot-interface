@@ -29,7 +29,8 @@ from twitch_credentials import read_twitch_credentials
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_app_token import TwitchAppTokenProvider
 from twitch_helix import TwitchHelixClient
-from command_redeem_profiles import ProfileStore
+from command_redeem_profiles import EventRollStore, ProfileStore, render_template
+from command_redeem_service import NativeDispatchService
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
@@ -91,6 +92,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.data_dir = Path(data_dir)
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
         self.command_redeem_profile_store = ProfileStore(self.data_dir / "command_redeem_profiles.json")
+        self.command_redeem_dispatch = NativeDispatchService(
+            roll_store=EventRollStore(self.data_dir / "command_redeem_event_rolls.json")
+        )
         self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
         self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
         self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
@@ -440,6 +444,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._start_native_twitch_locked(settings)
             return
         self.native_action_service.start(timer_safety_check=lambda: self._native_action_safety_check(self.session_generation))
+        self.command_redeem_dispatch.start_workers(
+            lambda envelope: self._execute_native_command_redeem(envelope, self.session_generation),
+            workers=2,
+            permission_resolver=self._resolve_native_command_permission,
+        )
         streamerbot_host = os.environ.get("STREAMERBOT_HOST", "host.docker.internal").strip() or "host.docker.internal"
         streamerbot_port = int(os.environ.get("STREAMERBOT_PORT", "8080"))
         configured_url = str(settings.get("stream_url") or "").strip()
@@ -583,7 +592,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.native_twitch_adapter = None
             self.stop_event.set()
             self._discard_queued_events()
-            self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
+            self.command_redeem_dispatch.stop_workers(timeout=3.0)
+        self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
             raise
         self._status("Starting native Twitch")
 
@@ -989,6 +999,62 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 target=discover, name="localcast-capability-discovery", daemon=True
             )
             self.capability_thread.start()
+
+    def _native_command_output_safety_check(self, generation: int) -> bool:
+        settings = self.settings_provider()
+        with self._lock:
+            return (
+                self.session_generation == generation
+                and self.connected.is_set()
+                and self.stream_live.is_set()
+                and self.stream_state == "live"
+                and settings.get("chat_output_enabled", True) is True
+                and settings.get("offline_mode") is not True
+                and not emergency_stop_active(self.data_dir)
+            )
+
+    @staticmethod
+    def _resolve_native_command_permission(permission: str, context: dict[str, Any]) -> bool:
+        """Resolve only role evidence carried by the validated native chat event."""
+        roles = context.get("roles")
+        if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles):
+            return False
+        normalized = {role.casefold() for role in roles}
+        if permission == "everyone":
+            return True
+        if permission == "subscriber":
+            return bool(normalized & {"subscriber", "moderator", "broadcaster"})
+        if permission == "vip":
+            return bool(normalized & {"vip", "moderator", "broadcaster"})
+        if permission == "moderator":
+            return bool(normalized & {"moderator", "broadcaster"})
+        if permission == "broadcaster":
+            return "broadcaster" in normalized
+        return False
+
+    def _execute_native_command_redeem(self, envelope: Any, generation: int) -> None:
+        """Render a configured fixed response and send through final output interlocks."""
+        from provider_contracts import OutboundMessage
+        profile = envelope.profile
+        if profile.get("mode") != "fixed_template":
+            self._log("Native command/redeem profile was not dispatched: only fixed-template output is currently enabled.")
+            return
+        response = render_template(
+            profile.get("template", ""), envelope.context,
+            envelope.context.get("random_values", {}),
+        ).strip()
+        if not response:
+            return
+        delivery = self._send_native_action_chat(
+            OutboundMessage(platform="twitch", message=response),
+            safety_check=lambda: self._native_command_output_safety_check(generation),
+        )
+        if getattr(delivery, "status", "unknown") == "sent":
+            self._log("Native command/redeem response delivered.")
+        elif getattr(delivery, "status", "unknown") == "unknown":
+            self._log("Native command/redeem delivery outcome is unknown; automatic retry suppressed.")
+        elif getattr(delivery, "status", "unknown") == "retryable_failure":
+            raise RuntimeError("Native command/redeem output was not delivered.")
 
     def _native_action_safety_check(self, generation: int) -> bool:
         settings = self.settings_provider()
