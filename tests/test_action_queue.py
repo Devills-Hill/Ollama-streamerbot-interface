@@ -154,6 +154,20 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             release.set()
             scheduler.shutdown(wait=True, timeout=2)
 
+    def test_update_progress_rejects_invalid_job_identifiers(self):
+        progress = {
+            "step_id": "step-1",
+            "step_type": "action",
+            "step_name": "Example",
+            "state": "running",
+            "action_id": "action-1",
+            "depth": 0,
+            "step_started_at_monotonic": time.monotonic(),
+        }
+        for invalid_job_id in (None, "", [], {}, 123, "x" * 65):
+            with self.subTest(job_id=repr(invalid_job_id)):
+                self.assertFalse(self.scheduler.update_progress(invalid_job_id, progress))
+
     def test_progress_rejects_overlength_action_id_with_matching_prefix(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         started = threading.Event()
