@@ -25,6 +25,55 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_native_fixed_template_handler_uses_safe_rendering_and_output_boundary(self):
+        from command_redeem_queue import DispatchEnvelope
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        runtime = self.make_runtime()
+        sent = []
+        runtime._send_native_action_chat = Mock(
+            side_effect=lambda outbound, safety_check: (
+                sent.append((outbound, safety_check())) or
+                DeliveryResult("twitch", "twitch", "sent")
+            )
+        )
+        envelope = DispatchEnvelope(
+            provider_event_id="eventsub-1",
+            profile={
+                "mode": "fixed_template",
+                "template": "Hello {user}, your roll is {random.roll}!",
+            },
+            context={
+                "user": "Viewer", "random_values": {"roll": 7},
+            },
+        )
+        runtime._execute_native_command_redeem(envelope, runtime.session_generation)
+        self.assertEqual(len(sent), 1)
+        self.assertIsInstance(sent[0][0], OutboundMessage)
+        self.assertEqual(sent[0][0].message, "Hello Viewer, your roll is 7!")
+
+    def test_native_template_partial_delivery_is_not_retried(self):
+        from command_redeem_queue import DispatchEnvelope
+        from provider_contracts import DeliveryResult
+
+        runtime = self.make_runtime()
+        statuses = iter(("sent", "unknown"))
+        calls = []
+        runtime._send_native_action_chat = Mock(
+            side_effect=lambda outbound, safety_check: (
+                calls.append(outbound.message) or
+                DeliveryResult("twitch", "twitch", next(statuses))
+            )
+        )
+        envelope = DispatchEnvelope(
+            provider_event_id="eventsub-2",
+            profile={"mode": "fixed_template", "template": "x" * 900},
+            context={"random_values": {}},
+        )
+        runtime._execute_native_command_redeem(envelope, runtime.session_generation)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(len(item) <= 450 for item in calls))
+
     def test_native_command_permissions_require_normalized_role_evidence(self):
         resolver = HeadlessChatbotRuntime._resolve_native_command_permission
         self.assertTrue(resolver("everyone", {}))
