@@ -1018,7 +1018,7 @@ class TwitchEventSubWebSocketClient:
                     state = reconcile([desired], session_id=kwargs["session_id"])
                     if state.get("missing"):
                         raise TwitchEventSubError("Optional EventSub subscription remains missing.")
-                    confirmed = state.get("matched", []) + state.get("created", [])
+                    confirmed = state.get("matched") or state.get("created") or []
                     if len(confirmed) != 1:
                         raise TwitchEventSubError("Optional EventSub subscription was not confirmed.")
                     value[event_type] = {"status": "enabled"}
