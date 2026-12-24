@@ -7,6 +7,7 @@ service validates, queues, gates and prepares retry-stable event-scoped values.
 from __future__ import annotations
 
 import json
+import math
 import re
 import threading
 import time
@@ -134,8 +135,12 @@ class NativeDispatchService:
 
     def stop_workers(self, *, timeout: float = 5.0) -> bool:
         """Stop consumers after draining admitted work; False means timeout."""
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout < 0:
-            raise ValueError("timeout must be a non-negative number.")
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or timeout < 0 or (isinstance(timeout, float) and not math.isfinite(timeout))):
+            raise ValueError("timeout must be a finite non-negative number.")
+        # threading.join() rejects values above TIMEOUT_MAX on some platforms.
+        # Clamp very large finite integers/floats to the platform limit.
+        timeout = min(timeout, threading.TIMEOUT_MAX)
         with self._worker_lock:
             workers = list(self._workers)
             if not workers:
