@@ -613,6 +613,7 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
                 except OSError:
                     pass
             raise
+    evidence_read_error = None
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
@@ -634,8 +635,16 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
         if ((after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns, stat.S_IMODE(after.st_mode))
                 != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, stat.S_IMODE(info.st_mode))):
             raise OSError("Journal evidence changed during validation.")
+    except BaseException as exc:
+        evidence_read_error = exc
+        raise
     finally:
-        os.close(fd)
+        try:
+            os.close(fd)
+        except OSError as close_exc:
+            if evidence_read_error is not None:
+                raise evidence_read_error from close_exc
+            raise
     if len(payload) != info.st_size or len(payload) > MAX_BYTES:
         raise ValueError("Journal evidence size changed or exceeds its limit.")
     try:
