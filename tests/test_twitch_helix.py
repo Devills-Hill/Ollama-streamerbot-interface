@@ -239,6 +239,15 @@ class TwitchHelixTests(unittest.TestCase):
                     self.client.get_streams(user_ids=value)
         self.assertEqual(self.session.calls, [])
 
+    def test_stream_lookup_rejects_duplicate_broadcaster_records(self):
+        self.session.response = FakeResponse(payload={"data": [
+            {"id": "stream-1", "user_id": "123", "started_at": "2026-12-23T12:00:00Z"},
+            {"id": "stream-2", "user_id": "123", "started_at": "2026-12-23T12:01:00Z"},
+        ]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_streams(user_ids=["123"])
+        self.assertTrue(self.session.response.closed)
+
 
 if __name__ == "__main__":
     unittest.main()
