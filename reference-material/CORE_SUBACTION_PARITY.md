@@ -168,3 +168,8 @@ See `reference-material/TWITCH_REWARD_SUBACTION_CONTRACT_GAPS.md` for the 17-pag
 ## Twitch user sub-actions
 
 See `reference-material/TWITCH_USER_SUBACTION_CONTRACT_GAPS.md` for the five-operation audit. Basic Helix identity lookup is a partial foundation only. User profile enrichment, broadcaster information, authoritative present-viewer data, random-user selection and team lookup have no verified native executor mapping. EventSub chat activity must not be presented as a live presence roster.
+
+
+## Twitch charity and Guest Star
+
+See [`TWITCH_CHARITY_GUEST_STAR_SUBACTION_CONTRACT_GAPS.md`](TWITCH_CHARITY_GUEST_STAR_SUBACTION_CONTRACT_GAPS.md) for the charity campaign lookup and twelve Guest Star operation audit. No native action/executor/transport/capability mapping was identified. The historical Guest Star read contracts are partly WIP; no current API scope or endpoint assumptions are made. No parity or live acceptance is claimed.
