@@ -5,7 +5,7 @@ import json
 import logging
 import hashlib
 import os
-from collections import deque
+from collections import OrderedDict, deque
 import queue
 import re
 import stat
@@ -191,7 +191,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.action_last_run: dict[str, float] = {}
         self._action_lock = threading.Lock()
         self._actions_in_flight: set[str] = set()
-        self.recent_event_ids: dict[str, float] = {}
+        self.recent_event_ids: OrderedDict[str, float] = OrderedDict()
         self._event_dedupe_lock = threading.Lock()
         # The full transcript is persistent; this in-memory tail is the bounded prompt context.
         self.conversation_history: list[dict[str, str]] = self._load_recent_chat_context()
@@ -3225,23 +3225,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         window = self._bounded_int_setting(settings, "event_dedup_window_seconds", 10, 1, 3600)
         now = time.monotonic()
         with self._event_dedupe_lock:
-            # Store the original observation time, not an expiry calculated
-            # from the setting that happened to be active for that event.
-            # The next event must apply the latest saved deduplication window
-            # to prior observations, including when that window was changed.
-            expired = [
-                item for item, observed_at in self.recent_event_ids.items()
-                if now - observed_at >= window
-            ]
-            for item in expired:
-                self.recent_event_ids.pop(item, None)
+            # Observations are inserted in monotonic-time order and duplicate
+            # hits never refresh them. An ordered cache therefore lets us
+            # expire only the oldest entries instead of scanning all 5,000
+            # keys for every incoming event. Apply the current window at read
+            # time so a settings change immediately affects existing entries.
+            while self.recent_event_ids:
+                oldest_key, oldest_at = next(iter(self.recent_event_ids.items()))
+                if now - oldest_at < window:
+                    break
+                self.recent_event_ids.popitem(last=False)
+
             observed_at = self.recent_event_ids.get(key)
-            if observed_at is not None and now - observed_at < window:
+            if observed_at is not None:
                 return True
+
             self.recent_event_ids[key] = now
-            if len(self.recent_event_ids) > 5000:
-                oldest = min(self.recent_event_ids, key=self.recent_event_ids.get)
-                self.recent_event_ids.pop(oldest, None)
+            # Keep memory strictly bounded and evict oldest observations
+            # deterministically under sustained unique-event traffic.
+            while len(self.recent_event_ids) > 5000:
+                self.recent_event_ids.popitem(last=False)
             return False
 
     def _observe_native_command_event(self, data: dict[str, Any]) -> None:
