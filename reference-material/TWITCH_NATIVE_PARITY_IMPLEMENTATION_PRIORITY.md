@@ -172,3 +172,8 @@ The scheduler already avoided joining the calling worker during worker-initiated
 ## Worker shutdown diagnostic boundary coverage — 2026-12-24
 
 Added complementary coverage for the shutdown telemetry fix: while the calling worker is excluded from timeout detection, a distinct blocked worker must still cause a timeout result. The test also checks that a later successful shutdown clears the flag. This strengthens scheduler lifecycle regression coverage only; P0 exact-HEAD compile and test execution remain outstanding.
+
+
+## Queue cancellation completion linearization — 2026-12-24
+
+Terminal job status is now committed under the same condition lock as cancel(), closing a race where cancellation could be accepted after the worker's cancellation check but before its terminal status write. A deterministic regression blocks result-status extraction while a cancellation request competes for the lock, then verifies cancellation loses cleanly and the job completes. This is scheduler correctness hardening; P0 executable validation remains outstanding.
