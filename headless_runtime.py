@@ -927,13 +927,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def refresh_capabilities(self) -> None:
         adapter = self.provider_adapter
+        if self.stop_event.is_set():
+            return
         if adapter is None or not adapter.is_connected:
             self.capability_status = "disconnected"
             return
         def discover() -> None:
             try:
                 result = adapter.discover_capabilities()
-                if adapter is self.provider_adapter and adapter.is_connected:
+                if (adapter is self.provider_adapter and adapter.is_connected
+                        and not self.stop_event.is_set()):
                     with self._lock:
                         self.capabilities = result
                         successful = sum(1 for item in result.values() if item.get("status") == "ok")
