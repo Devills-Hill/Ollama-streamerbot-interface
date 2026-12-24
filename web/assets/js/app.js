@@ -5876,6 +5876,37 @@ void initialiseDashboardAccess();
      }else if(step.type==="delay"){
       const milliseconds=make("input");milliseconds.type="number";milliseconds.min="0";milliseconds.max="3600000";milliseconds.step="1";milliseconds.value=String(step.config.milliseconds??0);milliseconds.setAttribute("aria-label","Delay milliseconds");row.append(make("label","Delay duration (milliseconds)"),milliseconds);
       readStepConfig=()=>{if(!milliseconds.value.trim())throw new Error("Enter a delay duration.");return {milliseconds:Number(milliseconds.value)}};
+     }else if(step.type==="global.get"){
+      const name=make("input");name.maxLength=64;name.value=step.config.name||"value";
+      const scope=make("select");[["global","Application global"],["user","User global"]].forEach(([v,t])=>{const o=make("option",t);o.value=v;scope.append(o)});scope.value=step.config.scope||"global";
+      const persisted=make("input");persisted.type="checkbox";persisted.checked=step.config.persisted!==false;
+      const target=make("input");target.maxLength=64;target.value=step.config.variable_name||"globalValue";
+      const found=make("input");found.maxLength=64;found.value=step.config.found_variable||"globalFound";
+      const create=make("input");create.type="checkbox";create.checked=step.config.create_if_missing===true;
+      const defaultValue=make("textarea");defaultValue.rows=2;defaultValue.value=JSON.stringify(step.config.default_value??null,null,2);
+      const defaultLabel=make("label","Default JSON value when creating a missing global");defaultLabel.append(defaultValue);defaultLabel.hidden=!create.checked;
+      create.addEventListener("change",()=>{defaultLabel.hidden=!create.checked});
+      row.append(make("label","Global name"),name,make("label","Scope"),scope,make("label","Persist across restart"),persisted,
+       make("label","Store result in execution variable"),target,make("label","Optional found flag variable (blank disables)"),found,
+       make("label","Create if missing"),create,defaultLabel);
+      readStepConfig=()=>{const result={name:name.value,scope:scope.value,persisted:persisted.checked,variable_name:target.value,create_if_missing:create.checked};
+       if(found.value.trim())result.found_variable=found.value.trim();
+       if(create.checked)result.default_value=JSON.parse(defaultValue.value);
+       return result};
+     }else if(step.type==="global.set"){
+      const name=make("input");name.maxLength=64;name.value=step.config.name||"value";
+      const scope=make("select");[["global","Application global"],["user","User global"]].forEach(([v,t])=>{const o=make("option",t);o.value=v;scope.append(o)});scope.value=step.config.scope||"global";
+      const persisted=make("input");persisted.type="checkbox";persisted.checked=step.config.persisted!==false;
+      const mode=make("select");[["set","Set value"],["increment","Increment"],["decrement","Decrement"]].forEach(([v,t])=>{const o=make("option",t);o.value=v;mode.append(o)});mode.value=step.config.mode||"set";
+      const value=make("textarea");value.rows=2;value.value=JSON.stringify(step.config.value??"",null,2);
+      const valueLabel=make("label","Value or numeric amount (JSON)");valueLabel.append(value);
+      row.append(make("label","Global name"),name,make("label","Scope"),scope,make("label","Persist across restart"),persisted,make("label","Update mode"),mode,valueLabel);
+      readStepConfig=()=>{const result={name:name.value,scope:scope.value,persisted:persisted.checked,mode:mode.value};
+       if(mode.value==="set"||value.value.trim())result.value=JSON.parse(value.value);
+       return result};
+     }else if(step.type==="global.clear_non_persisted"||step.type==="global.clear_non_persisted_user"){
+      row.append(make("p",step.type==="global.clear_non_persisted"?"Clears temporary application globals only. Persisted and user globals are unaffected.":"Clears temporary user globals only. Persisted user globals and application globals are unaffected."));
+      readStepConfig=()=>({});
      }else if(step.type==="variable.set"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"value";variableName.setAttribute("aria-label","Variable name");
       const variableValue=make("textarea");variableValue.rows=3;variableValue.value=JSON.stringify(step.config.value??"",null,2);variableValue.setAttribute("aria-label","Variable value as JSON");
@@ -6318,6 +6349,10 @@ void initialiseDashboardAccess();
   "moderation.unban":{purpose:"Removes the triggering user's ban.",settings:"No target field is accepted; target comes from the verified event actor.",requirements:"Verified actor ID, moderation.unban capability and moderator authorization."},
   "delay":{purpose:"Waits before continuing to the next sub-action.",settings:"Delay duration in milliseconds, bounded by the execution deadline.",requirements:"Runs within the action's shared deadline and cancellation budget."},
   "random.number":{purpose:"Generates a random integer for use by later steps.",settings:"Inclusive minimum and maximum values.",requirements:"Minimum must not exceed maximum; result is stored in the execution variable scope."},
+  "global.get":{purpose:"Reads a shared application or user global into an execution variable.",settings:"Name, global/user scope, persisted/temporary storage, destination variable, optional found flag and optional create-if-missing default.",requirements:"User scope requires verified platform, broadcaster account ID and immutable actor ID. Persisted values survive restart; temporary values are cleared on restart."},
+  "global.set":{purpose:"Atomically creates or updates a shared application or user global.",settings:"Name, global/user scope, persisted/temporary storage, set/increment/decrement mode and value/amount.",requirements:"User scope requires verified platform, broadcaster account ID and immutable actor ID. Persisted updates use a versioned atomic store; temporary values live only until runtime restart."},
+  "global.clear_non_persisted":{purpose:"Clears all temporary application-global variables.",settings:"No configuration.",requirements:"Does not delete persisted globals or user-scoped globals."},
+  "global.clear_non_persisted_user":{purpose:"Clears all temporary user-global variables.",settings:"No configuration.",requirements:"Does not delete persisted user globals or application globals."},
   "variable.set":{purpose:"Creates or replaces a variable in this execution scope.",settings:"Variable name and JSON-compatible value; later steps can interpolate it.",requirements:"Changes are local to this execution and child scopes inherit parent values read-only."},
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
    "argument.set":{purpose:"Creates or replaces an argument for the current action invocation.",settings:"Argument name and JSON-compatible value; later steps and nested actions can read it.",requirements:"The assignment changes only the current argument frame; nested action frames do not mutate their caller."},
