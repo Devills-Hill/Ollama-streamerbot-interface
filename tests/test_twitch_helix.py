@@ -248,6 +248,16 @@ class TwitchHelixTests(unittest.TestCase):
             self.client.get_streams(user_ids=["123"])
         self.assertTrue(self.session.response.closed)
 
+    def test_stream_lookup_rejects_unbounded_or_controlled_stream_ids(self):
+        for stream_id in ("", " ", "stream\\n1", "x" * 257):
+            with self.subTest(stream_id=repr(stream_id)):
+                self.session.response = FakeResponse(payload={"data": [{
+                    "id": stream_id, "user_id": "123", "started_at": "2026-12-23T12:00:00Z",
+                }]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_streams(user_ids=["123"])
+                self.assertTrue(self.session.response.closed)
+
     def test_stream_lookup_rejects_malformed_timestamps(self):
         for timestamp in ("not-a-timestamp", "2026-99-99T12:00:00Z", "2026-12-23T12:00:00", "2026-12-23 12:00:00Z"):
             with self.subTest(timestamp=timestamp):
