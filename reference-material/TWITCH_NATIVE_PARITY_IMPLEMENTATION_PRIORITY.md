@@ -167,3 +167,8 @@ Corrected stale lifecycle telemetry after a timed-out shutdown: a subsequent suc
 ## Worker-initiated shutdown timeout telemetry — 2026-12-24
 
 The scheduler already avoided joining the calling worker during worker-initiated shutdown, but the subsequent liveness check still counted that thread and incorrectly marked the wait as timed out. The liveness check now excludes the caller; a regression asserts the diagnostic remains clear when no other worker remains alive. This is a scheduler correctness repair, not a change to Twitch parity scope. Tests remain unexecuted; P0 exact-HEAD compilation and regression remain outstanding.
+
+
+## Worker shutdown diagnostic boundary coverage — 2026-12-24
+
+Added complementary coverage for the shutdown telemetry fix: while the calling worker is excluded from timeout detection, a distinct blocked worker must still cause a timeout result. The test also checks that a later successful shutdown clears the flag. This strengthens scheduler lifecycle regression coverage only; P0 exact-HEAD compile and test execution remain outstanding.
