@@ -866,6 +866,8 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
             recovery_path,
             os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
         )
+    backup_result = None
+    backup_error = None
     try:
         directory_info = os.fstat(directory_fd)
         if not stat.S_ISDIR(directory_info.st_mode) or (
@@ -912,10 +914,24 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
                 raise
         if os.name == "posix":
             os.fsync(directory_fd)
-        return {"filename": name, "size_bytes": len(payload), "sha256": digest}
+        backup_result = {"filename": name, "size_bytes": len(payload), "sha256": digest}
+        return backup_result
+    except JournalRestoreBackupDurabilityUncertain as exc:
+        backup_error = exc
+        raise
     finally:
         if owns_directory_fd:
-            os.close(directory_fd)
+            try:
+                os.close(directory_fd)
+            except OSError as close_exc:
+                if backup_error is not None:
+                    raise backup_error
+                if backup_result is not None:
+                    raise JournalRestoreBackupDurabilityUncertain(
+                        backup_result["filename"], backup_result["size_bytes"],
+                        backup_result["sha256"]
+                    ) from close_exc
+                raise
 
 
 class JournalRestoreDurabilityUncertain(OSError):
