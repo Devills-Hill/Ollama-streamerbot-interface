@@ -255,3 +255,27 @@ class QueueWorkerIsolationTests(unittest.TestCase):
         self.assertEqual(health["running_jobs"], 0)
         job = next(item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id)
         self.assertEqual(job["status"], "cancelled")
+
+    def test_unavailable_journal_at_startup_requires_restart_and_blocks_admission(self):
+        class UnavailableJournal:
+            unavailable = True
+
+            def record(self, job_id, action_id, queue_id, state):
+                raise AssertionError("unavailable journal must never receive writes")
+
+        scheduler = ActionQueueScheduler(
+            default_capacity=2,
+            default_workers=1,
+            invocation_journal=UnavailableJournal(),
+        )
+        try:
+            health = scheduler.lifecycle_snapshot()
+            self.assertTrue(health["invocation_journal_enabled"])
+            self.assertTrue(health["invocation_journal_degraded"])
+            self.assertTrue(health["invocation_journal_recovery_requires_restart"])
+            self.assertEqual(health["workers_alive"], 8)
+            with self.assertRaises(OSError):
+                scheduler.submit("must-wait-for-journal-restart", lambda _cancel: None)
+            self.assertEqual(scheduler.snapshot(include_completed=True)["jobs"], [])
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
