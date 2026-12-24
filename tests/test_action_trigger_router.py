@@ -606,3 +606,31 @@ class AdBreakTriggerRoutingTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
         follow = self.event(event_type="channel.follow",delivery_id="follow-not-ad-break")
         self.assertEqual(NativeActionTriggerRouter().route(follow, definition), [])
+
+
+class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
+    def test_routes_status_update_with_shared_reward_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
+            channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
+            occurred_at="2026-12-24T12:20:00Z", delivery_id="reward-update-delivery",
+            data={"redemption_id":"redemption-1","user_id":"actor-1","status":"fulfilled",
+                  "user_input":"hello","reward":{"id":"reward-1","title":"VIP","cost":250}},
+        )
+        definition = [action("updated", "channel.reward_redemption_update", config={
+            "channel_id":"channel-1","actor_id":"actor-1","reward_id":"reward-1",
+            "status":"fulfilled","minimum_cost":200,
+        })]
+        matches = NativeActionTriggerRouter().route(event, definition)
+        self.assertEqual([item[0] for item in matches], ["updated"])
+        self.assertEqual(matches[0][1].lookup("event_type").value, "channel.reward_redemption_update")
+
+    def test_new_redemption_trigger_does_not_match_status_update_and_vice_versa(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
+            channel_id="channel-1", actor_id="actor-1", occurred_at=None,
+            delivery_id="update-only", data={"status":"canceled","reward":{"id":"r","title":"R","cost":1}},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(event, [action("new","channel.reward_redemption")]), [])
+        matches = NativeActionTriggerRouter().route(event, [action("update","channel.reward_redemption_update")])
+        self.assertEqual([item[0] for item in matches], ["update"])
