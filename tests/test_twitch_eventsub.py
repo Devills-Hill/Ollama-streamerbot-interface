@@ -678,5 +678,49 @@ class TwitchEventSubStopDuringBackoffTests(unittest.TestCase):
         self.assertIn("reconnecting", states)
         self.assertEqual(client.state, "stopped")
 
+
+class TwitchEventSubReconnectHandoffFailureTests(unittest.TestCase):
+    def test_failed_reconnect_handoff_falls_back_to_fresh_session(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        states = []
+        attempted_urls = []
+
+        class HandoffClient(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: True,
+                    on_status=lambda state, detail="": states.append(state),
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=lambda delay: None,
+                )
+                self.serve_count = 0
+
+            def _connect(self, url):
+                attempted_urls.append(url)
+                if url == reconnect_url:
+                    raise TwitchEventSubTransientError("handoff connection failed")
+                return FakeSocket()
+
+            def _welcome(self, sock, **kwargs):
+                return "session-1", 10
+
+            def _subscribe(self, session_id):
+                return {}
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        client = HandoffClient()
+        client._run()
+        self.assertEqual(attempted_urls, [EVENTSUB_URL, reconnect_url, EVENTSUB_URL])
+        self.assertEqual(client.serve_count, 2)
+        self.assertIn("reconnecting", states)
+        self.assertEqual(client.state, "stopped")
+
 if __name__ == "__main__":
     unittest.main()
