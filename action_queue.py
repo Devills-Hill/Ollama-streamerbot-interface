@@ -345,9 +345,10 @@ class ActionQueueScheduler:
                                 job.error = "Action execution did not complete successfully."
                         else:
                             job.status = "completed"
-            except Exception:
-                # Exception outcomes are terminal too: serialize their
-                # cancellation check with cancel() just like normal returns.
+            except BaseException:
+                # Isolate failures raised by trusted runners, including
+                # SystemExit/KeyboardInterrupt, so one invocation cannot kill
+                # a queue worker and strand later jobs.
                 with self._condition:
                     job.status = "cancelled" if job.cancellation.is_set() else "failed"
                     job.error = None if job.status == "cancelled" else "Action execution failed."
