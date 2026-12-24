@@ -5435,3 +5435,10 @@ The reconnect replacement socket was held only in a worker-local variable until 
 - [x] Reject NaN and positive/negative infinity in both static OAuth timeout tuples and dynamic timeout-provider results. These values are not valid bounded deadlines and could otherwise reach lock acquisition or the HTTP client.
 - [x] Add regressions for non-finite static and dynamic budgets.
 - [ ] Execute the focused OAuth tests and dependent EventSub suites from a clean checkout; full Phase 0 acceptance remains open.
+
+
+### Twitch OAuth platform timeout bounds — 2026-12-24
+
+- [x] Reject timeout values above `threading.TIMEOUT_MAX` as well as non-finite, non-positive and invalid types. This prevents oversized finite values (including arbitrary-precision integers) from raising platform lock-acquisition overflow errors or escaping the intended sanitized validation boundary.
+- [x] Reuse one validator for static timeout tuples and dynamic timeout-provider values; add oversized integer and float regressions.
+- [ ] Execute focused OAuth tests and dependent EventSub suites from a clean checkout; Phase 0 acceptance remains open.
