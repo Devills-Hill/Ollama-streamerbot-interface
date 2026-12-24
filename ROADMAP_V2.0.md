@@ -151,6 +151,10 @@ The previous roadmap records substantial foundations in these areas:
 
 **2026-12-24 provider capability inventory — source implemented, untested:** `ProviderRegistry.capability_snapshot()` now gathers each registered adapter's provider-neutral `Capability` contracts outside the registry lock, validates bounded list size, contract type and unique names, and publishes normalized provider/platform/account-scoped capability records. Adapter failures (including fatal exceptions) are isolated per provider and expose only the exception class; later providers are still inspected. `HeadlessChatbotRuntime.snapshot()` now includes `provider_capabilities` alongside lifecycle health so dashboard/API consumers can distinguish supported, unsupported and unknown capabilities without reaching into adapters. Added unexecuted registry regressions for valid inventory, per-provider failure isolation/redaction and malformed/duplicate capability rejection. No tests/compile/build/runtime checks were run by owner direction. Commit details recorded below after commit.
 
+
+
+**2026-12-24 provider diagnostic Unicode hardening — implemented, untested:** `Capability.reason` and `DeliveryResult.detail` now reject unpaired Unicode surrogate code points, matching the shared provider-contract UTF-8 scalar policy already applied to identity, error and normalized-event fields. This prevents malformed adapter diagnostics from crossing the provider-neutral boundary and surfacing as invalid text in dashboard/API serialization. Added regression cases in `tests/test_provider_contracts.py`. Tests/compile/build/runtime checks were not run per owner direction; exact-HEAD acceptance remains open.
+
 ## 4. Prioritized delivery plan
 
 Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
