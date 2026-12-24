@@ -16322,3 +16322,21 @@ def event_reaction_guidance(
         "a person, amount, action, result, or visual detail. Stay silent if a public reaction would be inappropriate."
     )
 
+
+
+def event_reaction_output_is_safe(source: str, event_type: str, answer: str) -> bool:
+    """Reject model output that invents people/roles or event categories for Shared Chat raids."""
+    if (str(source or "").strip().casefold() != "twitch"
+            or str(event_type or "").strip().casefold() != "sharedchatraid"):
+        return True
+    if not isinstance(answer, str) or not answer.strip():
+        return False
+    import re
+    # The SharedChatRaid payload's user has no documented raider/recipient/
+    # initiator role, and the event is not a gift/subscription notification.
+    unsupported = re.compile(
+        r"\\b(?:gift(?:s|ed)?|gifter(?:s)?|subscription(?:s)?|subscriber(?:s)?|"
+        r"raider|recipient|initiator|incoming|outgoing|sending|sent)\\b",
+        re.IGNORECASE,
+    )
+    return unsupported.search(answer) is None
