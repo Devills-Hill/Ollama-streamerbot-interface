@@ -3223,8 +3223,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if key is None:
             return False
         window = self._bounded_int_setting(settings, "event_dedup_window_seconds", 10, 1, 3600)
-        now = time.monotonic()
         with self._event_dedupe_lock:
+            # Sample time only after acquiring the lock. Sampling before lock
+            # acquisition allows a delayed thread to insert an older timestamp
+            # after a newer one, which would invalidate prefix-only TTL pruning.
+            now = time.monotonic()
             # Observations are inserted in monotonic-time order and duplicate
             # hits never refresh them. An ordered cache therefore lets us
             # expire only the oldest entries instead of scanning all 5,000
