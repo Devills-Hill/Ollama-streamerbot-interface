@@ -54,8 +54,11 @@ fi
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 REPORT_ROOT="$ROOT_DIR/test-results"
-REPORT_DIR="$REPORT_ROOT/$STAMP"
-mkdir -p "$REPORT_DIR"
+mkdir -p "$REPORT_ROOT"
+# Multiple local runs can start in the same second. Give each run an atomic,
+# collision-free directory so logs and ZIP reports are never overwritten.
+REPORT_DIR="$(mktemp -d "$REPORT_ROOT/$STAMP.XXXXXX")"
+RUN_ID="$(basename "$REPORT_DIR")"
 TEST_DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/localcast-ai-tests.XXXXXX")"
 cleanup_test_data() {
   rm -rf -- "$TEST_DATA_DIR"
@@ -71,7 +74,7 @@ FAILURES="$REPORT_DIR/failures.txt"
 
 {
   echo "Streamer.bot AI — automated test report"
-  echo "Run ID: $STAMP"
+  echo "Run ID: $RUN_ID"
   echo "Mode: $MODE"
   if [[ -n "$TEST_PATTERN" ]]; then echo "Test selector: $TEST_PATTERN"; fi
   echo "Started (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -326,7 +329,7 @@ fi
   fi
 } >> "$SUMMARY"
 
-ARCHIVE="$REPORT_ROOT/test-report-$STAMP.zip"
+ARCHIVE="$REPORT_ROOT/test-report-$RUN_ID.zip"
 if ! "$PYTHON" - "$REPORT_DIR" "$ARCHIVE" <<'PY'
 import pathlib, sys, zipfile
 source = pathlib.Path(sys.argv[1])
