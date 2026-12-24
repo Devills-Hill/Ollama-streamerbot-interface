@@ -4560,3 +4560,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Prevent the recovery-restore click handler from launching a follow-up storage inspection when its restore request never acquired the guard.
 - [x] Add regression coverage for the busy-guard result and guarded recovery event handler.
 - [ ] Execute focused dashboard/API tests and browser acceptance for rapid repeated restore clicks and overlapping mutations. No GitHub Actions.
+
+
+## Native Actions — coherent reusable-set recovery inspection — December 24, 2026
+
+- [x] Use the single recovery-preview response as the authoritative dashboard inspection snapshot instead of combining separate health and preview requests that could observe different filesystem states between their independent locks.
+- [x] Retain active/backup status, fingerprint and recoverability details from the same serialized preview operation.
+- [x] Add regression coverage proving dashboard inspection uses one recovery snapshot and does not issue the separate health request.
+- [ ] Execute focused API/dashboard tests and browser acceptance while another process changes reusable-set storage during inspection. No GitHub Actions.
