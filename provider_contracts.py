@@ -107,6 +107,33 @@ class Capability:
 
 
 @dataclass(frozen=True)
+class ProviderError:
+    """Safe, provider-neutral failure information; never carries raw exceptions or secrets."""
+
+    provider: str
+    platform: str
+    category: str
+    code: str
+    message: str
+    retryable: bool
+    request_id: str | None = None
+
+    def __post_init__(self) -> None:
+        for field in ("provider", "platform"):
+            object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
+        if self.category not in {
+            "authentication", "authorization", "rate_limit", "unavailable",
+            "invalid_request", "conflict", "internal",
+        }:
+            raise ValueError("Invalid provider error category.")
+        object.__setattr__(self, "code", _bounded_text(self.code, "code", 96))
+        object.__setattr__(self, "message", _bounded_text(self.message, "message", 512))
+        if type(self.retryable) is not bool:
+            raise ValueError("retryable must be a boolean.")
+        object.__setattr__(self, "request_id", _bounded_text(self.request_id, "request_id", 256, optional=True))
+
+
+@dataclass(frozen=True)
 class DeliveryResult:
     provider: str
     platform: str
