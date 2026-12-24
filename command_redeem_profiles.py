@@ -401,6 +401,25 @@ class ProfileStore:
             self._write(document)
             return document
 
+    def replace_all(self, profiles: Any, expected_revision: Any) -> dict[str, Any]:
+        """Atomically replace all profiles under one optimistic revision."""
+        if not isinstance(profiles, list) or len(profiles) > MAX_PROFILES:
+            raise ValueError("A bounded profile list is required.")
+        normalized = [validate_profile(item) for item in profiles]
+        identities = {(item["kind"], item["id"].casefold()) for item in normalized}
+        if len(identities) != len(normalized):
+            raise ValueError("Profile migration produced duplicate identities.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            document["profiles"] = normalized
+            document["revision"] += 1
+            self._write(document)
+            return document
+
     def delete(self, kind: Any, profile_id: Any, expected_revision: Any) -> dict[str, Any]:
         if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
             raise ValueError("A valid profile kind and identity are required.")
