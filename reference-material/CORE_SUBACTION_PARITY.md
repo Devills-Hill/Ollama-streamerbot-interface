@@ -419,3 +419,6 @@ Pinned-directory cleanup follow-up: ownership is relinquished before closing the
 
 
 Cross-cutting P0 recovery reliability: corrupt-journal evidence preservation now keeps a source read/validation exception primary when source descriptor close also fails, chaining the close error and avoiding a second close attempt. Regression committed, not executed. This is recovery infrastructure, not a Core sub-action parity claim.
+
+
+Cross-cutting P0 recovery reliability: corrupt-journal evidence copying now preserves a destination write/fsync failure when destination descriptor close also fails, chaining the close error and avoiding a second close attempt. Regression committed, not executed. This is recovery infrastructure, not a Core sub-action parity claim.
