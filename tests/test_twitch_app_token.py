@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tempfile
+import json
 import threading
 import unittest
 from pathlib import Path
@@ -10,12 +11,22 @@ from twitch_app_token import TwitchAppTokenProvider, TwitchTokenError, TOKEN_URL
 
 
 class FakeResponse:
-    def __init__(self, status=200, payload=None):
+    def __init__(self, status=200, payload=None, chunks=None):
         self.status_code = status
         self.payload = payload or {}
+        self.body = json.dumps(self.payload).encode("utf-8")
+        self.chunks = chunks
+        self.closed = False
 
-    def json(self):
-        return self.payload
+    def iter_content(self, chunk_size):
+        if self.chunks is not None:
+            yield from self.chunks
+        else:
+            for offset in range(0, len(self.body), chunk_size):
+                yield self.body[offset:offset + chunk_size]
+
+    def close(self):
+        self.closed = True
 
 
 class FakeSession:
@@ -65,6 +76,28 @@ class TwitchAppTokenTests(unittest.TestCase):
         self.assertEqual(url, TOKEN_URL)
         self.assertEqual(kwargs["data"]["grant_type"], "client_credentials")
         self.assertEqual(kwargs["timeout"], (5, 15))
+        self.assertTrue(kwargs["stream"])
+        self.assertTrue(session.responses == [])
+
+
+    def test_oversized_streamed_token_response_is_rejected_and_closed(self):
+        response = FakeResponse(chunks=[b"x" * 4096 for _ in range(9)])
+        provider = TwitchAppTokenProvider(self.data, session=FakeSession([response]), clock=self.clock)
+        with self.assertRaises(TwitchTokenError):
+            provider.get_access_token()
+        self.assertTrue(response.closed)
+
+    def test_interrupted_token_response_is_sanitized_and_closed(self):
+        import requests
+        def interrupted():
+            yield b'{"access_token":'
+            raise requests.ConnectionError("network detail")
+        response = FakeResponse(chunks=interrupted())
+        provider = TwitchAppTokenProvider(self.data, session=FakeSession([response]), clock=self.clock)
+        with self.assertRaises(TwitchTokenError) as caught:
+            provider.get_access_token()
+        self.assertNotIn("network detail", str(caught.exception))
+        self.assertTrue(response.closed)
 
     def test_reacquires_before_expiry(self):
         session = FakeSession([self.response("first", 120), self.response("second", 3600)])
