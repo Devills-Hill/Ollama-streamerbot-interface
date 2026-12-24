@@ -55,6 +55,34 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.disconnect.assert_called_once_with()
         self.assertFalse(registry.unregister(identity))
 
+    def test_unregister_retains_registration_when_disconnect_fails(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.disconnect.side_effect = RuntimeError("temporary provider failure")
+
+        with self.assertRaises(RuntimeError):
+            registry.unregister(identity)
+
+        self.assertIs(registry.get(identity), adapter)
+        self.assertEqual(registry.snapshot(), (identity,))
+        self.assertEqual(len(registry._lifecycle_locks), 1)
+
+        adapter.disconnect.side_effect = None
+        self.assertTrue(registry.unregister(identity))
+        self.assertIsNone(registry.get(identity))
+        self.assertEqual(registry.snapshot(), ())
+
+    def test_unregister_without_disconnect_removes_registration(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+
+        self.assertTrue(registry.unregister(identity, disconnect=False))
+        adapter.disconnect.assert_not_called()
+        self.assertIsNone(registry.get(identity))
+        self.assertEqual(registry.snapshot(), ())
+
     def test_bulk_lifecycle_reports_failures_without_aborting(self):
         registry = ProviderRegistry()
         good = self.make_adapter(account="good")
