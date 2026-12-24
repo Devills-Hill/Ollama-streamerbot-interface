@@ -2438,7 +2438,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         or connection is not self.connection):
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     return False
-                adapter = self._provider_adapter_for_output()
+                adapter = self._active_provider_adapter()
                 if adapter is None:
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     return False
