@@ -1,5 +1,295 @@
 # V2.0 Master Roadmap — Replace Streamer.bot
 
+> **Canonical plan:** this is the only active roadmap for `Devills-Hill/Ollama-streamerbot-interface`. Work only in this repository and on `develop` unless the owner explicitly requests another branch. Never use GitHub Actions.
+>
+> **Product goal:** LocalCast AI becomes the streaming automation platform. It owns provider connections, event intake, commands, redeems, Actions, triggers, execution, queues, variables, moderation, responses and output. Streamer.bot is an optional compatibility adapter, never a core dependency.
+>
+> **Current release status:** NOT RELEASE-READY. Significant implementation exists, but exact-HEAD test execution, end-to-end acceptance, parity decisions, migration and clean-install proof remain outstanding. Historical checkboxes are not release evidence.
+
+## How to use this roadmap
+
+This document has two parts:
+
+1. **Active plan (Sections 1–9):** the only place where current priorities, task status, blockers and acceptance decisions are maintained.
+2. **Historical archive:** the previous V2.0 roadmap and all consolidated V1.x material, preserved verbatim for traceability. Archive entries are not active tasks and must not be copied back into the active plan.
+
+Rules that prevent development churn:
+
+- Work from the first unblocked task in the current priority, not from whichever small issue is easiest.
+- Select one bounded work package with a user-visible or reliability outcome; finish its implementation, tests and documentation before starting another.
+- Inspect current source and exact branch/commit before editing. Do not assume an archived implementation note still describes current code.
+- A task is **implemented** only when source changes exist; **tested** only when the relevant command was actually run; **accepted** only when its stated acceptance evidence passes.
+- Never mark a task complete because tests were merely added, code was reviewed, or a previous roadmap said it was done.
+- Every work package records: commit SHA, files changed, behavior changed, exact test commands, pass/fail counts, build/runtime result, remaining risks and next task.
+- If a test cannot run, record the reason and keep the acceptance item open. Do not replace missing evidence with repeated source-only review.
+- Avoid duplicate work: search the active plan and archive, inspect implementation, then either extend the existing capability or record a specific gap.
+- Keep this active plan concise. Add detailed per-change notes to the development log in the archive only when useful; summarize the current state here.
+- Do not start a new work package while the previous one has unresolved failing tests, unsafe behavior or an unrecorded regression.
+- No cosmetic-only work should displace a release blocker unless it fixes a usability/accessibility defect that blocks acceptance.
+
+## 1. Product outcomes and scope
+
+V2.0 must deliver:
+
+- [ ] Clean installation and normal operation without Streamer.bot installed, running or configured.
+- [ ] Native provider connections and normalized event intake with reliable lifecycle, identity, deduplication and diagnostics.
+- [ ] One shared automation engine used by Native Actions and Commands & Redeems.
+- [ ] Native Actions editor and runtime for agreed core workflows, with a published parity/capability matrix.
+- [ ] Native Commands & Redeems, including safe command/reward dispatch, profiles, prompts, templates, RNG, permissions and diagnostics.
+- [ ] Safe native chat output and supported platform operations, with authorization and emergency-stop checks at the final side-effect boundary.
+- [ ] Bounded queues, scheduling, retries, cancellation, history, persistence and recovery.
+- [ ] Optional Streamer.bot compatibility without duplicate event handling or hidden dependencies.
+- [ ] Safe migration of supported legacy configuration, disabled by default, with preview, backup and rollback.
+- [ ] Reproducible tests, clean container/install verification, documented limitations and evidence-based release sign-off.
+
+Non-goals: undocumented API behavior, arbitrary prompt-supplied code/commands, claiming universal third-party extension parity, or removing compatibility before native replacement acceptance.
+
+## 2. Architecture and non-negotiable contracts
+
+```text
+Twitch / future providers / Streamer.bot (optional)
+                    |
+             Provider adapters
+       auth / events / discovery / output
+                    |
+          Provider registry + lifecycle
+                    |
+       Normalized, versioned event bus
+                    |
+        Shared identity / policy / safety
+                    |
+       +------------+-------------+
+       |                          |
+ Native Actions             Commands & Redeems
+       |                          |
+       +------ shared execution --+
+                    |
+       bounded queues / scheduler / audit
+                    |
+       authorized output dispatcher
+                    |
+          native provider transports
+```
+
+- Domain services consume provider-neutral, versioned contracts; adapters own provider-specific payloads and SDKs.
+- Keep provider, platform, account, resource, event and delivery identities distinct.
+- Use only documented provider delivery identities. Never invent invocation IDs or promise exactly-once delivery without proof.
+- Event intake must remain responsive; inference and automation run through bounded asynchronous queues.
+- Actions and Commands & Redeems share identity, variables, permissions, cooldowns, rate limits, RNG, safety, audit and output services. Do not create parallel engines.
+- Unknown, malformed, duplicate, disabled, unauthorized and unsupported events fail closed.
+- Enforce authorization, emergency stop and output policy at the final side-effect boundary.
+- Offline preview/replay must be deterministic and side-effect free.
+- Secrets never enter browser state, logs, exports or ordinary profile data. Treat chat and provider content as untrusted data, never instructions.
+- Persistence must be versioned, bounded, atomic, permission-safe and recoverable.
+
+## 3. Current implementation baseline — not release acceptance
+
+The previous roadmap records substantial foundations in these areas:
+
+- Streamer.bot event catalogue and compatibility connection/discovery/subscription handling.
+- Commands & Redeems profile, editor, RNG, template and observation-only command-event foundations.
+- Provider-neutral contracts/registry and native Twitch OAuth, EventSub, chat, viewer lookup and moderation foundations.
+- Native Actions editor, triggers, sub-actions, variables, nested execution, history, queues, timers, import/export and recovery.
+- Deterministic offline event replay and several final-boundary safety interlocks.
+- Extensive persistence, lifecycle, concurrency, parsing and recovery regression tests.
+
+**Important limits:** an inventory is not implementation coverage; a committed test is not a passing test; source review is not runtime verification; a provider adapter is not live-provider acceptance; editor parity is not execution parity. See the historical archive and `docs/V2.0_FEATURE_STATUS.md` for detailed recorded history. Reconcile those records against current source before relying on them.
+
+## 4. Prioritized delivery plan
+
+Only one work package should be active at a time. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
+
+### P0 — Establish a trustworthy baseline
+
+**Outcome:** developers can reproduce the state of the exact commit and identify real blockers before adding features.
+
+- [ ] Inspect the current `develop` HEAD, worktree state, project structure, test runner and deployment configuration.
+- [ ] Run clean Python compilation and the documented focused test suites; capture exact commands, environment and results.
+- [ ] Run the complete local regression suite; triage every failure and distinguish pre-existing failures from regressions.
+- [ ] Build and start the application/container from a clean checkout with isolated test data.
+- [ ] Verify the existing offline replay harness and ensure fake transports capture forbidden side effects.
+- [ ] Reconcile `docs/V2.0_FEATURE_STATUS.md` and the parity/gap documents with actual source and executed tests.
+- [ ] Produce a ranked blocker list: security/data-loss/runtime blockers first, then core feature gaps, then usability gaps.
+
+**Exit gate:** exact-HEAD compile, regression, build and startup results are recorded; all failures have owners/next actions; no unverified item is described as passed.
+
+### P1 — Finish the shared native runtime and provider foundation
+
+**Outcome:** a reliable application-owned event-to-action runtime works without Streamer.bot.
+
+- [ ] Complete provider-neutral identity, event, capability, delivery, error, lifecycle and health contracts.
+- [ ] Complete provider registry lifecycle, bounded event intake, backpressure, deduplication, reconnect and shutdown behavior.
+- [ ] Complete shared identity, variables, permissions, cooldown, rate-limit, RNG, safety, audit and output services.
+- [ ] Extend deterministic offline replay across event parsing, policy, trigger routing, queue admission, execution and fake output.
+- [ ] Prove final-boundary authorization and emergency-stop behavior for every supported side-effect family.
+- [ ] Prove native runtime startup, operation and recovery with Streamer.bot absent.
+- [ ] Expose actionable provider, event, queue, execution and output diagnostics.
+
+**Exit gate:** deterministic end-to-end offline replay passes; no Streamer.bot dependency exists in the native path; safety and failure behavior are tested.
+
+### P2 — Complete native Twitch end-to-end support
+
+**Outcome:** accepted Twitch workflows operate through official APIs without Streamer.bot.
+
+- [ ] Verify broadcaster/bot OAuth roles, least-privilege scopes, token storage, refresh, revocation and reconnect.
+- [ ] Verify EventSub subscription families, welcome/reconnect/session recovery and malformed/duplicate event handling.
+- [ ] Verify native chat input/output, identity lookup and supported lifecycle/reward events.
+- [ ] Verify supported moderation operations with role/capability checks, confirmation, audit and final output interlocks.
+- [ ] Complete controlled live tests for reconnect, token expiry/revocation, event bursts, duplicate delivery, provider outage and shutdown.
+- [ ] Publish exact supported/unsupported Twitch capabilities and required account scopes.
+
+**Exit gate:** documented Twitch workflows pass automated, browser and controlled live acceptance with Streamer.bot disconnected and absent.
+
+### P3 — Complete Native Actions parity
+
+**Outcome:** users can build and run the agreed core automation workflows natively.
+
+- [ ] Audit the supplied reference archive and current source into one canonical trigger/sub-action/argument parity matrix.
+- [ ] For every matrix row, record native status, provider requirement, schema, permission, test evidence and unsupported reason.
+- [ ] Complete agreed core trigger, sub-action, argument, variable, condition and flow-control families.
+- [ ] Complete nested/reusable actions, editor organization, undo/redo, import/export, backup/restore and revision-conflict handling.
+- [ ] Verify queue fairness, worker isolation, retries, cancellation, timeouts, concurrency, timers and shutdown under load.
+- [ ] Browser-test create/edit/reorder/duplicate/group/undo/redo/import/export/restore and failure recovery.
+- [ ] Run controlled live acceptance for each advertised provider/action family.
+
+**Exit gate:** every agreed core workflow is mapped and accepted; unsupported capabilities are clearly disabled and documented; no 1:1 parity claim exceeds evidence.
+
+### P4 — Complete native Commands & Redeems
+
+**Outcome:** command and reward workflows are native, safe and use the shared runtime.
+
+- [ ] Complete command/redeem discovery, workspace, editor, search, status and per-item diagnostics.
+- [ ] Complete stable platform/account/profile identity and per-item create/read/update/delete.
+- [ ] Complete command matching and invocation identity using documented provider contracts.
+- [ ] Complete reward discovery and redemption lifecycle only where official provider contracts support it.
+- [ ] Complete fixed responses, templates, AI prompts, typed handlers, RNG, preview and safe context separation.
+- [ ] Complete permissions, roles, cooldowns, per-user cooldowns, rate limits, retries and output controls.
+- [ ] Verify duplicate/replayed events, redeemer attribution, reconnect, queue saturation and emergency stop.
+- [ ] Migrate legacy definitions as disabled drafts and compare imported data before enabling.
+- [ ] Retire `streamerbot-command.py` only after native parity, migration and one-response acceptance.
+
+**Exit gate:** accepted command/redeem workflows function natively with no legacy Python passthrough and no mandatory Streamer.bot.
+
+### P5 — Additional providers and selected integrations
+
+**Outcome:** new providers/integrations reuse the shared engine rather than introducing special-case runtimes.
+
+- [ ] Rank requested integrations/providers by user value, official API support, security and maintenance cost.
+- [ ] Implement Kick and YouTube only against documented, supported official APIs.
+- [ ] Define auth, account ownership, scopes, capabilities, event identity, chat, commands/rewards and moderation per provider.
+- [ ] Classify each integration as native, optional adapter/plugin or unsupported.
+- [ ] Provide secret handling, permissions, health, disconnect, credential rotation and failure recovery.
+- [ ] Run automated and controlled live acceptance before advertising support.
+
+**Exit gate:** each advertised provider/integration has a capability matrix and accepted end-to-end workflows.
+
+### P6 — Migration, security hardening and release
+
+**Outcome:** users can safely move from Streamer.bot and install/use V2.0 independently.
+
+- [ ] Provide migration preview, validation, pre-migration backup, disabled-draft import, warnings, rollback and post-migration comparison.
+- [ ] Prove old and new paths cannot respond twice to the same event unless an explicit safe source policy permits it.
+- [ ] Complete security/privacy review of authentication, authorization, origin checks, secrets, file permissions, untrusted input, audit and output.
+- [ ] Stress-test event bursts, reconnect storms, queue saturation, worker failure and non-cooperative actions.
+- [ ] Failure-test provider outages, revoked credentials, malformed data, disk errors, corrupt backups, interrupted writes and shutdown.
+- [ ] Complete clean-install, upgrade, migration, backup/restore and rollback acceptance.
+- [ ] Complete full regression, API, storage, browser, container and controlled live-provider suites.
+- [ ] Update install, operations, migration, troubleshooting and capability documentation.
+- [ ] Remove mandatory Streamer.bot setup and legacy passthrough only after replacement acceptance.
+- [ ] Record release sign-off against the criteria in Section 8.
+
+**Exit gate:** clean install and supported workflows work without Streamer.bot; migration and rollback are proven; all release evidence is recorded.
+
+## 5. Immediate next work package
+
+**P0.1 — Exact-HEAD baseline audit and test execution.**
+
+Do not add another feature until this package is completed. It must:
+
+1. Record branch, exact commit SHA and clean/dirty worktree state.
+2. Inspect the test instructions and run the project's supported local check commands (never GitHub Actions).
+3. Capture test totals, failures, skips, duration and environment.
+4. Build and start the application/container from a clean checkout using isolated data.
+5. Turn each failure into one deduplicated issue with reproduction, affected subsystem, severity and next action.
+6. Update the feature-status document and this roadmap with the observed results.
+
+If the current environment cannot execute the project (for example, repository tools expose source but no runnable checkout), state that limitation and do not claim tests/builds passed. Obtain a runnable checkout before claiming completion.
+
+## 6. Work-package definition of done
+
+A work package is complete only when all applicable items are satisfied:
+
+- [ ] User outcome and scope are explicit; duplicate/overlapping work was checked.
+- [ ] Current source and existing contracts were inspected before editing.
+- [ ] Implementation is complete, bounded and consistent with shared architecture.
+- [ ] Focused regression tests cover success, invalid input, failure, concurrency and prohibited side effects as applicable.
+- [ ] Focused tests were executed locally and results recorded.
+- [ ] Relevant broader regression suite was executed; failures were triaged.
+- [ ] Build/startup/browser/live checks were performed when relevant.
+- [ ] Security, privacy, migration and backward compatibility were considered.
+- [ ] Documentation and feature-status records were updated.
+- [ ] Commit SHA, files changed, commands, results, limitations and next task are recorded.
+
+Status vocabulary: **Not started**, **In progress**, **Implemented — untested**, **Tested — failed**, **Tested — passed**, **Live accepted**, **Blocked**, **Deferred**. Never collapse these into a single "done" checkbox.
+
+## 7. Single-source status and progress reporting
+
+Maintain one current status row per capability in `docs/V2.0_FEATURE_STATUS.md`, using these columns:
+
+| Capability | Implementation | Focused tests | Full regression | Browser/build | Live acceptance | Blocker / next action |
+|---|---|---|---|---|---|---|
+| Shared runtime | Unverified until P0 audit | Unverified | Unverified | Unverified | N/A until P1 | P0.1 exact-HEAD audit |
+| Native Twitch | Foundations recorded; reconcile source | Unverified | Unverified | Unverified | Open | P0.1 then P2 |
+| Native Actions | Foundations recorded; reconcile parity | Unverified | Unverified | Unverified | Open | P0.1 then P3 |
+| Commands & Redeems | Foundations recorded; dispatch remains gated | Unverified | Unverified | Unverified | Open | P0.1 then P4 |
+| Migration/release | Open | Unverified | Unverified | Unverified | Open | P6 |
+
+Update the row rather than adding a second competing status entry. Detailed historical implementation notes belong in the archive, not in the active task list.
+
+Each development response should end with a short factual report:
+
+- **Completed:** concrete behavior/source change.
+- **Evidence:** exact tests/build/browser/live checks actually run and their results.
+- **Not verified:** what remains untested or blocked.
+- **Next:** one highest-priority work package.
+
+## 8. V2.0 release acceptance
+
+V2.0 cannot be called complete until all are true:
+
+1. Clean install and normal operation require no Streamer.bot process, connection, script or action.
+2. Agreed Native Actions workflows are implemented, parity-mapped and accepted.
+3. Agreed Commands & Redeems workflows operate through the shared engine.
+4. Advertised Twitch workflows pass controlled live acceptance.
+5. Streamer.bot compatibility is optional and cannot double-process events.
+6. Supported legacy configuration migrates safely with backup and rollback.
+7. Queue, reconnect, dedupe, cancellation, shutdown and recovery tests pass.
+8. Authentication, authorization, secrets, untrusted input and final output safety are reviewed and tested.
+9. Exact-commit compile, regression, API, storage, browser and container results are recorded.
+10. Documentation states supported versions, capability limits, installation, migration and troubleshooting.
+11. No unresolved release-blocking defect or unexplained test failure remains.
+12. The owner-facing release summary links to evidence and names all accepted limitations.
+
+## 9. Project constraints
+
+- Work only in `Devills-Hill/Ollama-streamerbot-interface`.
+- Never use GitHub Actions.
+- Do not claim unsupported provider/API behavior.
+- Do not execute arbitrary code, shell commands or prompt-supplied action payloads.
+- Do not split Actions and Commands & Redeems into competing engines.
+- Do not remove the compatibility adapter before native replacement and migration acceptance.
+- Do not treat archive checkboxes or previous assistant reports as proof of current status.
+
+---
+
+## Historical archive — read-only
+
+The complete previous V2.0 roadmap, its progress logs and the consolidated V1.x/source-roadmap appendices are preserved verbatim below. This archive exists for traceability only. It is not a second active plan; do not execute archived checklists without first reconciling them into Sections 4–7.
+
+<!-- BEGIN VERBATIM ROADMAP ARCHIVE: previous ROADMAP_V2.0.md, retained in full for traceability. The new sections above are the sole active plan. -->
+
+# V2.0 Master Roadmap — Replace Streamer.bot
+
 > **Canonical roadmap.** This document supersedes V1.3, V1.4 and V1.5 as the authoritative forward plan. All former V1.x roadmap content is consolidated in this file's historical appendices; no standalone V1.x roadmap is maintained.
 >
 > **End goal:** this project becomes the streaming automation platform. It owns event intake, platform connections, commands, redeems, Actions, triggers, execution, queues, variables, moderation, responses and output. Streamer.bot is optional compatibility only; no core feature may require a Streamer.bot process, connection, script or action.
