@@ -5748,3 +5748,7 @@ This is committed test coverage, not an executed test result. No compile, focuse
 - The router now uses the preserved provider event subtype as the fallback classification, while an explicit boolean `is_gift` remains authoritative.
 - The same review found three trigger-router test methods placed inside the `__main__` guard, so unittest discovery on import skipped them. They are restored to the test class, and the guard is moved after all test classes so direct execution also discovers the complete module.
 - Added regression assertions for gift subtype metadata, non-gift resubscription, and explicit `is_gift` override. Tests are committed but not executed; Phase 0 compile/test acceptance remains open.
+
+## Trigger range validation hardening — 2026-12-24
+
+A further source review found that malformed persisted raid viewer bounds or reward-cost bounds could reach Python numeric comparisons and raise TypeError instead of failing closed. Trigger matching now validates configured bounds as non-negative integers (excluding booleans), rejects inverted minimum/maximum ranges, and rejects negative/non-integer event values when a range is active. Regression cases cover malformed, boolean, negative and inverted bounds and confirm a malformed definition does not consume the delivery claim. Tests are committed but not executed; Phase 0 compile and regression gates remain open.
