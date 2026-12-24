@@ -70,6 +70,16 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id},
             },
         }
+    if event.event_type == "channel.reward_redemption_update":
+        mapped = normalized_twitch_event_to_runtime(NormalizedEvent(
+            provider=event.provider, platform=event.platform,
+            event_type="channel.reward_redemption", channel_id=event.channel_id,
+            actor_id=event.actor_id, occurred_at=event.occurred_at,
+            delivery_id=event.delivery_id, data=event.data,
+        ))
+        mapped["type"] = "RewardRedemptionUpdate"
+        mapped["data"]["meta"]["event_type"] = "channel.reward_redemption_update"
+        return mapped
     if event.event_type == "channel.reward_redemption":
         data = dict(event.data)
         if data.get("broadcaster_user_id") != event.channel_id:
