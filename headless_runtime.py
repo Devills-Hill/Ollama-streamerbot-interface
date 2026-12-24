@@ -1554,6 +1554,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if safety_check() is not True or emergency_stop_active(self.data_dir):
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="Runtime safety interlocks blocked moderation.")
+            # Moderation is an external side effect, not merely an Action
+            # execution step. Re-read the owner-controlled execution switch
+            # and offline mode here so a permissive callback cannot bypass them.
+            try:
+                current_settings = self.settings_provider()
+            except BaseException:
+                current_settings = None
+            if (not isinstance(current_settings, dict)
+                    or current_settings.get("action_execution_enabled") is not True
+                    or current_settings.get("offline_mode") is True):
+                return DeliveryResult(
+                    "runtime", "twitch", "permanent_failure",
+                    detail="Current moderation permissions block provider delivery.",
+                )
             adapter = self._active_provider_adapter()
             if adapter is None or not bool(getattr(adapter, "is_connected", False)):
                 return DeliveryResult("runtime", "twitch", "retryable_failure",
@@ -1585,6 +1599,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if safety_check() is not True or emergency_stop_active(self.data_dir):
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="Runtime safety interlocks blocked moderation.")
+            # Moderation is an external side effect, not merely an Action
+            # execution step. Re-read the owner-controlled execution switch
+            # and offline mode here so a permissive callback cannot bypass them.
+            try:
+                current_settings = self.settings_provider()
+            except BaseException:
+                current_settings = None
+            if (not isinstance(current_settings, dict)
+                    or current_settings.get("action_execution_enabled") is not True
+                    or current_settings.get("offline_mode") is True):
+                return DeliveryResult(
+                    "runtime", "twitch", "permanent_failure",
+                    detail="Current moderation permissions block provider delivery.",
+                )
             adapter = self._active_provider_adapter()
             if adapter is None or not bool(getattr(adapter, "is_connected", False)):
                 return DeliveryResult("runtime", "twitch", "retryable_failure",
