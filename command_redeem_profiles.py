@@ -27,6 +27,9 @@ MAX_DECIMAL_PLACES = 6
 MAX_ROLL_CACHE_ENTRIES = 5000
 _NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _PROFILE_ID_RE = re.compile(r"^[a-zA-Z0-9:_-]{1,200}$")
+_TWITCH_SCOPED_PROFILE_RE = re.compile(r"^twitch:([0-9]{1,32}):(command|redeem):([A-Za-z0-9:_-]{1,160})$")
+_TWITCH_LEGACY_PROFILE_RE = re.compile(r"^twitch:(command|redeem):([A-Za-z0-9:_-]{1,160})$")
+_STREAMERBOT_PROFILE_RE = re.compile(r"^streamerbot:(command|command-name):([A-Za-z0-9:_-]{1,160})$")
 _ALLOWED_MODES = {"ai_prompt", "fixed_template", "built_in", "observe_only"}
 _BUILTIN_HANDLERS = {"greet_user", "random_roll"}
 _ALLOWED_PLACEHOLDERS = {"user", "command", "reward", "reward_cost", "input", "channel"}
@@ -101,6 +104,27 @@ def validate_profile(value: Any) -> dict[str, Any]:
     kind = value.get("kind")
     if kind not in {"command", "redeem"}:
         raise ValueError("Profile kind must be command or redeem.")
+    scoped = _TWITCH_SCOPED_PROFILE_RE.fullmatch(profile_id)
+    legacy_twitch = _TWITCH_LEGACY_PROFILE_RE.fullmatch(profile_id)
+    streamerbot = _STREAMERBOT_PROFILE_RE.fullmatch(profile_id)
+    if scoped:
+        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
+            "twitch", scoped.group(1), scoped.group(2), scoped.group(3), "account_scoped"
+        )
+    elif legacy_twitch:
+        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
+            "twitch", "", legacy_twitch.group(1), legacy_twitch.group(2), "legacy_unscoped"
+        )
+    elif streamerbot:
+        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
+            "streamerbot", "local-instance", "command", streamerbot.group(2), "instance_scoped"
+        )
+    else:
+        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
+            "legacy", "", kind, profile_id, "legacy_unscoped"
+        )
+    if resource_kind != kind:
+        raise ValueError("Profile kind does not match its stable provider resource identity.")
     display_name = value.get("display_name", "")
     if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 160:
         raise ValueError("Profile display_name must contain 1-160 characters.")
@@ -142,6 +166,10 @@ def validate_profile(value: Any) -> dict[str, Any]:
         "rate_limit_per_minute": _bounded_int(value.get("rate_limit_per_minute", 1), "rate_limit_per_minute", 1, 120),
         "permission": permission, "output_destination": destination,
         "random_values": validate_rng_sources(value.get("random_values", [])),
+        "identity_provider": identity_provider,
+        "account_id": account_id,
+        "resource_id": resource_id,
+        "identity_scope": identity_scope,
     }
     return normalized
 
@@ -328,8 +356,18 @@ class ProfileStore:
         with self._lock:
             return self._read()
 
+    def get(self, kind: Any, profile_id: Any) -> dict[str, Any] | None:
+        if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+            raise ValueError("A valid profile kind and identity are required.")
+        with self._lock:
+            document = self._read()
+            return next((dict(item) for item in document["profiles"]
+                         if item["kind"] == kind and item["id"].casefold() == profile_id.casefold()), None)
+
     def save(self, profile: Any, expected_revision: Any) -> dict[str, Any]:
         normalized = validate_profile(profile)
+        if normalized["enabled"] and normalized["identity_scope"] == "legacy_unscoped":
+            raise ValueError("An unscoped legacy profile must be migrated to a provider/account identity and remain disabled until reviewed.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
         with self._lock:
