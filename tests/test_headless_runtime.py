@@ -794,6 +794,60 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(adapter.attempts, 2)
         self.assertEqual(runtime.native_twitch_state, "stopped")
 
+    def test_stop_contains_fatal_worker_shutdown_and_continues_other_cleanup(self):
+        runtime = self.make_runtime()
+        statuses = []
+        runtime.on_status = statuses.append
+        with patch.object(
+            runtime.command_redeem_dispatch, "stop_workers",
+            side_effect=SystemExit("private worker detail"),
+        ), patch.object(runtime.native_action_service, "shutdown") as action_shutdown:
+            runtime.stop()
+
+        action_shutdown.assert_called_once()
+        self.assertIn("Stopping", statuses)
+        self.assertNotIn("private worker detail", repr(runtime.snapshot()))
+
+    def test_stop_contains_fatal_provider_disconnect_and_continues_other_provider(self):
+        from provider_contracts import ProviderIdentity
+
+        class Adapter:
+            def __init__(self, identity, failure=None):
+                self.identity = identity
+                self.failure = failure
+                self.state = "stopping"
+
+            def connect(self):
+                return None
+
+            def disconnect(self):
+                if self.failure is not None:
+                    raise self.failure
+
+            def capabilities(self):
+                return []
+
+        runtime = self.make_runtime()
+        native = Adapter(
+            ProviderIdentity("native", "twitch", "broadcaster-1"),
+            SystemExit("native credential detail"),
+        )
+        compatibility = Adapter(
+            ProviderIdentity("streamerbot", "unknown", "instance-1")
+        )
+        runtime.native_twitch_adapter = native
+        runtime.provider_adapter = compatibility
+        runtime.provider_registry.register(native)
+        runtime.provider_registry.register(compatibility)
+
+        runtime.stop()
+
+        self.assertIs(runtime.native_twitch_adapter, native)
+        self.assertIs(runtime.provider_registry.get(native.identity), native)
+        self.assertIsNone(runtime.provider_adapter)
+        self.assertIsNone(runtime.provider_registry.get(compatibility.identity))
+        self.assertEqual(runtime.native_twitch_state, "stopping")
+
     def test_stop_reports_pending_command_worker_and_blocks_restart(self):
         class LiveWorker:
             def is_alive(self):
