@@ -5990,3 +5990,10 @@ A recovery review found that a failed forensic evidence write followed by failed
 - [x] Correct the unavailable-journal sentinel constructor so its unverified-evidence inventory parameter is defined and can be retained in recovery snapshots.
 - [x] Add regressions for symlinked evidence entries, symlinked recovery directories, the 16-entry inventory bound/truncation signal, and unavailable-sentinel snapshot propagation.
 - [ ] Execute focused journal tests and exact-HEAD full regression; no passing result is claimed.
+
+
+### Evidence inventory directory-state regressions — 2026-12-24
+
+- [x] Verify the ordinary evidence inventory refuses a recovery directory with broad POSIX permissions and does not enumerate its contents.
+- [x] Verify a genuinely absent recovery directory is reported as clear, distinct from an inaccessible or unsafe directory.
+- [ ] Execute focused journal tests and exact-HEAD full regression; no passing result is claimed.
