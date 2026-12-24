@@ -1005,40 +1005,61 @@ class TwitchEventSubWebSocketClient:
         if kind not in {"session_welcome"}:
             raise TwitchEventSubError("Twitch sent an unsupported EventSub message.")
 
-    def _subscribe_optional(self, name, callback, result, **kwargs):
-        """Attempt one nonessential subscription without suppressing its siblings."""
-        if not callable(callback):
-            return
-        try:
-            value = callback(**kwargs)
+    def _subscribe_optional(self, name, callback, result, *, desired_specs=None,
+                            reconciliation_client=None, **kwargs):
+        """Attempt one optional family, isolating permanent failures per event type."""
+        if desired_specs is not None and callable(
+                getattr(reconciliation_client, "reconcile_subscriptions", None)):
+            value = {}
+            reconcile = reconciliation_client.reconcile_subscriptions
+            for desired in desired_specs:
+                event_type = desired["type"]
+                try:
+                    state = reconcile([desired], session_id=kwargs["session_id"])
+                    if state.get("missing"):
+                        raise TwitchEventSubError("Optional EventSub subscription remains missing.")
+                    confirmed = state.get("matched", []) + state.get("created", [])
+                    if len(confirmed) != 1:
+                        raise TwitchEventSubError("Optional EventSub subscription was not confirmed.")
+                    value[event_type] = {"status": "enabled"}
+                except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
+                    raise
+                except Exception as exc:
+                    value[event_type] = {"status": "unavailable", "reason": type(exc).__name__}
             result[name] = value
-            # Some logical families require several independent Twitch
-            # subscriptions. Preserve partial success instead of collapsing
-            # a mixed result into either enabled or unavailable.
-            if (isinstance(value, dict) and value
-                    and all(isinstance(item, dict)
-                            and item.get("status") in {"enabled", "unavailable"}
-                            for item in value.values())):
-                states = [item["status"] for item in value.values()]
-                if all(state == "enabled" for state in states):
-                    family_status = "enabled"
-                elif any(state == "enabled" for state in states):
-                    family_status = "partial"
-                else:
-                    family_status = "unavailable"
-                reasons = [item.get("reason", "") for item in value.values()
-                           if item.get("status") != "enabled" and item.get("reason")]
+        else:
+            if not callable(callback):
+                return
+            try:
+                value = callback(**kwargs)
+                result[name] = value
+            except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
+                raise
+            except Exception as exc:
+                reason = type(exc).__name__
+                result[name] = {"status": "unavailable", "reason": reason}
                 self.optional_subscription_status[name] = {
-                    "status": family_status, "reason": reasons[0] if reasons else "",
+                    "status": "unavailable", "reason": reason,
                 }
-            else:
-                self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
-        except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError):
-            raise
-        except Exception as exc:
-            reason = type(exc).__name__
-            result[name] = {"status": "unavailable", "reason": reason}
-            self.optional_subscription_status[name] = {"status": "unavailable", "reason": reason}
+                return
+
+        if (isinstance(value, dict) and value
+                and all(isinstance(item, dict)
+                        and item.get("status") in {"enabled", "unavailable"}
+                        for item in value.values())):
+            states = [item["status"] for item in value.values()]
+            family_status = (
+                "enabled" if all(state == "enabled" for state in states)
+                else "partial" if any(state == "enabled" for state in states)
+                else "unavailable"
+            )
+            reasons = [item.get("reason", "") for item in value.values()
+                       if item.get("status") != "enabled" and item.get("reason")]
+            self.optional_subscription_status[name] = {
+                "status": family_status, "reason": reasons[0] if reasons else "",
+            }
+        else:
+            self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
 
     def _subscribe(self, session_id):
         # Invalidate the previous session's observations before attempting any
@@ -1084,26 +1105,55 @@ class TwitchEventSubWebSocketClient:
         self._subscribe_optional(
             "stream_lifecycle",
             getattr(self.subscription_client, "subscribe_stream_lifecycle", None),
-            result, **common,
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[
+                build_stream_lifecycle_subscription(
+                    event_type=event_type, broadcaster_user_id=self.broadcaster_user_id,
+                    session_id=session_id,
+                )
+                for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
+            ], **common,
         )
         self._subscribe_optional(
             "follows", getattr(self.subscription_client, "subscribe_follows", None),
-            result, moderator_user_id=self.bot_user_id, **common,
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[build_follow_subscription(
+                broadcaster_user_id=self.broadcaster_user_id,
+                moderator_user_id=self.bot_user_id, session_id=session_id,
+            )], moderator_user_id=self.bot_user_id, **common,
         )
         self._subscribe_optional(
             "raids", getattr(self.subscription_client, "subscribe_raids", None),
-            result, **common,
+            result, reconciliation_client=self.subscription_client,
+            desired_specs=[build_raid_subscription(
+                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
+            )], **common,
         )
         if self.broadcaster_subscription_client is not None:
+            reward_spec = {
+                "type": REWARD_REDEMPTION_TYPE, "version": "1",
+                "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id},
+            }
+            subscription_specs = [
+                {
+                    "type": event_type, "version": "1",
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id},
+                }
+                for event_type in sorted(SUBSCRIPTION_EVENT_TYPES)
+            ]
             self._subscribe_optional(
                 "reward_redemptions",
                 self.broadcaster_subscription_client.subscribe_reward_redemptions,
-                result, **common,
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[reward_spec], **common,
             )
             self._subscribe_optional(
                 "channel_subscriptions",
                 self.broadcaster_subscription_client.subscribe_channel_subscriptions,
-                result, **common,
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=subscription_specs, **common,
             )
             states = [self.optional_subscription_status.get(name, {}).get("status")
                       for name in ("reward_redemptions", "channel_subscriptions")]
