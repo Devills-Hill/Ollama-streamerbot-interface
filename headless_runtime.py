@@ -1109,6 +1109,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             action_id, safety_check=safety_check, context=context,
         )
 
+    def submit_native_action_definition(
+        self, action: Any, *, context: Any | None = None,
+    ) -> str:
+        """Queue the exact definition snapshot already validated by a guarded route."""
+        generation = self.session_generation
+
+        def safety_check() -> bool:
+            return self._native_action_safety_check(generation)
+
+        return self.native_action_service.submit_definition_snapshot(
+            action, safety_check=safety_check, context=context,
+        )
+
     def execute_allowed_action(self, action_id: str, confirmation: str) -> dict[str, Any]:
         """Run one explicitly allowlisted, discovered Streamer.bot action with no caller arguments."""
         if emergency_stop_active(self.data_dir):
