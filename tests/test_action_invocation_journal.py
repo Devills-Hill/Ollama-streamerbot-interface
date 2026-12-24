@@ -1032,11 +1032,25 @@ runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3
     def test_invalid_startup_journal_keeps_runtime_scheduler_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "native_action_invocations.json").write_text("invalid")
+            active = root / "native_action_invocations.json"
+            original = b'{"schema_version":1,"revision":0,"records":[invalid]}'
+            active.write_bytes(original)
+            if os.name == "posix":
+                active.chmod(0o600)
             script = r'''
+import hashlib, json, os
+from pathlib import Path
 import webapp
 from action_invocation_journal import UnavailableActionInvocationJournal
 assert isinstance(webapp.ACTION_INVOCATION_JOURNAL, UnavailableActionInvocationJournal)
+snapshot = webapp.ACTION_INVOCATION_JOURNAL.snapshot()
+assert snapshot["category"] == "unsafe_or_invalid_document", snapshot
+evidence = snapshot["evidence"]
+assert evidence["status"] == "preserved", evidence
+evidence_path = Path(os.environ["APP_DATA_DIR"]) / "journal-recovery" / evidence["filename"]
+assert evidence_path.is_file()
+assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == evidence["sha256"]
+assert (Path(os.environ["APP_DATA_DIR"]) / "native_action_invocations.json").read_bytes() == b'{"schema_version":1,"revision":0,"records":[invalid]}'
 runtime = webapp.get_runtime()
 scheduler = runtime.native_action_service.scheduler
 assert scheduler._invocation_journal is webapp.ACTION_INVOCATION_JOURNAL
