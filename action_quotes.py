@@ -35,11 +35,13 @@ class QuoteStore:
     @contextmanager
     def _guard(self) -> Iterator[None]:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if os.name == "posix":
-            os.chmod(self.path.parent, 0o700)
         parent = self.path.parent.lstat()
         if stat.S_ISLNK(parent.st_mode) or not stat.S_ISDIR(parent.st_mode):
             raise OSError("Unsafe quote store directory.")
+        if os.name == "posix":
+            if parent.st_uid != os.geteuid():
+                raise OSError("Unsafe quote store directory owner.")
+            os.chmod(self.path.parent, 0o700)
         with self._lock:
             fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
             try:
@@ -133,9 +135,6 @@ class QuoteStore:
         raw = json.dumps(document, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
         if len(raw) > MAX_STORE_BYTES:
             raise ValueError("Quote store exceeds its size limit.")
-        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if os.name == "posix":
-            os.chmod(self.path.parent, 0o700)
         fd, temporary = tempfile.mkstemp(prefix=".quotes-", dir=self.path.parent)
         try:
             if hasattr(os, "fchmod"):
