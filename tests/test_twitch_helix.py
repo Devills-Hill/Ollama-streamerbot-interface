@@ -21,13 +21,24 @@ class FakeTokenProvider:
 
 
 class FakeResponse:
-    def __init__(self, status=200, payload=None, content=None):
+    def __init__(self, status=200, payload=None, content=None, chunks=None):
         self.status_code = status
         self.payload = payload if payload is not None else {"data": []}
-        self.content = content if content is not None else b"{}"
+        self.content = content
+        self.chunks = chunks
+        self.closed = False
 
-    def json(self):
-        return self.payload
+    def iter_content(self, chunk_size=4096):
+        if self.chunks is not None:
+            yield from self.chunks
+        elif self.content is not None:
+            yield self.content
+        else:
+            import json
+            yield json.dumps(self.payload).encode("utf-8")
+
+    def close(self):
+        self.closed = True
 
 
 class FakeSession:
@@ -64,6 +75,8 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(url, "https://api.twitch.tv/helix/streams")
         self.assertEqual(call["params"], [("user_id", "123")])
         self.assertEqual(call["headers"]["Authorization"], "Bearer app-token")
+        self.assertTrue(call["stream"])
+        self.assertTrue(self.session.response.closed)
 
     def test_get_streams_empty_data_means_authoritative_offline(self):
         self.session.response = FakeResponse(payload={"data": []})
@@ -92,6 +105,8 @@ class TwitchHelixTests(unittest.TestCase):
             "Authorization": "Bearer app-token", "Client-Id": "client-id"
         })
         self.assertEqual(call["params"], [("login", "SomeUser")])
+        self.assertTrue(call["stream"])
+        self.assertTrue(self.session.response.closed)
         self.assertNotIn("email", user.__dict__)
 
     def test_batch_ids_and_logins_are_encoded_as_repeated_params(self):
@@ -141,6 +156,29 @@ class TwitchHelixTests(unittest.TestCase):
         with self.assertRaises(TwitchHelixRequestError):
             self.client.resolve_viewer("viewer")
 
+
+    def test_streamed_oversized_and_interrupted_responses_are_rejected_and_closed(self):
+        self.session.response = FakeResponse(chunks=[b"x" * 1_048_577])
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.resolve_viewer("viewer")
+        self.assertTrue(self.session.response.closed)
+
+        class BrokenResponse(FakeResponse):
+            def iter_content(self, chunk_size=4096):
+                yield b'{"data":'
+                import requests
+                raise requests.RequestException("private transport detail")
+        self.session.response = BrokenResponse()
+        with self.assertRaises(TwitchHelixTransientError) as caught:
+            self.client.resolve_viewer("viewer")
+        self.assertNotIn("private transport detail", str(caught.exception))
+        self.assertTrue(self.session.response.closed)
+
+    def test_non_success_helix_response_is_closed(self):
+        self.session.response = FakeResponse(status=403)
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.resolve_viewer("viewer")
+        self.assertTrue(self.session.response.closed)
     def test_requires_client_id(self):
         with self.assertRaises(ValueError):
             TwitchHelixClient("", self.tokens, session=self.session)
