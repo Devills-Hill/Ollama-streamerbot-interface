@@ -18,19 +18,22 @@ from command_redeem_dispatch import build_command_context
 from command_redeem_queue import BoundedDispatchQueue, DispatchEnvelope
 from command_redeem_runtime import DispatchGate
 from command_redeem_history import CommandRedeemHistoryStore
+from command_redeem_dedupe import DurableDispatchDedupeStore
 
 
 class NativeDispatchService:
     def __init__(self, *, queue_size: int = 128, dedupe_entries: int = 5000,
                  gate: DispatchGate | None = None,
                  roll_store: EventRollStore | None = None,
-                 history_store: CommandRedeemHistoryStore | None = None):
+                 history_store: CommandRedeemHistoryStore | None = None,
+                 dedupe_store: DurableDispatchDedupeStore | None = None):
         self.queue = BoundedDispatchQueue(maxsize=queue_size, dedupe_entries=dedupe_entries)
         self.gate = gate or DispatchGate()
         # RNG is opt-in and must use the persistent event-roll store. A profile
         # with configured sources fails closed if the caller did not provide it.
         self.roll_store = roll_store
         self.history_store = history_store
+        self.dedupe_store = dedupe_store
         self._history_error = False
         self._worker_lock = threading.RLock()
         self._workers: list[threading.Thread] = []
@@ -163,7 +166,27 @@ class NativeDispatchService:
             return False, "invalid_context"
         if len(encoded.encode("utf-8")) > 16 * 1024:
             return False, "context_too_large"
+        # Persist the provider delivery claim before queue admission and,
+        # critically, before any worker can invoke a handler. If durable state
+        # is corrupt or unavailable, fail closed rather than risk replay.
+        claimed = False
+        if self.dedupe_store is not None:
+            try:
+                claimed = self.dedupe_store.claim(provider_event_id)
+            except Exception:
+                self._history_error = True
+                return False, "durable_dedupe_unavailable"
+            if not claimed:
+                return False, "duplicate"
         accepted, reason = self.queue.submit(provider_event_id, profile, context)
+        if not accepted and claimed:
+            try:
+                self.dedupe_store.release(provider_event_id)
+            except Exception:
+                # A retained claim is safer than admitting a potentially
+                # duplicate delivery; report degraded persistence explicitly.
+                self._history_error = True
+                return False, "durable_dedupe_release_failed"
         outcome = "admitted" if accepted else (reason if reason in {"queue_full", "duplicate", "invalid_profile"} else "suppressed")
         self._record_diagnostic(profile, outcome)
         if self.history_store is not None:
