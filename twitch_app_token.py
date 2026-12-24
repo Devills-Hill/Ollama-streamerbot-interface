@@ -92,7 +92,7 @@ class TwitchAppTokenProvider:
             expires_in = payload.get("expires_in")
             token_type = payload.get("token_type")
             if (not isinstance(token, str) or not token or len(token) > 8192
-                    or any(ord(char) < 33 for char in token)
+                    or any(ord(char) < 33 or ord(char) > 126 for char in token)
                     or not isinstance(expires_in, int) or isinstance(expires_in, bool)
                     or not _EXPIRY_SKEW_SECONDS < expires_in <= _MAX_TOKEN_LIFETIME_SECONDS
                     or not isinstance(token_type, str) or token_type.casefold() != "bearer"):
