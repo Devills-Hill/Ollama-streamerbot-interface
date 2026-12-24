@@ -171,7 +171,7 @@ TWITCH_USER_OAUTH = TwitchUserOAuthClient(DATA_DIR)
 TWITCH_BROADCASTER_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR, prefix="twitch-broadcaster-oauth-pending-")
 TWITCH_BROADCASTER_OAUTH = TwitchUserOAuthClient(
     DATA_DIR, token_file="twitch-broadcaster-user-token.json",
-    required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips"}),
+    required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips", "channel:manage:redemptions"}),
 )
 TWITCH_MODERATION_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(
     DATA_DIR, prefix="twitch-moderation-oauth-pending-"
