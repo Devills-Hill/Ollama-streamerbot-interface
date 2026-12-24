@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+_MAX_CHUNK_SIZE = 65_536
+
 
 def _reject_json_constant(value: str):
     raise ValueError("Invalid JSON constant.")
@@ -21,8 +23,8 @@ def read_bounded_json(response, max_bytes: int, *, chunk_size: int = 4096):
     """Decode JSON while retaining at most max_bytes plus one overflow byte."""
     if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
         raise ValueError("A positive response limit is required.")
-    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size < 1:
-        raise ValueError("A positive response chunk size is required.")
+    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or not 1 <= chunk_size <= _MAX_CHUNK_SIZE:
+        raise ValueError("Response chunk size must be between 1 and 65536 bytes.")
     body = bytearray()
     for chunk in response.iter_content(chunk_size=chunk_size):
         if not chunk:
