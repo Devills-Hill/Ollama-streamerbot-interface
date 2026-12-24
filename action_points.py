@@ -140,10 +140,23 @@ class PointsStore:
         for entry in d["ledger"]:
             if (not isinstance(entry, dict) or set(entry) != {"operation_id", "timestamp", "definition_id", "platform", "user_id", "delta", "balance", "reason"}
                     or type(entry["delta"]) is not int or type(entry["balance"]) is not int
-                    or entry["balance"] < 0 or abs(entry["delta"]) > MAX_BALANCE):
+                    or not 0 <= entry["balance"] <= MAX_BALANCE or abs(entry["delta"]) > MAX_BALANCE
+                    or entry["definition_id"] not in d["definitions"]):
                 raise ValueError("Points ledger entry is invalid.")
+            cls._text(entry["operation_id"], "Ledger operation ID", 128)
+            cls._text(entry["timestamp"], "Ledger timestamp", 80)
+            cls._text(entry["platform"], "Ledger platform", 48)
+            cls._text(entry["user_id"], "Ledger user ID", 256)
+            if not isinstance(entry["reason"], str) or len(entry["reason"]) > 512:
+                raise ValueError("Points ledger reason is invalid.")
+        for operation_id in d["operation_ids"]:
+            cls._text(operation_id, "Operation ID", 128)
         if len(set(d["operation_ids"])) != len(d["operation_ids"]):
             raise ValueError("Points operation IDs are duplicated.")
+        if len(d["ledger"]) != len(d["operation_ids"]):
+            raise ValueError("Points ledger and operation index are inconsistent.")
+        if {entry["operation_id"] for entry in d["ledger"]} != set(d["operation_ids"]):
+            raise ValueError("Points ledger operation index is inconsistent.")
         return d
 
     def _read(self) -> dict[str, Any]:
@@ -374,16 +387,25 @@ class PointsStore:
         if type(multiplier) not in (int, float) or not math.isfinite(multiplier) or not 0 <= multiplier <= 1000:
             raise ValueError("Multiplier must be finite and between 0 and 1000.")
         key = json.dumps([definition_id, group.casefold()], separators=(",", ":"))
-        def op(d): d["group_multipliers"][key] = float(multiplier); return float(multiplier), True
+        def op(d):
+            if definition_id not in d["definitions"]: raise KeyError("Points definition not found.")
+            d["group_multipliers"][key] = float(multiplier)
+            return float(multiplier), True
         return self._mutate(op)
 
     def get_group_multiplier(self, definition_id, group):
-        key = json.dumps([self._text(definition_id, "Definition ID", 64), self._text(group, "Group", 128).casefold()], separators=(",", ":"))
-        with self._guard(): return self._read()["group_multipliers"].get(key, 1.0)
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        key = json.dumps([definition_id, self._text(group, "Group", 128).casefold()], separators=(",", ":"))
+        with self._guard():
+            d = self._read()
+            if definition_id not in d["definitions"]: raise KeyError("Points definition not found.")
+            return d["group_multipliers"].get(key, 1.0)
 
     def remove_group_multiplier(self, definition_id, group):
-        key = json.dumps([self._text(definition_id, "Definition ID", 64), self._text(group, "Group", 128).casefold()], separators=(",", ":"))
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        key = json.dumps([definition_id, self._text(group, "Group", 128).casefold()], separators=(",", ":"))
         def op(d):
+            if definition_id not in d["definitions"]: raise KeyError("Points definition not found.")
             if key not in d["group_multipliers"]: return False, False
             del d["group_multipliers"][key]; return True, True
         return self._mutate(op)
