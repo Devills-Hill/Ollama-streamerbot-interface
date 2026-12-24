@@ -136,6 +136,10 @@ The previous roadmap records substantial foundations in these areas:
 
 **Important limits:** an inventory is not implementation coverage; a committed test is not a passing test; source review is not runtime verification; a provider adapter is not live-provider acceptance; editor parity is not execution parity. See the historical archive and `docs/V2.0_FEATURE_STATUS.md` for detailed recorded history. Reconcile those records against current source before relying on them.
 
+
+
+**2026-12-24 Twitch resource identity adoption — implemented, untested:** native Twitch reward discovery/create/update and redemption list/status results now expose canonical `ProviderResourceIdentity` keys scoped by provider, platform, broadcaster account, resource type and provider-issued resource ID. Reward and redemption namespaces remain distinct, and the legacy `profile_id` field is preserved for existing workspace compatibility. Regression assertions cover reward and redemption identity mapping. Cross-provider adoption and runtime acceptance remain open.
+
 ## 4. Prioritized delivery plan
 
 Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
