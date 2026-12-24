@@ -2352,7 +2352,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if platform.casefold() != "twitch":
             self._record_usage(record_delivery_failure, len(chunks))
             self._log(
-                "Outbound event/proactive message rejected: the active runtime "
+                "Outbound chat message rejected: the active runtime "
                 "does not provide a chat transport for this platform."
             )
             return False
