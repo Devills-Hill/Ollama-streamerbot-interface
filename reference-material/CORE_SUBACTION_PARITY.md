@@ -133,3 +133,8 @@ Reviewed the two Core voice-control sub-action pages (Set Voice Control Command 
 ### Twitch moderation sub-action contract audit
 
 Reviewed all 16 Twitch moderation reference pages and added [`TWITCH_MODERATION_SUBACTION_CONTRACT_GAPS.md`](TWITCH_MODERATION_SUBACTION_CONTRACT_GAPS.md). Native action definitions include timeout/ban/unban and a dedicated HTTP transport exists, but the action engine explicitly is not wired to provider HTTP or event delivery. Therefore no end-to-end native moderation action is claimed. Moderator/VIP membership, chat modes, shoutout, shield mode, untimeout and warn remain absent from the inspected native action catalogue. Target resolution, output variables, scopes, audit and unknown-outcome requirements are documented. No runtime code changed and no tests were run.
+
+
+### Twitch channel sub-action contract audit
+
+Reviewed the five Twitch channel reference pages (six operations) and added [`TWITCH_CHANNEL_SUBACTION_CONTRACT_GAPS.md`](TWITCH_CHANNEL_SUBACTION_CONTRACT_GAPS.md). No native viewer-count, clip, stream-marker, branded-content, channel-category or title action/transport was identified. Raid event viewer counts are not current concurrent viewer counts. Documented broadcaster identity, scopes, freshness, canonical game-ID, side-effect ambiguity, output-variable and executor acceptance requirements. No runtime code changed and no tests were run.
