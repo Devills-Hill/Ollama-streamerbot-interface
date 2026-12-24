@@ -1,0 +1,73 @@
+Host-side Bash syntax checks
+============================
+PASS  docker-up.sh
+PASS  docker-deploy.sh
+PASS  docker-apply-inference.sh
+
+JavaScript syntax checks
+========================
+/home/administrator/Ollama-streamerbot-interface/web/assets/js/app.js:5390
+  if(operation==="delete"&&!window.confirm("Delete "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" from this draft?"))return;\n  if(operation==="duplicate"&&!window.confirm("Duplicate "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" in this draft?"))return;
+                                                                                                                                                       ^
+
+SyntaxError: Invalid or unexpected token
+    at wrapSafe (node:internal/modules/cjs/loader:1900:18)
+    at checkSyntax (node:internal/main/check_syntax:88:3)
+
+Node.js v26.15.1
+FAIL  web/assets/js/app.js (exit 1)
+/home/administrator/Ollama-streamerbot-interface/web/assets/js/commands-redeems.js:312
+  await load();$("commands-redeems-migration-result").textContent="Profile migration rolled back. Restored "+result.profile_count+" profiles. Revision "+result.revision+". The rollback checkpoint remains available for audit.");
+                                                                                                                                                                                                                                 ^
+
+SyntaxError: Unexpected token ')'
+    at wrapSafe (node:internal/modules/cjs/loader:1900:18)
+    at checkSyntax (node:internal/main/check_syntax:88:3)
+
+Node.js v26.15.1
+FAIL  web/assets/js/commands-redeems.js (exit 1)
+PASS  web/assets/js/dashboard-live.js
+PASS  web/assets/js/event-guidance.js
+PASS  web/assets/js/event-subscriptions.js
+PASS  web/assets/js/model-manager.js
+PASS  web/assets/js/settings-search.js
+PASS  web/assets/js/ui-core.js
+JavaScript files checked: 8
+
+Docker Compose configuration check
+==================================
+PASS  docker compose config --quiet
+
+Python compile checks
+=====================
+*** Error compiling 'tests/test_action_invocation_backup_inventory_cleanup.py'...
+  File "tests/test_action_invocation_backup_inventory_cleanup.py", line 126
+    with patch.object(journal.os, "open", side_effect=track_open), \\
+                                                                    ^
+SyntaxError: unexpected character after line continuation character
+
+*** Error compiling 'tests/test_action_invocation_journal.py'...
+  File "tests/test_action_invocation_journal.py", line 1516
+    with patch.object(journal_module.os, "open", side_effect=track_open), \\
+                                                                           ^
+SyntaxError: unexpected character after line continuation character
+
+*** Error compiling 'tests/test_command_redeem_dedupe.py'...
+  File "tests/test_command_redeem_dedupe.py", line 56
+    "exec('try:\\n DurableDispatchDedupeStore(sys.argv[1])\\n print(\\"unexpected\\")"
+                                                                                  ^
+SyntaxError: unexpected character after line continuation character
+
+*** Error compiling 'tests/test_headless_event_policy.py'...
+  File "tests/test_headless_event_policy.py", line 20557
+    \n\n
+     ^
+SyntaxError: unexpected character after line continuation character
+
+*** Error compiling 'tests/test_webapp.py'...
+  File "tests/test_webapp.py", line 4818
+    with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
+                                                                            ^
+SyntaxError: unexpected character after line continuation character
+
+FAIL  Python compile checks (exit 1)

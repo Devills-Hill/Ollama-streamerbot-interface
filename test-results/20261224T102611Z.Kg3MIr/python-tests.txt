@@ -1,0 +1,71 @@
+test_history_write_failure_does_not_change_successful_execution_result (test_action_execution.ActionHistoryFailureIsolationTests.test_history_write_failure_does_not_change_successful_execution_result) ... Action history persistence failed; execution outcome is unchanged.
+Traceback (most recent call last):
+  File "/home/administrator/Ollama-streamerbot-interface/action_execution.py", line 219, in _append_history_safely
+    self.history_store.append(result)
+  File "/home/administrator/Ollama-streamerbot-interface/tests/test_action_execution.py", line 202, in append
+    raise OSError("disk unavailable")
+OSError: disk unavailable
+ok
+test_history_write_failure_does_not_mask_disabled_action_status (test_action_execution.ActionHistoryFailureIsolationTests.test_history_write_failure_does_not_mask_disabled_action_status) ... Action history persistence failed; execution outcome is unchanged.
+Traceback (most recent call last):
+  File "/home/administrator/Ollama-streamerbot-interface/action_execution.py", line 219, in _append_history_safely
+    self.history_store.append(result)
+  File "/home/administrator/Ollama-streamerbot-interface/tests/test_action_execution.py", line 215, in append
+    raise OSError("disk unavailable")
+OSError: disk unavailable
+ok
+test_history_health_reports_failure_and_recovers_after_success (test_action_execution.ActionHistoryHealthDiagnosticsTests.test_history_health_reports_failure_and_recovers_after_success) ... Action history persistence failed; execution outcome is unchanged.
+Traceback (most recent call last):
+  File "/home/administrator/Ollama-streamerbot-interface/action_execution.py", line 219, in _append_history_safely
+    self.history_store.append(result)
+  File "/home/administrator/Ollama-streamerbot-interface/tests/test_action_execution.py", line 228, in append
+    raise OSError("private filesystem detail")
+OSError: private filesystem detail
+ok
+test_history_health_reports_not_configured (test_action_execution.ActionHistoryHealthDiagnosticsTests.test_history_health_reports_not_configured) ... ok
+test_condition_executes_children_when_variable_matches (test_action_execution.ConditionalActionExecutionTests.test_condition_executes_children_when_variable_matches) ... ok
+test_condition_fails_closed_for_missing_or_incomparable_values (test_action_execution.ConditionalActionExecutionTests.test_condition_fails_closed_for_missing_or_incomparable_values) ... ok
+test_condition_skips_children_when_comparison_is_false (test_action_execution.ConditionalActionExecutionTests.test_condition_skips_children_when_comparison_is_false) ... ok
+test_false_condition_runs_else_branch_and_records_true_as_skipped (test_action_execution.ConditionalElseBranchExecutionTests.test_false_condition_runs_else_branch_and_records_true_as_skipped) ... ok
+test_true_condition_runs_true_branch_and_records_else_as_skipped (test_action_execution.ConditionalElseBranchExecutionTests.test_true_condition_runs_true_branch_and_records_else_as_skipped) ... ok
+test_empty_operators_cover_null_empty_text_list_and_object (test_action_execution.ConditionalEmptyOperatorExecutionTests.test_empty_operators_cover_null_empty_text_list_and_object) ... ok
+test_exists_and_not_exists_distinguish_missing_from_explicit_null (test_action_execution.ConditionalExistenceOperatorExecutionTests.test_exists_and_not_exists_distinguish_missing_from_explicit_null) ... ok
+test_exists_checks_event_arguments (test_action_execution.ConditionalExistenceOperatorExecutionTests.test_exists_checks_event_arguments) ... ok
+test_membership_operators_preserve_json_scalar_types (test_action_execution.ConditionalMembershipOperatorExecutionTests.test_membership_operators_preserve_json_scalar_types) ... ok
+test_starts_with_and_ends_with_match_text (test_action_execution.ConditionalStringOperatorExecutionTests.test_starts_with_and_ends_with_match_text) ... ok
+test_string_operators_fail_closed_for_non_text_values (test_action_execution.ConditionalStringOperatorExecutionTests.test_string_operators_fail_closed_for_non_text_values) ... ok
+test_contains_comparison_preserves_json_scalar_types (test_action_execution.ConditionalTypeSafetyTests.test_contains_comparison_preserves_json_scalar_types) ... ok
+test_equality_does_not_conflate_boolean_and_number (test_action_execution.ConditionalTypeSafetyTests.test_equality_does_not_conflate_boolean_and_number) ... ok
+test_false_condition_marks_nested_descendants_skipped (test_action_execution.ConditionalTypeSafetyTests.test_false_condition_marks_nested_descendants_skipped) ... ok
+test_child_context_inherits_arguments_and_shadows_with_new_frame (test_action_execution.ExecutionContextScopeIntegrationTests.test_child_context_inherits_arguments_and_shadows_with_new_frame) ... ok
+test_child_context_variable_changes_do_not_mutate_parent (test_action_execution.ExecutionContextScopeIntegrationTests.test_child_context_variable_changes_do_not_mutate_parent) ... ok
+test_engine_appends_completed_and_disabled_results_when_store_is_supplied (test_action_execution.ExecutionHistoryIntegrationTests.test_engine_appends_completed_and_disabled_results_when_store_is_supplied) ... ok
+test_engine_rejects_invalid_history_store (test_action_execution.ExecutionHistoryIntegrationTests.test_engine_rejects_invalid_history_store) ... ok
+test_engine_reports_started_and_completed_steps_without_config (test_action_execution.LiveProgressObserverTests.test_engine_reports_started_and_completed_steps_without_config) ... FAIL
+test_nested_execution_progress_identifies_depth_without_arguments (test_action_execution.LiveProgressObserverTests.test_nested_execution_progress_identifies_depth_without_arguments) ... ok
+test_cancellation_is_observed_between_steps (test_action_execution.NativeActionExecutionContractTests.test_cancellation_is_observed_between_steps) ... ok
+test_disabled_steps_are_skipped_and_disabled_actions_do_not_run (test_action_execution.NativeActionExecutionContractTests.test_disabled_steps_are_skipped_and_disabled_actions_do_not_run) ... ok
+test_engine_has_no_default_executors_and_fails_closed (test_action_execution.NativeActionExecutionContractTests.test_engine_has_no_default_executors_and_fails_closed) ... ok
+test_execution_step_and_depth_limits_are_enforced (test_action_execution.NativeActionExecutionContractTests.test_execution_step_and_depth_limits_are_enforced) ... ok
+test_executor_failure_stops_following_steps_and_is_sanitized (test_action_execution.NativeActionExecutionContractTests.test_executor_failure_stops_following_steps_and_is_sanitized) ... ok
+test_executor_registry_rejects_duplicate_registration (test_action_execution.NativeActionExecutionContractTests.test_executor_registry_rejects_duplicate_registration) ... ok
+test_random_group_runs_one_weighted_enabled_child (test_action_execution.NativeActionExecutionContractTests.test_random_group_runs_one_weighted_enabled_child) ... ok
+test_random_group_with_no_enabled_children_completes_without_side_effects (test_action_execution.NativeActionExecutionContractTests.test_random_group_with_no_enabled_children_completes_without_side_effects) ... ok
+test_registered_executors_run_in_order_and_record_steps (test_action_execution.NativeActionExecutionContractTests.test_registered_executors_run_in_order_and_record_steps) ... ok
+test_sequential_group_executes_children_and_records_them (test_action_execution.NativeActionExecutionContractTests.test_sequential_group_executes_children_and_records_them) ... ok
+
+======================================================================
+FAIL: test_engine_reports_started_and_completed_steps_without_config (test_action_execution.LiveProgressObserverTests.test_engine_reports_started_and_completed_steps_without_config)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/administrator/Ollama-streamerbot-interface/tests/test_action_execution.py", line 275, in test_engine_reports_started_and_completed_steps_without_config
+    self.assertEqual(updates[-1]["state"], "completed")
+AssertionError: 'failed' != 'completed'
+- failed
++ completed
+
+
+----------------------------------------------------------------------
+Ran 34 tests in 0.011s
+
+FAILED (failures=1)
