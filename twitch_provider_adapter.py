@@ -347,7 +347,7 @@ class NativeTwitchProviderAdapter:
             Capability("stream.lifecycle", subscription_capability("stream_lifecycle"), "Availability reflects the latest EventSub stream lifecycle subscription attempt."),
             Capability("channel.follow", subscription_capability("follows"), "Availability reflects the latest EventSub follow subscription attempt."),
             Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
-            Capability("channel.ad_break.begin", subscription_capability("ad_breaks"), "Requires the broadcaster Twitch grant with channel:read:ads; availability reflects the latest EventSub ad-break subscription attempt."),
+            Capability("channel.ad_break.begin", subscription_capability("ad_breaks"), "Requires the broadcaster Twitch grant with channel:read:ads; availability reflects the latest EventSub ad-break subscription attempt. Reconnect the broadcaster grant if this scope is missing."),
             Capability("channel.subscription", subscription_capability("channel_subscriptions"), "Availability reflects the latest broadcaster channel-subscription EventSub attempt and matching broadcaster grant."),
             Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
             Capability("chat.moderation",
