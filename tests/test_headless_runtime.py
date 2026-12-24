@@ -2828,5 +2828,37 @@ class NativeEventAdmissionLockTests(unittest.TestCase):
             runtime._discard_queued_events()
             runtime.native_action_service.shutdown()
 
+
+    def test_native_status_drain_does_not_invert_admission_and_state_lock_order(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        drain_waiting = threading.Event()
+        original_discard = runtime._discard_queued_events
+
+        def observed_discard():
+            drain_waiting.set()
+            return original_discard()
+
+        runtime._discard_queued_events = observed_discard
+        runtime._event_admission_lock.acquire()
+        worker = threading.Thread(target=lambda: runtime._native_twitch_status(
+            "reconnecting", generation=runtime._connection_generation,
+        ))
+        try:
+            worker.start()
+            self.assertTrue(drain_waiting.wait(timeout=1))
+            acquired = runtime._lock.acquire(timeout=0.1)
+            self.assertTrue(acquired)
+            if acquired:
+                runtime._lock.release()
+        finally:
+            runtime._event_admission_lock.release()
+            worker.join(timeout=1)
+            self.assertFalse(worker.is_alive())
+            runtime.native_action_service.shutdown()
+
 if __name__ == "__main__":
     unittest.main()
