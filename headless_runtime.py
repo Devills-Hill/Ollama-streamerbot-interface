@@ -978,7 +978,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         # Exception text can contain provider payloads, user content or secrets.
                     # Keep diagnostics actionable without copying that data into status/logs.
                     self._last_error = f"{type(exc).__name__}: event handler failed"
-                        self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                    self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
             finally:
                 with self._lock:
