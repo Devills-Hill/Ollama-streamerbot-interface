@@ -1775,3 +1775,40 @@ class UnverifiedEvidenceInventoryTests(unittest.TestCase):
             recovery = Path(directory) / "journal-recovery"
             inventory = journal_module.inspect_unverified_evidence_files(recovery)
             self.assertEqual(inventory, {"status": "clear", "count": 0, "items": [], "truncated": False})
+
+
+class PreRestoreBackupOwnedDirectoryCloseTests(unittest.TestCase):
+    def test_owned_directory_close_failure_reports_completed_backup_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            active = root / "active.json"
+            payload = b"active journal bytes"
+            active.write_bytes(payload)
+            digest = hashlib.sha256(payload).hexdigest()
+            recovery_info = recovery.stat()
+            real_close = os.close
+
+            def close_then_report_error(fd):
+                try:
+                    info = os.fstat(fd)
+                except OSError:
+                    return real_close(fd)
+                if (info.st_dev, info.st_ino) == (recovery_info.st_dev, recovery_info.st_ino):
+                    real_close(fd)
+                    raise OSError("injected owned directory close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "close", side_effect=close_then_report_error):
+                with self.assertRaises(journal_module.JournalRestoreBackupDurabilityUncertain) as raised:
+                    journal_module._preserve_active_journal_snapshot(
+                        active, root, digest
+                    )
+
+            self.assertEqual(raised.exception.size_bytes, len(payload))
+            self.assertEqual(raised.exception.sha256, digest)
+            backup = recovery / raised.exception.filename
+            self.assertEqual(backup.read_bytes(), payload)
+            self.assertEqual(hashlib.sha256(backup.read_bytes()).hexdigest(), digest)
+            self.assertEqual(active.read_bytes(), payload)
