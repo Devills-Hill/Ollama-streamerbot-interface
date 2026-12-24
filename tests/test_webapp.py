@@ -4815,9 +4815,9 @@ class RecoveryCheckpointStartupOrderingTests(unittest.TestCase):
         audit = Mock()
         audit.export_checkpoint.side_effect = lambda: calls.append("export") or _checkpoint_fixture(3)
         thread = Mock()
-        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
-             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
-             patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \\
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+             patch.object(webapp, "RECOVERY_AUDIT_STORE", audit), \
              patch("webapp.threading.Thread", return_value=thread) as thread_factory:
             webapp._start_recovery_checkpoint_outbox_worker()
         self.assertEqual(calls, ["verify", "export", "enqueue"])
@@ -4829,8 +4829,8 @@ class RecoveryCheckpointStartupOrderingTests(unittest.TestCase):
         publisher.snapshot.return_value = {"configured": True}
         outbox = Mock()
         outbox.verify_against_audit.return_value = {"status": "mismatch"}
-        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
-             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
              patch("webapp.threading.Thread") as thread_factory:
             webapp._start_recovery_checkpoint_outbox_worker()
         thread_factory.assert_not_called()
@@ -4858,9 +4858,9 @@ class RecoveryAuditAnchorApiTests(unittest.TestCase):
                 "confirmation": "PIN_EXTERNAL_RECOVERY_CHECKPOINT",
                 "checkpoint": checkpoint,
             }).encode()
-            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit_store), \\
-                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
-                 patch.object(webapp, "append_audit_event") as append_event, \\
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", audit_store), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+                 patch.object(webapp, "append_audit_event") as append_event, \
                  patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor",
@@ -4882,8 +4882,8 @@ class RecoveryAuditAnchorApiTests(unittest.TestCase):
                 "confirmation": "PIN_EXTERNAL_RECOVERY_CHECKPOINT",
                 "checkpoint": checkpoint,
             }).encode()
-            with patch.object(webapp, "RECOVERY_AUDIT_STORE", local), \\
-                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
+            with patch.object(webapp, "RECOVERY_AUDIT_STORE", local), \
+                 patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
                  patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor",
@@ -4895,7 +4895,7 @@ class RecoveryAuditAnchorApiTests(unittest.TestCase):
         from action_recovery_audit import RecoveryAuditAnchorStore
         with tempfile.TemporaryDirectory() as directory:
             anchor = RecoveryAuditAnchorStore(Path(directory) / "anchor.json")
-            with patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
+            with patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
                  patch.object(webapp, "WEB_AUTH_MODE", "lan"):
                 captured, body = WaitressWSGIAdapterTests._request(
                     "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery")
@@ -5048,9 +5048,9 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
         manager = Mock()
         manager.attach_mock(anchor, "anchor")
         manager.attach_mock(outbox, "outbox")
-        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
-             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
-             patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
+             patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
              patch.object(webapp, "RECOVERY_AUDIT_STORE", audit_store):
             self.assertTrue(webapp._process_recovery_checkpoint_outbox_once())
         pin_call = unittest.mock.call.anchor.pin(checkpoint, audit_store)
@@ -5063,9 +5063,9 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
         anchor = Mock()
         anchor.verify.return_value = {"status": "mismatch"}
         outbox = Mock()
-        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
-             patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
-             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+             patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
              patch("webapp.threading.Thread") as thread_factory:
             webapp._start_recovery_checkpoint_outbox_worker()
         anchor.verify.assert_called_once()
@@ -5078,9 +5078,9 @@ class RecoveryAuditAnchorDeliveryTests(unittest.TestCase):
         anchor = Mock()
         anchor.verify.return_value = {"status": "mismatch"}
         outbox = Mock()
-        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \\
-             patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \\
-             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \\
+        with patch.object(webapp, "RECOVERY_CHECKPOINT_PUBLISHER", publisher), \
+             patch.object(webapp, "RECOVERY_AUDIT_ANCHOR", anchor), \
+             patch.object(webapp, "RECOVERY_CHECKPOINT_OUTBOX", outbox), \
              patch("webapp.threading.Thread") as thread_factory:
             webapp._start_recovery_checkpoint_outbox_worker()
         outbox.mark_checkpoint_integrity_degraded.assert_called_once()
