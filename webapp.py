@@ -117,7 +117,7 @@ def _commands_redeems_migration_targets() -> tuple[set[tuple[str, str]], list[di
                 if not isinstance(name, str) or not name.strip():
                     continue
                 identity = streamerbot_command_profile_id(item.get("id"), name)
-                targets.add(("command", identity.casefold()))
+                targets.add(("command", identity))
                 rows.append({"kind": "command", "id": identity, "name": name[:160], "provider": "streamerbot"})
     except Exception:
         LOG.warning("Could not enumerate Streamer.bot command identities for migration preview.")
@@ -130,7 +130,7 @@ def _commands_redeems_migration_targets() -> tuple[set[tuple[str, str]], list[di
                     continue
                 identity, title = item.get("profile_id"), item.get("title")
                 if isinstance(identity, str) and isinstance(title, str):
-                    targets.add(("redeem", identity.casefold()))
+                    targets.add(("redeem", identity))
                     rows.append({"kind": "redeem", "id": identity, "name": title[:45], "provider": "twitch"})
         except Exception:
             LOG.warning("Could not enumerate Twitch reward identities for migration preview.")
