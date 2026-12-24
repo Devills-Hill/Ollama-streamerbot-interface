@@ -344,10 +344,11 @@ class NativeDispatchService:
         consumed, result = self.queue.process_one(process, timeout=timeout)
         if not consumed:
             return False, "empty"
-        # Eligibility suppressions are terminal for this delivery ID. Processing
-        # failures are retryable: release dedupe so the provider can redeliver it.
-        retryable = {"rng_unavailable", "rng_failed", "handler_failed",
-                     "reservation_lost", None}
+        # Only failures before the handler boundary are safe to retry. Once a
+        # handler is invoked, it may have performed an external side effect even
+        # if it raises or the throttle reservation cannot be committed. Retain the
+        # delivery ID for those ambiguous outcomes to suppress duplicate effects.
+        retryable = {"rng_unavailable", "rng_failed"}
         if result in retryable:
             self.queue.release_event_id(result_event_id)
         processed_profile = outcome.get("profile")
