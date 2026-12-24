@@ -245,6 +245,24 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             parse_eventsub_frame(" " * (256 * 1024 + 1))
 
+    def test_parse_rejects_non_standard_json_constants(self):
+        for value in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(value=value):
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(
+                        '{"metadata":{"message_type":"ping","extension":' + value + '}}'
+                    )
+
+    def test_parse_rejects_duplicate_json_keys_at_any_depth(self):
+        invalid_frames = (
+            '{"metadata":{"message_type":"ping","message_type":"notification"}}',
+            '{"metadata":{"message_type":"ping"},"payload":{"event":{"id":"a","id":"b"}}}',
+        )
+        for raw in invalid_frames:
+            with self.subTest(raw=raw):
+                with self.assertRaises(TwitchEventSubError):
+                    parse_eventsub_frame(raw)
+
     def test_subscription_body_uses_distinct_bot_and_broadcaster_ids(self):
         body = build_chat_message_subscription(
             broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1"
