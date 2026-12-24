@@ -122,6 +122,47 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True, timeout=1.0)
 
+    def test_cancel_during_runner_exception_is_honoured(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        runner_started = threading.Event()
+        release_runner = threading.Event()
+        cancel_finished = threading.Event()
+        cancel_results = []
+
+        def failing_runner(_cancel):
+            runner_started.set()
+            release_runner.wait(2)
+            raise RuntimeError("controlled runner failure")
+
+        try:
+            job_id = scheduler.submit("exception-cancel-race", failing_runner)
+            self.assertTrue(runner_started.wait(1))
+
+            def request_cancel():
+                cancel_results.append(scheduler.cancel(job_id))
+                cancel_finished.set()
+
+            cancel_thread = threading.Thread(target=request_cancel)
+            cancel_thread.start()
+            self.assertTrue(cancel_finished.wait(1))
+            self.assertEqual(cancel_results, [True])
+            release_runner.set()
+            cancel_thread.join(1)
+            self.assertTrue(cancel_finished.is_set())
+
+            deadline = time.monotonic() + 1
+            job = None
+            while time.monotonic() < deadline:
+                job = next((item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id), None)
+                if job and job["status"] == "cancelled":
+                    break
+                time.sleep(0.01)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["status"], "cancelled")
+        finally:
+            release_runner.set()
+            scheduler.shutdown(wait=True, timeout=2)
+
     def test_cancel_during_result_status_extraction_is_honoured(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         status_reading = threading.Event()
