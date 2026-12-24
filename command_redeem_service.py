@@ -373,7 +373,21 @@ class NativeDispatchService:
         # delivery ID for those ambiguous outcomes to suppress duplicate effects.
         retryable = {"rng_unavailable", "rng_failed"}
         if result in retryable:
-            self.queue.release_event_id(result_event_id)
+            # These outcomes occur before the handler boundary, so the provider
+            # may safely retry the same delivery. Release the durable claim
+            # before the in-memory queue fingerprint; if persistence cannot
+            # confirm the release, retain both claims and fail closed.
+            durable_released = True
+            if self.dedupe_store is not None:
+                try:
+                    durable_released = self.dedupe_store.release(result_event_id) is True
+                except Exception:
+                    durable_released = False
+                if not durable_released:
+                    self._history_error = True
+                    result = "durable_dedupe_release_failed"
+            if durable_released:
+                self.queue.release_event_id(result_event_id)
         processed_profile = outcome.get("profile")
         if processed_profile is not None:
             self._record_diagnostic(processed_profile, str(result))
