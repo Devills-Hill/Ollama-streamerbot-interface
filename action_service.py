@@ -305,6 +305,18 @@ class NativeActionService:
             raise KeyError("Native action was not found.")
         return self._submit_definition(action, safety_check=safety_check, context=context)
 
+    def submit_definition_snapshot(
+        self,
+        action: Mapping[str, Any],
+        *,
+        safety_check: Callable[[], bool],
+        context: ExecutionContext | None = None,
+    ) -> str:
+        """Queue the exact validated definition snapshot used by a guarded caller."""
+        if not isinstance(action, Mapping):
+            raise ValueError("A validated native action definition snapshot is required.")
+        return self._submit_definition(action, safety_check=safety_check, context=context)
+
     def _submit_definition(
         self,
         action: Mapping[str, Any],
