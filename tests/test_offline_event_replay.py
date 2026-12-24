@@ -383,6 +383,10 @@ class OfflineEventReplayTests(unittest.TestCase):
             parse_event_fixture(fixture([invalid]))
         with self.assertRaises(ValueError):
             parse_event_fixture(json.dumps({"schema_version": 2, "events": []}))
+        for invalid_version in (1.0, "1", True):
+            with self.subTest(schema_version=invalid_version):
+                with self.assertRaises(ValueError):
+                    parse_event_fixture(json.dumps({"schema_version": invalid_version, "events": []}))
 
     def test_fixture_rejects_invalid_unicode_text(self):
         with self.assertRaises(ValueError):
