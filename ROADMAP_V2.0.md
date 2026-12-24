@@ -5523,3 +5523,8 @@ A bounded credential file can still contain deeply nested JSON that causes Pytho
 ### Native Twitch credential Unicode control-character rejection — 2026-12-24
 
 Credential validation previously rejected C0 controls but accepted DEL and C1 control characters. These are control code points too and should not be retained in application identifiers or secrets. Validation now rejects all Unicode characters in category Cc, with regressions for DEL and the C1 NEXT LINE control. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
+
+
+### Twitch credential atomic-save path race removal — 2026-12-24
+
+The credential writer already sets mode 0600 on the newly created temporary file descriptor before atomically replacing the destination. A subsequent path-based chmod was redundant and could follow a destination swapped by another local actor between replace and chmod. Removed that path-based operation; the atomically installed inode retains its pre-set permissions. Added a regression proving no path-based chmod occurs while the saved file remains mode 0600. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
