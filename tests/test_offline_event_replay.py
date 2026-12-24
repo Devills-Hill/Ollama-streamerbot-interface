@@ -341,6 +341,21 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(result["events_handled"], 1)
         self.assertEqual(result["jobs"], [])
 
+    def test_runtime_replay_disabled_action_execution_blocks_native_actions(self):
+        definition = executable_action()
+        definition["triggers"] = [{
+            "id": "chat-message-trigger", "type": "chat.message",
+            "enabled": True, "config": {},
+        }]
+        result = execute_runtime_event_fixture(
+            fixture([runtime_chat_event()]), [definition],
+            runtime_settings={"action_execution_enabled": False},
+        )
+        self.assertEqual(result["events_admitted"], 1)
+        self.assertEqual(result["events_handled"], 1)
+        self.assertEqual(result["jobs"], [])
+        self.assertEqual(result["fake_outputs"], [])
+
     def test_runtime_replay_offline_mode_blocks_native_action_delivery(self):
         definition = executable_action()
         definition["triggers"] = [{
