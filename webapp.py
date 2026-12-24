@@ -110,7 +110,18 @@ def _build_unavailable_action_invocation_journal(
     def inspect_safely(inspector, directory: Path) -> dict[str, Any]:
         try:
             result = inspector(directory)
-            if isinstance(result, dict) and result.get("status") in {"clear", "detected", "unavailable"}:
+            if (
+                isinstance(result, dict)
+                and result.get("status") in {"clear", "detected", "unavailable"}
+                and isinstance(result.get("count"), int)
+                and not isinstance(result.get("count"), bool)
+                and 0 <= result["count"] <= 16
+                and isinstance(result.get("items"), list)
+                and len(result["items"]) <= 16
+                and result["count"] == len(result["items"])
+                and isinstance(result.get("truncated"), bool)
+                and all(isinstance(item, dict) for item in result["items"])
+            ):
                 return result
         except Exception:
             # The journal remains unavailable regardless; a diagnostic failure must not
