@@ -25,6 +25,8 @@ class ProviderRegistry:
 
     @staticmethod
     def _key(identity: ProviderIdentity) -> tuple[str, str, str]:
+        if not isinstance(identity, ProviderIdentity):
+            raise TypeError("Provider registry operations require a ProviderIdentity.")
         return identity.provider, identity.platform, identity.account_id
 
     def register(self, adapter: ProviderAdapter) -> ProviderIdentity:
@@ -99,6 +101,8 @@ class ProviderRegistry:
 
     def unregister(self, identity: ProviderIdentity, *, disconnect: bool = True) -> bool:
         key = self._key(identity)
+        if type(disconnect) is not bool:
+            raise TypeError("disconnect must be a boolean.")
         with self._lock:
             lifecycle_lock = self._lifecycle_locks.get(key)
         if lifecycle_lock is None:
