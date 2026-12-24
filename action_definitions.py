@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "random.number", "log.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop",
+    "variable.increment", "random.number", "log.write", "file.exists", "folder.exists", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -144,6 +144,21 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["queue_id"] = queue_id
             if set(config) - {"queue_id"}:
                 raise ValueError("Queue control contains unsupported configuration fields.")
+        if kind in {"file.exists", "folder.exists"}:
+            path = config.get("path")
+            if (not isinstance(path, str) or not path.strip() or len(path) > 512
+                    or any(ord(char) < 32 or ord(char) == 127 for char in path)):
+                raise ValueError("File and folder checks require a bounded relative path.")
+            normalized_path = path.replace("\\", "/")
+            if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
+                    or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
+                raise ValueError("File and folder paths must stay inside the action-files directory.")
+            variable_name = config.get("variable_name", "fileExists" if kind == "file.exists" else "folderExists")
+            _bounded_text(variable_name, "File result variable name", 64)
+            if set(config) - {"path", "variable_name"}:
+                raise ValueError("File and folder checks contain unsupported configuration fields.")
+            config["path"] = normalized_path
+            config["variable_name"] = variable_name
         if kind == "delay":
             ms = config.get("milliseconds")
             if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
