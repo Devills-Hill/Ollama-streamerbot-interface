@@ -310,3 +310,8 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 ## P0 recovery hardening update — 2026-12-24
 
 A restore-path descriptor leak was found during Phase 0 review: if closing the pinned recovery directory failed after opening the repair candidate, the candidate descriptor could remain open. The restore path now closes that candidate descriptor best-effort before propagating the error. A regression checks descriptor closure and verifies active/candidate bytes remain unchanged. Test committed, not executed; P0 compile, regression and clean-container gates remain open.
+
+
+## P0 restore durability boundary — 2026-12-24
+
+A late cleanup error after journal replacement could previously escape as a plain `OSError`, obscuring that the restored journal may already be installed. The restore path now reports `JournalRestoreDurabilityUncertain` with the restored digest and durable pre-restore backup metadata when the final pinned-directory close fails after replacement. Regression committed but not executed; exact-HEAD validation and clean-container gates remain open.
