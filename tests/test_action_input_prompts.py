@@ -77,6 +77,39 @@ class InputPromptBrokerTests(unittest.TestCase):
         self.assertEqual(result[0]["status"], "cancelled")
         self.assertEqual(broker.list_pending()["prompts"], [])
 
+
+    def test_operator_dismissal_returns_dismissed_status(self):
+        broker = InputPromptBroker()
+        worker, result = self._request(broker)
+        deadline = time.monotonic() + 1
+        prompt = None
+        while time.monotonic() < deadline and prompt is None:
+            pending = broker.list_pending()["prompts"]
+            prompt = pending[0] if pending else None
+            time.sleep(0.01)
+        self.assertIsNotNone(prompt)
+        broker.cancel(prompt["prompt_id"])
+        worker.join(1)
+        self.assertEqual(result[0]["status"], "dismissed")
+
+    def test_operator_disconnect_expires_waiting_prompt(self):
+        import action_input_prompts
+        old_lease = action_input_prompts.OPERATOR_LEASE_SECONDS
+        old_initial = action_input_prompts.INITIAL_OPERATOR_WAIT_SECONDS
+        action_input_prompts.OPERATOR_LEASE_SECONDS = 0.03
+        action_input_prompts.INITIAL_OPERATOR_WAIT_SECONDS = 0.03
+        try:
+            broker = InputPromptBroker()
+            broker.list_pending()
+            worker, result = self._request(broker, timeout_seconds=5,
+                                           execution_deadline=time.monotonic() + 5)
+            worker.join(1)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(result[0]["status"], "operator_disconnected")
+        finally:
+            action_input_prompts.OPERATOR_LEASE_SECONDS = old_lease
+            action_input_prompts.INITIAL_OPERATOR_WAIT_SECONDS = old_initial
+
     def test_prompt_capacity_is_bounded(self):
         broker = InputPromptBroker(max_pending=1)
         broker.list_pending()
