@@ -145,6 +145,17 @@ class TwitchAppTokenTests(unittest.TestCase):
             with self.assertRaises(TwitchTokenError):
                 provider.get_access_token()
 
+    def test_rejects_unreasonably_large_token_lifetime(self):
+        for expires in (31_536_001, 10 ** 1000):
+            with self.subTest(expires_digits=len(str(expires))):
+                response = self.response(expires=expires)
+                provider = TwitchAppTokenProvider(
+                    self.data, session=FakeSession([response]), clock=self.clock
+                )
+                with self.assertRaises(TwitchTokenError):
+                    provider.get_access_token()
+                self.assertTrue(response.closed)
+
     def test_concurrent_callers_share_one_token_request(self):
         session = FakeSession([self.response()])
         provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
