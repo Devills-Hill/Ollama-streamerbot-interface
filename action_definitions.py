@@ -190,14 +190,20 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Only condition steps may define an else branch.")
         elif kind == "condition":
             source = config.get("source")
-            name = _bounded_text(config.get("name"), "Condition value name", 64)
             operator = config.get("operator")
             operators = {"equals", "not_equals", "equals_ignore_case", "not_equals_ignore_case", "contains", "greater_than",
                          "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "is_not_empty", "exists", "not_exists", "one_of", "not_one_of", "truthy", "falsy"}
-            if (not isinstance(source, str) or source not in {"variable", "argument"}
-                    or not isinstance(operator, str) or operator not in operators):
-                raise ValueError("Condition source or operator is unsupported.")
-            expected_fields = {"source", "name", "operator"} | (set() if operator in {"truthy", "falsy", "is_empty", "is_not_empty", "exists", "not_exists"} else {"value"})
+            if source == "membership_group":
+                if operator not in {"is_member", "is_not_member"}:
+                    raise ValueError("Membership group conditions require a membership operator.")
+                config["group_id"] = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+                expected_fields = {"source", "group_id", "operator"}
+            else:
+                name = _bounded_text(config.get("name"), "Condition value name", 64)
+                if (not isinstance(source, str) or source not in {"variable", "argument"}
+                        or not isinstance(operator, str) or operator not in operators):
+                    raise ValueError("Condition source or operator is unsupported.")
+                expected_fields = {"source", "name", "operator"} | (set() if operator in {"truthy", "falsy", "is_empty", "is_not_empty", "exists", "not_exists"} else {"value"})
             if set(config) != expected_fields:
                 raise ValueError("Condition contains unsupported or missing configuration fields.")
             if "value" in config:
