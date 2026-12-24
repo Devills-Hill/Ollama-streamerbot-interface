@@ -182,3 +182,8 @@ Terminal job status is now committed under the same condition lock as cancel(), 
 ## Queue cancellation on exceptional runner exit — 2026-12-24
 
 The worker exception handler now selects cancelled versus failed under the same scheduler condition lock used by cancel(), closing the exceptional-exit counterpart to the normal-return cancellation race. Regression coverage accepts cancellation while a runner is held, then releases a controlled exception and checks that the terminal state is cancelled. P0 executable validation remains outstanding.
+
+
+## Runner result status single-read and cancellation assertion — 2026-12-24
+
+The committed result-status/cancellation regression had an incorrect `completed` expectation despite asserting cancellation was accepted. It now expects `cancelled`. The same review found nested `getattr` defaults eagerly accessed a property-backed result status twice; the worker now reads it once, and the regression asserts one access. P0 executable validation remains outstanding.
