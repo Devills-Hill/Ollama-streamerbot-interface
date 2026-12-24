@@ -146,11 +146,11 @@ class ActionQueueSchedulerTests(unittest.TestCase):
 
             cancel_thread = threading.Thread(target=request_cancel)
             cancel_thread.start()
-            self.assertFalse(cancel_finished.wait(0.05))
+            self.assertTrue(cancel_finished.wait(1))
+            self.assertEqual(cancel_results, [True])
             release_status.set()
             cancel_thread.join(1)
             self.assertTrue(cancel_finished.is_set())
-            self.assertEqual(cancel_results, [True])
             deadline = time.monotonic() + 1
             job = None
             while time.monotonic() < deadline:
