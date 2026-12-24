@@ -298,7 +298,7 @@ class TwitchUserOAuthClient:
             raise TwitchUserOAuthError("Twitch authorization-code exchange returned invalid data.") from None
         return self._validate_and_store(payload)
 
-    def _validate_and_store(self, payload: Any) -> dict[str, Any]:
+    def _validate_and_store(self, payload: Any, *, timeout=timeout) -> dict[str, Any]:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None or not isinstance(payload, dict):
             raise TwitchUserOAuthError("Twitch token response is invalid.")
@@ -313,7 +313,7 @@ class TwitchUserOAuthClient:
         try:
             response = self.session.get(
                 VALIDATE_URL, headers={"Authorization": "OAuth " + access},
-                timeout=_TIMEOUT, stream=True,
+                timeout=timeout, stream=True,
             )
             try:
                 if response.status_code != 200:
@@ -344,6 +344,17 @@ class TwitchUserOAuthClient:
         return self.store.status()
 
     def get_valid_access_token(self) -> str:
+        return self._get_valid_access_token(timeout=_TIMEOUT)
+
+    def get_valid_access_token_with_timeout(self, timeout) -> str:
+        """Refresh and validate using a caller-supplied bounded HTTP timeout."""
+        if (not isinstance(timeout, tuple) or len(timeout) != 2
+                or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                       or value <= 0 for value in timeout)):
+            raise ValueError("A positive OAuth HTTP timeout is required.")
+        return self._get_valid_access_token(timeout=timeout)
+
+    def _get_valid_access_token(self, *, timeout) -> str:
         with self._refresh_lock:
             record = self.store.read()
             if record is None:
@@ -357,7 +368,7 @@ class TwitchUserOAuthClient:
                 response = self.session.post(TOKEN_URL, data={
                     "client_id": credentials["client_id"], "client_secret": credentials["client_secret"],
                     "grant_type": "refresh_token", "refresh_token": record["refresh_token"],
-                }, timeout=_TIMEOUT, stream=True)
+                }, timeout=timeout, stream=True)
                 try:
                     if response.status_code != 200:
                         raise TwitchUserOAuthError("Twitch user token refresh was rejected; reconnect the bot account.")
@@ -372,7 +383,7 @@ class TwitchUserOAuthClient:
                 raise TwitchUserOAuthError("Twitch user token refresh returned invalid data.") from None
             # Twitch rotates refresh tokens. Validate and atomically persist the
             # replacement pair before returning the new access token.
-            status = self._validate_and_store(payload)
+            status = self._validate_and_store(payload, timeout=timeout)
             updated = self.store.read()
             if not updated or status["user_id"] != record["user_id"]:
                 self.store.clear()
@@ -390,7 +401,7 @@ class TwitchUserOAuthClient:
         try:
             response = self.session.post(REVOKE_URL, data={
                 "client_id": credentials["client_id"], "token": record["access_token"],
-            }, timeout=_TIMEOUT, stream=True)
+            }, timeout=timeout, stream=True)
             try:
                 if response.status_code not in (200, 204):
                     raise TwitchUserOAuthError("Twitch token revocation was rejected; local credentials were retained.")
