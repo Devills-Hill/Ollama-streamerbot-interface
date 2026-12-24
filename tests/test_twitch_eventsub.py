@@ -1221,6 +1221,9 @@ class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
             def __init__(self): self.calls = []
             def reconcile_subscriptions(self, desired, *, session_id):
                 self.calls.append((desired, session_id))
+                if desired[0]["type"] == "channel.raid":
+                    return {"matched": [], "created": [{"subscription_id": "new", "status": "enabled"}],
+                            "missing": []}
                 return {"matched": [{"subscription_id": "existing", "status": "enabled"}],
                         "created": [], "missing": []}
             def subscribe_stream_lifecycle(self, **kwargs):
