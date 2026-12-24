@@ -65,6 +65,23 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
             self.assertEqual(result["removed"], 1)
             self.assertEqual(store.snapshot()["retained"], 0)
 
+    def test_retention_setting_persists_and_trims_oldest_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            store = CommandRedeemHistoryStore(path)
+            profile = {"kind": "command", "id": "command:one"}
+            for index in range(3):
+                store.append(profile, f"event-{index}", "admitted")
+            revision = store.snapshot()["revision"]
+            result = store.set_retention(2, expected_revision=revision)
+            self.assertEqual(result["removed"], 1)
+            reopened = CommandRedeemHistoryStore(path)
+            snapshot = reopened.snapshot()
+            self.assertEqual(snapshot["retention_limit"], 2)
+            self.assertEqual(snapshot["retained"], 2)
+            with self.assertRaises(RuntimeError):
+                reopened.set_retention(1, expected_revision=revision)
+
     def test_corrupt_history_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"
