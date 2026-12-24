@@ -2689,6 +2689,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             )
                             return False
                 if emergency_stop_active(self.data_dir):
+                    self._record_output_diagnostic(output_kind, platform, "permanent_failure", "authorization_blocked")
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     self._log("Outbound event/proactive message suppressed by the global emergency stop.")
                     return False
@@ -2702,14 +2703,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         or not self.connected.is_set()
                         or (not self.stream_live.is_set() and not allow_offline)
                         or connection is not self.connection):
-                    self._record_usage(record_suppressed_output, len(chunks) - index)
-                    return False
-                adapter = self._active_provider_adapter()
-                if adapter is None:
+                    self._record_output_diagnostic(output_kind, platform, "retryable_failure", "provider_disconnected")
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     return False
                 try:
-                    delivery = adapter.send_chat(OutboundMessage(
+                    adapter = self._active_provider_adapter()
+                    connected = adapter is not None and bool(getattr(adapter, "is_connected", False))
+                    sender = getattr(adapter, "send_chat", None) if connected else None
+                except BaseException as exc:
+                    self._record_output_diagnostic(output_kind, platform, "retryable_failure", "provider_capability_exception")
+                    self._record_usage(record_delivery_failure, len(chunks) - index)
+                    self._log("Outbound event/proactive provider capability unavailable (" + type(exc).__name__ + ").")
+                    return False
+                if not connected:
+                    self._record_output_diagnostic(output_kind, platform, "retryable_failure", "provider_disconnected")
+                    self._record_usage(record_suppressed_output, len(chunks) - index)
+                    return False
+                if not callable(sender):
+                    self._record_output_diagnostic(output_kind, platform, "permanent_failure", "provider_unsupported")
+                    self._record_usage(record_delivery_failure, len(chunks) - index)
+                    return False
+                try:
+                    delivery = sender(OutboundMessage(
                         platform=platform, bot=True, internal=False, message=chunk,
                     ))
                     self._record_output_diagnostic(output_kind, platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
@@ -3899,10 +3914,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             offline_mode = True
                             break
                         if current_settings.get("chat_output_enabled", True) is not True:
+                            self._record_output_diagnostic("chat", "twitch", "permanent_failure", "authorization_blocked")
                             self._record_usage(record_suppressed_output, len(chunks) - index)
                             self._log("Outbound chat reply suppressed because outbound chat permission is disabled.")
                             return ""
                         if emergency_stop_active(self.data_dir):
+                            self._record_output_diagnostic("chat", "twitch", "permanent_failure", "authorization_blocked")
                             self._record_usage(record_suppressed_output, len(chunks) - index)
                             self._log("Outbound chat reply suppressed by the global emergency stop.")
                             return ""
@@ -3910,6 +3927,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             current_generation = self.session_generation
                         if (generation != current_generation or not self.connected.is_set()
                                 or connection is not self.connection):
+                            self._record_output_diagnostic("chat", "twitch", "retryable_failure", "provider_disconnected")
                             self._record_usage(record_suppressed_output, len(chunks) - index)
                             self._log("Reply discarded because the stream session or connection changed.")
                             return ""
@@ -3927,12 +3945,25 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 "a chat transport for this platform."
                             )
                             return ""
-                        adapter = self._active_provider_adapter()
-                        if adapter is None:
+                        try:
+                            adapter = self._active_provider_adapter()
+                            connected = adapter is not None and bool(getattr(adapter, "is_connected", False))
+                            sender = getattr(adapter, "send_chat", None) if connected else None
+                        except BaseException as exc:
+                            self._record_output_diagnostic("chat", platform, "retryable_failure", "provider_capability_exception")
+                            self._record_usage(record_delivery_failure)
+                            self._log("Native chat reply provider capability unavailable (" + type(exc).__name__ + ").")
+                            return ""
+                        if not connected:
+                            self._record_output_diagnostic("chat", platform, "retryable_failure", "provider_disconnected")
+                            self._record_usage(record_delivery_failure)
+                            return ""
+                        if not callable(sender):
+                            self._record_output_diagnostic("chat", platform, "permanent_failure", "provider_unsupported")
                             self._record_usage(record_delivery_failure)
                             return ""
                         try:
-                            delivery = adapter.send_chat(OutboundMessage(
+                            delivery = sender(OutboundMessage(
                                 platform=platform, bot=payload["bot"],
                                 internal=payload["internal"], message=chunk,
                             ))
