@@ -153,6 +153,9 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 ### P0.2 — Fast local test feedback and actionable reports
 
+**2026-12-24 report-packaging false-green fix:** review found that a failed ZIP archive creation only emitted a warning while leaving the overall result as PASS and the exit code successful. Because each mode promises a shareable report bundle, this was a false-green acceptance result. The runner now records packaging failure in `failures.txt`, changes the already-written summary result to FAIL, and exits non-zero. Added an isolated runner regression that injects a Python wrapper to fail only the ZIP creation step while allowing the focused test itself to pass. Source and regression are committed; test execution remains pending on an exact `develop` checkout.
+
+
 **Outcome:** contributors can run a representative smoke suite, any single affected test module, or the complete regression/coverage suite through one safe local entry point.
 
 **2026-12-24 documentation correction:** `docs/DEVELOPMENT_TESTING_AND_VERIFICATION.md` still directed contributors to the retired/missing `ROADMAP.md`, which contradicted the canonical-roadmap rule. It now points to `ROADMAP_V2.0.md` and documents the actual `--smoke`, `--focus`, `--ui` and `--all` modes, their coverage differences, optional static checks and unique report artifacts. Commit: `1fb96141cf1239574d598381f1474fe675da8e30`. Documentation source updated; no runtime test was required or run.
