@@ -6,6 +6,7 @@ provider payloads, subscribe to events, or bypass application safety controls.
 from __future__ import annotations
 
 import threading
+import time
 
 from provider_contracts import ProviderAdapter, ProviderIdentity
 
@@ -20,6 +21,7 @@ class ProviderRegistry:
         # Serialize lifecycle operations per account without blocking unrelated
         # providers while a network-backed adapter connects or disconnects.
         self._lifecycle_locks: dict[tuple[str, str, str], threading.RLock] = {}
+        self._health: dict[tuple[str, str, str], dict[str, object]] = {}
 
     @staticmethod
     def _key(identity: ProviderIdentity) -> tuple[str, str, str]:
@@ -36,6 +38,7 @@ class ProviderRegistry:
             self._adapters[key] = adapter
             self._identities[key] = identity
             self._lifecycle_locks[key] = threading.RLock()
+            self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "updated_at_monotonic": time.monotonic()}
         return identity
 
     def _lifecycle_operation(self, identity: ProviderIdentity, operation: str) -> None:
@@ -50,7 +53,27 @@ class ProviderRegistry:
             with self._lock:
                 if self._adapters.get(key) is not adapter:
                     raise KeyError("Provider adapter is not registered.")
-            getattr(adapter, operation)()
+                self._health[key].update({
+                    "state": "connecting" if operation == "connect" else "disconnecting",
+                    "last_operation": operation, "last_error": "",
+                    "updated_at_monotonic": time.monotonic(),
+                })
+            try:
+                getattr(adapter, operation)()
+            except BaseException as exc:
+                with self._lock:
+                    if self._adapters.get(key) is adapter:
+                        self._health[key].update({
+                            "state": "error", "last_error": type(exc).__name__,
+                            "updated_at_monotonic": time.monotonic(),
+                        })
+                raise
+            with self._lock:
+                if self._adapters.get(key) is adapter:
+                    self._health[key].update({
+                        "state": "connected" if operation == "connect" else "registered",
+                        "last_error": "", "updated_at_monotonic": time.monotonic(),
+                    })
 
     def connect(self, identity: ProviderIdentity) -> None:
         self._lifecycle_operation(identity, "connect")
@@ -74,7 +97,22 @@ class ProviderRegistry:
             # caller can inspect it and retry shutdown instead of orphaning a
             # potentially live adapter.
             if disconnect:
-                adapter.disconnect()
+                with self._lock:
+                    if self._adapters.get(key) is adapter:
+                        self._health[key].update({
+                            "state": "disconnecting", "last_operation": "unregister",
+                            "last_error": "", "updated_at_monotonic": time.monotonic(),
+                        })
+                try:
+                    adapter.disconnect()
+                except BaseException as exc:
+                    with self._lock:
+                        if self._adapters.get(key) is adapter:
+                            self._health[key].update({
+                                "state": "error", "last_error": type(exc).__name__,
+                                "updated_at_monotonic": time.monotonic(),
+                            })
+                    raise
             with self._lock:
                 # The per-account lifecycle lock prevents replacement while
                 # this operation is active; retain the identity guard anyway.
@@ -83,6 +121,7 @@ class ProviderRegistry:
                 self._adapters.pop(key, None)
                 self._identities.pop(key, None)
                 self._lifecycle_locks.pop(key, None)
+                self._health.pop(key, None)
         return True
 
     def get(self, identity: ProviderIdentity) -> ProviderAdapter | None:
@@ -94,6 +133,16 @@ class ProviderRegistry:
             # Registry keys and lifecycle operations use the identity captured
             # at registration, not a mutable adapter property read later.
             return tuple(self._identities.values())
+
+    def health_snapshot(self) -> tuple[dict[str, object], ...]:
+        """Return bounded, secret-free lifecycle state for registered providers."""
+        with self._lock:
+            return tuple({
+                "provider": identity.provider,
+                "platform": identity.platform,
+                "account_id": identity.account_id,
+                **dict(self._health[key]),
+            } for key, identity in self._identities.items())
 
     def connect_all(self) -> dict[ProviderIdentity, str]:
         identities = self.snapshot()
