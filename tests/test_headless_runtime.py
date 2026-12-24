@@ -3708,6 +3708,40 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
 
 
 
+    def test_fatal_provider_capability_lookup_fails_closed_before_moderation(self):
+        from provider_contracts import DeliveryResult
+
+        class BrokenCapabilityAdapter:
+            @property
+            def is_connected(self):
+                raise SystemExit("provider capability secret")
+
+            def timeout_user(self, *args):
+                raise AssertionError("transport must not be called")
+
+            def ban_user(self, *args):
+                raise AssertionError("transport must not be called")
+
+            def unban_user(self, *args):
+                raise AssertionError("transport must not be called")
+
+        runtime = self.make_runtime()
+        runtime.native_twitch_adapter = BrokenCapabilityAdapter()
+        try:
+            results = [
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
+                runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
+                runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
+            ]
+            self.assertTrue(all(result.status == "retryable_failure" for result in results))
+            self.assertTrue(all("capability is unavailable" in result.detail for result in results))
+            snapshot = runtime.snapshot()
+            self.assertNotIn("provider capability secret", str(snapshot))
+        finally:
+            runtime.native_action_service.shutdown()
+
+
+
 
 class NativeOutboundEffectSerializationTests(unittest.TestCase):
     def make_runtime(self):
