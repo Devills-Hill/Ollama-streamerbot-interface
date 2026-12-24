@@ -208,3 +208,7 @@ Source review caught and corrected a missing closing parenthesis in the final va
 ## Chat-command trigger configuration hardening
 
 The native trigger router now fails closed for malformed command configuration: `case_sensitive` must be a boolean when supplied, and the command must be one non-empty token without surrounding whitespace. Regression cases cover invalid boolean substitutes and empty, padded and multi-token commands, including delivery-claim preservation. This is native trigger input validation, not additional legacy sub-action parity. Tests remain unexecuted.
+
+## Malformed trigger-type validation
+
+The native trigger router now checks that a configured trigger type is a string before testing membership in the supported trigger set. This prevents malformed list/mapping values from raising during matching. Regression coverage verifies fail-closed behavior and delivery-claim preservation. This is native trigger configuration hardening, not additional legacy sub-action parity. Tests remain unexecuted.
