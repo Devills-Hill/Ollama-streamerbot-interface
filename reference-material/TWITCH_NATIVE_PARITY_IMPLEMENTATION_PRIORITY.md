@@ -161,3 +161,9 @@ Corrected a shared scheduler policy edge case: per-action concurrency now has a 
 ## Queue shutdown retry diagnostic reset — 2026-12-24
 
 Corrected stale lifecycle telemetry after a timed-out shutdown: a subsequent successful blocking shutdown retry now clears the timeout flag, while non-blocking calls preserve the last blocking-wait result. Regression coverage is committed but unexecuted. P0 exact-HEAD validation remains outstanding.
+
+
+
+## Worker-initiated shutdown timeout telemetry — 2026-12-24
+
+The scheduler already avoided joining the calling worker during worker-initiated shutdown, but the subsequent liveness check still counted that thread and incorrectly marked the wait as timed out. The liveness check now excludes the caller; a regression asserts the diagnostic remains clear when no other worker remains alive. This is a scheduler correctness repair, not a change to Twitch parity scope. Tests remain unexecuted; P0 exact-HEAD compilation and regression remain outstanding.
