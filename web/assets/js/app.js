@@ -5936,13 +5936,10 @@ void initialiseDashboardAccess();
   byId("actions-subaction-set-recovery-restore").disabled=true;
   byId("actions-subaction-set-recovery-report").textContent="Inspecting storage…";
   try{
-   const [health,preview]=await Promise.all([
-    api("/api/v1/actions/subaction-sets/health",{feedback:false}),
-    api("/api/v1/actions/subaction-sets/recovery/preview",{feedback:false})
-   ]);
+   const preview=await api("/api/v1/actions/subaction-sets/recovery/preview",{feedback:false});
    if(generation!==recoveryInspectionGeneration||state.setsWriteInFlight)return;
    reusableSetRecoveryPreview=preview;
-   byId("actions-subaction-set-recovery-report").textContent=JSON.stringify({health,preview},null,2);
+   byId("actions-subaction-set-recovery-report").textContent=JSON.stringify({preview},null,2);
    byId("actions-subaction-set-recovery-restore").disabled=!preview.recoverable||!hasDashboardSession();
    status(preview.recoverable?"A validated last-good library is available. Review the report before restoring.":"No safe last-good recovery is currently available.");
   }catch(error){
