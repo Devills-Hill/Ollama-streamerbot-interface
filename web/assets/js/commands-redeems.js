@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, profiles=[], commands=[], redeems=[], nativeBroadcasterId="", selected=null, busy=false;
+let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], nativeBroadcasterId="", selected=null, busy=false;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){return item.identity||("streamerbot:command-name:"+item.name)}
@@ -20,7 +20,9 @@ function renderList(){
  for(const item of filtered){
   const button=document.createElement("button");button.type="button";button.className="secondary";button.style.cssText="display:block;width:100%;text-align:left;margin:4px 0";
   const profile=profiles.find(p=>p.kind===item.kind&&p.id.toLowerCase()===item.id.toLowerCase());
-  button.textContent=(item.kind==="command"?"COMMAND · ":"REDEEM · ")+item.name+" — "+(profile?(profile.enabled?"Enabled":"Disabled"):"Not configured");
+  const diagnostic=diagnostics.find(d=>d.kind===item.kind&&d.profile_id===item.id);
+  const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+diagnostic.last_outcome:" · no runtime activity";
+  button.textContent=(item.kind==="command"?"COMMAND · ":"REDEEM · ")+item.name+" — "+(profile?(profile.enabled?"Enabled":"Disabled"):"Not configured")+diagnosticLabel;
   button.onclick=()=>selectItem(item,profile);root.append(button);
  }
 }
@@ -42,7 +44,7 @@ function selectItem(item,existing){
 }
 async function load(){
  try{
-  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
+  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
   $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   renderList();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){status("Could not load profiles: "+error.message)}
