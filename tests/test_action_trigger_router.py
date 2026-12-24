@@ -190,6 +190,54 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(len(router._seen), 2)
 
 
+    def test_numeric_range_filters_fail_closed_on_invalid_bounds(self):
+        raid_event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="channel-1", actor_id="raider-1",
+            occurred_at="2026-12-23T12:40:00Z", delivery_id="invalid-raid-range",
+            data={"from_broadcaster_user_id": "raider-1", "viewers": 42},
+        )
+        for config in (
+            {"minimum_viewers": "10"},
+            {"maximum_viewers": True},
+            {"minimum_viewers": -1},
+            {"minimum_viewers": 51, "maximum_viewers": 50},
+        ):
+            router = NativeActionTriggerRouter()
+            self.assertEqual(router.route(raid_event, [
+                action("invalid-raid", "channel.raid", config=config)
+            ]), [])
+            self.assertEqual(len(router._seen), 0)
+
+        reward_event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:41:00Z", delivery_id="invalid-reward-range",
+            data={"status": "unfulfilled", "user_input": "",
+                  "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
+        )
+        for config in (
+            {"minimum_cost": "100"},
+            {"maximum_cost": False},
+            {"minimum_cost": -1},
+            {"minimum_cost": 251, "maximum_cost": 250},
+        ):
+            router = NativeActionTriggerRouter()
+            self.assertEqual(router.route(reward_event, [
+                action("invalid-reward", "channel.reward_redemption", config=config)
+            ]), [])
+            self.assertEqual(len(router._seen), 0)
+
+        # A malformed definition must not consume the delivery claim.
+        router = NativeActionTriggerRouter()
+        self.assertEqual(router.route(raid_event, [
+            action("invalid", "channel.raid", config={"minimum_viewers": "10"})
+        ]), [])
+        self.assertEqual(len(router.route(raid_event, [
+            action("valid", "channel.raid", config={"minimum_viewers": 10})
+        ]), 1)
+
+
     def test_subscription_trigger_matches_tier_and_gift_status(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(provider="twitch", platform="twitch",
