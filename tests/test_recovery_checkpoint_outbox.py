@@ -36,6 +36,20 @@ class RecoveryCheckpointOutboxTests(unittest.TestCase):
                 RecoveryCheckpointOutbox(path)
             self.assertEqual(owner.snapshot()["process_lock"], "held")
 
+    def test_failed_outbox_load_releases_process_lock(self):
+        import recovery_checkpoint_outbox as outbox_module
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "recovery-checkpoint-outbox.json"
+            lock_key = str(path.with_name("recovery-checkpoint-outbox.lock").absolute())
+            with patch.object(RecoveryCheckpointOutbox, "_load", side_effect=ValueError("invalid test document")):
+                with self.assertRaisesRegex(ValueError, "invalid test document"):
+                    RecoveryCheckpointOutbox(path)
+            self.assertNotIn(lock_key, outbox_module._OUTBOX_PROCESS_LOCKS)
+            self.assertNotIn(str(path.absolute()), outbox_module._OUTBOX_ACTIVE_INSTANCES)
+            owner = RecoveryCheckpointOutbox(path)
+            self.assertEqual(owner.snapshot()["status"], "healthy")
+            self.assertEqual(owner.snapshot()["process_lock"], "held")
+
     def test_outbox_process_lock_rejects_second_process_writer(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "recovery-checkpoint-outbox.json"
