@@ -35,6 +35,10 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True)
 
+    def test_worker_limit_error_reports_configured_maximum(self):
+        with self.assertRaisesRegex(ValueError, "between 1 and 8"):
+            ActionQueueScheduler._validate_limits(1, 9)
+
     def test_shutdown_from_worker_does_not_attempt_to_join_itself(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         completed = threading.Event()
