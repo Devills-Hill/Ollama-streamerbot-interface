@@ -57,6 +57,13 @@ class BoundedHTTPJSONTests(unittest.TestCase):
             with self.subTest(body=body):
                 with self.assertRaisesRegex(ValueError, "Duplicate JSON object key"):
                     read_bounded_json(FakeResponse([body]), 64)
+    def test_rejects_utf16_and_utf32_json_encodings(self):
+        for encoding in ("utf-16", "utf-32"):
+            body = '{"value":1}'.encode(encoding)
+            with self.subTest(encoding=encoding):
+                with self.assertRaises(UnicodeDecodeError):
+                    read_bounded_json(FakeResponse([body]), 64)
+
 
 
 if __name__ == "__main__":
