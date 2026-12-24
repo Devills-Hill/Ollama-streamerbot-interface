@@ -5428,3 +5428,10 @@ The reconnect replacement socket was held only in a worker-local variable until 
 - [x] Recalculate the native OAuth timeout budget independently before refresh and token-validation HTTP requests during EventSub reconciliation. EventSub now supplies a callback backed by the same monotonic deadline; providers implementing only the earlier bounded-timeout method or zero-argument method retain their compatibility paths. Added deterministic regressions for shrinking per-request timeouts and deadline callback use. Tests remain pending execution; synchronous requests already in flight remain non-preemptible.
 
 - [x] Bound waiting for the native OAuth refresh lock by the active EventSub deadline. The deadline callback is sampled before lock acquisition; if another refresh owns the lock beyond the remaining budget, acquisition fails with a sanitized retryable OAuth error rather than blocking reconciliation indefinitely. Added a lock-contention regression; execution remains pending.
+
+
+### Twitch OAuth finite timeout validation — 2026-12-24
+
+- [x] Reject NaN and positive/negative infinity in both static OAuth timeout tuples and dynamic timeout-provider results. These values are not valid bounded deadlines and could otherwise reach lock acquisition or the HTTP client.
+- [x] Add regressions for non-finite static and dynamic budgets.
+- [ ] Execute the focused OAuth tests and dependent EventSub suites from a clean checkout; full Phase 0 acceptance remains open.
