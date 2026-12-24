@@ -250,6 +250,17 @@ class TwitchUserTokenStore:
         }
 
 
+def _validated_scope_set(value: Any) -> set[str] | None:
+    if not isinstance(value, list) or len(value) > 128:
+        return None
+    result: set[str] = set()
+    for scope in value:
+        if not isinstance(scope, str) or re.fullmatch(r"[a-z0-9:_-]{1,128}", scope) is None or scope in result:
+            return None
+        result.add(scope)
+    return result
+
+
 class TwitchUserOAuthClient:
     """Authorization-code exchange, validation, refresh and revocation."""
 
@@ -325,9 +336,11 @@ class TwitchUserOAuthClient:
         refresh = payload.get("refresh_token")
         expires = payload.get("expires_in")
         scopes = payload.get("scope")
-        if (not isinstance(access, str) or not access or not isinstance(refresh, str) or not refresh
+        token_scopes = _validated_scope_set(scopes)
+        if (not isinstance(access, str) or not access or len(access) > 8192
+                or not isinstance(refresh, str) or not refresh or len(refresh) > 8192
                 or not isinstance(expires, int) or isinstance(expires, bool) or expires <= 0
-                or not isinstance(scopes, list) or not all(isinstance(s, str) for s in scopes)):
+                or expires > 31536000 or token_scopes is None):
             raise TwitchUserOAuthError("Twitch token response is invalid.")
         try:
             response = self.session.get(
@@ -346,17 +359,19 @@ class TwitchUserOAuthClient:
             raise TwitchUserOAuthTransientError("Twitch user token validation failed.") from None
         except (ValueError, TypeError):
             raise TwitchUserOAuthError("Twitch user token validation returned invalid data.") from None
+        validated_scopes = _validated_scope_set(validated.get("scopes")) if isinstance(validated, dict) else None
         if (not isinstance(validated, dict) or validated.get("client_id") != credentials["client_id"]
                 or not isinstance(validated.get("user_id"), str) or not validated["user_id"]
+                or len(validated["user_id"]) > 256
                 or not isinstance(validated.get("login"), str) or not validated["login"]
-                or not isinstance(validated.get("scopes"), list)
-                or not self.required_scopes.issubset(set(validated["scopes"]))
-                or not self.required_scopes.issubset(set(scopes))):
+                or len(validated["login"]) > 64 or validated_scopes is None
+                or not self.required_scopes.issubset(validated_scopes)
+                or not self.required_scopes.issubset(token_scopes)):
             raise TwitchUserOAuthError("Twitch account authorization is missing required permissions.")
         record = {
             "access_token": access, "refresh_token": refresh,
             "expires_at": int(self.clock()) + expires,
-            "scopes": sorted(set(validated["scopes"])),
+            "scopes": sorted(validated_scopes),
             "user_id": validated["user_id"], "login": validated["login"],
         }
         self.store.save(record)
