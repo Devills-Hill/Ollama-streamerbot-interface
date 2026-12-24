@@ -326,8 +326,8 @@ class ActionQueueScheduler:
                         job.status = "cancelled"
                 if not cancelled_before_start:
                     job.result = job.runner(job.cancellation)
-                    execution_status = getattr(getattr(job.result, "status", None), "value",
-                                               getattr(job.result, "status", None))
+                    result_status = getattr(job.result, "status", None)
+                    execution_status = getattr(result_status, "value", result_status)
                     # Cancellation and terminal-state publication share the
                     # scheduler lock. A cancel request that wins this boundary
                     # must not be reported as accepted after completion.
