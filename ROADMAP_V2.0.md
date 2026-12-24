@@ -5488,3 +5488,8 @@ A final consistency pass found that user lookup rejected duplicate provider user
 ### Native Twitch Helix duplicate lookup input rejection — 2026-12-24
 
 The shared Helix collection normalizer now rejects duplicate requested identities before token acquisition or network access. Login duplicates are compared case-insensitively; user IDs are compared exactly. This prevents redundant/conflicting query parameters and keeps caller input cardinality unambiguous. Added regressions for case-variant duplicate logins and duplicate IDs across user and stream lookup. Tests are committed but not executed; compilation, full regression, clean-container and live-provider acceptance remain open.
+
+
+### Twitch application-token lifetime bound — 2026-12-24
+
+The native application-token response validator now rejects expiry values above one year, in addition to booleans, non-integers and values too short to survive the expiry safety skew. This prevents unreasonable provider-supplied lifetimes and avoids overflow when converting untrusted arbitrary-precision JSON integers into the monotonic expiry timestamp. Regression coverage includes a just-over-bound value and a 1,001-digit integer. Tests are committed but not executed; compilation, full regression, clean-container and live OAuth acceptance remain open.
