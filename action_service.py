@@ -200,10 +200,11 @@ class NativeActionService:
                     or not isinstance(variable_name, str) or not variable_name.strip()
                     or len(variable_name) > 64):
                 return StepExecutionOutcome("File or folder check configuration is invalid.")
-            normalized = relative.replace("\\", "/")
+            normalized = relative.strip().replace("\\", "/")
             parts = normalized.split("/")
             if (normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized)
-                    or any(part in {"", ".", ".."} for part in parts)):
+                    or any(part in {"", ".", ".."} for part in parts)
+                    or variable_name != variable_name.strip()):
                 return StepExecutionOutcome("File and folder paths must stay inside the action-files directory.")
             try:
                 target = (root / Path(*parts)).resolve(strict=False)
@@ -539,7 +540,7 @@ class NativeActionService:
     def _offline_safe_definition(action: Mapping[str, Any] | None) -> bool:
         if not isinstance(action, Mapping) or action.get("options", {}).get("offline_safe") is not True:
             return False
-        safe_types = {"delay", "variable.set", "variable.increment", "random.number", "log.write", "group", "condition", "flow.stop"}
+        safe_types = {"delay", "variable.set", "variable.increment", "random.number", "log.write", "file.exists", "folder.exists", "group", "condition", "flow.stop"}
         def safe_steps(steps: Any, depth: int = 0) -> bool:
             if not isinstance(steps, list) or depth > 12:
                 return False
