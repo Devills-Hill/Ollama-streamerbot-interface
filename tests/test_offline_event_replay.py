@@ -340,6 +340,30 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(len(result["fake_outputs"]), 1)
         self.assertEqual(result["events"][1]["job_ids"], [])
 
+    def test_runtime_replay_disables_unrelated_timer_triggers(self):
+        from action_service import NativeActionService
+
+        observed = []
+        original_start = NativeActionService.start
+
+        def capture_timer_policy(service, *, timer_safety_check=None):
+            observed.append(timer_safety_check() if callable(timer_safety_check) else None)
+            return original_start(service, timer_safety_check=timer_safety_check)
+
+        definition = runtime_action_for_trigger("channel.chat.message")
+        definition["triggers"].append({
+            "id": "timer-trigger", "type": "timer.interval", "enabled": True,
+            "config": {"interval_seconds": 5},
+        })
+        with patch.object(NativeActionService, "start", capture_timer_policy):
+            result = execute_runtime_event_fixture(
+                fixture([runtime_chat_event()]), [definition], max_wait_seconds=1.0,
+            )
+
+        self.assertEqual(observed, [False])
+        self.assertEqual(len(result["jobs"]), 1)
+        self.assertEqual(result["jobs"][0]["status"], "completed")
+
     def test_execution_replay_does_not_claim_missing_delivery_ids(self):
         result = execute_event_fixture(fixture([event(None), event(None)]), [executable_action()])
         self.assertEqual(len(result["jobs"]), 2)
