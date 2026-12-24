@@ -288,15 +288,39 @@ import sys
 
 log = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
 mode = sys.argv[2]
-counts = [int(value) for value in re.findall(r"(?m)^Ran (\d+) tests? in ", log)]
-expected_runs = 6 if mode == "--smoke" else 1
-if len(counts) != expected_runs or any(count == 0 for count in counts):
-    print(
-        f"ERROR: expected {expected_runs} non-empty unittest run(s), "
-        f"found {len(counts)} run(s) with counts {counts}.",
-        file=sys.stderr,
+if mode == "--smoke":
+    expected_groups = (
+        "test_provider_contracts.py",
+        "test_offline_event_replay.py",
+        "test_action_execution.py",
+        "test_command_redeem_runtime.py",
+        "test_safety_controls.py",
+        "test_web_ui_contracts.py",
     )
-    raise SystemExit(1)
+    headers = re.findall(r"(?m)^===== SMOKE GROUP: (.+) =====$", log)
+    group_sections = re.split(r"(?m)^===== SMOKE GROUP: .+ =====$", log)[1:]
+    invalid_groups = []
+    for index, expected in enumerate(expected_groups):
+        section = group_sections[index] if index < len(group_sections) else ""
+        counts = [int(value) for value in re.findall(r"(?m)^Ran (\d+) tests? in ", section)]
+        if index >= len(headers) or headers[index] != expected or len(counts) != 1 or counts[0] == 0:
+            invalid_groups.append(expected)
+    if len(headers) != len(expected_groups) or invalid_groups:
+        print(
+            "ERROR: every smoke group must contain exactly one non-empty unittest run; "
+            f"invalid groups: {invalid_groups}; observed groups: {headers}.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+else:
+    counts = [int(value) for value in re.findall(r"(?m)^Ran (\d+) tests? in ", log)]
+    if len(counts) != 1 or counts[0] == 0:
+        print(
+            "ERROR: expected one non-empty unittest run, "
+            f"found {len(counts)} run(s) with counts {counts}.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
 PY
   then
     PYTHON_STATUS=1
