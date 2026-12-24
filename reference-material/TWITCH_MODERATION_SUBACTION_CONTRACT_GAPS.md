@@ -27,7 +27,7 @@ There are no native action-definition entries for moderator/VIP membership, chat
 
 The current `twitch_moderation.py` implements dedicated timeout, permanent-ban and unban HTTP methods. It requires a dedicated moderation OAuth client and `moderator:manage:banned_users` scope, uses bounded acknowledgement reads, verifies mutation acknowledgements and represents ambiguous outcomes as `unknown` rather than blindly retrying.
 
-However, the current `action_execution.py` engine explicitly states that it is not wired to HTTP, provider events, queues or chat output. Its registry runs only explicitly registered executors. The inspected files therefore establish a moderation transport and action schemas, not end-to-end executable native moderation actions. This distinction must remain visible in product status.
+Current-source follow-up across the full runtime layers confirms that moderation is wired beyond the generic execution engine: `NativeActionService` registers timeout/ban/unban executors; `HeadlessChatbotRuntime` injects moderation callbacks; those callbacks enforce the shared outbound-effect lock, emergency stop and runtime safety checks, then call the active provider adapter; and `NativeTwitchProviderAdapter` exposes the dedicated moderator-authorized transport. This establishes an executable source path for these three operations, not passing tests or live acceptance. The generic `ActionExecutionEngine` remains transport-agnostic; runtime wiring belongs to the service and HeadlessRuntime layers.
 
 ## Contract differences and unresolved details
 
@@ -56,4 +56,4 @@ However, the current `action_execution.py` engine explicitly states that it is n
 - Historical reference pages under `docs/streamerbot/3.api/1.sub-actions/twitch/moderation/` (16 pages).
 - Current `action_definitions.py`, `action_execution.py` and `twitch_moderation.py` on `develop`.
 
-No runtime source changed and no tests were executed.
+No runtime source changed and no tests were executed. The audit was corrected after inspecting `action_service.py`, `headless_runtime.py` and `twitch_provider_adapter.py`; exact-HEAD test execution, browser checks and live moderation acceptance remain open.
