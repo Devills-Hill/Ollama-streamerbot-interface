@@ -25,6 +25,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.reward_redemption": {"channel.reward_redemption"},
     "channel.reward_redemption_update": {"channel.reward_redemption_update"},
     "channel.ad_break.begin": {"channel.ad_break.begin"},
+    "quote.added": {"quote.added"},
     "stream.online": {"stream.online"},
     "stream.offline": {"stream.offline"},
 }
