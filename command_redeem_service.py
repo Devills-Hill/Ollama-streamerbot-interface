@@ -54,6 +54,11 @@ class NativeDispatchService:
                 "dispatched": 0, "suppressed": 0, "failed": 0,
                 "last_outcome": "never", "last_seen_at": None,
             })
+            if len(self._profile_diagnostics) > 2000:
+                oldest = min(self._profile_diagnostics,
+                             key=lambda candidate: self._profile_diagnostics[candidate]["last_seen_at"] or 0)
+                if oldest != key:
+                    self._profile_diagnostics.pop(oldest, None)
             if outcome == "admitted":
                 item["admitted"] += 1
             elif outcome == "dispatched_to_handler":
