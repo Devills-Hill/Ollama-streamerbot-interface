@@ -1482,7 +1482,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                       detail="The active provider does not support this moderation operation.")
             try:
                 result = method(user_id, reason) if operation == "ban" else method(user_id)
-            except Exception as exc:
+            except BaseException as exc:
+                # The provider may have applied the operation before raising,
+                # including a fatal exception. Contain it at the side-effect
+                # boundary and preserve the ambiguous outcome without retry.
                 result = DeliveryResult("twitch", "twitch", "unknown",
                                         detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
             self._record_moderation_audit(operation, user_id, result)
