@@ -2163,28 +2163,29 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     break
 
     def _queue_event(self, event: dict[str, Any],
-                     connection_generation: int | None = None) -> None:
+                     connection_generation: int | None = None) -> bool:
         try:
             with self._lock:
                 if (connection_generation is not None
                         and connection_generation != self._connection_generation):
-                    return
+                    return False
                 generation = self.session_generation
                 self.event_queue.put_nowait((event, generation))
+            return True
         except queue.Full:
             with self._lock:
                 self._dropped_events += 1
-            self._log("Event queue full; discarded one incoming Streamer.bot event.")
+            self._log("Runtime event queue full; one incoming event was rejected.")
+            return False
 
     def queue_normalized_provider_event(self, event: NormalizedEvent) -> bool:
-        """Translate a supported native event and enqueue it through the bounded runtime queue."""
+        """Translate a supported native event and report bounded-queue admission."""
         if not isinstance(event, NormalizedEvent):
             raise ValueError("A normalized provider event is required.")
         if event.provider != "twitch" or event.platform != "twitch":
             raise ValueError("No native runtime event mapper is registered for this provider.")
         runtime_event = normalized_twitch_event_to_runtime(event)
-        self._queue_event(runtime_event)
-        return True
+        return self._queue_event(runtime_event)
 
     def _is_current_runtime_event(self, generation: int) -> bool:
         """Accept events for the active runtime session, independent of provider transport state."""
