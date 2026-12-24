@@ -928,7 +928,15 @@ function renderProviderRegistryHealth(runtime){
   const state=typeof item.state==="string"?item.state:"unknown";
   const operation=typeof item.last_operation==="string"?item.last_operation:"none";
   const error=typeof item.last_error==="string"&&item.last_error?" · last error: "+item.last_error:"";
-  return identity+" · "+state+" · last operation: "+operation+error;
+  const detail=item.last_error_detail&&typeof item.last_error_detail==="object"?item.last_error_detail:null;
+  const structuredError=detail?[
+   typeof detail.category==="string"?detail.category:null,
+   typeof detail.code==="string"?detail.code:null,
+   typeof detail.message==="string"?detail.message:null,
+   typeof detail.retryable==="boolean"?(detail.retryable?"retryable":"not retryable"):null
+  ].filter(Boolean).join(" / "):"";
+  const diagnostic=structuredError?"\n  Failure detail: "+structuredError:"";
+  return identity+" · "+state+" · last operation: "+operation+error+diagnostic;
  }).join("\n");
 }
 function renderProviderCapabilities(runtime){
