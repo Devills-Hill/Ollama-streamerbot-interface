@@ -266,6 +266,16 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     config["file_found_variable"] = found_variable
                     config["line_count_variable"] = count_variable
                     allowed.update({"file_found_variable", "line_count_variable"})
+                if kind == "file.read_random_line":
+                    count = config.get("count", 1)
+                    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100:
+                        raise ValueError("Random line count must be from 1 to 100.")
+                    indices_variable = _bounded_text(config.get("indices_variable", "fileLineIndices"), "Random line indices variable", 64)
+                    found_variable = _bounded_text(config.get("file_found_variable", "fileFound"), "File found result variable", 64)
+                    if len({variable, indices_variable, found_variable}) != 3:
+                        raise ValueError("Random-line result variables must be distinct.")
+                    config.update({"count": count, "indices_variable": indices_variable, "file_found_variable": found_variable})
+                    allowed.update({"count", "indices_variable", "file_found_variable"})
             else:
                 content = config.get("content")
                 append = config.get("append", False)

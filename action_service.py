@@ -324,7 +324,8 @@ class NativeActionService:
                 variable = config.get("variable_name", "fileLines" if kind == "file.read_lines" else "fileLine")
                 if not isinstance(variable, str) or not variable.strip() or len(variable) > 64:
                     return StepExecutionOutcome("File result variable name is invalid.")
-                found_variable = count_variable = None
+                found_variable = count_variable = indices_variable = None
+                random_count = 1
                 if kind == "file.read_lines":
                     found_variable = config.get("file_found_variable", "fileFound")
                     count_variable = config.get("line_count_variable", "lineCount")
@@ -332,10 +333,23 @@ class NativeActionService:
                             or not isinstance(count_variable, str) or not count_variable.strip() or len(count_variable) > 64
                             or found_variable == count_variable or found_variable == variable or count_variable == variable):
                         return StepExecutionOutcome("File result metadata variable names are invalid.")
+                elif kind == "file.read_random_line":
+                    random_count = config.get("count", 1)
+                    indices_variable = config.get("indices_variable", "fileLineIndices")
+                    found_variable = config.get("file_found_variable", "fileFound")
+                    if (isinstance(random_count, bool) or not isinstance(random_count, int) or not 1 <= random_count <= 100
+                            or not isinstance(indices_variable, str) or not indices_variable.strip() or len(indices_variable) > 64
+                            or not isinstance(found_variable, str) or not found_variable.strip() or len(found_variable) > 64
+                            or len({variable, indices_variable, found_variable}) != 3):
+                        return StepExecutionOutcome("Random-line result configuration is invalid.")
                 if not target.is_file():
                     if kind == "file.read_lines":
                         context.variables.set(found_variable, False)
                         context.variables.set(count_variable, 0)
+                    elif kind == "file.read_random_line":
+                        context.variables.set(found_variable, False)
+                        context.variables.set(variable, [])
+                        context.variables.set(indices_variable, [])
                     return StepExecutionOutcome("Requested action file does not exist.")
                 if target.stat().st_size > 1_000_000:
                     return StepExecutionOutcome("Action file exceeds the 1 MB read limit.")
@@ -348,9 +362,12 @@ class NativeActionService:
                     context.variables.set(found_variable, True)
                     context.variables.set(count_variable, len(lines))
                 elif kind == "file.read_random_line":
-                    if not lines:
-                        return StepExecutionOutcome("Action file contains no lines.")
-                    value = random.SystemRandom().choice(lines)
+                    context.variables.set(found_variable, True)
+                    if random_count > len(lines):
+                        return StepExecutionOutcome("Random line count exceeds the number of available lines.")
+                    selected_indices = random.SystemRandom().sample(range(len(lines)), random_count)
+                    value = lines[selected_indices[0]] if random_count == 1 else [lines[index] for index in selected_indices]
+                    context.variables.set(indices_variable, selected_indices)
                 else:
                     line_number = config.get("line_number")
                     if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000 or line_number > len(lines):
