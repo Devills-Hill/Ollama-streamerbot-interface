@@ -55,7 +55,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "case_sensitive"}
         elif trigger.get("type") == "channel.subscription":
-            allowed = common_keys | {"tier", "is_gift"}
+            allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
@@ -82,6 +82,18 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.subscription" and "is_gift" in config and (
                 not isinstance(config["is_gift"], bool)):
             return False
+        if trigger.get("type") == "channel.subscription" and "event_types" in config:
+            supported_event_types = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+            }
+            configured_event_types = config["event_types"]
+            if (not isinstance(configured_event_types, list) or not configured_event_types
+                    or len(configured_event_types) > len(supported_event_types)
+                    or any(not isinstance(item, str) or item not in supported_event_types
+                           for item in configured_event_types)
+                    or len(set(configured_event_types)) != len(configured_event_types)):
+                return False
         if trigger.get("type") == "channel.raid" and "source_channel_id" in config and (
                 not isinstance(config["source_channel_id"], str) or not config["source_channel_id"]):
             return False
