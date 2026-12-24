@@ -178,7 +178,7 @@ class NativeDispatchService:
         if self.dedupe_store is not None:
             try:
                 claimed = self.dedupe_store.claim(provider_event_id)
-            except Exception:
+            except BaseException:
                 self._history_error = True
                 return False, "durable_dedupe_unavailable"
             if not claimed:
@@ -187,7 +187,7 @@ class NativeDispatchService:
         if not accepted and claimed:
             try:
                 self.dedupe_store.release(provider_event_id)
-            except Exception:
+            except BaseException:
                 # A retained claim is safer than admitting a potentially
                 # duplicate delivery; report degraded persistence explicitly.
                 self._history_error = True
@@ -197,7 +197,7 @@ class NativeDispatchService:
         if self.history_store is not None:
             try:
                 self.history_store.append(profile, provider_event_id, outcome)
-            except Exception:
+            except BaseException:
                 self._history_error = True
         return accepted, reason
 
@@ -345,7 +345,7 @@ class NativeDispatchService:
                         envelope.context["random_values"] = self.roll_store.values_for_event(
                             envelope.profile, envelope.provider_event_id
                         )
-                    except Exception:
+                    except BaseException:
                         outcome["reason"] = "rng_failed"
                         return "rng_failed"
                 else:
@@ -386,7 +386,7 @@ class NativeDispatchService:
             if self.dedupe_store is not None:
                 try:
                     durable_released = self.dedupe_store.release(result_event_id) is True
-                except Exception:
+                except BaseException:
                     durable_released = False
                 if not durable_released:
                     self._history_error = True
@@ -400,6 +400,6 @@ class NativeDispatchService:
                 try:
                     self.history_store.append(processed_profile, result_event_id or "", 
                                               str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"} else "suppressed")
-                except Exception:
+                except BaseException:
                     self._history_error = True
         return result == "dispatched_to_handler", str(result)

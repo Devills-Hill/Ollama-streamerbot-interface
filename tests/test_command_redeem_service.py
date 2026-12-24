@@ -494,5 +494,41 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual([item["outcome"] for item in reversed(records)],
                              ["admitted", "dispatched_to_handler"])
 
+    def test_fatal_dedupe_claim_failure_fails_closed(self):
+        class FatalStore:
+            def claim(self, _):
+                raise SystemExit("sensitive storage detail")
+        service = NativeDispatchService(dedupe_store=FatalStore())
+        self.assertEqual(service.submit(
+            "fatal-claim", valid_profile(), {"kind": "command"}),
+            (False, "durable_dedupe_unavailable"))
+        self.assertEqual(service.queue.size, 0)
+        self.assertTrue(service.diagnostics_snapshot()["history_status"] == "degraded")
+
+    def test_fatal_rng_failure_is_retryable_before_handler_boundary(self):
+        class FatalRollStore:
+            def values_for_event(self, *_):
+                raise SystemExit("sensitive RNG detail")
+        service = NativeDispatchService(roll_store=FatalRollStore())
+        profile = valid_profile(random_values=[{"name": "roll"}])
+        self.assertEqual(service.submit(
+            "fatal-rng", profile, {"kind": "command"}), (True, "queued"))
+        invoked = []
+        self.assertEqual(service.run_one(invoked.append),
+                         (False, "rng_failed"))
+        self.assertEqual(invoked, [])
+        self.assertEqual(service.queue.size, 0)
+
+    def test_fatal_history_write_failure_is_contained(self):
+        class FatalHistory:
+            def append(self, *_):
+                raise SystemExit("sensitive history detail")
+        service = NativeDispatchService(history_store=FatalHistory())
+        self.assertEqual(service.submit(
+            "fatal-history", valid_profile(), {"kind": "command"}),
+            (True, "queued"))
+        self.assertTrue(service.diagnostics_snapshot()["history_status"] == "degraded")
+
+
 if __name__ == "__main__":
     unittest.main()
