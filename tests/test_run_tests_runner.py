@@ -49,12 +49,33 @@ class TestRunnerSelectionTests(unittest.TestCase):
             result, "UI contract test module is missing"
         )
 
-    def test_smoke_rejects_missing_required_module(self):
-        result = self.run_runner("--smoke")
-
-        self.assert_rejected_before_reports(
-            result, "required smoke test module is missing"
+    def test_smoke_preflights_every_required_module(self):
+        required_modules = (
+            "test_provider_contracts.py",
+            "test_offline_event_replay.py",
+            "test_action_execution.py",
+            "test_command_redeem_runtime.py",
+            "test_safety_controls.py",
+            "test_web_ui_contracts.py",
         )
+
+        for missing_module in required_modules:
+            with self.subTest(missing_module=missing_module):
+                for module in required_modules:
+                    if module != missing_module:
+                        (self.root / "tests" / module).touch()
+
+                result = self.run_runner("--smoke")
+
+                self.assert_rejected_before_reports(
+                    result,
+                    f"required smoke test module is missing: tests/{missing_module}",
+                )
+
+                for module in required_modules:
+                    path = self.root / "tests" / module
+                    if path.exists():
+                        path.unlink()
 
     def test_focus_rejects_path_traversal_pattern(self):
         result = self.run_runner("--focus", "../test_module.py")
