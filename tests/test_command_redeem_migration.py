@@ -68,6 +68,8 @@ class CommandRedeemMigrationTests(unittest.TestCase):
             imported = current["profiles"][0]
             self.assertEqual(imported["id"], "twitch:12345:redeem:reward-1")
             self.assertFalse(imported["enabled"])
+            self.assertTrue(applied["comparison"][0]["matches"])
+            self.assertIn("random_values", applied["comparison"][0]["preserved_fields"])
             rolled_back = rollback_migration(store, root, applied["checkpoint"], 2)
             self.assertTrue(rolled_back["rolled_back"])
             restored = store.snapshot()
