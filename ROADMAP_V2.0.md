@@ -5826,3 +5826,8 @@ Added a runtime-level regression that drives the actual event-consumer loop with
 ## Event-consumer timestamp regression hardening — 2026-12-24
 
 The runtime regression now verifies that `last_error_at` is explicitly UTC-aware (zero UTC offset), not merely parseable, and guarantees worker shutdown plus native-action-service cleanup through `finally`. This tightens test quality only; the test remains unexecuted and Phase 0 remains open.
+
+
+## Capability-discovery diagnostic lock correction — 2026-12-24
+
+A follow-up review of the last-error timestamp paths found the capability-discovery exception handler assigned `_last_error_at` one indentation level outside `self._lock`, while updating the error text and capability status inside it. The timestamp assignment now shares the same lock scope, keeping the health snapshot's error text and timestamp coherent. Added a focused regression that drives a failed capability discovery and checks the snapshot timestamp is UTC-aware. Source and test are committed but unexecuted; Phase 0 remains open.
