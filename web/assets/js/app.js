@@ -5805,7 +5805,7 @@ void initialiseDashboardAccess();
   await loadTriggerCatalogue();
  };
  const withSubactionSetWrite=async operation=>{
-  if(state.setsWriteInFlight){status("A reusable-set change is already in progress.");return}
+  if(state.setsWriteInFlight){status("A reusable-set change is already in progress.");return false}
   state.setsWriteInFlight=true;state.setsLoadGeneration++;recoveryInspectionGeneration++;
   try{
    try{renderSubactionSets()}catch(error){console.error("Could not render reusable-set write state.",error)}
@@ -6105,7 +6105,7 @@ void initialiseDashboardAccess();
  byId("actions-export-subaction-sets").addEventListener("click",()=>void exportSubactionSets());
  byId("actions-import-subaction-sets-button").addEventListener("click",()=>void withSubactionSetWrite(importSubactionSets));
  byId("actions-subaction-set-recovery-inspect").addEventListener("click",()=>void inspectReusableSetRecovery());
- byId("actions-subaction-set-recovery-restore").addEventListener("click",()=>void withSubactionSetWrite(restoreReusableSetRecovery).then(()=>inspectReusableSetRecovery()));
+ byId("actions-subaction-set-recovery-restore").addEventListener("click",()=>void withSubactionSetWrite(restoreReusableSetRecovery).then(acquired=>{if(acquired!==false)inspectReusableSetRecovery()}));
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
  byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets);
  byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
