@@ -1429,6 +1429,8 @@ class JournalRestoreBackupBoundaryTests(unittest.TestCase):
             original_active = active.read_bytes()
             candidate = create_journal_restore_candidate(root, evidence["filename"])
             preview = journal_restore_preview(root, active, candidate["filename"])
+            candidate_path = root / "journal-recovery" / candidate["filename"]
+            candidate_before = candidate_path.read_bytes()
             real_open = os.open
             real_close = os.close
             backup_fds = set()
@@ -2099,10 +2101,7 @@ class RestoreCandidateSourceReadErrorPrecedenceTests(unittest.TestCase):
             self.assertEqual(candidate_opens, 2)
             self.assertEqual(source_close_attempts, 1)
             self.assertEqual(active.read_text(), "corrupt original")
-            self.assertEqual(
-                (root / "journal-recovery" / candidate["filename"]).read_bytes(),
-                (root / "journal-recovery" / candidate["filename"]).read_bytes(),
-            )
+            self.assertEqual(candidate_path.read_bytes(), candidate_before)
             self.assertEqual(
                 [p.name for p in root.iterdir() if p.name.startswith(".action-invocations-restore-")],
                 [],
