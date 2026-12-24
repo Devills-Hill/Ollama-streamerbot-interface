@@ -216,3 +216,7 @@ The native trigger router now checks that a configured trigger type is a string 
 ## Native trigger filter allowlist correction
 
 Source review found reward-redemption filter keys were accepted by the generic trigger allowlist for stream lifecycle triggers, although those filters were never evaluated outside redemption events. The router now restricts reward-specific keys to reward-redemption triggers; stream lifecycle triggers fail closed on reward ID, cost and user-input filters. Regression coverage includes online/offline triggers and delivery-claim preservation. Tests remain unexecuted; no additional legacy sub-action parity or live acceptance is claimed.
+
+## Strict event schema version validation
+
+The provider-neutral NormalizedEvent contract and offline replay fixture parser now require schema versions to be actual integers. Python's numeric equality previously allowed 1.0 to compare equal to version 1; floats, strings and booleans are now rejected. Focused regression cases were added. Tests remain unexecuted; no legacy sub-action parity or live acceptance is implied.
