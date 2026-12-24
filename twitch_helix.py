@@ -53,6 +53,8 @@ class TwitchHelixClient:
             if not isinstance(value, str) or not value.strip() or len(value) > 256:
                 raise ValueError(f"{label} values must be non-empty bounded strings.")
             result.append(value.strip())
+            if len(result) > _MAX_LOOKUPS:
+                raise ValueError(f"A maximum of {_MAX_LOOKUPS} {label} values may be requested at once.")
         return result
 
     def get_users(self, *, logins: Iterable[str] | None = None,
