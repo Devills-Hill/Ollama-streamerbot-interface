@@ -4592,3 +4592,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep the offline allowlist deny-by-default and reject a condition if either executable branch contains an external operation.
 - [x] Add regression coverage for local ELSE branches and an external chat-send ELSE branch.
 - [ ] Execute focused action-service tests and verify offline event dispatch cannot queue a branch containing external effects. No GitHub Actions.
+
+
+## Native Actions — trigger definition snapshot consistency — December 24, 2026
+
+- [x] Queue event-triggered executions from the exact definition snapshot used for trigger matching and offline-safety validation.
+- [x] Avoid re-reading an action by ID between safety filtering and scheduler admission, which could otherwise substitute a concurrently edited definition.
+- [x] Add a regression test that replaces a safe offline action with a chat-send definition after matching and verifies the queued execution remains the validated local-only snapshot.
+- [ ] Execute focused action-service tests and verify concurrent definition edits cannot change the event's already-validated execution payload. No GitHub Actions.
