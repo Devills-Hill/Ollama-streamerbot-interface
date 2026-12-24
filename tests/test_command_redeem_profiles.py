@@ -157,6 +157,16 @@ class CommandRedeemProfileTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 render_template("{user}", {"user": value}, {})
 
+    def test_builtin_profiles_require_allowlisted_handler(self):
+        base = {"id": "twitch:123:command:greet", "kind": "command",
+                "display_name": "!greet", "mode": "built_in"}
+        with self.assertRaises(ValueError):
+            validate_profile(base)
+        with self.assertRaises(ValueError):
+            validate_profile({**base, "handler": "arbitrary.python"})
+        self.assertEqual(validate_profile({**base, "handler": "greet_user"})["handler"],
+                         "greet_user")
+
 
 if __name__ == "__main__":
     unittest.main()
