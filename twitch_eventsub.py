@@ -584,53 +584,58 @@ class TwitchEventSubSubscriptionClient:
                 )
             except requests.RequestException:
                 raise TwitchEventSubTransientError("Twitch EventSub inventory request failed.") from None
-            if response.status_code == 401:
-                raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
-            if response.status_code == 429 or response.status_code >= 500:
-                raise TwitchEventSubTransientError("Twitch EventSub inventory is temporarily unavailable.")
-            if response.status_code != 200:
-                raise TwitchEventSubError("Twitch rejected the EventSub inventory request.")
             try:
-                payload = response.json()
-                page = payload["data"]
-                pagination = payload.get("pagination", {})
-                if not isinstance(page, list) or not isinstance(pagination, dict):
-                    raise ValueError
-                for item in page:
-                    if not isinstance(item, dict):
+                if response.status_code == 401:
+                    raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+                if response.status_code == 429 or response.status_code >= 500:
+                    raise TwitchEventSubTransientError("Twitch EventSub inventory is temporarily unavailable.")
+                if response.status_code != 200:
+                    raise TwitchEventSubError("Twitch rejected the EventSub inventory request.")
+                try:
+                    payload = response.json()
+                    page = payload["data"]
+                    pagination = payload.get("pagination", {})
+                    if not isinstance(page, list) or not isinstance(pagination, dict):
                         raise ValueError
-                    transport = item["transport"]
-                    condition = item["condition"]
-                    record = {
-                        "id": item["id"], "type": item["type"],
-                        "version": item["version"], "status": item["status"],
-                        "condition": condition,
-                        "transport": {
-                            "method": transport["method"],
-                            "session_id": transport.get("session_id"),
-                        },
-                    }
-                    if (not isinstance(record["id"], str) or not record["id"]
-                            or not isinstance(record["type"], str) or not record["type"]
-                            or not isinstance(record["version"], str) or not record["version"]
-                            or not isinstance(record["status"], str) or not record["status"]
-                            or not isinstance(condition, dict)
-                            or not isinstance(record["transport"]["method"], str)):
+                    for item in page:
+                        if not isinstance(item, dict):
+                            raise ValueError
+                        transport = item["transport"]
+                        condition = item["condition"]
+                        record = {
+                            "id": item["id"], "type": item["type"],
+                            "version": item["version"], "status": item["status"],
+                            "condition": condition,
+                            "transport": {
+                                "method": transport["method"],
+                                "session_id": transport.get("session_id"),
+                            },
+                        }
+                        if (not isinstance(record["id"], str) or not record["id"]
+                                or not isinstance(record["type"], str) or not record["type"]
+                                or not isinstance(record["version"], str) or not record["version"]
+                                or not isinstance(record["status"], str) or not record["status"]
+                                or not isinstance(condition, dict)
+                                or not isinstance(record["transport"]["method"], str)):
+                            raise ValueError
+                        if record["transport"]["session_id"] is not None and not isinstance(
+                                record["transport"]["session_id"], str):
+                            raise ValueError
+                        records.append(record)
+                    next_cursor = pagination.get("cursor")
+                    if next_cursor is None:
+                        return records
+                    if (not isinstance(next_cursor, str) or not next_cursor
+                            or len(next_cursor) > 2048 or next_cursor in seen_cursors):
                         raise ValueError
-                    if record["transport"]["session_id"] is not None and not isinstance(
-                            record["transport"]["session_id"], str):
-                        raise ValueError
-                    records.append(record)
-                next_cursor = pagination.get("cursor")
-                if next_cursor is None:
-                    return records
-                if (not isinstance(next_cursor, str) or not next_cursor
-                        or len(next_cursor) > 2048 or next_cursor in seen_cursors):
-                    raise ValueError
-                seen_cursors.add(next_cursor)
-                cursor = next_cursor
-            except (ValueError, TypeError, KeyError):
-                raise TwitchEventSubError("Twitch returned an invalid EventSub inventory.") from None
+                    seen_cursors.add(next_cursor)
+                    cursor = next_cursor
+                except (ValueError, TypeError, KeyError):
+                    raise TwitchEventSubError("Twitch returned an invalid EventSub inventory.") from None
+            finally:
+                close = getattr(response, "close", None)
+                if callable(close):
+                    close()
         raise TwitchEventSubError("Twitch EventSub inventory exceeded the pagination limit.")
 
     def reconcile_subscriptions(self, desired: list[dict[str, Any]], *,
