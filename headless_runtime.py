@@ -957,7 +957,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     with self._lock:
                         self.capability_status = "failed"
                         self._last_error = f"{type(exc).__name__}: {exc}"[:300]
-                    self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                        self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
             finally:
                 with self._lock:
