@@ -309,3 +309,8 @@ Complete pre-restore backup file-sync and recovery-directory-sync failures now p
 ## Cross-cutting recovery safety — candidate publication close
 
 A late pinned recovery-directory descriptor close failure after candidate rename now retains candidate identity through `JournalCandidateDurabilityUncertain`. The uncertainty path is gated on successful publication; a regression verifies candidate bytes/digest and unchanged evidence. Committed, not executed; this is recovery hardening, not parity acceptance.
+
+
+## Cross-cutting recovery safety — candidate publication tracking correction
+
+Corrected candidate digest initialization and publication-state tracking for the late directory-close uncertainty path. The path now activates only after successful rename. Existing regression exercises the published candidate identity. Committed, not executed; recovery hardening only.
