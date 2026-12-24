@@ -136,8 +136,17 @@ class NormalizedEvent:
         """Return provider-scoped identity only when the adapter supplied a real delivery ID."""
         if self.delivery_id is None:
             return None
-        import json
-        return json.dumps([self.provider, self.platform, self.channel_id, self.delivery_id], ensure_ascii=False, separators=(",", ":"))
+        # For channel-scoped events, the normalized channel ID is the
+        # owning broadcaster/account identity. Without it, do not fabricate
+        # an account scope or admit a cross-account dedupe key.
+        if self.channel_id is None:
+            return None
+        return ProviderDeliveryIdentity(
+            provider=self.provider,
+            platform=self.platform,
+            account_id=self.channel_id,
+            delivery_id=self.delivery_id,
+        ).key
 
 
 @dataclass(frozen=True)
