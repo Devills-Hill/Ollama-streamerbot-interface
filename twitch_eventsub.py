@@ -355,7 +355,9 @@ def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
             parse_constant=_reject_eventsub_json_constant,
             object_pairs_hook=_unique_eventsub_json_object,
         )
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):
+        # Deeply nested but size-bounded JSON can exceed the stdlib decoder's
+        # recursion limit. Treat it as an invalid frame, not a worker crash.
         raise TwitchEventSubError("EventSub frame is not valid JSON.") from None
     _validate_eventsub_unicode(payload)
     frame = _object(payload, "frame")
