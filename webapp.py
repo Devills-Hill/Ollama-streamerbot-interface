@@ -6228,18 +6228,37 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if self.path == "/api/v1/commands-redeems/preview":
-                if not isinstance(payload, dict) or set(payload) != {"profile", "context"}:
-                    raise ValueError("Offline preview requires profile and context.")
+                if (not isinstance(payload, dict)
+                        or set(payload) != {"profile", "context"}):
+                    raise ValueError("Preview requires profile and context.")
                 profile = validate_profile(payload["profile"])
                 context = payload["context"]
-                if not isinstance(context, dict) or len(context) > 16:
-                    raise ValueError("Preview context must be a small object.")
-                safe_context = {}
-                for key in ("user", "command", "reward", "reward_cost", "input", "channel"):
+                allowed_context = {
+                    "user", "user_id", "roles", "command", "reward",
+                    "reward_cost", "input", "channel",
+                }
+                if (not isinstance(context, dict) or len(context) > 16
+                        or set(context) - allowed_context):
+                    raise ValueError("Preview context contains unsupported fields.")
+                safe_context = {"kind": profile["kind"]}
+                for key in ("user", "user_id", "command", "reward", "input", "channel"):
                     value = context.get(key, "")
-                    if not isinstance(value, (str, int, float)) or isinstance(value, bool):
-                        raise ValueError("Preview context values must be simple text or numbers.")
-                    safe_context[key] = str(value)[:500]
+                    if not isinstance(value, str) or len(value) > 500:
+                        raise ValueError("Preview identity and text values must be bounded strings.")
+                    safe_context[key] = value
+                reward_cost = context.get("reward_cost", 0)
+                if (isinstance(reward_cost, bool)
+                        or not isinstance(reward_cost, (int, float))
+                        or not math.isfinite(reward_cost) or not 0 <= reward_cost <= 1000000000):
+                    raise ValueError("Preview reward cost must be a finite non-negative number.")
+                safe_context["reward_cost"] = reward_cost
+                roles = context.get("roles", [])
+                allowed_roles = {"subscriber", "vip", "moderator", "broadcaster"}
+                if (not isinstance(roles, list) or len(roles) > 4
+                        or any(not isinstance(role, str) or role not in allowed_roles for role in roles)
+                        or len(set(roles)) != len(roles)):
+                    raise ValueError("Preview roles must be unique supported Twitch role names.")
+                safe_context["roles"] = roles
                 values = COMMAND_REDEEM_ROLL_STORE.values_for_event(
                     profile, "preview-" + secrets.token_hex(8), preview=True
                 )
@@ -6277,7 +6296,18 @@ class Handler(BaseHTTPRequestHandler):
                     preview = {"note": "Observe-only profiles do not produce a response."}
                 else:
                     preview = {"note": "Unsupported profile mode."}
-                self.send_json(200, {"preview": True, "sent": False, "simulated_random_values": values, "result": preview})
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                eligibility = (
+                    runtime.inspect_native_command_redeem(profile, safe_context)
+                    if runtime is not None
+                    else {"eligible": None, "reason": "runtime_unavailable", "checked": "not_checked"}
+                )
+                self.send_json(200, {
+                    "preview": True, "sent": False,
+                    "simulated_random_values": values,
+                    "eligibility": eligibility, "result": preview,
+                })
                 return
             if self.path == "/api/v1/streamerbot/capabilities/refresh":
                 if payload != {}:
