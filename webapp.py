@@ -3455,6 +3455,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {
                     "revision": stored["revision"],
                     "profiles": stored["profiles"],
+                    "profile_readiness": readiness_by_profile,
                     "dispatch_diagnostics": dispatch_diagnostics,
                     "dispatch_history": dispatch_history,
                     "discovery": {
