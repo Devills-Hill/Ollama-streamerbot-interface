@@ -95,5 +95,44 @@ class BackupInventoryCleanupTests(unittest.TestCase):
             self.assertEqual(backup.read_bytes(), payload)
 
 
+    def test_evidence_descriptor_is_closed_if_directory_cleanup_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "journal-recovery"
+            root.mkdir(mode=0o700)
+            root.chmod(0o700)
+            payload = b'{"schema_version":1,"revision":0,"records":[]}'
+            filename = "native_action_invocations-test.evidence"
+            evidence = root / filename
+            evidence.write_bytes(payload)
+            evidence.chmod(0o600)
+
+            real_open = os.open
+            real_close = os.close
+            opened_evidence_fd = None
+
+            def track_open(path, flags, *args, **kwargs):
+                nonlocal opened_evidence_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if path == filename and kwargs.get("dir_fd") is not None:
+                    opened_evidence_fd = fd
+                return fd
+
+            def close_directory_then_raise(fd):
+                if stat.S_ISDIR(os.fstat(fd).st_mode):
+                    real_close(fd)
+                    raise OSError("injected recovery-directory close failure")
+                real_close(fd)
+
+            with patch.object(journal.os, "open", side_effect=track_open), \\
+                    patch.object(journal.os, "close", side_effect=close_directory_then_raise):
+                with self.assertRaises(OSError):
+                    journal.inspect_journal_evidence(directory, filename)
+
+            self.assertIsNotNone(opened_evidence_fd)
+            with self.assertRaises(OSError):
+                os.fstat(opened_evidence_fd)
+            self.assertEqual(evidence.read_bytes(), payload)
+
+
 if __name__ == "__main__":
     unittest.main()
