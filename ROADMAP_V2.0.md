@@ -4623,3 +4623,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Return a detached payload mapping on every `data` access so callers cannot mutate the event through either original provider references or values previously read from the event.
 - [x] Extend the regression test to mutate both the original nested payload and a retrieved event payload, then verify subsequent reads remain unchanged.
 - [ ] Execute provider-contract, adapter and trigger-router tests and check dataclass serialization/introspection compatibility for normalized events. No GitHub Actions.
+
+
+## Provider contracts — normalized event dataclass compatibility — December 24, 2026
+
+- [x] Keep canonical serialized payload storage as a private implementation attribute rather than a declared dataclass field.
+- [x] Preserve the public `data` field in `dataclasses.asdict()`, dataclass field introspection and `dataclasses.replace()`, while continuing to return detached payload copies.
+- [x] Add regression coverage proving serialization returns the event payload, does not expose the private storage attribute and cannot mutate the event.
+- [ ] Execute provider-contract, adapter and trigger-router tests and verify serialization compatibility in downstream diagnostics. No GitHub Actions.
