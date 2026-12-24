@@ -5829,6 +5829,10 @@ void initialiseDashboardAccess();
       const target=make("input");target.maxLength=64;target.value=step.config.variable||"random_number";target.setAttribute("aria-label","Random result variable");
       row.append(make("label","Minimum (inclusive)"),minimum,make("label","Maximum (inclusive)"),maximum,make("label","Store result in variable"),target);
       readStepConfig=()=>{if(!minimum.value.trim()||!maximum.value.trim())throw new Error("Enter both random number bounds.");return {minimum:Number(minimum.value),maximum:Number(maximum.value),variable:target.value}};
+     }else if(["queue.pause","queue.resume","queue.clear"].includes(step.type)){
+      const queue=make("input");queue.maxLength=64;queue.value=step.config.queue_id||"default";queue.setAttribute("aria-label","Queue ID (or all)");
+      row.append(make("label","Queue ID (use all for every queue)"),queue);
+      readStepConfig=()=>{const value=queue.value.trim();if(!/^(?:all|[A-Za-z0-9._-]{1,64})$/.test(value))throw new Error("Enter a valid queue ID or all.");return {queue_id:value}};
      }else if(step.type==="action.run"){
       const target=make("select");target.setAttribute("aria-label","Action to run");
       state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;target.append(option)});
