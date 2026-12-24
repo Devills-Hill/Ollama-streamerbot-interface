@@ -6,7 +6,7 @@ from typing import Any
 import requests
 
 from provider_contracts import DeliveryResult, OutboundMessage
-from twitch_user_oauth import TwitchUserOAuthError
+from twitch_user_oauth import TwitchUserOAuthError, TwitchUserOAuthTransientError
 from twitch_http import read_bounded_json
 
 SEND_CHAT_URL = "https://api.twitch.tv/helix/chat/messages"
@@ -53,6 +53,10 @@ class TwitchChatSender:
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
                                       detail="The Twitch bot account lacks chat-send permission.")
             token = self.token_provider.get_valid_access_token()
+        except TwitchUserOAuthTransientError:
+            # No chat request has been sent yet, so retrying token acquisition is safe.
+            return DeliveryResult("twitch", "twitch", "retryable_failure",
+                                  detail="Twitch bot authorization is temporarily unavailable.")
         except TwitchUserOAuthError:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
                                   detail="Twitch bot authorization is unavailable.")
