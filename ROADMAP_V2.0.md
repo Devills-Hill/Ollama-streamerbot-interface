@@ -155,6 +155,10 @@ The previous roadmap records substantial foundations in these areas:
 
 **2026-12-24 provider diagnostic Unicode hardening — implemented, untested:** `Capability.reason` and `DeliveryResult.detail` now reject unpaired Unicode surrogate code points, matching the shared provider-contract UTF-8 scalar policy already applied to identity, error and normalized-event fields. This prevents malformed adapter diagnostics from crossing the provider-neutral boundary and surfacing as invalid text in dashboard/API serialization. Added regression cases in `tests/test_provider_contracts.py`. Tests/compile/build/runtime checks were not run per owner direction; exact-HEAD acceptance remains open.
 
+
+
+**2026-12-24 Native Actions per-queue health diagnostics — implemented, untested:** the authenticated Actions health snapshot now includes a bounded operational record for each configured queue: idle/busy/pending/full/paused state, pending capacity utilization, pending/running counts, worker allocation and oldest pending/running age. The dashboard renders these queue-specific values instead of exposing only aggregate scheduler pressure, making a saturated or paused queue distinguishable from a healthy idle queue. Added a regression to the existing queue-health test. No tests, compilation, build or browser checks were run per owner direction; queue acceptance remains open.
+
 ## 4. Prioritized delivery plan
 
 Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
