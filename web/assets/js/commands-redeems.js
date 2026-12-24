@@ -82,7 +82,8 @@ function initNativeRewardEditor(){
   if(action==="update"&&!nativeRewardId){state.textContent="Select a discovered native Twitch reward before updating.";return;}
   const fields={title:title.value.trim(),cost:Number(cost.value),prompt:prompt.value,
    background_color:color.value,is_enabled:enabled.checked,is_user_input_required:inputRequired.checked,
-   is_paused:paused.checked,should_redemptions_skip_request_queue:skip.checked};
+   should_redemptions_skip_request_queue:skip.checked};
+  if(action==="update")fields.is_paused=paused.checked;
   if(!title.value.trim()||!Number.isSafeInteger(fields.cost)||fields.cost<1||fields.cost>1000000000){
    state.textContent="Enter a reward title and a whole-number cost from 1 to 1,000,000,000.";return;
   }
