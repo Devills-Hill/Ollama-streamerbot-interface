@@ -4522,3 +4522,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Surface post-commit audit-log warnings for both save entry points, explicitly advising against retry.
 - [x] Add regression coverage for in-flight guarded refresh and both save paths.
 - [ ] Execute focused API/dashboard tests and browser acceptance for dropped save responses, audit failures and lock lifecycle. No GitHub Actions.
+ 
+## Native Actions — reusable-set revision-conflict reconciliation — December 24, 2026
+
+- [x] On HTTP 409, refresh the authoritative reusable-set library while the mutation guard remains held.
+- [x] Distinguish a definite stale-revision rejection from ambiguous transport/server outcomes and guide the user to review refreshed state before retrying.
+- [x] Add regression coverage for refresh-before-guidance and stale-revision rejection messaging.
+- [ ] Execute focused API/dashboard tests and browser acceptance for stale concurrent edits and failed conflict refreshes. No GitHub Actions.
