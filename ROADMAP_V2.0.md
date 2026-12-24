@@ -19407,3 +19407,6 @@ Runner regression subprocess timeout was increased from 5 to 20 seconds because 
 
 
 **Report-packaging regression fixture correction — 2026-12-24:** source review caught over-escaped newline sequences in the new fake-Python test fixture. Corrected the generated test module and shell wrapper strings to contain actual line breaks. The regression remains unexecuted; no test pass is inferred.
+
+
+**Report-archive assertion strengthening:** the redaction-failure regression now opens the generated ZIP and scans all packaged text files, not just the standalone Python log, proving the sentinel token is absent from the shareable artifact too. Test remains unexecuted pending an exact local checkout.
