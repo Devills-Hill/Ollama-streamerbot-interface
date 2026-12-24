@@ -58,6 +58,30 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
                 urllib.request.urlopen(request, timeout=3)
             self.assertEqual(caught.exception.code, 401)
 
+    def test_twitch_credential_status_reads_consistent_snapshot_under_lock(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}):
+            read_credentials = webapp.read_twitch_credentials
+            read_revision = webapp.twitch_credentials_revision
+
+            def checked_read_credentials(*args, **kwargs):
+                self.assertTrue(webapp.SETTINGS_LOCK._is_owned())
+                return read_credentials(*args, **kwargs)
+
+            def checked_read_revision(*args, **kwargs):
+                self.assertTrue(webapp.SETTINGS_LOCK._is_owned())
+                return read_revision(*args, **kwargs)
+
+            with patch.object(webapp, "read_twitch_credentials", side_effect=checked_read_credentials), \
+                 patch.object(webapp, "twitch_credentials_revision", side_effect=checked_read_revision):
+                status, payload, _ = self.request("/api/v1/twitch/credentials/status")
+
+            self.assertEqual(status, 200)
+            self.assertFalse(payload["configured"])
+            self.assertEqual(payload["source"], "none")
+            self.assertEqual(payload["credential_revision"], "none")
+
     def test_twitch_credential_save_rejects_stale_revision_and_clear_is_secret_free(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(webapp, "DATA_DIR", Path(directory)), \
