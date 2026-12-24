@@ -199,6 +199,10 @@ When cancellation wins an exceptional runner exit, the job is now marked cancell
 Progress timestamps are now converted once and checked for float representability and finiteness before being stored. Invalid NaN/infinite values and oversized integers fail closed instead of contaminating snapshots or raising during conversion. Regression coverage also verifies boolean rejection and preservation of valid timestamps. P0 executable validation remains outstanding.
 
 
+## Scheduler retry job-identifier validation — 2026-12-24
+
+The `retry_failed()` API now validates caller-supplied job identifiers before dictionary lookup and rejects malformed values with `ValueError`. This complements the cancellation/progress input guards; explicit retry confirmation remains mandatory. Tests are committed but exact-HEAD execution remains part of the P0 gate.
+
 ## Scheduler cancellation job-identifier validation — 2026-12-24
 
 `cancel()` now validates the job identifier before dictionary lookup and returns `False` for malformed values, including unhashable values that previously could raise `TypeError`. Focused regression coverage was added; exact-HEAD execution remains outstanding under P0.
