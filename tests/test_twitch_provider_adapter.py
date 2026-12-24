@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from provider_contracts import NormalizedEvent, OutboundMessage, ProviderIdentity
-from twitch_provider_adapter import NativeTwitchProviderAdapter
+from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
 
 
 class FakeOAuth:
@@ -34,6 +34,44 @@ class FakeSocket:
     def stop(self):
         self.stopped += 1
         self.state = "stopped"
+
+
+class NativeTwitchAdBreakMappingTests(unittest.TestCase):
+    def test_ad_break_event_maps_to_existing_event_reaction_contract(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.ad_break.begin", channel_id="channel-1",
+            account_id="channel-1", actor_id="requester-1",
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="delivery-1",
+            data={
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "requester_user_id": "requester-1",
+                "requester_user_login": "moderator",
+                "requester_user_name": "Moderator",
+                "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
+                "is_automatic": False,
+            },
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual((mapped["source"], mapped["type"]), ("Twitch", "AdBreakStarting"))
+        self.assertEqual(mapped["delivery_id"], "delivery-1")
+        self.assertEqual(mapped["data"]["lengthSeconds"], 90)
+        self.assertIs(mapped["data"]["isAutomatic"], False)
+        self.assertEqual(mapped["data"]["requestor"]["login"], "moderator")
+        self.assertEqual(mapped["data"]["broadcaster"]["id"], "channel-1")
+
+    def test_ad_break_mapping_rejects_mismatched_broadcaster(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.ad_break.begin", channel_id="channel-1",
+            account_id="channel-1",
+            data={"broadcaster_user_id": "other", "duration_seconds": 60,
+                  "started_at": "2026-12-24T12:00:00Z", "is_automatic": True},
+        )
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(event)
 
 
 class NativeTwitchProviderAdapterTests(unittest.TestCase):
