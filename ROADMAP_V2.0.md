@@ -4730,3 +4730,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Display cumulative stale-connection callback rejections separately from queue-full drops.
 - [x] Add dashboard asset regression coverage for both diagnostic fields.
 - [ ] Execute dashboard/runtime tests and verify readability during sustained event load. No GitHub Actions.
+
+## Native Twitch EventSub — bounded backpressure on local queue admission — December 24, 2026
+
+- [x] Give native provider notifications a bounded 500 ms opportunity for the runtime consumer to free queue capacity before rejecting an event.
+- [x] Keep compatibility-provider admission non-blocking and preserve the one-second maximum admission-timeout validation.
+- [x] Retain explicit rejection and dropped-event accounting when the queue remains full; do not claim reconnect guarantees delivery of an already-received notification.
+- [x] Add regression coverage for native bounded waiting and compatibility non-blocking behavior.
+- [ ] Execute runtime/EventSub tests and stress-test queue saturation, callback latency and shutdown interaction. No GitHub Actions.
