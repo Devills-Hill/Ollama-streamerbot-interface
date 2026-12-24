@@ -1258,6 +1258,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 for key in (
                     "kind", "command", "input", "reward", "reward_cost",
                     "user", "user_id", "roles", "random_values",
+                    "redeemer_user_id", "redeemer_login", "redeemer_display_name",
+                    "provider_redemption_id", "redeemed_at",
                 )
                 if key in preview_context
             }
@@ -1356,6 +1358,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 for key in (
                     "kind", "command", "input", "reward", "reward_cost",
                     "user", "user_id", "roles", "random_values",
+                    "redeemer_user_id", "redeemer_login", "redeemer_display_name",
+                    "provider_redemption_id", "redeemed_at",
                 )
                 if key in context
             }
@@ -2928,6 +2932,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         {
                             "user_id": user.get("userId", ""),
                             "user": user.get("userName") or user.get("userLogin") or "",
+                            "redeemer_user_id": user.get("userId", ""),
+                            "redeemer_login": user.get("userLogin", ""),
+                            "redeemer_display_name": user.get("userName", ""),
+                            "provider_redemption_id": redemption.get("id", ""),
+                            "redeemed_at": redemption.get("redeemed_at", ""),
                             "channel": meta.get("channel_id", ""),
                             "input": redemption.get("user_input", ""),
                             "runtime_generation": generation,
