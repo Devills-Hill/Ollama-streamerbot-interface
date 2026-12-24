@@ -5688,3 +5688,8 @@ Reviewed the five Twitch channel reference pages (viewer count, clip creation, s
 ### Twitch advertising sub-action contract audit — 2026-12-24
 
 Reviewed all four Twitch advertising reference pages (ad schedule, pre-roll-free time, run commercial and snooze ad) against current action definitions, execution engine, Helix helper and EventSub implementation. Added `reference-material/TWITCH_ADVERTISING_SUBACTION_CONTRACT_GAPS.md`. No native advertising action types, schedule queries, commercial transport or snooze transport were identified. Documented exact commercial duration choices, distinct advertising authorization, freshness/output semantics and side-effect-aware unknown outcomes. Provider endpoint/scope contracts must be verified before implementation. No runtime source changed and no tests were run.
+
+
+### Twitch poll and prediction contract audit — 2026-12-24
+
+Reviewed ten Twitch poll/prediction sub-action pages and ten lifecycle trigger pages from the supplied historical archive against current native action definitions, provider contracts, EventSub and execution-engine boundaries. Added `reference-material/TWITCH_POLLS_PREDICTIONS_CONTRACT_GAPS.md`. No native poll/prediction action definitions, event types, normalizers or subscription specifications were identified in the inspected current source. Documented missing prediction-create inputs, poll choice encoding, duration units, lifecycle distinctions, provider scopes, state reconciliation, output models and event deduplication. No runtime source changed and no tests were run.
