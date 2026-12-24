@@ -172,6 +172,15 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(sum(len(result) for result in results), 1)
         self.assertEqual(len(router._seen), 1)
 
+    def test_delivery_claims_are_independent_per_action(self):
+        router = NativeActionTriggerRouter()
+        event = self.event(delivery_id="per-action")
+        definitions = [action("first", "chat.message"), action("second", "chat.message")]
+        self.assertEqual([item[0] for item in router.route(event, definitions)], ["first", "second"])
+        self.assertEqual(router.route(event, definitions), [])
+        router.release_claim(event, "second")
+        self.assertEqual([item[0] for item in router.route(event, definitions)], ["second"])
+
     def test_delivery_retention_is_bounded(self):
         router = NativeActionTriggerRouter(max_seen_deliveries=2)
         definition = [action("a", "chat.message")]
