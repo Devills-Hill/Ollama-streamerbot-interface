@@ -4600,3 +4600,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Avoid re-reading an action by ID between safety filtering and scheduler admission, which could otherwise substitute a concurrently edited definition.
 - [x] Add a regression test that replaces a safe offline action with a chat-send definition after matching and verifies the queued execution remains the validated local-only snapshot.
 - [ ] Execute focused action-service tests and verify concurrent definition edits cannot change the event's already-validated execution payload. No GitHub Actions.
+
+
+## Native Actions — concurrent provider-event deduplication — December 24, 2026
+
+- [x] Protect the delivery-ID seen set with a dedicated lock so concurrent provider callbacks cannot both pass the duplicate check before either records the delivery.
+- [x] Keep duplicate detection, insertion, and bounded-retention pruning in one critical section.
+- [x] Add a concurrent 12-callback regression test asserting exactly one route is produced for one delivery identity.
+- [ ] Execute focused trigger-router tests and stress the deduplication path with concurrent provider callback threads. No GitHub Actions.
