@@ -58,10 +58,16 @@ class TwitchHelixClient:
         except TypeError:
             raise ValueError(f"{label} values must be supplied as an iterable of strings.") from None
         result = []
+        seen = set()
         for value in iterator:
             if not isinstance(value, str) or not value.strip() or len(value) > 256:
                 raise ValueError(f"{label} values must be non-empty bounded strings.")
-            result.append(value.strip())
+            normalized = value.strip()
+            identity_key = normalized.casefold() if label == "login" else normalized
+            if identity_key in seen:
+                raise ValueError(f"Duplicate {label} values are not allowed.")
+            seen.add(identity_key)
+            result.append(normalized)
             if len(result) > _MAX_LOOKUPS:
                 raise ValueError(f"A maximum of {_MAX_LOOKUPS} {label} values may be requested at once.")
         return result
