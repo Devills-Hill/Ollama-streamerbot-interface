@@ -5155,3 +5155,14 @@ Transport boundary: the parser retains no more than 32 KiB plus one overflow byt
 - [ ] Execute focused Helix/OAuth/app-token tests and the complete suite; browser and controlled live-provider acceptance remain open.
 
 Transport boundary: the parser retains no more than 1 MiB plus one overflow byte before JSON decoding. Requests streaming bounds application-consumed bytes, not a strict socket-level receive cap; finite connect/read timeouts remain configured separately.
+
+
+### Native Twitch chat acknowledgement bounds — 2026-12-24
+
+- [x] Native Helix chat sends now request streamed responses and parse successful delivery acknowledgements through the shared bounded JSON reader with a 64 KiB limit.
+- [x] Close every returned response, including success, rejected HTTP status, malformed/oversized acknowledgement and interrupted body.
+- [x] Preserve delivery semantics: a valid positive acknowledgement is sent, explicit provider rejection remains rejected, and malformed/oversized/interrupted acknowledgement is unknown to prevent unsafe automatic retry.
+- [x] Add regressions for oversized and interrupted acknowledgement streams, sanitized unknown outcomes, response closure, stream=True and non-success closure without body parsing.
+- [ ] Execute focused chat/OAuth/Helix/app-token tests and the complete suite; live Twitch delivery acceptance remains open.
+
+Transport boundary: the parser retains no more than 64 KiB plus one overflow byte before JSON decoding. A request timeout or acknowledgement interruption can occur after Twitch accepted the message; outcome remains unknown and must not be automatically retried. Requests streaming bounds application-consumed bytes, not a strict socket-level receive cap.
