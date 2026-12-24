@@ -5821,3 +5821,8 @@ A source audit found the event-consumer exception handler updated the shared las
 ## Event-consumer timestamp regression — 2026-12-24
 
 Added a runtime-level regression that drives the actual event-consumer loop with an injected handler exception, waits for queue acknowledgement, stops the worker, and verifies the health snapshot exposes the matching error and a parseable ISO-8601 timestamp alongside one incremented consumer-error count. The test is committed but not executed; Phase 0 remains open.
+
+
+## Event-consumer timestamp regression hardening — 2026-12-24
+
+The runtime regression now verifies that `last_error_at` is explicitly UTC-aware (zero UTC offset), not merely parseable, and guarantees worker shutdown plus native-action-service cleanup through `finally`. This tightens test quality only; the test remains unexecuted and Phase 0 remains open.
