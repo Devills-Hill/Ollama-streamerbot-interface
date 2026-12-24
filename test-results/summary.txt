@@ -1,0 +1,38 @@
+Streamer.bot AI — automated test report
+Run ID: 20261224T110744Z.WCz7nO
+Mode: --smoke
+Started (UTC): 2026-12-24T11:07:44Z
+Repository directory: /home/administrator/Ollama-streamerbot-interface
+
+Files in this report:
+  summary.txt         Overall result and exactly what to send
+  environment.txt     Safe runtime/version metadata
+  shell-checks.txt    Bash, JavaScript and Python static syntax-check output
+  python-tests.txt    Complete unittest output
+  coverage.txt       Branch coverage summary
+  failures.txt        One complete file containing every failure/error excerpt
+
+Result: FAIL
+Shell syntax checks: PASS
+JavaScript syntax checks: FAIL
+Python compile checks: PASS
+Docker Compose config: PASS
+Coverage report: SKIP
+Dashboard-token redaction: PASS
+Curated cross-subsystem smoke suite: PASS
+Python exit code: 0
+Static-check exit code: 1
+Shell-check exit code: 0
+Coverage exit code: 2
+Finished (UTC): 2026-12-24T11:07:51Z
+
+WHAT TO SEND:
+  Send summary.txt, then attach or share the complete failures.txt file.
+  failures.txt contains every extracted failure/error traceback in one file.
+  If preferred, attach the ZIP report instead of pasting the parts.
+  Also attach python-tests.txt if the Python suite failed.
+  Also attach shell-checks.txt if a shell syntax check failed.
+  Or simply attach the ZIP report to include everything.
+
+Report directory: /home/administrator/Ollama-streamerbot-interface/test-results/20261224T110744Z.WCz7nO
+Shareable ZIP: /home/administrator/Ollama-streamerbot-interface/test-results/test-report-20261224T110744Z.WCz7nO.zip
