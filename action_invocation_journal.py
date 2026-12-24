@@ -136,7 +136,11 @@ def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
         return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
     finally:
         if directory_fd is not None:
-            os.close(directory_fd)
+            try:
+                os.close(directory_fd)
+            except OSError:
+                # Diagnostics must not escape startup recovery because descriptor cleanup failed.
+                pass
     return {
         "status": "detected" if found else "clear",
         "count": len(found),
