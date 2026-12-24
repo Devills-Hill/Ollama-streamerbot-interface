@@ -57,6 +57,17 @@ class TwitchAdBreakEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["duration_seconds"], 90)
         self.assertIs(event.data["is_automatic"], True)
 
+    def test_websocket_routes_ad_break_notification_to_normalized_callback(self):
+        received = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=received.append,
+        )
+        client._handle_frame(self.frame())
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0].event_type, "channel.ad_break.begin")
+        self.assertEqual(received[0].delivery_id, "ad-delivery-1")
+
     def test_normalize_ad_break_rejects_wrong_channel_and_invalid_fields(self):
         with self.assertRaises(TwitchEventSubError):
             normalize_ad_break_begin_notification(self.frame(), broadcaster_user_id="other")
