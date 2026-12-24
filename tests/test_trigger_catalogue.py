@@ -12,6 +12,10 @@ class NativeTriggerCatalogueTests(unittest.TestCase):
         self.assertEqual(len(items), 10)
         self.assertEqual(by_type["chat.command"]["category"], "Chat")
         self.assertEqual(by_type["channel.raid"]["category"], "Channel")
+        for trigger_type in ("channel.raid", "channel.ad_break.begin"):
+            with self.subTest(trigger_type=trigger_type):
+                field_keys = {field["key"] for field in by_type[trigger_type]["fields"]}
+                self.assertIn("account_id", field_keys)
         self.assertEqual(by_type["stream.offline"]["status"], "supported_with_safety_gate")
         self.assertEqual(by_type["timer.interval"]["status"], "configuration_only")
         self.assertEqual(by_type["manual"]["status"], "supported")
