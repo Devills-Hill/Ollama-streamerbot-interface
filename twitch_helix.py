@@ -107,7 +107,7 @@ class TwitchHelixClient:
         try:
             status = response.status_code
             if status == 401:
-                self._tokens.invalidate()
+                self._tokens.invalidate(token)
                 raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch user lookup is rate limited.")
@@ -177,7 +177,7 @@ class TwitchHelixClient:
         try:
             status = response.status_code
             if status == 401:
-                self._tokens.invalidate()
+                self._tokens.invalidate(token)
                 raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch stream lookup is rate limited.")
