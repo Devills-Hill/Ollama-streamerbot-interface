@@ -18944,3 +18944,10 @@ Items below are moved verbatim from the active v1.2 roadmap. Their original sect
 - Evidence preservation now compares device, inode, size, modification time, change time and permission mode on the already-open source descriptor before accepting the copied bytes.
 - Added a POSIX regression that changes source mode during the copy and verifies preservation is rejected without changing source contents or publishing an evidence artifact.
 - Test execution and exact-HEAD validation remain pending.
+
+
+### P0 pinned forensic evidence directory
+- Corrupt-journal evidence preservation now opens and validates the private recovery directory with `O_DIRECTORY`/`O_NOFOLLOW`, retains that directory descriptor, creates the evidence file relative to it, and fsyncs the same pinned directory.
+- Cleanup is also descriptor-relative, so replacing the recovery pathname after validation cannot redirect evidence writes or cleanup into a different directory.
+- Added a regression that swaps the recovery path for a symlink after the directory is pinned and verifies the copy stays in the original directory, not the redirected target.
+- Test execution and exact-HEAD validation remain pending.
