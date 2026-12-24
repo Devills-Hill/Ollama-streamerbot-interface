@@ -3109,7 +3109,7 @@ class Handler(BaseHTTPRequestHandler):
                 if oauth_client is TWITCH_MODERATION_OAUTH:
                     status["required_scopes"] = ["moderator:manage:banned_users"]
                 if oauth_client is TWITCH_BROADCASTER_OAUTH:
-                    status["required_scopes"] = ["channel:read:subscriptions", "channel:read:redemptions", "channel:read:ads"]
+                    status["required_scopes"] = ["channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips", "channel:manage:redemptions", "channel:read:ads"]
                 self.send_json(200, status)
             except (OSError, ValueError, TypeError):
                 self.send_json(500, {"error": "Twitch account status could not be read safely."})
