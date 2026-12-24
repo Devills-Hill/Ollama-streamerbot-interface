@@ -906,7 +906,7 @@ class TwitchEventSubWebSocketClient:
                 self._set_state("stopped")
 
     def _connect(self, url):
-        if (not isinstance(url, str) or not url
+        if (not isinstance(url, str) or not url or len(url) > 4096
                 or any(ord(char) <= 32 or ord(char) == 127 for char in url)):
             raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.")
         if self._factory is None:
