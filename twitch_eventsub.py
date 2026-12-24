@@ -1570,7 +1570,7 @@ class TwitchEventSubWebSocketClient:
                     else "unavailable"
                 )
                 failures = [self.optional_subscription_status[name]["reason"]
-                            for name in ("reward_redemptions", "channel_subscriptions")
+                            for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks")
                             if self.optional_subscription_status.get(name, {}).get("status") != "enabled"]
                 self.broadcaster_subscriptions_error = failures[0] if failures else "Unavailable"
                 result["broadcaster_subscriptions"] = {
