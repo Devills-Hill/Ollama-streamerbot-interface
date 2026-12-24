@@ -5756,3 +5756,7 @@ A further source review found that malformed persisted raid viewer bounds or rew
 ## Trigger regression test syntax correction — 2026-12-24
 
 Reviewing the newly added numeric-filter regression uncovered a missing closing parenthesis in its final valid-range assertion. Corrected the assertion so the test module can be parsed. This demonstrates why committed tests still require execution: the previous source-only verification did not catch a syntax defect. The corrected test file is committed, but no local interpreter/test environment was available to execute it. Phase 0 compile and regression gates remain open.
+
+## Chat-command trigger configuration hardening — 2026-12-24
+
+A source review found that malformed `case_sensitive` values (for example the string `"false"`) were silently treated as case-insensitive mode, and empty, padded or multi-token command definitions could be accepted as trigger configuration despite never representing a valid first-token command. The router now requires `case_sensitive`, when present, to be a boolean and requires command definitions to be one non-empty, whitespace-free token with no surrounding whitespace. Added regressions for invalid types and command shapes, including confirmation that malformed filters do not consume delivery claims. Source and tests are committed; tests remain unexecuted. Phase 0 compile and regression gates remain open.
