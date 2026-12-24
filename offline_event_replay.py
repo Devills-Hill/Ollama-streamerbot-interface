@@ -128,7 +128,7 @@ def _reject_nondeterministic_steps(steps: Any) -> None:
             continue
         kind = step.get("type")
         config = step.get("config", {})
-        if kind == "random.number" or (kind == "group" and isinstance(config, dict)
+        if kind in {"random.number", "file.read_random_line"} or (kind == "group" and isinstance(config, dict)
                                        and config.get("random") is True):
             raise ValueError("Offline execution replay does not allow nondeterministic random sub-actions.")
         _reject_nondeterministic_steps(step.get("children", []))
