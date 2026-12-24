@@ -5683,3 +5683,8 @@ Reviewed all 16 Twitch moderation reference pages against native action definiti
 ### Twitch channel sub-action contract audit — 2026-12-24
 
 Reviewed the five Twitch channel reference pages (viewer count, clip creation, stream markers, branded-content state, channel game/category and title) against current action definitions, Helix lookup, EventSub and execution-engine boundaries. Added `reference-material/TWITCH_CHANNEL_SUBACTION_CONTRACT_GAPS.md`. No native channel-management action types or corresponding clip/marker/category/title/branded-content transports were identified. Raid event viewer counts are not current channel concurrent viewer counts. The engine is not wired end-to-end to provider HTTP delivery, so no support is inferred from adjacent schemas or provider helpers. Documented identity, authorization, freshness, side-effect/unknown-outcome, canonical game-ID and executor-test requirements. No runtime source changed and no tests were run.
+
+
+### Twitch advertising sub-action contract audit — 2026-12-24
+
+Reviewed all four Twitch advertising reference pages (ad schedule, pre-roll-free time, run commercial and snooze ad) against current action definitions, execution engine, Helix helper and EventSub implementation. Added `reference-material/TWITCH_ADVERTISING_SUBACTION_CONTRACT_GAPS.md`. No native advertising action types, schedule queries, commercial transport or snooze transport were identified. Documented exact commercial duration choices, distinct advertising authorization, freshness/output semantics and side-effect-aware unknown outcomes. Provider endpoint/scope contracts must be verified before implementation. No runtime source changed and no tests were run.
