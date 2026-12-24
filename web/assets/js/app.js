@@ -7776,7 +7776,7 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
    if(!result||!Array.isArray(result.prompts))throw new Error("Invalid operator prompt response.");
    if(active){
     const current=result.prompts.find(item=>item.prompt_id===active.prompt_id);
-    if(current)return;
+    if(current){submit.disabled=false;dismiss.disabled=false;error.textContent="";return;}
    }
    if(result.prompts.length)render(result.prompts[0]);else close();
   }catch(_){
