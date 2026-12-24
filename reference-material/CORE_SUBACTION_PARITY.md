@@ -148,3 +148,8 @@ Reviewed all four Twitch advertising reference pages and added [`TWITCH_ADVERTIS
 ### Twitch polls and predictions contract audit
 
 Reviewed ten Twitch poll/prediction sub-action pages and ten lifecycle trigger pages. Added [`TWITCH_POLLS_PREDICTIONS_CONTRACT_GAPS.md`](TWITCH_POLLS_PREDICTIONS_CONTRACT_GAPS.md). No native poll/prediction action definitions or EventSub trigger types/normalizers/subscriptions were identified in the inspected source. Documented missing create inputs, choice encoding, duration units, lifecycle distinctions, authorization, state reconciliation and event deduplication. No runtime code changed and no tests were run.
+
+
+### Twitch follower sub-action contract audit
+
+Reviewed all three follower lookup reference pages and added [`TWITCH_FOLLOWER_SUBACTION_CONTRACT_GAPS.md`](TWITCH_FOLLOWER_SUBACTION_CONTRACT_GAPS.md). No native follow-age, follower-count or latest-follower query action/transport was identified. Existing `channel.follow` v2 EventSub subscription, notification normalization and trigger configuration provide partial event infrastructure only; end-to-end execution remains unproven. Documented identity, authorization, freshness, age calculation, outputs and deduplication requirements. No runtime code changed and no tests were run.
