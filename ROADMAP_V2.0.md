@@ -5782,3 +5782,8 @@ A router boundary review found that explicitly present null, empty or non-string
 ### Authoritative subscription subtype matching — 2026-12-24
 
 A trigger-router review found that a payload-level `data.event_type` string could override a more specific normalized event envelope when determining subscription gift status. The router now treats the normalized envelope subtype as authoritative; only the legacy generic `channel.subscription` envelope may use a recognized payload subtype. Malformed generic-envelope subtype metadata, contradictory payload subtype strings and inconsistent explicit `is_gift` flags fail closed. Regression cases cover list/mapping/non-string subtype values and conflicting subtype/gift metadata. Source and tests are committed; tests remain unexecuted. Phase 0 compile and regression gates remain open.
+
+
+### Normalized-event nesting-depth containment — 2026-12-24
+
+A provider-contract boundary review found that excessively nested JSON-compatible event data could raise an uncaught `RecursionError` during canonical serialization. The normalized-event constructor now translates that condition into the same bounded `ValueError` contract used for other invalid payloads. Added a regression using a 1,500-level nested mapping. This is input-boundary hardening; the focused test, compilation and full regression remain unexecuted.
