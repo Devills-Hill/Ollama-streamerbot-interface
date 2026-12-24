@@ -4529,3 +4529,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Distinguish a definite stale-revision rejection from ambiguous transport/server outcomes and guide the user to review refreshed state before retrying.
 - [x] Add regression coverage for refresh-before-guidance and stale-revision rejection messaging.
 - [ ] Execute focused API/dashboard tests and browser acceptance for stale concurrent edits and failed conflict refreshes. No GitHub Actions.
+
+## Native Actions — reusable-set recovery serialization — December 24, 2026
+
+- [x] Serialize last-good reusable-set restore through the same dashboard write guard as save/import/update/delete operations.
+- [x] Refresh the committed library while the guard is held, then inspect recovery state after the guard is released.
+- [x] Disable recovery inspection and restore controls during competing library mutations.
+- [x] Add regression coverage for recovery guard usage, in-guard refresh and control disabling.
+- [ ] Execute focused API/dashboard tests and browser acceptance for recovery racing with import/save/update/delete. No GitHub Actions.
