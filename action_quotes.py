@@ -7,6 +7,8 @@ import secrets
 import stat
 import tempfile
 import threading
+from contextlib import contextmanager
+from typing import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,8 @@ MAX_STORE_BYTES = 32 * 1024 * 1024
 MAX_QUOTES = 100_000
 MAX_QUOTE_LENGTH = 4_000
 MAX_METADATA_LENGTH = 256
+_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
 
 
 class QuoteStore:
@@ -24,13 +28,51 @@ class QuoteStore:
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
-        self._lock = threading.RLock()
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
+        with _LOCKS_GUARD:
+            self._lock = _LOCKS.setdefault(str(self.path.absolute()), threading.RLock())
+
+    @contextmanager
+    def _guard(self) -> Iterator[None]:
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            os.chmod(self.path.parent, 0o700)
+        parent = self.path.parent.lstat()
+        if stat.S_ISLNK(parent.st_mode) or not stat.S_ISDIR(parent.st_mode):
+            raise OSError("Unsafe quote store directory.")
+        with self._lock:
+            fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise OSError("Unsafe quote store lock.")
+                if os.name == "posix":
+                    if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
+                        raise OSError("Unsafe quote store lock permissions.")
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                else:
+                    import msvcrt
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                yield
+            finally:
+                try:
+                    if os.name == "posix":
+                        import fcntl
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    else:
+                        import msvcrt
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                finally:
+                    os.close(fd)
 
     @staticmethod
     def _text(value: Any, label: str, maximum: int, *, empty: bool = False) -> str:
         if not isinstance(value, str) or len(value) > maximum or (not empty and not value.strip()):
             raise ValueError(f"{label} must be bounded text.")
-        if any(ord(char) < 32 and char not in "\t" for char in value) or any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+        if any(ord(char) < 32 and char not in "\t\r\n" for char in value) or any(0xD800 <= ord(char) <= 0xDFFF for char in value):
             raise ValueError(f"{label} contains unsupported characters.")
         value.encode("utf-8")
         return value.strip()
@@ -115,7 +157,7 @@ class QuoteStore:
                 pass
 
     def _mutate(self, operation):
-        with self._lock:
+        with self._guard():
             document = self._read()
             result, changed = operation(document)
             if changed:
@@ -154,7 +196,7 @@ class QuoteStore:
         return self._mutate(operation)
 
     def get(self, *, quote_id: Any = None) -> dict[str, Any] | None:
-        with self._lock:
+        with self._guard():
             quotes = self._read()["quotes"]
             if quote_id is None:
                 if not quotes:
@@ -166,5 +208,5 @@ class QuoteStore:
             return dict(quote) if quote is not None else None
 
     def count(self) -> int:
-        with self._lock:
+        with self._guard():
             return len(self._read()["quotes"])
