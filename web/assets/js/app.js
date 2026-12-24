@@ -5982,7 +5982,7 @@ void initialiseDashboardAccess();
       state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;actionId.append(option)});
       actionId.value=step.config.action_id||"";
       const triggerId=make("select");triggerId.setAttribute("aria-label","Target trigger");
-      const populateTriggers=()=>{triggerId.replaceChildren();const action=state.actions.find(item=>item.id===actionId.value);(action?.triggers||[]).forEach(trigger=>{const option=make("option",String(trigger.type||"trigger")+" ("+trigger.id+")");option.value=trigger.id;triggerId.append(option)});triggerId.value=step.config.trigger_id||"";};
+      const populateTriggers=()=>{triggerId.replaceChildren();const action=state.actions.find(item=>item.id===actionId.value);(action?.triggers||[]).filter(trigger=>!fileTailOnly||trigger.type==="file.tail").forEach(trigger=>{const option=make("option",String(trigger.type||"trigger")+" ("+trigger.id+")");option.value=trigger.id;triggerId.append(option)});triggerId.value=step.config.trigger_id||"";};
       actionId.addEventListener("change",()=>{step.config.trigger_id="";populateTriggers()});populateTriggers();
       const statePicker=make("select");[["Enabled","Enable trigger"],["Disabled","Disable trigger"],["Toggle","Toggle trigger"]].forEach(([v,label])=>{const option=make("option",label);option.value=v;statePicker.append(option)});statePicker.value=step.config.state||"Enabled";
       const timerOnly=step.type==="action.set_timer_state";const fileTailOnly=step.type==="action.set_file_tail_state";

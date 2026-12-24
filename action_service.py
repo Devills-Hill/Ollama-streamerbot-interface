@@ -1165,10 +1165,19 @@ class NativeActionService:
             if timer_safety_check is not None:
                 try:
                     self.timer_scheduler.start(timer_safety_check)
-                self.file_tail_scheduler.start(timer_safety_check)
+                    self.file_tail_scheduler.start(timer_safety_check)
                 except BaseException:
-                    # Timer startup is part of the service lifecycle. Do not
-                    # leave a freshly recreated execution scheduler running
+                    # Timer and file-tail startup are part of the service
+                    # lifecycle. Roll back either worker if startup is partial.
+                    try:
+                        self.file_tail_scheduler.stop(timeout=2.0)
+                    except BaseException:
+                        pass
+                    try:
+                        self.timer_scheduler.stop(timeout=2.0)
+                    except BaseException:
+                        pass
+                    # Do not                    # leave a freshly recreated execution scheduler running
                     # after the timer component rejected the restart, even
                     # when a thread/extension boundary raises a fatal error.
                     if self._owns_scheduler and recreated_scheduler:
