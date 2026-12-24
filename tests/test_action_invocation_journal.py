@@ -1997,3 +1997,55 @@ class CandidateCleanupErrorPrecedenceTests(unittest.TestCase):
             self.assertEqual(raised.exception.cleanup_error, "OSError")
             self.assertTrue(any(recovery.glob(".*.tmp")))
             self.assertEqual(evidence.read_bytes(), payload)
+
+
+class CandidateSourceReadErrorPrecedenceTests(unittest.TestCase):
+    def test_source_descriptor_close_failure_does_not_mask_read_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            evidence_name = "native_action_invocations-preserved.evidence"
+            evidence = recovery / evidence_name
+            payload = json.dumps(
+                {"schema_version": 1, "revision": 0, "records": []},
+                separators=(",", ":"),
+            ).encode()
+            evidence.write_bytes(payload)
+            evidence.chmod(0o600)
+            real_open = os.open
+            real_read = os.read
+            real_close = os.close
+            source_fd = None
+            source_close_attempts = 0
+
+            def capture_source_open(path, flags, *args, **kwargs):
+                nonlocal source_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if path == evidence_name:
+                    source_fd = fd
+                return fd
+
+            def fail_source_read(fd, size):
+                if source_fd is not None and fd == source_fd:
+                    raise OSError("injected preserved evidence read failure")
+                return real_read(fd, size)
+
+            def close_source_then_raise(fd):
+                nonlocal source_close_attempts
+                if source_fd is not None and fd == source_fd:
+                    source_close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected source descriptor close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_source_open):
+                with patch.object(journal_module.os, "read", side_effect=fail_source_read):
+                    with patch.object(journal_module.os, "close", side_effect=close_source_then_raise):
+                        with self.assertRaisesRegex(OSError, "preserved evidence read failure"):
+                            create_journal_restore_candidate(root, evidence_name)
+
+            self.assertEqual(source_close_attempts, 1)
+            self.assertEqual(evidence.read_bytes(), payload)
+            self.assertEqual(list(recovery.glob("*.candidate")), [])
+            self.assertEqual(list(recovery.glob(".*.tmp")), [])
