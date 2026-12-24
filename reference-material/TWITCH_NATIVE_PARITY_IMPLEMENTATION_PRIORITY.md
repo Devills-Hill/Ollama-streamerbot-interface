@@ -305,3 +305,8 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 
 
 **Evidence-preview descriptor cleanup regression:** `inspect_journal_evidence()` now closes an already-open evidence-file descriptor if closing the pinned recovery-directory descriptor raises `OSError`. This prevents a descriptor leak on the exceptional path while preserving fail-closed preview behavior. A focused regression injects the directory-close failure, verifies the evidence descriptor is closed, and confirms evidence bytes remain unchanged. Test committed, not executed.
+
+
+## P0 recovery hardening update — 2026-12-24
+
+A restore-path descriptor leak was found during Phase 0 review: if closing the pinned recovery directory failed after opening the repair candidate, the candidate descriptor could remain open. The restore path now closes that candidate descriptor best-effort before propagating the error. A regression checks descriptor closure and verifies active/candidate bytes remain unchanged. Test committed, not executed; P0 compile, regression and clean-container gates remain open.
