@@ -35,11 +35,16 @@ class BoundedHTTPJSONTests(unittest.TestCase):
 
     def test_rejects_invalid_chunk_sizes_before_reading(self):
         response = FakeResponse([b"{}"])
-        for value in (True, False, 0, -1, 1.5, "10", None):
+        for value in (True, False, 0, -1, 1.5, "10", None, 65_537, 10 ** 1000):
             with self.subTest(chunk_size=value):
                 with self.assertRaisesRegex(ValueError, "chunk size"):
                     read_bounded_json(response, 16, chunk_size=value)
         self.assertEqual(response.requested_chunk_sizes, [])
+
+    def test_accepts_maximum_supported_chunk_size(self):
+        response = FakeResponse([b"{}"])
+        self.assertEqual(read_bounded_json(response, 2, chunk_size=65_536), {})
+        self.assertEqual(response.requested_chunk_sizes, [65_536])
 
     def test_rejects_non_byte_stream_chunks(self):
         response = FakeResponse(["{}"])
@@ -57,6 +62,7 @@ class BoundedHTTPJSONTests(unittest.TestCase):
             with self.subTest(body=body):
                 with self.assertRaisesRegex(ValueError, "Duplicate JSON object key"):
                     read_bounded_json(FakeResponse([body]), 64)
+
     def test_rejects_json_nested_beyond_decoder_recursion_limit(self):
         body = (b"[" * 2000) + b"0" + (b"]" * 2000)
         self.assertLess(len(body), 8192)
