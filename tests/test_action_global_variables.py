@@ -19,6 +19,14 @@ class GlobalVariableStoreTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_store_creates_private_dedicated_parent_directory(self):
+        nested = self.path.parent / "private" / "globals.json"
+        store = GlobalVariableStore(nested)
+        store.set("created", True)
+        self.assertEqual(store.get("created"), (True, True))
+        if __import__("os").name == "posix":
+            self.assertEqual(nested.parent.stat().st_mode & 0o777, 0o700)
+
     def test_persisted_application_value_survives_new_store_instance(self):
         self.store.set("counter", 3)
         self.assertEqual(GlobalVariableStore(self.path).get("counter"), (True, 3))
