@@ -247,6 +247,9 @@ A committed test is not a passing test. A source implementation is not live-prov
 
 - [x] Add an explicit native-runtime replay regression for duplicate delivery suppression: two admitted fixtures with the same verified delivery identity must produce one handled event, without being mistaken for a silently ignored event. Test committed; execution remains pending.
 
+
+- [x] Add a HeadlessRuntime replay regression proving the emergency-stop interlock blocks native chat delivery: the event is admitted and handled, the action job fails closed, and the fake transport captures no output. Test committed; execution remains pending.
+
 ### Phase 1 — Shared application-owned automation platform
 
 - [ ] Finalize provider-neutral identity, capability, event, delivery, error, lifecycle and health contracts.
