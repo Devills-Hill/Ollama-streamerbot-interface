@@ -563,6 +563,9 @@ class ActionQueueScheduler:
                     continue
                 worker.join(max(0.0, deadline - time.monotonic()))
             with self._condition:
-                if any(worker.is_alive() for worker in self._workers):
+                # The calling worker cannot join itself and is expected to
+                # return naturally after this callback completes. Do not report
+                # that intentional self-exclusion as a shutdown timeout.
+                if any(worker is not current_thread and worker.is_alive() for worker in self._workers):
                     self._shutdown_wait_timed_out = True
                 self._condition.notify_all()
