@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 import time
 
-from provider_contracts import (ProviderAdapter, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState)
+from provider_contracts import (Capability, ProviderAdapter, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState)
 
 
 class ProviderRegistry:
@@ -150,6 +150,52 @@ class ProviderRegistry:
             # Registry keys and lifecycle operations use the identity captured
             # at registration, not a mutable adapter property read later.
             return tuple(self._identities.values())
+
+    def capability_snapshot(self) -> tuple[dict[str, object], ...]:
+        """Return bounded, provider-neutral capability inventories without leaking adapter failures."""
+        with self._lock:
+            entries = tuple(
+                (self._identities[key], self._adapters[key])
+                for key in self._identities
+                if key in self._adapters
+            )
+        snapshots: list[dict[str, object]] = []
+        for identity, adapter in entries:
+            try:
+                capabilities = adapter.capabilities()
+                if not isinstance(capabilities, list) or len(capabilities) > 128:
+                    raise ValueError("Invalid capability inventory.")
+                normalized: list[dict[str, str]] = []
+                seen: set[str] = set()
+                for capability in capabilities:
+                    if not isinstance(capability, Capability):
+                        raise ValueError("Invalid capability contract.")
+                    if capability.name in seen:
+                        raise ValueError("Duplicate capability name.")
+                    seen.add(capability.name)
+                    normalized.append({
+                        "name": capability.name,
+                        "state": capability.state,
+                        "reason": capability.reason,
+                    })
+                snapshots.append({
+                    "provider": identity.provider,
+                    "platform": identity.platform,
+                    "account_id": identity.account_id,
+                    "status": "available",
+                    "capabilities": normalized,
+                    "error": "",
+                })
+            except BaseException as exc:
+                snapshots.append({
+                    "provider": identity.provider,
+                    "platform": identity.platform,
+                    "account_id": identity.account_id,
+                    "status": "failed",
+                    "capabilities": [],
+                    "error": type(exc).__name__,
+                })
+        return tuple(snapshots)
 
     def health_snapshot(self) -> tuple[dict[str, object], ...]:
         """Return bounded, secret-free lifecycle state for registered providers."""
