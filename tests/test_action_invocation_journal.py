@@ -1337,6 +1337,45 @@ class JournalRestoreBackupBoundaryTests(unittest.TestCase):
             self.assertEqual(candidate_path.read_bytes(), original_candidate)
 
 
+    def test_target_directory_close_failure_reports_durability_uncertain_after_replace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            original_active = active.read_bytes()
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            root_info = root.stat()
+            real_close = os.close
+            injected = {"done": False}
+
+            def close_target_directory_then_raise(fd):
+                info = os.fstat(fd)
+                is_target_directory = (
+                    stat.S_ISDIR(info.st_mode)
+                    and (info.st_dev, info.st_ino) == (root_info.st_dev, root_info.st_ino)
+                )
+                real_close(fd)
+                if is_target_directory and not injected["done"]:
+                    injected["done"] = True
+                    raise OSError("injected target directory close failure")
+
+            with patch.object(journal_module.os, "close", side_effect=close_target_directory_then_raise):
+                with self.assertRaises(journal_module.JournalRestoreDurabilityUncertain) as raised:
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                             preview["sha256"], preview["active_sha256"])
+
+            self.assertTrue(injected["done"])
+            error = raised.exception
+            self.assertEqual(error.filename, candidate["filename"])
+            self.assertTrue(error.sha256)
+            self.assertIsNotNone(error.active_backup)
+            self.assertNotEqual(active.read_bytes(), original_active)
+            restored = json.loads(active.read_text())
+            self.assertEqual(restored["records"][0]["status"], "interrupted")
+            backup = root / "journal-recovery" / error.active_backup["filename"]
+            self.assertEqual(backup.read_bytes(), original_active)
+
+
 class PreRestoreBackupInventoryTests(unittest.TestCase):
     def test_startup_reports_preserved_pre_restore_backups_without_opening_them(self):
         with tempfile.TemporaryDirectory() as directory:
