@@ -363,10 +363,19 @@ class NativeTwitchProviderAdapter:
 
     def list_custom_reward_redemptions(self, reward_id: str, *, status: str = "UNFULFILLED",
                                        first: int = 50) -> list[dict]:
-        """List bounded redemptions for one reward using the broadcaster grant."""
+        """Backward-compatible first-page list of bounded reward redemptions."""
+        return self.list_custom_reward_redemptions_page(
+            reward_id, status=status, first=first,
+        )["redemptions"]
+
+    def list_custom_reward_redemptions_page(self, reward_id: str, *, status: str = "UNFULFILLED",
+                                            first: int = 50, after: str | None = None) -> dict:
+        """List one bounded Helix redemption page and its opaque continuation cursor."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
                 or not isinstance(status, str) or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
-                or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50):
+                or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50
+                or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in after)))):
             raise ValueError("Reward redemption query is invalid.")
         oauth = self.broadcaster_oauth
         grant = oauth.store.status() if oauth is not None else {}
@@ -380,7 +389,7 @@ class NativeTwitchProviderAdapter:
         response = requests.get(
             "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
             params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
-                    "status": status, "first": first},
+                    "status": status, "first": first, **({"after": after} if after else {})},
             headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
                      "Client-Id": credentials["client_id"]},
             timeout=(5, 15), stream=True,
@@ -394,7 +403,13 @@ class NativeTwitchProviderAdapter:
         finally:
             response.close()
         records = payload.get("data") if isinstance(payload, dict) else None
-        if not isinstance(records, list) or len(records) > first:
+        pagination = payload.get("pagination", {}) if isinstance(payload, dict) else None
+        next_cursor = pagination.get("cursor") if isinstance(pagination, dict) else None
+        if (not isinstance(records, list) or len(records) > first
+                or not isinstance(pagination, dict)
+                or (next_cursor is not None and (not isinstance(next_cursor, str)
+                    or not next_cursor or len(next_cursor) > 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)))):
             raise ConnectionError("Twitch redemption lookup returned an invalid result set.")
         result = []
         seen = set()
@@ -417,7 +432,7 @@ class NativeTwitchProviderAdapter:
                 "status": str(item.get("status", ""))[:24],
                 "redeemed_at": str(item.get("redeemed_at", ""))[:64],
             })
-        return result
+        return {"redemptions": result, "next_cursor": next_cursor}
 
     def update_custom_reward_redemption(self, reward_id: str, redemption_id: str,
                                         status: str) -> dict:
