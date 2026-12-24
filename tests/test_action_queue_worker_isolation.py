@@ -105,10 +105,15 @@ class QueueWorkerIsolationTests(unittest.TestCase):
         )
         completed = threading.Event()
         try:
+            # Queue both jobs before the first terminal journal failure degrades
+            # admission; already-admitted work must still be drained safely.
+            scheduler.pause()
             failed_id = scheduler.submit(
                 "journal-fatal-terminal",
                 lambda _cancel: (_ for _ in ()).throw(RuntimeError("controlled failure")),
             )
+            next_id = scheduler.submit("already-admitted-after-failure", lambda _cancel: completed.set())
+            scheduler.resume()
             deadline = time.monotonic() + 2
             failed = None
             while time.monotonic() < deadline:
@@ -126,7 +131,6 @@ class QueueWorkerIsolationTests(unittest.TestCase):
             self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
             self.assertEqual(scheduler.lifecycle_snapshot()["workers_alive"], 8)
 
-            next_id = scheduler.submit("after-journal-fatal", lambda _cancel: completed.set())
             self.assertTrue(completed.wait(2))
             next_job = next(
                 item for item in scheduler.snapshot(include_completed=True)["jobs"]
