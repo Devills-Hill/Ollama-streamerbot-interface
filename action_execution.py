@@ -380,7 +380,7 @@ class ActionExecutionEngine:
             elif step_type == "logic.switch":
                 config = step.get("config", {})
                 branches = step.get("children", [])
-                source, name = config.get("source"), config.get("name") if isinstance(config, Mapping) else (None, None)
+                source, name = (config.get("source"), config.get("name")) if isinstance(config, Mapping) else (None, None)
                 if (not isinstance(config, Mapping) or set(config) != {"source", "name"}
                         or source not in {"variable", "argument"} or not isinstance(name, str)
                         or not isinstance(branches, list)):
@@ -394,13 +394,15 @@ class ActionExecutionEngine:
                         default_branch = None
                         valid_branches = True
                         for branch in branches:
-                            if not isinstance(branch, Mapping) or branch.get("type") not in {"logic.case", "logic.default"} or not isinstance(branch.get("children"), list):
+                            if not isinstance(branch, Mapping) or branch.get("type") not in {"logic.case", "logic.default"} or not isinstance(branch.get("children"), list) or not isinstance(branch.get("enabled", True), bool):
                                 valid_branches = False
                                 break
                             branch_config = branch.get("config", {})
                             if not isinstance(branch_config, Mapping):
                                 valid_branches = False
                                 break
+                            if branch.get("enabled", True) is False:
+                                continue
                             if branch.get("type") == "logic.default":
                                 if branch_config:
                                     valid_branches = False
