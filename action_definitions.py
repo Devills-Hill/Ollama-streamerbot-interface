@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -286,6 +286,39 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Variable increment amount must be a finite number.")
             if set(config) - {"name", "amount"}:
                 raise ValueError("Variable increment contains unsupported configuration fields.")
+        if kind == "global.get":
+            _bounded_text(config.get("name"), "Global variable name", 64)
+            _bounded_text(config.get("variable_name"), "Global result variable", 64)
+            scope, persisted, create = config.get("scope", "global"), config.get("persisted", True), config.get("create_if_missing", False)
+            if scope not in {"global", "user"} or not isinstance(persisted, bool) or not isinstance(create, bool):
+                raise ValueError("Global get scope or flags are invalid.")
+            if "found_variable" in config:
+                _bounded_text(config["found_variable"], "Global found variable", 64)
+            if create and "default_value" not in config:
+                raise ValueError("Global get default creation requires default_value.")
+            if not create and "default_value" in config:
+                raise ValueError("Global get default_value requires create_if_missing.")
+            if set(config) - {"name", "variable_name", "found_variable", "scope", "persisted", "create_if_missing", "default_value"}:
+                raise ValueError("Global get contains unsupported configuration fields.")
+            if "default_value" in config:
+                _validate_json_object({"value": config["default_value"]}, "Global default value")
+        if kind == "global.set":
+            _bounded_text(config.get("name"), "Global variable name", 64)
+            scope, persisted, mode = config.get("scope", "global"), config.get("persisted", True), config.get("mode", "set")
+            if scope not in {"global", "user"} or not isinstance(persisted, bool) or mode not in {"set", "increment", "decrement"}:
+                raise ValueError("Global set scope, persistence or mode is invalid.")
+            if mode == "set":
+                if "value" not in config:
+                    raise ValueError("Global set mode requires a value.")
+                _validate_json_object({"value": config["value"]}, "Global value")
+            elif "value" in config:
+                amount = config["value"]
+                if isinstance(amount, bool) or not isinstance(amount, (int, float)) or (isinstance(amount, float) and not math.isfinite(amount)):
+                    raise ValueError("Global increment/decrement amount must be finite numeric data.")
+            if set(config) - {"name", "scope", "persisted", "mode", "value"}:
+                raise ValueError("Global set contains unsupported configuration fields.")
+        if kind in {"global.clear_non_persisted", "global.clear_non_persisted_user"} and config:
+            raise ValueError("Global clear operations do not accept configuration.")
         if kind == "argument.set":
             _bounded_text(config.get("name"), "Argument name", 64)
             if "value" not in config:
