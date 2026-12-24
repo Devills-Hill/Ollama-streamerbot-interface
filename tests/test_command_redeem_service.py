@@ -533,6 +533,21 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(diagnostics["history_status"], "disabled")
         self.assertEqual(diagnostics["dedupe_status"], "degraded")
 
+    def test_dispatch_persistence_readiness_warnings_fail_closed(self):
+        from command_redeem_service import dispatch_persistence_warnings
+
+        self.assertEqual(dispatch_persistence_warnings({
+            "history_status": "enabled", "dedupe_status": "healthy",
+        }), [])
+        self.assertEqual(dispatch_persistence_warnings({
+            "history_status": "degraded", "dedupe_status": "degraded",
+        }), ["dispatch_history_degraded", "dispatch_dedupe_degraded"])
+        self.assertEqual(dispatch_persistence_warnings({
+            "history_status": "enabled", "dedupe_status": "disabled",
+        }), ["dispatch_dedupe_unavailable"])
+        self.assertEqual(dispatch_persistence_warnings(None),
+                         ["dispatch_diagnostics_unavailable"])
+
     def test_durable_dedupe_diagnostics_expose_bounded_health_without_event_ids(self):
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json", max_entries=3)
