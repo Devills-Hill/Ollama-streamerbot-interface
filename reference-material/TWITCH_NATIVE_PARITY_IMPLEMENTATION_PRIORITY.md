@@ -146,3 +146,8 @@ The P0 replay harness now checks the runtime's recorded event-consumer error aft
 ## Queue pause declaration syntax repair — 2026-12-24
 
 Current `develop` source inspection found a missing colon on `ActionQueueScheduler.pause`, making the scheduler module syntactically invalid. Corrected in commit `5b551d70774aa6dacf0cb0c8a935e16d87acd37e`. No compilation or tests were executed; P0 exact-HEAD validation remains the next gate.
+
+
+## Queue worker-limit diagnostic correction — 2026-12-24
+
+The shared queue scheduler now reports its actual maximum worker count (8) in invalid-configuration errors; a regression test covers the diagnostic. This is a minor scheduler correctness fix and does not change the P0 exact-HEAD validation gate. Tests remain unexecuted.
