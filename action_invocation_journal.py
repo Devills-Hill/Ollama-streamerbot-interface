@@ -817,6 +817,7 @@ def journal_restore_preview(directory: str | Path, active_path: str | Path, file
     except FileNotFoundError:
         active_hash = None
     else:
+        preview_error = None
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
@@ -838,8 +839,16 @@ def journal_restore_preview(directory: str | Path, active_path: str | Path, file
                     != (info.st_ino, info.st_size, info.st_mtime_ns)):
                 raise ValueError("Active journal changed during preview.")
             active_hash = hashlib.sha256(raw).hexdigest()
+        except Exception as exc:
+            preview_error = exc
+            raise
         finally:
-            os.close(fd)
+            try:
+                os.close(fd)
+            except OSError as close_exc:
+                if preview_error is not None:
+                    raise preview_error from close_exc
+                raise
     binding = json.dumps({"filename": filename, "evidence": evidence["sha256"],
                           "active": active_hash}, sort_keys=True, separators=(",", ":")).encode()
     return {**evidence, "active_sha256": active_hash,
