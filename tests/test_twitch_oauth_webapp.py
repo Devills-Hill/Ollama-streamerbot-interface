@@ -43,6 +43,61 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
         with response:
             return response.status, json.loads(response.read()), response.headers
 
+    def test_twitch_credential_status_is_authenticated_and_secret_free(self):
+        with tempfile.TemporaryDirectory() as directory, \\
+             patch.object(webapp, "DATA_DIR", Path(directory)), \\
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}):
+            status, payload, _ = self.request("/api/v1/twitch/credentials/status")
+            self.assertEqual(status, 200)
+            self.assertFalse(payload["configured"])
+            self.assertEqual(payload["source"], "none")
+            self.assertEqual(payload["credential_revision"], "none")
+            self.assertNotIn("client_secret", json.dumps(payload))
+            request = urllib.request.Request(self.base + "/api/v1/twitch/credentials/status")
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=3)
+            self.assertEqual(caught.exception.code, 401)
+
+    def test_twitch_credential_save_rejects_stale_revision_and_clear_is_secret_free(self):
+        with tempfile.TemporaryDirectory() as directory, \\
+             patch.object(webapp, "DATA_DIR", Path(directory)), \\
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}), \\
+             patch.object(webapp, "append_audit_event"):
+            _, initial, _ = self.request("/api/v1/twitch/credentials/status")
+            status, saved, _ = self.request(
+                "/api/v1/twitch/credentials", method="POST",
+                body={"client_id": "client-id", "client_secret": "private-secret",
+                      "expected_revision": initial["credential_revision"]},
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(saved["saved"])
+            self.assertTrue(saved["configured"])
+            self.assertEqual(saved["source"], "dashboard")
+            self.assertNotIn("private-secret", json.dumps(saved))
+
+            status, stale, _ = self.request(
+                "/api/v1/twitch/credentials", method="POST",
+                body={"client_id": "replacement", "client_secret": "replacement-secret",
+                      "expected_revision": initial["credential_revision"]},
+            )
+            self.assertEqual(status, 409)
+            self.assertNotIn("replacement-secret", json.dumps(stale))
+            self.assertEqual(
+                webapp.read_twitch_credentials(Path(directory), environ={})["client_secret"],
+                "private-secret",
+            )
+
+            _, current, _ = self.request("/api/v1/twitch/credentials/status")
+            status, cleared, _ = self.request(
+                "/api/v1/twitch/credentials", method="POST",
+                body={"clear": True, "expected_revision": current["credential_revision"]},
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(cleared["saved"])
+            self.assertFalse(cleared["configured"])
+            self.assertEqual(cleared["source"], "none")
+            self.assertNotIn("private-secret", json.dumps(cleared))
+
     def test_oauth_status_is_authenticated_and_never_exposes_tokens(self):
         with patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
              patch.object(webapp, "read_twitch_credentials", return_value={"client_id": "id", "client_secret": "secret"}):
