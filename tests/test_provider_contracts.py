@@ -101,8 +101,10 @@ class ProviderContractTests(unittest.TestCase):
         values = dict(provider="native", platform="twitch", event_type="chat.message",
                       channel_id="c", actor_id=None, occurred_at=None,
                       delivery_id=None, data={})
-        with self.assertRaises(ValueError):
-            NormalizedEvent(**values, version=2)
+        for invalid_version in (2, 1.0, "1", True):
+            with self.subTest(version=invalid_version):
+                with self.assertRaises(ValueError):
+                    NormalizedEvent(**values, version=invalid_version)
         with self.assertRaises(ValueError):
             NormalizedEvent(**{**values, "data": {"bad": object()}})
         with self.assertRaises(ValueError):
