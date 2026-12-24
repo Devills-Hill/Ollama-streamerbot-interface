@@ -10,18 +10,18 @@ class ProviderContractTests(unittest.TestCase):
         # DEL is a control character too; reject it consistently for every
         # identity/diagnostic field that passes through _bounded_text.
         with self.assertRaises(ValueError):
-            ProviderIdentity("native\\x7f", "twitch", "account-1")
+            ProviderIdentity("native\x7f", "twitch", "account-1")
         with self.assertRaises(ValueError):
             NormalizedEvent(
-                provider="native", platform="twitch\\x7f", event_type="chat.message",
+                provider="native", platform="twitch\x7f", event_type="chat.message",
                 channel_id=None, actor_id=None, occurred_at=None, delivery_id=None, data={},
             )
         with self.assertRaises(ValueError):
-            ProviderError("native", "twitch", "internal", "failure", "safe", False, "req\\x7fid")
+            ProviderError("native", "twitch", "internal", "failure", "safe", False, "req\x7fid")
         with self.assertRaises(ValueError):
-            DeliveryResult("native", "twitch", "unknown", delivery_id="delivery\\x7fid")
+            DeliveryResult("native", "twitch", "unknown", delivery_id="delivery\x7fid")
         with self.assertRaises(ValueError):
-            ViewerIdentity("native", "twitch", "user-1", login="bad\\x7fname")
+            ViewerIdentity("native", "twitch", "user-1", login="bad\x7fname")
 
     def test_identity_requires_all_stable_dimensions(self):
         identity = ProviderIdentity("native", "twitch", "broadcaster-1")
@@ -159,7 +159,7 @@ class ProviderContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Capability("chat.output", [])
         self.assertEqual(Capability("chat.output", "supported", "  Ready  ").reason, "Ready")
-        for reason in ("unsafe\\nreason", "unsafe\\x00reason", "unsafe\\x7freason"):
+        for reason in ("unsafe\nreason", "unsafe\x00reason", "unsafe\x7freason"):
             with self.subTest(reason=repr(reason)), self.assertRaises(ValueError):
                 Capability("chat.output", "supported", reason)
         with self.assertRaises(ValueError):
@@ -217,7 +217,7 @@ class ProviderContractTests(unittest.TestCase):
         for status in ("maybe", [], None):
             with self.subTest(status=status), self.assertRaises(ValueError):
                 DeliveryResult("native", "twitch", status)
-        for detail in ("provider\\nsecret", "provider\\x00secret", "provider\\x7fsecret"):
+        for detail in ("provider\nsecret", "provider\x00secret", "provider\x7fsecret"):
             with self.subTest(detail=repr(detail)), self.assertRaises(ValueError):
                 DeliveryResult("native", "twitch", "unknown", detail=detail)
         with self.assertRaises(ValueError):
