@@ -4639,3 +4639,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Prevent distinct provider/platform identity tuples containing delimiter characters from colliding in the trigger router's deduplication cache.
 - [x] Add regression coverage for identities that previously produced the same concatenated key.
 - [ ] Execute provider-contract and trigger-router tests, including concurrent duplicate delivery and cross-provider identity cases. No GitHub Actions.
+
+
+## Native Actions — unmatched delivery deduplication — December 24, 2026
+
+- [x] Compute trigger matches before claiming a provider delivery identity in the bounded deduplication cache.
+- [x] Leave unmatched, disabled-only and malformed-definition deliveries unclaimed so a later valid retry can route them.
+- [x] Preserve atomic duplicate claims for concurrent callbacks when at least one action matches.
+- [x] Add regression tests for unmatched and malformed snapshots followed by a valid matching retry.
+- [ ] Execute trigger-router and action-service tests; review retry behavior when queue admission fails after routing. No GitHub Actions.
