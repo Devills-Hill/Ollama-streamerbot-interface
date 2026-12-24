@@ -5803,3 +5803,8 @@ A router review found `channel.subscription` trigger configuration did not expli
 ## Offline replay consumer-error visibility — 2026-12-24
 
 A focused review found that the HeadlessRuntime replay harness treated an empty event queue as successful processing even when the consumer had caught an unhandled event exception (the consumer calls `task_done()` in its `finally` block). The harness now fails closed when the runtime records an event-consumer error, and a regression patches the consumer handler to exercise that failure path. This improves the reliability of the P0 replay gate; the regression is committed but not executed. Exact-HEAD compile, focused/full tests and clean container acceptance remain open.
+
+
+## Offline replay event-error isolation — 2026-12-24
+
+The replay harness now checks a dedicated event-consumer error counter rather than the runtime's general last-error diagnostic. The latter can be populated by unrelated startup/provider diagnostics and could falsely fail an otherwise clean replay. The consumer increments the counter only when event handling raises; replay snapshots it before processing and fails only if the count increases during that replay. Focused regression remains committed but unexecuted; Phase 0 validation remains open.
