@@ -4506,3 +4506,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Apply returned library revision and contents before displaying the audit warning, keeping the dashboard state aligned with the committed store.
 - [x] Add dashboard regression coverage for all three post-commit warning paths and state-update ordering.
 - [ ] Execute focused API/dashboard tests and browser acceptance for audit success and failure cases. No GitHub Actions.
+
+## Native Actions — reusable-set ambiguous mutation response reconciliation — December 24, 2026
+
+- [x] Make reusable-set library refresh report whether reconciliation succeeded.
+- [x] After import/update/delete network failures or server errors, refresh the authoritative library before giving retry guidance; explicitly warn that the write outcome is uncertain.
+- [x] Preserve revision-conflict guidance and distinguish definite client rejections from ambiguous transport/server failures.
+- [x] Add regression coverage for all three mutation paths and refresh-before-retry messaging.
+- [ ] Execute focused API/dashboard tests and browser acceptance with dropped responses, server errors, revision conflicts and failed refreshes. No GitHub Actions.
