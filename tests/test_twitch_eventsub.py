@@ -159,6 +159,29 @@ class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
         )
         self.assertEqual(provider.timeouts, [(3, 5)])
 
+    def test_native_oauth_timeout_provider_rechecks_remaining_budget(self):
+        clock = {"now": 10.0}
+        class OAuthProvider:
+            def __init__(self): self.timeouts = []
+            def get_valid_access_token(self):
+                raise AssertionError("Native timeout-provider method should be preferred")
+            def get_valid_access_token_with_timeout_provider(self, provider):
+                self.timeouts.append(provider())
+                clock["now"] += 2.0
+                self.timeouts.append(provider())
+                return "token"
+        class Session:
+            def get(self, url, **kwargs):
+                self.kwargs = kwargs
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+        provider, session = OAuthProvider(), Session()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", provider, session=session, monotonic=lambda: clock["now"],
+        )
+        client.list_subscriptions(deadline=15.0)
+        self.assertEqual(provider.timeouts, [(3, 5), (1, 3)])
+        self.assertEqual(session.kwargs["timeout"], (1, 3))
+
     def test_expired_deadline_prevents_create_request(self):
         clock = {"now": 10.0}
         class Session:
