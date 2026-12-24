@@ -72,7 +72,16 @@ class ProviderContractTests(unittest.TestCase):
             data={},
         )
         self.assertNotEqual(first.deduplication_key, second.deduplication_key)
-        self.assertEqual(first.deduplication_key, '["native:compat","twitch","delivery"]')
+        self.assertEqual(first.deduplication_key, '["native:compat","twitch",null,"delivery"]')
+
+    def test_deduplication_key_is_scoped_to_channel_resource(self):
+        common = dict(provider="native", platform="twitch", event_type="chat.message",
+                      actor_id=None, occurred_at=None, delivery_id="same-provider-id", data={})
+        first = NormalizedEvent(channel_id="channel-a", **common)
+        same_channel = NormalizedEvent(channel_id="channel-a", **common)
+        other_channel = NormalizedEvent(channel_id="channel-b", **common)
+        self.assertEqual(first.deduplication_key, same_channel.deduplication_key)
+        self.assertNotEqual(first.deduplication_key, other_channel.deduplication_key)
 
     def test_missing_delivery_id_does_not_fabricate_dedupe_key(self):
         event = NormalizedEvent(
