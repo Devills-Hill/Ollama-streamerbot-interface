@@ -358,7 +358,7 @@ class SandboxedFileExistenceDefinitionTests(unittest.TestCase):
         action = sample_action()
         action["subactions"] = [{
             "id": "file", "type": "file.exists", "enabled": True,
-            "name": "Check file", "config": {"path": "assets\\\welcome.txt"},
+            "name": "Check file", "config": {"path": r"assets\welcome.txt"},
         }]
         validated = validate_action_definition(action)
         self.assertEqual(validated["subactions"][0]["config"], {
