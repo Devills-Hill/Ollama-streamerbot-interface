@@ -259,6 +259,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 - [ ] Complete provider-neutral identity, event, capability, delivery, error, lifecycle and health contracts.
 
+**2026-12-24 provider lifecycle/health contract integration — implemented, untested:** added `ProviderLifecycleState` and immutable `ProviderHealth` to the provider-neutral contract module. The health contract validates lifecycle operation/state, finite monotonic timestamps, bounded error-class fields and matching provider/platform identity for structured errors; it serializes to the existing dashboard/API dictionary shape. `ProviderRegistry.health_snapshot()` now constructs this contract for every registered adapter, so registry health output is validated at the contract boundary while preserving API compatibility. Added contract tests for valid serialization and invalid state, timestamp and cross-provider error identity. Tests remain deferred; provider lifecycle acceptance remains open.
+
+
 **2026-12-24 provider lifecycle structured failure diagnostics — implemented, untested:** `ProviderRegistry` now converts adapter lifecycle exceptions into the shared bounded `ProviderError` contract and exposes a structured `last_error_detail` alongside the backward-compatible exception-class field. OS/connection/timeout failures are categorized as retryable `unavailable`; other failures are non-retryable `internal`. Diagnostics contain only provider/platform, category, exception class code, a fixed safe message and retryability—never exception text, traceback or secrets. Successful lifecycle retries clear the structured failure. Added registry regression assertions for both transient transport and internal failure classification. Tests remain deferred; native provider operation and UI presentation acceptance remain open.
 
 - [ ] Complete provider registry lifecycle, bounded event intake, backpressure, deduplication, reconnect and shutdown behavior.
