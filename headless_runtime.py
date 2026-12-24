@@ -3548,9 +3548,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                 raise RuntimeError(
                                     f"Chat delivery was not confirmed ({delivery.status})."
                                 )
-                        except Exception:
+                        except BaseException as exc:
+                            # Provider acceptance may have happened before a
+                            # fatal transport interruption. Do not let it kill
+                            # the reply worker or trigger an automatic resend.
                             self._record_usage(record_delivery_failure)
-                            raise
+                            self._log(
+                                "Native chat reply delivery outcome is unknown "
+                                f"({type(exc).__name__}); automatic retry suppressed."
+                            )
+                            return ""
                         self._record_usage(record_chat_output, 1, "chat")
                     if index < len(chunks) - 1 and self.stop_event.wait(1.5):
                         self._record_usage(record_suppressed_output, len(chunks) - index - 1)
