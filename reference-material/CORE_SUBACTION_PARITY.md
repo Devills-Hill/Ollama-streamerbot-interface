@@ -425,3 +425,6 @@ Cross-cutting P0 recovery reliability: corrupt-journal evidence copying now pres
 
 
 Cross-cutting P0 scheduler reliability: fatal runner exceptions are isolated at the invocation boundary; regression coverage now checks both worker survival and the durable pending → running → failed state sequence. Not a Core sub-action parity claim; test execution remains pending.
+
+
+Cross-cutting P0 scheduler reliability: fatal exceptions from terminal invocation-journal writes are contained during worker cleanup; health is marked degraded and worker bookkeeping proceeds. Regression checks worker-pool survival and subsequent-job completion. This is shared runtime reliability, not a Core sub-action parity claim; test execution remains pending.
