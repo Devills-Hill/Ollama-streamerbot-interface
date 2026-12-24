@@ -14,9 +14,9 @@
 
 | Documentation key | Reference title | Current native disposition |
 |---|---|---|
-| `core/action-queues/clear-action-queue` | Clear Action Queue | No verified native mapping; unsupported for compatibility claims. |
+| `core/action-queues/clear-action-queue` | Clear Action Queue | `queue.clear` — cancels pending jobs in the selected queue (or all queues); running jobs are not interrupted. Native analogue only; upstream blocking/clear edge semantics remain unverified. |
 | `core/action-queues/set-action-queue-blocking-state` | Set Action Queue Blocking State | No verified native mapping; unsupported for compatibility claims. |
-| `core/action-queues/set-action-queue-pause-state` | Set Action Queue Pause State | No verified native mapping; unsupported for compatibility claims. |
+| `core/action-queues/set-action-queue-pause-state` | Set Action Queue Pause State | `queue.pause` / `queue.resume` — pause or resume admission to worker execution for a named queue (or all queues); already-running jobs continue. Native analogue only; exact upstream state semantics remain unverified. |
 | `core/actions/get-action-group-state` | Get Action Group State | No verified native mapping; unsupported for compatibility claims. |
 | `core/actions/get-action-state` | Get Action State | No verified native mapping; unsupported for compatibility claims. |
 | `core/actions/run-action` | Run Action | `action.run` — Native analogue; serialized config and behavioral parity unverified. |
