@@ -5947,6 +5947,22 @@ void initialiseDashboardAccess();
       readStepConfig=()=>{const result={name:name.value,scope:scope.value,persisted:persisted.checked,mode:mode.value};
        if(mode.value==="set"||value.value.trim())result.value=JSON.parse(value.value);
        return result};
+     }else if(step.type==="quote.add"){
+      const quote=make("textarea");quote.rows=3;quote.maxLength=4000;quote.value=step.config.quote||"";
+      row.append(make("label","Quote text (supports ${name} variable/argument interpolation)"),quote);
+      readStepConfig=()=>({quote:quote.value});
+     }else if(step.type==="quote.delete"){
+      const id=make("input");id.type="number";id.min="1";id.step="1";id.value=String(step.config.quote_id??1);
+      row.append(make("label","Quote ID to delete"),id);
+      readStepConfig=()=>({quote_id:Number(id.value)});
+     }else if(step.type==="quote.get"){
+      const mode=make("select");mode.innerHTML='<option value="random">Random</option><option value="specific">Specific ID</option>';mode.value=step.config.mode||"random";
+      const id=make("input");id.type="number";id.min="1";id.step="1";id.value=String(step.config.quote_id??1);
+      row.append(make("label","Retrieval mode"),mode,make("label","Quote ID (specific mode)"),id);
+      readStepConfig=()=>mode.value==="specific"?({mode:"specific",quote_id:Number(id.value)}):({mode:"random"});
+     }else if(step.type==="quote.count"){
+      row.append(make("p","Writes the number of currently stored quotes to quoteCount."));
+      readStepConfig=()=>({});
      }else if(step.type==="signal.send"){
       const name=make("input");name.maxLength=128;name.value=step.config.name||"";
       const include=make("input");include.type="checkbox";include.checked=step.config.include_arguments===true;
