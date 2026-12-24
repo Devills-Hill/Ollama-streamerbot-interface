@@ -20,6 +20,18 @@ class ProviderContractTests(unittest.TestCase):
         )
         self.assertEqual(event.deduplication_key, "native:twitch:event-123")
 
+    def test_normalized_event_detaches_nested_provider_payload_containers(self):
+        source = {"message": {"text": "original"}, "tags": ["first"]}
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
+            delivery_id="event-copy", data=source,
+        )
+        source["message"]["text"] = "mutated"
+        source["tags"].append("second")
+        self.assertEqual(event.data["message"]["text"], "original")
+        self.assertEqual(event.data["tags"], ["first"])
+
     def test_missing_delivery_id_does_not_fabricate_dedupe_key(self):
         event = NormalizedEvent(
             provider="compat", platform="twitch", event_type="chat.message",
