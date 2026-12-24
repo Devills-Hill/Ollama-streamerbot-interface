@@ -274,3 +274,8 @@ Forensic backup inventory now has a committed regression for immutable filename 
 ## Recovery evidence preview descriptor cleanup
 
 `inspect_journal_evidence()` now closes its opened evidence descriptor if cleanup of the pinned recovery-directory descriptor fails, preventing a file-descriptor leak on the fail-closed preview path. Regression coverage is committed but unexecuted. This is recovery hardening, not additional sub-action parity or live acceptance.
+
+
+## Cross-cutting recovery safety note — 2026-12-24
+
+The V2.0 recovery implementation now contains the restore-candidate descriptor cleanup path when pinned recovery-directory close fails after opening the candidate. A focused regression is committed but not executed. This is storage/recovery hardening, not evidence of sub-action parity or runtime acceptance.
