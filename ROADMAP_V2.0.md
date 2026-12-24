@@ -5468,3 +5468,8 @@ A follow-up input audit found that non-iterable scalar values (for example integ
 ### Native Twitch Helix stream response uniqueness — 2026-12-24
 
 The stream lookup response validator bounded the number of records and verified every broadcaster belonged to the requested IDs, but it accepted multiple stream records for the same broadcaster. That ambiguous provider response could create duplicate live-state entries. The client now rejects duplicate broadcaster IDs and blank stream IDs/timestamps while retaining the existing bounded response contract. Added a regression for duplicate broadcaster records and response closure. Tests remain unexecuted; compilation, full regression, clean-container and live-provider acceptance remain open.
+
+
+### Native Twitch Helix stream timestamp validation — 2026-12-24
+
+The stream response boundary previously accepted any non-empty timestamp string up to 80 characters. A malformed or timezone-less value could therefore enter downstream live-state handling despite the response otherwise passing validation. Stream start times now require an RFC 3339-shaped date/time with an explicit UTC marker or numeric offset, and calendar/time values are parsed before acceptance. Added malformed syntax, impossible date and missing-timezone regressions, including response-close assertions. Tests remain unexecuted; compilation, full regression, clean-container and live-provider acceptance remain open.
