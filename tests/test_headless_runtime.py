@@ -2545,6 +2545,18 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 runtime.resolve_twitch_user_id("unknown")
         runtime.connection.request.assert_not_called()
 
+    def test_snapshot_exposes_bounded_event_queue_pressure(self):
+        runtime = self.make_runtime()
+        try:
+            self.assertEqual(runtime.snapshot()["event_queue_depth"], 0)
+            self.assertEqual(runtime.snapshot()["event_queue_capacity"], 64)
+            runtime.event_queue.put_nowait(({"type": "fixture"}, runtime.session_generation))
+            snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["event_queue_depth"], 1)
+            self.assertEqual(snapshot["event_queue_capacity"], 64)
+        finally:
+            runtime.native_action_service.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()
