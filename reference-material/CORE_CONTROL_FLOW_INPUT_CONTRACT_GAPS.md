@@ -13,7 +13,7 @@
 | `logic/loop-continue` | `logic.loop-continue` skips the remainder of the current iteration and re-evaluates the nearest While condition. | Native analogue only; upstream serialization/flow propagation unverified. |
 | `logic/switch` | `logic.switch` reads a variable/argument and selects the first exact type-sensitive `logic.case`; optional `logic.default` runs only when no case matches. | Native analogue only; upstream auto-type, multiple-value case syntax, coercion and serialization remain unverified. |
 | `logic/while` | `logic.while` re-evaluates a bounded variable/argument comparison, with shared step/deadline/cancellation budgets and nested loop controls. | Native analogue only; upstream auto-type and exact comparison contract remain unverified. |
-| `logic/get-input` | No native implementation. | Still unsupported: requires an operator-facing prompt broker, response routing, cancellation/timeout/disconnect policy, authorization, secret-input handling and bounded typed output. |
+| `logic/get-input` | `input.get` pauses the current bounded action worker for an authenticated dashboard response; supports text, finite number, boolean and choice values, execution-local output/success variables, timeout, cancellation, dismissal and operator-disconnect handling. | Native analogue only; exact upstream fields, output naming and cancellation semantics remain unverified. Secret/password input is intentionally not exposed until secret-variable/history handling is specified. |
 | `misc/comment` | `comment` is persisted editor annotation metadata, omitted from runtime execution budgets, progress and execution history. | Native analogue only; optional Color and exact upstream serialized shape remain unsupported/unverified. |
 
 ## Switch schema and editor contract
@@ -38,7 +38,7 @@ Interactive Get Input is the only one of these seven entries without a native fu
 ## Summary
 
 - Reference pages reviewed: **7**.
-- Native analogues implemented: **6** (Break, Loop Break, Loop Continue, Switch, While, Comment).
-- No native mapping: **1** (Interactive Get Input).
+- Native analogues implemented: **7** (Break, Get Input, Loop Break, Loop Continue, Switch, While, Comment).
+- No native mapping: **0** within this seven-entry slice.
 - Exact upstream serialized/behavioral parity established: **0**.
 - Tests and runtime/browser acceptance remain separate gates and are not claimed as passed.
