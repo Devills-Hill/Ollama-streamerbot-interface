@@ -8,6 +8,8 @@ from __future__ import annotations
 import logging
 import math
 import random
+import re
+import math
 import threading
 from datetime import datetime, timezone
 import time
@@ -537,6 +539,32 @@ class ActionExecutionEngine:
                         expected = config.get("value")
                         matched = False
                         try:
+                            if config.get("auto_type", True) is True:
+                                def auto_type(value: Any) -> Any:
+                                    if not isinstance(value, str):
+                                        return value
+                                    text_value = value.strip()
+                                    if text_value.casefold() == "true":
+                                        return True
+                                    if text_value.casefold() == "false":
+                                        return False
+                                    if re.fullmatch(r"[+-]?(?:0|[1-9][0-9]*)", text_value):
+                                        try:
+                                            return int(text_value)
+                                        except ValueError:
+                                            return value
+                                    if re.fullmatch(r"[+-]?(?:(?:[0-9]+\\.[0-9]*)|(?:\\.[0-9]+))(?:[eE][+-]?[0-9]+)?|[+-]?[0-9]+[eE][+-]?[0-9]+", text_value):
+                                        try:
+                                            number = float(text_value)
+                                            return number if math.isfinite(number) else value
+                                        except ValueError:
+                                            return value
+                                    return value
+                                actual = auto_type(actual)
+                                expected = auto_type(expected)
+                            else:
+                                actual = actual if isinstance(actual, str) else str(actual)
+                                expected = expected if isinstance(expected, str) else str(expected)
                             if operator == "is_member":
                                 if source != "membership_group" or type(actual) is not bool:
                                     raise TypeError("Membership group condition is invalid.")

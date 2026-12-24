@@ -81,7 +81,7 @@ Native analogue:
 - `condition` selects a value from either the native variable scope or argument scope by explicit `source` and `name`.
 - Supported operators include equality, inequality, contains, ordered comparison, string prefix/suffix, empty/non-empty, the explicit `null_or_empty` alias matching the documented If/Else operator, exists/not-exists, membership, truthy/falsy.
 - It executes explicit true and optional false child sequences.
-- It does not currently implement documented regex captures, Auto Type coercion, persisted-global/inline-function parsing or the documented `%...%` interpolation grammar. Case-insensitive comparison is available through the native `equals_ignore_case` and `not_equals_ignore_case` operators, but imported field mapping remains open.
+- The native condition now supports an `auto_type` option (default true): strict boolean/integer/decimal text values are converted before comparison; disabling it compares scalar values as text. It does not implement documented regex captures, persisted-global/inline-function parsing or the documented `%...%` interpolation grammar. Case-insensitive comparison is available through the native `equals_ignore_case` and `not_equals_ignore_case` operators, but imported field mapping remains open.
 - Missing values for most operators fail the step; only exists/not-exists have explicit missing-key semantics.
 
 **Disposition:** partial conditional-flow analogue. Operator and value-resolution semantics differ materially; no compatibility claim.

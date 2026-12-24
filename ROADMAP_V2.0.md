@@ -20078,3 +20078,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-24 Native Actions If/Else null-or-empty operator — implemented, untested:** added the documented `null_or_empty` condition operator across schema validation, runtime evaluation and the Actions editor. It matches null, empty string, empty list and empty object; legacy `is_empty` definitions remain valid. This closes only the explicit operator-label/contract gap; Regex Match capture outputs, Auto Type and upstream parsed-input semantics remain outstanding. No tests/builds/browser/runtime checks were run per owner direction.
+
+
+**2026-12-24 Native Actions If/Else Auto Type — implemented, untested:** added an explicit Auto Type option to variable/argument conditions. By default strict boolean, integer and finite decimal text values are converted before comparison; when disabled scalar values are compared as text. Definition normalization, runtime and editor are updated. This does not implement regex captures or Streamer.bot's parsed `%...%`, persisted-global and inline-function input grammar. No tests/builds/browser/runtime checks were run per owner direction.

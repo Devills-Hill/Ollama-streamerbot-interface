@@ -476,7 +476,10 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 if (not isinstance(source, str) or source not in {"variable", "argument"}
                         or not isinstance(operator, str) or operator not in operators):
                     raise ValueError("Condition source or operator is unsupported.")
-                expected_fields = {"source", "name", "operator"} | (set() if operator in {"truthy", "falsy", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists"} else {"value"})
+                config["auto_type"] = config.get("auto_type", True)
+                if type(config["auto_type"]) is not bool:
+                    raise ValueError("Condition auto_type must be a boolean.")
+                expected_fields = {"source", "name", "operator", "auto_type"} | (set() if operator in {"truthy", "falsy", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists"} else {"value"})
             if set(config) != expected_fields:
                 raise ValueError("Condition contains unsupported or missing configuration fields.")
             if "value" in config:
