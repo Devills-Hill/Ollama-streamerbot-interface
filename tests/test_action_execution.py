@@ -708,6 +708,29 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(statuses["after"], StepExecutionStatus.SKIPPED)
 
 
+    def test_while_rechecks_live_variable_until_condition_is_false(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("increment", lambda config, context, cancel: context.variables.set("count", context.variables.lookup("count").value + 1))
+        definition = action([{
+            "id": "loop", "type": "logic.while", "enabled": True,
+            "config": {"source": "variable", "name": "count", "operator": "less_than", "value": 3, "max_iterations": 5},
+            "children": [step("increment", "increment")],
+        }])
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext(variables={"count": 0}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+
+    def test_while_fails_closed_when_iteration_limit_is_exceeded(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("noop", lambda config, context, cancel: None)
+        definition = action([{
+            "id": "loop", "type": "logic.while", "enabled": True,
+            "config": {"source": "variable", "name": "flag", "operator": "equals", "value": True, "max_iterations": 2},
+            "children": [step("noop", "noop")],
+        }])
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext(variables={"flag": True}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+
 class RandomGroupSkippedHistoryTests(unittest.TestCase):
     def test_random_group_records_all_descendants_of_unselected_branch(self):
         registry = SubActionExecutorRegistry()
