@@ -171,6 +171,9 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **Exit gate:** smoke, focus and full modes are executed locally; expected test selection is confirmed; reports are readable and do not expose secrets; full-suite status remains visible at integration checkpoints.
 
+
+**2026-12-24 regression expansion — malformed runner arguments:** extended `tests/test_run_tests_runner.py` with isolated subprocess cases for focus-path traversal, extra CLI arguments and a pattern supplied to `--smoke`. Each asserts exit code 2, the expected usage/validation message and rejection before report-directory creation. This supplements the existing empty-selection and smoke/UI preflight tests. Commit: `10e994743303fa3ce9720eb9e669c29af011fb09`. Status: committed, not executed; exact-HEAD validation remains open.
+
 ### P1 — Finish the shared native runtime and provider foundation
 
 **Outcome:** a reliable application-owned event-to-action runtime works without Streamer.bot.
