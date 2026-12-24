@@ -5795,3 +5795,6 @@ The Phase 1 replay milestone above predates the expanded runtime-mode fixtures. 
 ### Subscription gift-filter type validation — 2026-12-24
 
 A router review found `channel.subscription` trigger configuration did not explicitly require `is_gift` to be a boolean. Non-boolean values happened to fail comparison, but were not rejected at the configuration boundary. The router now validates the filter type before matching; regression coverage includes strings, integers, null, lists and mappings, and verifies malformed definitions do not consume the delivery claim. Source and tests are committed; tests remain unexecuted and Phase 0 acceptance is still open.
+
+
+- [x] Reject unknown string subtype metadata on generic `channel.subscription` envelopes. When `data.event_type` is present it must be one of the four mapper-supported subscription subtypes; malformed and unrecognized values fail closed rather than silently falling back to gift flags. A focused regression verifies delivery-claim preservation. Test is committed but not executed; no live-provider acceptance is implied.
