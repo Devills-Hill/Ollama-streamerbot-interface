@@ -100,14 +100,62 @@ fi
 cleanup_test_data() {
   rm -rf -- "$TEST_DATA_DIR"
 }
-trap cleanup_test_data EXIT
 export APP_DATA_DIR="$TEST_DATA_DIR"
 SUMMARY="$REPORT_DIR/summary.txt"
 ENVIRONMENT="$REPORT_DIR/environment.txt"
 SHELL_LOG="$REPORT_DIR/shell-checks.txt"
 PYTHON_LOG="$REPORT_DIR/python-tests.txt"
 FAILURES="$REPORT_DIR/failures.txt"
-: > "$FAILURES"
+ : > "$FAILURES"
+REDACTION_STATUS=0
+RUN_FINALIZED=0
+
+redact_python_log() {
+  "$PYTHON" - "$PYTHON_LOG" <<'PY'
+import pathlib
+import re
+import sys
+
+path = pathlib.Path(sys.argv[1])
+if not path.exists():
+    raise SystemExit(0)
+temporary = path.with_name(path.name + ".redacted.tmp")
+content = path.read_text(encoding="utf-8", errors="replace")
+content = re.sub(
+    r"(?m)^First-run web UI token \(shown once\):\s*\S+\s*$",
+    "[REDACTED: first-run dashboard access token]",
+    content,
+)
+temporary.write_text(content, encoding="utf-8")
+temporary.replace(path)
+PY
+}
+
+finalize_run() {
+  local exit_status=$?
+  trap - EXIT INT TERM
+  if [[ "$RUN_FINALIZED" -ne 1 ]]; then
+    if redact_python_log; then
+      REDACTION_STATUS=0
+    else
+      REDACTION_STATUS=1
+      printf 'Report log withheld because dashboard-token redaction failed.\n' > "$PYTHON_LOG"
+      printf 'Dashboard-token redaction failed; original Python log was withheld.\n' >> "$FAILURES"
+    fi
+    {
+      echo
+      echo "Run status: INCOMPLETE (interrupted before report finalization)."
+      echo "Dashboard-token redaction: $([[ "$REDACTION_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
+    } >> "$SUMMARY"
+    printf 'Run interrupted before report finalization and ZIP packaging; no complete test result is available.\n' >> "$FAILURES"
+    printf '%s\n' "$REPORT_DIR" > "$REPORT_ROOT/latest-report.txt"
+  fi
+  cleanup_test_data
+  return "$exit_status"
+}
+trap finalize_run EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 {
   echo "Streamer.bot AI — automated test report"
@@ -288,27 +336,8 @@ if [[ "$PYTHON_STATUS" -eq 0 ]]; then
   fi
 fi
 
-# First-run test environments may emit the generated dashboard bearer token
-# into captured application logs. Redact it before reports, failure extraction,
-# ZIP creation, or any other report artifact can expose it.
-REDACTION_STATUS=0
-if ! "$PYTHON" - "$PYTHON_LOG" <<'PY'
-import pathlib
-import re
-import sys
-
-path = pathlib.Path(sys.argv[1])
-temporary = path.with_name(path.name + ".redacted.tmp")
-content = path.read_text(encoding="utf-8", errors="replace")
-content = re.sub(
-    r"(?m)^First-run web UI token \(shown once\):\s*\S+\s*$",
-    "[REDACTED: first-run dashboard access token]",
-    content,
-)
-temporary.write_text(content, encoding="utf-8")
-temporary.replace(path)
-PY
-then
+# Redact captured application output before failure extraction or packaging.
+if ! redact_python_log; then
   REDACTION_STATUS=1
   # Fail closed: never package the original log if token redaction fails.
   printf 'Report log withheld because dashboard-token redaction failed.\n' > "$PYTHON_LOG"
@@ -429,4 +458,5 @@ if [[ -n "$ARCHIVE" ]]; then
   echo "ZIP report created: $ARCHIVE"
 fi
 
+RUN_FINALIZED=1
 if [[ "$RESULT" == "PASS" ]]; then exit 0; else exit 1; fi
