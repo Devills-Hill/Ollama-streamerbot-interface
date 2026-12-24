@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from backup_manager import create_backup
-from command_redeem_profiles import MAX_PROFILE_DOCUMENT_BYTES, ProfileStore, validate_profile
+from command_redeem_profiles import MAX_PROFILE_DOCUMENT_BYTES, MAX_PROFILES, ProfileStore, validate_profile
 
 _CHECKPOINT_RE = re.compile(r"^commands-redeems-pre-migration-[a-f0-9]{16}\.json$")
 
@@ -36,7 +36,7 @@ def build_migration_preview(
         ):
             raise ValueError("A mapping contains an invalid profile kind or identity.")
         source = (kind, old_id.casefold())
-        target = (kind, new_id.casefold())
+        target = (kind, new_id)
         if source in sources or target in targets:
             raise ValueError("Migration mappings must have unique source and destination identities.")
         sources.add(source)
@@ -189,7 +189,10 @@ def rollback_migration(store: ProfileStore, data_dir: Path, checkpoint_name: Any
     current = store.snapshot()
     if isinstance(expected_revision, bool) or expected_revision != current["revision"]:
         raise RuntimeError("conflict")
-    if not isinstance(document, dict) or document.get("schema_version") != 1 or not isinstance(document.get("profiles"), list):
+    if (not isinstance(document, dict) or type(document.get("schema_version")) is not int
+            or document.get("schema_version") != 1 or type(document.get("revision")) is not int
+            or document.get("revision") < 0 or not isinstance(document.get("profiles"), list)
+            or len(document["profiles"]) > MAX_PROFILES):
         raise ValueError("Migration checkpoint does not contain a valid profile document.")
     restored = [validate_profile(profile) for profile in document["profiles"]]
     for profile in restored:
