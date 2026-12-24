@@ -5777,3 +5777,8 @@ A contract-boundary review found Python numeric equality allowed floating-point 
 ### Native trigger string-filter validation — 2026-12-24
 
 A router boundary review found that explicitly present null, empty or non-string string filters could be treated as omitted (notably null identity filters), silently broadening a saved trigger. The router now rejects malformed present values for common identity filters, message contains, subscription tier, raid source ID and reward string filters. Added regression cases assert fail-closed routing and that malformed definitions do not consume delivery claims. Source and tests are committed; tests remain unexecuted. Phase 0 compile and regression gates remain open.
+
+
+### Authoritative subscription subtype matching — 2026-12-24
+
+A trigger-router review found that a payload-level `data.event_type` string could override a more specific normalized event envelope when determining subscription gift status. The router now treats the normalized envelope subtype as authoritative; only the legacy generic `channel.subscription` envelope may use a recognized payload subtype. Contradictory or malformed explicit `is_gift` metadata fails closed. Regression cases cover conflicting payload subtype metadata and contradictory gift flags. Source and tests are committed; tests remain unexecuted. Phase 0 compile and regression gates remain open.
