@@ -2648,3 +2648,29 @@ class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class NativeTwitchStaleCallbackTests(unittest.TestCase):
+    def test_native_callback_from_superseded_connection_is_rejected(self):
+        from provider_contracts import NormalizedEvent
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        try:
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", channel_id="channel-1",
+                event_type="channel.follow", delivery_id="delivery-stale",
+                data={"user_id": "viewer-1"},
+            )
+            stale_generation = runtime._connection_generation
+            runtime._connection_generation += 1
+            self.assertFalse(runtime.queue_normalized_provider_event(
+                event, connection_generation=stale_generation,
+            ))
+            snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["stale_connection_events"], 1)
+            self.assertEqual(snapshot["dropped_events"], 0)
+            self.assertEqual(snapshot["event_queue_depth"], 0)
+        finally:
+            runtime.native_action_service.shutdown()
