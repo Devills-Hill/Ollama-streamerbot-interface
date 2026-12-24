@@ -4739,6 +4739,8 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Add regression coverage for native bounded waiting and compatibility non-blocking behavior.
 - [ ] Execute runtime/EventSub tests and stress-test queue saturation, callback latency and shutdown interaction. No GitHub Actions.
 
+- [x] Add a controlled regression for a full native event queue racing with runtime Stop; assert bounded producer completion, rejected admission and queue drain.
+
 ## Native Twitch EventSub — stale native connection callback fencing — December 24, 2026
 
 - [x] Bind each native Twitch EventSub callback to the connection generation that created its adapter.
