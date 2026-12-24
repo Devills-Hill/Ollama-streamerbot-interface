@@ -25,6 +25,79 @@ class NativeDispatchService:
         # RNG is opt-in and must use the persistent event-roll store. A profile
         # with configured sources fails closed if the caller did not provide it.
         self.roll_store = roll_store
+        self._worker_lock = threading.RLock()
+        self._workers: list[threading.Thread] = []
+        self._worker_stop = threading.Event()
+        self._worker_handler: Callable[[DispatchEnvelope], Any] | None = None
+        self._worker_permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None
+
+    @property
+    def worker_count(self) -> int:
+        with self._worker_lock:
+            return sum(worker.is_alive() for worker in self._workers)
+
+    def start_workers(self, handler: Callable[[DispatchEnvelope], Any], *,
+                      workers: int = 1,
+                      permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None) -> int:
+        """Start bounded daemon consumers; event admission remains non-blocking."""
+        if not callable(handler):
+            raise ValueError("handler must be callable.")
+        if isinstance(workers, bool) or not isinstance(workers, int) or not 1 <= workers <= 16:
+            raise ValueError("workers must be between 1 and 16.")
+        with self._worker_lock:
+            if any(worker.is_alive() for worker in self._workers):
+                raise RuntimeError("Command/redeem workers are already running.")
+            self._worker_stop.clear()
+            self._worker_handler = handler
+            self._worker_permission_resolver = permission_resolver
+            self._workers = [
+                threading.Thread(
+                    target=self._worker_loop,
+                    name=f"command-redeem-dispatch-{index + 1}",
+                    daemon=True,
+                )
+                for index in range(workers)
+            ]
+            for worker in self._workers:
+                worker.start()
+            return len(self._workers)
+
+    def _worker_loop(self) -> None:
+        while True:
+            with self._worker_lock:
+                stopping = self._worker_stop.is_set()
+                handler = self._worker_handler
+                resolver = self._worker_permission_resolver
+            if stopping and self.queue.size == 0:
+                return
+            if handler is None:
+                return
+            try:
+                self.run_one(handler, permission_resolver=resolver, timeout=0.1)
+            except BaseException:
+                # A consumer must not take down its siblings. run_one contains
+                # normal dispatch failures; this is the final worker boundary.
+                continue
+
+    def stop_workers(self, *, timeout: float = 5.0) -> bool:
+        """Stop consumers after draining admitted work; False means timeout."""
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout < 0:
+            raise ValueError("timeout must be a non-negative number.")
+        with self._worker_lock:
+            workers = list(self._workers)
+            if not workers:
+                return True
+            self._worker_stop.set()
+        deadline = time.monotonic() + float(timeout)
+        for worker in workers:
+            worker.join(max(0.0, deadline - time.monotonic()))
+        stopped = all(not worker.is_alive() for worker in workers)
+        with self._worker_lock:
+            self._workers = [worker for worker in workers if worker.is_alive()]
+            if stopped:
+                self._worker_handler = None
+                self._worker_permission_resolver = None
+        return stopped
 
     def submit(self, provider_event_id: str, raw_profile: Any,
                context: Any) -> tuple[bool, str]:
