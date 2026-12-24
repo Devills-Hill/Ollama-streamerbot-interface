@@ -5498,3 +5498,8 @@ The native application-token response validator now rejects expiry values above 
 ### Twitch application bearer-token character validation — 2026-12-24
 
 The native application-token boundary now rejects non-ASCII and DEL characters in access tokens, in addition to existing empty/oversize and control/whitespace checks. Bearer credentials are subsequently placed in HTTP authorization headers; restricting accepted values to visible ASCII prevents invalid header characters from crossing that boundary. Regression cases cover DEL and a non-ASCII token. Tests are committed but not executed; compilation, full regression, clean-container and live OAuth acceptance remain open.
+
+
+### Bearer-token DEL regression fixture correction — 2026-12-24
+
+Reviewing the newly added token-character regression revealed its DEL case had been written as a literal backslash sequence rather than an actual DEL character. Corrected the fixture to use the DEL escape interpreted by Python, so the test now exercises the intended boundary. This is a test-fixture correction only; execution remains pending.
