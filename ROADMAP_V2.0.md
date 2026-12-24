@@ -5760,3 +5760,7 @@ Reviewing the newly added numeric-filter regression uncovered a missing closing 
 ## Chat-command trigger configuration hardening — 2026-12-24
 
 A source review found that malformed `case_sensitive` values (for example the string `"false"`) were silently treated as case-insensitive mode, and empty, padded or multi-token command definitions could be accepted as trigger configuration despite never representing a valid first-token command. The router now requires `case_sensitive`, when present, to be a boolean and requires command definitions to be one non-empty, whitespace-free token with no surrounding whitespace. Added regressions for invalid types and command shapes, including confirmation that malformed filters do not consume delivery claims. Source and tests are committed; tests remain unexecuted. Phase 0 compile and regression gates remain open.
+
+## Malformed trigger-type fail-closed handling — 2026-12-24
+
+A further router review found that a persisted trigger whose `type` was a list or mapping could raise `TypeError` during membership testing against the supported trigger-type set. Trigger matching now requires a string trigger type before set membership. Regression coverage supplies list and mapping values, confirms routing fails closed without consuming the delivery claim, and confirms a valid definition can subsequently route the same delivery. Tests remain unexecuted; Phase 0 compile and regression gates remain open.
