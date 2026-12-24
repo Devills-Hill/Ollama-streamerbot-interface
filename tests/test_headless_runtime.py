@@ -2921,6 +2921,32 @@ class NativeOfflineActionSafetyTests(unittest.TestCase):
 
 
 class NativeModerationAuditRuntimeWiringTests(unittest.TestCase):
+    def test_fatal_audit_storage_failure_does_not_escape_after_moderation(self):
+        from pathlib import Path
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="moderation-audit-fatal-")),
+        )
+
+        class FatalAudit:
+            def append(self, operation, user_id, status):
+                raise SystemExit("sensitive audit storage detail")
+
+        runtime.moderation_audit = FatalAudit()
+        try:
+            with patch("logging.Logger.warning") as warning:
+                runtime._record_moderation_audit(
+                    "ban", "viewer-1", type("Result", (), {"status": "sent"})()
+                )
+            warning.assert_called_once()
+            self.assertEqual(warning.call_args.args[0],
+                             "Moderation audit persistence failed (%s); transport result is unchanged.")
+            self.assertEqual(warning.call_args.args[1], "SystemExit")
+            self.assertNotIn("sensitive audit storage detail", repr(warning.call_args))
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_timeout_and_permanent_moderation_record_transport_results(self):
         from pathlib import Path
         source = Path("headless_runtime.py").read_text(encoding="utf-8")

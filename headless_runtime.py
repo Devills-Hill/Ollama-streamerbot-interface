@@ -1522,9 +1522,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         try:
             status = getattr(result, "status", "unknown")
             self.moderation_audit.append(operation, user_id, status)
-        except Exception:
-            logging.getLogger("native_actions.moderation_audit").exception(
-                "Moderation audit persistence failed; moderation transport result is unchanged."
+        except BaseException as exc:
+            # Audit storage is downstream of the provider side effect. A fatal
+            # storage failure must not escape and turn a confirmed moderation
+            # result into an ambiguous worker failure. Keep diagnostics bounded.
+            logging.getLogger("native_actions.moderation_audit").warning(
+                "Moderation audit persistence failed (%s); transport result is unchanged.",
+                type(exc).__name__,
             )
 
     def submit_native_action(self, action_id: str, *, context: Any | None = None) -> str:
