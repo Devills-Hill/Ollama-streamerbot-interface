@@ -21,6 +21,45 @@ def valid_profile(**updates):
 
 
 class NativeDispatchServiceTests(unittest.TestCase):
+    def test_command_event_resolves_catalog_profile_and_enters_native_queue(self):
+        service = NativeDispatchService()
+        event = {
+            "id": "provider-command-id", "command": "!hello", "message": "world",
+            "user": {"id": "viewer-7", "name": "viewer", "display": "Viewer"},
+        }
+        catalog = [{"id": "provider-command-id", "name": "!hello"}]
+        profiles = [valid_profile(id="streamerbot:command:provider-command-id")]
+        self.assertEqual(service.submit_command_event(
+            "eventsub-delivery-7", event, catalog, profiles), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].profile["id"], "streamerbot:command:provider-command-id")
+        self.assertEqual(received[0].context["user_id"], "viewer-7")
+        self.assertEqual(received[0].context["input"], "world")
+        self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-delivery-7")
+
+    def test_command_event_never_uses_resource_id_as_delivery_identity(self):
+        service = NativeDispatchService()
+        event = {"id": "provider-command-id", "command": "!hello"}
+        catalog = [{"id": "provider-command-id", "name": "!hello"}]
+        profiles = [valid_profile(id="streamerbot:command:provider-command-id")]
+        self.assertEqual(service.submit_command_event(
+            "", event, catalog, profiles), (False, "delivery_identity_missing"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_command_event_rejects_unmatched_or_ambiguous_catalog_without_queueing(self):
+        service = NativeDispatchService()
+        event = {"id": "provider-command-id", "command": "!hello"}
+        catalog = [
+            {"id": "provider-command-id", "name": "!hello"},
+            {"id": "other-id", "name": "!hello"},
+        ]
+        profiles = [valid_profile(id="streamerbot:command:provider-command-id")]
+        self.assertEqual(service.submit_command_event(
+            "delivery-unique", event, catalog, profiles),
+            (False, "malformed_event_or_catalog"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_valid_event_reaches_handler_with_normalized_profile(self):
         service = NativeDispatchService()
         ok, reason = service.submit("delivery-1", valid_profile(),
