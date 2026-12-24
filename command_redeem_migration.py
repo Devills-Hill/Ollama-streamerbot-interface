@@ -72,7 +72,16 @@ def build_migration_preview(
 
 
 def _write_private_atomic(path: Path, raw: bytes) -> None:
+    if path.parent.is_symlink():
+        raise ValueError("Migration backup directory must not be a symbolic link.")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory_fd = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+            raise ValueError("Migration backup path must be a real directory.")
+        os.fchmod(directory_fd, 0o700)
+    finally:
+        os.close(directory_fd)
     fd, temporary = tempfile.mkstemp(prefix=".commands-redeems-migration-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as handle:
@@ -126,8 +135,27 @@ def apply_migration(
         for item in snapshot["profiles"]
     ]
     result = store.replace_all(replacement, expected_revision)
+    persisted = store.snapshot()["profiles"]
+    comparison_fields = (
+        "display_name", "mode", "prompt", "template", "handler", "random_values",
+        "permission", "cooldown_seconds", "per_user_cooldown_seconds",
+        "rate_limit_per_minute", "output_destination",
+    )
+    comparisons = []
+    for item in plan["profiles"]:
+        expected = item["_profile"]
+        actual = next((profile for profile in persisted
+                       if profile["kind"] == item["kind"] and profile["id"].casefold() == item["new_id"].casefold()), None)
+        matches = bool(actual) and all(actual[field] == expected[field] for field in comparison_fields)
+        comparisons.append({
+            "kind": item["kind"], "old_id": item["old_id"], "new_id": item["new_id"],
+            "preserved_fields": list(comparison_fields), "matches": matches,
+        })
+    if not all(item["matches"] for item in comparisons):
+        rollback_migration(store, Path(data_dir), checkpoint_name, result["revision"])
+        raise ValueError("Post-migration comparison failed; profile store was rolled back to its checkpoint.")
     return {
-        "imported": plan["count"], "revision": result["revision"],
+        "imported": plan["count"], "revision": result["revision"], "comparison": comparisons,
         "checkpoint": checkpoint_name,
         "application_backup": application_backup["filename"],
         "profiles": [{key: value for key, value in item.items() if key != "_profile"}
@@ -139,7 +167,10 @@ def apply_migration(
 def rollback_migration(store: ProfileStore, data_dir: Path, checkpoint_name: Any, expected_revision: Any) -> dict[str, Any]:
     if not isinstance(checkpoint_name, str) or not _CHECKPOINT_RE.fullmatch(checkpoint_name):
         raise ValueError("A valid Commands & Redeems migration checkpoint is required.")
-    path = Path(data_dir) / "backups" / checkpoint_name
+    backup_root = Path(data_dir) / "backups"
+    if backup_root.is_symlink():
+        raise ValueError("Migration backup directory must not be a symbolic link.")
+    path = backup_root / checkpoint_name
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     descriptor = os.open(path, flags)
     try:
