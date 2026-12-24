@@ -121,6 +121,17 @@ def _build_unavailable_action_invocation_journal(
                 and result["count"] == len(result["items"])
                 and isinstance(result.get("truncated"), bool)
                 and all(isinstance(item, dict) for item in result["items"])
+                and (
+                    (result["status"] == "clear"
+                     and result["count"] == 0
+                     and result["truncated"] is False)
+                    or (result["status"] == "unavailable"
+                        and result["count"] == 0
+                        and result["truncated"] is False)
+                    or (result["status"] == "detected"
+                        and result["count"] > 0
+                        and (not result["truncated"] or result["count"] == 16))
+                )
             ):
                 return result
         except Exception:
