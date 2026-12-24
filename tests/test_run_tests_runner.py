@@ -81,7 +81,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
 
     def test_focus_rejects_existing_module_with_zero_tests(self):
         (self.root / "tests" / "test_empty_module.py").write_text(
-            "# Deliberately contains no unittest cases.\\n", encoding="utf-8"
+            "# Deliberately contains no unittest cases.\n", encoding="utf-8"
         )
 
         result = self.run_runner("--focus", "test_empty_module.py")
@@ -104,7 +104,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
         )
         for module in required_modules:
             (self.root / "tests" / module).write_text(
-                "# Deliberately contains no unittest cases.\\n", encoding="utf-8"
+                "# Deliberately contains no unittest cases.\n", encoding="utf-8"
             )
 
         result = self.run_runner("--smoke")
@@ -127,12 +127,12 @@ class TestRunnerSelectionTests(unittest.TestCase):
         )
         for index, module in enumerate(required_modules):
             source = (
-                "# Deliberately empty smoke group.\\n"
+                "# Deliberately empty smoke group.\n"
                 if index == 2
-                else "import unittest\\n"
-                     "class SmokePlaceholder(unittest.TestCase):\\n"
-                     "    def test_placeholder(self):\\n"
-                     "        self.assertTrue(True)\\n"
+                else "import unittest\n"
+                     "class SmokePlaceholder(unittest.TestCase):\n"
+                     "    def test_placeholder(self):\n"
+                     "        self.assertTrue(True)\n"
             )
             (self.root / "tests" / module).write_text(source, encoding="utf-8")
 
