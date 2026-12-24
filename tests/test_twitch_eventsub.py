@@ -777,6 +777,32 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(result["session_id"], "fresh-session")
         self.assertEqual(subscriptions.lifecycle["session_id"], "fresh-session")
 
+    def test_shutdown_between_optional_specs_skips_remaining_event_types(self):
+        calls = []
+        class ReconciledSubscriptions(FakeSubscriptionClient):
+            def reconcile_subscriptions(inner_self, desired, *, session_id):
+                event_type = desired[0]["type"]
+                calls.append(event_type)
+                if event_type == "channel.chat.message":
+                    return {"matched": [{"subscription_id": "chat-sub", "status": "enabled"}],
+                            "created": [], "missing": []}
+                if event_type == STREAM_ONLINE_TYPE:
+                    self.client._stop.set()
+                    return {"matched": [{"subscription_id": "online-sub", "status": "enabled"}],
+                            "created": [], "missing": []}
+                raise AssertionError("Shutdown must skip the remaining stream event type")
+        subscriptions = ReconciledSubscriptions()
+        self.client.subscription_client = subscriptions
+        result = self.client._subscribe("fresh-session")
+        self.assertEqual(calls, ["channel.chat.message", STREAM_ONLINE_TYPE])
+        self.assertEqual(self.client.optional_subscription_status["stream_lifecycle"]["status"], "partial")
+        self.assertEqual(
+            self.client.optional_subscription_status["stream_lifecycle"]["reason"],
+            "ShutdownRequested",
+        )
+        self.assertNotIn("follows", result)
+        self.assertNotIn("raids", result)
+
     def test_session_reconciliation_fails_closed_when_required_chat_is_missing(self):
         class MissingSubscriptions(FakeSubscriptionClient):
             def reconcile_subscriptions(self, desired, *, session_id):
