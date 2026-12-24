@@ -102,7 +102,7 @@ This is meaningful implementation, not release acceptance. The offline replay ha
 
 ## 7. Immediate next steps
 
-1. Execute the current `develop` compile and test suite locally; if the development environment cannot run them, record the blocker and keep acceptance open.
+1. Execute the current `develop` compile and test suite locally; specifically include the repaired subscription gift classification and confirm the restored trigger-router test methods are discovered. If the development environment cannot run them, record the blocker and keep acceptance open.
 2. Run clean container build/startup and record reproducible commands.
 3. Correct the earlier Twitch chat/moderation audit wording to reflect the service/runtime provider wiring now confirmed in source.
 4. Extend the deterministic HeadlessRuntime replay harness across mapper-supported native Twitch event families. The current slice admits chat, follow, raid, all four mapper-supported subscription event types (subscribe, gift, message/resub and end), reward-redemption and stream lifecycle fixtures, with regression cases for action identity, offline lifecycle handling and unsupported-event rejection. These tests are committed but not executed; this does not close P0.
