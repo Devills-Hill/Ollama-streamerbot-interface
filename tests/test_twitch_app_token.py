@@ -143,12 +143,21 @@ class TwitchAppTokenTests(unittest.TestCase):
             {"access_token": "x", "expires_in": 3600, "token_type": "mac"},
             {"access_token": "bad\x7f", "expires_in": 3600, "token_type": "bearer"},
             {"access_token": "tökén", "expires_in": 3600, "token_type": "bearer"},
+            {"access_token": "bad,token", "expires_in": 3600, "token_type": "bearer"},
+            {"access_token": "bad=middle", "expires_in": 3600, "token_type": "bearer"},
         ):
             provider = TwitchAppTokenProvider(
                 self.data, session=FakeSession([FakeResponse(payload=payload)]), clock=self.clock
             )
             with self.assertRaises(TwitchTokenError):
                 provider.get_access_token()
+
+
+    def test_accepts_bearer_token_padding_at_end(self):
+        provider = TwitchAppTokenProvider(
+            self.data, session=FakeSession([self.response("abc==")]), clock=self.clock
+        )
+        self.assertEqual(provider.get_access_token(), "abc==")
 
     def test_rejects_unreasonably_large_token_lifetime(self):
         for expires in (31_536_001, 10 ** 1000):
