@@ -381,10 +381,16 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     amount = config.get("amount")
                     if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
                         raise ValueError("Points amount must be an integer or bounded variable expression.")
-                    if isinstance(amount, int) and not 0 <= amount <= 2**53 - 1:
+                    if isinstance(amount, int) and not (-(2**53 - 1) <= amount <= 2**53 - 1 if kind == "points.update" else 0 <= amount <= 2**53 - 1):
                         raise ValueError("Points amount is outside the supported range.")
                     config["amount"] = amount
                     allowed.add("amount")
+                if kind == "points.check":
+                    break_on_failure = config.get("break_on_failure", True)
+                    if not isinstance(break_on_failure, bool):
+                        raise ValueError("Points check break_on_failure must be boolean.")
+                    config["break_on_failure"] = break_on_failure
+                    allowed.add("break_on_failure")
             if set(config) - allowed:
                 raise ValueError("Points operation contains unsupported configuration fields.")
         if kind in {"signal.send", "signal.wait"}:
