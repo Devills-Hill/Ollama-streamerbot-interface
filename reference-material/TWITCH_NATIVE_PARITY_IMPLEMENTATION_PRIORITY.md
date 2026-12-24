@@ -425,3 +425,9 @@ P0 reliability follow-up: invocation-journal temporary-stream cleanup now preser
 
 
 P0 journal durability follow-up: parent-directory fsync failure is preserved when descriptor close also fails after replacement; cleanup failure remains chained. Regression committed but not executed. P0 compile, regression and clean-container validation remain open.
+
+
+### Corrupt-journal evidence source stability
+- Evidence preservation now compares device, inode, size, modification time, change time and permission mode on the already-open source descriptor before accepting the copied bytes.
+- Added a POSIX regression that changes source mode during the copy and verifies preservation is rejected without changing source contents or publishing an evidence artifact.
+- Test execution and exact-HEAD validation remain pending.
