@@ -164,6 +164,42 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 consumer.join(timeout=1)
             runtime.native_action_service.shutdown()
 
+    def test_snapshot_does_not_hold_runtime_lock_during_provider_capability_discovery(self):
+        runtime = self.make_runtime()
+        from provider_contracts import ProviderIdentity
+
+        entered = threading.Event()
+        release = threading.Event()
+
+        class Adapter:
+            identity = ProviderIdentity("native", "twitch", "snapshot-lock-test")
+
+            def connect(self):
+                return None
+
+            def disconnect(self):
+                return None
+
+            def capabilities(self):
+                entered.set()
+                release.wait(2)
+                return []
+
+        adapter = Adapter()
+        runtime.provider_registry.register(adapter)
+        snapshot_thread = threading.Thread(target=runtime.snapshot)
+        snapshot_thread.start()
+        self.assertTrue(entered.wait(1))
+
+        acquired = runtime._lock.acquire(timeout=0.25)
+        if acquired:
+            runtime._lock.release()
+        release.set()
+        snapshot_thread.join(2)
+
+        self.assertTrue(acquired, "provider capability discovery held the runtime state lock")
+        self.assertFalse(snapshot_thread.is_alive())
+
     def test_stop_invalidates_runtime_interlocks_before_scheduler_shutdown(self):
         import inspect
         source = inspect.getsource(HeadlessChatbotRuntime._stop_locked)
