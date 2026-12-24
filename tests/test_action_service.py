@@ -1895,3 +1895,28 @@ if __name__ == "__main__":
     unittest.main()
 
 
+
+
+class NativeQueueControlSubActionTests(unittest.TestCase):
+    def test_queue_control_subactions_are_registered_and_operational(self):
+        from action_execution import ActionExecutionEngine, ExecutionContext
+        from action_definitions import validate_action_definition
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            history = ActionExecutionHistoryStore(Path(directory) / "history.json")
+            service = NativeActionService(store, history)
+            try:
+                service.scheduler.configure("secondary", capacity=4, workers=1)
+                for step_type, queue_id in (("queue.pause", "secondary"),
+                                            ("queue.resume", "secondary"),
+                                            ("queue.clear", "all")):
+                    normalized = validate_action_definition({
+                        "id": "queue-control-" + step_type, "name": "Queue control",
+                        "enabled": True, "options": {"enabled": True}, "triggers": [],
+                        "subactions": [{"id": "step", "type": step_type, "enabled": True,
+                                        "config": {"queue_id": queue_id}}],
+                    })
+                    result = service.engine.execute(normalized, context=ExecutionContext())
+                    self.assertEqual(result.status.value, "completed")
+            finally:
+                service.shutdown(wait=True)
