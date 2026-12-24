@@ -26,6 +26,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.reward_redemption_update": {"channel.reward_redemption_update"},
     "channel.ad_break.begin": {"channel.ad_break.begin"},
     "quote.added": {"quote.added"},
+    "quote.shown": {"quote.shown"},
     "stream.online": {"stream.online"},
     "stream.offline": {"stream.offline"},
 }
@@ -267,7 +268,7 @@ class NativeActionTriggerRouter:
             })
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
-                if event.event_type == "quote.added":
+                if event.event_type in {"quote.added", "quote.shown"}:
                     quote = event.data.get("quote")
                     if not isinstance(quote, Mapping):
                         continue
