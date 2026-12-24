@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import pathlib
+import shutil
 import subprocess
+import tempfile
 import unittest
 
 
@@ -9,24 +11,50 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class TestRunnerSelectionTests(unittest.TestCase):
-    def test_focus_rejects_pattern_that_matches_no_test_module(self):
-        result = subprocess.run(
-            [
-                "bash",
-                str(ROOT / "run-tests.sh"),
-                "--focus",
-                "test_module_that_does_not_exist_v2.py",
-            ],
-            cwd=ROOT,
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.temp_dir.name)
+        (self.root / "tests").mkdir()
+        shutil.copy2(ROOT / "run-tests.sh", self.root / "run-tests.sh")
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def run_runner(self, *args):
+        return subprocess.run(
+            ["bash", str(self.root / "run-tests.sh"), *args],
+            cwd=self.root,
             capture_output=True,
             text=True,
             timeout=5,
             check=False,
         )
 
+    def assert_rejected_before_reports(self, result, expected_message):
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-        self.assertIn("no test modules match", result.stderr)
-        self.assertNotIn("test-results", result.stdout + result.stderr)
+        self.assertIn(expected_message, result.stderr)
+        self.assertFalse((self.root / "test-results").exists())
+
+    def test_focus_rejects_pattern_that_matches_no_test_module(self):
+        result = self.run_runner(
+            "--focus", "test_module_that_does_not_exist_v2.py"
+        )
+
+        self.assert_rejected_before_reports(result, "no test modules match")
+
+    def test_ui_rejects_missing_contract_module(self):
+        result = self.run_runner("--ui")
+
+        self.assert_rejected_before_reports(
+            result, "UI contract test module is missing"
+        )
+
+    def test_smoke_rejects_missing_required_module(self):
+        result = self.run_runner("--smoke")
+
+        self.assert_rejected_before_reports(
+            result, "required smoke test module is missing"
+        )
 
 
 if __name__ == "__main__":
