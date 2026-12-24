@@ -5851,3 +5851,17 @@ class ReusableSubactionSetSaveReconciliationTests(unittest.TestCase):
         self.assertIn("loadSubactionSets({duringWrite:true})", conflict)
         self.assertIn("latest library has been loaded", conflict)
         self.assertIn("was rejected without applying your stale revision", conflict)
+
+class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
+    def test_restore_runs_under_shared_write_guard_and_refreshes_before_release(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        restore = source[source.index("const restoreReusableSetRecovery="):source.index("const importSubactionSets=")]
+        self.assertIn('loadSubactionSets({duringWrite:true})', restore)
+        self.assertNotIn("await inspectReusableSetRecovery()", restore)
+        self.assertIn('withSubactionSetWrite(restoreReusableSetRecovery).then(()=>inspectReusableSetRecovery())', source)
+
+    def test_recovery_controls_are_disabled_during_library_mutations(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        render = source[source.index("const renderSubactionSets="):source.index("const loadSubactionSets=")]
+        self.assertIn('byId("actions-subaction-set-recovery-inspect").disabled=state.setsWriteInFlight', render)
+        self.assertIn('state.setsWriteInFlight||!reusableSetRecoveryPreview?.recoverable', render)
