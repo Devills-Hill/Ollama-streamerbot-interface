@@ -294,9 +294,28 @@ class NativeActionService:
         action = next((item for item in document["actions"] if item["id"] == action_id), None)
         if action is None:
             raise KeyError("Native action was not found.")
-        if action.get("enabled") is not True or action.get("options", {}).get("enabled") is not True:
+        return self._submit_definition(action, safety_check=safety_check, context=context)
+
+    def _submit_definition(
+        self,
+        action: Mapping[str, Any],
+        *,
+        safety_check: Callable[[], bool],
+        context: ExecutionContext | None = None,
+    ) -> str:
+        """Queue the exact validated definition snapshot selected by the caller."""
+        action_id = action.get("id") if isinstance(action, Mapping) else None
+        if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
+            raise ValueError("A valid native action definition is required.")
+        if not callable(safety_check):
+            raise ValueError("A runtime safety check is required.")
+        if safety_check() is not True:
+            raise PermissionError("Runtime safety interlocks do not permit action execution.")
+        options = action.get("options")
+        if (action.get("enabled") is not True or not isinstance(options, Mapping)
+                or options.get("enabled") is not True):
             raise PermissionError("Native action is disabled.")
-        queue_id = action.get("options", {}).get("queue") or "default"
+        queue_id = options.get("queue") or "default"
         frozen_context = context or ExecutionContext()
         if not isinstance(frozen_context, ExecutionContext):
             raise ValueError("A valid execution context is required.")
@@ -319,7 +338,7 @@ class NativeActionService:
                 raise QueueSchedulerError("Native action service is stopped.")
             job_id = self.scheduler.submit(
                 action_id, run, queue_id=queue_id,
-                allow_concurrent=action.get("options", {}).get("concurrent") is True,
+                allow_concurrent=options.get("concurrent") is True,
             )
             job_reference.append(job_id)
             return job_id
@@ -366,9 +385,17 @@ class NativeActionService:
                 (action_id, context) for action_id, context in matches
                 if self._offline_safe_definition(by_id.get(action_id))
             ]
+        # Match and queue from one immutable-by-convention store snapshot. Re-reading
+        # by ID here could execute a different definition than the one whose
+        # trigger and offline-safety policy was just evaluated.
+        by_id = {item.get("id"): item for item in definitions if isinstance(item, Mapping)}
         job_ids: list[str] = []
         for action_id, context in matches:
-            job_ids.append(self.submit(action_id, safety_check=safety_check, context=context))
+            action = by_id.get(action_id)
+            if action is not None:
+                job_ids.append(self._submit_definition(
+                    action, safety_check=safety_check, context=context,
+                ))
         return job_ids
 
     def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
