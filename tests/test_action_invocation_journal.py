@@ -224,6 +224,30 @@ class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
             self.assertEqual(inventory["count"], 1)
             self.assertEqual(inventory["items"][0]["filename"], orphan.name)
 
+    def test_other_inventory_close_errors_do_not_escape_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            inspectors = (
+                (journal_module.inspect_interrupted_candidate_temps, recovery),
+                (journal_module.inspect_unverified_evidence_files, recovery),
+                (journal_module.inspect_pre_restore_backups, recovery),
+            )
+            real_close = os.close
+
+            def close_then_report_error(fd):
+                real_close(fd)
+                raise OSError("injected close diagnostic")
+
+            for inspector, target in inspectors:
+                with self.subTest(inspector=inspector.__name__):
+                    with patch.object(journal_module.os, "close", side_effect=close_then_report_error):
+                        inventory = inspector(target)
+                    self.assertIn(inventory["status"], ("clear", "detected", "unavailable"))
+                    self.assertEqual(inventory["count"], len(inventory["items"]))
+                    self.assertLessEqual(inventory["count"], 16)
+
     def test_inventory_classifies_symlink_without_following_target(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
