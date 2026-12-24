@@ -4615,3 +4615,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Deep-copy normalized event payloads through the validated JSON representation so nested provider-owned dictionaries and lists cannot mutate an event after construction.
 - [x] Add a regression test that mutates nested source containers after event creation and verifies the normalized event retains its original payload.
 - [ ] Execute provider-contract, adapter and trigger-router tests; verify all adapters continue to consume the detached JSON payload shape. No GitHub Actions.
+
+
+## Provider contracts — immutable normalized event reads — December 24, 2026
+
+- [x] Store normalized event payloads as validated canonical JSON rather than exposing a mutable dictionary on a frozen event object.
+- [x] Return a detached payload mapping on every `data` access so callers cannot mutate the event through either original provider references or values previously read from the event.
+- [x] Extend the regression test to mutate both the original nested payload and a retrieved event payload, then verify subsequent reads remain unchanged.
+- [ ] Execute provider-contract, adapter and trigger-router tests and check dataclass serialization/introspection compatibility for normalized events. No GitHub Actions.
