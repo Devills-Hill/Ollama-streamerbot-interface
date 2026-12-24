@@ -5452,3 +5452,6 @@ The shared bounded HTTP JSON reader now converts decoder `RecursionError` from d
 ## Native Twitch chat OAuth retry classification — 2026-12-24
 
 The native chat sender previously caught the transient OAuth subtype as its permanent base error, so a temporary token-refresh transport failure was surfaced as a permanent authorization failure. The sender now maps transient OAuth failures to `retryable_failure` and keeps permanent authorization rejection as `permanent_failure`. This is safe because token acquisition happens before the chat-send HTTP request, so no public message can have been ambiguously delivered at this boundary. Added regressions for both transient and permanent token failures and verified neither proceeds to the send endpoint. Tests are committed but not executed; chat transport, full-suite and live-provider acceptance remain open.
+
+ 
+- [x] Bound native Twitch Helix lookup iterable consumption at the 100-item API limit. User-ID/login generators are now rejected as soon as the 101st value is observed, rather than being fully materialized before the limit check. Added regressions for both user and stream lookup paths, asserting no provider request occurs and generator consumption stops at 101 items. Tests are committed but not executed; compile, full-suite and live-provider acceptance remain open.
