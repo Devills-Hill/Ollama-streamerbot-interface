@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -92,6 +92,39 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         step = {"id": step_id, "type": kind, "enabled": enabled,
                 "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
                 "config": config, "weight": weight}
+        if kind == "input.get":
+            prompt = _bounded_text(config.get("prompt"), "Get Input prompt", 500)
+            input_type = config.get("input_type")
+            variable_name = _bounded_text(config.get("variable_name"), "Get Input output variable", 64)
+            success_variable = _bounded_text(config.get("success_variable", "inputSuccess"), "Get Input success variable", 64)
+            timeout_seconds = config.get("timeout_seconds", 30)
+            required = config.get("required", True)
+            placeholder = config.get("placeholder", "")
+            if input_type not in {"text", "number", "boolean", "choice"}:
+                raise ValueError("Get Input type must be text, number, boolean or choice.")
+            if variable_name == success_variable:
+                raise ValueError("Get Input value and success variables must be different.")
+            if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or not 1 <= timeout_seconds <= 60:
+                raise ValueError("Get Input timeout must be from 1 to 60 seconds.")
+            if not isinstance(required, bool):
+                raise ValueError("Get Input required must be boolean.")
+            placeholder = _bounded_text(placeholder, "Get Input placeholder", 120, allow_empty=True)
+            choices = config.get("choices", [])
+            if input_type == "choice":
+                if (not isinstance(choices, list) or not 1 <= len(choices) <= 20
+                        or any(not isinstance(choice, str) or not choice.strip() or len(choice) > 100 for choice in choices)
+                        or len(set(choices)) != len(choices)):
+                    raise ValueError("Choice input requires 1 to 20 unique options of at most 100 characters.")
+                config["choices"] = [choice.strip() for choice in choices]
+            elif choices:
+                raise ValueError("Choices are only supported for choice input.")
+            if set(config) - {"prompt", "input_type", "variable_name", "success_variable", "timeout_seconds", "required", "placeholder", "choices"}:
+                raise ValueError("Get Input contains unsupported configuration fields.")
+            config.update({"prompt": prompt, "variable_name": variable_name,
+                           "success_variable": success_variable, "timeout_seconds": timeout_seconds,
+                           "required": required, "placeholder": placeholder})
+            if input_type != "choice":
+                config.pop("choices", None)
         if kind == "logic.switch":
             source, name = config.get("source"), config.get("name")
             if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
