@@ -553,6 +553,43 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertIsNone(runtime.native_twitch_adapter)
             self.assertTrue(runtime.stop_event.is_set())
 
+    def test_stop_retains_provider_when_disconnect_fails_and_blocks_restart(self):
+        from provider_contracts import ProviderIdentity
+
+        class RetryableAdapter:
+            def __init__(self):
+                self.identity = ProviderIdentity("twitch", "twitch", "123456789")
+                self.attempts = 0
+
+            def connect(self):
+                return None
+
+            def disconnect(self):
+                self.attempts += 1
+                if self.attempts == 1:
+                    raise RuntimeError("temporary disconnect failure")
+
+            def capabilities(self):
+                return []
+
+        runtime = self.make_runtime()
+        adapter = RetryableAdapter()
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.register(adapter)
+
+        runtime.stop()
+        self.assertIs(runtime.native_twitch_adapter, adapter)
+        self.assertIs(runtime.provider_registry.get(adapter.identity), adapter)
+        self.assertEqual(runtime.native_twitch_state, "stopping")
+        with self.assertRaisesRegex(RuntimeError, "previous provider transport"):
+            runtime.start()
+
+        runtime.stop()
+        self.assertIsNone(runtime.native_twitch_adapter)
+        self.assertIsNone(runtime.provider_registry.get(adapter.identity))
+        self.assertEqual(adapter.attempts, 2)
+        self.assertEqual(runtime.native_twitch_state, "stopped")
+
     def test_native_provider_mode_requires_broadcaster_identity(self):
         settings = {"provider_mode": "native_twitch", "twitch_broadcaster_user_id": ""}
         runtime = HeadlessChatbotRuntime(
