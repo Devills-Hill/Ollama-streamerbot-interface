@@ -42,6 +42,31 @@ function selectItem(item,existing){
  $("commands-redeems-editor-title").textContent=item.kind==="command"?"Command profile":"Redeem profile";
  $("commands-redeems-preview-result").textContent="Preview has not been run.";
  renderHistory(profile.id);
+ if(item.kind==="redeem"&&nativeBroadcasterId)loadRedemptions(item.reward?.id||item.id.split(":").pop());
+}
+async function loadRedemptions(rewardId){
+ const anchor=$("commands-redeems-history");if(!anchor||!rewardId)return;
+ let panel=$("commands-redeems-redemptions");
+ if(!panel){panel=document.createElement("section");panel.id="commands-redeems-redemptions";panel.className="card";panel.style.marginTop="12px";anchor.parentElement.append(panel);}
+ panel.textContent="Loading unfulfilled redemptions…";
+ try{
+  const data=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"list",reward_id:rewardId,status:"UNFULFILLED",first:50})});
+  panel.replaceChildren();const heading=document.createElement("h3");heading.textContent="Unfulfilled reward redemptions";panel.append(heading);
+  const items=data.redemptions||[];
+  if(!items.length){const empty=document.createElement("p");empty.textContent="No unfulfilled redemptions for this reward.";panel.append(empty);return;}
+  items.forEach(item=>{
+   const row=document.createElement("div");row.className="card";row.style.margin="8px 0";
+   const detail=document.createElement("p");detail.textContent=item.user_name+" · "+item.redeemed_at+(item.user_input?" · "+item.user_input:"");row.append(detail);
+   [["FULFILLED","Fulfil"],["CANCELED","Cancel"]].forEach(([value,label])=>{
+    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
+    button.onclick=async()=>{if(busy)return;if(!confirm(label+" this Twitch reward redemption?"))return;busy=true;button.disabled=true;
+     try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});status("Redemption "+label.toLowerCase()+"ed.");await loadRedemptions(rewardId);}
+     catch(error){status("Twitch did not confirm the update. Refresh the redemption list before retrying. "+error.message);button.disabled=false;}
+     finally{busy=false;}
+    };row.append(button);
+   });panel.append(row);
+  });
+ }catch(error){panel.textContent="Could not load redemptions: "+error.message;}
 }
 function renderHistory(profileId){
  const anchor=$("commands-redeems-preview-result");if(!anchor)return;
