@@ -5777,12 +5777,24 @@ void initialiseDashboardAccess();
       const conditionName=make("input");conditionName.value=step.name||"Condition";conditionName.maxLength=160;conditionName.setAttribute("aria-label","Condition name");conditionName.addEventListener("input",()=>{step.name=conditionName.value;markDirty()});row.append(make("label","Condition name"),conditionName);
       const source=make("select");[["variable","Execution variable"],["argument","Event argument"],["membership_group","Viewer membership group"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;source.append(option)});source.value=step.config.source||"variable";
       const variable=make("input");variable.maxLength=64;variable.value=step.config.name||"";variable.setAttribute("aria-label","Condition value name");
-      const groupId=make("input");groupId.maxLength=64;groupId.value=step.config.group_id||"";groupId.setAttribute("aria-label","Membership group ID");
+      const groupId=make("select");groupId.setAttribute("aria-label","Membership group");
+      const configuredGroupId=typeof step.config.group_id==="string"?step.config.group_id:"";
+      const groupPlaceholder=make("option","Loading membership groups…");groupPlaceholder.value="";groupId.append(groupPlaceholder);
+      // Resolve IDs from the application-owned group inventory instead of
+      // requiring operators to copy opaque IDs from a separate workspace.
+      void api("/api/v1/membership-groups",{feedback:false}).then(inventory=>{
+       if(!inventory||!Array.isArray(inventory.groups))throw new Error("Invalid membership group inventory.");
+       groupId.replaceChildren();const placeholder=make("option","Select a membership group…");placeholder.value="";groupId.append(placeholder);
+       inventory.groups.forEach(group=>{if(!group||typeof group.id!=="string"||typeof group.name!=="string")return;const option=make("option",group.name+" ("+group.members.length+")");option.value=group.id;groupId.append(option)});
+       if(configuredGroupId&&!inventory.groups.some(group=>group.id===configuredGroupId)){const missing=make("option","Unavailable group · "+configuredGroupId);missing.value=configuredGroupId;groupId.append(missing)}
+       groupId.value=configuredGroupId;
+      }).catch(()=>{groupId.replaceChildren();const unavailable=make("option","Could not load groups — refresh editor");unavailable.value="";groupId.append(unavailable);if(configuredGroupId){const retained=make("option","Saved group · "+configuredGroupId);retained.value=configuredGroupId;groupId.append(retained);groupId.value=configuredGroupId}});
+      groupId.addEventListener("change",markDirty);
       const operator=make("select");[["equals","Equals"],["not_equals","Does not equal"],["equals_ignore_case","Equals ignoring case"],["not_equals_ignore_case","Does not equal ignoring case"],["contains","Contains"],["regex_match","Regex Match"],["greater_than","Greater than"],["greater_or_equal","Greater than or equal"],["less_than","Less than"],["less_or_equal","Less than or equal"],["starts_with","Starts with"],["ends_with","Ends with"],["is_empty","Is empty"],["null_or_empty","Is null or empty"],["is_not_empty","Is not empty"],["exists","Value exists"],["not_exists","Value does not exist"],["one_of","Is one of"],["not_one_of","Is not one of"],["truthy","Is truthy"],["falsy","Is falsy"],["is_member","Is a member"],["is_not_member","Is not a member"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;operator.append(option)});operator.value=step.config.operator||"equals";
       const expected=make("textarea");expected.rows=2;expected.value=JSON.stringify(step.config.value??"",null,2);expected.setAttribute("aria-label","Condition comparison value as JSON");
       const autoType=make("input");autoType.type="checkbox";autoType.checked=step.config.auto_type!==false;autoType.setAttribute("aria-label","Automatically convert numeric and boolean text values");
       const autoTypeLabel=make("label","Auto Type (convert numeric and boolean text)");autoTypeLabel.prepend(autoType);
-      const nameLabel=make("label","Value name"),groupLabel=make("label","Membership group ID");
+      const nameLabel=make("label","Value name"),groupLabel=make("label","Membership group");
       const noValueOperators=["truthy","falsy","is_empty","null_or_empty","is_not_empty","exists","not_exists","is_member","is_not_member"];
       const expectedLabel=make("label","Compare against (JSON scalar or membership list)");
       const syncExpected=()=>{const hide=noValueOperators.includes(operator.value);expectedLabel.hidden=hide;expected.hidden=hide};

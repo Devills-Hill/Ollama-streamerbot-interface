@@ -19877,6 +19877,8 @@ Implemented in source: `command_redeem_dedupe.py` now maintains a separate bound
 **Boundary:** this validates the stream identifier consumed by runtime state; it does not change Helix lookup semantics or claim live API acceptance.
 
 
+**2026-12-24 Native Actions membership-condition group selection — implemented, untested:** the condition editor now loads the authenticated application-owned membership-group inventory and offers groups by operator-visible name/member count, instead of requiring a manually copied opaque group ID. Existing saved IDs remain visible when a group has been deleted or the inventory cannot be loaded, so stale references are not silently rewritten; runtime lookup remains fail-closed. Updated the app.js cache key. No tests, builds, compilation, browser or runtime checks were run per owner direction; membership-condition workflow acceptance remains open.
+
 ## P2 — provider-neutral durable user membership groups — 2026-12-24
 
 Implemented the application-owned membership domain foundation in `membership_groups.py`: bounded versioned persistence; provider/platform/account/immutable-user identity keys with mutable login/display labels; unique group names; bounded groups/members; revision-checked CRUD and membership queries; atomic replacement with file and directory fsync; private file/lock validation and cross-process advisory locking; strict duplicate-key/document validation; export and validated replacement-import preview/import. Regression coverage added but not executed.
