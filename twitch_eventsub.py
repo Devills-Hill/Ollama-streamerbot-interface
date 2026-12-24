@@ -521,6 +521,7 @@ class TwitchEventSubWebSocketClient:
         self.broadcaster_subscription_client = broadcaster_subscription_client
         self.broadcaster_subscriptions_status = "not_configured"
         self.broadcaster_subscriptions_error = ""
+        self.optional_subscription_status = {}
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
@@ -705,44 +706,66 @@ class TwitchEventSubWebSocketClient:
         if kind not in {"session_welcome"}:
             raise TwitchEventSubError("Twitch sent an unsupported EventSub message.")
 
+    def _subscribe_optional(self, name, callback, result, **kwargs):
+        """Attempt one nonessential subscription without suppressing its siblings."""
+        if not callable(callback):
+            return
+        try:
+            result[name] = callback(**kwargs)
+            self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
+        except Exception as exc:
+            reason = type(exc).__name__
+            result[name] = {"status": "unavailable", "reason": reason}
+            self.optional_subscription_status[name] = {"status": "unavailable", "reason": reason}
+
     def _subscribe(self, session_id):
+        # Chat is the required transport subscription. Optional event families
+        # are isolated so one missing scope/unsupported type cannot prevent
+        # unrelated subscriptions from being attempted on this session.
         result = self.subscription_client.subscribe_chat_messages(
             broadcaster_user_id=self.broadcaster_user_id,
             bot_user_id=self.bot_user_id, session_id=session_id,
         )
-        lifecycle = getattr(self.subscription_client, "subscribe_stream_lifecycle", None)
-        if callable(lifecycle):
-            result["stream_lifecycle"] = lifecycle(
-                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
-            )
-        follows = getattr(self.subscription_client, "subscribe_follows", None)
-        if callable(follows):
-            result["follows"] = follows(
-                broadcaster_user_id=self.broadcaster_user_id,
-                moderator_user_id=self.bot_user_id, session_id=session_id,
-            )
-        raids = getattr(self.subscription_client, "subscribe_raids", None)
-        if callable(raids):
-            result["raids"] = raids(
-                broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
-            )
+        self.optional_subscription_status = {}
+        common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
+        self._subscribe_optional(
+            "stream_lifecycle",
+            getattr(self.subscription_client, "subscribe_stream_lifecycle", None),
+            result, **common,
+        )
+        self._subscribe_optional(
+            "follows", getattr(self.subscription_client, "subscribe_follows", None),
+            result, moderator_user_id=self.bot_user_id, **common,
+        )
+        self._subscribe_optional(
+            "raids", getattr(self.subscription_client, "subscribe_raids", None),
+            result, **common,
+        )
         if self.broadcaster_subscription_client is not None:
-            try:
-                result["reward_redemptions"] = self.broadcaster_subscription_client.subscribe_reward_redemptions(
-                    broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
-                )
-                result["channel_subscriptions"] = self.broadcaster_subscription_client.subscribe_channel_subscriptions(
-                    broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
-                )
+            self._subscribe_optional(
+                "reward_redemptions",
+                self.broadcaster_subscription_client.subscribe_reward_redemptions,
+                result, **common,
+            )
+            self._subscribe_optional(
+                "channel_subscriptions",
+                self.broadcaster_subscription_client.subscribe_channel_subscriptions,
+                result, **common,
+            )
+            states = [self.optional_subscription_status.get(name, {}).get("status")
+                      for name in ("reward_redemptions", "channel_subscriptions")]
+            if states and all(state == "enabled" for state in states):
                 self.broadcaster_subscriptions_status = "enabled"
                 self.broadcaster_subscriptions_error = ""
-            except Exception as exc:
-                # Broadcaster-only event permissions are optional to the bot's
-                # chat/follow/raid connection; never take that transport down.
+            else:
                 self.broadcaster_subscriptions_status = "unavailable"
-                self.broadcaster_subscriptions_error = type(exc).__name__
+                failures = [self.optional_subscription_status[name]["reason"]
+                            for name in ("reward_redemptions", "channel_subscriptions")
+                            if self.optional_subscription_status.get(name, {}).get("status") != "enabled"]
+                self.broadcaster_subscriptions_error = failures[0] if failures else "Unavailable"
                 result["broadcaster_subscriptions"] = {
-                    "status": "unavailable", "reason": type(exc).__name__,
+                    "status": "partial" if any(state == "enabled" for state in states) else "unavailable",
+                    "reason": self.broadcaster_subscriptions_error,
                 }
         self._session_id = session_id
         return result
