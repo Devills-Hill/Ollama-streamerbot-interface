@@ -550,6 +550,53 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_random_number_supports_documented_float_outputs(self):
+        from action_execution import ExecutionContext
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "rng-float", "type": "random.number", "enabled": True,
+                "name": "Random float", "config": {"mode": "float", "variable": "custom_float"},
+            }]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            context = ExecutionContext()
+            try:
+                with patch("action_service.random.SystemRandom") as random_source:
+                    random_source.return_value.random.return_value = 0.375
+                    result = service.engine.execute(item, context=context)
+                self.assertEqual(result.status.value, "completed")
+                self.assertEqual(context.lookup("randomFloat").value, 0.375)
+                self.assertEqual(context.lookup("randomPercent").value, 38)
+                self.assertEqual(context.lookup("custom_float").value, 0.375)
+            finally:
+                service.scheduler.shutdown()
+
+    def test_random_number_preserves_integer_aliases(self):
+        from action_execution import ExecutionContext
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{
+                "id": "rng-int", "type": "random.number", "enabled": True,
+                "name": "Random integer", "config": {"minimum": 5, "maximum": 5},
+            }]
+            store.save(item, 0)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            context = ExecutionContext()
+            try:
+                with patch("action_service.random.SystemRandom") as random_source:
+                    random_source.return_value.randint.return_value = 5
+                    result = service.engine.execute(item, context=context)
+                self.assertEqual(result.status.value, "completed")
+                self.assertEqual(context.lookup("randomNumber").value, 5)
+                self.assertEqual(context.lookup("random_number").value, 5)
+            finally:
+                service.scheduler.shutdown()
+
     def test_injected_executor_registry_is_composed_without_overwriting_custom_handlers(self):
         from action_execution import SubActionExecutorRegistry
         with tempfile.TemporaryDirectory() as directory:
