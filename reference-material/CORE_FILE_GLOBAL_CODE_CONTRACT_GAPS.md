@@ -43,10 +43,10 @@ A future implementation needs a bounded watcher service, path authorization, res
 
 | Reference entry | Documented contract | Current native disposition |
 |---|---|---|
-| `globals/clear-non-persisted-globals` | Clear all temporary non-user global variables. | Native `ExecutionVariableScope` is invocation-local with parent inheritance; it is not an application-wide global store. No equivalent global clear operation identified. |
-| `globals/clear-non-persisted-user-globals` | Clear all temporary user-scoped global variables. | No persistent user-global identity/store or scoped clear operation identified. Unsupported. |
-| `globals/global-get` | Select source and persisted mode; read named global; assign to a local destination argument; optionally create missing global with a default. | Native `ExecutionArgumentStack` is read-only and invocation-scoped; `ExecutionVariableScope` is mutable but action-scoped. Neither implements persistent/non-persistent global storage, user/global source selection or get-with-default creation. Unsupported. |
-| `globals/global-set` | Create/update a global with destination scope and persisted mode; Value/Increment/Decrement modes; increment/decrement default to one; parse invocation arguments. | Native `variable.set` and `variable.increment` mutate only the current execution variable scope. They are not global persistence or cross-invocation state. Unsupported. |
+| `globals/clear-non-persisted-globals` | Clear all temporary non-user global variables. | `global.clear_non_persisted` clears only temporary application globals; persisted and user-scoped values are preserved. Native analogue only. |
+| `globals/clear-non-persisted-user-globals` | Clear all temporary user-scoped global variables. | `global.clear_non_persisted_user` clears temporary user globals only; persisted values are preserved. User identity is platform + broadcaster account + immutable actor ID. Native analogue only. |
+| `globals/global-get` | Select source and persisted mode; read named global; assign to a local destination argument; optionally create missing global with a default. | `global.get` reads application/user and persisted/ephemeral scopes into an execution variable, exposes an optional found flag and can atomically create a missing value with a default. Native analogue only; exact upstream argument destination and parsing semantics remain unverified. |
+| `globals/global-set` | Create/update a global with destination scope and persisted mode; Value/Increment/Decrement modes; increment/decrement default to one; parse invocation arguments. | `global.set` atomically sets/increments/decrements application or user globals in persisted or ephemeral storage. Persisted writes use a versioned, bounded, permission-checked, cross-process locked and atomically published document; ephemeral values are memory-only. Native analogue only. |
 
 **State-model requirements before implementation:**
 - Define distinct application-global, user-global, persisted and ephemeral scopes; document ownership, key normalization and lifetime.
@@ -55,12 +55,18 @@ A future implementation needs a bounded watcher service, path authorization, res
 - Persist through a bounded, versioned store with atomic writes and concurrency control; avoid treating invocation variables as a global backing store.
 - Expose only explicit scope capabilities to workflows and audit writes/clears.
 
-## Summary
+## Global-variable state model and safety boundary
 
-- Reference pages reviewed in this slice: **13**.
-- Exact behavioral matches identified: **0**.
-- Partial native matches: **0**.
-- Unsupported categories: arbitrary C# execution, file/folder I/O, file-tail lifecycle and cross-invocation global state.
-- These gaps are not a mandate to implement unsafe or out-of-scope capabilities. They are explicit compatibility and product-scope decisions.
+- Application globals and user globals are separate namespaces; user identity is the tuple `(platform, broadcaster account_id, immutable actor_id)`. Missing identity fails closed; login/display labels are never identity fallbacks.
+- Persisted and ephemeral storage are separate. Persisted values survive restart; ephemeral application/user values exist only for the lifetime of the runtime store. Clear operations affect only their named ephemeral namespace.
+- Values are JSON-compatible, finite and at most 32 KiB each; the persisted document is versioned and capped at 4 MiB. Names are case-sensitive and bounded to 64 characters.
+- Persisted mutations use an OS lock plus process-local lock, strict document validation, owner-only file permissions, atomic replace, file fsync and directory fsync. This is not a credential vault.
+- Global writes/clears are shared side effects and are intentionally not classified offline-safe. Exact upstream argument parsing and serialized parity remain unverified.
 
-No runtime code changed and no tests were run. The ZIP is a historical reference snapshot, not the current repository checkout.
+## Remaining unsupported categories
+
+Arbitrary C# execution and file-tail lifecycle remain unsupported because they require a separate sandbox/host-capability boundary. The four global-variable operations now have bounded native analogues, not exact upstream compatibility.
+
+- Reference pages reviewed: **13**.
+- Exact behavioral matches: **0**; native analogues: **4**; unsupported categories remain documented.
+- No tests, builds, compilation, browser or runtime checks were run per owner direction.
