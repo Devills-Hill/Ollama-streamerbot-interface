@@ -1421,6 +1421,26 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime._handle_event(event, 0)
         self.assertEqual(runtime.snapshot()["handled_events"], 2)
 
+    def test_failed_capability_discovery_updates_error_timestamp_atomically(self):
+        from datetime import datetime, timezone
+
+        runtime = self.make_runtime()
+        runtime.connection = Mock()
+        runtime.connection.connected = threading.Event()
+        runtime.connection.connected.set()
+        runtime.connection.discover_capabilities.side_effect = RuntimeError("unsupported API")
+        runtime.refresh_capabilities()
+        discovery_thread = runtime.capability_thread
+        self.assertIsNotNone(discovery_thread)
+        discovery_thread.join(timeout=2)
+        self.assertFalse(discovery_thread.is_alive())
+
+        snapshot = runtime.snapshot()
+        self.assertEqual(snapshot["capability_status"], "failed")
+        self.assertEqual(snapshot["last_error"], "RuntimeError: unsupported API")
+        timestamp = datetime.fromisoformat(snapshot["last_error_at"])
+        self.assertEqual(timestamp.utcoffset(), timezone.utc.utcoffset(timestamp))
+
     def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
         runtime = self.make_runtime()
         runtime.connection = Mock()
