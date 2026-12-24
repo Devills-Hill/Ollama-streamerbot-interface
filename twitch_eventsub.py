@@ -989,6 +989,9 @@ class TwitchEventSubWebSocketClient:
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
+        self._notification_admitted = 0
+        self._notification_rejected = 0
+        self._notification_callback_errors = 0
 
     def _wait(self, delay):
         """Wait for a retry/poll interval, waking immediately on shutdown."""
@@ -1186,17 +1189,18 @@ class TwitchEventSubWebSocketClient:
             try:
                 admitted = self.on_event(event)
             except BaseException:
-                # Provider callbacks are an application boundary. A fatal
-                # exception in the callback must not kill the sole socket
-                # worker; classify it as a transient local delivery failure
-                # so the normal reconnect/recovery path remains in control.
-                raise TwitchEventSubTransientError(
-                    "The local event callback failed while admitting a Twitch notification."
-                ) from None
+                # A local consumer failure is not a transport failure. Twitch
+                # does not replay notifications after reconnect, so reconnecting
+                # cannot recover this delivery and would amplify local overload.
+                self._notification_callback_errors += 1
+                self._notification_rejected += 1
+                return
             if admitted is False:
-                raise TwitchEventSubTransientError(
-                    "The local event queue rejected a Twitch notification."
-                )
+                # The bounded local queue explicitly rejected this event. Keep
+                # the healthy socket alive; the runtime owns overload reporting.
+                self._notification_rejected += 1
+                return
+            self._notification_admitted += 1
             return
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
