@@ -198,3 +198,87 @@ class StreamerBotProviderAdapter:
             self.handle_log("Ignored provider event that failed normalized contract validation.")
             return
         self.on_event(normalized)
+
+def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict[str, Any]:
+    """Map supported native Twitch events into the runtime's legacy internal envelope.
+
+    The provider-neutral event remains the source of truth; this compatibility
+    shape exists only at the HeadlessRuntime consumer boundary.
+    """
+    if not isinstance(event, NormalizedEvent) or event.provider != "twitch" or event.platform != "twitch":
+        raise ValueError("A normalized Twitch event is required.")
+    data = event.data
+    meta = {
+        "provider": "twitch",
+        "channel_id": event.channel_id,
+        "delivery_id": event.delivery_id,
+    }
+    envelope = {
+        "source": "Twitch",
+        "timestamp": event.occurred_at,
+        "delivery_id": event.delivery_id,
+    }
+    if event.event_type == "channel.chat.message":
+        user = data.get("user") if isinstance(data.get("user"), dict) else {}
+        chatter = {
+            "userId": event.actor_id or data.get("user_id"),
+            "userLogin": data.get("user_login") or user.get("login"),
+            "userName": data.get("user_name") or user.get("name"),
+        }
+        envelope.update({
+            "type": "ChatMessage",
+            "data": {
+                "message": data.get("message", data.get("text", "")),
+                "user": chatter,
+                "meta": {**meta, "message_id": data.get("message_id")},
+            },
+        })
+    elif event.event_type in {"stream.online", "stream.offline"}:
+        envelope.update({
+            "type": "StreamOnline" if event.event_type == "stream.online" else "StreamOffline",
+            "data": {"stream": data, "meta": meta},
+        })
+    elif event.event_type == "channel.follow":
+        envelope.update({
+            "type": "Follow",
+            "data": {
+                "user": {
+                    "userId": event.actor_id or data.get("user_id"),
+                    "userLogin": data.get("user_login", ""),
+                    "userName": data.get("user_name", ""),
+                },
+                "followed_at": data.get("followed_at"),
+                "meta": meta,
+            },
+        })
+    elif event.event_type == "channel.raid":
+        envelope.update({
+            "type": "Raid",
+            "data": {
+                "from_broadcaster": {
+                    "userId": data.get("from_broadcaster_user_id"),
+                    "userLogin": data.get("from_broadcaster_user_login", ""),
+                    "userName": data.get("from_broadcaster_user_name", ""),
+                },
+                "to_broadcaster_login": data.get("to_broadcaster_user_login", ""),
+                "to_broadcaster_name": data.get("to_broadcaster_user_name", ""),
+                "viewers": data.get("viewers"),
+                "meta": meta,
+            },
+        })
+    elif event.event_type == "channel.subscription":
+        subscription = dict(data)
+        native_type = subscription.pop("event_type", "channel.subscribe")
+        envelope.update({
+            "type": "Subscription",
+            "data": {"subscription": subscription, "meta": {**meta, "event_type": native_type}},
+        })
+    elif event.event_type == "channel.reward_redemption":
+        envelope.update({
+            "type": "RewardRedemption",
+            "data": {"redemption": data, "meta": meta},
+        })
+    else:
+        raise ValueError("No native Twitch runtime mapper is registered for this event type.")
+    return envelope
+
