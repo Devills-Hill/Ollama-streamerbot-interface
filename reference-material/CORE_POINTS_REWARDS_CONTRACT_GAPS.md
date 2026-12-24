@@ -51,3 +51,20 @@ Do not implement points by storing balances in invocation-local variables or by 
 - Partial native matches: **0** identified.
 - Points/rewards remains unsupported in the native action schema and inspected service layer.
 - This is a contract/source audit only. No runtime code changed and no tests were run.
+
+
+## 2026-12-25 native points ledger implementation — partial, untested
+
+Added `action_points.py`, a durable points domain store with bounded/versioned JSON state, owner-only filesystem permissions, no-follow reads, cross-process locking, atomic replacement and directory synchronization. Definitions, platform-qualified immutable user balances, user/group multiplier records, explicit group-membership snapshots, a bounded transaction ledger and idempotency keys share one persisted document.
+
+The first Native Actions vertical slice is wired through the validated action schema, runtime executor registry and editor:
+- `points.definition.create` — create a named definition with currency label and non-negative integer starting balance.
+- `points.get` — retrieve a user's balance into a configurable variable (default `userPoints`).
+- `points.award` — atomically credit a user's balance.
+- `points.spend` — atomically debit; insufficient funds fail without changing the balance.
+- `points.set` — atomically set a non-negative balance.
+- `points.transfer` — debit and credit two platform-qualified immutable user IDs in one transaction; self-transfer and insufficient funds are rejected.
+
+All mutations recheck the runtime safety interlock before touching the ledger. Amounts and balances are integer bounded values; the store refuses negative balances, overflow, oversized/corrupt documents and exhausted ledger capacity. Transfers publish both ledger entries and both balance changes in the same atomic replacement. Explicit operation IDs support idempotency for callers that supply them; current Native Actions executor calls do not yet bind a durable invocation ID, so replay-safe executor idempotency is not claimed.
+
+Remaining points contract work: Check/Delete/Reset/Update user points; effective user/group multiplier policy and execution; group and bulk awards with bounded resumable batches; leaderboard output contract; Get/Reset Points Definition semantics; safe membership inventory integration; actor/audit reason propagation; action editor selection/inventory; API authorization and migration/backup policy. No tests, compilation, build, browser or runtime checks were run by owner direction. This is partial native functionality, not parity acceptance.
