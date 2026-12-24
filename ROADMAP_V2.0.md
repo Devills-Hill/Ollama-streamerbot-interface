@@ -19413,3 +19413,6 @@ Runner regression subprocess timeout was increased from 5 to 20 seconds because 
 
 
 **2026-12-24 successful-redaction regression:** added the complementary success-path test for dashboard-token redaction. A focused test emits a sentinel token; the regression checks the normal redaction path replaces it with the redaction marker in both the standalone Python log and the generated ZIP, while the run remains successful. This complements the existing fail-closed regression. Added but not executed, as requested; P0.2 acceptance remains open.
+
+
+**Successful-redaction fixture correction:** source review caught over-escaped newline sequences in the newly added success-path fixture and ZIP text join. Corrected them to real newline escapes so the generated test module is valid and the archive text is assembled as intended. No tests run; execution remains deferred.
