@@ -5424,3 +5424,5 @@ The reconnect replacement socket was held only in a worker-local variable until 
 
 
 - [x] Add an aggregate monotonic deadline to native EventSub reconciliation. The 45-second default budget is bounded to 1–180 seconds when overridden; each inventory/create HTTP timeout is clamped to the remaining budget, and no new provider operation starts after expiry. Token acquisition itself remains synchronous and cannot be forcibly interrupted, but expiry is checked immediately after it returns. Added deterministic deadline regressions; execution remains pending.
+
+- [x] Recalculate the native OAuth timeout budget independently before refresh and token-validation HTTP requests during EventSub reconciliation. EventSub now supplies a callback backed by the same monotonic deadline; providers implementing only the earlier bounded-timeout method or zero-argument method retain their compatibility paths. Added deterministic regressions for shrinking per-request timeouts and deadline callback use. Tests remain pending execution; synchronous requests already in flight remain non-preemptible.
