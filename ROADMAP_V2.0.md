@@ -4938,7 +4938,7 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 
 ## V2.0 Phase 1 — deterministic offline normalized-event replay foundation — December 24, 2026
 
-- [x] Add a bounded version-1 JSON fixture parser that validates each event through the provider-neutral `NormalizedEvent` contract; reject unknown fields, duplicate JSON keys, unsupported versions, malformed payloads, invalid UTF-8 and fixtures larger than 1 MiB or 500 events.
+- [x] Add a bounded version-1 JSON fixture parser that validates each event through the provider-neutral `NormalizedEvent` contract; reject unknown fields, duplicate JSON keys, unsupported versions, malformed or excessively nested payloads, invalid UTF-8 and fixtures larger than 1 MiB or 500 events.
 - [x] Replay fixture events deterministically through native trigger matching with a fresh deduplication scope per replay; preserve verified delivery-ID deduplication and do not invent IDs when absent.
 - [x] Keep replay matching-only: it has no provider adapters, queue, executor, inference client or outbound sink, and returns only event/match metadata.
 - [x] Add regression coverage for deterministic output, duplicate delivery suppression, missing delivery IDs, strict fixture validation and the no-execution result contract.
@@ -4953,6 +4953,7 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Exercise the real bounded native action queue, execution engine, history writer and action-level delivery handling.
 - [x] Inject an in-memory chat sink that records outbound messages and returns synthetic acknowledgements; no provider adapter, network transport or inference client is constructed.
 - [x] Reject random-number and weighted-random sub-actions in execution replay so a replay's action results remain reproducible; matching-only replay can still inspect those definitions.
+- [x] Convert deeply nested JSON decoder/normalizer recursion failures into bounded fixture-validation errors.
 - [x] Leave moderation callbacks absent and verify moderation sub-actions fail closed; verify offline-unsafe chat output is filtered before queue admission.
 - [x] Cover duplicate delivery suppression and missing delivery IDs through the actual action-service dispatch path.
 - [ ] Execute `tests/test_offline_event_replay.py`, `tests/test_action_service.py`, `tests/test_action_queue.py` and the complete offline suite on current `develop`.
