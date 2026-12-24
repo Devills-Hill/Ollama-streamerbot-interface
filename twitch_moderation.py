@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from urllib.parse import urlencode
+import json
 import requests
 from provider_contracts import DeliveryResult
 from twitch_credentials import read_twitch_credentials
@@ -10,6 +11,34 @@ BANS_URL = "https://api.twitch.tv/helix/moderation/bans"
 MODERATION_SCOPE = "moderator:manage:banned_users"
 _TIMEOUT = (5, 15)
 _MAX_ACKNOWLEDGEMENT_BYTES = 16 * 1024
+
+_ACKNOWLEDGEMENT_CHUNK_BYTES = 4096
+
+
+def _read_bounded_acknowledgement(response) -> bytes:
+    """Consume no more than the acknowledgement limit plus one byte."""
+    body = bytearray()
+    for chunk in response.iter_content(chunk_size=_ACKNOWLEDGEMENT_CHUNK_BYTES):
+        if not chunk:
+            continue
+        if not isinstance(chunk, (bytes, bytearray)):
+            raise ValueError("invalid acknowledgement stream")
+        remaining = _MAX_ACKNOWLEDGEMENT_BYTES + 1 - len(body)
+        body.extend(chunk[:remaining])
+        if len(body) > _MAX_ACKNOWLEDGEMENT_BYTES:
+            raise ValueError("oversized acknowledgement")
+    return bytes(body)
+
+
+def _verified_acknowledgement(response, broadcaster_id: str, moderator_id: str, user_id: str) -> bool:
+    payload = json.loads(_read_bounded_acknowledgement(response))
+    records = payload.get("data") if isinstance(payload, dict) else None
+    return (isinstance(records, list) and len(records) == 1
+            and isinstance(records[0], dict)
+            and records[0].get("broadcaster_id") == broadcaster_id
+            and records[0].get("moderator_id") == moderator_id
+            and records[0].get("user_id") == user_id)
+
 
 
 class TwitchModerationClient:
@@ -49,34 +78,32 @@ class TwitchModerationClient:
                          "Content-Type": "application/json"},
                 json={"data": {"user_id": user_id.strip(), "duration": duration_seconds, "reason": reason}},
                 timeout=_TIMEOUT,
+                stream=True,
             )
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Timeout result is unknown; automatic retry is unsafe.")
         except requests.RequestException:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Moderation request outcome is unknown.")
-        if response.status_code == 200:
-            try:
-                raw = getattr(response, "content", None)
-                if isinstance(raw, (bytes, bytearray)) and len(raw) > _MAX_ACKNOWLEDGEMENT_BYTES:
-                    raise ValueError("oversized acknowledgement")
-                payload = response.json()
-                records = payload.get("data") if isinstance(payload, dict) else None
-                if (not isinstance(records, list) or len(records) != 1
-                        or not isinstance(records[0], dict)
-                        or records[0].get("broadcaster_id") != self.broadcaster_user_id
-                        or records[0].get("moderator_id") != moderator_id
-                        or records[0].get("user_id") != user_id.strip()):
-                    raise ValueError("ack")
-            except (ValueError, TypeError):
-                return DeliveryResult("twitch", "twitch", "unknown", detail="Moderation acknowledgement could not be verified.")
-            return DeliveryResult("twitch", "twitch", "sent", detail="Timeout confirmed by Twitch.")
-        if response.status_code in (401, 403):
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator authorization or channel permissions.")
-        if response.status_code in (400, 404):
-            return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the moderation target or request.")
-        if response.status_code in (409, 429) or response.status_code >= 500:
-            return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation service is temporarily unavailable.")
-        return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
+
+        try:
+            if response.status_code == 200:
+                try:
+                    if not _verified_acknowledgement(response, self.broadcaster_user_id, moderator_id, user_id.strip()):
+                        raise ValueError("ack")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Moderation acknowledgement could not be verified.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Moderation acknowledgement stream was interrupted.")
+                return DeliveryResult("twitch", "twitch", "sent", detail="Timeout confirmed by Twitch.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator authorization or channel permissions.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the moderation target or request.")
+            if response.status_code in (409, 429) or response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation service is temporarily unavailable.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
+        finally:
+            response.close()
 
 
     def ban_user(self, user_id: str, reason: str = "") -> DeliveryResult:
@@ -116,35 +143,33 @@ class TwitchModerationClient:
                     headers={**headers, "Content-Type": "application/json"},
                     json={"data": {"user_id": user_id.strip(), "reason": reason}},
                     timeout=_TIMEOUT,
+                    stream=True,
                 )
             else:
-                response = self.session.delete(url, headers=headers, timeout=_TIMEOUT)
+                response = self.session.delete(url, headers=headers, timeout=_TIMEOUT, stream=True)
         except requests.Timeout:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Moderation result is unknown; automatic retry is unsafe.")
         except requests.RequestException:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Moderation request outcome is unknown.")
-        if operation == "unban" and response.status_code == 204:
-            return DeliveryResult("twitch", "twitch", "sent", detail="Unban confirmed by Twitch.")
-        if operation == "ban" and response.status_code == 200:
-            try:
-                raw = getattr(response, "content", None)
-                if isinstance(raw, (bytes, bytearray)) and len(raw) > _MAX_ACKNOWLEDGEMENT_BYTES:
-                    raise ValueError("oversized acknowledgement")
-                payload = response.json()
-                records = payload.get("data") if isinstance(payload, dict) else None
-                if (not isinstance(records, list) or len(records) != 1
-                        or not isinstance(records[0], dict)
-                        or records[0].get("broadcaster_id") != self.broadcaster_user_id
-                        or records[0].get("moderator_id") != moderator_id
-                        or records[0].get("user_id") != user_id.strip()):
-                    raise ValueError("ack")
-            except (ValueError, TypeError):
-                return DeliveryResult("twitch", "twitch", "unknown", detail="Ban acknowledgement could not be verified.")
-            return DeliveryResult("twitch", "twitch", "sent", detail="Permanent ban confirmed by Twitch.")
-        if response.status_code in (401, 403):
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator authorization or channel permissions.")
-        if response.status_code in (400, 404):
-            return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the moderation target or request.")
-        if response.status_code in (409, 429) or response.status_code >= 500:
-            return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation service is temporarily unavailable.")
-        return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
+
+        try:
+            if operation == "unban" and response.status_code == 204:
+                return DeliveryResult("twitch", "twitch", "sent", detail="Unban confirmed by Twitch.")
+            if operation == "ban" and response.status_code == 200:
+                try:
+                    if not _verified_acknowledgement(response, self.broadcaster_user_id, moderator_id, user_id.strip()):
+                        raise ValueError("ack")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Ban acknowledgement could not be verified.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Ban acknowledgement stream was interrupted.")
+                return DeliveryResult("twitch", "twitch", "sent", detail="Permanent ban confirmed by Twitch.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator authorization or channel permissions.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the moderation target or request.")
+            if response.status_code in (409, 429) or response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation service is temporarily unavailable.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
+        finally:
+            response.close()
