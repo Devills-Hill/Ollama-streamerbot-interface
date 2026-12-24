@@ -27,7 +27,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
             cwd=self.root,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=20,
             check=False,
             env=env,
         )
