@@ -109,6 +109,14 @@ class ProviderContractTests(unittest.TestCase):
             NormalizedEvent(**{**values, "data": {"bad": object()}})
         with self.assertRaises(ValueError):
             NormalizedEvent(**{**values, "data": {"text": "x" * 17000}})
+        deeply_nested = {}
+        cursor = deeply_nested
+        for _ in range(1500):
+            child = {}
+            cursor["child"] = child
+            cursor = child
+        with self.assertRaises(ValueError):
+            NormalizedEvent(**{**values, "data": deeply_nested})
 
     def test_capability_states_are_explicit(self):
         self.assertEqual(Capability("chat.output", "unknown").state, "unknown")
