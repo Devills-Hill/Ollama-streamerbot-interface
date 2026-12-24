@@ -5307,3 +5307,12 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Reject duplicate object keys, including nested objects, to avoid ambiguous provider acknowledgement and metadata interpretation.
 - [x] Add focused regression cases for each non-standard constant and duplicate-key behavior.
 - [ ] Execute helper and dependent Twitch transport tests on a clean current-head checkout; broader Phase 0 validation remains open.
+
+
+### Twitch provider JSON encoding and parser regression execution — 2026-12-24
+
+- [x] Require strict UTF-8 decoding before JSON parsing; reject UTF-16/UTF-32 auto-detection.
+- [x] Corrected a malformed escaped-newline sequence in the prior parser edit that made the module syntactically invalid; the corrected source was re-fetched and compiled.
+- [x] Execute the isolated helper regression suite from the exact current `twitch_http.py` and `tests/test_twitch_http.py` contents fetched from `develop`: 8 tests passed.
+- [x] Run `py_compile` against those two fetched files successfully.
+- [ ] Execute the dependent Twitch transport tests and complete application regression from a clean checkout; Phase 0 exit remains open.
