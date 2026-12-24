@@ -68,10 +68,10 @@ Any future user-group feature requires provider-qualified user identity, group l
 ## Summary and compatibility disposition
 
 - **17** reference pages reviewed in this slice.
-- **0** exact native sub-action matches identified.
+- Native analogues now exist for all four quote sub-actions and both local-signal sub-actions; exact upstream acceptance remains open.
 - Native interval triggers are a related capability, but do not implement Set Timer State.
 - Native event triggers/manual invocation do not implement custom-event dispatch or trigger-state mutation.
-- No quote store, local-signal broker, audio backend, host keyboard/process/notification adapter or user-group service was identified.
+- No native audio backend, host keyboard/process/notification adapter or user-group service was identified.
 - The Clear Users From Group reference is explicitly incomplete; its contract remains unknown.
 - These findings are scoped to the inspected current source boundaries and historical reference archive. They do not prove the absence of every possible indirect or external integration.
 
