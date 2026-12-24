@@ -5192,3 +5192,8 @@ A provider lifecycle audit found that optional EventSub subscription families we
 ## Native Twitch subscription capability accuracy — 2026-12-24
 
 A follow-up to optional EventSub failure isolation found that provider capability reporting still advertised stream lifecycle, follow and raid as supported unconditionally, even when the latest subscription attempt had failed or had not yet run. These capability states now derive from the worker's per-family subscription status: enabled maps to supported, a recorded failure maps to unsupported, and no attempt maps to unknown. Broadcaster subscription capability also distinguishes unavailable from not-yet-known. Added regressions for mixed success/failure and pre-subscription unknown states. Tests are committed but **not executed**; live provider and full acceptance remain open.
+
+
+## Native Twitch broadcaster capability independence — 2026-12-24
+
+A capability audit found that Channel Points redemption and channel-subscription capabilities were both derived from one aggregate broadcaster status. If one optional subscription succeeded and the other failed, the aggregate was unavailable and incorrectly marked both capabilities unsupported. Each capability now derives from its own per-family EventSub result: supported on success, unsupported on a recorded failure, and unknown before an attempt. Added partial-success and pre-attempt regressions. Tests are committed but **not executed**; live provider acceptance remains open.
