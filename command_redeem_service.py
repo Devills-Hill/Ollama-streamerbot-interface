@@ -146,6 +146,77 @@ class NativeDispatchService:
             return False, "malformed_event_or_catalog"
         return self.submit(provider_delivery_id.strip(), profile, context)
 
+    def submit_twitch_chat_command_event(self, provider_delivery_id: str, message: Any,
+                                          context: Any, profiles: Any) -> tuple[bool, str]:
+        """Resolve a native Twitch chat command by exact saved command label.
+
+        Twitch EventSub message IDs are the delivery identity. Command resource
+        IDs and message text are never promoted to delivery identity.
+        """
+        if (not isinstance(provider_delivery_id, str) or not provider_delivery_id.strip()
+                or len(provider_delivery_id) > 256
+                or any(ord(char) < 32 for char in provider_delivery_id)):
+            return False, "delivery_identity_missing"
+        if not isinstance(message, str) or not message.strip() or len(message) > 500:
+            return False, "invalid_message"
+        if not isinstance(profiles, list):
+            return False, "invalid_profiles"
+        parts = message.strip().split(None, 1)
+        command = parts[0]
+        if not command.startswith("!") or len(command) > 160:
+            return False, "not_a_command"
+        matches = [
+            item for item in profiles
+            if isinstance(item, dict) and item.get("kind") == "command"
+            and isinstance(item.get("display_name"), str)
+            and item["display_name"].strip().casefold() == command.casefold()
+        ]
+        if len(matches) != 1:
+            return False, "unmatched_or_ambiguous"
+        event_context = dict(context) if isinstance(context, dict) else None
+        if event_context is None:
+            return False, "invalid_context"
+        event_context.update({
+            "kind": "command",
+            "command": command,
+            "input": parts[1] if len(parts) > 1 else "",
+            "provider_delivery_id": provider_delivery_id.strip(),
+        })
+        return self.submit(provider_delivery_id.strip(), matches[0], event_context)
+
+    def submit_twitch_reward_event(self, provider_delivery_id: str, reward: Any,
+                                   context: Any, profiles: Any) -> tuple[bool, str]:
+        """Resolve a reward using its stable Twitch reward-definition ID."""
+        if (not isinstance(provider_delivery_id, str) or not provider_delivery_id.strip()
+                or len(provider_delivery_id) > 256
+                or any(ord(char) < 32 for char in provider_delivery_id)):
+            return False, "delivery_identity_missing"
+        if not isinstance(reward, dict):
+            return False, "invalid_reward"
+        reward_id = reward.get("id")
+        if not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 160:
+            return False, "reward_identity_missing"
+        if not isinstance(profiles, list):
+            return False, "invalid_profiles"
+        canonical_id = "twitch:redeem:" + reward_id.strip()
+        matches = [
+            item for item in profiles
+            if isinstance(item, dict) and item.get("kind") == "redeem"
+            and item.get("id") == canonical_id
+        ]
+        if len(matches) != 1:
+            return False, "unmatched_or_ambiguous"
+        event_context = dict(context) if isinstance(context, dict) else None
+        if event_context is None:
+            return False, "invalid_context"
+        event_context.update({
+            "kind": "redeem",
+            "reward": reward.get("title", ""),
+            "reward_cost": reward.get("cost", 0),
+            "provider_delivery_id": provider_delivery_id.strip(),
+        })
+        return self.submit(provider_delivery_id.strip(), matches[0], event_context)
+
     def run_one(self, handler: Callable[[DispatchEnvelope], Any], *,
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                 timeout: float = 0.0) -> tuple[bool, str]:
