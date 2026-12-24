@@ -1684,3 +1684,36 @@ class TwitchEventSubInterruptibleWaitTests(unittest.TestCase):
         )
         self.assertFalse(client._wait(0.125))
         self.assertEqual(delays, [0.125])
+
+
+class TwitchEventSubReconnectShutdownTests(unittest.TestCase):
+    def test_reconnect_signal_after_shutdown_does_not_open_replacement_socket(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        connected_urls = []
+        sockets = []
+
+        def connect(url):
+            connected_urls.append(url)
+            sock = FakeSocket()
+            sockets.append(sock)
+            return sock
+
+        def serve(_sock):
+            client._request_stop()
+            raise _ReconnectRequested("wss://eventsub.wss.twitch.tv/ws?session=reconnect")
+
+        client._connect = connect
+        client._welcome = lambda _sock, **_kwargs: ("session-1", 10)
+        client._subscribe = lambda _session_id: None
+        client._serve = serve
+        self.assertTrue(client.start())
+        client._thread.join(timeout=1)
+
+        self.assertFalse(client._thread.is_alive())
+        self.assertEqual(connected_urls, [EVENTSUB_URL])
+        self.assertEqual(len(sockets), 1)
+        self.assertTrue(sockets[0].closed)
+        self.assertEqual(client.state, "stopped")
