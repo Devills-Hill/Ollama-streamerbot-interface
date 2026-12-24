@@ -248,6 +248,23 @@ class TwitchHelixTests(unittest.TestCase):
             self.client.get_streams(user_ids=["123"])
         self.assertTrue(self.session.response.closed)
 
+    def test_stream_lookup_accepts_opaque_ids_with_zero_and_x_characters(self):
+        self.session.get.return_value = response(200, {
+            "data": [{
+                "id": "0123x4567890",
+                "user_id": "123",
+                "started_at": "2026-12-23T12:00:00Z",
+            }]
+        })
+        self.assertEqual(
+            self.client.get_streams(user_ids=["123"]),
+            [{
+                "user_id": "123",
+                "stream_id": "0123x4567890",
+                "started_at": "2026-12-23T12:00:00Z",
+            }],
+        )
+
     def test_stream_lookup_rejects_unbounded_or_controlled_stream_ids(self):
         for stream_id in ("", " ", "stream\\n1", "x" * 257):
             with self.subTest(stream_id=repr(stream_id)):
