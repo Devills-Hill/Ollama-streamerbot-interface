@@ -5015,3 +5015,12 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Preserve the documented limitation that the operation already inside the provider call may complete; emergency stop is not remote cancellation.
 - [ ] Execute the expanded focused concurrency tests and complete HeadlessRuntime suite on current `develop`.
 - [ ] Retain this cross-operation regression matrix whenever new outbound provider operations are introduced.
+
+
+## V2.0 Native Actions — manual-trigger definition snapshot consistency — December 24, 2026
+
+- [x] Close a time-of-check/time-of-use gap in guarded manual trigger invocation: validate the trigger and parent action from one definition-store snapshot, then queue that exact action snapshot rather than reloading the action by ID.
+- [x] Add a service regression proving snapshot submission does not perform a second definition-store read after the guarded caller has selected the validated revision.
+- [x] Update the manual-trigger API source-contract regression to require the snapshot-preserving runtime entry point.
+- [ ] Execute the focused service and webapp tests and browser-check manual trigger invocation while another editor session changes or disables the saved action.
+- [ ] Preserve the rule that synthetic trigger-match tests never queue or execute actions.
