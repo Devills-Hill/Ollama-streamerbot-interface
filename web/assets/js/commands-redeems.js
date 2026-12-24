@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], nativeBroadcasterId="", selected=null, busy=false;
+let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){return item.identity||("streamerbot:command-name:"+item.name)}
@@ -41,7 +41,7 @@ function selectItem(item,existing){
  $("commands-redeems-permission").value=profile.permission;
  $("commands-redeems-editor-title").textContent=item.kind==="command"?"Command profile":"Redeem profile";
  $("commands-redeems-preview-result").textContent="Preview has not been run.";
- renderHistory(profile.id);
+ loadHistory(profile.id,0);
  if(item.kind==="redeem"&&nativeBroadcasterId)loadRedemptions(item.reward?.id||item.id.split(":").pop());
 }
 async function loadRedemptions(rewardId){
@@ -68,17 +68,37 @@ async function loadRedemptions(rewardId){
   });
  }catch(error){panel.textContent="Could not load redemptions: "+error.message;}
 }
-function renderHistory(profileId){
+async function loadHistory(profileId,offset=0){
  const anchor=$("commands-redeems-preview-result");if(!anchor)return;
+ historyOffset=offset;
  let panel=$("commands-redeems-history");
  if(!panel){panel=document.createElement("section");panel.id="commands-redeems-history";panel.className="card";panel.style.marginTop="12px";anchor.parentElement.append(panel);}
  panel.replaceChildren();
- const heading=document.createElement("h3");heading.textContent="Recent dispatch history";panel.append(heading);
- const records=historyRecords.filter(item=>item.profile_id===profileId).slice(0,20);
- if(!records.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No retained dispatch history for this profile.";panel.append(empty);return;}
+ const heading=document.createElement("h3");heading.textContent="Dispatch history";panel.append(heading);
+ const controls=document.createElement("div");controls.className="grid";
+ const filterWrap=document.createElement("label");filterWrap.textContent="Outcome ";
+ const filter=document.createElement("select");
+ [["","All outcomes"],["admitted","Admitted"],["dispatched_to_handler","Dispatched"],["suppressed","Suppressed"],["handler_failed","Handler failed"],["rng_failed","RNG failed"],["rng_unavailable","RNG unavailable"],["reservation_lost","Reservation lost"],["queue_full","Queue full"],["duplicate","Duplicate"],["invalid_profile","Invalid profile"],["unmatched_or_ambiguous","Unmatched / ambiguous"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;filter.append(option)});
+ filter.value=historyOutcome;filter.onchange=()=>{historyOutcome=filter.value;loadHistory(profileId,0)};filterWrap.append(filter);controls.append(filterWrap);
+ const clear=document.createElement("button");clear.type="button";clear.className="secondary";clear.textContent="Delete this profile's history";
+ clear.onclick=async()=>{if(busy||!confirm("Permanently delete retained dispatch history for this profile?"))return;busy=true;clear.disabled=true;
+  try{const result=await api("/api/v1/commands-redeems/history/delete",{method:"POST",body:JSON.stringify({profile_id:profileId,expected_revision:historyRevision})});historyRevision=result.revision;status("Deleted "+result.removed+" history record(s).");await loadHistory(profileId,0);}
+  catch(error){status("History was not deleted. Refresh and retry if appropriate. "+error.message);clear.disabled=false;}
+  finally{busy=false;}
+ };controls.append(clear);panel.append(controls);
  const list=document.createElement("ol");
- records.forEach(item=>{const row=document.createElement("li");row.textContent=item.occurred_at+" · "+item.outcome+" · event "+item.event_fingerprint;list.append(row);});
- panel.append(list);
+ try{
+  const query=new URLSearchParams({profile_id:profileId,limit:"20",offset:String(offset)});if(historyOutcome)query.set("outcome",historyOutcome);
+  const data=await api("/api/v1/commands-redeems/history?"+query.toString());
+  historyRevision=data.revision;
+  (data.records||[]).forEach(item=>{const row=document.createElement("li");row.textContent=item.occurred_at+" · "+item.outcome+" · event "+item.event_fingerprint;list.append(row);});
+  if(!list.children.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No retained history matches this filter.";panel.append(empty);}else panel.append(list);
+  const paging=document.createElement("div");paging.style.marginTop="8px";
+  const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous";previous.disabled=offset<=0;previous.onclick=()=>loadHistory(profileId,Math.max(0,offset-20));
+  const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next";next.disabled=!data.has_more;next.onclick=()=>loadHistory(profileId,offset+20);
+  const page=document.createElement("span");page.textContent=" Page "+(Math.floor(offset/20)+1)+" of "+Math.max(1,Math.ceil(data.matching/20))+" · "+data.matching+" matching / "+data.retained+" retained ";
+  paging.append(previous,page,next);panel.append(paging);
+ }catch(error){const failure=document.createElement("p");failure.textContent="History unavailable: "+error.message;panel.append(failure);}
 }
 async function load(){
  try{
