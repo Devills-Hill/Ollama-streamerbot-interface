@@ -350,6 +350,11 @@ def execute_runtime_event_fixture(
                 time.sleep(0.01)
             if runtime.event_queue.unfinished_tasks:
                 raise TimeoutError("Offline runtime event consumer did not drain the fixture queue.")
+            # The consumer always calls task_done(), including after an
+            # unhandled event exception. Queue drainage alone therefore does
+            # not prove that the fixture was processed successfully.
+            if runtime._last_error:
+                raise RuntimeError("Offline runtime event consumer reported an error.")
             terminal = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}
             jobs_by_id: dict[str, dict[str, Any]] = {}
             while time.monotonic() < deadline:
