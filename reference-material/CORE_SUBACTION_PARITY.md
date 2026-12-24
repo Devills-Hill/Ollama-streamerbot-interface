@@ -384,3 +384,8 @@ The active journal reader now preserves a pre-stream setup/validation failure if
 ## Cross-cutting recovery safety — bounded active-journal reads
 
 The active invocation journal reader now caps the actual read at MAX_BYTES + 1 and verifies descriptor metadata again after reading, rejecting concurrent growth or mutation rather than trusting only the initial size. Focused regressions are committed but not executed. This is journal recovery hardening, not a Core sub-action parity or runtime-acceptance claim.
+
+
+## Cross-cutting recovery safety — bounded-read regression follow-up
+
+Corrected the journal-growth regression assertion and added same-size content-rewrite coverage to exercise the post-read metadata check. Tests are committed but not executed; this remains recovery hardening only, not Core sub-action parity.
