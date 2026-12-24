@@ -72,6 +72,25 @@ class DispatchGateTests(unittest.TestCase):
         self.assertTrue(gate.commit(token))
         self.assertEqual(gate.evaluate(p, {}, now=101)[1], "cooldown")
 
+
+    def test_non_finite_timestamps_are_rejected_without_reserving_capacity(self):
+        gate = DispatchGate()
+        p = profile()
+        for timestamp in (float("nan"), float("inf"), float("-inf")):
+            accepted, reason, token = gate.reserve(p, {}, now=timestamp)
+            self.assertFalse(accepted)
+            self.assertEqual(reason, "invalid_policy")
+            self.assertIsNone(token)
+        self.assertTrue(gate.evaluate(p, {}, now=1)[0])
+
+    def test_non_finite_clock_output_fails_closed(self):
+        for timestamp in (float("nan"), float("inf"), float("-inf")):
+            gate = DispatchGate(clock=lambda value=timestamp: value)
+            accepted, reason, token = gate.reserve(profile(), {})
+            self.assertFalse(accepted)
+            self.assertEqual(reason, "invalid_policy")
+            self.assertIsNone(token)
+
     def test_permission_resolver_exception_fails_closed(self):
         gate = DispatchGate()
         def broken(*_):
