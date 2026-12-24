@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionLoadToken=0;
+let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionLoadToken=0, redemptionLastListAt=0;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -164,7 +164,8 @@ function startRedemptionReconciliation(rewardId){
    const changed=redemptionSyncRevision!==null&&revision!==redemptionSyncRevision;
    const reconnected=redemptionSyncState!==""&&redemptionSyncState!=="connected"&&stateKey==="connected";
    redemptionSyncRevision=revision;redemptionSyncState=stateKey;
-   if(changed||reconnected)await loadRedemptions(rewardId);
+   const periodicReconcile=Date.now()-redemptionLastListAt>=60000;
+   if(changed||reconnected||periodicReconcile)await loadRedemptions(rewardId);
   }catch(_error){/* Retry on the next poll; Helix list remains authoritative. */}
  },10000);
 }
@@ -172,7 +173,7 @@ async function loadRedemptions(rewardId, requestedCursor){
  const anchor=$("commands-redeems-history");if(!anchor||!rewardId)return;
  if(redemptionRewardId!==rewardId){
   redemptionRewardId=rewardId;redemptionCursors=[null];redemptionPageIndex=0;
-  redemptionSyncRevision=null;redemptionSyncState="";
+  redemptionSyncRevision=null;redemptionSyncState="";redemptionLastListAt=0;
   if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}
   startRedemptionReconciliation(rewardId);
  }
@@ -185,6 +186,7 @@ async function loadRedemptions(rewardId, requestedCursor){
   const request={action:"list",reward_id:rewardId,status:"UNFULFILLED",first:50};if(cursor)request.after=cursor;
   const data=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify(request)});
   if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
+  redemptionLastListAt=Date.now();
   panel.replaceChildren();const heading=document.createElement("h3");heading.textContent="Unfulfilled reward redemptions";panel.append(heading);
   const items=data.redemptions||[];
   if(!items.length){const empty=document.createElement("p");empty.textContent="No unfulfilled redemptions on this page.";panel.append(empty);}
