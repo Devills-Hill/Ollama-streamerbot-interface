@@ -3621,5 +3621,29 @@ class NativeCommandRedeemBuiltinTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+class NativeRewardPermissionResolutionTests(unittest.TestCase):
+    def test_reward_permissions_delegate_to_verified_provider_role_lookup(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": True},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-reward-permission-")),
+        )
+        class FakeAdapter:
+            def __init__(self):
+                self.calls = []
+            def resolve_reward_permission(self, permission, user_id):
+                self.calls.append((permission, user_id))
+                return permission == "moderator" and user_id == "viewer-1"
+        adapter = FakeAdapter()
+        runtime.native_twitch_adapter = adapter
+        try:
+            context = {"kind": "redeem", "user_id": "viewer-1"}
+            self.assertTrue(runtime._resolve_native_command_permission("moderator", context))
+            self.assertFalse(runtime._resolve_native_command_permission("vip", context))
+            self.assertEqual(adapter.calls, [("moderator", "viewer-1"), ("vip", "viewer-1")])
+        finally:
+            runtime.native_action_service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
