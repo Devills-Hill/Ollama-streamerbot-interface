@@ -249,7 +249,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit("same-id", valid_profile(), context),
                          (False, "duplicate"))
 
-    def test_transient_handler_failure_allows_same_delivery_retry(self):
+    def test_handler_failure_suppresses_retry_for_ambiguous_delivery(self):
         service = NativeDispatchService()
         configured = valid_profile(cooldown_seconds=30)
         service.submit("retry-me", configured, {"kind": "command"})
@@ -258,9 +258,10 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "handler_failed"))
         self.assertEqual(service.submit("retry-me", configured,
                                         {"kind": "command"}),
-                         (True, "queued"))
-        self.assertEqual(service.run_one(lambda _: None),
-                         (True, "dispatched_to_handler"))
+                         (False, "duplicate"))
+        # The cooldown reservation is released even though the delivery ID is retained.
+        self.assertEqual(service.submit("new-delivery", configured,
+                                        {"kind": "command"}), (True, "queued"))
 
     def test_rng_unavailable_allows_same_delivery_retry(self):
         service = NativeDispatchService()
@@ -278,7 +279,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(service.run_one(lambda _: None),
                              (True, "dispatched_to_handler"))
 
-    def test_fatal_handler_failure_isolated_and_delivery_can_retry(self):
+    def test_fatal_handler_failure_isolated_and_duplicate_delivery_suppressed(self):
         service = NativeDispatchService()
         profile = valid_profile()
         service.submit("fatal-delivery", profile, {"kind": "command"})
@@ -286,13 +287,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(
             lambda _: (_ for _ in ()).throw(SystemExit("sensitive payload token-456"))),
             (False, "handler_failed"))
-        # Fatal exception details never become the dispatch result, and the
-        # failed delivery is released for a provider-controlled retry.
+        # Fatal exception details stay hidden and an ambiguous delivery is not
+        # automatically replayed after the handler boundary was entered.
         self.assertEqual(service.submit("fatal-delivery", profile,
+                                        {"kind": "command"}), (False, "duplicate"))
+        self.assertEqual(service.submit("later-delivery", profile,
                                         {"kind": "command"}), (True, "queued"))
         self.assertEqual(service.run_one(reached.append),
                          (True, "dispatched_to_handler"))
         self.assertEqual(len(reached), 1)
+
+    def test_reservation_loss_after_handler_suppresses_ambiguous_retry(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        service.submit("reservation-lost", profile, {"kind": "command"})
+        side_effects = []
+        with patch.object(service.gate, "commit", return_value=False):
+            self.assertEqual(service.run_one(lambda _: side_effects.append("sent")),
+                             (False, "reservation_lost"))
+        self.assertEqual(side_effects, ["sent"])
+        self.assertEqual(service.submit("reservation-lost", profile,
+                                        {"kind": "command"}), (False, "duplicate"))
 
     def test_handler_failure_isolated(self):
         service = NativeDispatchService()
