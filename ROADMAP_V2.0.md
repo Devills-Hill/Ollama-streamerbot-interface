@@ -6088,3 +6088,8 @@ The candidate-copy reader previously allowed an `os.close(source_fd)` failure in
 ## Restore candidate source-read error precedence — 2026-12-24
 
 The confirmed restore path had the same exception-precedence gap previously corrected in candidate creation: an error while reading/validating the restore candidate could be replaced by an `os.close(source_fd)` failure in `finally`. The restore reader now closes once and preserves the primary read/validation exception, chaining a close failure as secondary context. Added a regression that allows the preview read, then injects a restore-time candidate read failure followed by close-after-release; it asserts the original error remains primary, the candidate and active journal remain unchanged, and no restore temporary is left behind. Source/test committed; execution remains pending.
+
+
+## Active-journal preview error precedence — 2026-12-24
+
+`journal_restore_preview()` read the active journal under a file descriptor but allowed a close failure in `finally` to replace an earlier read/validation error. It now preserves the primary preview exception and chains a close error; the descriptor is still closed only once. Added a combined-failure regression using a generated private restore candidate and asserting the active journal remains unchanged. Also corrected the preceding restore-candidate close-precedence regression to capture and compare the candidate's pre-operation bytes explicitly. Source/test committed; execution remains pending.
