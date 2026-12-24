@@ -4771,3 +4771,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Move native connection-status queue draining outside the runtime state-lock critical section to preserve the admission-lock → state-lock order.
 - [x] Add a regression proving reconnect status can wait for queue draining without blocking independent runtime state access.
 - [ ] Execute both admission lock-order regressions plus runtime stop/reconnect tests; no execution evidence is available yet. No GitHub Actions.
+
+
+## Native Twitch EventSub — runtime admission rejection reconnect path — December 24, 2026
+
+- [x] Verify an explicit runtime queue rejection propagates as a transient EventSub failure.
+- [x] Add a worker-loop regression proving the WebSocket client transitions to reconnecting and attempts a fresh connection after local admission rejection.
+- [x] Keep delivery guarantees conservative: reconnect is transport recovery, not proof that Twitch replays the rejected notification; no local durable spool or exactly-once claim is implemented.
+- [ ] Execute EventSub/runtime tests and controlled live saturation tests; establish provider redelivery behavior from documented contracts before making stronger recovery claims. No GitHub Actions.
