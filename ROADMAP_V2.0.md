@@ -5225,3 +5225,8 @@ A follow-up review of partial subscription isolation found that authentication a
 ## EventSub authorization revocation state retention — 2026-12-24
 
 A lifecycle audit found that the worker's unconditional final transition to stopped overwrote the more useful authorization_revoked/authorization_error terminal state. Revocation of an optional event type also left its family capability reported as enabled. The worker now preserves terminal authorization states after exit, and a revocation marks the affected optional family unavailable while leaving unrelated families unchanged. Added regressions for family degradation and terminal-state retention through worker exit. Tests are committed but **not executed**.
+
+
+## EventSub broadcaster aggregate partial-state accuracy — 2026-12-24
+
+A follow-up to revocation handling found the aggregate broadcaster subscription diagnostic still reported unavailable when one of its two independent families remained enabled. The aggregate now reports partial on mixed success, both after fresh-session setup and after revocation of one family; it reports enabled only when both are enabled and unavailable when neither is enabled. Added regression coverage for setup and revocation transitions. Tests are committed but **not executed**.
