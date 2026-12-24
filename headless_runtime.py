@@ -959,7 +959,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if adapter is self.provider_adapter and adapter.is_connected:
                     with self._lock:
                         self.capability_status = "failed"
-                        self._last_error = f"{type(exc).__name__}: {exc}"[:300]
+                        # Exception text can contain provider payloads, user content or secrets.
+                    # Keep diagnostics actionable without copying that data into status/logs.
+                    self._last_error = f"{type(exc).__name__}: event handler failed"
                         self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     self._log(f"Streamer.bot capability discovery failed: {type(exc).__name__}")
             finally:
@@ -2299,7 +2301,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._last_error = f"{type(exc).__name__}: {exc}"[:300]
                     self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     self._event_consumer_error_count += 1
-                self._log(f"Event handling failed: {type(exc).__name__}: {exc}")
+                self._log(f"Event handling failed: {type(exc).__name__}.")
             finally:
                 self.event_queue.task_done()
 
