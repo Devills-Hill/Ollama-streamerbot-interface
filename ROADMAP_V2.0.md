@@ -19755,3 +19755,10 @@ Implemented in source: `command_redeem_dedupe.py` now maintains a separate bound
 Implemented the application-owned membership domain foundation in `membership_groups.py`: bounded versioned persistence; provider/platform/account/immutable-user identity keys with mutable login/display labels; unique group names; bounded groups/members; revision-checked CRUD and membership queries; atomic replacement with file and directory fsync; private file/lock validation and cross-process advisory locking; strict duplicate-key/document validation; export and validated replacement-import preview/import. Regression coverage added but not executed.
 
 Still open: unresolved legacy member representation and verification workflow; backup/migration integration; web/API workspace and native action-executor integration; concurrency/restart execution and operator acceptance. This is not Twitch platform user groups and does not claim complete Streamer.bot parity.
+
+
+## P2 — membership groups authenticated control-plane integration — 2026-12-24
+
+Added an authenticated GET inventory endpoint (`GET /api/v1/membership-groups`) and mutation endpoints for group create/rename/delete, member add/remove, import preview and explicit-confirmation replacement import. Mutations require the expected document revision and use the domain store's cross-process transaction lock. Stale revisions return HTTP 409; missing groups return 404; invalid requests return bounded errors. Mutations emit privacy-minimal audit events (group ID/count only, never member labels or identity values). The store is rooted in `DATA_DIR`, so the existing application backup inventory/restore captures it automatically. Added API wiring regression coverage; tests remain unexecuted.
+
+Still open: dashboard workspace/client, native action condition integration, legacy membership migration and unresolved identity resolution, backup/restore operator UX, and concurrency/restart acceptance. The API is authenticated and origin-checked by the existing mutation middleware; it does not expose a public or provider-platform group endpoint.
