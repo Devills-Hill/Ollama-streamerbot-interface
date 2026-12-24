@@ -231,7 +231,7 @@ async function loadHistory(profileId,offset=0){
 async function load(){
  try{
   const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
-  $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
+  $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" app-manageable channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
   renderList();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
