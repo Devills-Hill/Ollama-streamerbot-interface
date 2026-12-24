@@ -822,6 +822,44 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(runtime.snapshot()["event_reactions_sent"], 1)
 
+    def test_native_ad_break_event_reaches_actions_and_event_reaction_pipeline(self):
+        runtime = self.make_runtime()
+        try:
+            runtime.connected.set()
+            runtime.stream_live.set()
+            with patch.object(runtime.native_action_service, "dispatch_event") as dispatch, \
+                 patch.object(runtime, "_maybe_react_to_event") as react:
+                runtime._handle_event({
+                    "source": "Twitch", "type": "AdBreakStarting",
+                    "timestamp": "2026-12-24T12:00:00Z", "delivery_id": "ad-delivery-1",
+                    "data": {
+                        "lengthSeconds": 90, "isAutomatic": True,
+                        "createdAt": "2026-12-24T12:00:00Z",
+                        "requestor": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                        "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                        "meta": {"provider": "twitch", "channel_id": "channel-1",
+                                 "delivery_id": "ad-delivery-1"},
+                    },
+                }, runtime.session_generation)
+            self.assertEqual(dispatch.call_count, 1)
+            normalized = dispatch.call_args.args[0]
+            self.assertEqual(normalized.event_type, "channel.ad_break.begin")
+            self.assertEqual(normalized.account_id, "channel-1")
+            self.assertEqual(normalized.data["duration_seconds"], 90)
+            react.assert_called_once_with(
+                "Twitch", "AdBreakStarting", runtime.session_generation,
+                {
+                    "lengthSeconds": 90, "isAutomatic": True,
+                    "createdAt": "2026-12-24T12:00:00Z",
+                    "requestor": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                    "broadcaster": {"id": "channel-1", "login": "streamer", "name": "Streamer"},
+                    "meta": {"provider": "twitch", "channel_id": "channel-1",
+                             "delivery_id": "ad-delivery-1"},
+                },
+            )
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_event_reaction_can_skip_without_falling_back_to_a_canned_line(self):
         runtime = self.make_runtime()
         response = {"choices": [{"message": {"content": "[SKIP]"}}]}
