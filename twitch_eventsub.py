@@ -1250,8 +1250,12 @@ class TwitchEventSubWebSocketClient:
             try:
                 candidate = self._connect(next_url)
                 self._socket = candidate
+                if self._stop.is_set():
+                    break
                 self._set_state("awaiting_welcome")
                 session_id, timeout = self._welcome(candidate)
+                if self._stop.is_set():
+                    break
                 if next_url == EVENTSUB_URL:
                     self._set_state("subscribing")
                     self._keepalive_timeout = timeout
@@ -1269,7 +1273,11 @@ class TwitchEventSubWebSocketClient:
                 replacement = None
                 try:
                     replacement = self._connect(reconnect.url)
+                    if self._stop.is_set():
+                        break
                     new_id, timeout = self._welcome(replacement, old_socket=candidate, deadline_seconds=24.0)
+                    if self._stop.is_set():
+                        break
                     old = candidate
                     candidate = replacement
                     replacement = None
