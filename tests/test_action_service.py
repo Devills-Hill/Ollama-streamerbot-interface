@@ -1605,6 +1605,25 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 service.shutdown(wait=True, timeout=2)
 
 
+
+    def test_timer_start_failure_rolls_back_recreated_execution_scheduler(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            service.shutdown()
+            original_scheduler = service.scheduler
+            def fail_start(_safety_check):
+                raise RuntimeError("timer worker is still stopping")
+            service.timer_scheduler.start = fail_start
+            with self.assertRaisesRegex(RuntimeError, "still stopping"):
+                service.start(timer_safety_check=lambda: True)
+            self.assertIsNot(service.scheduler, original_scheduler)
+            self.assertTrue(service._scheduler_stopped)
+            self.assertTrue(service.scheduler.is_stopped)
+            self.assertEqual(service.timer_scheduler.snapshot()["status"], "stopped")
+
 if __name__ == "__main__":
     unittest.main()
 
