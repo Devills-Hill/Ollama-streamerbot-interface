@@ -2375,3 +2375,44 @@ class JournalEvidenceDirectoryOpenPrecedenceTests(unittest.TestCase):
 
             self.assertEqual(close_attempts, 1)
             self.assertEqual(evidence_path.read_bytes(), evidence_before)
+
+
+class JournalEvidenceDoubleCloseFailureTests(unittest.TestCase):
+    def test_both_descriptor_close_failures_remain_in_exception_chain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            recovery = root / "journal-recovery"
+            real_open, real_close = os.open, os.close
+            directory_fd = None
+            evidence_fd = None
+            close_attempts = {"directory": 0, "evidence": 0}
+
+            def capture_descriptors(path, flags, *args, **kwargs):
+                nonlocal directory_fd, evidence_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if Path(path) == recovery:
+                    directory_fd = fd
+                elif path == evidence["filename"]:
+                    evidence_fd = fd
+                return fd
+
+            def close_then_raise(fd):
+                if fd == directory_fd:
+                    close_attempts["directory"] += 1
+                    real_close(fd)
+                    raise OSError("injected recovery directory close failure")
+                if fd == evidence_fd:
+                    close_attempts["evidence"] += 1
+                    real_close(fd)
+                    raise OSError("injected evidence descriptor close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_descriptors):
+                with patch.object(journal_module.os, "close", side_effect=close_then_raise):
+                    with self.assertRaisesRegex(OSError, "recovery directory close failure") as raised:
+                        journal_module.inspect_journal_evidence(root, evidence["filename"])
+
+            self.assertEqual(close_attempts, {"directory": 1, "evidence": 1})
+            self.assertIsNotNone(raised.exception.__cause__)
+            self.assertRegex(str(raised.exception.__cause__), "evidence descriptor close failure")
