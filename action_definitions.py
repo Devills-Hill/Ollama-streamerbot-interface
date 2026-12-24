@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "quote.add", "quote.delete", "quote.get", "quote.count",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -316,6 +316,33 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if set(config) - allowed:
                 raise ValueError("File operation contains unsupported configuration fields.")
             config["path"] = normalized_path
+        if kind == "quote.add":
+            quote = _bounded_text(config.get("quote"), "Quote text", 4_000)
+            if set(config) != {"quote"}:
+                raise ValueError("Add Quote contains unsupported configuration fields.")
+            config["quote"] = quote
+        if kind == "quote.delete":
+            quote_id = config.get("quote_id")
+            if isinstance(quote_id, bool) or not isinstance(quote_id, int) or not 1 <= quote_id < 2**63 - 1:
+                raise ValueError("Delete Quote requires a positive numeric quote ID.")
+            if set(config) != {"quote_id"}:
+                raise ValueError("Delete Quote contains unsupported configuration fields.")
+        if kind == "quote.get":
+            mode = config.get("mode", "random")
+            if mode not in {"random", "specific"}:
+                raise ValueError("Get Quote mode must be random or specific.")
+            if mode == "specific":
+                quote_id = config.get("quote_id")
+                if isinstance(quote_id, bool) or not isinstance(quote_id, int) or not 1 <= quote_id < 2**63 - 1:
+                    raise ValueError("Specific Get Quote requires a positive numeric quote ID.")
+                config["quote_id"] = quote_id
+            elif "quote_id" in config:
+                raise ValueError("Random Get Quote does not accept a quote ID.")
+            if set(config) - {"mode", "quote_id"}:
+                raise ValueError("Get Quote contains unsupported configuration fields.")
+            config["mode"] = mode
+        if kind == "quote.count" and config:
+            raise ValueError("Get Quote Count does not accept configuration fields.")
         if kind in {"signal.send", "signal.wait"}:
             name = _bounded_text(config.get("name"), "Local signal name", 128)
             if any(ord(char) < 32 or ord(char) == 127 for char in name):
