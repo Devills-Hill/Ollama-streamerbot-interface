@@ -268,6 +268,17 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 1)
 
+    def test_notification_decoded_before_stop_is_not_admitted_after_shutdown(self):
+        admitted = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: admitted.append(event) or True,
+        )
+        client._stop.set()
+        client._handle_frame(self.frame())
+        self.assertEqual(admitted, [])
+        self.assertEqual(client._notification_admitted, 0)
+
     def test_rejected_event_is_counted_without_transport_failure(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
