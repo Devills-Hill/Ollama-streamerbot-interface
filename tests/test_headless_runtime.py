@@ -273,6 +273,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["output_diagnostics"][-1]["kind"], "command_redeem")
         runtime.native_action_service.shutdown()
 
+    def test_native_chat_output_records_pre_transport_block_diagnostics(self):
+        from provider_contracts import OutboundMessage
+
+        cases = (
+            ("authorization", "twitch", lambda runtime: False, None,
+             "permanent_failure", "authorization_blocked"),
+            ("disconnected", "twitch", lambda runtime: True, type("Disconnected", (), {"is_connected": False})(),
+             "retryable_failure", "provider_disconnected"),
+            ("unsupported", "youtube", lambda runtime: True, type("Connected", (), {"is_connected": True})(),
+             "permanent_failure", "provider_unsupported"),
+        )
+        for name, platform, safety, adapter, expected_status, expected_reason in cases:
+            with self.subTest(case=name):
+                runtime = self.make_runtime()
+                if adapter is not None:
+                    runtime.native_twitch_adapter = adapter
+                result = runtime._send_native_action_chat(
+                    OutboundMessage(platform=platform, message="blocked output"),
+                    lambda: safety(runtime),
+                    diagnostic_kind="command_redeem",
+                )
+                self.assertEqual(result.status, expected_status)
+                entry = runtime.snapshot()["output_diagnostics"][-1]
+                self.assertEqual(entry["kind"], "command_redeem")
+                self.assertEqual(entry["status"], expected_status)
+                self.assertEqual(entry["reason"], expected_reason)
+                runtime.native_action_service.shutdown()
+
     def test_native_action_chat_uses_active_provider_and_rechecks_safety(self):
         from provider_contracts import DeliveryResult, OutboundMessage
         runtime = self.make_runtime()
