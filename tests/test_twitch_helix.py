@@ -186,5 +186,32 @@ class TwitchHelixTests(unittest.TestCase):
             TwitchHelixClient("", self.tokens, session=self.session)
 
 
+    def test_lookup_rejects_unbounded_iterable_before_consuming_it(self):
+        consumed = []
+
+        def values():
+            for index in range(10_000):
+                consumed.append(index)
+                yield str(index)
+
+        with self.assertRaises(ValueError):
+            self.client.get_users(logins=values())
+        self.assertEqual(len(consumed), 101)
+        self.assertEqual(self.session.calls, [])
+
+    def test_stream_lookup_rejects_unbounded_iterable_before_consuming_it(self):
+        consumed = []
+
+        def values():
+            for index in range(10_000):
+                consumed.append(index)
+                yield str(index)
+
+        with self.assertRaises(ValueError):
+            self.client.get_streams(user_ids=values())
+        self.assertEqual(len(consumed), 101)
+        self.assertEqual(self.session.calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()
