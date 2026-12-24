@@ -2485,6 +2485,53 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self._is_duplicate_event(source, event_type, data, event.get("timestamp")):
             self._log(f"Duplicate Streamer.bot event suppressed: {source}.{event_type}.")
             return
+        if source.casefold() == "twitch" and event_type.casefold() == "chatmessage":
+            meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+            message = data.get("message") if isinstance(data.get("message"), dict) else {}
+            user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            if meta.get("provider") == "twitch":
+                delivery_id = event.get("delivery_id")
+                try:
+                    profiles = self.command_redeem_profile_store.snapshot()["profiles"]
+                    accepted, reason = self.command_redeem_dispatch.submit_twitch_chat_command_event(
+                        delivery_id, message.get("text"),
+                        {
+                            "user_id": user.get("userId", ""),
+                            "user": user.get("userName") or user.get("userLogin") or "",
+                            "channel": meta.get("channel_id", ""),
+                        },
+                        profiles,
+                    )
+                    if accepted:
+                        self._log("Native Twitch command admitted to the command/redeem queue.")
+                    elif reason not in {"not_a_command", "unmatched_or_ambiguous"}:
+                        self._log(f"Native Twitch command was not admitted ({reason}).")
+                except Exception as exc:
+                    self._log(f"Native Twitch command admission unavailable ({type(exc).__name__}).")
+        if source.casefold() == "twitch" and event_type.casefold() == "rewardredemption":
+            meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+            reward = data.get("reward") if isinstance(data.get("reward"), dict) else {}
+            redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
+            user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            if meta.get("provider") == "twitch":
+                try:
+                    profiles = self.command_redeem_profile_store.snapshot()["profiles"]
+                    accepted, reason = self.command_redeem_dispatch.submit_twitch_reward_event(
+                        event.get("delivery_id"), reward,
+                        {
+                            "user_id": user.get("userId", ""),
+                            "user": user.get("userName") or user.get("userLogin") or "",
+                            "channel": meta.get("channel_id", ""),
+                            "input": redemption.get("user_input", ""),
+                        },
+                        profiles,
+                    )
+                    if accepted:
+                        self._log("Native Twitch reward redemption admitted to the command/redeem queue.")
+                    elif reason not in {"unmatched_or_ambiguous"}:
+                        self._log(f"Native Twitch reward redemption was not admitted ({reason}).")
+                except Exception as exc:
+                    self._log(f"Native Twitch reward admission unavailable ({type(exc).__name__}).")
         with self._lock:
             if generation != self.session_generation:
                 return
