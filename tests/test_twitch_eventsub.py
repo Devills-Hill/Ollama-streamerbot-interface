@@ -257,17 +257,26 @@ class TwitchEventSubTests(unittest.TestCase):
                                   "followed_at": "2026-12-23T12:00:00Z"}},
         }
 
-    def test_fatal_event_callback_is_contained_as_transient_delivery_failure(self):
-        from twitch_eventsub import TwitchEventSubTransientError
+    def test_fatal_event_callback_is_counted_without_transport_failure(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=object(),
             on_event=lambda event: (_ for _ in ()).throw(SystemExit("callback failure")),
         )
-        with self.assertRaises(TwitchEventSubTransientError) as raised:
-            client._handle_frame(self.frame())
-        self.assertIn("callback failed", str(raised.exception))
-        self.assertNotIn("callback failure", str(raised.exception))
+        client._handle_frame(self.frame())
+        self.assertEqual(client._notification_admitted, 0)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._notification_callback_errors, 1)
+
+    def test_rejected_event_is_counted_without_transport_failure(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: False,
+        )
+        client._handle_frame(self.frame())
+        self.assertEqual(client._notification_admitted, 0)
+        self.assertEqual(client._notification_rejected, 1)
+        self.assertEqual(client._notification_callback_errors, 0)
 
     def test_follow_subscription_v2_and_normalization(self):
         body = build_follow_subscription(
@@ -969,11 +978,12 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             clock=lambda: 100.0, sleeper=lambda delay: None,
         )
 
-    def test_rejected_runtime_event_callback_surfaces_transient_failure(self):
-        from twitch_eventsub import TwitchEventSubTransientError
+    def test_rejected_runtime_event_callback_is_counted_and_socket_stays_connected(self):
         self.client.on_event = lambda event: False
-        with self.assertRaises(TwitchEventSubTransientError):
-            self.client._handle_frame(self.frame())
+        self.client._set_state("connected")
+        self.client._handle_frame(self.frame())
+        self.assertEqual(self.client.state, "connected")
+        self.assertEqual(self.client._notification_rejected, 1)
 
     def test_session_subscription_reconciles_required_chat_for_welcomed_session(self):
         calls = []
@@ -1332,7 +1342,7 @@ class TwitchEventSubTerminalStateTests(unittest.TestCase):
         self.assertEqual(client.state, "authorization_revoked")
 
 class TwitchEventSubAdmissionRecoveryTests(unittest.TestCase):
-    def test_runtime_queue_rejection_enters_reconnect_loop(self):
+    def test_runtime_queue_rejection_does_not_trigger_transport_reconnect(self):
         class RecoveryClient(TwitchEventSubWebSocketClient):
             def __init__(self):
                 super().__init__(
@@ -1375,15 +1385,17 @@ class TwitchEventSubAdmissionRecoveryTests(unittest.TestCase):
                             "message": {"text": "hello"},
                         }},
                     })
+                    self._stop.set()
                 else:
                     self._stop.set()
 
         states = []
         client = RecoveryClient()
         client._run()
-        self.assertEqual(client.connect_count, 2)
-        self.assertEqual(client.serve_count, 2)
-        self.assertIn("reconnecting", states)
+        self.assertEqual(client.connect_count, 1)
+        self.assertEqual(client.serve_count, 1)
+        self.assertNotIn("reconnecting", states)
+        self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client.state, "stopped")
 
 
