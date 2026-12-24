@@ -259,6 +259,12 @@ The queue worker now publishes running-transition and terminal-transition journa
 
 Commits: source d489025adc38a033b9601a004f03f72da9dc4ba4; regression 56a458c7d802977bb3f86c128089eb56c8499957. Test execution is pending: the connected GitHub source interface cannot run the Python suite and no runnable local checkout is available. P0.1 exact-HEAD compile, focused/full regression, clean container build and startup gates remain open.
 
+### 2026-12-24 — Queue worker isolation from fatal runner exceptions
+
+The scheduler now catches BaseException at the invocation boundary, marks the job failed using the existing bounded error surface, persists the terminal outcome where possible, releases queue/action bookkeeping, and keeps the worker loop alive. Previously, SystemExit or another BaseException from a trusted runner could terminate the worker thread while leaving the invocation marked running; a single-worker queue could then stop making progress. Added tests/test_action_queue_worker_isolation.py to verify a SystemExit runner is recorded as failed, all worker threads remain alive, and a subsequent job completes.
+
+Commits: source 18f0ba57a5561a74c2aaa2659b9bb98069325a69; regression 9f32c7dbd0defb2b1588077974b40282f2e448b1. Test execution is pending; no runnable current checkout is available through the connected GitHub source interface. P0 exact-HEAD compile, focused/full regression, clean container build and startup gates remain open.
+
 ## 6. Work-package definition of done
 
 A work package is complete only when all applicable items are satisfied:
