@@ -52,6 +52,22 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIsInstance(sent[0][0], OutboundMessage)
         self.assertEqual(sent[0][0].message, "Hello Viewer, your roll is 7!")
 
+    def test_native_command_redeem_blocks_unsupported_output_destination(self):
+        from command_redeem_queue import DispatchEnvelope
+
+        runtime = self.make_runtime()
+        runtime._send_native_action_chat = Mock()
+        runtime._log = Mock()
+        envelope = DispatchEnvelope(
+            provider_event_id="eventsub-unsupported-destination",
+            profile={"mode": "fixed_template", "template": "Do not send.", "output_destination": "youtube"},
+            context={"random_values": {}},
+        )
+        runtime._execute_native_command_redeem(envelope, runtime.session_generation)
+        runtime._send_native_action_chat.assert_not_called()
+        runtime._log.assert_called_once()
+        self.assertIn("not supported", runtime._log.call_args.args[0])
+
     def test_native_template_partial_delivery_is_not_retried(self):
         from command_redeem_queue import DispatchEnvelope
         from provider_contracts import DeliveryResult
