@@ -358,6 +358,8 @@ The report's Python compile diagnostics identified malformed test source in five
 - [ ] Browser-test create/edit/reorder/duplicate/group/undo/redo/import/export/restore and failure recovery.
 - [ ] Run controlled live acceptance for each advertised provider/action family.
 
+**2026-12-24 Native Actions Twitch ad-break trigger — implemented, untested:** closed a source-level parity gap between the already implemented native Twitch `channel.ad_break.begin` EventSub subscription/normalizer and the Native Actions trigger system. The trigger is now accepted by the versioned action-definition schema, appears in the trigger catalogue and editor, supports optional platform/broadcaster/requester identity filters, routes only the normalized ad-break event family, and is available in the synthetic no-execution trigger preview. The catalogue explicitly documents the required broadcaster `channel:read:ads` grant; the provider remains unavailable until that grant is approved. Added schema and routing regressions; no tests, compile, browser or live-provider checks were run by owner direction. This is one completed trigger family, not completion of the P3 parity matrix or Twitch live acceptance.
+
 **Exit gate:** every agreed core workflow is mapped and accepted; unsupported capabilities are clearly disabled and documented; no 1:1 parity claim exceeds evidence.
 
 ### P4 — Complete native Commands & Redeems
