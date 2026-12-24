@@ -5331,3 +5331,10 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Reject duplicate object keys at every nesting level before protocol metadata or event payload interpretation.
 - [x] Add regressions for root metadata duplicates, nested payload duplicates and each non-standard constant.
 - [ ] Execute the focused EventSub parser and lifecycle suites from a clean checkout; live-provider and full Phase 0 acceptance remain open.
+
+
+### Twitch EventSub invalid Unicode frame handling — 2026-12-24
+
+- [x] Convert unpaired Unicode surrogate failures in text WebSocket frames into the parser's sanitized `TwitchEventSubError` instead of leaking `UnicodeEncodeError`.
+- [x] Add a regression using a JSON-escaped unpaired surrogate in the frame payload.
+- [ ] Execute the focused EventSub parser/lifecycle tests and full regression from a clean checkout; live-provider acceptance remains open.
