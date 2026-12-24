@@ -68,7 +68,21 @@ class NativeActionService:
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
 
     def _register_safe_native_executors(self) -> None:
-        """Register deterministic, local-only primitives; no external side effects."""
+        """Register native executors with shared runtime safety boundaries."""
+        def execution_safety_check(context: ExecutionContext, cancellation: threading.Event,
+                                   safety_check: Any):
+            """Recheck cancellation and the root deadline at the final side-effect boundary."""
+            budget = context.metadata.get("_native_action_execution_budget")
+
+            def allowed() -> bool:
+                if cancellation.is_set():
+                    return False
+                if isinstance(budget, ExecutionBudget) and time.monotonic() >= budget.deadline:
+                    return False
+                return callable(safety_check) and safety_check() is True
+
+            return allowed
+
         def moderation_timeout(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set() or not callable(self.moderation_timeout):
                 return StepExecutionOutcome("Moderation is unavailable or execution was cancelled.")
@@ -82,9 +96,12 @@ class NativeActionService:
                     or not isinstance(reason, str) or not callable(safety_check)
                     or safety_check() is not True):
                 return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
             try:
                 rendered_reason = interpolate_template(reason, context)
-                result = self.moderation_timeout(actor_id, duration, rendered_reason, safety_check)
+                if not final_safety_check():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit moderation.")
+                result = self.moderation_timeout(actor_id, duration, rendered_reason, final_safety_check)
             except Exception:
                 return StepExecutionOutcome("Twitch moderation operation failed safely.")
             if not isinstance(result, DeliveryResult) or result.status != "sent":
@@ -110,9 +127,12 @@ class NativeActionService:
                     or not isinstance(reason, str) or not command_context_valid
                     or not callable(safety_check) or safety_check() is not True):
                 return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
             try:
                 rendered_reason = interpolate_template(reason, context) if operation == "ban" else ""
-                result = self.moderation_action(operation, actor_id, rendered_reason, safety_check)
+                if not final_safety_check():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit moderation.")
+                result = self.moderation_action(operation, actor_id, rendered_reason, final_safety_check)
             except Exception:
                 return StepExecutionOutcome("Twitch moderation operation failed safely.")
             if not isinstance(result, DeliveryResult) or result.status != "sent":
@@ -264,8 +284,11 @@ class NativeActionService:
             safety_check = context.metadata.get("_native_action_safety_check")
             if not callable(safety_check) or safety_check() is not True or cancellation.is_set():
                 return StepExecutionOutcome("Runtime safety interlocks no longer permit chat output.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
+            if not final_safety_check():
+                return StepExecutionOutcome("Runtime safety interlocks no longer permit chat output.")
             try:
-                delivery = self.chat_sender(outbound, safety_check)
+                delivery = self.chat_sender(outbound, final_safety_check)
             except Exception as exc:
                 return StepExecutionOutcome(f"Chat delivery failed ({type(exc).__name__}).")
             if not isinstance(delivery, DeliveryResult):
