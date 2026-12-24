@@ -5578,3 +5578,8 @@ A clean-image source audit found that `twitch_eventsub.py`, `twitch_app_token.py
 ### Docker image runtime import audit — 2026-12-24
 
 A follow-up audit of the actual web application and headless runtime import declarations found two more modules absent from the Dockerfile's explicit application source allowlist: `command_redeem_profiles.py` (imported by both `webapp.py` and `headless_runtime.py`) and `twitch_oauth_browser.py` (imported by `webapp.py`). Added both to the image copy list. The earlier `twitch_http.py` omission remains fixed. This is a static import/packaging correction; no Docker build or runtime test has been executed in this session.
+
+
+### Docker build-context reference data exclusion — 2026-12-24
+
+A clean-build context audit found `.dockerignore` excluded the entire `data/` directory while `Dockerfile` explicitly runs `COPY data/reference /app/data/reference`. The tracked `data/reference/sub_actions.core.index.json` therefore could not reach the Docker build context, making that COPY fail on a normal Docker build. Narrowed the ignore rule to exclude data children while explicitly retaining `data/reference/` and its contents. This resolves the static ignore/COPY contradiction; Docker build execution remains outstanding.
