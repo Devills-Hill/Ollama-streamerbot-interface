@@ -5111,3 +5111,13 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Execute the moderation transport tests and broader Twitch OAuth/provider suites on current `develop`.
 
 **Transport boundary:** Requests calls use a finite `(5, 15)` connect/read timeout. The acknowledgement size check bounds parsing, but Requests' default non-streaming response handling may already have buffered the response before this check; this is not a hard cap on bytes received. In-flight moderation requests remain non-preemptible and ambiguous timeouts must not be automatically retried.
+
+
+### Native Twitch moderation streaming response bound — 2026-12-24
+
+- [x] Timeout and permanent-ban requests now opt into Requests streaming; successful acknowledgement parsing consumes chunks only up to the 16 KiB limit plus one detection byte, then rejects oversized bodies as unknown.
+- [x] Acknowledgements are decoded from the bounded byte buffer and validated against broadcaster, moderator and target identities; the unban 204 contract remains body-free.
+- [x] All returned moderation responses are closed in a `finally` boundary, including non-success statuses and malformed/interrupted acknowledgement streams.
+- [x] Regression coverage added for split oversized chunks, interrupted streams, valid streamed ban acknowledgements, streaming request flags and response closure.
+- [ ] Execute the focused moderation tests and full regression suite; source/test commits alone are not test execution.
+- [ ] Validate against a controlled Twitch account and record real transport behavior. Requests streaming bounds application-consumed bytes; it does not prove a strict socket-level byte cap or interrupt an already-running read beyond the configured finite timeout.
