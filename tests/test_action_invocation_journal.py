@@ -925,6 +925,7 @@ class JournalRestartProcessIntegrationTests(unittest.TestCase):
             running_started = threading.Event()
             release_running = threading.Event()
             pending_ids = []
+            pending_runner_calls = []
             try:
                 running_id = scheduler.submit(
                     "recovery-blocker",
@@ -934,7 +935,7 @@ class JournalRestartProcessIntegrationTests(unittest.TestCase):
                 for index in range(3):
                     pending_ids.append(scheduler.submit(
                         f"recovery-pending-{index}",
-                        lambda _cancel: self.fail("A shutdown-cancelled invocation ran."),
+                        lambda _cancel: pending_runner_calls.append("ran"),
                     ))
 
                 scheduler.shutdown(cancel_pending=True, wait=False)
@@ -942,6 +943,7 @@ class JournalRestartProcessIntegrationTests(unittest.TestCase):
                 scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
 
                 self.assertTrue(scheduler.is_stopped)
+                self.assertEqual(pending_runner_calls, [])
                 before_restart = durable.snapshot()
                 records = {item["job_id"]: item for item in before_restart["records"]}
                 self.assertEqual(records[running_id]["status"], "running")
