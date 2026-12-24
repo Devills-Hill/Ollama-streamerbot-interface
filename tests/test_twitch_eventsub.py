@@ -684,6 +684,28 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
 
 
 
+class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
+    def test_revocation_updates_aggregate_to_partial_when_sibling_family_remains_enabled(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "enabled", "reason": ""},
+            "channel_subscriptions": {"status": "enabled", "reason": ""},
+        }
+        client.broadcaster_subscriptions_status = "enabled"
+        frame = {
+            "metadata": {"message_id": "revoke-sub-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.subscribe", "status": "authorization_revoked"
+            }},
+        }
+        client._handle_frame(frame)
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+        self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "unavailable")
+
 class TwitchEventSubTerminalStateTests(unittest.TestCase):
     def test_worker_exit_preserves_authorization_revoked_state(self):
         class RevokedWorker(TwitchEventSubWebSocketClient):
@@ -969,7 +991,7 @@ class TwitchEventSubOptionalSubscriptionIsolationTests(unittest.TestCase):
         self.assertEqual(result["follows"]["status"], "enabled")
         self.assertEqual(result["raids"]["status"], "enabled")
         self.assertEqual(result["broadcaster_subscriptions"]["status"], "partial")
-        self.assertEqual(client.broadcaster_subscriptions_status, "unavailable")
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
         self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "enabled")
 
     def test_required_chat_subscription_failure_still_propagates(self):
