@@ -1,10 +1,12 @@
 """Regression coverage for safe Commands & Redeems legacy profile migration."""
+import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from command_redeem_migration import (
-    apply_migration, build_migration_preview, rollback_migration,
+    _write_private_atomic, apply_migration, build_migration_preview, rollback_migration,
 )
 from command_redeem_profiles import ProfileStore
 
@@ -22,6 +24,16 @@ def legacy_reward():
 
 
 class CommandRedeemMigrationTests(unittest.TestCase):
+    def test_checkpoint_atomic_replace_fsyncs_file_and_parent_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "backups" / "checkpoint.json"
+            real_fsync = os.fsync
+            with patch("command_redeem_migration.os.fsync", wraps=real_fsync) as fsync:
+                _write_private_atomic(target, b'{"schema_version":1}')
+            self.assertTrue(target.is_file())
+            self.assertEqual(target.read_bytes(), b'{"schema_version":1}')
+            self.assertEqual(fsync.call_count, 2)
+
     def test_preview_maps_only_discovered_targets_and_preserves_settings_disabled(self):
         source = legacy_reward()
         plan = build_migration_preview(
