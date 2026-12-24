@@ -5398,7 +5398,10 @@ void initialiseDashboardAccess();
   byId("actions-"+kind+"-clear-selection").addEventListener("click",()=>{selectionSet(kind).clear();renderDetail()});
   byId("actions-"+kind+"-delete-selected").addEventListener("click",()=>bulkOperate(kind,"delete"));
   byId("actions-"+kind+"-move-up-selected").addEventListener("click",()=>bulkOperate(kind,"up"));
-  byId("actions-"+kind+"-move-down-selected").addEventListener("click",()=>bulkOperate(kind,"down"));\n  byId("actions-"+kind+"-enable-selected").addEventListener("click",()=>bulkOperate(kind,"enable"));\n  byId("actions-"+kind+"-disable-selected").addEventListener("click",()=>bulkOperate(kind,"disable"));\n  byId("actions-"+kind+"-duplicate-selected").addEventListener("click",()=>bulkOperate(kind,"duplicate"));
+  byId("actions-"+kind+"-move-down-selected").addEventListener("click",()=>bulkOperate(kind,"down"));
+  byId("actions-"+kind+"-enable-selected").addEventListener("click",()=>bulkOperate(kind,"enable"));
+  byId("actions-"+kind+"-disable-selected").addEventListener("click",()=>bulkOperate(kind,"disable"));
+  byId("actions-"+kind+"-duplicate-selected").addEventListener("click",()=>bulkOperate(kind,"duplicate"));
  };
 
  const regenerateClipboardIds=(item,kind)=>{
