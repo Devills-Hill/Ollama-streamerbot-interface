@@ -34,6 +34,26 @@ class ExecutionArgumentStackTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ExecutionArgumentStack({"x" * 65: 1})
 
+    def test_argument_assignment_is_local_to_current_frame(self):
+        stack = ExecutionArgumentStack({"viewer": "alice", "count": 1})
+        stack.set("count", 2)
+        stack.push({"nested": True})
+        stack.set("count", 3)
+        stack.set("child_only", "yes")
+        self.assertEqual(stack.lookup("count").value, 3)
+        self.assertTrue(stack.lookup("child_only").found)
+        stack.pop()
+        self.assertEqual(stack.lookup("count").value, 2)
+        self.assertFalse(stack.lookup("child_only").found)
+
+    def test_argument_assignment_rejects_invalid_values_without_mutating_frame(self):
+        stack = ExecutionArgumentStack({"count": 1})
+        with self.assertRaises(ValueError):
+            stack.set("invalid", object())
+        with self.assertRaises(ValueError):
+            stack.set("x" * 65, 2)
+        self.assertEqual(stack.snapshot(), {"count": 1})
+
 
 class ExecutionVariableScopeTests(unittest.TestCase):
     def test_local_values_shadow_parent_and_parent_is_read_only_from_child(self):
