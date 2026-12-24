@@ -668,7 +668,11 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_reward_redemption_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
-            self.on_event(event)
+            admitted = self.on_event(event)
+            if admitted is False:
+                raise TwitchEventSubTransientError(
+                    "The local event queue rejected a Twitch notification."
+                )
             return
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
