@@ -103,7 +103,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("While ignore_case must be boolean.")
             if set(config) - {"source", "name", "operator", "value", "max_iterations", "ignore_case"}:
                 raise ValueError("While contains unsupported configuration fields.")
-        if kind == "flow.stop" and config:
+        if kind in {"flow.stop", "logic.break", "logic.loop-break", "logic.loop-continue"} and config:
             raise ValueError("Stop-flow does not accept configuration fields.")
         if kind == "log.write":
             message = config.get("message")
