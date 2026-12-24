@@ -5930,6 +5930,27 @@ class UnavailableInvocationJournalInventoryTests(unittest.TestCase):
             )
             self.assertEqual(artifact.read_bytes(), b"partial")
 
+    def test_semantically_inconsistent_inventory_results_are_unavailable(self):
+        malformed_results = (
+            {"status": "clear", "count": 1, "items": [{"filename": "x"}], "truncated": False},
+            {"status": "clear", "count": 0, "items": [], "truncated": True},
+            {"status": "unavailable", "count": 1, "items": [{"filename": "x"}], "truncated": False},
+            {"status": "detected", "count": 0, "items": [], "truncated": False},
+            {"status": "detected", "count": 1, "items": [{"filename": "x"}], "truncated": True},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            for malformed in malformed_results:
+                with self.subTest(result=malformed), patch.object(
+                    webapp, "inspect_unverified_evidence_files", return_value=malformed
+                ):
+                    journal = webapp._build_unavailable_action_invocation_journal(
+                        directory, "storage_unavailable"
+                    )
+                    self.assertEqual(
+                        journal.snapshot()["recovery"]["unverified_evidence_files"],
+                        {"status": "unavailable", "count": 0, "items": [], "truncated": False},
+                    )
+
     def test_malformed_inventory_result_is_reported_as_unavailable(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
