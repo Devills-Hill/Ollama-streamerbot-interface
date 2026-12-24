@@ -179,8 +179,8 @@ class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
             "client-id", provider, session=session, monotonic=lambda: clock["now"],
         )
         client.list_subscriptions(deadline=15.0)
-        self.assertEqual(provider.timeouts, [(3, 5), (1, 3)])
-        self.assertEqual(session.kwargs["timeout"], (1, 3))
+        self.assertEqual(provider.timeouts, [(3, 5), (3, 3)])
+        self.assertEqual(session.kwargs["timeout"], (3, 3))
 
     def test_expired_deadline_prevents_create_request(self):
         clock = {"now": 10.0}
