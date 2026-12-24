@@ -286,6 +286,10 @@ class TwitchEventSubError(RuntimeError):
     """Sanitized EventSub protocol or subscription failure."""
 
 
+class TwitchEventSubConflictError(TwitchEventSubError):
+    """The provider reports a subscription conflict; inventory must be refreshed."""
+
+
 class TwitchEventSubAuthenticationError(TwitchEventSubError):
     pass
 
@@ -527,6 +531,8 @@ class TwitchEventSubSubscriptionClient:
             raise TwitchEventSubTransientError("Twitch EventSub subscription request failed.") from None
         if response.status_code == 401:
             raise TwitchEventSubAuthenticationError("Twitch rejected the authorized account.")
+        if response.status_code == 409:
+            raise TwitchEventSubConflictError("Twitch reports an existing EventSub subscription.")
         if response.status_code == 429 or response.status_code >= 500:
             raise TwitchEventSubTransientError("Twitch EventSub subscription service is temporarily unavailable.")
         if response.status_code != 202:
@@ -626,6 +632,66 @@ class TwitchEventSubSubscriptionClient:
             except (ValueError, TypeError, KeyError):
                 raise TwitchEventSubError("Twitch returned an invalid EventSub inventory.") from None
         raise TwitchEventSubError("Twitch EventSub inventory exceeded the pagination limit.")
+
+    def reconcile_subscriptions(self, desired: list[dict[str, Any]], *,
+                                session_id: str, max_conflict_retries: int = 2
+                                ) -> dict[str, Any]:
+        """Create missing current-session subscriptions after a fresh inventory read.
+
+        This operation never deletes subscriptions. A provider conflict triggers
+        a bounded inventory refresh; it is accepted only if the exact desired
+        subscription is now enabled. Other conflicts fail closed.
+        """
+        if (isinstance(max_conflict_retries, bool)
+                or not isinstance(max_conflict_retries, int)
+                or not 0 <= max_conflict_retries <= 3):
+            raise ValueError("EventSub conflict retry bound is invalid.")
+        # Validate and normalize the desired specifications before any network call.
+        plan_subscription_reconciliation(desired, [], session_id=session_id)
+        inventory = self.list_subscriptions()
+        plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
+        created = []
+        conflicts = 0
+        for candidate in list(plan["missing"]):
+            body = {
+                "type": candidate["type"], "version": candidate["version"],
+                "condition": candidate["condition"],
+                "transport": candidate["transport"],
+            }
+            while True:
+                try:
+                    result = self._create_subscription(
+                        body, expected_type=candidate["type"], session_id=session_id,
+                    )
+                    created.append(result)
+                    inventory.append({
+                        "id": result["subscription_id"], "type": candidate["type"],
+                        "version": candidate["version"], "status": "enabled",
+                        "condition": candidate["condition"],
+                        "transport": candidate["transport"],
+                    })
+                    break
+                except TwitchEventSubConflictError:
+                    if conflicts >= max_conflict_retries:
+                        raise
+                    conflicts += 1
+                    inventory = self.list_subscriptions()
+                    refreshed = plan_subscription_reconciliation(
+                        desired, inventory, session_id=session_id,
+                    )
+                    if any(item["type"] == candidate["type"]
+                           and item["version"] == candidate["version"]
+                           and item["condition"] == candidate["condition"]
+                           for item in refreshed["missing"]):
+                        # The conflict was not resolved to an enabled exact match.
+                        if conflicts >= max_conflict_retries:
+                            raise
+                        continue
+                    break
+        final_plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
+        return {"matched": final_plan["matched"], "missing": final_plan["missing"],
+                "stale": final_plan["stale"], "unrelated": final_plan["unrelated"],
+                "created": created, "conflicts_recovered": conflicts}
 
     def subscribe_chat_messages(self, *, broadcaster_user_id: str, bot_user_id: str,
                                 session_id: str) -> dict[str, str]:
