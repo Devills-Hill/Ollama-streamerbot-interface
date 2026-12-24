@@ -342,7 +342,7 @@ class NativeActionService:
             placeholder = config.get("placeholder", "")
             choices = config.get("choices", [])
             if (not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 500
-                    or input_type not in {"text", "number", "boolean", "choice"}
+                    or not isinstance(input_type, str) or input_type not in {"text", "number", "boolean", "choice"}
                     or not isinstance(variable_name, str) or not variable_name.strip() or len(variable_name) > 64
                     or not isinstance(success_variable, str) or not success_variable.strip()
                     or len(success_variable) > 64 or success_variable == variable_name
