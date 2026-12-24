@@ -141,7 +141,7 @@ class TwitchAppTokenTests(unittest.TestCase):
             {},
             {"access_token": "x", "expires_in": 100, "token_type": "bearer"},
             {"access_token": "x", "expires_in": 3600, "token_type": "mac"},
-            {"access_token": "bad\\x7f", "expires_in": 3600, "token_type": "bearer"},
+            {"access_token": "bad\x7f", "expires_in": 3600, "token_type": "bearer"},
             {"access_token": "tökén", "expires_in": 3600, "token_type": "bearer"},
         ):
             provider = TwitchAppTokenProvider(
