@@ -5806,7 +5806,7 @@ void initialiseDashboardAccess();
  };
  const withSubactionSetWrite=async operation=>{
   if(state.setsWriteInFlight){status("A reusable-set change is already in progress.");return}
-  state.setsWriteInFlight=true;state.setsLoadGeneration++;renderSubactionSets();
+  state.setsWriteInFlight=true;state.setsLoadGeneration++;recoveryInspectionGeneration++;renderSubactionSets();
   try{return await operation()}
   finally{state.setsWriteInFlight=false;state.setsLoadGeneration++;renderSubactionSets()}
  };
@@ -5924,19 +5924,27 @@ void initialiseDashboardAccess();
    status("Reusable sub-action templates exported from one validated library snapshot. The package contains definitions only, not executable runtime state.");
   }catch(error){status("Export failed: "+error.message)}
  };
- let reusableSetRecoveryPreview=null;
+ let reusableSetRecoveryPreview=null,recoveryInspectionGeneration=0;
  const inspectReusableSetRecovery=async()=>{
-  reusableSetRecoveryPreview=null;byId("actions-subaction-set-recovery-report").textContent="Inspecting storage…";
+  const generation=++recoveryInspectionGeneration;
+  reusableSetRecoveryPreview=null;
+  byId("actions-subaction-set-recovery-restore").disabled=true;
+  byId("actions-subaction-set-recovery-report").textContent="Inspecting storage…";
   try{
    const [health,preview]=await Promise.all([
     api("/api/v1/actions/subaction-sets/health",{feedback:false}),
     api("/api/v1/actions/subaction-sets/recovery/preview",{feedback:false})
    ]);
+   if(generation!==recoveryInspectionGeneration||state.setsWriteInFlight)return;
    reusableSetRecoveryPreview=preview;
    byId("actions-subaction-set-recovery-report").textContent=JSON.stringify({health,preview},null,2);
-   byId("actions-subaction-set-recovery-restore").disabled=state.setsWriteInFlight||!preview.recoverable||!hasDashboardSession();
+   byId("actions-subaction-set-recovery-restore").disabled=!preview.recoverable||!hasDashboardSession();
    status(preview.recoverable?"A validated last-good library is available. Review the report before restoring.":"No safe last-good recovery is currently available.");
-  }catch(error){byId("actions-subaction-set-recovery-report").textContent="Storage inspection failed: "+error.message;status("Reusable-set recovery inspection failed.")}
+  }catch(error){
+   if(generation!==recoveryInspectionGeneration||state.setsWriteInFlight)return;
+   byId("actions-subaction-set-recovery-report").textContent="Storage inspection failed: "+error.message;
+   status("Reusable-set recovery inspection failed.");
+  }
  };
  const restoreReusableSetRecovery=async()=>{
   const preview=reusableSetRecoveryPreview;
