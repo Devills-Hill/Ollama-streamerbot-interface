@@ -5903,3 +5903,8 @@ A concurrency review found a race in worker completion: the worker checked the c
 ## Queue cancellation during runner exceptions — 2026-12-24
 
 A follow-up concurrency review found that the normal-return path serialized cancellation and terminal-state publication, but the exception handler still selected cancelled/failed status outside the scheduler condition lock. A cancellation accepted while a runner was unwinding from an exception could therefore race with the failed-status assignment. Exception terminal-state selection now uses the same lock as cancel(). Added a regression that holds a runner, accepts cancellation, then releases it to raise and verifies the final state is cancelled. Test execution remains pending; P0 exact-HEAD validation is still open.
+
+
+## Single-read runner result status — 2026-12-24
+
+Reviewing the committed cancellation regression exposed two issues: its expected terminal status had drifted back to `completed` despite cancellation being accepted, and nested `getattr` defaults caused a property-backed result `status` to be read twice (Python evaluates the default eagerly). The regression now expects `cancelled` and asserts exactly one property read. The worker stores the status attribute once before extracting its optional enum value. Runtime execution remains pending; Phase 0 validation is still open.
