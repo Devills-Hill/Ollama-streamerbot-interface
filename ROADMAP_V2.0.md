@@ -5588,3 +5588,8 @@ A clean-build context audit found `.dockerignore` excluded the entire `data/` di
 ### README development-status alignment — 2026-12-24
 
 A documentation consistency check found the README still described `develop` as V1.3 work and linked to the removed `ROADMAP_V1.3.md`, despite the consolidated V2.0 roadmap already being the active development plan. Updated the project-status notice and production-deployment warning to identify V2.0 development and link to the V2.0 roadmap and feature/acceptance inventory. The stable `main` release description remains unchanged. Documentation-only correction; no application behavior changed.
+
+
+### Docker image command runtime dependencies — 2026-12-24
+
+A transitive import audit starting from the actual `headless_runtime.py` and provider adapter imports found two additional command/redeem modules absent from the Dockerfile's explicit Python source allowlist: `command_redeem_observer.py` (imported by `headless_runtime.py`) and `command_redeem_subscriptions.py` (imported by both `headless_runtime.py` and `streamerbot_provider_adapter.py`). Added both to the image copy list. This closes two concrete runtime import omissions found by the expanded dependency walk; Docker build and startup remain unexecuted.
