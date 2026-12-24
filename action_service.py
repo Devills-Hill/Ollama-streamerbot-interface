@@ -7,6 +7,7 @@ against its safety interlocks at the transport boundary.
 from __future__ import annotations
 
 import logging
+import math
 import random
 import threading
 from contextlib import contextmanager
@@ -500,6 +501,12 @@ class NativeActionService:
         return job_ids
 
     def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
+        if not isinstance(cancel_pending, bool) or not isinstance(wait, bool):
+            raise ValueError("Shutdown flags must be booleans.")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise ValueError("Shutdown timeout must be a finite non-negative number.")
+        if not math.isfinite(float(timeout)) or timeout < 0:
+            raise ValueError("Shutdown timeout must be a finite non-negative number.")
         with self._lifecycle_lock:
             self.timer_scheduler.stop(timeout=min(timeout, 2.0))
             with self._scheduler_lock:
