@@ -78,6 +78,12 @@ class TwitchCredentialStorageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate fields"):
             read_twitch_credentials(self.data_dir, environ={})
 
+    def test_rejects_excessively_nested_json(self):
+        path = self.data_dir / "twitch-app-credentials.json"
+        path.write_text("[" * 2000 + "0" + "]" * 2000)
+        with self.assertRaisesRegex(ValueError, "unreadable"):
+            read_twitch_credentials(self.data_dir, environ={})
+
     def test_rejects_malformed_file_without_exposing_contents(self):
         (self.data_dir / "twitch-app-credentials.json").write_text("not-json")
         with self.assertRaisesRegex(ValueError, "unreadable"):
