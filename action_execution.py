@@ -515,13 +515,13 @@ class ActionExecutionEngine:
                     if isinstance(name, str) and len(name) >= 3 and name.startswith("%") and name.endswith("%"):
                         name = name[1:-1]
                     global_resolver = context.metadata.get("_native_action_persisted_global_resolver")
-                    if isinstance(name, str) and len(name) >= 3 and name.startswith("~") and name.endswith("~"):
+                    is_global_input = isinstance(name, str) and len(name) >= 3 and name.startswith("~") and name.endswith("~")
+                    if is_global_input:
                         global_name = name[1:-1]
                         try:
                             resolved_global = global_resolver(global_name) if callable(global_resolver) else VariableLookup(False)
                         except BaseException:
                             resolved_global = VariableLookup(False)
-                        lookup = resolved_global
                     if source == "membership_group":
                         resolver = context.metadata.get("_native_action_membership_group_resolver")
                         group_id = config.get("group_id")
@@ -534,6 +534,8 @@ class ActionExecutionEngine:
                             lookup = VariableLookup(True, member)
                         except BaseException:
                             lookup = VariableLookup(False)
+                    elif is_global_input:
+                        lookup = resolved_global
                     elif not isinstance(name, str):
                         lookup = VariableLookup(False)
                     elif source == "variable":
