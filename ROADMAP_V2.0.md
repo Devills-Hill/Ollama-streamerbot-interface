@@ -5478,3 +5478,8 @@ The stream response boundary previously accepted any non-empty timestamp string 
 ### Native Twitch Helix user response consistency — 2026-12-24
 
 The user lookup path previously accepted any structurally valid identity returned by Helix, even when it did not match a requested login or user ID. It also accepted duplicate user IDs and could admit records with omitted optional identity fields before later code assumed a login existed. The response boundary now caps result count to the number of requested identities, requires complete login/display-name values, verifies each record matches one of the requested IDs or case-insensitive logins, and rejects duplicate IDs. Added regressions for unrelated, duplicate and incomplete records, with response-closure assertions. Tests remain unexecuted; compilation, full regression, clean-container and live-provider acceptance remain open.
+
+
+### Native Twitch Helix duplicate login rejection — 2026-12-24
+
+A final consistency pass found that user lookup rejected duplicate provider user IDs but could still accept two records with distinct IDs and the same case-insensitive login. Twitch logins are unique identities, so accepting both would make downstream login-based correlation ambiguous. The response validator now tracks normalized logins as well as IDs and rejects duplicates. Added a regression containing distinct IDs with case-variant duplicate logins. Tests remain unexecuted; compilation, full regression, clean-container and live-provider acceptance remain open.
