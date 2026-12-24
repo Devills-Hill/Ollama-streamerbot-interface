@@ -438,3 +438,6 @@ P0 journal durability follow-up: parent-directory fsync failure is preserved whe
 - Cleanup is also descriptor-relative, so replacing the recovery pathname after validation cannot redirect evidence writes or cleanup into a different directory.
 - Added a regression that swaps the recovery path for a symlink after the directory is pinned and verifies the copy stays in the original directory, not the redirected target.
 - Test execution and exact-HEAD validation remain pending.
+
+
+Pinned-directory cleanup follow-up: ownership is relinquished before closing the recovery-directory descriptor. A close error is not retried against a possibly reused descriptor; a regression verifies one close attempt and retains the evidence artifact for manual inspection when close outcome is uncertain. Tests remain unexecuted.
