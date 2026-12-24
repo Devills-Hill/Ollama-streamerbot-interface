@@ -206,6 +206,24 @@ if __name__ == "__main__":
 
 
 class InterruptedRestoreTemporaryDiagnosticsTests(unittest.TestCase):
+    def test_inventory_close_error_does_not_escape_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            orphan = root / ".action-invocations-restore-close.tmp"
+            orphan.write_bytes(b"evidence")
+            real_close = os.close
+
+            def close_then_report_error(fd):
+                real_close(fd)
+                raise OSError("injected close diagnostic")
+
+            with patch.object(journal_module.os, "close", side_effect=close_then_report_error):
+                inventory = journal_module.inspect_interrupted_restore_temps(root)
+
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["count"], 1)
+            self.assertEqual(inventory["items"][0]["filename"], orphan.name)
+
     def test_inventory_classifies_symlink_without_following_target(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
