@@ -5413,3 +5413,6 @@ The reconnect replacement socket was held only in a worker-local variable until 
 - Added one synchronized shutdown-request helper and routed user stop, authorization revocation and authentication failure through it. Startup clears the event under the same state lock.
 - Added a lock-coordination regression proving an internal shutdown request cannot publish its event while a state transition owns the state lock.
 - Source and regression are committed; execution remains pending. Full-suite, clean-container and live-provider acceptance remain open.
+
+
+- [x] Make multi-spec optional EventSub reconciliation shutdown-aware: check the stop signal before each desired event type, skip all remaining specifications once shutdown is requested, and report the incomplete family as partial/unavailable rather than falsely enabled. Added a deterministic two-event stream-lifecycle regression; execution remains pending.
