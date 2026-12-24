@@ -147,8 +147,10 @@ class NativeActionTriggerRouter:
             # in data.event_type; unrelated payload strings cannot override it.
             subscription_event_type = event.event_type
             if event.event_type == "channel.subscription":
-                candidate_type = event.data.get("event_type")
-                if isinstance(candidate_type, str) and candidate_type in subscription_types:
+                if "event_type" in event.data:
+                    candidate_type = event.data["event_type"]
+                    if not isinstance(candidate_type, str) or candidate_type not in subscription_types:
+                        return False
                     subscription_event_type = candidate_type
             is_gift = subscription_event_type == "channel.subscription.gift"
             if "is_gift" in event.data:
