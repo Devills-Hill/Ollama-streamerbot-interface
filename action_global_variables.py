@@ -57,6 +57,10 @@ def validate_user_identity(identity: Any) -> tuple[str, str, str]:
             raise ValueError("User global identity is incomplete.")
         if any(ord(char) < 32 or ord(char) == 127 for char in value):
             raise ValueError("User global identity contains unsupported characters.")
+        try:
+            value.encode("utf-8")
+        except UnicodeError:
+            raise ValueError("Global user identity must contain valid Unicode.") from None
         values.append(value.strip())
     return tuple(values)  # type: ignore[return-value]
 
@@ -204,10 +208,14 @@ class GlobalVariableStore:
             raise ValueError("Global variable scope is unsupported.")
         if not persisted:
             with self._thread_lock:
+                if scope == "user" and user_key not in self._ephemeral_users and len(self._ephemeral_users) >= MAX_USER_SCOPES:
+                    raise ValueError("Global variable capacity has been reached.")
                 target = self._ephemeral_globals if scope == "global" else self._ephemeral_users.setdefault(user_key, {})
                 if key in target:
                     return True, copy.deepcopy(target[key])
                 if create_if_missing:
+                    if len(target) >= MAX_GLOBALS:
+                        raise ValueError("Global variable capacity has been reached.")
                     target[key] = _validate_value(default_value)
                     return True, copy.deepcopy(target[key])
                 return False, None
@@ -217,6 +225,8 @@ class GlobalVariableStore:
             if key in target:
                 return True, copy.deepcopy(target[key])
             if create_if_missing:
+                if len(target) >= MAX_GLOBALS or (scope == "user" and user_key not in document["user_globals"] and len(document["user_globals"]) >= MAX_USER_SCOPES):
+                    raise ValueError("Global variable capacity has been reached.")
                 target[key] = _validate_value(default_value)
                 document["revision"] += 1
                 self._write(document)
@@ -246,7 +256,11 @@ class GlobalVariableStore:
                 raise ValueError("Global increment/decrement requires a finite number.") from None
         if not persisted:
             with self._thread_lock:
+                if scope == "user" and user_key not in self._ephemeral_users and len(self._ephemeral_users) >= MAX_USER_SCOPES:
+                    raise ValueError("Global variable capacity has been reached.")
                 target = self._ephemeral_globals if scope == "global" else self._ephemeral_users.setdefault(user_key, {})
+                if key not in target and len(target) >= MAX_GLOBALS:
+                    raise ValueError("Global variable capacity has been reached.")
                 current = target.get(key, 0)
                 if mode != "set":
                     if isinstance(current, bool) or not isinstance(current, (int, float)):
@@ -257,7 +271,11 @@ class GlobalVariableStore:
                 return copy.deepcopy(next_value)
         with self._guard():
             document = self._read()
+            if scope == "user" and user_key not in document["user_globals"] and len(document["user_globals"]) >= MAX_USER_SCOPES:
+                raise ValueError("Global variable capacity has been reached.")
             target = self._target(document, scope, user_key)
+            if key not in target and len(target) >= MAX_GLOBALS:
+                raise ValueError("Global variable capacity has been reached.")
             if mode != "set":
                 current = target.get(key, 0)
                 if isinstance(current, bool) or not isinstance(current, (int, float)):
