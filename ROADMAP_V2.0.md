@@ -227,6 +227,8 @@ A committed test is not a passing test. A source implementation is not live-prov
 
 - [x] Prevent an EventSub reconnect signal racing with shutdown from opening a replacement socket after the stop request is visible; add a focused lifecycle regression. Test execution remains pending.
 
+- [x] Honour a second reconnect request received on a replacement EventSub session; carry its reconnect URL into the worker loop instead of downgrading it to a fresh-session retry. Added chained-reconnect regression coverage; execution remains pending.
+
 **Exit gate:** reproducible baseline, full gap inventory, known provider contracts and evidence-based test plan.
 
 ### Phase 1 — Shared application-owned automation platform
