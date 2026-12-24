@@ -634,3 +634,33 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, [action("new","channel.reward_redemption")]), [])
         matches = NativeActionTriggerRouter().route(event, [action("update","channel.reward_redemption_update")])
         self.assertEqual([item[0] for item in matches], ["update"])
+
+
+
+class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
+    def test_subscription_trigger_can_match_only_subscription_end_events(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.end",
+            channel_id="channel-1", account_id="channel-1", actor_id="user-1",
+            occurred_at="2026-12-24T12:30:00Z", delivery_id="sub-end-delivery",
+            data={"user_id":"user-1","user_login":"viewer","user_name":"Viewer",
+                  "tier":"1000","is_gift":False},
+        )
+        definition = [action("sub-end", "channel.subscription", config={
+            "event_types":["channel.subscription.end"],
+        })]
+        matches = NativeActionTriggerRouter().route(event, definition)
+        self.assertEqual([item[0] for item in matches], ["sub-end"])
+
+    def test_subscription_subtype_filter_excludes_other_subscription_events(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscribe",
+            channel_id="channel-1", account_id="channel-1", actor_id="user-1",
+            occurred_at="2026-12-24T12:30:00Z", delivery_id="sub-new-delivery",
+            data={"user_id":"user-1","user_login":"viewer","user_name":"Viewer",
+                  "tier":"1000","is_gift":False},
+        )
+        definition = [action("sub-end", "channel.subscription", config={
+            "event_types":["channel.subscription.end"],
+        })]
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
