@@ -19736,3 +19736,12 @@ Implemented in source: `command_redeem_dedupe.py` now maintains a separate bound
 
 
 **2026-12-24 Core If/Else case-insensitive equality — implemented, untested:** native `condition` now supports `equals_ignore_case` and `not_equals_ignore_case`, using Unicode `casefold()` semantics and requiring both operands to be text. The operators are accepted by the definition schema and fail the condition safely for non-text values. Regression coverage added for matching, non-matching and Unicode case-fold behavior. This closes only the documented case-insensitive equality operator gap; regex captures, Auto Type conversion, persisted-global/inline-function parsing and `%...%` interpolation remain open. No tests/build/runtime checks run.
+
+
+## Native Twitch Helix stream identity bounds — December 24, 2026
+
+- [x] Validate returned stream IDs as non-empty, whitespace-free, control-character-free identifiers with a 256-character maximum before exposing them to runtime consumers.
+- [x] Add regressions for empty, whitespace, control-character and oversized stream IDs; invalid records fail closed and the streamed response is still closed.
+- [ ] Execute focused Helix tests and the broader Twitch provider/OAuth suites on current `develop`; controlled live-provider acceptance remains separate.
+
+**Boundary:** this validates the stream identifier consumed by runtime state; it does not change Helix lookup semantics or claim live API acceptance.
