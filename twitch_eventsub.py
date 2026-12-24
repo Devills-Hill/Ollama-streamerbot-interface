@@ -304,6 +304,19 @@ def _object(value: Any, label: str) -> dict[str, Any]:
     return value
 
 
+def _reject_eventsub_json_constant(value: str):
+    raise ValueError("Invalid JSON constant.")
+
+
+def _unique_eventsub_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key.")
+        result[key] = value
+    return result
+
+
 def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
     if isinstance(raw, bytes):
         if len(raw) > _MAX_FRAME_BYTES:
@@ -315,7 +328,11 @@ def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
     if not isinstance(raw, str) or len(raw.encode("utf-8")) > _MAX_FRAME_BYTES:
         raise TwitchEventSubError("EventSub frame exceeds the size limit.")
     try:
-        payload = json.loads(raw)
+        payload = json.loads(
+            raw,
+            parse_constant=_reject_eventsub_json_constant,
+            object_pairs_hook=_unique_eventsub_json_object,
+        )
     except (ValueError, TypeError):
         raise TwitchEventSubError("EventSub frame is not valid JSON.") from None
     frame = _object(payload, "frame")
