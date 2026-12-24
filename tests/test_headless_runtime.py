@@ -139,6 +139,37 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(len(adapter.sent), 1)
         runtime.native_action_service.shutdown()
 
+    def test_native_action_chat_contains_fatal_transport_error_as_unknown(self):
+        from provider_contracts import OutboundMessage
+        runtime = self.make_runtime()
+        class FatalAdapter:
+            is_connected = True
+            def send_chat(self, message):
+                raise SystemExit("transport secret detail")
+        runtime.native_twitch_adapter = FatalAdapter()
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="hello"), lambda: True,
+        )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("do not retry automatically", result.detail)
+        self.assertNotIn("transport secret detail", result.detail)
+        runtime.native_action_service.shutdown()
+
+    def test_native_action_moderation_contains_fatal_transport_error(self):
+        runtime = self.make_runtime()
+        class FatalAdapter:
+            is_connected = True
+            def timeout_user(self, user_id, duration, reason):
+                raise SystemExit("moderation transport detail")
+        runtime.native_twitch_adapter = FatalAdapter()
+        result = runtime._timeout_native_action_user(
+            "viewer-1", 60, "reason", lambda: True,
+        )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("do not retry automatically", result.detail)
+        self.assertNotIn("moderation transport detail", result.detail)
+        runtime.native_action_service.shutdown()
+
     def test_native_action_safety_check_fails_closed_for_session_and_stream_changes(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {
