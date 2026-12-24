@@ -19315,3 +19315,8 @@ The queue worker's terminal journal-write boundary now catches `BaseException`, 
 ### Fatal durable-start journal exception containment — 2026-12-24
 
 The queue worker now treats any `BaseException` from the durable `running` journal transition as a journal failure: it marks journal health degraded before aborting the invocation, so trusted runner side effects do not begin and subsequent admission remains fail-closed. Added regression coverage for `SystemExit` from the start transition, no runner invocation, degraded health, worker-pool survival and rejected new admission. Test committed but not executed; exact-HEAD compile, focused/full regression, container build/startup and release acceptance remain open.
+
+
+### Fatal durable-admission journal exception containment — 2026-12-24
+
+`submit()` now marks journal health degraded for any `BaseException` from the durable `pending` transition before re-raising. This handles ambiguous/partial admission writes consistently with fatal `running` and terminal journal failures; later submissions fail closed. Added a regression injecting `SystemExit` during pending persistence and checking propagated failure, degraded health, worker survival, no runner side effect and rejected subsequent admission. Test committed but not executed; exact-HEAD validation remains open.
