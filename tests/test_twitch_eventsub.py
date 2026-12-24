@@ -367,6 +367,45 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual([item["type"] for item in session.calls],
                          ["stream.online", "stream.offline"])
 
+    def test_list_subscriptions_returns_validated_metadata_and_paginates(self):
+        class InventorySession:
+            def __init__(self): self.calls = []
+            def get(self, url, **kwargs):
+                self.calls.append((url, kwargs))
+                if len(self.calls) == 1:
+                    return FakeResponse(payload={"data": [{
+                        "id": "sub-1", "type": "channel.chat.message",
+                        "version": "1", "status": "enabled",
+                        "condition": {"broadcaster_user_id": "channel-1"},
+                        "transport": {"method": "websocket", "session_id": "session-1"},
+                    }], "pagination": {"cursor": "next-page"}})
+                return FakeResponse(payload={"data": [], "pagination": {}})
+        session = InventorySession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        result = client.list_subscriptions(status="enabled")
+        self.assertEqual(result[0]["id"], "sub-1")
+        self.assertEqual(result[0]["transport"]["session_id"], "session-1")
+        self.assertEqual(session.calls[0][0], SUBSCRIPTIONS_URL)
+        self.assertEqual(session.calls[0][1]["params"], {"first": "100", "status": "enabled"})
+        self.assertEqual(session.calls[1][1]["params"], {
+            "first": "100", "status": "enabled", "after": "next-page",
+        })
+
+    def test_list_subscriptions_rejects_repeated_cursor_and_page_overrun(self):
+        class RepeatingSession:
+            def get(self, url, **kwargs):
+                return FakeResponse(payload={"data": [], "pagination": {"cursor": "same"}})
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=RepeatingSession(),
+        )
+        with self.assertRaises(TwitchEventSubError):
+            client.list_subscriptions(max_pages=2)
+
+    def test_list_subscriptions_rejects_invalid_page_bound(self):
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider())
+        with self.assertRaises(ValueError):
+            client.list_subscriptions(max_pages=0)
+
     def test_subscription_uses_user_token_and_checks_enabled_ack(self):
         session = FakeSession(FakeResponse())
         client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
