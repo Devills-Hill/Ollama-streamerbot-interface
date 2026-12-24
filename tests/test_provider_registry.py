@@ -341,3 +341,28 @@ class ProviderRegistryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_registry_rejects_non_contract_identity_without_adapter_access(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        registry.register(adapter)
+        for operation in (registry.get, registry.connect, registry.disconnect, registry.unregister):
+            with self.subTest(operation=operation.__name__):
+                with self.assertRaises(TypeError):
+                    operation(object())
+        adapter.connect.assert_not_called()
+        adapter.disconnect.assert_not_called()
+
+    def test_unregister_requires_boolean_disconnect_policy_before_side_effects(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        for invalid in (None, 0, 1, "false", [], {}):
+            with self.subTest(disconnect=invalid):
+                with self.assertRaises(TypeError):
+                    registry.unregister(identity, disconnect=invalid)
+                self.assertIs(registry.get(identity), adapter)
+        adapter.disconnect.assert_not_called()
+        self.assertTrue(registry.unregister(identity, disconnect=False))
+        adapter.disconnect.assert_not_called()
