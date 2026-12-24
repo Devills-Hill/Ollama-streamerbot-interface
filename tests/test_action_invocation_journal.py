@@ -2484,3 +2484,60 @@ class JournalRawDescriptorClosePrecedenceTests(unittest.TestCase):
             self.assertEqual(len(close_attempts), 1)
             self.assertIsInstance(raised.exception.__cause__, OSError)
             self.assertRegex(str(raised.exception.__cause__), "raw descriptor close failure")
+
+
+class JournalBoundedReadRaceTests(unittest.TestCase):
+    def test_file_growth_during_read_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(path)
+            path.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            real_fdopen = os.fdopen
+
+            class GrowingStream:
+                def __init__(self, stream):
+                    self.stream = stream
+
+                def read(self, size):
+                    self.asserted_size = size
+                    data = self.stream.read(size)
+                    with path.open("ab") as target:
+                        target.write(b" " * 8)
+                    return data
+
+                def fileno(self):
+                    return self.stream.fileno()
+
+                def close(self):
+                    return self.stream.close()
+
+            with patch.object(journal_module.os, "fdopen", side_effect=lambda *a, **k: GrowingStream(real_fdopen(*a, **k))):
+                with self.assertRaisesRegex(ValueError, "changed while being read"):
+                    journal._read()
+
+    def test_read_is_limited_to_max_bytes_plus_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(path)
+            path.write_text('{"schema_version":1,"revision":0,"records":[]}', encoding="utf-8")
+            real_fdopen = os.fdopen
+            requested = []
+
+            class RecordingStream:
+                def __init__(self, stream):
+                    self.stream = stream
+
+                def read(self, size):
+                    requested.append(size)
+                    return self.stream.read(size)
+
+                def fileno(self):
+                    return self.stream.fileno()
+
+                def close(self):
+                    return self.stream.close()
+
+            with patch.object(journal_module.os, "fdopen", side_effect=lambda *a, **k: RecordingStream(real_fdopen(*a, **k))):
+                self.assertEqual(journal._read()["records"], [])
+
+            self.assertEqual(requested, [journal_module.MAX_BYTES + 1])
