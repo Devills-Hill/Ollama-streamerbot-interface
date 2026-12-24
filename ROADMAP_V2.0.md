@@ -5220,3 +5220,8 @@ A reconnect audit found that optional subscription capability observations were 
 ## EventSub transient subscription failure propagation — 2026-12-24
 
 A follow-up review of partial subscription isolation found that authentication and transient service failures were being converted into ordinary per-family unavailability. This could leave the WebSocket worker reporting connected while required optional subscription setup had failed for a recoverable/session-level reason. Authentication and transient errors now propagate through both the individual channel-subscription loop and the optional-family wrapper: authentication follows the existing authorization-error stop path, while transient failures reach the worker reconnect/backoff path. Permanent per-type EventSub rejections remain isolated so sibling subscriptions are still attempted. Added regressions for both propagation boundaries. Tests are committed but **not executed**.
+
+
+## EventSub authorization revocation state retention — 2026-12-24
+
+A lifecycle audit found that the worker's unconditional final transition to stopped overwrote the more useful authorization_revoked/authorization_error terminal state. Revocation of an optional event type also left its family capability reported as enabled. The worker now preserves terminal authorization states after exit, and a revocation marks the affected optional family unavailable while leaving unrelated families unchanged. Added regressions for family degradation and terminal-state retention through worker exit. Tests are committed but **not executed**.
