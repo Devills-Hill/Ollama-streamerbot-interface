@@ -1,0 +1,45 @@
+"""Regression coverage for durable privacy-safe Commands & Redeems history."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from command_redeem_history import CommandRedeemHistoryStore
+
+
+class CommandRedeemHistoryStoreTests(unittest.TestCase):
+    def test_history_persists_only_profile_and_hashed_delivery_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = CommandRedeemHistoryStore(Path(directory) / "history.json")
+            profile = {"kind": "command", "id": "twitch:123:command:hello"}
+            store.append(profile, "secret-event-id", "admitted")
+            store.append(profile, "secret-event-id", "dispatched_to_handler")
+            raw = (Path(directory) / "history.json").read_text(encoding="utf-8")
+            self.assertNotIn("secret-event-id", raw)
+            self.assertNotIn("viewer", raw)
+            snapshot = store.snapshot(profile_id=profile["id"])
+            self.assertEqual(snapshot["matching"], 2)
+            self.assertEqual(snapshot["records"][0]["outcome"], "dispatched_to_handler")
+            self.assertEqual(len(snapshot["records"][0]["event_fingerprint"]), 24)
+
+    def test_history_is_bounded_and_rejects_invalid_outcomes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = CommandRedeemHistoryStore(Path(directory) / "history.json", max_records=2)
+            profile = {"kind": "redeem", "id": "twitch:123:redeem:456"}
+            for index in range(3):
+                store.append(profile, f"event-{index}", "admitted")
+            self.assertEqual(store.snapshot()["retained"], 2)
+            with self.assertRaises(ValueError):
+                store.append(profile, "event-4", "raw_chat_payload")
+
+    def test_corrupt_history_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text(json.dumps({"schema_version": 99}), encoding="utf-8")
+            store = CommandRedeemHistoryStore(path)
+            with self.assertRaises(ValueError):
+                store.snapshot()
+
+
+if __name__ == "__main__":
+    unittest.main()
