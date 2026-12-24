@@ -21,7 +21,7 @@ from typing import Any, Callable, Mapping
 from action_definitions import ActionDefinitionStore
 from action_execution import ActionExecutionEngine, ActionExecutionStatus, ExecutionBudget, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome
 from action_history import ActionExecutionHistoryStore
-from action_queue import ActionQueueScheduler, QueueSchedulerError
+from action_queue import ActionQueueScheduler, QueueSchedulerError, QueueFullError
 from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
 from execution_variables import interpolate_template
