@@ -870,6 +870,7 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
         if expected_sha256 is not None:
             raise ValueError("Active journal disappeared before backup.")
         return None
+    source_error = None
     try:
         info = os.fstat(source_fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
@@ -890,8 +891,16 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
                 != (info.st_ino, info.st_size, info.st_mtime_ns)
                 or len(payload) != info.st_size):
             raise ValueError("Active journal changed while its backup was created.")
+    except Exception as exc:
+        source_error = exc
+        raise
     finally:
-        os.close(source_fd)
+        try:
+            os.close(source_fd)
+        except OSError as close_exc:
+            if source_error is not None:
+                raise source_error from close_exc
+            raise
     digest = hashlib.sha256(payload).hexdigest()
     if digest != expected_sha256:
         raise ValueError("Active journal no longer matches the confirmed preview.")
