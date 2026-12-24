@@ -66,7 +66,7 @@ class NormalizedEvent:
         object.__setattr__(self, "actor_id", _bounded_text(self.actor_id, "actor_id", optional=True))
         object.__setattr__(self, "occurred_at", _bounded_text(self.occurred_at, "occurred_at", 80, optional=True))
         object.__setattr__(self, "delivery_id", _bounded_text(self.delivery_id, "delivery_id", optional=True))
-        if isinstance(self.version, bool) or self.version != CONTRACT_VERSION:
+        if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version != CONTRACT_VERSION:
             raise ValueError("Unsupported normalized event contract version.")
         if not isinstance(self.data, dict):
             raise ValueError("data must be an object.")
