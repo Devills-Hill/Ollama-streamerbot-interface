@@ -14762,7 +14762,7 @@ def event_context_from_data(
         return _youtube_broadcast_removed_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "watchstreak":
         return _watch_streak_event_context(data)
-    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "adrun":
+    if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() in {"adrun", "adbreakstarting"}:
         return _twitch_ad_run_event_context(data)
     if str(source or "").strip().casefold() == "twitch" and str(event_type or "").strip().casefold() == "announcement":
         return _twitch_announcement_event_context(data)
