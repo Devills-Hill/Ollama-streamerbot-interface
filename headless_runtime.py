@@ -444,6 +444,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if self.stop_event.is_set():
                     raise RuntimeError("The previous chatbot session is still shutting down; retry shortly.")
                 return
+        if (self.command_redeem_dispatch.worker_count:
+            raise RuntimeError("Previous command/redeem workers are still shutting down; retry Start later.")
         if (self.native_twitch_adapter is not None or self.provider_adapter is not None
                 or self.connection is not None):
             raise RuntimeError(
@@ -713,11 +715,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.session_generation += 1
             self.capabilities = {}
             self.capability_status = "disconnected"
-        self.command_redeem_dispatch.stop_workers(timeout=3.0)
-        self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
+        shutdown_pending = False
+        try:
+            dispatch_stopped = self.command_redeem_dispatch.stop_workers(timeout=3.0)
+            if not dispatch_stopped:
+                shutdown_pending = True
+                self._log("Command/redeem workers have not exited; shutdown remains pending.")
+        except Exception as exc:
+            shutdown_pending = True
+            self._log(f"Command/redeem worker shutdown failed ({type(exc).__name__}).")
+        try:
+            self.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=3.0)
+        except Exception as exc:
+            shutdown_pending = True
+            self._log(f"Native Actions shutdown failed ({type(exc).__name__}).")
+        scheduler = getattr(self.native_action_service, "scheduler", None)
+        if scheduler is not None and not getattr(scheduler, "is_stopped", True):
+            shutdown_pending = True
+            self._log("Native Actions workers have not exited; shutdown remains pending.")
         self._discard_queued_events()
         self._discard_queued_replies()
-        shutdown_pending = False
         native_adapter = self.native_twitch_adapter
         if native_adapter is not None:
             try:
@@ -772,9 +789,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         worker = self.worker
         if worker and worker is not threading.current_thread():
             worker.join(timeout=3)
+        if worker and worker.is_alive():
+            shutdown_pending = True
+            self._log("Runtime event consumer has not exited; shutdown remains pending.")
         # These daemon workers persist across Stop/Start. A slow inference may still
         # be unwinding; reusing the same worker prevents duplicate workers on restart.
         self._reset_stream_context()
+        shutdown_pending = shutdown_pending or self.command_redeem_dispatch.worker_count > 0
+        scheduler = getattr(self.native_action_service, "scheduler", None)
+        if scheduler is not None and not getattr(scheduler, "is_stopped", True):
+            shutdown_pending = True
         shutdown_pending = shutdown_pending or any((
             self.native_twitch_adapter is not None,
             self.provider_adapter is not None,
