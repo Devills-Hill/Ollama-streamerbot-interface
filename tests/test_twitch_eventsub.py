@@ -4,6 +4,7 @@ import unittest
 import threading
 import websocket
 import requests
+from twitch_user_oauth import TwitchUserOAuthTransientError
 
 from twitch_eventsub import (
     EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
@@ -19,6 +20,10 @@ from twitch_eventsub import (
 class FakeTokenProvider:
     def get_valid_access_token(self):
         return "user-access-token"
+
+class FailingRefreshTokenProvider:
+    def get_valid_access_token(self):
+        raise TwitchUserOAuthTransientError("sanitized refresh failure")
 
 
 class FakeResponse:
@@ -48,6 +53,24 @@ class FakeSession:
     def post(self, url, **kwargs):
         self.calls.append((url, kwargs))
         return self.response
+
+
+class TwitchEventSubTokenRefreshFailureTests(unittest.TestCase):
+    def test_subscription_refresh_failure_is_transient(self):
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FailingRefreshTokenProvider(), session=FakeSession(FakeResponse()),
+        )
+        with self.assertRaises(TwitchEventSubTransientError):
+            client.subscribe_chat_messages(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1",
+            )
+
+    def test_inventory_refresh_failure_is_transient(self):
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FailingRefreshTokenProvider(),
+        )
+        with self.assertRaises(TwitchEventSubTransientError):
+            client.list_subscriptions()
 
 
 class TwitchEventSubTests(unittest.TestCase):
