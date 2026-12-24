@@ -1,8 +1,8 @@
-"""Fail-closed orchestration for native command/redeem dispatch primitives.
+"""Fail-closed orchestration for provider-neutral native command/redeem dispatch.
 
-This service is intentionally not wired to Streamer.bot or any output transport.
-It validates persisted profile data before enqueue, then evaluates eligibility on
-the consumer side so a full queue cannot consume cooldown/rate-limit state.
+Provider adapters supply verified delivery identity and normalized context.
+The runtime owns output transport and final side-effect authorization; this
+service validates, queues, gates and prepares retry-stable event-scoped values.
 """
 from __future__ import annotations
 
