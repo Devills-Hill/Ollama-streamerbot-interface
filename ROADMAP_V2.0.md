@@ -19305,3 +19305,8 @@ Pinned-directory cleanup follow-up: ownership is relinquished before closing the
 ### 2026-12-24 — Queue worker isolation durable-outcome regression
 
 Extended the fatal-runner regression with a recording invocation journal. It asserts the durable state sequence is exactly pending → running → failed and that journal health remains healthy after a caught SystemExit. This closes a coverage gap in the previous worker-isolation test, which proved thread survival but did not inspect persisted terminal state. Test remains unexecuted; P0.1 exact-HEAD validation remains open.
+
+
+### 2026-12-24 — Fatal terminal-journal exception isolation
+
+The queue worker's terminal journal-write boundary now catches `BaseException`, marks journal health degraded under the scheduler condition lock, and continues through finished-time and queue/action bookkeeping cleanup. Previously, a fatal exception from the journal backend during the `finally` block could escape the worker loop after an invocation failed, leaving the job in the running set and killing a worker despite invocation-runner isolation. Added a regression with a journal that raises `SystemExit` on the failed-state write; it checks degraded health, worker-pool survival and successful execution of a subsequent job. Test execution remains pending; P0.1 exact-HEAD validation remains open.
