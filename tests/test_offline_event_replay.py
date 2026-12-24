@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from offline_event_replay import parse_event_fixture, replay_event_fixture
+from offline_event_replay import execute_event_fixture, parse_event_fixture, replay_event_fixture
 
 
 def fixture(events):
@@ -37,7 +37,72 @@ def action():
     }
 
 
+
+def executable_action():
+    return {
+        "schema_version": 1,
+        "id": "welcome-action",
+        "name": "Welcome",
+        "group": "Tests",
+        "description": "Offline replay test",
+        "enabled": True,
+        "options": {
+            "enabled": True, "concurrent": False, "always_run": False,
+            "exclude_from_history": False, "random_weight": 1, "queue": "default",
+        },
+        "triggers": [{
+            "id": "trigger-1", "type": "chat.command", "enabled": True,
+            "config": {"command": "!hello"},
+        }],
+        "subactions": [{
+            "id": "send-1", "type": "chat.send", "enabled": True,
+            "name": "Reply", "config": {"message": "Hello \u0024{actor_id}", "platform": "twitch"},
+        }],
+    }
+
+
 class OfflineEventReplayTests(unittest.TestCase):
+
+    def test_execution_replay_uses_native_queue_and_captures_chat_in_fake_sink(self):
+        result = execute_event_fixture(fixture([event()]), [executable_action()])
+        self.assertEqual(len(result["jobs"]), 1)
+        self.assertEqual(result["jobs"][0]["status"], "completed")
+        self.assertEqual(result["fake_outputs"], [{
+            "platform": "twitch",
+            "message": "Hello viewer-1",
+            "reply_parent_message_id": "",
+        }])
+        self.assertEqual(result["history_count"], 1)
+        self.assertFalse(result["provider_transports_used"])
+        self.assertFalse(result["inference_services_used"])
+        self.assertFalse(result["moderation_callbacks_configured"])
+
+    def test_execution_replay_suppresses_duplicate_delivery_before_queue_admission(self):
+        result = execute_event_fixture(fixture([event(), event()]), [executable_action()])
+        self.assertEqual(len(result["jobs"]), 1)
+        self.assertEqual(result["jobs"][0]["status"], "completed")
+        self.assertEqual(len(result["fake_outputs"]), 1)
+        self.assertEqual(result["events"][1]["job_ids"], [])
+
+    def test_execution_replay_does_not_claim_missing_delivery_ids(self):
+        result = execute_event_fixture(fixture([event(None), event(None)]), [executable_action()])
+        self.assertEqual(len(result["jobs"]), 2)
+        self.assertEqual([job["status"] for job in result["jobs"]], ["completed", "completed"])
+        self.assertEqual(len(result["fake_outputs"]), 2)
+
+    def test_execution_replay_keeps_offline_unsafe_output_out_of_queue(self):
+        offline_event = {
+            "provider": "twitch", "platform": "twitch", "event_type": "stream.offline",
+            "channel_id": "channel-1", "data": {},
+        }
+        definition = executable_action()
+        definition["triggers"] = [{
+            "id": "offline-trigger", "type": "stream.offline", "enabled": True, "config": {},
+        }]
+        result = execute_event_fixture(fixture([offline_event]), [definition])
+        self.assertEqual(result["jobs"], [])
+        self.assertEqual(result["fake_outputs"], [])
+
     def test_replay_is_deterministic_and_deduplicates_verified_delivery_ids(self):
         raw = fixture([event(), event()])
         first = replay_event_fixture(raw, [action()])
