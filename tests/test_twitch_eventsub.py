@@ -656,6 +656,48 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubTransientError):
             self.client._handle_frame(self.frame())
 
+    def test_session_subscription_reconciles_required_chat_for_welcomed_session(self):
+        calls = []
+        class ReconciledSubscriptions(FakeSubscriptionClient):
+            def reconcile_subscriptions(self, desired, *, session_id):
+                calls.append((desired, session_id))
+                return {
+                    "matched": [{"subscription_id": "already-enabled", "status": "enabled"}],
+                    "created": [], "missing": [],
+                }
+            def subscribe_chat_messages(self, **kwargs):
+                raise AssertionError("Production reconciliation path must be used")
+        subscriptions = ReconciledSubscriptions()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=subscriptions, on_event=lambda event: True,
+        )
+        result = client._subscribe("fresh-session")
+        self.assertEqual(len(calls), 1)
+        desired, reconciled_session = calls[0]
+        self.assertEqual(reconciled_session, "fresh-session")
+        self.assertEqual(desired, [{
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+            "transport": {"method": "websocket", "session_id": "fresh-session"},
+        }])
+        self.assertEqual(result["subscription_id"], "already-enabled")
+        self.assertEqual(result["session_id"], "fresh-session")
+        self.assertEqual(subscriptions.lifecycle["session_id"], "fresh-session")
+
+    def test_session_reconciliation_fails_closed_when_required_chat_is_missing(self):
+        class MissingSubscriptions(FakeSubscriptionClient):
+            def reconcile_subscriptions(self, desired, *, session_id):
+                return {"matched": [], "created": [], "missing": desired}
+            def subscribe_chat_messages(self, **kwargs):
+                raise AssertionError("Must not fall back after reconciliation failure")
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=MissingSubscriptions(), on_event=lambda event: True,
+        )
+        with self.assertRaises(TwitchEventSubError):
+            client._subscribe("fresh-session")
+
     def test_broadcaster_subscription_events_use_separate_authorized_client(self):
         class BroadcasterSubscriptions:
             def __init__(self): self.calls = []
