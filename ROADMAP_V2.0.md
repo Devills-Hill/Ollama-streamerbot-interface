@@ -4499,3 +4499,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Return the committed revision and data with an explicit `audit_recorded` boolean; emit a server-side diagnostic when the audit append fails.
 - [x] Add regression coverage for post-commit audit failure semantics across import, save and delete.
 - [ ] Execute focused store/API tests and verify dashboard clients surface audit-recording warnings without retrying committed mutations. No GitHub Actions.
+
+## Native Actions — reusable-set audit warning presentation — December 24, 2026
+
+- [x] Surface `audit_recorded: false` after import, update and delete with explicit messaging that the mutation committed and must not be retried.
+- [x] Apply returned library revision and contents before displaying the audit warning, keeping the dashboard state aligned with the committed store.
+- [x] Add dashboard regression coverage for all three post-commit warning paths and state-update ordering.
+- [ ] Execute focused API/dashboard tests and browser acceptance for audit success and failure cases. No GitHub Actions.
