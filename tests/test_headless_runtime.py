@@ -231,6 +231,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("moderation transport detail", result.detail)
         runtime.native_action_service.shutdown()
 
+    def test_native_action_ban_and_unban_contain_fatal_transport_errors(self):
+        for operation in ("ban", "unban"):
+            with self.subTest(operation=operation):
+                runtime = self.make_runtime()
+
+                class FatalAdapter:
+                    is_connected = True
+
+                    def ban_user(self, user_id, reason):
+                        raise SystemExit("ban transport secret")
+
+                    def unban_user(self, user_id):
+                        raise SystemExit("unban transport secret")
+
+                runtime.native_twitch_adapter = FatalAdapter()
+                result = runtime._moderate_native_action_user(
+                    operation, "viewer-1", "reason", lambda: True,
+                )
+                self.assertEqual(result.status, "unknown")
+                self.assertIn("do not retry automatically", result.detail)
+                self.assertNotIn("transport secret", result.detail)
+                runtime.native_action_service.shutdown()
+
     def test_native_action_safety_check_fails_closed_for_session_and_stream_changes(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {
