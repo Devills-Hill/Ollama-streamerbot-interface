@@ -4662,7 +4662,7 @@ class Handler(BaseHTTPRequestHandler):
                         "manual_trigger_id": trigger_id,
                         "event": {},
                     })
-                    job_id = runtime.submit_native_action(action_id, context=context)
+                    job_id = runtime.submit_native_action_definition(action, context=context)
                 except KeyError:
                     append_audit_event("native_manual_trigger_denied", {"action_id_hash": action_hash})
                     self.send_json(404, {"error": "Native action or manual trigger was not found."})
