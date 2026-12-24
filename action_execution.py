@@ -510,6 +510,10 @@ class ActionExecutionEngine:
                     source = config.get("source")
                     name = config.get("name")
                     operator = config.get("operator")
+                    # Accept Streamer.bot percent-wrapped input names while
+                    # retaining the native explicit variable/argument selector.
+                    if isinstance(name, str) and len(name) >= 3 and name.startswith("%") and name.endswith("%"):
+                        name = name[1:-1]
                     if source == "membership_group":
                         resolver = context.metadata.get("_native_action_membership_group_resolver")
                         group_id = config.get("group_id")
@@ -537,8 +541,19 @@ class ActionExecutionEngine:
                     else:
                         actual = lookup.value
                         expected = config.get("value")
+                        # Resolve only an exact %name% comparison reference.
+                        # Variables shadow arguments through the shared resolver.
+                        if isinstance(expected, str) and len(expected) >= 3 and expected.startswith("%") and expected.endswith("%"):
+                            referenced = resolve_value(expected[1:-1], context.arguments, context.variables)
+                            if not referenced.found:
+                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value is missing."
+                                expected = None
+                            else:
+                                expected = referenced.value
                         matched = False
                         try:
+                            if outcome_status == ActionExecutionStatus.FAILED:
+                                raise ValueError("Condition comparison value is missing.")
                             if config.get("auto_type", True) is True:
                                 def auto_type(value: Any) -> Any:
                                     if not isinstance(value, str):

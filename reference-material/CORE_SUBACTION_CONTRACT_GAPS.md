@@ -129,3 +129,10 @@ Implemented native analogues for Get/Set Action State and Get/Set Action Group S
 The native executor now implements the documented variable-return behavior for successful inline nested execution. After the child action completes, only values written into its local variable scope are merged into the caller's variable scope. Inherited caller values are not redundantly copied, and child argument frames remain isolated. Failed, cancelled or safety-interlock-rejected child executions do not publish partial variable results.
 
 The documented `Run Action Immediately` switch and independent queued invocation mode are still not mapped. Source selector/import serialization and exact collision behavior for returned variables remain open. This increment closes the explicit successful-child-variable visibility gap only; it does not claim full Run Action parity.
+
+
+## If / Else parsed argument references — 2026-12-24
+
+The native If/Else executor now accepts the percent-wrapped argument/variable token form in the configured input name and as an exact comparison-value reference. The editor explicit source selector remains authoritative for Input (variable vs argument); comparison references use the shared resolver, where variables shadow argument frames. Literal strings containing percent signs are unchanged unless the entire value is one %name% token. Missing comparison references fail the condition rather than silently comparing against empty text.
+
+Persisted-global (~name~) and inline-function ($...$) expansion are deliberately not emulated: the current execution context has no verified persisted-global resolver or safe inline-function evaluator contract. Full Streamer.bot parser and .NET regex parity remain open. No tests/builds/compilation/browser/runtime checks were run by owner direction.
