@@ -15,7 +15,7 @@
 | Documentation key | Reference title | Current native disposition |
 |---|---|---|
 | `core/action-queues/clear-action-queue` | Clear Action Queue | `queue.clear` — cancels pending jobs in the selected queue (or all queues); running jobs are not interrupted. Native analogue only; upstream blocking/clear edge semantics remain unverified. |
-| `core/action-queues/set-action-queue-blocking-state` | Set Action Queue Blocking State | No verified native mapping; unsupported for compatibility claims. |
+| `core/action-queues/set-action-queue-blocking-state` | Set Action Queue Blocking State | `queue.set_blocking_state` — Enabled/Disabled/Toggle per existing named queue; blocking queues start no new job while any job in that queue is running, retaining pending work. Native analogue; upstream runtime acceptance remains open. |
 | `core/action-queues/set-action-queue-pause-state` | Set Action Queue Pause State | `queue.pause` / `queue.resume` — pause or resume admission to worker execution for a named queue (or all queues); already-running jobs continue. Native analogue only; exact upstream state semantics remain unverified. |
 | `core/actions/get-action-group-state` | Get Action Group State | `action.get_group_state` — emits 0 (all disabled), 1 (all enabled), or 2 (mixed), plus enabled/disabled action ID arrays. Native analogue; exact group identity parity remains unverified. |
 | `core/actions/get-action-state` | Get Action State | `action.get_state` — emits a boolean enabled state for a selected action ID. Native analogue; source selector serialization remains unverified. |

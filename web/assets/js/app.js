@@ -5967,6 +5967,12 @@ void initialiseDashboardAccess();
       row.append(make("label","Mode"),mode,bounds,make("label","Optional result variable"),target,note);
       updateMode();
       readStepConfig=()=>{const variable=target.value.trim();if(mode.value==="float")return {mode:"float",...(variable?{variable}:{})};if(!minimum.value.trim()||!maximum.value.trim())throw new Error("Enter both random number bounds.");return {mode:"between",minimum:Number(minimum.value),maximum:Number(maximum.value),...(variable?{variable}:{})}};
+     }else if(step.type==="queue.set_blocking_state"){
+      const queue=make("input");queue.maxLength=64;queue.value=step.config.queue_id||"default";queue.setAttribute("aria-label","Queue ID");
+      const statePicker=make("select");[["Enabled","Enable blocking (single action at a time)"],["Disabled","Disable blocking"],["Toggle","Toggle blocking"]].forEach(([v,label])=>{const option=make("option",label);option.value=v;statePicker.append(option)});statePicker.value=step.config.state||"Enabled";
+      row.append(make("label","Existing queue ID"),queue,make("label","Blocking state"),statePicker,
+       make("p","When enabled, a queue starts no new action while another action in that queue is running. Pending jobs remain queued; running actions are not interrupted."));
+      readStepConfig=()=>({queue_id:queue.value.trim(),state:statePicker.value});
      }else if(["queue.pause","queue.resume","queue.clear"].includes(step.type)){
       const queue=make("input");queue.maxLength=64;queue.value=step.config.queue_id||"default";queue.setAttribute("aria-label","Queue ID (or all)");
       row.append(make("label","Queue ID (use all for every queue)"),queue);

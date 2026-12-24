@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -218,6 +218,16 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 allowed_queue_fields = {"queue_id"}
             if set(config) - allowed_queue_fields:
                 raise ValueError("Queue control contains unsupported configuration fields.")
+        if kind == "queue.set_blocking_state":
+            queue_id = config.get("queue_id", "default")
+            if not isinstance(queue_id, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", queue_id):
+                raise ValueError("Queue blocking control requires an existing queue ID.")
+            state = config.get("state", "Enabled")
+            if state not in {"Enabled", "Disabled", "Toggle"}:
+                raise ValueError("Queue blocking state must be Enabled, Disabled or Toggle.")
+            if set(config) - {"queue_id", "state"}:
+                raise ValueError("Queue blocking control contains unsupported configuration fields.")
+            config.update({"queue_id": queue_id, "state": state})
         if kind in {"file.exists", "folder.exists"}:
             path = config.get("path")
             if (not isinstance(path, str) or not path.strip() or len(path) > 512

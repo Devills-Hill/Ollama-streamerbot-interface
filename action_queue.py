@@ -60,6 +60,7 @@ class _Queue:
     action_capacity_percent: int = 25
     action_worker_percent: int = 50
     paused: bool = False
+    blocking: bool = False
     pending: deque[str] = field(default_factory=deque)
     running: set[str] = field(default_factory=set)
 
@@ -130,9 +131,10 @@ class ActionQueueScheduler:
             if current and (current.pending or current.running):
                 raise QueueSchedulerError("Cannot reconfigure a queue while it has active jobs.")
             paused = current.paused if current else False
+            blocking = current.blocking if current else False
             self._queues[queue_id] = _Queue(
                 queue_id, capacity, workers, action_capacity_percent,
-                action_worker_percent, paused,
+                action_worker_percent, paused, blocking,
             )
             self._condition.notify_all()
 
@@ -174,8 +176,9 @@ class ActionQueueScheduler:
                 if current is None:
                     self._queue_order.append(queue_id)
                 paused = current.paused if current else False
+                blocking = current.blocking if current else False
                 self._queues[queue_id] = _Queue(
-                    queue_id, capacity, workers, capacity_share, worker_share, paused,
+                    queue_id, capacity, workers, capacity_share, worker_share, paused, blocking,
                 )
             self._condition.notify_all()
 
@@ -320,7 +323,7 @@ class ActionQueueScheduler:
                     self._queue_order.rotate(-1)
                     for queue_id in tuple(self._queue_order):
                         queue = self._queues.get(queue_id)
-                        if queue is None or queue.paused or len(queue.running) >= queue.workers or not queue.pending:
+                        if queue is None or queue.paused or (queue.blocking and queue.running) or len(queue.running) >= queue.workers or not queue.pending:
                             continue
                         job = self._take_next_job_locked(queue)
                         if job is not None:
@@ -421,6 +424,20 @@ class ActionQueueScheduler:
             job.progress_updated_at = now
             self._condition.notify_all()
             return True
+
+    def set_blocking_state(self, queue_id: str, state: str) -> bool:
+        """Set a queue's single-flight blocking policy without interrupting running work."""
+        validated = self._validate_queue_id(queue_id)
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Queue blocking state must be Enabled, Disabled or Toggle.")
+        with self._condition:
+            queue = self._queues.get(validated)
+            if queue is None:
+                raise ValueError("Unknown queue.")
+            enabled = not queue.blocking if state == "Toggle" else state == "Enabled"
+            queue.blocking = enabled
+            self._condition.notify_all()
+            return enabled
 
     def pause(self, queue_id: str = DEFAULT_QUEUE_ID, *, clear_pending: bool = False) -> int:
         """Pause admission atomically, optionally cancelling all pending jobs.
@@ -591,6 +608,7 @@ class ActionQueueScheduler:
                     "action_capacity_percent": queue.action_capacity_percent,
                     "action_worker_percent": queue.action_worker_percent,
                     "paused": queue.paused,
+                    "blocking": queue.blocking,
                     "pending": len(queue.pending),
                     "running": len(queue.running),
                 })

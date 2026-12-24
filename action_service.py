@@ -821,6 +821,16 @@ class NativeActionService:
                             cancellation: threading.Event):
             return send_chat(config, context, cancellation, reply=True)
 
+        def queue_set_blocking_state(config: Mapping[str, Any], context: ExecutionContext,
+                                     cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                self.scheduler.set_blocking_state(config.get("queue_id", "default"), config.get("state", "Enabled"))
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Action queue blocking state could not be changed; check the queue ID and state.")
+            return None
+
         def queue_pause(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event):
             if cancellation.is_set():
@@ -886,6 +896,7 @@ class NativeActionService:
             ("file.read_random_line", file_read_random_line),
             ("file.read_line", file_read_line),
             ("file.write", file_write),
+            ("queue.set_blocking_state", queue_set_blocking_state),
             ("queue.pause", queue_pause),
             ("queue.resume", queue_resume),
             ("queue.clear", queue_clear),
