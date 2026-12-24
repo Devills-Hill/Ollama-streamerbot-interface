@@ -119,3 +119,7 @@ A follow-up review of the numeric trigger-filter test found a missing closing pa
 ## Chat-command filter validation — 2026-12-24
 
 A source review found malformed `case_sensitive` values were treated as false and malformed command strings could be accepted as configurations. The router now rejects non-boolean flags and requires a single non-empty command token without surrounding whitespace. Regression coverage includes malformed values and delivery-claim preservation. Tests remain unexecuted; P0 exact-HEAD compilation and regression remain the priority.
+
+## Malformed trigger-type validation — 2026-12-24
+
+Source review found unhashable list/mapping values in persisted trigger `type` fields could raise during supported-type set membership. The router now validates string type before membership; regressions verify fail-closed behavior and delivery-claim preservation. Tests remain unexecuted. P0 exact-HEAD compilation and regression remain outstanding.
