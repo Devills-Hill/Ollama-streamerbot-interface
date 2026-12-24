@@ -6,6 +6,7 @@ intentionally small and exact; unsupported trigger semantics never match.
 from __future__ import annotations
 
 from collections import OrderedDict
+import threading
 from typing import Any, Mapping
 
 from action_execution import ExecutionContext
@@ -36,6 +37,7 @@ class NativeActionTriggerRouter:
             raise ValueError("Delivery retention must be between 1 and 100000.")
         self.max_seen_deliveries = max_seen_deliveries
         self._seen: OrderedDict[str, None] = OrderedDict()
+        self._seen_lock = threading.Lock()
 
     @staticmethod
     def _matches(trigger: Mapping[str, Any], event: NormalizedEvent) -> bool:
@@ -137,12 +139,16 @@ class NativeActionTriggerRouter:
             raise ValueError("Action definitions must be a list.")
         key = event.deduplication_key
         if key is not None:
-            if key in self._seen:
-                return []
-            self._seen[key] = None
-            self._seen.move_to_end(key)
-            while len(self._seen) > self.max_seen_deliveries:
-                self._seen.popitem(last=False)
+            # Delivery callbacks may arrive from multiple provider worker
+            # threads. Claim and prune under one lock so a duplicate cannot
+            # pass the membership check concurrently with the first insert.
+            with self._seen_lock:
+                if key in self._seen:
+                    return []
+                self._seen[key] = None
+                self._seen.move_to_end(key)
+                while len(self._seen) > self.max_seen_deliveries:
+                    self._seen.popitem(last=False)
 
         arguments = {
             "event": dict(event.data),
