@@ -19842,3 +19842,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-24 account-scoped trigger fail-closed correction — implemented, untested:** follow-up integration review found the router still substituted `channel_id` when `NormalizedEvent.account_id` was missing, which could incorrectly satisfy an explicit account filter. Removed that fallback and included account_id in the router's non-empty string validation. The editor now exposes the account filter only on event trigger families whose schemas support it, rather than timer/manual triggers. Existing regression coverage explicitly asserts that a missing account ID does not match even when channel_id happens to equal the configured account ID. Tests remain deferred; no runtime/browser checks were run.
+
+
+**2026-12-24 Native Actions account-filter catalogue parity — implemented, untested:** the account-scoped trigger filter was accepted by the schema/router and exposed by the editor for raid and ad-break events, but the machine-readable trigger catalogue omitted `account_id` for those two event families. Added the missing Account ID field descriptors so API consumers and editor discovery expose the same supported filter contract. Extended catalogue regression coverage for both trigger types. No tests or runtime checks were run; P3 parity and acceptance remain open.
