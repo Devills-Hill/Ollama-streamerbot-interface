@@ -24,6 +24,55 @@ class CommandRedeemProfileTests(unittest.TestCase):
         self.assertFalse(profile["enabled"])
         self.assertEqual(profile["mode"], "observe_only")
 
+    def test_profiles_expose_provider_account_and_resource_identity(self):
+        scoped = validate_profile({
+            "id": "twitch:123456:command:greet", "kind": "command",
+            "display_name": "!greet",
+        })
+        self.assertEqual(scoped["identity_provider"], "twitch")
+        self.assertEqual(scoped["account_id"], "123456")
+        self.assertEqual(scoped["resource_id"], "greet")
+        self.assertEqual(scoped["identity_scope"], "account_scoped")
+        legacy = validate_profile({
+            "id": "twitch:command:pp", "kind": "command", "display_name": "!pp",
+        })
+        self.assertEqual(legacy["identity_scope"], "legacy_unscoped")
+        streamerbot = validate_profile({
+            "id": "streamerbot:command:provider-42", "kind": "command",
+            "display_name": "!hello",
+        })
+        self.assertEqual(streamerbot["identity_provider"], "streamerbot")
+        self.assertEqual(streamerbot["account_id"], "local-instance")
+        self.assertEqual(streamerbot["resource_id"], "provider-42")
+
+    def test_enabled_legacy_profile_requires_account_scoped_migration(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            with self.assertRaisesRegex(ValueError, "unscoped legacy profile"):
+                store.save({
+                    "id": "twitch:command:pp", "kind": "command",
+                    "display_name": "!pp", "enabled": True,
+                }, 0)
+            saved = store.save({
+                "id": "twitch:123456:command:pp", "kind": "command",
+                "display_name": "!pp", "enabled": True,
+            }, 0)
+            self.assertEqual(saved["profiles"][0]["account_id"], "123456")
+
+    def test_profile_store_reads_one_item_without_mutating_other_profiles(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            first = {"id": "twitch:123:command:one", "kind": "command", "display_name": "!one"}
+            second = {"id": "twitch:456:redeem:two", "kind": "redeem", "display_name": "Two"}
+            store.save(first, 0)
+            store.save(second, 1)
+            item = store.get("redeem", second["id"])
+            self.assertEqual(item["account_id"], "456")
+            self.assertIsNone(store.get("command", "twitch:999:command:missing"))
+            self.assertEqual(store.snapshot()["revision"], 2)
+
     def test_rng_integer_bounds_are_inclusive_and_unbiased_source_is_used(self):
         sources = [{"name": "roll", "minimum": 2, "maximum": 4}]
         with patch("command_redeem_profiles.secrets.randbelow", return_value=2) as randbelow:
