@@ -1513,7 +1513,7 @@ class JournalRestoreBackupBoundaryTests(unittest.TestCase):
                 if is_directory and directory_closes == 2:
                     raise OSError("injected restore recovery-directory close failure")
 
-            with patch.object(journal_module.os, "open", side_effect=track_open), \\
+            with patch.object(journal_module.os, "open", side_effect=track_open), \
                     patch.object(journal_module.os, "close", side_effect=close_second_recovery_directory_then_raise):
                 with self.assertRaises(OSError):
                     restore_journal_evidence(root, active, candidate["filename"],
@@ -1636,7 +1636,7 @@ class JournalRestoreBackupBoundaryTests(unittest.TestCase):
                     backup_fds.remove(fd)
                     raise OSError("injected pre-restore backup close failure")
 
-            with patch.object(journal_module.os, "open", side_effect=track_backup_open), \\
+            with patch.object(journal_module.os, "open", side_effect=track_backup_open), \
                     patch.object(journal_module.os, "close", side_effect=close_backup_then_raise):
                 with self.assertRaises(journal_module.JournalRestoreBackupDurabilityUncertain) as raised:
                     restore_journal_evidence(root, active, candidate["filename"],
