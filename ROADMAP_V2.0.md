@@ -19246,5 +19246,5 @@ Items below are moved verbatim from the active v1.2 roadmap. Their original sect
 Pinned-directory cleanup follow-up: ownership is relinquished before closing the recovery-directory descriptor. A close error is not retried against a possibly reused descriptor; a regression verifies one close attempt and retains the evidence artifact for manual inspection when close outcome is uncertain. Tests remain unexecuted.
 ### P0 corrupt-journal evidence source-close error precedence
 - Evidence preservation now retains the original source read/validation exception if closing the source descriptor also fails; the close error is chained and the descriptor is not retried.
-- Added a regression injecting a source read abort and a close-after-release failure, asserting primary-error precedence, one close attempt, unchanged source bytes and no published evidence file.
+- Added a regression injecting a source validation failure and a close-after-release failure, asserting primary-error precedence, one close attempt, unchanged source bytes and no published evidence file.
 - Focused and exact-HEAD tests remain unexecuted; P0 validation remains open.
