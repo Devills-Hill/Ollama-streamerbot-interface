@@ -101,6 +101,10 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(failed["state"], "error")
         self.assertEqual(failed["last_error"], "RuntimeError")
         self.assertNotIn("credential secret", repr(failed))
+        self.assertEqual(failed["last_error_detail"]["category"], "internal")
+        self.assertEqual(failed["last_error_detail"]["code"], "RuntimeError")
+        self.assertFalse(failed["last_error_detail"]["retryable"])
+        self.assertEqual(failed["last_error_detail"]["message"], "Provider lifecycle operation failed.")
         self.assertEqual(failed["last_operation"], "unregister")
         adapter.disconnect.side_effect = None
         self.assertTrue(registry.unregister(identity))
@@ -117,6 +121,9 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(health["state"], "error")
         self.assertEqual(health["last_error"], "OSError")
         self.assertNotIn("private transport detail", repr(health))
+        self.assertEqual(health["last_error_detail"]["category"], "unavailable")
+        self.assertTrue(health["last_error_detail"]["retryable"])
+        self.assertEqual(health["last_error_detail"]["message"], "Provider transport is temporarily unavailable.")
         adapter.connect.side_effect = None
         registry.connect(identity)
         self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
