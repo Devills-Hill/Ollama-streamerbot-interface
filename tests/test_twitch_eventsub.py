@@ -1066,6 +1066,102 @@ class TwitchEventSubStopDuringBackoffTests(unittest.TestCase):
         self.assertEqual(client.state, "stopped")
 
 
+class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
+    def test_failed_handoff_reconciles_every_family_against_new_fresh_session(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        bot_calls, broadcaster_calls, attempted_urls = [], [], []
+
+        class Reconciler:
+            def __init__(self, calls, prefix):
+                self.calls, self.prefix = calls, prefix
+            def reconcile_subscriptions(self, desired, *, session_id):
+                self.calls.append((desired[0]["type"], session_id))
+                return {
+                    "matched": [{"subscription_id": self.prefix + "-" + str(len(self.calls)),
+                                 "status": "enabled"}],
+                    "created": [], "missing": [],
+                }
+            def subscribe_chat_messages(self, **kwargs):
+                raise AssertionError("Fresh sessions must use reconciliation")
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=Reconciler(bot_calls, "bot"),
+                    broadcaster_subscription_client=Reconciler(broadcaster_calls, "broadcaster"),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=lambda delay: None,
+                )
+            def _connect(self, url):
+                attempted_urls.append(url)
+                if url == reconnect_url:
+                    raise TwitchEventSubTransientError("handoff transport failed")
+                return FakeSocket()
+            def _welcome(self, sock, **kwargs):
+                return ("session-fresh-" + str(len(attempted_urls)), 10)
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        client = Worker()
+        client._run()
+        self.assertEqual(attempted_urls, [EVENTSUB_URL, reconnect_url, EVENTSUB_URL])
+        self.assertEqual(client.serve_count, 2)
+        self.assertEqual({session for _, session in bot_calls}, {"session-fresh-1", "session-fresh-3"})
+        self.assertEqual({session for _, session in broadcaster_calls}, {"session-fresh-1", "session-fresh-3"})
+        self.assertEqual(len(bot_calls), 10)
+        self.assertEqual(len(broadcaster_calls), 10)
+        self.assertTrue(all(session != "session-fresh-2" for _, session in bot_calls + broadcaster_calls))
+        self.assertEqual(client._session_id, "session-fresh-3")
+
+    def test_successful_handoff_retains_subscriptions_without_reconciliation(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        bot_calls, broadcaster_calls = [], []
+
+        class Reconciler:
+            def __init__(self, calls, prefix):
+                self.calls, self.prefix = calls, prefix
+            def reconcile_subscriptions(self, desired, *, session_id):
+                self.calls.append((desired[0]["type"], session_id))
+                return {"matched": [{"subscription_id": self.prefix, "status": "enabled"}],
+                        "created": [], "missing": []}
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=Reconciler(bot_calls, "bot"),
+                    broadcaster_subscription_client=Reconciler(broadcaster_calls, "broadcaster"),
+                    on_event=lambda event: True,
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=lambda delay: None,
+                )
+            def _connect(self, url):
+                return FakeSocket()
+            def _welcome(self, sock, **kwargs):
+                return ("initial-session" if "old_socket" not in kwargs else "handoff-session", 10)
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        client = Worker()
+        client._run()
+        self.assertEqual(client.serve_count, 2)
+        self.assertEqual({session for _, session in bot_calls}, {"initial-session"})
+        self.assertEqual({session for _, session in broadcaster_calls}, {"initial-session"})
+        self.assertEqual(len(bot_calls), 5)
+        self.assertEqual(len(broadcaster_calls), 5)
+        self.assertEqual(client._session_id, "handoff-session")
+
+
 class TwitchEventSubReconnectHandoffFailureTests(unittest.TestCase):
     def test_failed_reconnect_handoff_falls_back_to_fresh_session(self):
         reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
@@ -1287,6 +1383,7 @@ class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
         self.assertEqual(result["channel_subscriptions"]["channel.subscription.gift"]["status"],
                          "unavailable")
         self.assertEqual(result["broadcaster_subscriptions"]["status"], "partial")
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
 
 
 class TwitchEventSubOptionalSubscriptionIsolationTests(unittest.TestCase):
