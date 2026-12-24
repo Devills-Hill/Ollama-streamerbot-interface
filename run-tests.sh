@@ -387,7 +387,21 @@ with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(item, arcname=item.name)
 PY
 then
+  RESULT="FAIL"
+  printf 'Test report ZIP creation failed; the run cannot be marked successful.\\n' >> "$FAILURES"
   echo "WARNING: Could not create ZIP archive; individual report files are still available." | tee -a "$SUMMARY"
+  # The summary was assembled before packaging. Correct its result so it cannot
+  # advertise PASS when the required shareable report artifact is missing.
+  "$PYTHON" - "$SUMMARY" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+content = path.read_text(encoding="utf-8")
+content = content.replace("Result: PASS", "Result: FAIL", 1)
+content += "\\nReport packaging: FAIL (ZIP creation failed).\\n"
+path.write_text(content, encoding="utf-8")
+PY
   ARCHIVE=""
 fi
 
