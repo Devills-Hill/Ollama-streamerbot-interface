@@ -45,6 +45,17 @@ class CommandRedeemProfileTests(unittest.TestCase):
         self.assertEqual(streamerbot["account_id"], "local-instance")
         self.assertEqual(streamerbot["resource_id"], "provider-42")
 
+    def test_profile_identity_metadata_cannot_be_spoofed(self):
+        base = {
+            "id": "twitch:123456:command:greet", "kind": "command",
+            "display_name": "!greet", "identity_provider": "twitch",
+            "account_id": "123456", "resource_id": "greet",
+            "identity_scope": "account_scoped",
+        }
+        self.assertEqual(validate_profile(base)["account_id"], "123456")
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            validate_profile({**base, "account_id": "999999"})
+
     def test_enabled_legacy_profile_requires_account_scoped_migration(self):
         from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
