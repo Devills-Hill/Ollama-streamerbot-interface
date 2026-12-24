@@ -376,26 +376,28 @@ class NativeActionService:
         if not callable(safety_check) or safety_check() is not True:
             raise PermissionError("Runtime safety interlocks do not permit trigger execution.")
         definitions = self.definitions.snapshot()["actions"]
-        matches = self.trigger_router.route(event, definitions)
-        if event.event_type == "stream.offline":
-            # Offline lifecycle actions are opt-in and limited to local-only
-            # primitives. Nested actions are excluded to prevent indirect effects.
-            by_id = {item.get("id"): item for item in definitions if isinstance(item, Mapping)}
-            matches = [
-                (action_id, context) for action_id, context in matches
-                if self._offline_safe_definition(by_id.get(action_id))
-            ]
-        # Match and queue from one immutable-by-convention store snapshot. Re-reading
-        # by ID here could execute a different definition than the one whose
-        # trigger and offline-safety policy was just evaluated.
         by_id = {item.get("id"): item for item in definitions if isinstance(item, Mapping)}
+        if event.event_type == "stream.offline":
+            # Apply lifecycle policy before delivery claims so rejected actions
+            # cannot consume identities or suppress a later safe route.
+            definitions = [item for item in definitions if self._offline_safe_definition(item)]
+        matches = self.trigger_router.route(event, definitions)
+        # Match and queue from one immutable-by-convention store snapshot.
         job_ids: list[str] = []
-        for action_id, context in matches:
+        for index, (action_id, context) in enumerate(matches):
             action = by_id.get(action_id)
-            if action is not None:
+            try:
+                if action is None:
+                    raise KeyError("Matched native action disappeared from its definition snapshot.")
                 job_ids.append(self._submit_definition(
                     action, safety_check=safety_check, context=context,
                 ))
+            except Exception:
+                # Keep claims for already-admitted jobs, but release this and
+                # all not-yet-attempted actions so the provider can retry them.
+                for pending_action_id, _ in matches[index:]:
+                    self.trigger_router.release_claim(event, pending_action_id)
+                raise
         return job_ids
 
     def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
