@@ -327,6 +327,21 @@ def execute_runtime_event_fixture(
 
         runtime.native_twitch_adapter = FakeConnectedAdapter()
         consumer_error_count_before = runtime._event_consumer_error_count
+        handled_event_count_before = runtime._handled_events
+        duplicate_suppressions = {"count": 0}
+        duplicate_count_lock = threading.Lock()
+        original_is_duplicate_event = runtime._is_duplicate_event
+
+        def track_duplicate_event(*args, **kwargs):
+            duplicate = original_is_duplicate_event(*args, **kwargs)
+            if duplicate:
+                with duplicate_count_lock:
+                    duplicate_suppressions["count"] += 1
+            return duplicate
+
+        # A duplicate is the only intentional path that may consume an
+        # admitted fixture without incrementing _handled_events.
+        runtime._is_duplicate_event = track_duplicate_event
         runtime.connected.set()
         runtime.stream_live.set()
         runtime.stream_state = "live"
@@ -357,6 +372,13 @@ def execute_runtime_event_fixture(
             # not prove that the fixture was processed successfully.
             if runtime._event_consumer_error_count > consumer_error_count_before:
                 raise RuntimeError("Offline runtime event consumer reported an error.")
+            handled_count = runtime._handled_events - handled_event_count_before
+            with duplicate_count_lock:
+                duplicate_count = duplicate_suppressions["count"]
+            if handled_count + duplicate_count != len(admitted):
+                raise RuntimeError(
+                    "Offline runtime event consumer did not handle every admitted fixture event."
+                )
             terminal = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}
             jobs_by_id: dict[str, dict[str, Any]] = {}
             while time.monotonic() < deadline:
