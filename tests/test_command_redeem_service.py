@@ -122,6 +122,17 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.worker_count, 0)
         self.assertEqual([item.provider_event_id for item in received], ["worker-delivery"])
 
+    def test_worker_shutdown_rejects_non_finite_and_invalid_timeouts(self):
+        service = NativeDispatchService()
+        for timeout in (True, -1, float("inf"), float("-inf"), float("nan"), "1"):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    service.stop_workers(timeout=timeout)
+
+    def test_worker_shutdown_clamps_large_finite_timeout(self):
+        service = NativeDispatchService()
+        self.assertTrue(service.stop_workers(timeout=10 ** 1000))
+
     def test_managed_worker_shutdown_drains_already_queued_events(self):
         service = NativeDispatchService()
         entered = threading.Event()
