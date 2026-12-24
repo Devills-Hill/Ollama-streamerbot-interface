@@ -6,7 +6,7 @@ queue, executor, inference client or outbound sink.
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping
+from typing import Any
 
 from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import NormalizedEvent
@@ -30,7 +30,11 @@ def parse_event_fixture(raw: str | bytes) -> list[NormalizedEvent]:
         except UnicodeDecodeError as exc:
             raise ValueError("Offline event fixture must be UTF-8.") from exc
     elif isinstance(raw, str):
-        if len(raw.encode("utf-8")) > MAX_FIXTURE_BYTES:
+        try:
+            encoded = raw.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("Offline event fixture must be valid UTF-8 text.") from exc
+        if len(encoded) > MAX_FIXTURE_BYTES:
             raise ValueError("Offline event fixture exceeds the size limit.")
         text = raw
     else:
