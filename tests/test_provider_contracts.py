@@ -1,7 +1,7 @@
 import unittest
 
 from provider_contracts import (
-    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderError, ProviderIdentity, ViewerIdentity,
+    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState, ViewerIdentity,
 )
 
 
@@ -143,6 +143,30 @@ class ProviderContractTests(unittest.TestCase):
             ProviderError("native", "twitch", "internal", "x", "y" * 513, False)
         with self.assertRaises(ValueError):
             ProviderError("native", "twitch", "internal", "x", "failed\nsecret", False)
+
+    def test_provider_health_contract_serializes_lifecycle_and_error(self):
+        error = ProviderError("native", "twitch", "unavailable", "TimeoutError", "Provider transport is temporarily unavailable.", True)
+        health = ProviderHealth(
+            "native", "twitch", "channel-1", ProviderLifecycleState.ERROR,
+            "connect", 12.5, "TimeoutError", error,
+        )
+        snapshot = health.to_dict()
+        self.assertEqual(snapshot["state"], "error")
+        self.assertEqual(snapshot["last_error_detail"]["category"], "unavailable")
+        self.assertTrue(snapshot["last_error_detail"]["retryable"])
+
+    def test_provider_health_rejects_invalid_state_timestamp_and_mismatched_error(self):
+        base = dict(provider="native", platform="twitch", account_id="channel-1",
+                    state=ProviderLifecycleState.REGISTERED, last_operation="register",
+                    updated_at_monotonic=1.0)
+        for timestamp in (float("nan"), float("inf"), -1.0, True):
+            with self.subTest(timestamp=timestamp), self.assertRaises(ValueError):
+                ProviderHealth(**{**base, "updated_at_monotonic": timestamp})
+        with self.assertRaises(ValueError):
+            ProviderHealth(**{**base, "state": "unknown"})
+        wrong_identity = ProviderError("other", "twitch", "internal", "Failure", "Failed safely", False)
+        with self.assertRaises(ValueError):
+            ProviderHealth(**{**base, "last_error_detail": wrong_identity})
 
     def test_delivery_result_has_bounded_known_status(self):
         result = DeliveryResult("native", "twitch", "sent", "msg-1")
