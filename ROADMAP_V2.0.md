@@ -4755,3 +4755,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Recheck the stop signal after bounded queue admission so a callback racing with Stop is not acknowledged as accepted when shutdown will discard it; add a deterministic race regression.
 
 - [x] Classify a queue wait that expires after Stop/supersession as a stale callback rather than ordinary queue saturation; retain separate dropped-event accounting for active connections.
+
+
+## Native Twitch EventSub — queue backpressure lock isolation — December 24, 2026
+
+- [x] Separate event-queue admission/drain serialization from the runtime state lock.
+- [x] Keep generation/stop validation under the state lock while performing bounded queue waits without holding it.
+- [x] Preserve lifecycle drain ordering so a callback racing with Stop/supersession is rejected and its queued item is drained before the lifecycle boundary completes.
+- [x] Add regression coverage proving runtime state-lock acquisition remains responsive while a producer waits on a full queue.
+- [ ] Execute runtime queue, shutdown and EventSub tests; stress-test lock ordering under simultaneous consumer, Stop and reconnect activity. No GitHub Actions.
