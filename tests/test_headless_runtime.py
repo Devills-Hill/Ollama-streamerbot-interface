@@ -2645,10 +2645,6 @@ class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
             self.assertTrue(captured["called"])
         finally:
             runtime.native_action_service.shutdown()
-
-if __name__ == "__main__":
-    unittest.main()
-
 class NativeTwitchStaleCallbackTests(unittest.TestCase):
     def test_native_callback_from_superseded_connection_is_rejected(self):
         from provider_contracts import NormalizedEvent
@@ -2674,3 +2670,6 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
             self.assertEqual(snapshot["event_queue_depth"], 0)
         finally:
             runtime.native_action_service.shutdown()
+
+if __name__ == "__main__":
+    unittest.main()
