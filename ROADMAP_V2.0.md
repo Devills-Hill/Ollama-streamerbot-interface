@@ -4952,6 +4952,7 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Add an opt-in execution replay path that validates and persists fixture action definitions in temporary storage, then dispatches normalized fixture events through `NativeActionService`.
 - [x] Exercise the real bounded native action queue, execution engine, history writer and action-level delivery handling.
 - [x] Inject an in-memory chat sink that records outbound messages and returns synthetic acknowledgements; no provider adapter, network transport or inference client is constructed.
+- [x] Reject random-number and weighted-random sub-actions in execution replay so a replay's action results remain reproducible; matching-only replay can still inspect those definitions.
 - [x] Leave moderation callbacks absent and verify moderation sub-actions fail closed; verify offline-unsafe chat output is filtered before queue admission.
 - [x] Cover duplicate delivery suppression and missing delivery IDs through the actual action-service dispatch path.
 - [ ] Execute `tests/test_offline_event_replay.py`, `tests/test_action_service.py`, `tests/test_action_queue.py` and the complete offline suite on current `develop`.
