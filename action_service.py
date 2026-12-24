@@ -1181,6 +1181,7 @@ class NativeActionService:
         with self._lifecycle_lock:
             self.timer_scheduler.stop(timeout=min(timeout, 2.0))
             self.file_tail_scheduler.stop(timeout=min(timeout, 2.0))
+            self.local_signal_broker.clear()
             with self._scheduler_lock:
                 self._scheduler_stopped = True
                 scheduler = self.scheduler
