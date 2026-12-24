@@ -25,6 +25,21 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             data={"text": text},
         )
 
+    def test_routed_context_includes_account_id_for_membership_group_conditions(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", account_id="broadcaster-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:00:00Z", delivery_id="delivery-membership-context",
+            data={},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("membership", "channel.follow"),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["account_id"], "broadcaster-1")
+        self.assertEqual(arguments["actor_id"], "viewer-1")
+
     def test_routes_enabled_matching_actions_once_and_includes_event_arguments(self):
         router = NativeActionTriggerRouter()
         matches = router.route(self.event(), [
