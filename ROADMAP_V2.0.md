@@ -5345,3 +5345,7 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Validate every decoded JSON string, including object keys and nested values, for UTF-8 encodability after parsing; escaped unpaired surrogates are rejected at the protocol boundary.
 - [x] Extend regression coverage to escaped unpaired surrogates in both a payload value and an object key.
 - [ ] Execute focused EventSub parser/lifecycle tests and full regression from a clean checkout; live-provider acceptance remains open.
+
+### Twitch EventSub parser nesting limit — 2026-12-24
+
+A size-bounded EventSub JSON frame could still exceed Python's JSON decoder recursion limit and leak `RecursionError` out of `parse_eventsub_frame`. The parser now converts that decoder failure into the same sanitized `TwitchEventSubError` used for malformed JSON, preventing deeply nested input from escaping the protocol boundary. A regression builds a nested payload below the existing frame-size limit and asserts rejection through the public parser error. Source and test are committed; execution remains pending because this session has no clean local checkout/test runner. Full EventSub, application and live-provider acceptance remain open.
