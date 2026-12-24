@@ -1445,3 +1445,21 @@ class JournalSnapshotMetadataRaceTests(unittest.TestCase):
                     create_journal_restore_candidate(root, backup.name)
             self.assertEqual(backup.read_bytes(), payload)
             self.assertEqual(list(recovery.glob("*.candidate")), [])
+
+
+class JournalEvidencePreservationFailureTests(unittest.TestCase):
+    def test_recovery_directory_permission_failure_is_reported_as_preservation_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "native_action_invocations.json"
+            original = b'{"schema_version":999,"revision":0,"records":[]}'
+            source.write_bytes(original)
+
+            with patch.object(Path, "mkdir", side_effect=PermissionError("injected recovery directory denial")):
+                result = preserve_corrupt_journal_evidence(source)
+
+            self.assertEqual(result["status"], "not_preserved")
+            self.assertEqual(result["category"], "preservation_failed")
+            self.assertTrue(result["source_unchanged"])
+            self.assertEqual(source.read_bytes(), original)
+            self.assertFalse((root / "journal-recovery").exists())
