@@ -59,7 +59,7 @@ def parse_event_fixture(raw: str | bytes) -> list[NormalizedEvent]:
 
     try:
         document = json.loads(text, object_pairs_hook=_unique_object)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise ValueError("Offline event fixture is not valid JSON.") from exc
     if not isinstance(document, dict) or set(document) != {"schema_version", "events"}:
         raise ValueError("Offline event fixture has an invalid document shape.")
@@ -87,7 +87,7 @@ def parse_event_fixture(raw: str | bytes) -> list[NormalizedEvent]:
                 data=item["data"],
                 version=item.get("version", 1),
             ))
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, RecursionError) as exc:
             raise ValueError(f"Offline event fixture entry {index} is invalid.") from exc
     return parsed
 
