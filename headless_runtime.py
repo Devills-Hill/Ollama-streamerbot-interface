@@ -1481,6 +1481,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if safety_check() is not True or emergency_stop_active(self.data_dir):
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
                                       detail="Runtime safety interlocks blocked chat output.")
+            # The active runtime currently has a Twitch transport only (native
+            # Twitch or the Twitch-oriented Streamer.bot compatibility adapter).
+            # Never pass a YouTube/Kick-labelled request to that transport: the
+            # adapter may ignore the label and publish to the wrong platform.
+            if outbound.platform.casefold() != "twitch":
+                return DeliveryResult(
+                    "runtime", outbound.platform, "permanent_failure",
+                    detail="The active runtime does not provide a chat transport for this platform.",
+                )
             adapter = self._active_provider_adapter()
             if adapter is None or not bool(getattr(adapter, "is_connected", False)):
                 return DeliveryResult("runtime", outbound.platform, "retryable_failure",
