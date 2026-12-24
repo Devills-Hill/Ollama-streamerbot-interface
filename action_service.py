@@ -337,6 +337,18 @@ class NativeActionService:
                 return StepExecutionOutcome("Variable assignment value is invalid.")
             return None
 
+        def set_argument(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            name = config.get("name")
+            if not isinstance(name, str) or not name.strip() or len(name) > 64 or "value" not in config:
+                return StepExecutionOutcome("Argument assignment configuration is invalid.")
+            try:
+                context.arguments.set(name, config["value"])
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Argument assignment value is invalid.")
+            return None
+
         def increment_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -544,6 +556,7 @@ class NativeActionService:
             ("moderation.ban", moderation_ban),
             ("moderation.unban", moderation_unban),
             ("variable.set", set_variable),
+            ("argument.set", set_argument),
             ("variable.increment", increment_variable),
             ("random.number", random_number),
             ("delay", delay),
@@ -646,7 +659,7 @@ class NativeActionService:
     def _offline_safe_definition(action: Mapping[str, Any] | None) -> bool:
         if not isinstance(action, Mapping) or action.get("options", {}).get("offline_safe") is not True:
             return False
-        safe_types = {"delay", "variable.set", "variable.increment", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_line", "group", "condition", "flow.stop"}
+        safe_types = {"delay", "variable.set", "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_line", "group", "condition", "flow.stop"}
         def safe_steps(steps: Any, depth: int = 0) -> bool:
             if not isinstance(steps, list) or depth > 12:
                 return False
