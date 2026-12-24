@@ -130,6 +130,10 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
         user["userLogin"] = login
     if display_name:
         user["userName"] = display_name
+    roles = data.get("roles", [])
+    if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles):
+        raise ValueError("Normalized Twitch chat roles are invalid.")
+    user["roles"] = list(roles)
     return {
         "timestamp": event.occurred_at,
         "source": "Twitch",
