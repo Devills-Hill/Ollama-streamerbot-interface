@@ -213,7 +213,11 @@ def inspect_pre_restore_backups(directory: str | Path) -> dict[str, Any]:
                                               checksum_status="computed_unanchored")
                             record.update(size_bytes=total, sha256=actual)
                         finally:
-                            os.close(fd)
+                            try:
+                                os.close(fd)
+                            except OSError:
+                                # Diagnostic descriptor cleanup must not discard a completed checksum.
+                                pass
                 except (OSError, ValueError):
                     record["category"] = "changed_or_unreadable"
                     record["checksum_status"] = "not_verified"
