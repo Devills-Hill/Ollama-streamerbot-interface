@@ -104,7 +104,13 @@ class NativeActionTriggerRouter:
         checks = {
             "platform": event.platform,
             "channel_id": event.channel_id,
-            "account_id": event.account_id,
+            # Twitch channel_id is the broadcaster/account scope when older
+            # normalized envelopes omit the newer explicit account_id field.
+            "account_id": (
+                event.account_id
+                if event.account_id is not None
+                else (event.channel_id if event.provider == "twitch" else None)
+            ),
             "actor_id": event.actor_id,
         }
         for key, actual in checks.items():
