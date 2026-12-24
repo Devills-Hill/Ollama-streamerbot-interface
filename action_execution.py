@@ -580,9 +580,9 @@ class ActionExecutionEngine:
                                 elif operator == "greater_or_equal": matched = actual >= expected
                                 elif operator == "less_than": matched = actual < expected
                                 else: matched = actual <= expected
-                            elif operator in {"is_empty", "is_not_empty"}:
+                            elif operator in {"is_empty", "null_or_empty", "is_not_empty"}:
                                 empty = actual is None or actual == "" or actual == [] or actual == {}
-                                matched = empty if operator == "is_empty" else not empty
+                                matched = empty if operator in {"is_empty", "null_or_empty"} else not empty
                             elif operator == "truthy":
                                 matched = bool(actual)
                             elif operator == "falsy":

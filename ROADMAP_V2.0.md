@@ -20075,3 +20075,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-24 file-read interpolation/decimal parsing correction — implemented, untested:** source inspection found over-escaped regex strings in the previously added opt-in file-read parsing path. Percent placeholders now become actual `${name}` interpolation tokens (rather than a literal backslash-plus-group marker), and decimal auto-typing now recognizes decimal points with the intended regex. This restores the documented variable-substitution and decimal conversion behavior for `file.read_lines`, `file.read_random_line` and `file.read_line`. No tests, builds or runtime checks were run; exact-HEAD acceptance remains open.
+
+
+**2026-12-24 Native Actions If/Else null-or-empty operator — implemented, untested:** added the documented `null_or_empty` condition operator across schema validation, runtime evaluation and the Actions editor. It matches null, empty string, empty list and empty object; legacy `is_empty` definitions remain valid. This closes only the explicit operator-label/contract gap; Regex Match capture outputs, Auto Type and upstream parsed-input semantics remain outstanding. No tests/builds/browser/runtime checks were run per owner direction.
