@@ -2,7 +2,7 @@
 
 **Reference snapshot:** user-supplied `streambot.web-main.zip`, reviewed 2026-12-23.  
 **Repository baseline:** `develop`, reviewed 2026-12-24.  
-**Scope:** 17 Core sub-action pages in the points category.
+**Scope:** 18 Core sub-action pages in the points category.
 
 ## Reference contracts reviewed
 
@@ -10,10 +10,10 @@
 |---|---:|---|
 | Points administration | 2 | Get and reset the points definition, including configured currency/earning behavior. |
 | Bulk awards | 1 | Award points across all users. |
-| Groups | 3 | Award to a group; get, set and remove group multipliers. |
+| Groups | 4 | Award to a group; get, set and remove group multipliers. |
 | Leaderboards | 1 | Retrieve a ranked points leaderboard. |
 | User points | 10 | Award, check, delete, get, get multiplier, reset, set, spend, transfer and update points. |
-| **Total** | **17** | |
+| **Total** | **18** | |
 
 The page-level parameters, defaults and output-variable behavior remain tied to the archived reference pages; this review records capability boundaries rather than asserting a new compatibility schema.
 
@@ -25,7 +25,7 @@ The page-level parameters, defaults and output-variable behavior remain tied to 
 - Repository code search for points balance, awards, leaderboard, multipliers and transfer operations returned no matching implementation.
 - No native points definition store, per-user balance store, group-multiplier store, transaction ledger or leaderboard query service was identified in this inspection.
 
-**Disposition:** no exact or partial native behavioral match identified for the 17 reviewed entries. This is a scoped inspection, not proof that no unrelated prototype or dormant file exists anywhere in the repository.
+**Disposition:** no exact or partial native behavioral match identified for the 18 reviewed entries. This is a scoped inspection, not proof that no unrelated prototype or dormant file exists anywhere in the repository.
 
 ## Required domain design before implementation
 
@@ -46,7 +46,7 @@ Do not implement points by storing balances in invocation-local variables or by 
 
 ## Summary
 
-- Reference pages reviewed in this slice: **17**.
+- Reference pages reviewed in this slice: **18**.
 - Exact native matches: **0**.
 - Partial native matches: **0** identified.
 - Points/rewards remains unsupported in the native action schema and inspected service layer.
@@ -70,7 +70,7 @@ All mutations recheck the runtime safety interlock before touching the ledger. A
 Remaining points contract work: Check/Delete/Reset/Update user points; effective user/group multiplier policy and execution; group and bulk awards with bounded resumable batches; leaderboard output contract; Get/Reset Points Definition semantics; safe membership inventory integration; actor/audit reason propagation; action editor selection/inventory; API authorization and migration/backup policy. No tests, compilation, build, browser or runtime checks were run by owner direction. This is partial native functionality, not parity acceptance.
 
 
-**2026-12-25 user-operation expansion — implemented, untested:** added `points.check`, `points.update`, `points.reset` and `points.delete` to the validated schema, runtime and editor. Check compares the balance against a required amount and supports configurable break-on-failure. Update applies a signed integer delta while preserving the non-negative balance invariant. Reset/Delete atomically set the balance to zero and append a ledger entry. The Core parity matrix now records native analogues for fifteen of the seventeen points pages: all ten user operations, all three group-multiplier operations, the leaderboard and Get Points Definition. The two remaining reference operations are bulk award and group award; definition creation is an additional native extension.. Exact upstream outputs and semantics remain unverified.
+**2026-12-25 user-operation expansion — implemented, untested:** added `points.check`, `points.update`, `points.reset` and `points.delete` to the validated schema, runtime and editor. Check compares the balance against a required amount and supports configurable break-on-failure. Update applies a signed integer delta while preserving the non-negative balance invariant. Reset/Delete atomically set the balance to zero and append a ledger entry. The Core parity matrix now records native analogues for fifteen of the eighteen points pages: all ten user operations, all three group-multiplier operations, the leaderboard and Get Points Definition. The two remaining reference operations are bulk award and group award; definition creation is an additional native extension.. Exact upstream outputs and semantics remain unverified.
 
 
-**2026-12-25 multiplier/leaderboard/definition-read expansion — implemented, untested:** added `points.definition.get`, `points.user_multiplier.get`, `points.group_multiplier.get`, `points.group_multiplier.set`, `points.group_multiplier.remove` and `points.leaderboard` through schema validation, runtime executors and editor controls. The leaderboard is bounded to 100 entries per page and sorts by descending balance with stable platform/user-ID tie ordering. Group multiplier writes recheck the runtime safety interlock. Multiplier records are stored, but applying user/group multipliers to awards remains deliberately unimplemented until precedence, stacking and rounding semantics are established. The only two of the 17 audited reference pages without a native action analogue are now Award Points to All and Award Points to Group; group membership source/inventory and bounded resumable bulk-award policy remain prerequisites.
+**2026-12-25 multiplier/leaderboard/definition-read expansion — implemented, untested:** added `points.definition.get`, `points.user_multiplier.get`, `points.group_multiplier.get`, `points.group_multiplier.set`, `points.group_multiplier.remove` and `points.leaderboard` through schema validation, runtime executors and editor controls. The leaderboard is bounded to 100 entries per page and sorts by descending balance with stable platform/user-ID tie ordering. Group multiplier writes recheck the runtime safety interlock. Multiplier records are stored, but applying user/group multipliers to awards remains deliberately unimplemented until precedence, stacking and rounding semantics are established. The three audited reference pages without a native action analogue are Reset Points Definition, Award Points to All and Award Points to Group; group membership source/inventory and bounded resumable bulk-award policy remain prerequisites.
