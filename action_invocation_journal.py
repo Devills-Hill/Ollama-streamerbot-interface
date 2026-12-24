@@ -358,6 +358,7 @@ class ActionInvocationJournal:
             fd = os.open(self.path, flags)
         except FileNotFoundError:
             return self._empty()
+        raw_fd_error = None
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode):
@@ -385,9 +386,17 @@ class ActionInvocationJournal:
                     if read_error is not None:
                         raise read_error from close_exc
                     raise
+        except BaseException as exc:
+            raw_fd_error = exc
+            raise
         finally:
             if fd >= 0:
-                os.close(fd)
+                try:
+                    os.close(fd)
+                except OSError as close_exc:
+                    if raw_fd_error is not None:
+                        raise raw_fd_error from close_exc
+                    raise
         return _validate_document(doc, self.max_records)
 
     def _write(self, doc: dict[str, Any]) -> None:
