@@ -1,0 +1,258 @@
+"""Thread-safe registry for provider adapters.
+
+The registry owns adapter selection and lifecycle only. It does not interpret
+provider payloads, subscribe to events, or bypass application safety controls.
+"""
+from __future__ import annotations
+
+import threading
+import time
+
+from provider_contracts import (Capability, ProviderAdapter, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState)
+
+
+class ProviderRegistry:
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._adapters: dict[tuple[str, str, str], ProviderAdapter] = {}
+        # Preserve the registration identity even if an adapter exposes a
+        # mutable or dynamically refreshed identity property.
+        self._identities: dict[tuple[str, str, str], ProviderIdentity] = {}
+        # Serialize lifecycle operations per account without blocking unrelated
+        # providers while a network-backed adapter connects or disconnects.
+        self._lifecycle_locks: dict[tuple[str, str, str], threading.RLock] = {}
+        self._health: dict[tuple[str, str, str], dict[str, object]] = {}
+
+    @staticmethod
+    def _key(identity: ProviderIdentity) -> tuple[str, str, str]:
+        if not isinstance(identity, ProviderIdentity):
+            raise TypeError("Provider registry operations require a ProviderIdentity.")
+        return identity.provider, identity.platform, identity.account_id
+
+    def register(self, adapter: ProviderAdapter) -> ProviderIdentity:
+        if not isinstance(adapter, ProviderAdapter):
+            raise TypeError("Adapter does not implement the provider lifecycle contract.")
+        identity = adapter.identity
+        key = self._key(identity)
+        with self._lock:
+            if key in self._adapters:
+                raise ValueError("A provider adapter is already registered for this account.")
+            self._adapters[key] = adapter
+            self._identities[key] = identity
+            self._lifecycle_locks[key] = threading.RLock()
+            self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic()}
+        return identity
+
+    @staticmethod
+    def _safe_error_detail(identity: ProviderIdentity, exc: BaseException) -> ProviderError:
+        """Convert an adapter failure to a bounded, provider-neutral diagnostic."""
+        unavailable = isinstance(exc, (OSError, TimeoutError, ConnectionError))
+        error = ProviderError(
+            provider=identity.provider,
+            platform=identity.platform,
+            category="unavailable" if unavailable else "internal",
+            code=type(exc).__name__,
+            message=("Provider transport is temporarily unavailable." if unavailable
+                     else "Provider lifecycle operation failed."),
+            retryable=unavailable,
+        )
+        return error
+
+    def _lifecycle_operation(self, identity: ProviderIdentity, operation: str) -> None:
+        key = self._key(identity)
+        with self._lock:
+            adapter = self._adapters.get(key)
+            lifecycle_lock = self._lifecycle_locks.get(key)
+        if adapter is None or lifecycle_lock is None:
+            raise KeyError("Provider adapter is not registered.")
+        with lifecycle_lock:
+            # unregister may have won the race while this operation waited.
+            with self._lock:
+                if self._adapters.get(key) is not adapter:
+                    raise KeyError("Provider adapter is not registered.")
+                self._health[key].update({
+                    "state": "connecting" if operation == "connect" else "disconnecting",
+                    "last_operation": operation, "last_error": "", "last_error_detail": None,
+                    "updated_at_monotonic": time.monotonic(),
+                })
+            try:
+                getattr(adapter, operation)()
+            except BaseException as exc:
+                with self._lock:
+                    if self._adapters.get(key) is adapter:
+                        self._health[key].update({
+                            "state": "error", "last_error": type(exc).__name__,
+                            "last_error_detail": self._safe_error_detail(identity, exc),
+                            "updated_at_monotonic": time.monotonic(),
+                        })
+                raise
+            with self._lock:
+                if self._adapters.get(key) is adapter:
+                    self._health[key].update({
+                        "state": "connected" if operation == "connect" else "registered",
+                        "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic(),
+                    })
+
+    def connect(self, identity: ProviderIdentity) -> None:
+        self._lifecycle_operation(identity, "connect")
+
+    def disconnect(self, identity: ProviderIdentity) -> None:
+        self._lifecycle_operation(identity, "disconnect")
+
+    def unregister(self, identity: ProviderIdentity, *, disconnect: bool = True) -> bool:
+        key = self._key(identity)
+        if type(disconnect) is not bool:
+            raise TypeError("disconnect must be a boolean.")
+        with self._lock:
+            lifecycle_lock = self._lifecycle_locks.get(key)
+        if lifecycle_lock is None:
+            return False
+        with lifecycle_lock:
+            with self._lock:
+                adapter = self._adapters.get(key)
+                if adapter is None:
+                    return False
+            # Disconnect before removing the registration. If the provider
+            # reports a failure, keep its identity and lifecycle lock so the
+            # caller can inspect it and retry shutdown instead of orphaning a
+            # potentially live adapter.
+            if disconnect:
+                with self._lock:
+                    if self._adapters.get(key) is adapter:
+                        self._health[key].update({
+                            "state": "disconnecting", "last_operation": "unregister",
+                            "last_error": "", "updated_at_monotonic": time.monotonic(),
+                        })
+                try:
+                    adapter.disconnect()
+                except BaseException as exc:
+                    with self._lock:
+                        if self._adapters.get(key) is adapter:
+                            self._health[key].update({
+                                "state": "error", "last_error": type(exc).__name__,
+                                "last_error_detail": self._safe_error_detail(identity, exc),
+                                "updated_at_monotonic": time.monotonic(),
+                            })
+                    raise
+            with self._lock:
+                # The per-account lifecycle lock prevents replacement while
+                # this operation is active; retain the identity guard anyway.
+                if self._adapters.get(key) is not adapter:
+                    return False
+                self._adapters.pop(key, None)
+                self._identities.pop(key, None)
+                self._lifecycle_locks.pop(key, None)
+                self._health.pop(key, None)
+        return True
+
+    def get(self, identity: ProviderIdentity) -> ProviderAdapter | None:
+        with self._lock:
+            return self._adapters.get(self._key(identity))
+
+    def snapshot(self) -> tuple[ProviderIdentity, ...]:
+        with self._lock:
+            # Registry keys and lifecycle operations use the identity captured
+            # at registration, not a mutable adapter property read later.
+            return tuple(self._identities.values())
+
+    def capability_snapshot(self) -> tuple[dict[str, object], ...]:
+        """Return bounded, provider-neutral capability inventories without leaking adapter failures."""
+        with self._lock:
+            entries = tuple(
+                (self._identities[key], self._adapters[key], self._lifecycle_locks[key])
+                for key in self._identities
+                if key in self._adapters and key in self._lifecycle_locks
+            )
+        snapshots: list[dict[str, object]] = []
+        for identity, adapter, lifecycle_lock in entries:
+            # Capability discovery is an adapter operation too. Serialize it
+            # with connect/disconnect/unregister so an adapter cannot be
+            # queried while its transport is being torn down or replaced.
+            with lifecycle_lock:
+                with self._lock:
+                    if self._adapters.get(self._key(identity)) is not adapter:
+                        continue
+                try:
+                    capabilities = adapter.capabilities()
+                    if not isinstance(capabilities, list) or len(capabilities) > 128:
+                        raise ValueError("Invalid capability inventory.")
+                    normalized: list[dict[str, str]] = []
+                    seen: set[str] = set()
+                    for capability in capabilities:
+                        if not isinstance(capability, Capability):
+                            raise ValueError("Invalid capability contract.")
+                        if capability.name in seen:
+                            raise ValueError("Duplicate capability name.")
+                        seen.add(capability.name)
+                        normalized.append({
+                            "name": capability.name,
+                            "state": capability.state,
+                            "reason": capability.reason,
+                        })
+                    snapshots.append({
+                        "provider": identity.provider,
+                        "platform": identity.platform,
+                        "account_id": identity.account_id,
+                        "status": "available",
+                        "capabilities": normalized,
+                        "error": "",
+                    })
+                except BaseException as exc:
+                    snapshots.append({
+                        "provider": identity.provider,
+                        "platform": identity.platform,
+                        "account_id": identity.account_id,
+                        "status": "failed",
+                        "capabilities": [],
+                        "error": type(exc).__name__,
+                    })
+        return tuple(snapshots)
+
+    def health_snapshot(self) -> tuple[dict[str, object], ...]:
+        """Return bounded, secret-free lifecycle state for registered providers."""
+        with self._lock:
+            snapshots = []
+            for key, identity in self._identities.items():
+                health = dict(self._health[key])
+                snapshots.append(ProviderHealth(
+                    provider=identity.provider,
+                    platform=identity.platform,
+                    account_id=identity.account_id,
+                    state=ProviderLifecycleState(health["state"]),
+                    last_operation=health["last_operation"],
+                    updated_at_monotonic=health["updated_at_monotonic"],
+                    last_error=health.get("last_error") or None,
+                    last_error_detail=health.get("last_error_detail"),
+                ).to_dict())
+            return tuple(snapshots)
+
+    def connect_all(self) -> dict[ProviderIdentity, str]:
+        identities = self.snapshot()
+        results: dict[ProviderIdentity, str] = {}
+        for identity in identities:
+            try:
+                self.connect(identity)
+                results[identity] = "started"
+            except KeyError:
+                results[identity] = "failed:NotRegistered"
+            except BaseException as exc:
+                # A fatal adapter exception must not prevent later providers
+                # from receiving their lifecycle operation. The individual
+                # operation has already published sanitized health state.
+                results[identity] = f"failed:{type(exc).__name__}"
+        return results
+
+    def disconnect_all(self) -> dict[ProviderIdentity, str]:
+        identities = self.snapshot()
+        results: dict[ProviderIdentity, str] = {}
+        for identity in identities:
+            try:
+                self.disconnect(identity)
+                results[identity] = "stopped"
+            except KeyError:
+                results[identity] = "failed:NotRegistered"
+            except BaseException as exc:
+                # Continue best-effort shutdown across all registered
+                # providers even if one adapter raises SystemExit-like errors.
+                results[identity] = f"failed:{type(exc).__name__}"
+        return results

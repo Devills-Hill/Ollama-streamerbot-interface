@@ -1,0 +1,699 @@
+"""Bounded in-process scheduler for native action invocations.
+
+Queue scheduling is independent of action sequence execution. Jobs are callables
+provided by a trusted runtime service; this module exposes no HTTP or provider
+side effects and never evaluates action definitions itself.
+"""
+from __future__ import annotations
+
+import math
+import threading
+import time
+import uuid
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+MAX_QUEUES = 32
+MAX_QUEUE_CAPACITY = 1000
+MAX_QUEUE_WORKERS = 8
+MAX_RETAINED_JOB_RECORDS = 2000
+MAX_JOB_ID_LENGTH = 64
+DEFAULT_QUEUE_ID = "default"
+
+
+class QueueSchedulerError(RuntimeError):
+    pass
+
+
+class QueueFullError(QueueSchedulerError):
+    pass
+
+
+class QueueStoppedError(QueueSchedulerError):
+    pass
+
+
+@dataclass
+class _Job:
+    job_id: str
+    queue_id: str
+    action_id: str
+    runner: Callable[[threading.Event], Any]
+    submitted_at: float
+    cancellation: threading.Event = field(default_factory=threading.Event)
+    status: str = "pending"
+    started_at: float | None = None
+    finished_at: float | None = None
+    result: Any = None
+    error: str | None = None
+    allow_concurrent: bool = False
+    progress: dict[str, Any] | None = None
+    progress_updated_at: float | None = None
+
+
+@dataclass
+class _Queue:
+    queue_id: str
+    capacity: int
+    workers: int
+    action_capacity_percent: int = 25
+    action_worker_percent: int = 50
+    paused: bool = False
+    pending: deque[str] = field(default_factory=deque)
+    running: set[str] = field(default_factory=set)
+
+
+class ActionQueueScheduler:
+    """Bounded queue scheduler with explicit pause, resume and cancellation."""
+
+    def __init__(self, *, default_capacity: int = 100, default_workers: int = 1, invocation_journal: Any | None = None) -> None:
+        self._validate_limits(default_capacity, default_workers)
+        self._invocation_journal = invocation_journal
+        self._journal_degraded = bool(getattr(invocation_journal, "unavailable", False))
+        self._condition = threading.Condition(threading.RLock())
+        self._queues: dict[str, _Queue] = {
+            DEFAULT_QUEUE_ID: _Queue(DEFAULT_QUEUE_ID, default_capacity, default_workers)
+        }
+        # Rotate queue priority so busy early queues cannot monopolize workers.
+        self._queue_order: deque[str] = deque([DEFAULT_QUEUE_ID])
+        self._jobs: dict[str, _Job] = {}
+        self._stopping = False
+        self._drain_on_shutdown = False
+        self._shutdown_wait_timed_out = False
+        self._active_serial_actions: set[str] = set()
+        self._last_scheduled_action: dict[str, str] = {}
+        self._workers = [
+            threading.Thread(target=self._worker, name=f"native-action-queue-{index}", daemon=True)
+            for index in range(MAX_QUEUE_WORKERS)
+        ]
+        for worker in self._workers:
+            worker.start()
+
+    def _mark_journal_degraded(self) -> None:
+        """Publish journal failure under the same lock used by admission and health reads."""
+        with self._condition:
+            self._journal_degraded = True
+
+    @staticmethod
+    def _validate_limits(capacity: int, workers: int) -> None:
+        if isinstance(capacity, bool) or not isinstance(capacity, int) or not 1 <= capacity <= MAX_QUEUE_CAPACITY:
+            raise ValueError("Queue capacity must be between 1 and 1000.")
+        if isinstance(workers, bool) or not isinstance(workers, int) or not 1 <= workers <= MAX_QUEUE_WORKERS:
+            raise ValueError("Queue worker count must be between 1 and 8.")
+
+    @staticmethod
+    def _validate_share_percent(value: int, label: str) -> None:
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 100:
+            raise ValueError(f"{label} must be an integer between 1 and 100.")
+
+    @staticmethod
+    def _validate_queue_id(queue_id: str) -> str:
+        if not isinstance(queue_id, str) or not queue_id or len(queue_id) > 64 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in queue_id):
+            raise ValueError("Queue id must contain 1-64 safe characters.")
+        return queue_id
+
+    def configure(
+        self, queue_id: str, *, capacity: int = 100, workers: int = 1,
+        action_capacity_percent: int = 25, action_worker_percent: int = 50,
+    ) -> None:
+        queue_id = self._validate_queue_id(queue_id)
+        self._validate_limits(capacity, workers)
+        self._validate_share_percent(action_capacity_percent, "Action capacity percentage")
+        self._validate_share_percent(action_worker_percent, "Action worker percentage")
+        with self._condition:
+            if queue_id not in self._queues and len(self._queues) >= MAX_QUEUES:
+                raise ValueError("Maximum number of queues reached.")
+            current = self._queues.get(queue_id)
+            if current is None:
+                self._queue_order.append(queue_id)
+            if current and (current.pending or current.running):
+                raise QueueSchedulerError("Cannot reconfigure a queue while it has active jobs.")
+            paused = current.paused if current else False
+            self._queues[queue_id] = _Queue(
+                queue_id, capacity, workers, action_capacity_percent,
+                action_worker_percent, paused,
+            )
+            self._condition.notify_all()
+
+    def configure_many(self, policies: list[dict[str, Any]]) -> None:
+        """Atomically apply a validated set of saved queue policies.
+
+        All affected queues must be idle. Validation and the idle check happen
+        before any mutation while holding the scheduler condition lock, so a
+        worker cannot start a job between the check and the complete update.
+        """
+        if not isinstance(policies, list) or len(policies) > MAX_QUEUES:
+            raise ValueError("Queue policy batch is invalid.")
+        normalized = []
+        seen = set()
+        for policy in policies:
+            if not isinstance(policy, dict) or set(policy) != {
+                "id", "capacity", "workers", "action_capacity_percent", "action_worker_percent"
+            }:
+                raise ValueError("Queue policy entry is invalid.")
+            queue_id = self._validate_queue_id(policy["id"])
+            self._validate_limits(policy["capacity"], policy["workers"])
+            self._validate_share_percent(policy["action_capacity_percent"], "Action capacity percentage")
+            self._validate_share_percent(policy["action_worker_percent"], "Action worker percentage")
+            if queue_id in seen:
+                raise ValueError("Queue policy identifiers must be unique.")
+            seen.add(queue_id)
+            normalized.append((queue_id, policy["capacity"], policy["workers"],
+                               policy["action_capacity_percent"], policy["action_worker_percent"]))
+        with self._condition:
+            new_ids = [item[0] for item in normalized if item[0] not in self._queues]
+            if len(self._queues) + len(new_ids) > MAX_QUEUES:
+                raise ValueError("Maximum number of queues reached.")
+            for queue_id, *_ in normalized:
+                current = self._queues.get(queue_id)
+                if current and (current.pending or current.running):
+                    raise QueueSchedulerError("Cannot reconcile queue policies while affected queues have active jobs.")
+            for queue_id, capacity, workers, capacity_share, worker_share in normalized:
+                current = self._queues.get(queue_id)
+                if current is None:
+                    self._queue_order.append(queue_id)
+                paused = current.paused if current else False
+                self._queues[queue_id] = _Queue(
+                    queue_id, capacity, workers, capacity_share, worker_share, paused,
+                )
+            self._condition.notify_all()
+
+    def submit(
+        self,
+        action_id: str,
+        runner: Callable[[threading.Event], Any],
+        *,
+        queue_id: str = DEFAULT_QUEUE_ID,
+        block: bool = False,
+        timeout: float | None = None,
+        allow_concurrent: bool = False,
+    ) -> str:
+        queue_id = self._validate_queue_id(queue_id)
+        if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
+            raise ValueError("Action id must contain 1-128 characters.")
+        if not callable(runner):
+            raise ValueError("A trusted execution runner is required.")
+        if not isinstance(block, bool) or not isinstance(allow_concurrent, bool):
+            raise ValueError("Queue flags must be booleans.")
+        if timeout is None:
+            numeric_timeout = None
+        else:
+            if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+                raise ValueError("Queue wait timeout must be a finite number between 0 and 30 seconds.")
+            try:
+                numeric_timeout = float(timeout)
+            except (OverflowError, TypeError, ValueError):
+                raise ValueError("Queue wait timeout must be a finite number between 0 and 30 seconds.") from None
+            if not math.isfinite(numeric_timeout) or not 0 <= numeric_timeout <= 30:
+                raise ValueError("Queue wait timeout must be a finite number between 0 and 30 seconds.")
+        deadline = None if numeric_timeout is None else time.monotonic() + numeric_timeout
+        with self._condition:
+            if self._stopping:
+                raise QueueStoppedError("Queue scheduler is stopping.")
+            if self._invocation_journal is not None and self._journal_degraded:
+                raise OSError("Durable invocation journal is degraded; new actions are blocked.")
+            if queue_id not in self._queues:
+                raise ValueError("Unknown queue.")
+            queue = self._queues[queue_id]
+            while True:
+                queue_load = len(queue.pending) + len(queue.running)
+                action_load = sum(
+                    1 for job_id in (*queue.pending, *queue.running)
+                    if (job := self._jobs.get(job_id)) is not None
+                    and job.action_id == action_id
+                    and job.status in {"pending", "running"}
+                )
+                action_capacity = max(1, (queue.capacity * queue.action_capacity_percent + 99) // 100)
+                if queue_load < queue.capacity and action_load < action_capacity:
+                    break
+                if not block:
+                    if action_load >= action_capacity:
+                        raise QueueFullError("Action has reached its reserved queue share.")
+                    raise QueueFullError("Queue is full.")
+                remaining = None if deadline is None else deadline - time.monotonic()
+                if remaining is not None and remaining <= 0:
+                    raise QueueFullError("Timed out waiting for queue capacity.")
+                self._condition.wait(remaining)
+                if self._stopping:
+                    raise QueueStoppedError("Queue scheduler is stopping.")
+            self._prune_job_records_locked()
+            job_id = uuid.uuid4().hex
+            job = _Job(job_id, queue_id, action_id, runner, time.monotonic(), allow_concurrent=allow_concurrent)
+            if self._invocation_journal is not None:
+                # Persist admission before making the job visible to a worker.
+                try:
+                    self._invocation_journal.record(job_id, action_id, queue_id, "pending")
+                except BaseException:
+                    # Even a process-control exception may follow a partial or
+                    # ambiguous durable admission write; block future submissions.
+                    self._journal_degraded = True
+                    raise
+            self._jobs[job_id] = job
+            queue.pending.append(job_id)
+            self._condition.notify_all()
+            return job_id
+
+    def _prune_job_records_locked(self) -> None:
+        excess = len(self._jobs) - MAX_RETAINED_JOB_RECORDS + 1
+        if excess <= 0:
+            return
+        for job_id, job in tuple(self._jobs.items()):
+            if excess <= 0:
+                break
+            if job.status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
+                self._jobs.pop(job_id, None)
+                excess -= 1
+        if excess > 0:
+            raise QueueFullError("Scheduler job history is full; wait for active jobs to finish.")
+
+    def _take_next_job_locked(self, queue: _Queue) -> _Job | None:
+        eligible: list[tuple[str, _Job]] = []
+        for job_id in queue.pending:
+            job = self._jobs.get(job_id)
+            if job is None or job.status != "pending":
+                continue
+            # Concurrency policy is action-wide, not queue-local: the same
+            # action may be submitted through multiple named queues. Count every
+            # active invocation so a serial run never overlaps a concurrent run,
+            # and concurrent runs never overlap an active serial run.
+            active_for_action = sum(
+                1 for running in self._jobs.values()
+                if running.action_id == job.action_id and running.status == "running"
+            )
+            configured_worker_limit = (queue.workers * queue.action_worker_percent + 99) // 100
+            action_worker_limit = min(queue.workers, max(1, configured_worker_limit))
+            if not job.allow_concurrent and active_for_action:
+                continue
+            if job.allow_concurrent and (
+                job.action_id in self._active_serial_actions
+                or active_for_action >= action_worker_limit
+            ):
+                continue
+            eligible.append((job_id, job))
+        if not eligible:
+            return None
+        previous_action = self._last_scheduled_action.get(queue.queue_id)
+        # Prefer the next different action while preserving FIFO order within
+        # each action. A single producer cannot monopolize every worker slot.
+        selected_id, selected_job = next(
+            ((job_id, job) for job_id, job in eligible if job.action_id != previous_action),
+            eligible[0],
+        )
+        queue.pending = deque(job_id for job_id in queue.pending if job_id != selected_id)
+        self._last_scheduled_action[queue.queue_id] = selected_job.action_id
+        selected_job.status = "running"
+        selected_job.started_at = time.monotonic()
+        queue.running.add(selected_job.job_id)
+        if not selected_job.allow_concurrent:
+            self._active_serial_actions.add(selected_job.action_id)
+        return selected_job
+    def _worker(self) -> None:
+        while True:
+            with self._condition:
+                selected: tuple[_Queue, _Job] | None = None
+                while selected is None:
+                    if self._stopping and (not self._drain_on_shutdown or not any(queue.pending for queue in self._queues.values())):
+                        return
+                    # Advance the starting queue once per worker selection.
+                    # Scanning all queues must not reset priority to insertion order.
+                    self._queue_order.rotate(-1)
+                    for queue_id in tuple(self._queue_order):
+                        queue = self._queues.get(queue_id)
+                        if queue is None or queue.paused or len(queue.running) >= queue.workers or not queue.pending:
+                            continue
+                        job = self._take_next_job_locked(queue)
+                        if job is not None:
+                            selected = (queue, job)
+                        if selected is not None:
+                            break
+                    if selected is None:
+                        self._condition.wait()
+            queue, job = selected
+            try:
+                if self._invocation_journal is not None:
+                    # A failed durable start transition must prevent all side effects.
+                    try:
+                        self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "running")
+                    except BaseException:
+                        # A failed durable start transition must fail closed even
+                        # when the backend raises a process-control exception.
+                        self._mark_journal_degraded()
+                        raise
+                # Cancellation may arrive while the durable running transition is
+                # being committed. Recheck immediately before entering trusted code
+                # so a pre-execution cancellation cannot start external side effects.
+                with self._condition:
+                    cancelled_before_start = job.cancellation.is_set()
+                    if cancelled_before_start:
+                        job.status = "cancelled"
+                if not cancelled_before_start:
+                    job.result = job.runner(job.cancellation)
+                    result_status = getattr(job.result, "status", None)
+                    execution_status = getattr(result_status, "value", result_status)
+                    # Cancellation and terminal-state publication share the
+                    # scheduler lock. A cancel request that wins this boundary
+                    # must not be reported as accepted after completion.
+                    with self._condition:
+                        if job.cancellation.is_set():
+                            job.status = "cancelled"
+                        elif execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
+                            job.status = execution_status
+                            if execution_status != "completed":
+                                job.error = "Action execution did not complete successfully."
+                        else:
+                            job.status = "completed"
+            except BaseException:
+                # Isolate failures raised by trusted runners, including
+                # SystemExit/KeyboardInterrupt, so one invocation cannot kill
+                # a queue worker and strand later jobs.
+                with self._condition:
+                    job.status = "cancelled" if job.cancellation.is_set() else "failed"
+                    job.error = None if job.status == "cancelled" else "Action execution failed."
+            finally:
+                if self._invocation_journal is not None:
+                    try:
+                        self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, job.status)
+                    except BaseException:
+                        # A journal backend is trusted infrastructure, but even a fatal
+                        # backend exception must not bypass worker bookkeeping cleanup.
+                        # Runtime outcome is retained in memory and admission fails closed.
+                        self._mark_journal_degraded()
+                job.finished_at = time.monotonic()
+                with self._condition:
+                    queue.running.discard(job.job_id)
+                    if not job.allow_concurrent:
+                        self._active_serial_actions.discard(job.action_id)
+                    self._condition.notify_all()
+
+    def update_progress(self, job_id: str, progress: dict[str, Any] | None) -> bool:
+        if not isinstance(job_id, str) or not job_id or len(job_id) > MAX_JOB_ID_LENGTH:
+            return False
+        if not isinstance(progress, dict):
+            return False
+        allowed = {"step_id", "step_type", "step_name", "state", "action_id", "depth", "step_started_at_monotonic"}
+        string_fields = ("step_id", "step_type", "step_name", "state", "action_id")
+        if (set(progress) != allowed
+                or any(not isinstance(progress.get(key), str) for key in string_fields)
+                or isinstance(progress.get("depth"), bool) or not isinstance(progress.get("depth"), int)
+                or not 0 <= progress["depth"] <= 12
+                or isinstance(progress.get("step_started_at_monotonic"), bool)
+                or not isinstance(progress.get("step_started_at_monotonic"), (int, float))):
+            return False
+        try:
+            step_started_at = float(progress["step_started_at_monotonic"])
+        except (OverflowError, TypeError, ValueError):
+            return False
+        if not math.isfinite(step_started_at):
+            return False
+        bounded = {key: progress[key][:limit] for key, limit in
+                   (("step_id", 128), ("step_type", 64), ("step_name", 100), ("state", 32), ("action_id", 128))}
+        bounded["depth"] = progress["depth"]
+        bounded["step_started_at_monotonic"] = step_started_at
+        with self._condition:
+            job = self._jobs.get(job_id)
+            if job is None or job.status != "running" or progress["action_id"] != job.action_id:
+                return False
+            now = time.monotonic()
+            if step_started_at > now:
+                return False
+            job.progress = bounded
+            job.progress_updated_at = now
+            self._condition.notify_all()
+            return True
+
+    def pause(self, queue_id: str = DEFAULT_QUEUE_ID, *, clear_pending: bool = False) -> int:
+        """Pause admission atomically, optionally cancelling all pending jobs.
+
+        The pause flag and pending cancellation share the scheduler condition
+        lock, so no worker can dequeue another pending job between the two
+        operations. Running jobs are deliberately not interrupted.
+        """
+        if type(clear_pending) is not bool:
+            raise TypeError("clear_pending must be a boolean.")
+        with self._condition:
+            validated = self._validate_queue_id(queue_id)
+            if validated == "all":
+                targets = tuple(self._queues.values())
+            else:
+                queue = self._queues.get(validated)
+                if queue is None:
+                    raise ValueError("Unknown queue.")
+                targets = (queue,)
+            for queue in targets:
+                queue.paused = True
+            cancelled = 0
+            if clear_pending:
+                now = time.monotonic()
+                for queue in targets:
+                    while queue.pending:
+                        job_id = queue.pending.popleft()
+                        job = self._jobs.get(job_id)
+                        if job is None or job.status != "pending":
+                            continue
+                        job.cancellation.set()
+                        job.status = "cancelled"
+                        job.finished_at = now
+                        cancelled += 1
+                        if self._invocation_journal is not None:
+                            try:
+                                self._invocation_journal.record(
+                                    job.job_id, job.action_id, job.queue_id, "cancelled",
+                                )
+                            except BaseException:
+                                self._journal_degraded = True
+            self._condition.notify_all()
+            return cancelled
+
+    def resume(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
+        with self._condition:
+            validated = self._validate_queue_id(queue_id)
+            if validated == "all":
+                targets = tuple(self._queues.values())
+            else:
+                queue = self._queues.get(validated)
+                if queue is None:
+                    raise ValueError("Unknown queue.")
+                targets = (queue,)
+            for queue in targets:
+                queue.paused = False
+            self._condition.notify_all()
+
+    def clear_pending(self, queue_id: str = DEFAULT_QUEUE_ID) -> int:
+        """Cancel pending jobs in one queue or every queue; running jobs are untouched."""
+        with self._condition:
+            validated = self._validate_queue_id(queue_id)
+            if validated == "all":
+                targets = tuple(self._queues.values())
+            else:
+                queue = self._queues.get(validated)
+                if queue is None:
+                    raise ValueError("Unknown queue.")
+                targets = (queue,)
+            cancelled = 0
+            now = time.monotonic()
+            for queue in targets:
+                while queue.pending:
+                    job_id = queue.pending.popleft()
+                    job = self._jobs.get(job_id)
+                    if job is None or job.status != "pending":
+                        continue
+                    job.cancellation.set()
+                    job.status = "cancelled"
+                    job.finished_at = now
+                    cancelled += 1
+                    if self._invocation_journal is not None:
+                        try:
+                            self._invocation_journal.record(
+                                job.job_id, job.action_id, job.queue_id, "cancelled",
+                            )
+                        except BaseException:
+                            # In-memory cancellation is authoritative for this
+                            # process; durable recovery is now uncertain.
+                            self._journal_degraded = True
+            self._condition.notify_all()
+            return cancelled
+
+    def retry_failed(self, job_id: str, *, confirmed: bool = False) -> str:
+        """Create a fresh job from a failed/timed-out invocation after explicit operator confirmation.
+
+        This is deliberately never automatic: a failed runner may have completed an
+        external side effect before reporting failure, so retrying can duplicate it.
+        The original job record is retained and the retry receives a new job ID.
+        """
+        if not isinstance(job_id, str) or not job_id or len(job_id) > MAX_JOB_ID_LENGTH:
+            raise ValueError("Job id must contain 1-64 characters.")
+        if confirmed is not True:
+            raise ValueError("Explicit confirmation is required before retrying an action.")
+        with self._condition:
+            original = self._jobs.get(job_id)
+            if original is None:
+                raise QueueSchedulerError("The original job is no longer available.")
+            if original.status not in {"failed", "timed_out"}:
+                raise QueueSchedulerError("Only failed or timed-out jobs can be retried.")
+            if original.cancellation.is_set():
+                raise QueueSchedulerError("Cancelled jobs cannot be retried through failure recovery.")
+            action_id = original.action_id
+            queue_id = original.queue_id
+            runner = original.runner
+            allow_concurrent = original.allow_concurrent
+        # submit() rechecks scheduler state, queue capacity and per-action shares.
+        return self.submit(
+            action_id, runner, queue_id=queue_id, allow_concurrent=allow_concurrent,
+        )
+
+    def cancel(self, job_id: str) -> bool:
+        if not isinstance(job_id, str) or not job_id or len(job_id) > MAX_JOB_ID_LENGTH:
+            return False
+        with self._condition:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return False
+            if job.status == "pending":
+                queue = self._queues[job.queue_id]
+                try:
+                    queue.pending.remove(job_id)
+                except ValueError:
+                    return False
+                job.cancellation.set()
+                job.status = "cancelled"
+                if self._invocation_journal is not None:
+                    try:
+                        self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "cancelled")
+                    except BaseException:
+                        # Cancellation already took effect in memory; persistence
+                        # is now uncertain, so block future durable admissions.
+                        self._journal_degraded = True
+                job.finished_at = time.monotonic()
+                self._condition.notify_all()
+                return True
+            if job.status == "running":
+                job.cancellation.set()
+                self._condition.notify_all()
+                return True
+            return False
+
+    def is_action_active(self, action_id: str) -> bool:
+        if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
+            return False
+        with self._condition:
+            return any(job.action_id == action_id and job.status in {"pending", "running"}
+                       for job in self._jobs.values())
+
+    def snapshot(self, *, include_completed: bool = False) -> dict[str, Any]:
+        with self._condition:
+            queues = []
+            for queue in sorted(self._queues.values(), key=lambda item: item.queue_id):
+                queues.append({
+                    "id": queue.queue_id,
+                    "capacity": queue.capacity,
+                    "workers": queue.workers,
+                    "action_capacity_percent": queue.action_capacity_percent,
+                    "action_worker_percent": queue.action_worker_percent,
+                    "paused": queue.paused,
+                    "pending": len(queue.pending),
+                    "running": len(queue.running),
+                })
+            jobs = []
+            for job in self._jobs.values():
+                if job.status in {"pending", "running"} or include_completed:
+                    now = time.monotonic()
+                    progress = dict(job.progress) if job.progress is not None else None
+                    if progress is not None:
+                        progress["step_elapsed_seconds"] = round(max(0.0, now - progress["step_started_at_monotonic"]), 3)
+                        progress["update_age_seconds"] = round(max(0.0, now - (job.progress_updated_at or now)), 3)
+                    jobs.append({
+                        "id": job.job_id,
+                        "queue_id": job.queue_id,
+                        "action_id": job.action_id,
+                        "status": job.status,
+                        "submitted_at_monotonic": job.submitted_at,
+                        "started_at_monotonic": job.started_at,
+                        "finished_at_monotonic": job.finished_at,
+                        "error": job.error,
+                        "progress": progress,
+                        "elapsed_seconds": round(max(0.0, now - job.started_at), 3) if job.started_at is not None and job.status == "running" else None,
+                    })
+            jobs.sort(key=lambda item: item["submitted_at_monotonic"])
+            return {"queues": queues, "jobs": jobs}
+
+    def lifecycle_snapshot(self) -> dict[str, Any]:
+        with self._condition:
+            alive = sum(1 for worker in self._workers if worker.is_alive())
+            pending = sum(len(queue.pending) for queue in self._queues.values())
+            running = sum(len(queue.running) for queue in self._queues.values())
+            return {
+                "stopping": self._stopping,
+                "draining": self._stopping and self._drain_on_shutdown,
+                "workers_alive": alive,
+                "workers_expected": len(self._workers),
+                "pending_jobs": pending,
+                "running_jobs": running,
+                "shutdown_incomplete": self._stopping and alive > 0,
+                "last_shutdown_wait_timed_out": self._shutdown_wait_timed_out,
+                "invocation_journal_enabled": self._invocation_journal is not None,
+                "invocation_journal_degraded": self._journal_degraded,
+                "invocation_journal_recovery_requires_restart": self._journal_degraded,
+            }
+
+    @property
+    def is_stopped(self) -> bool:
+        with self._condition:
+            return self._stopping and not any(worker.is_alive() for worker in self._workers)
+
+    def shutdown(self, *, cancel_pending: bool = True, wait: bool = True, timeout: float = 5.0) -> None:
+        if not isinstance(cancel_pending, bool) or not isinstance(wait, bool):
+            raise ValueError("Shutdown flags must be booleans.")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise ValueError("Shutdown timeout must be a finite non-negative number.")
+        try:
+            numeric_timeout = float(timeout)
+        except (OverflowError, TypeError, ValueError):
+            raise ValueError("Shutdown timeout must be a finite non-negative number.") from None
+        if not math.isfinite(numeric_timeout) or numeric_timeout < 0:
+            raise ValueError("Shutdown timeout must be a finite non-negative number.")
+        with self._condition:
+            if wait:
+                self._shutdown_wait_timed_out = False
+            self._stopping = True
+            self._drain_on_shutdown = not cancel_pending
+            for queue in self._queues.values():
+                if not cancel_pending:
+                    queue.paused = False
+                if cancel_pending:
+                    while queue.pending:
+                        job_id = queue.pending.popleft()
+                        job = self._jobs.get(job_id)
+                        if job and job.status == "pending":
+                            job.cancellation.set()
+                            job.status = "cancelled"
+                            if self._invocation_journal is not None:
+                                try:
+                                    self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "cancelled")
+                                except BaseException:
+                                    # Continue shutdown cleanup after any ambiguous
+                                    # terminal write and fail closed for new work.
+                                    self._journal_degraded = True
+                            job.finished_at = time.monotonic()
+                if cancel_pending:
+                    for job_id in tuple(queue.running):
+                        job = self._jobs.get(job_id)
+                        if job:
+                            job.cancellation.set()
+            self._condition.notify_all()
+        if wait:
+            deadline = time.monotonic() + max(0.0, min(numeric_timeout, 30.0))
+            current_thread = threading.current_thread()
+            for worker in self._workers:
+                # A job may request shutdown from its own worker. Joining the
+                # current thread raises RuntimeError; let it return naturally.
+                if worker is current_thread:
+                    continue
+                worker.join(max(0.0, deadline - time.monotonic()))
+            with self._condition:
+                # The calling worker cannot join itself and is expected to
+                # return naturally after this callback completes. Do not report
+                # that intentional self-exclusion as a shutdown timeout.
+                if any(worker is not current_thread and worker.is_alive() for worker in self._workers):
+                    self._shutdown_wait_timed_out = True
+                self._condition.notify_all()

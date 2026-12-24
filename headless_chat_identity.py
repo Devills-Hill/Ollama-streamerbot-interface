@@ -1,0 +1,38 @@
+"""Pure Twitch chat identity normalization for the headless runtime."""
+
+from typing import Any
+
+
+def normalize_bot_login(value: Any) -> str:
+    """Normalize an optional configured bot login without inventing a default."""
+    return str(value or "").strip().lstrip("@").casefold()
+
+
+def normalize_chat_identity(chatter: dict[str, Any], data: dict[str, Any]) -> tuple[str, str]:
+    """Return normalized account login and a display label from Streamer.bot fields."""
+    login = str(
+        chatter.get("login") or chatter.get("userName")
+        or data.get("username") or ""
+    ).strip().casefold()
+    display = str(
+        chatter.get("name") or chatter.get("displayName")
+        or chatter.get("display_name") or login or "Viewer"
+    ).strip() or login or "Viewer"
+    return login, display
+
+
+def reply_target_login(reply: Any) -> str:
+    """Return a normalized login from common Streamer.bot reply metadata."""
+    if not isinstance(reply, dict):
+        return ""
+    return str(
+        reply.get("userLogin") or reply.get("parentUserLogin")
+        or reply.get("parent_user_login") or ""
+    ).strip().casefold()
+
+
+
+def resolve_bot_login(configured_login: Any, authenticated_login: Any = None) -> str:
+    """Prefer the verified native Twitch bot account; retain compatibility fallback."""
+    authenticated = normalize_bot_login(authenticated_login)
+    return authenticated or normalize_bot_login(configured_login)

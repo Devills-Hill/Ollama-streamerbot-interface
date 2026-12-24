@@ -1,0 +1,471 @@
+"""Privacy-safe, read-only diagnostics aggregation for the dashboard."""
+from __future__ import annotations
+
+from collections import deque
+from datetime import datetime, timezone
+import json
+import math
+import os
+import re
+from pathlib import Path
+import shutil
+import stat
+from typing import Any
+from urllib.parse import urlsplit
+
+
+def _safe_nonnegative_int(value: Any) -> int:
+    """Accept only already-typed nonnegative counters from runtime snapshots."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def _memory_pressure_exceeded(current: Any, limit: Any) -> bool:
+    """Compare container memory pressure without lossy or overflowing float division."""
+    if (
+        isinstance(current, bool) or not isinstance(current, int) or current < 0
+        or isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0
+    ):
+        return False
+    return current * 10 > limit * 9
+
+
+def _safe_timestamp(value: Any, fallback: str) -> str:
+    """Expose only bounded ISO-8601 timestamps, never arbitrary metadata text."""
+    if not isinstance(value, str) or not value or len(value) > 64:
+        return fallback
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return fallback
+    return value if parsed.tzinfo is not None and parsed.utcoffset() is not None else fallback
+
+
+def _safe_component_error(value: Any) -> str:
+    if not isinstance(value, str) or not value:
+        return ""
+    # Do not return exception text: it can contain private paths, URLs or tokens.
+    prefix = value.split(":", 1)[0].strip()
+    return prefix[:80] if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)", prefix) else "RuntimeError"
+
+
+def _safe_connection_target(value: Any) -> str:
+    """Expose only a connection host/port; never echo URL credentials or paths."""
+    if not isinstance(value, str) or not value.strip() or len(value) > 2048:
+        return "configured" if value else ""
+    candidate = value.strip()
+    try:
+        parsed = urlsplit(candidate if "://" in candidate else f"//{candidate}")
+        host = parsed.hostname
+        if not host:
+            return "configured"
+        port = parsed.port
+    except ValueError:
+        return "configured"
+    safe_host = f"[{host}]" if ":" in host and not host.startswith("[") else host
+    return f"{safe_host}:{port}" if port is not None else safe_host
+
+
+
+def _safe_hardware_label(value: Any, fallback: str) -> str:
+    """Keep useful hardware labels without exposing arbitrary metadata or secrets."""
+    if not isinstance(value, str):
+        return fallback
+    candidate = value.strip()
+    if (
+        not candidate or len(candidate) > 120
+        or any(ord(char) < 32 or ord(char) == 127 for char in candidate)
+        or any(marker in candidate.casefold() for marker in (
+            "://", "token", "password", "secret", "credential", "authorization", "api_key", "private_key", "bearer"
+        ))
+        or any(char in candidate for char in "=@")
+    ):
+        return fallback
+    return candidate
+
+
+def _safe_inference_summary(value: Any) -> dict | None:
+    """Expose tuning values without leaking selected hardware UUIDs or unknown fields."""
+    if not isinstance(value, dict):
+        return None
+    summary = {}
+    allowed_values = {
+        "backend_mode": {"auto", "cpu", "cuda"},
+        "tuning_mode": {"automatic", "manual"},
+    }
+    for key, allowed in allowed_values.items():
+        item = value.get(key)
+        if isinstance(item, str) and item in allowed:
+            summary[key] = item
+    for key in ("context_size", "cpu_threads", "gpu_layers", "parallel"):
+        item = value.get(key)
+        if isinstance(item, int) and not isinstance(item, bool) and item >= 0:
+            summary[key] = item
+    return summary
+
+
+def _resource_snapshot(data_dir: Path, model_dir: Path) -> dict:
+    resources: dict[str, Any] = {}
+    try:
+        load_average = os.getloadavg()[0]
+        resources["load_average_1m"] = (
+            round(load_average, 2)
+            if isinstance(load_average, (int, float))
+            and not isinstance(load_average, bool)
+            and math.isfinite(load_average)
+            and load_average >= 0
+            else None
+        )
+    except (AttributeError, OSError, TypeError, ValueError, OverflowError):
+        resources["load_average_1m"] = None
+    try:
+        usage = shutil.disk_usage(data_dir)
+        resources["application_data_disk"] = {
+            "total_bytes": usage.total, "used_bytes": usage.used, "free_bytes": usage.free,
+        }
+    except OSError:
+        resources["application_data_disk"] = None
+    try:
+        usage = shutil.disk_usage(model_dir)
+        resources["model_disk"] = {
+            "total_bytes": usage.total, "used_bytes": usage.used, "free_bytes": usage.free,
+        }
+    except OSError:
+        resources["model_disk"] = None
+    for name, path in (
+        ("container_memory_current_bytes", Path("/sys/fs/cgroup/memory.current")),
+        ("container_memory_limit_bytes", Path("/sys/fs/cgroup/memory.max")),
+    ):
+        try:
+            raw = path.read_text(encoding="ascii")
+            if raw.endswith("\n"):
+                raw = raw[:-1]
+            if raw == "max" and name == "container_memory_limit_bytes":
+                value = None
+            elif len(raw) <= 20 and re.fullmatch(r"[0-9]+", raw):
+                value = int(raw)
+                if value > 18446744073709551615:
+                    value = None
+                if name == "container_memory_limit_bytes" and value == 0:
+                    value = None
+            else:
+                value = None
+            resources[name] = value
+        except (OSError, ValueError):
+            resources[name] = None
+    return resources
+
+
+def _recent_audit_events(audit_file: Path, limit: int = 20, max_bytes: int = 256 * 1024) -> list[dict]:
+    """Read only a bounded tail of the audit log; diagnostics must stay cheap on long-lived installs."""
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        limit = 20
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int):
+        max_bytes = 256 * 1024
+    limit = min(max(limit, 0), 100)
+    max_bytes = min(max(max_bytes, 1), 1024 * 1024)
+    if limit == 0:
+        return []
+    events = deque(maxlen=limit)
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = None
+    try:
+        descriptor = os.open(audit_file, flags)
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
+            return []
+        start = max(0, info.st_size - max_bytes)
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = None
+            handle.seek(start)
+            raw = handle.read(max_bytes)
+        if start:
+            # The first line may begin before the bounded tail; discard it.
+            newline = raw.find(b"\n")
+            if newline < 0:
+                return []
+            raw = raw[newline + 1:]
+        for line in raw.splitlines():
+            if not line or len(line) > 16 * 1024:
+                continue
+            try:
+                record = json.loads(line)
+            except (ValueError, TypeError, UnicodeDecodeError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            event = record.get("event")
+            timestamp = record.get("timestamp")
+            # Audit event names are identifiers, not a free-form metadata channel.
+            # Reject arbitrary text so private values cannot enter the safe report.
+            if not isinstance(event, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,79}", event):
+                continue
+            safe_timestamp = ""
+            if isinstance(timestamp, str) and len(timestamp) <= 64:
+                try:
+                    parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                    if parsed_timestamp.tzinfo is not None:
+                        safe_timestamp = timestamp
+                except ValueError:
+                    pass
+            events.append({"timestamp": safe_timestamp, "event": event})
+    except (OSError, ValueError):
+        return []
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+    return list(events)
+
+
+def build_diagnostics(
+    *,
+    runtime: dict | None,
+    llama: dict,
+    streamerbot: dict,
+    capabilities: dict,
+    data_dir: Path,
+    model_dir: Path,
+    audit_file: Path,
+    analytics: dict | None = None,
+    hardware: dict | None = None,
+) -> dict:
+    runtime = runtime if isinstance(runtime, dict) else {}
+    llama = llama if isinstance(llama, dict) else {}
+    streamerbot = streamerbot if isinstance(streamerbot, dict) else {}
+    capabilities = capabilities if isinstance(capabilities, dict) else {}
+    caps = capabilities.get("capabilities", {})
+    if not isinstance(caps, dict):
+        caps = {}
+    capability_states = {}
+    for name, value in caps.items():
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,63}", name) or not isinstance(value, dict):
+            continue
+        status = value.get("status", "unknown")
+        if not isinstance(status, str) or status not in {
+            "ok", "ready", "supported", "unsupported", "unauthorized",
+            "degraded", "failed", "unknown",
+        }:
+            continue
+        capability_states[name] = status
+    llama_ready = llama.get("connected") is True
+    streamerbot_reachable = streamerbot.get("connected") is True
+    runtime_running = runtime.get("running") is True
+    runtime_connected = runtime.get("connected") is True
+    components = {
+        "backend": {"state": "healthy", "detail": "Dashboard API is responding."},
+        "llama_cpp": {
+            "state": "ready" if llama_ready else (
+                llama.get("state") if isinstance(llama.get("state"), str) and llama.get("state") in {"unavailable", "disconnected", "error", "starting", "loading", "stopped"} else "unavailable"
+            ),
+            "reachable": llama.get("reachable") is True,
+            "model_count": len(llama.get("models", [])) if isinstance(llama.get("models"), list) else 0,
+        },
+        "streamerbot_socket": {
+            "state": "connected" if streamerbot_reachable else "disconnected",
+            "target": _safe_connection_target(streamerbot.get("target", "")),
+        },
+        "chatbot_runtime": {
+            "state": "connected" if runtime_running and runtime_connected else (
+                "running_disconnected" if runtime_running else "stopped"
+            ),
+            "offline_mode": runtime.get("offline_mode") is True,
+            "capability_status": runtime.get("capability_status") if isinstance(runtime.get("capability_status"), str) and runtime.get("capability_status") in {"ok", "ready", "supported", "unsupported", "unauthorized", "degraded", "failed", "unknown"} else "unknown",
+            "handled_events": _safe_nonnegative_int(runtime.get("handled_events")),
+            "replies_sent": _safe_nonnegative_int(runtime.get("replies_sent")),
+            "dropped_events": _safe_nonnegative_int(runtime.get("dropped_events")),
+            "generation_active": runtime.get("generation_active") is True,
+            "context_messages": _safe_nonnegative_int(runtime.get("conversation_context_messages")),
+            "context_characters": _safe_nonnegative_int(runtime.get("conversation_context_characters")),
+            "stream_memory_topics": _safe_nonnegative_int(runtime.get("stream_memory_topics")),
+            "transcript_bytes": _safe_nonnegative_int(runtime.get("transcript_bytes")),
+            "last_error_type": _safe_component_error(runtime.get("last_error")),
+        },
+        "streamerbot_capabilities": {
+            "state": capabilities.get("status") if isinstance(capabilities.get("status"), str) and capabilities.get("status") in {"ok", "ready", "degraded", "failed", "unknown"} else "unknown",
+            "endpoints": capability_states,
+        },
+    }
+    warnings = []
+    if not llama_ready:
+        warnings.append("llama.cpp is not reporting a loaded model. Check model selection and inference-container readiness.")
+    if not streamerbot_reachable:
+        warnings.append("The Streamer.bot WebSocket port is not reachable from the backend. Check the URL, host and port.")
+    if runtime_running and not runtime_connected:
+        warnings.append("The chatbot runtime is running but Streamer.bot is not connected; check authentication and reconnect status.")
+    if not runtime_running:
+        warnings.append("The chatbot runtime is stopped. Start it only when you are ready for normal event handling.")
+    if runtime.get("last_error"):
+        warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
+    hardware_data = hardware.get("hardware", {}) if isinstance(hardware, dict) else {}
+    if not isinstance(hardware_data, dict):
+        hardware_data = {}
+    cpu = hardware_data.get("cpu", {})
+    memory = hardware_data.get("memory", {})
+    gpu = hardware_data.get("gpu", {})
+    cpu = cpu if isinstance(cpu, dict) else {}
+    memory = memory if isinstance(memory, dict) else {}
+    gpu = gpu if isinstance(gpu, dict) else {}
+
+    def hardware_counter(source: dict, key: str) -> int | None:
+        value = source.get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+    gpu_source = gpu.get("source", "unknown")
+    if not isinstance(gpu_source, str) or gpu_source not in {
+        "unknown",
+        "read-only host nvidia-smi inventory",
+        "run bash docker-detect-gpus.sh",
+    }:
+        gpu_source = "unknown"
+    hardware_summary = {
+        "cpu_model": _safe_hardware_label(cpu.get("model", "unknown"), "unknown"),
+        "logical_cores": hardware_counter(cpu, "logical_cores"),
+        "memory_total_bytes": hardware_counter(memory, "total_bytes"),
+        "container_memory_limit_bytes": hardware_counter(memory, "container_limit_bytes"),
+        "gpu_available": gpu.get("available") is True,
+        "gpu_name": _safe_hardware_label(gpu.get("name", "not exposed"), "not exposed"),
+        "gpu_memory_mb": hardware_counter(gpu, "memory_mb"),
+        "gpu_source": gpu_source,
+        "desired_inference": _safe_inference_summary(hardware.get("desired")) if isinstance(hardware, dict) else None,
+        "applied_inference": _safe_inference_summary(hardware.get("applied")) if isinstance(hardware, dict) else None,
+        "restart_required": hardware.get("restart_required") is True if isinstance(hardware, dict) else False,
+    }
+    resources = _resource_snapshot(Path(data_dir), Path(model_dir))
+    totals = analytics.get("totals", {}) if isinstance(analytics, dict) else {}
+    if not isinstance(totals, dict):
+        totals = {}
+
+    def metric(name: str) -> int:
+        value = totals.get(name, 0)
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+    inference_requests = metric("inference_requests")
+    inference_successes = metric("inference_successes")
+    inference_failures = metric("inference_failures")
+    # Outcome counters describe disjoint terminal results within the request
+    # total. Reject an internally inconsistent pair rather than publishing
+    # impossible success/failure rates or triggering a false bottleneck.
+    if inference_successes + inference_failures > inference_requests:
+        inference_successes = 0
+        inference_failures = 0
+    average_latency = metric("inference_ms_average")
+    maximum_latency = metric("inference_ms_max")
+    # The mean latency cannot exceed the maximum observed latency. Treat a
+    # contradictory pair as unavailable instead of displaying impossible
+    # performance data or producing a misleading latency bottleneck.
+    if average_latency > maximum_latency:
+        average_latency = 0
+        maximum_latency = 0
+    def speed_metric(name: str):
+        value = totals.get(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            return None
+        try:
+            numeric = float(value)
+        except (OverflowError, ValueError):
+            return None
+        return round(numeric, 2) if math.isfinite(numeric) else None
+    prompt_speed = speed_metric("prompt_tokens_per_second")
+    completion_speed = speed_metric("completion_tokens_per_second")
+    period_days = analytics.get("period_days", 14) if isinstance(analytics, dict) else 14
+    if isinstance(period_days, bool) or not isinstance(period_days, int) or not 1 <= period_days <= 3650:
+        period_days = 14
+    inference_metrics = {
+        "period_days": period_days,
+        "requests": inference_requests,
+        "successes": inference_successes,
+        "failures": inference_failures,
+        "average_latency_ms": average_latency,
+        "maximum_latency_ms": maximum_latency,
+        "prompt_tokens": metric("prompt_tokens"),
+        "completion_tokens": metric("completion_tokens"),
+        "token_count": metric("token_count"),
+        "token_reports": metric("token_reports"),
+        "prompt_tokens_per_second": prompt_speed,
+        "completion_tokens_per_second": completion_speed,
+        "available": inference_requests > 0,
+        "note": "Aggregate metrics are available only when usage analytics is enabled; token counts depend on llama.cpp reporting usage.",
+    }
+    bottlenecks = []
+    if inference_requests and average_latency >= 10000:
+        bottlenecks.append("Average inference latency is at least 10 seconds; review model size, context, CPU/GPU offload and available memory.")
+    if inference_requests >= 5 and inference_failures * 10 >= inference_requests:
+        bottlenecks.append("At least 10% of recorded inference requests failed; review model readiness, memory pressure and recent runtime errors.")
+    generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    issues = []
+    def add_issue(
+        component: str, severity: str, title: str, detail: str, remediation: str,
+        observed_at: str | None = None, possible_cause: str | None = None,
+    ) -> None:
+        issue = {
+            "observed_at": _safe_timestamp(observed_at, generated_at),
+            "component": component, "severity": severity, "title": title,
+            "detail": detail, "remediation": remediation,
+        }
+        if isinstance(possible_cause, str) and possible_cause.strip():
+            issue["possible_cause"] = possible_cause.strip()[:500]
+        issues.append(issue)
+    if not llama_ready:
+        add_issue("llama.cpp", "error", "Inference model is not ready",
+                  "The local inference endpoint is not reporting a loaded model.",
+                  "Check the selected GGUF, model volume availability and llama.cpp readiness before starting the chatbot runtime.",
+                  possible_cause="The model may not have been loaded, the selected file may be unavailable, or the inference service may not be ready.")
+    if not streamerbot_reachable:
+        add_issue("Streamer.bot", "warning", "WebSocket is unreachable",
+                  "The backend cannot establish a TCP connection to the configured Streamer.bot host and port.",
+                  "Check the Streamer.bot WebSocket server, URL, host/container routing and port. The password is supplied separately through the server environment.",
+                  possible_cause="The configured host or port may be incorrect, Streamer.bot may be stopped, or network routing/firewall rules may block the backend.")
+    if runtime_running and not runtime_connected:
+        add_issue("Chatbot runtime", "warning", "Runtime is disconnected",
+                  "The chatbot runtime is running but has not completed its Streamer.bot connection.",
+                  "Review connection/authentication status and reconnect after confirming the WebSocket endpoint.",
+                  possible_cause="The endpoint may be reachable while authentication, subscription negotiation or the runtime's connection session is failing.")
+    if not runtime_running:
+        add_issue("Chatbot runtime", "info", "Runtime is stopped",
+                  "No event processing is currently active.",
+                  "Start the runtime only when ready to receive live events; use Offline Test Mode for safe previews.")
+    recent_errors = []
+    if runtime.get("last_error"):
+        error_type = _safe_component_error(runtime.get("last_error")) or "RuntimeError"
+        error_timestamp = runtime.get("last_error_at")
+        add_issue("Chatbot runtime", "warning", "Recent runtime error observed",
+                  "The runtime reports error type: " + error_type + ". Raw exception text is intentionally withheld.",
+                  "Review the component status and recent audit events. If it persists, capture a fresh diagnostic report.",
+                  observed_at=error_timestamp,
+                  possible_cause="A transient dependency failure, connection interruption or malformed runtime event may have triggered the exception; raw exception text is intentionally withheld.")
+        recent_errors.append({
+            "observed_at": _safe_timestamp(error_timestamp, generated_at),
+            "component": "Chatbot runtime",
+            "severity": "warning",
+            "error_type": error_type,
+            "detail": "Raw exception text is intentionally withheld.",
+            "remediation": "Review component status and recent safe audit events; capture a fresh report if the error persists.",
+        })
+    data_disk = resources.get("application_data_disk")
+    if isinstance(data_disk, dict) and data_disk.get("free_bytes", 0) < 5 * 1024**3:
+        add_issue("Application storage", "warning", "Low application-data disk space",
+                  "Less than 5 GiB is free on the application-data filesystem.",
+                  "Review backup retention and host storage capacity. Do not delete model or data volumes as a quick fix.",
+                  possible_cause="Verified backups or other application data may be consuming available filesystem space; inspect usage before removing anything.")
+    memory_limit = resources.get("container_memory_limit_bytes")
+    memory_current = resources.get("container_memory_current_bytes")
+    if _memory_pressure_exceeded(memory_current, memory_limit):
+        add_issue("Backend resources", "warning", "Container memory pressure",
+                  "Backend container memory use is above 90% of its visible limit.",
+                  "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.",
+                  possible_cause="The active workload, model/context settings or queued requests may be consuming most of the backend container's memory limit.")
+    overall = "healthy" if llama_ready and streamerbot_reachable and runtime_running and runtime_connected else "degraded"
+    return {
+        "generated_at": generated_at,
+        "overall": overall,
+        "components": components,
+        "resources": resources,
+        "hardware": hardware_summary,
+        "inference_metrics": inference_metrics,
+        "bottlenecks": bottlenecks,
+        "recent_errors": recent_errors,
+        "recent_events": _recent_audit_events(Path(audit_file)),
+        "issues": issues,
+        "warnings": warnings,
+        "privacy": "Diagnostic output excludes credentials, tokens, viewer identifiers, chat text and raw exception messages.",
+        "read_only": True,
+    }

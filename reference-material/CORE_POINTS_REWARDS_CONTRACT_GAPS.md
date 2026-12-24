@@ -1,0 +1,53 @@
+# Core points and rewards contract gaps
+
+**Reference snapshot:** user-supplied `streambot.web-main.zip`, reviewed 2026-12-23.  
+**Repository baseline:** `develop`, reviewed 2026-12-24.  
+**Scope:** 17 Core sub-action pages in the points category.
+
+## Reference contracts reviewed
+
+| Area | Reference entries | Contract families |
+|---|---:|---|
+| Points administration | 2 | Get and reset the points definition, including configured currency/earning behavior. |
+| Bulk awards | 1 | Award points across all users. |
+| Groups | 3 | Award to a group; get, set and remove group multipliers. |
+| Leaderboards | 1 | Retrieve a ranked points leaderboard. |
+| User points | 10 | Award, check, delete, get, get multiplier, reset, set, spend, transfer and update points. |
+| **Total** | **17** | |
+
+The page-level parameters, defaults and output-variable behavior remain tied to the archived reference pages; this review records capability boundaries rather than asserting a new compatibility schema.
+
+## Current native capability inspection
+
+- The current `action_definitions.py` allowlist contains workflow primitives such as chat output, moderation, variables, random number, logging, groups and conditions. It contains no points/rewards sub-action types.
+- The current `action_execution.py` engine describes bounded execution and does not provide a points ledger or points executor.
+- The inspected `action_service.py` registers native workflow/provider capabilities but no points service.
+- Repository code search for points balance, awards, leaderboard, multipliers and transfer operations returned no matching implementation.
+- No native points definition store, per-user balance store, group-multiplier store, transaction ledger or leaderboard query service was identified in this inspection.
+
+**Disposition:** no exact or partial native behavioral match identified for the 17 reviewed entries. This is a scoped inspection, not proof that no unrelated prototype or dormant file exists anywhere in the repository.
+
+## Required domain design before implementation
+
+Points are durable financial-like user state, not ordinary invocation variables. A future implementation needs:
+
+1. **Ledger and atomicity:** transactionally consistent balance updates, unique operation IDs/idempotency, concurrency-safe transfers and explicit rollback behavior.
+2. **Identity model:** stable provider-qualified user IDs, canonicalization rules, cross-provider collision handling and explicit group membership semantics.
+3. **Balance invariants:** integer/range policy, negative-balance rules, overflow handling, precision, currency/definition version and migration strategy.
+4. **Operation semantics:** distinguish award, set, update, delete, spend, reset and transfer; define whether transfer debits/credits atomically and how self-transfer behaves.
+5. **Authorization:** restrict destructive/admin/bulk operations; require explicit capability grants and audit actor, target, reason and before/after state.
+6. **Multiplier policy:** define precedence among user/group/global multipliers, rounding, stacking, effective dates and whether manual awards are multiplied.
+7. **Bulk-operation safety:** snapshot semantics, bounded batches, rate limits, resumability and partial-failure reporting; never hold one unbounded transaction across all users.
+8. **Leaderboard consistency:** deterministic tie ordering, bounded pagination/top-N, privacy/visibility rules and a clear snapshot consistency model.
+9. **Persistence and recovery:** durable schema, backups, retention, integrity checks and tested restore/migration procedures.
+10. **Trigger/event integration:** publish committed balance-change events only after transaction commit; prevent duplicate reward processing and event loops.
+
+Do not implement points by storing balances in invocation-local variables or by composing non-atomic variable increments. Those approaches cannot provide reliable transfers, durable balances or concurrency safety.
+
+## Summary
+
+- Reference pages reviewed in this slice: **17**.
+- Exact native matches: **0**.
+- Partial native matches: **0** identified.
+- Points/rewards remains unsupported in the native action schema and inspected service layer.
+- This is a contract/source audit only. No runtime code changed and no tests were run.

@@ -1,0 +1,461 @@
+"""Validated command/redeem reaction profiles and event-scoped random values.
+
+This module is deliberately transport- and UI-independent. Live dispatch must call
+these helpers only after validating the provider event and resolving an enabled
+profile; preview callers must pass preview=True and never deliver output.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import tempfile
+import threading
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+PROFILE_SCHEMA_VERSION = 1
+MAX_PROFILES = 2000
+MAX_PROFILE_DOCUMENT_BYTES = 32 * 1024 * 1024
+MAX_PROMPT_LENGTH = 8000
+MAX_TEMPLATE_LENGTH = 4000
+MAX_RNG_SOURCES = 16
+MAX_RANGE_ABS = 1_000_000_000
+MAX_DECIMAL_PLACES = 6
+MAX_ROLL_CACHE_ENTRIES = 5000
+_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
+_PROFILE_ID_RE = re.compile(r"^[a-zA-Z0-9:_-]{1,200}$")
+_TWITCH_SCOPED_PROFILE_RE = re.compile(r"^twitch:([0-9]{1,32}):(command|redeem):([A-Za-z0-9:_-]{1,160})$")
+_TWITCH_LEGACY_PROFILE_RE = re.compile(r"^twitch:(command|redeem):([A-Za-z0-9:_-]{1,160})$")
+_STREAMERBOT_PROFILE_RE = re.compile(r"^streamerbot:(command|command-name):([A-Za-z0-9:_-]{1,160})$")
+_ALLOWED_MODES = {"ai_prompt", "fixed_template", "built_in", "observe_only"}
+_BUILTIN_HANDLERS = {"greet_user", "random_roll"}
+_ALLOWED_PLACEHOLDERS = {
+    "user", "user_id", "command", "reward", "reward_cost", "input", "channel",
+    "redeemer_user_id", "redeemer_login", "redeemer_display_name",
+    "redemption_id", "redeemed_at",
+}
+
+
+def _bounded_int(value: Any, label: str, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+        raise ValueError(f"{label} must be an integer between {minimum} and {maximum}.")
+    return value
+
+
+def validate_rng_sources(value: Any) -> list[dict[str, Any]]:
+    """Validate a list of independent, named integer/decimal random sources."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_RNG_SOURCES:
+        raise ValueError(f"random_values must be a list of at most {MAX_RNG_SOURCES} entries.")
+    result: list[dict[str, Any]] = []
+    names: set[str] = set()
+    for item in value:
+        if not isinstance(item, dict) or set(item) - {"name", "minimum", "maximum", "type", "precision"}:
+            raise ValueError("Each random value must contain only name, minimum, maximum, type and precision.")
+        name = item.get("name")
+        if not isinstance(name, str) or not _NAME_RE.fullmatch(name):
+            raise ValueError("Random value names must start with a letter and contain only letters, numbers or underscores (max 32).")
+        if name.casefold() in names:
+            raise ValueError(f"Random value name {name!r} is duplicated.")
+        names.add(name.casefold())
+        kind = item.get("type", "integer")
+        if kind not in {"integer", "decimal"}:
+            raise ValueError("Random value type must be integer or decimal.")
+        minimum = item.get("minimum")
+        maximum = item.get("maximum")
+        if kind == "integer":
+            minimum = _bounded_int(minimum, f"{name}.minimum", -MAX_RANGE_ABS, MAX_RANGE_ABS)
+            maximum = _bounded_int(maximum, f"{name}.maximum", -MAX_RANGE_ABS, MAX_RANGE_ABS)
+            precision = 0
+        else:
+            for label, number in (("minimum", minimum), ("maximum", maximum)):
+                if isinstance(number, bool) or not isinstance(number, (int, float)) or not Decimal(str(number)).is_finite():
+                    raise ValueError(f"{name}.{label} must be a finite number.")
+                if abs(Decimal(str(number))) > MAX_RANGE_ABS:
+                    raise ValueError(f"{name}.{label} exceeds the supported range.")
+            precision = _bounded_int(item.get("precision", 2), f"{name}.precision", 0, MAX_DECIMAL_PLACES)
+            scale = Decimal(10) ** precision
+            if any((Decimal(str(number)) * scale) != (Decimal(str(number)) * scale).to_integral_value()
+                   for number in (minimum, maximum)):
+                raise ValueError(f"{name} bounds must be representable at {precision} decimal places.")
+            minimum, maximum = float(minimum), float(maximum)
+        if minimum > maximum:
+            raise ValueError(f"{name}.minimum must not exceed its maximum.")
+        result.append({"name": name, "minimum": minimum, "maximum": maximum,
+                       "type": kind, "precision": precision})
+    return result
+
+
+def streamerbot_command_profile_id(provider_id: Any, display_name: Any) -> str:
+    """Build the same stable, bounded Streamer.bot identity used by the workspace."""
+    if isinstance(provider_id, str) and provider_id and len(provider_id) <= 160 and re.fullmatch(r"[A-Za-z0-9:_-]+", provider_id):
+        return "streamerbot:command:" + provider_id
+    name = display_name.strip() if isinstance(display_name, str) else ""
+    canonical = name.casefold()
+    digest = 2166136261
+    for character in canonical:
+        digest ^= ord(character)
+        digest = (digest * 16777619) & 0xFFFFFFFF
+    slug = re.sub(r"[^a-z0-9_-]+", "-", canonical)
+    slug = slug.strip("-")[:120] or "command"
+    return f"streamerbot:command-name:{slug}-{digest:08x}"
+
+
+def validate_profile(value: Any) -> dict[str, Any]:
+    """Return a normalized, safe profile or raise ValueError."""
+    if not isinstance(value, dict):
+        raise ValueError("A command/redeem profile must be an object.")
+    allowed = {"schema_version", "id", "kind", "display_name", "enabled", "mode",
+               "prompt", "template", "handler", "cooldown_seconds",
+               "per_user_cooldown_seconds", "rate_limit_per_minute", "permission",
+               "output_destination", "random_values", "identity_provider",
+               "account_id", "resource_id", "identity_scope"}
+    if set(value) - allowed:
+        raise ValueError("Profile contains unsupported fields.")
+    if value.get("schema_version", PROFILE_SCHEMA_VERSION) != PROFILE_SCHEMA_VERSION:
+        raise ValueError("Unsupported command/redeem profile schema version.")
+    profile_id = value.get("id")
+    if not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+        raise ValueError("Profile id must be a stable, bounded provider identity.")
+    kind = value.get("kind")
+    if kind not in {"command", "redeem"}:
+        raise ValueError("Profile kind must be command or redeem.")
+    scoped = _TWITCH_SCOPED_PROFILE_RE.fullmatch(profile_id)
+    legacy_twitch = _TWITCH_LEGACY_PROFILE_RE.fullmatch(profile_id)
+    streamerbot = _STREAMERBOT_PROFILE_RE.fullmatch(profile_id)
+    if scoped:
+        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
+            "twitch", scoped.group(1), scoped.group(2), scoped.group(3), "account_scoped"
+        )
+    elif legacy_twitch:
+        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
+            "twitch", "", legacy_twitch.group(1), legacy_twitch.group(2), "legacy_unscoped"
+        )
+    elif streamerbot:
+        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
+            "streamerbot", "local-instance", "command", streamerbot.group(2), "instance_scoped"
+        )
+    else:
+        identity_provider, account_id, resource_kind, resource_id, identity_scope = (
+            "legacy", "", kind, profile_id, "legacy_unscoped"
+        )
+    if resource_kind != kind:
+        raise ValueError("Profile kind does not match its stable provider resource identity.")
+    derived_identity = {
+        "identity_provider": identity_provider, "account_id": account_id,
+        "resource_id": resource_id, "identity_scope": identity_scope,
+    }
+    if any(field in value and value[field] != expected
+           for field, expected in derived_identity.items()):
+        raise ValueError("Stored provider/account identity metadata does not match the stable profile id.")
+    display_name = value.get("display_name", "")
+    if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 160:
+        raise ValueError("Profile display_name must contain 1-160 characters.")
+    mode = value.get("mode", "observe_only")
+    if mode not in _ALLOWED_MODES:
+        raise ValueError("Unsupported reaction mode.")
+    prompt = value.get("prompt", "")
+    template = value.get("template", "")
+    if not isinstance(prompt, str) or len(prompt) > MAX_PROMPT_LENGTH:
+        raise ValueError("Prompt must be text no longer than 8000 characters.")
+    if not isinstance(template, str) or len(template) > MAX_TEMPLATE_LENGTH:
+        raise ValueError("Template must be text no longer than 4000 characters.")
+    if mode == "fixed_template" and not template.strip():
+        raise ValueError("A fixed-template profile requires a non-empty template.")
+    if mode == "ai_prompt" and not prompt.strip():
+        raise ValueError("An AI-prompt profile requires non-empty instructions.")
+    handler = value.get("handler", "")
+    if not isinstance(handler, str) or len(handler) > 80:
+        raise ValueError("Built-in handler must be a bounded identifier.")
+    if mode == "built_in" and handler not in _BUILTIN_HANDLERS:
+        raise ValueError("Built-in profile requires a supported handler identifier.")
+    if mode != "built_in" and handler:
+        raise ValueError("A handler identifier is only valid for built-in profiles.")
+    permission = value.get("permission", "everyone")
+    if permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}:
+        raise ValueError("Unsupported permission policy.")
+    destination = value.get("output_destination", "default")
+    if destination not in {"default", "twitch", "youtube", "kick"}:
+        raise ValueError("Unsupported output destination.")
+    enabled = value.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ValueError("enabled must be a boolean.")
+    normalized = {
+        "schema_version": PROFILE_SCHEMA_VERSION, "id": profile_id, "kind": kind,
+        "display_name": display_name.strip(), "enabled": enabled,
+        "mode": mode, "prompt": prompt, "template": template, "handler": handler,
+        "cooldown_seconds": _bounded_int(value.get("cooldown_seconds", 0), "cooldown_seconds", 0, 86400),
+        "per_user_cooldown_seconds": _bounded_int(value.get("per_user_cooldown_seconds", 0), "per_user_cooldown_seconds", 0, 86400),
+        "rate_limit_per_minute": _bounded_int(value.get("rate_limit_per_minute", 1), "rate_limit_per_minute", 1, 120),
+        "permission": permission, "output_destination": destination,
+        "random_values": validate_rng_sources(value.get("random_values", [])),
+        "identity_provider": identity_provider,
+        "account_id": account_id,
+        "resource_id": resource_id,
+        "identity_scope": identity_scope,
+    }
+    return normalized
+
+
+def generate_random_values(sources: list[dict[str, Any]]) -> dict[str, int | float]:
+    """Generate authoritative values with unbiased secrets.randbelow sampling."""
+    normalized = validate_rng_sources(sources)
+    values: dict[str, int | float] = {}
+    for source in normalized:
+        name, low, high = source["name"], source["minimum"], source["maximum"]
+        if source["type"] == "integer":
+            values[name] = low + secrets.randbelow(high - low + 1)
+        else:
+            precision = source["precision"]
+            scale = 10 ** precision
+            low_scaled = int(Decimal(str(low)) * scale)
+            high_scaled = int(Decimal(str(high)) * scale)
+            if Decimal(str(low)) * scale != low_scaled or Decimal(str(high)) * scale != high_scaled:
+                raise ValueError(f"{name} bounds cannot be represented at the configured precision.")
+            values[name] = round((low_scaled + secrets.randbelow(high_scaled - low_scaled + 1)) / scale, precision)
+    return values
+
+
+class EventRollStore:
+    """Atomic, bounded event-id cache so retries reuse the first generated roll."""
+
+    def __init__(self, path: str | Path, max_entries: int = MAX_ROLL_CACHE_ENTRIES):
+        self.path = Path(path)
+        self.max_entries = _bounded_int(max_entries, "max_entries", 1, MAX_ROLL_CACHE_ENTRIES)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            raw = self.path.read_text(encoding="utf-8")
+            value = json.loads(raw)
+        except FileNotFoundError:
+            return {}
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored command/redeem random-roll cache is unreadable.") from exc
+        if not isinstance(value, dict) or len(value) > self.max_entries:
+            raise ValueError("Stored command/redeem random-roll cache is invalid or oversized.")
+        return value
+
+    def _write(self, value: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".event-rolls-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(value, handle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def values_for_event(self, profile: dict[str, Any], event_id: str, *, preview: bool = False) -> dict[str, int | float]:
+        validated = validate_profile(profile)
+        if not isinstance(event_id, str) or not event_id.strip() or len(event_id) > 256:
+            raise ValueError("A provider event id is required to generate retry-safe random values.")
+        if preview:
+            return generate_random_values(validated["random_values"])
+        key = validated["kind"] + ":" + validated["id"] + ":" + event_id
+        with self._lock:
+            cache = self._read()
+            if key in cache:
+                existing = cache[key]
+                if not isinstance(existing, dict):
+                    raise ValueError("Stored event random values are invalid.")
+                expected = {source["name"]: source for source in validated["random_values"]}
+                if set(existing) != set(expected):
+                    raise ValueError("Stored event random values do not match the profile's configured sources.")
+                normalized_existing: dict[str, int | float] = {}
+                for name, source in expected.items():
+                    value = existing[name]
+                    if source["type"] == "integer":
+                        if (isinstance(value, bool) or not isinstance(value, int)
+                                or not source["minimum"] <= value <= source["maximum"]):
+                            raise ValueError("Stored event integer random value is invalid.")
+                        normalized_existing[name] = value
+                    else:
+                        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                                or not Decimal(str(value)).is_finite()
+                                or not source["minimum"] <= value <= source["maximum"]):
+                            raise ValueError("Stored event decimal random value is invalid.")
+                        quantized = round(float(value), source["precision"])
+                        if quantized != value:
+                            raise ValueError("Stored event decimal random value has invalid precision.")
+                        normalized_existing[name] = quantized
+                return normalized_existing
+            generated = generate_random_values(validated["random_values"])
+            cache[key] = generated
+            while len(cache) > self.max_entries:
+                del cache[next(iter(cache))]
+            self._write(cache)
+            return dict(generated)
+
+
+def render_template(template: str, context: dict[str, Any], random_values: dict[str, Any]) -> str:
+    """Render only explicit safe placeholders; no Python formatting/evaluation."""
+    if not isinstance(template, str) or len(template) > MAX_TEMPLATE_LENGTH:
+        raise ValueError("Template is invalid or too long.")
+    if not isinstance(context, dict) or not isinstance(random_values, dict):
+        raise ValueError("Template context and random values must be objects.")
+    values: dict[str, str] = {}
+    for key in _ALLOWED_PLACEHOLDERS:
+        value = context.get(key, "")
+        if value is None:
+            value = ""
+        if not isinstance(value, (str, int, float, bool)):
+            raise ValueError("Template context values must be scalar.")
+        if isinstance(value, float) and not Decimal(str(value)).is_finite():
+            raise ValueError("Template context numbers must be finite.")
+        values[key] = str(value)[:500]
+    for key, value in random_values.items():
+        if not isinstance(key, str) or not _NAME_RE.fullmatch(key):
+            raise ValueError("Random value reference contains an invalid name.")
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not Decimal(str(value)).is_finite()
+                or abs(Decimal(str(value))) > MAX_RANGE_ABS):
+            raise ValueError("Random value references must be finite, bounded numbers.")
+        values["random." + key] = str(value)
+    pattern = re.compile(r"\{([A-Za-z][A-Za-z0-9_.]{0,40})\}")
+    def replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in values:
+            raise ValueError("Unknown template placeholder: " + name)
+        return values[name]
+    return pattern.sub(replace, template)
+
+
+class ProfileStore:
+    """Versioned atomic profile persistence with optimistic concurrency."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            with self.path.open("rb") as handle:
+                raw = handle.read(MAX_PROFILE_DOCUMENT_BYTES + 1)
+            if len(raw) > MAX_PROFILE_DOCUMENT_BYTES:
+                raise ValueError("Stored command/redeem profile document exceeds the size limit.")
+            value = json.loads(raw.decode("utf-8"))
+        except FileNotFoundError:
+            return {"schema_version": 1, "revision": 0, "profiles": []}
+        except ValueError:
+            raise
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored command/redeem profiles are unreadable.") from exc
+        if (not isinstance(value, dict) or value.get("schema_version") != 1
+                or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
+                or value["revision"] < 0 or not isinstance(value.get("profiles"), list)
+                or len(value["profiles"]) > MAX_PROFILES):
+            raise ValueError("Stored command/redeem profile document is invalid.")
+        profiles = [validate_profile(item) for item in value["profiles"]]
+        # Legacy profiles without a stable account identity remain visible as drafts,
+        # but are never allowed to stay active after the identity contract is upgraded.
+        for profile in profiles:
+            if profile["identity_scope"] == "legacy_unscoped":
+                profile["enabled"] = False
+        identities = {(item["kind"], item["id"].casefold()) for item in profiles}
+        if len(identities) != len(profiles):
+            raise ValueError("Stored command/redeem profiles contain duplicate identities.")
+        return {"schema_version": 1, "revision": value["revision"], "profiles": profiles}
+
+    def _write(self, document: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        encoded = json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+        if len(encoded) > MAX_PROFILE_DOCUMENT_BYTES:
+            raise ValueError("Command/redeem profile document exceeds the size limit.")
+        fd, temporary = tempfile.mkstemp(prefix=".command-redeem-profiles-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(encoded)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return self._read()
+
+    def get(self, kind: Any, profile_id: Any) -> dict[str, Any] | None:
+        if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+            raise ValueError("A valid profile kind and identity are required.")
+        with self._lock:
+            document = self._read()
+            return next((dict(item) for item in document["profiles"]
+                         if item["kind"] == kind and item["id"].casefold() == profile_id.casefold()), None)
+
+    def save(self, profile: Any, expected_revision: Any) -> dict[str, Any]:
+        normalized = validate_profile(profile)
+        if normalized["enabled"] and normalized["identity_scope"] == "legacy_unscoped":
+            raise ValueError("An unscoped legacy profile must be migrated to a provider/account identity and remain disabled until reviewed.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            profiles = document["profiles"]
+            match = next((i for i, item in enumerate(profiles)
+                          if item["kind"] == normalized["kind"]
+                          and item["id"].casefold() == normalized["id"].casefold()), None)
+            if match is None and len(profiles) >= MAX_PROFILES:
+                raise ValueError("The maximum number of command/redeem profiles has been reached.")
+            if match is None:
+                profiles.append(normalized)
+            else:
+                profiles[match] = normalized
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+    def replace_all(self, profiles: Any, expected_revision: Any) -> dict[str, Any]:
+        """Atomically replace all profiles under one optimistic revision."""
+        if not isinstance(profiles, list) or len(profiles) > MAX_PROFILES:
+            raise ValueError("A bounded profile list is required.")
+        normalized = [validate_profile(item) for item in profiles]
+        for item in normalized:
+            if item["identity_scope"] == "legacy_unscoped":
+                item["enabled"] = False
+        identities = {(item["kind"], item["id"].casefold()) for item in normalized}
+        if len(identities) != len(normalized):
+            raise ValueError("Profile migration produced duplicate identities.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            document["profiles"] = normalized
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+    def delete(self, kind: Any, profile_id: Any, expected_revision: Any) -> dict[str, Any]:
+        if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+            raise ValueError("A valid profile kind and identity are required.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            remaining = [item for item in document["profiles"]
+                         if not (item["kind"] == kind and item["id"].casefold() == profile_id.casefold())]
+            if len(remaining) == len(document["profiles"]):
+                raise KeyError("profile_not_found")
+            document["profiles"] = remaining
+            document["revision"] += 1
+            self._write(document)
+            return document

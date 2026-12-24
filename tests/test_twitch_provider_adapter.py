@@ -1,0 +1,665 @@
+"""Contract tests for the composed native Twitch provider adapter."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+from provider_contracts import NormalizedEvent, OutboundMessage, ProviderIdentity
+from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
+
+
+class FakeOAuth:
+    def __init__(self, bot_id="bot-1"):
+        self.store = Mock()
+        self.store.status.return_value = {
+            "connected": True, "user_id": bot_id,
+            "scopes": ["user:read:chat", "user:write:chat", "moderator:read:followers"],
+        }
+
+    def get_valid_access_token(self):
+        return "fixture-token"
+
+
+class FakeSocket:
+    def __init__(self, bot_user_id="bot-1"):
+        self.bot_user_id = bot_user_id
+        self.state = "stopped"
+        self.started = 0
+        self.stopped = 0
+
+    def start(self):
+        self.started += 1
+        self.state = "connected"
+
+    def stop(self):
+        self.stopped += 1
+        self.state = "stopped"
+
+
+class NativeTwitchAdBreakMappingTests(unittest.TestCase):
+    def test_ad_break_event_maps_to_existing_event_reaction_contract(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.ad_break.begin", channel_id="channel-1",
+            account_id="channel-1", actor_id="requester-1",
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="delivery-1",
+            data={
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "requester_user_id": "requester-1",
+                "requester_user_login": "moderator",
+                "requester_user_name": "Moderator",
+                "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
+                "is_automatic": False,
+            },
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual((mapped["source"], mapped["type"]), ("Twitch", "AdBreakStarting"))
+        self.assertEqual(mapped["delivery_id"], "delivery-1")
+        self.assertEqual(mapped["data"]["lengthSeconds"], 90)
+        self.assertIs(mapped["data"]["isAutomatic"], False)
+        self.assertEqual(mapped["data"]["requestor"]["login"], "moderator")
+        self.assertEqual(mapped["data"]["broadcaster"]["id"], "channel-1")
+
+    def test_ad_break_mapping_rejects_mismatched_broadcaster(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.ad_break.begin", channel_id="channel-1",
+            account_id="channel-1",
+            data={"broadcaster_user_id": "other", "duration_seconds": 60,
+                  "started_at": "2026-12-24T12:00:00Z", "is_automatic": True},
+        )
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(event)
+
+
+class NativeTwitchProviderAdapterTests(unittest.TestCase):
+    def make_adapter(self, root, socket=None, oauth=None, sender=None, callback=None):
+        credentials = Path(root) / "twitch-app-credentials.json"
+        credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+        credentials.chmod(0o600)
+        return NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="channel-1",
+            on_event=callback or (lambda event: None),
+            oauth_client=oauth or FakeOAuth(), websocket_client=socket,
+            chat_sender=sender or Mock(),
+        )
+
+    def test_identity_is_broadcaster_scoped_and_platform_neutral(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            self.assertEqual(adapter.identity, ProviderIdentity("twitch", "twitch", "channel-1"))
+
+    def test_native_twitch_advertises_verified_chat_reply(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            capabilities = adapter.capabilities()
+            reply = next(item for item in capabilities if item.name == "chat.reply")
+            self.assertEqual(reply.state, "supported")
+
+    def test_connect_starts_eventsub_only_after_bot_scope_validation(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            adapter.connect()
+            self.assertEqual(socket.started, 1)
+            self.assertTrue(adapter.is_connected)
+            adapter.disconnect()
+            self.assertEqual(socket.stopped, 1)
+
+    def test_missing_chat_scope_prevents_socket_start(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.return_value["scopes"] = ["user:read:chat"]
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket, oauth=oauth)
+            with self.assertRaises(RuntimeError):
+                adapter.connect()
+            self.assertEqual(socket.started, 0)
+
+    def test_changed_bot_identity_requires_adapter_recreation(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket("old-bot")
+            adapter = self.make_adapter(root, socket=socket)
+            with self.assertRaises(RuntimeError):
+                adapter.connect()
+            self.assertEqual(socket.started, 0)
+
+    def test_broadcaster_grant_is_composed_only_for_matching_authorized_channel(self):
+        with tempfile.TemporaryDirectory() as root:
+            broadcaster_oauth = Mock()
+            broadcaster_oauth.store.status.return_value = {
+                "connected": True, "user_id": "channel-1", "scopes": ["channel:read:subscriptions"],
+                "missing_required_scopes": [],
+            }
+            adapter = self.make_adapter(root, socket=FakeSocket())
+            adapter.broadcaster_oauth = broadcaster_oauth
+            adapter.connect()
+            self.assertIsNotNone(adapter._broadcaster_subscription_client)
+            self.assertIs(adapter._broadcaster_subscription_client.token_provider, broadcaster_oauth)
+
+    def test_broadcaster_grant_for_different_channel_is_not_used(self):
+        with tempfile.TemporaryDirectory() as root:
+            broadcaster_oauth = Mock()
+            broadcaster_oauth.store.status.return_value = {
+                "connected": True, "user_id": "other-channel",
+                "scopes": ["channel:read:subscriptions"], "missing_required_scopes": [],
+            }
+            adapter = self.make_adapter(root, socket=FakeSocket())
+            adapter.broadcaster_oauth = broadcaster_oauth
+            adapter.connect()
+            self.assertIsNone(adapter._broadcaster_subscription_client)
+
+    def test_redemption_management_requires_explicit_broadcaster_scope(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with self.assertRaises(PermissionError):
+                adapter.update_custom_reward_redemption("reward-1", "redemption-1", "FULFILLED")
+
+    def test_redemption_management_rejects_invalid_status_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.patch") as request:
+                with self.assertRaises(ValueError):
+                    adapter.update_custom_reward_redemption("reward-1", "redemption-1", ["FULFILLED"])
+                request.assert_not_called()
+
+    def test_redemption_listing_rejects_invalid_query_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:read:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.get") as request:
+                with self.assertRaises(ValueError):
+                    adapter.list_custom_reward_redemptions("reward-1", status=["UNFULFILLED"])
+                request.assert_not_called()
+
+    def test_custom_reward_create_and_update_use_broadcaster_manage_grant(self):
+        import json
+        from unittest.mock import patch
+        class Response:
+            status_code = 200
+            def __init__(self, record): self.record = record; self.closed = False
+            def iter_content(self, chunk_size=4096):
+                yield json.dumps({"data": [self.record]}).encode()
+            def close(self): self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            created = {"id": "reward-1", "title": "Hello", "cost": 100,
+                       "is_enabled": False, "is_user_input_required": False,
+                       "is_paused": False, "is_in_stock": True}
+            updated = dict(created, title="Hello again")
+            with patch("twitch_provider_adapter.requests.request", side_effect=[
+                Response(created), Response(updated),
+            ]) as request:
+                result = adapter.create_custom_reward({
+                    "title": "Hello", "cost": 100, "is_enabled": False,
+                    "is_user_input_required": False,
+                })
+                self.assertEqual(result["profile_id"], "twitch:channel-1:redeem:reward-1")
+                from provider_contracts import ProviderResourceIdentity
+                self.assertEqual(
+                    result["resource_identity"],
+                    ProviderResourceIdentity("twitch", "twitch", "channel-1",
+                                             "channel_point_reward", "reward-1").key,
+                )
+                changed = adapter.update_custom_reward("reward-1", {"title": "Hello again"})
+                self.assertEqual(changed["title"], "Hello again")
+            self.assertEqual(request.call_count, 2)
+            self.assertEqual(request.call_args_list[0].args[0], "POST")
+            self.assertEqual(request.call_args_list[1].args[0], "PATCH")
+            self.assertEqual(request.call_args_list[0].kwargs["params"], {"broadcaster_id": "channel-1"})
+            self.assertEqual(request.call_args_list[1].kwargs["params"],
+                             {"broadcaster_id": "channel-1", "id": "reward-1"})
+
+    def test_custom_reward_mutation_rejects_invalid_fields_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.request") as request:
+                with self.assertRaises(ValueError):
+                    adapter.create_custom_reward({"title": "x" * 46, "cost": 10})
+                with self.assertRaises(ValueError):
+                    adapter.update_custom_reward("reward-1", {"unsupported": True})
+                request.assert_not_called()
+
+    def test_custom_reward_mutation_requires_matching_broadcaster_manage_scope(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = FakeOAuth("other-channel")
+            with self.assertRaises(PermissionError):
+                adapter.create_custom_reward({"title": "Hello", "cost": 100})
+
+    def test_send_chat_delegates_to_native_sender(self):
+        with tempfile.TemporaryDirectory() as root:
+            sender = Mock()
+            expected = Mock(status="sent")
+            sender.send_chat.return_value = expected
+            adapter = self.make_adapter(root, sender=sender)
+            message = OutboundMessage("twitch", "hello")
+            self.assertIs(adapter.send_chat(message), expected)
+            sender.send_chat.assert_called_once_with(message)
+
+
+    def test_normalized_chat_event_maps_to_runtime_chat_contract_with_delivery_identity(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1", occurred_at="2026-12-23T12:00:00Z",
+            delivery_id="eventsub-message-1",
+            data={"message": "hello", "user_id": "viewer-1",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "broadcaster_user_id": "channel-1", "bot_user_id": "bot-1",
+                  "message_type": "chat", "roles": ["subscriber", "moderator"]},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["source"], "Twitch")
+        self.assertEqual(mapped["type"], "ChatMessage")
+        self.assertEqual(mapped["data"]["message"]["text"], "hello")
+        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["user"]["roles"], ["subscriber", "moderator"])
+        self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
+        self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
+        self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
+
+    def test_normalized_stream_lifecycle_event_maps_to_runtime_contract(self):
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        for kind, expected in (("stream.online", "StreamOnline"),
+                               ("stream.offline", "StreamOffline")):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type=kind,
+                channel_id="channel-1", actor_id=None,
+                occurred_at="2026-12-23T12:00:00Z",
+                delivery_id="delivery-" + kind,
+                data={"broadcaster_user_id": "channel-1", "stream_id": "stream-1"},
+            )
+            mapped = normalized_twitch_event_to_runtime(event)
+            self.assertEqual(mapped["type"], expected)
+            self.assertEqual(mapped["data"]["meta"]["provider"], "twitch")
+            self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
+
+    def test_follow_event_maps_to_native_runtime_event(self):
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:00:00Z", delivery_id="follow-1",
+            data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                  "user_login": "viewer", "user_name": "Viewer",
+                  "followed_at": "2026-12-23T12:00:00Z"},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "Follow")
+        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["meta"]["delivery_id"], "follow-1")
+
+    def test_raid_event_maps_to_native_runtime_event(self):
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="channel-1", actor_id="raider-1", occurred_at="2026-12-23T12:05:00Z", delivery_id="raid-1",
+            data={"from_broadcaster_user_id": "raider-1", "from_broadcaster_user_login": "raider",
+                  "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1",
+                  "to_broadcaster_user_login": "channel", "to_broadcaster_user_name": "Channel", "viewers": 42},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "Raid")
+        self.assertEqual(mapped["data"]["from_broadcaster"]["userId"], "raider-1")
+        self.assertEqual(mapped["data"]["to_broadcaster"]["userId"], "channel-1")
+        self.assertEqual(mapped["data"]["viewers"], 42)
+        self.assertEqual(mapped["delivery_id"], "raid-1")
+    def test_subscription_variants_map_to_shared_native_trigger_contract(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.subscription.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:10:00Z", delivery_id="sub-1",
+            data={"broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                  "tier": "1000", "message": {"text": "Thanks!"}},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "Subscription")
+        self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.subscription.message")
+        self.assertEqual(mapped["data"]["subscription"]["message"]["text"], "Thanks!")
+        self.assertEqual(mapped["delivery_id"], "sub-1")
+
+    def test_reward_redemption_maps_to_native_action_event(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-23T12:15:00Z", delivery_id="redeem-1",
+            data={"broadcaster_user_id": "channel-1", "redemption_id": "redemption-1",
+                  "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+                  "user_input": "hello", "status": "unfulfilled",
+                  "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "RewardRedemption")
+        self.assertEqual(mapped["data"]["reward"]["title"], "Say hello")
+        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["delivery_id"], "redeem-1")
+
+    def test_reward_redemption_update_maps_to_native_action_event(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption_update",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-24T12:15:00Z", delivery_id="update-1",
+            data={"broadcaster_user_id": "channel-1", "redemption_id": "redemption-1",
+                  "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+                  "user_input": "hello", "status": "fulfilled",
+                  "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "RewardRedemptionUpdate")
+        self.assertEqual(mapped["data"]["redemption"]["status"], "fulfilled")
+        self.assertEqual(mapped["delivery_id"], "update-1")
+
+    def test_normalized_event_mapper_rejects_unreviewed_event_types(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+                                event_type="channel.follow", data={})
+        with self.assertRaises(ValueError):
+            normalized_twitch_event_to_runtime(event)
+
+
+class NativeTwitchAdapterStoppingStateTests(unittest.TestCase):
+    def test_stopping_transport_is_not_reported_as_connected(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=socket,
+            )
+            adapter.connect()
+            socket.state = "stopping"
+            self.assertEqual(adapter.state, "stopping")
+            self.assertFalse(adapter.is_connected)
+
+
+
+class NativeTwitchModerationAdapterTests(unittest.TestCase):
+    def test_timeout_is_exposed_only_with_dedicated_grant_and_transport(self):
+        from twitch_moderation import MODERATION_SCOPE
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.return_value["scopes"].append(MODERATION_SCOPE)
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            sender = Mock()
+            sender.timeout_user.return_value = __import__("provider_contracts").DeliveryResult(
+                "twitch", "twitch", "sent", detail="confirmed")
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1", on_event=lambda event: None,
+                oauth_client=oauth, websocket_client=FakeSocket(), chat_sender=Mock(),
+                moderation_oauth_client=oauth, moderation_client=sender,
+            )
+            capability = next(item for item in adapter.capabilities() if item.name == "chat.moderation")
+            self.assertEqual(capability.state, "supported")
+            result = adapter.timeout_user("viewer-1", 60, "reason")
+            self.assertEqual(result.status, "sent")
+            sender.timeout_user.assert_called_once_with("viewer-1", 60, "reason")
+
+class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
+    class Response:
+        def __init__(self, status, payload):
+            self.status_code = status
+            self.payload = payload
+            self.closed = False
+        def iter_content(self, chunk_size=4096):
+            import json
+            yield json.dumps(self.payload).encode("utf-8")
+        def close(self):
+            self.closed = True
+
+    def test_redemption_page_returns_validated_cursor_and_forwards_after(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {
+                "data": [{
+                    "id": "redemption-1", "reward": {"id": "reward-1"},
+                    "user": {"display_name": "Viewer", "login": "viewer"},
+                    "status": "UNFULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
+                    "user_input": "",
+                }],
+                "pagination": {"cursor": "next-page"},
+            })
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get:
+                page = adapter.list_custom_reward_redemptions_page(
+                    "reward-1", first=1, after="previous-page",
+                )
+            self.assertEqual(page["next_cursor"], "next-page")
+            self.assertEqual(page["redemptions"][0]["id"], "redemption-1")
+            from provider_contracts import ProviderResourceIdentity
+            self.assertEqual(
+                page["redemptions"][0]["resource_identity"],
+                ProviderResourceIdentity("twitch", "twitch", "channel-1",
+                                         "channel_point_redemption", "redemption-1").key,
+            )
+            self.assertEqual(
+                page["redemptions"][0]["reward_identity"],
+                ProviderResourceIdentity("twitch", "twitch", "channel-1",
+                                         "channel_point_reward", "reward-1").key,
+            )
+            self.assertEqual(get.call_args.kwargs["params"]["after"], "previous-page")
+            self.assertTrue(response.closed)
+
+    def test_redemption_page_rejects_malformed_cursor_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch("twitch_provider_adapter.requests.get") as get:
+                with self.assertRaises(ValueError):
+                    adapter.list_custom_reward_redemptions_page(
+                        "reward-1", after="bad cursor",
+                    )
+                get.assert_not_called()
+
+    def test_subscriber_and_moderator_roles_use_separate_verified_grants(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = [
+                "channel:read:subscriptions", "channel:read:vips",
+            ]
+            moderator = FakeOAuth("moderator-account")
+            moderator.store.status.return_value["scopes"] = ["moderator:read:moderators"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+                moderation_oauth_client=moderator,
+            )
+            subscriber = self.Response(200, {"data": [{"user_id": "viewer-1"}]})
+            moderator_response = self.Response(200, {"data": [{"user_id": "viewer-1"}]})
+            with patch("twitch_provider_adapter.requests.get",
+                       side_effect=[subscriber, moderator_response]) as get:
+                self.assertTrue(adapter.resolve_reward_permission("subscriber", "viewer-1"))
+                self.assertTrue(adapter.resolve_reward_permission("moderator", "viewer-1"))
+            self.assertEqual(get.call_count, 2)
+            self.assertTrue(subscriber.closed)
+            self.assertTrue(moderator_response.closed)
+
+    def test_reward_discovery_uses_broadcaster_grant_and_caches_results(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {"data": [{
+                "id": "reward-1", "title": "Hydrate", "cost": 100,
+                "is_enabled": True, "is_user_input_required": False,
+                "prompt": "", "is_paused": False, "is_in_stock": True,
+            }]})
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get:
+                first = adapter.list_custom_rewards()
+                second = adapter.list_custom_rewards()
+            self.assertEqual(first, second)
+            self.assertEqual(first[0]["id"], "reward-1")
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual(get.call_args.kwargs["params"], {"broadcaster_id": "channel-1"})
+            self.assertTrue(response.closed)
+
+    def test_reward_discovery_rejects_duplicate_or_malformed_reward_ids(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            response = self.Response(200, {"data": [
+                {"id": "reward-1", "title": "One", "cost": 100},
+                {"id": "reward-1", "title": "Duplicate", "cost": 200},
+            ]})
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                with self.assertRaises(ConnectionError):
+                    adapter.list_custom_rewards(force_refresh=True)
+            self.assertTrue(response.closed)
+
+    def test_reward_role_lookup_fails_closed_without_required_scope(self):
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = []
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            with self.assertRaises(PermissionError):
+                adapter.resolve_reward_permission("subscriber", "viewer-1")
+            self.assertTrue(adapter.resolve_reward_permission("broadcaster", "channel-1"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class NativeTwitchSubscriptionCapabilityTests(unittest.TestCase):
+    def test_event_capabilities_reflect_latest_subscription_attempts(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            adapter._websocket.optional_subscription_status = {
+                "stream_lifecycle": {"status": "unavailable", "reason": "PermissionError"},
+                "follows": {"status": "enabled", "reason": ""},
+                "raids": {"status": "unavailable", "reason": "TwitchEventSubError"},
+            }
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["stream.lifecycle"], "unsupported")
+            self.assertEqual(states["channel.follow"], "supported")
+            self.assertEqual(states["channel.raid"], "unsupported")
+
+    def test_event_capabilities_are_unknown_before_subscription_attempt(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["stream.lifecycle"], "unknown")
+            self.assertEqual(states["channel.follow"], "unknown")
+            self.assertEqual(states["channel.raid"], "unknown")
+
+
+class NativeTwitchBroadcasterCapabilityIsolationTests(unittest.TestCase):
+    def test_partial_broadcaster_subscription_success_is_reported_per_capability(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            adapter._websocket.optional_subscription_status = {
+                "reward_redemptions": {"status": "enabled", "reason": ""},
+                "channel_subscriptions": {"status": "unavailable", "reason": "PermissionError"},
+            }
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["channel.reward_redemption"], "supported")
+            self.assertEqual(states["channel.subscription"], "unsupported")
+
+    def test_broadcaster_capabilities_remain_unknown_before_attempt(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["channel.reward_redemption"], "unknown")
+            self.assertEqual(states["channel.subscription"], "unknown")
+
+
+class NativeTwitchAdapterShutdownPropagationTests(unittest.TestCase):
+    def test_disconnect_raises_when_eventsub_worker_does_not_stop(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            adapter._websocket.stop = Mock(return_value=False)
+
+            with self.assertRaisesRegex(RuntimeError, "did not stop cleanly"):
+                adapter.disconnect()
+
+            adapter._websocket.stop.assert_called_once_with()

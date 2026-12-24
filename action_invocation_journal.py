@@ -1,0 +1,1494 @@
+"""Durable, non-replaying journal for native action queue invocations.
+
+A process restart never requeues work. Pending/running records from a prior
+process are classified as interrupted/unknown because side effects may have
+occurred before the crash became observable.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import stat
+import tempfile
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+SCHEMA_VERSION = 1
+MAX_RECORDS = 5000
+MAX_BYTES = 4 * 1024 * 1024
+TERMINAL = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled", "interrupted"}
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate keys instead of silently accepting the last value."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Invocation journal JSON contains duplicate object keys.")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError("Invocation journal JSON contains a non-standard numeric constant.")
+
+
+def _strict_json_loads(payload: str) -> Any:
+    try:
+        return json.loads(
+            payload,
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except RecursionError as exc:
+        raise ValueError("Invocation journal JSON nesting exceeds the parser limit.") from exc
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+
+def _parse_utc_timestamp(value: Any) -> datetime:
+    if not isinstance(value, str) or not 1 <= len(value) <= 64:
+        raise ValueError("Invocation journal timestamp is invalid.")
+    try:
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+    except ValueError as exc:
+        raise ValueError("Invocation journal timestamp is invalid.") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        raise ValueError("Invocation journal timestamps must include UTC timezone.")
+    return parsed.astimezone(timezone.utc)
+
+
+def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, Any]:
+    if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "records"}
+            or isinstance(doc.get("schema_version"), bool) or not isinstance(doc.get("schema_version"), int)
+            or doc.get("schema_version") != SCHEMA_VERSION
+            or isinstance(doc.get("revision"), bool) or not isinstance(doc.get("revision"), int)
+            or not 0 <= doc["revision"] <= 2**63 - 1
+            or not isinstance(doc.get("records"), list) or len(doc["records"]) > max_records):
+        raise ValueError("Invocation journal schema is invalid.")
+    seen: set[str] = set()
+    required = {"job_id", "action_id", "queue_id", "status", "created_at", "updated_at"}
+    allowed = required | {"acknowledged_at"}
+    for item in doc["records"]:
+        if not isinstance(item, dict) or not required.issubset(item) or set(item) - allowed:
+            raise ValueError("Invocation journal record fields are invalid.")
+        limits = {"job_id": 64, "action_id": 128, "queue_id": 64, "status": 16}
+        for key, limit in limits.items():
+            value = item.get(key)
+            if not isinstance(value, str) or not 1 <= len(value) <= limit:
+                raise ValueError("Invocation journal record metadata is invalid.")
+        if item["status"] not in {"pending", "running"} | TERMINAL or item["job_id"] in seen:
+            raise ValueError("Invocation journal status or identity is invalid.")
+        seen.add(item["job_id"])
+        created = _parse_utc_timestamp(item["created_at"])
+        updated = _parse_utc_timestamp(item["updated_at"])
+        if updated < created:
+            raise ValueError("Invocation journal record timestamps are out of order.")
+        if "acknowledged_at" in item:
+            if item["status"] != "interrupted":
+                raise ValueError("Only interrupted invocations may be acknowledged.")
+            acknowledged = _parse_utc_timestamp(item["acknowledged_at"])
+            if acknowledged < updated:
+                raise ValueError("Invocation acknowledgement timestamp is out of order.")
+    return doc
+
+def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
+    """Report orphaned restore temp files without opening, deleting or promoting them."""
+    found = []
+    truncated = False
+    directory_fd = None
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(directory, flags)
+        directory_info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(directory_info.st_mode):
+            raise PermissionError("Invocation journal directory is not a regular directory.")
+        with os.scandir(directory_fd) as entries:
+            for entry in entries:
+                if not (entry.name.startswith(".action-invocations-restore-")
+                        and entry.name.endswith(".tmp")):
+                    continue
+                if len(found) >= 16:
+                    truncated = True
+                    break
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                    if not stat.S_ISREG(info.st_mode):
+                        category = "not_regular"
+                        size = None
+                    elif info.st_size > MAX_BYTES:
+                        category = "oversized"
+                        size = info.st_size
+                    else:
+                        category = "unverified"
+                        size = info.st_size
+                except OSError:
+                    category, size = "unavailable", None
+                found.append({"filename": entry.name, "size_bytes": size, "category": category})
+    except OSError:
+        return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    finally:
+        if directory_fd is not None:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                # Diagnostics must not escape startup recovery because descriptor cleanup failed.
+                pass
+    return {
+        "status": "detected" if found else "clear",
+        "count": len(found),
+        "items": found,
+        "truncated": truncated,
+    }
+
+
+def inspect_pre_restore_backups(directory: str | Path) -> dict[str, Any]:
+    """Read-only checksum inventory of retained pre-install forensic backups."""
+    found = []
+    truncated = False
+    directory_fd = None
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(directory, flags)
+        info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(info.st_mode) or (os.name == "posix" and info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        with os.scandir(directory_fd) as entries:
+            for entry in entries:
+                if not (entry.name.startswith("native_action_invocations-pre-restore-")
+                        and entry.name.endswith(".evidence")):
+                    continue
+                if len(found) >= 16:
+                    truncated = True
+                    break
+                record = {"filename": entry.name, "size_bytes": None,
+                          "category": "unavailable", "sha256": None, "checksum_status": "unavailable"}
+                try:
+                    file_info = entry.stat(follow_symlinks=False)
+                    if not stat.S_ISREG(file_info.st_mode):
+                        record["category"] = "not_regular"
+                    elif file_info.st_size > MAX_BYTES:
+                        record.update(category="oversized", size_bytes=file_info.st_size,
+                                      checksum_status="not_checked")
+                    else:
+                        fd = os.open(entry.name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+                                     dir_fd=directory_fd)
+                        try:
+                            opened = os.fstat(fd)
+                            if (not stat.S_ISREG(opened.st_mode)
+                                    or (opened.st_ino, opened.st_dev) != (file_info.st_ino, file_info.st_dev)
+                                    or (os.name == "posix" and opened.st_mode & 0o077)
+                                    or opened.st_size > MAX_BYTES):
+                                raise ValueError("Backup file changed or is unsafe.")
+                            digest = hashlib.sha256()
+                            total = 0
+                            while total <= MAX_BYTES:
+                                chunk = os.read(fd, min(65536, MAX_BYTES + 1 - total))
+                                if not chunk:
+                                    break
+                                digest.update(chunk)
+                                total += len(chunk)
+                            after = os.fstat(fd)
+                            if (total > MAX_BYTES or total != opened.st_size
+                                    or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns,
+                                        after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                                    != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns,
+                                        opened.st_ctime_ns, stat.S_IMODE(opened.st_mode))):
+                                raise ValueError("Backup changed while being checked.")
+                            actual = digest.hexdigest()
+                            suffix = entry.name[:-len(".evidence")].rsplit("-", 1)[-1]
+                            recorded = suffix if len(suffix) == 64 and all(ch in "0123456789abcdef" for ch in suffix) else None
+                            if recorded is not None:
+                                record.update(category="checksum_match" if actual == recorded else "checksum_mismatch",
+                                              checksum_status="verified" if actual == recorded else "mismatch")
+                            else:
+                                record.update(category="legacy_checksum_unanchored",
+                                              checksum_status="computed_unanchored")
+                            record.update(size_bytes=total, sha256=actual)
+                        finally:
+                            try:
+                                os.close(fd)
+                            except OSError:
+                                # Diagnostic descriptor cleanup must not discard a completed checksum.
+                                pass
+                except (OSError, ValueError):
+                    record["category"] = "changed_or_unreadable"
+                    record["checksum_status"] = "not_verified"
+                found.append(record)
+    except FileNotFoundError:
+        return {"status": "clear", "count": 0, "items": [], "truncated": False}
+    except OSError:
+        return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    finally:
+        if directory_fd is not None:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                # A diagnostic cleanup failure must not escape startup recovery.
+                pass
+    return {"status": "detected" if found else "clear", "count": len(found),
+            "items": found, "truncated": truncated}
+
+
+def inspect_unverified_evidence_files(directory: str | Path) -> dict[str, Any]:
+    """Inventory evidence copies without trusting, opening, modifying or promoting them."""
+    found = []
+    truncated = False
+    directory_fd = None
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(directory, flags)
+        info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(info.st_mode) or (os.name == "posix" and info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        with os.scandir(directory_fd) as entries:
+            for entry in entries:
+                if (not entry.name.startswith("native_action_invocations-")
+                        or not entry.name.endswith(".evidence")
+                        or entry.name.startswith("native_action_invocations-pre-restore-")):
+                    continue
+                if len(found) >= 16:
+                    truncated = True
+                    break
+                try:
+                    item = entry.stat(follow_symlinks=False)
+                    if not stat.S_ISREG(item.st_mode):
+                        category, size = "not_regular", None
+                    elif item.st_size > MAX_BYTES:
+                        category, size = "oversized", item.st_size
+                    else:
+                        category, size = "unverified", item.st_size
+                except OSError:
+                    category, size = "unavailable", None
+                found.append({"filename": entry.name, "size_bytes": size, "category": category})
+    except FileNotFoundError:
+        return {"status": "clear", "count": 0, "items": [], "truncated": False}
+    except OSError:
+        return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    finally:
+        if directory_fd is not None:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                # A diagnostic cleanup failure must not escape startup recovery.
+                pass
+    return {"status": "detected" if found else "clear", "count": len(found),
+            "items": found, "truncated": truncated}
+
+
+def inspect_interrupted_candidate_temps(directory: str | Path) -> dict[str, Any]:
+    """Report hidden candidate-copy temporaries through a verified private directory fd."""
+    found = []
+    truncated = False
+    directory_fd = None
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(directory, flags)
+        directory_info = os.fstat(directory_fd)
+        if (not stat.S_ISDIR(directory_info.st_mode)
+                or (os.name == "posix" and directory_info.st_mode & 0o077)):
+            raise PermissionError("Journal recovery directory is not private.")
+        with os.scandir(directory_fd) as entries:
+            for entry in entries:
+                if not (entry.name.startswith(".native-action-invocation-candidate-")
+                        and entry.name.endswith(".tmp")):
+                    continue
+                if len(found) >= 16:
+                    truncated = True
+                    break
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                    if not stat.S_ISREG(info.st_mode):
+                        category, size = "not_regular", None
+                    elif info.st_size > MAX_BYTES:
+                        category, size = "oversized", info.st_size
+                    else:
+                        category, size = "unverified", info.st_size
+                except OSError:
+                    category, size = "unavailable", None
+                found.append({"filename": entry.name, "size_bytes": size, "category": category})
+    except FileNotFoundError:
+        return {"status": "clear", "count": 0, "items": [], "truncated": False}
+    except OSError:
+        return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    finally:
+        if directory_fd is not None:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                # A diagnostic cleanup failure must not escape startup recovery.
+                pass
+    return {"status": "detected" if found else "clear", "count": len(found),
+            "items": found, "truncated": truncated}
+
+
+class ActionInvocationJournal:
+    """Atomic bounded state journal. Stores metadata only, never arguments or configs."""
+
+    def __init__(self, path: str | Path, *, max_records: int = MAX_RECORDS) -> None:
+        if isinstance(max_records, bool) or not isinstance(max_records, int) or not 1 <= max_records <= MAX_RECORDS:
+            raise ValueError("Journal retention is outside the supported range.")
+        self.path = Path(path)
+        self.max_records = max_records
+        self._lock = threading.RLock()
+        self._recovery = self.reconcile_startup()
+        self._recovery["orphaned_restore_temps"] = inspect_interrupted_restore_temps(self.path.parent)
+        self._recovery["orphaned_candidate_temps"] = inspect_interrupted_candidate_temps(self.path.parent / "journal-recovery")
+        self._recovery["unverified_evidence_files"] = inspect_unverified_evidence_files(self.path.parent / "journal-recovery")
+        self._recovery["pre_restore_backups"] = inspect_pre_restore_backups(self.path.parent / "journal-recovery")
+        self._recovery["initialization_complete"] = True
+        self._recovery["initialized_at"] = _now()
+
+    @staticmethod
+    def _empty() -> dict[str, Any]:
+        return {"schema_version": SCHEMA_VERSION, "revision": 0, "records": []}
+
+    def _read(self) -> dict[str, Any]:
+        flags = os.O_RDONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        try:
+            fd = os.open(self.path, flags)
+        except FileNotFoundError:
+            return self._empty()
+        raw_fd_error = None
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Unsafe invocation journal file.")
+            if os.name == "posix" and info.st_mode & 0o077:
+                raise PermissionError("Invocation journal permissions are too broad.")
+            if info.st_size > MAX_BYTES:
+                raise ValueError("Invocation journal exceeds its size limit.")
+            stream = os.fdopen(fd, "rb")
+            fd = -1
+            read_error = None
+            try:
+                raw = stream.read(MAX_BYTES + 1)
+                after = os.fstat(stream.fileno())
+                if len(raw) > MAX_BYTES or len(raw) != info.st_size:
+                    raise ValueError("Invocation journal changed or exceeded its size limit while being read.")
+                if (
+                    after.st_dev != info.st_dev
+                    or after.st_ino != info.st_ino
+                    or after.st_size != info.st_size
+                    or after.st_mtime_ns != info.st_mtime_ns
+                    or after.st_ctime_ns != info.st_ctime_ns
+                    or stat.S_IMODE(after.st_mode) != stat.S_IMODE(info.st_mode)
+                ):
+                    raise ValueError("Invocation journal changed while being read.")
+                text = raw.decode("utf-8")
+                doc = json.loads(
+                    text, object_pairs_hook=_unique_json_object,
+                    parse_constant=_reject_json_constant,
+                )
+            except RecursionError as exc:
+                read_error = ValueError("Invocation journal JSON nesting exceeds the parser limit.")
+                read_error.__cause__ = exc
+                raise read_error from exc
+            except BaseException as exc:
+                read_error = exc
+                raise
+            finally:
+                try:
+                    stream.close()
+                except OSError as close_exc:
+                    if read_error is not None:
+                        raise read_error from close_exc
+                    raise
+        except BaseException as exc:
+            raw_fd_error = exc
+            raise
+        finally:
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError as close_exc:
+                    if raw_fd_error is not None:
+                        raise raw_fd_error from close_exc
+                    raise
+        return _validate_document(doc, self.max_records)
+
+    def _write(self, doc: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        encoded = json.dumps(doc, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("utf-8")
+        if len(encoded) > MAX_BYTES:
+            raise ValueError("Invocation journal exceeds its size limit.")
+        fd, temp = tempfile.mkstemp(prefix=".action-invocations-", suffix=".tmp", dir=str(self.path.parent))
+        write_error = None
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            stream = os.fdopen(fd, "wb")
+            fd = -1
+            stream_error = None
+            try:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            except BaseException as exc:
+                stream_error = exc
+                raise
+            finally:
+                try:
+                    stream.close()
+                except BaseException as close_exc:
+                    if stream_error is not None:
+                        raise stream_error from close_exc
+                    raise
+            os.replace(temp, self.path)
+            if os.name == "posix":
+                parent_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                parent_fd = os.open(self.path.parent, parent_flags)
+                directory_sync_error = None
+                try:
+                    # Treat directory-entry durability as part of the commit.
+                    # If this fails after replace, callers conservatively treat
+                    # the write as uncertain and must not start new side effects.
+                    os.fsync(parent_fd)
+                except BaseException as exc:
+                    directory_sync_error = exc
+                    raise
+                finally:
+                    try:
+                        os.close(parent_fd)
+                    except BaseException as close_exc:
+                        if directory_sync_error is not None:
+                            raise directory_sync_error from close_exc
+                        raise
+        except BaseException as exc:
+            write_error = exc
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+            raise
+        finally:
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError as close_exc:
+                    if write_error is not None:
+                        raise write_error from close_exc
+                    raise
+
+    def _trim_terminal_records(self, records: list[dict[str, Any]], *, incoming: int = 0) -> list[dict[str, Any]]:
+        """Retain active invocations preferentially; never prune pending/running work."""
+        result = list(records)
+        excess = len(result) + incoming - self.max_records
+        if excess <= 0:
+            return result
+        kept = []
+        for item in result:
+            if excess > 0 and item.get("status") in TERMINAL:
+                excess -= 1
+                continue
+            kept.append(item)
+        if excess > 0:
+            raise ValueError("Invocation journal is full of active records; refusing new invocation.")
+        return kept
+
+    def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
+        if (not isinstance(job_id, str) or not 1 <= len(job_id) <= 64
+                or not isinstance(action_id, str) or not 1 <= len(action_id) <= 128
+                or not isinstance(queue_id, str) or not 1 <= len(queue_id) <= 64
+                or not isinstance(status, str) or status not in {"pending", "running"} | TERMINAL):
+            raise ValueError("Invalid invocation journal transition.")
+        with self._lock:
+            doc = self._read()
+            existing = next((r for r in doc["records"] if r["job_id"] == job_id), None)
+            now = _now()
+            if existing is None:
+                if status != "pending":
+                    raise ValueError("A journal invocation must be created as pending.")
+                doc["records"] = self._trim_terminal_records(doc["records"], incoming=1)
+                existing = {"job_id": job_id, "action_id": action_id, "queue_id": queue_id,
+                            "status": status, "created_at": now, "updated_at": now}
+                doc["records"].append(existing)
+            else:
+                if existing["action_id"] != action_id or existing["queue_id"] != queue_id:
+                    raise ValueError("Invocation identity cannot change.")
+                if existing["status"] in TERMINAL:
+                    raise ValueError("Terminal invocation records are immutable.")
+                allowed = {"pending": {"running", "failed", "cancelled", "interrupted"},
+                           "running": TERMINAL}
+                if status not in allowed.get(existing["status"], set()):
+                    raise ValueError("Invalid invocation state transition.")
+                existing["status"] = status
+                existing["updated_at"] = now
+            doc["revision"] += 1
+            self._write(doc)
+            return dict(existing)
+
+    def reconcile_startup(self) -> dict[str, Any]:
+        """Mark prior pending/running work interrupted; never replay it."""
+        with self._lock:
+            doc = self._read()
+            interrupted = []
+            now = _now()
+            for item in doc["records"]:
+                if item["status"] in {"pending", "running"}:
+                    item["status"] = "interrupted"
+                    item["updated_at"] = now
+                    interrupted.append(item["job_id"])
+            if interrupted:
+                doc["revision"] += 1
+                self._write(doc)
+            return {"status": "recovered" if interrupted else "clear",
+                    "interrupted_count": len(interrupted), "interrupted_job_ids": interrupted,
+                    "replayed": False}
+
+    def acknowledge_interrupted(self, job_ids: list[str]) -> dict[str, Any]:
+        """Record operator review without changing status or replaying an invocation."""
+        if not isinstance(job_ids, list) or not 1 <= len(job_ids) <= 100:
+            raise ValueError("Select between 1 and 100 interrupted invocations.")
+        if any(not isinstance(job_id, str) or not 1 <= len(job_id) <= 64 for job_id in job_ids):
+            raise ValueError("Invocation identifiers are invalid.")
+        if len(set(job_ids)) != len(job_ids):
+            raise ValueError("Invocation identifiers must be unique.")
+        with self._lock:
+            doc = self._read()
+            by_id = {item["job_id"]: item for item in doc["records"]}
+            selected = []
+            for job_id in job_ids:
+                item = by_id.get(job_id)
+                if item is None or item["status"] != "interrupted":
+                    raise ValueError("Only retained interrupted invocations can be acknowledged.")
+                selected.append(item)
+            now = _now()
+            changed = False
+            for item in selected:
+                if not item.get("acknowledged_at"):
+                    item["acknowledged_at"] = now
+                    changed = True
+            if changed:
+                doc["revision"] += 1
+                self._write(doc)
+            return {"acknowledged": [item["job_id"] for item in selected],
+                    "revision": doc["revision"], "replayed": False}
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            doc = self._read()
+            return {"status": "healthy", "revision": doc["revision"], "records": [dict(r) for r in doc["records"]],
+                    "retained": len(doc["records"]), "recovery": dict(self._recovery)}
+
+
+def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
+    """Copy a bounded regular journal file into a pinned private evidence directory.
+
+    The source is never renamed, truncated, repaired or deleted. Symlinks,
+    non-regular files and oversized files are deliberately not followed/copied.
+    """
+    source = Path(path)
+    quarantine = source.parent / "journal-recovery"
+    directory_fd = None
+    destination_name = None
+    try:
+        quarantine.mkdir(mode=0o700, parents=True, exist_ok=True)
+        directory_flags = (
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        )
+        directory_fd = os.open(quarantine, directory_flags)
+        directory_info = os.fstat(directory_fd)
+        if (
+            not stat.S_ISDIR(directory_info.st_mode)
+            or (os.name == "posix" and directory_info.st_mode & 0o077)
+        ):
+            raise PermissionError("Evidence directory is not private.")
+
+        source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        source_read_error = None
+        try:
+            info = os.fstat(source_fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Source is not a regular file.")
+            if info.st_size > MAX_BYTES:
+                raise ValueError("Source exceeds the evidence size limit.")
+            chunks = []
+            remaining = MAX_BYTES + 1
+            while remaining:
+                chunk = os.read(source_fd, min(65536, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            after = os.fstat(source_fd)
+            if (
+                after.st_dev != info.st_dev
+                or after.st_ino != info.st_ino
+                or after.st_size != info.st_size
+                or after.st_mtime_ns != info.st_mtime_ns
+                or after.st_ctime_ns != info.st_ctime_ns
+                or stat.S_IMODE(after.st_mode) != stat.S_IMODE(info.st_mode)
+            ):
+                raise OSError("Source changed during evidence preservation.")
+            payload = b"".join(chunks)
+            if len(payload) != info.st_size or len(payload) > MAX_BYTES:
+                raise ValueError("Source size changed or exceeds the evidence limit.")
+        except BaseException as exc:
+            source_read_error = exc
+            raise
+        finally:
+            try:
+                os.close(source_fd)
+            except OSError as close_exc:
+                if source_read_error is not None:
+                    raise source_read_error from close_exc
+                raise
+
+        destination_name = (
+            f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-"
+            f"{uuid.uuid4().hex}.evidence"
+        )
+        destination_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        destination_fd = os.open(
+            destination_name, destination_flags, 0o600, dir_fd=directory_fd
+        )
+        destination_write_error = None
+        try:
+            view = memoryview(payload)
+            while view:
+                written = os.write(destination_fd, view)
+                if written <= 0:
+                    raise OSError("Evidence copy did not complete.")
+                view = view[written:]
+            os.fsync(destination_fd)
+        except BaseException as exc:
+            destination_write_error = exc
+            raise
+        finally:
+            try:
+                os.close(destination_fd)
+            except OSError as close_exc:
+                if destination_write_error is not None:
+                    raise destination_write_error from close_exc
+                raise
+
+        if os.name == "posix":
+            os.fsync(directory_fd)
+        # Relinquish ownership before close: an error may follow descriptor release,
+        # so retrying cleanup with the same integer could target a reused descriptor.
+        closing_directory_fd = directory_fd
+        directory_fd = None
+        os.close(closing_directory_fd)
+        return {
+            "status": "preserved",
+            "filename": destination_name,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "source_unchanged": True,
+        }
+    except Exception as exc:
+        if destination_name is not None and directory_fd is not None:
+            try:
+                os.unlink(destination_name, dir_fd=directory_fd)
+            except OSError:
+                pass
+        if directory_fd is not None:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                pass
+            directory_fd = None
+        # Return only a bounded category; never leak paths, file contents or OS details.
+        category = "source_unsafe" if isinstance(exc, ValueError) else "preservation_failed"
+        return {"status": "not_preserved", "category": category, "source_unchanged": True}
+
+
+def inspect_journal_evidence(directory: str | Path, filename: str, *, max_records: int = MAX_RECORDS) -> dict[str, Any]:
+    """Validate a named evidence copy and return a non-sensitive restore preview."""
+    if (not isinstance(filename, str) or not filename.startswith("native_action_invocations-")
+            or not (filename.endswith(".evidence") or filename.endswith(".candidate"))
+            or Path(filename).name != filename or len(filename) > 160):
+        raise ValueError("Invalid journal evidence filename.")
+    root = Path(directory) / "journal-recovery"
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    directory_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    fd = None
+    directory_error = None
+    try:
+        directory_info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        fd = os.open(filename, flags, dir_fd=directory_fd)
+    except BaseException as exc:
+        directory_error = exc
+        raise
+    finally:
+        try:
+            os.close(directory_fd)
+        except OSError as close_exc:
+            # Preserve a failed directory validation/open as the primary error.
+            # If the evidence file was opened, do not leak its descriptor.
+            evidence_close_error = None
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError as exc:
+                    evidence_close_error = exc
+            if evidence_close_error is not None:
+                # Keep both cleanup failures in the exception chain.
+                close_exc.__cause__ = evidence_close_error
+                close_exc.__suppress_context__ = True
+            if directory_error is not None:
+                raise directory_error from close_exc
+            if evidence_close_error is not None:
+                raise close_exc from evidence_close_error
+            raise
+    evidence_read_error = None
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+            raise ValueError("Journal evidence is unsafe or oversized.")
+        if os.name == "posix" and info.st_mode & 0o077:
+            raise PermissionError("Journal evidence permissions are too broad.")
+        chunks = []
+        total = 0
+        while total <= MAX_BYTES:
+            chunk = os.read(fd, min(65536, MAX_BYTES + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        if total > MAX_BYTES:
+            raise ValueError("Journal evidence exceeds its size limit.")
+        payload = b"".join(chunks)
+        after = os.fstat(fd)
+        if ((after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, stat.S_IMODE(info.st_mode))):
+            raise OSError("Journal evidence changed during validation.")
+    except BaseException as exc:
+        evidence_read_error = exc
+        raise
+    finally:
+        try:
+            os.close(fd)
+        except OSError as close_exc:
+            if evidence_read_error is not None:
+                raise evidence_read_error from close_exc
+            raise
+    if len(payload) != info.st_size or len(payload) > MAX_BYTES:
+        raise ValueError("Journal evidence size changed or exceeds its limit.")
+    try:
+        doc = _strict_json_loads(payload.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Journal evidence is not valid UTF-8 JSON.") from exc
+    _validate_document(doc, max_records)
+    counts = {}
+    for item in doc["records"]:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    return {"filename": filename, "sha256": hashlib.sha256(payload).hexdigest(),
+            "size_bytes": len(payload), "revision": doc["revision"], "retained": len(doc["records"]),
+            "status_counts": counts, "active_outcomes_to_mark_interrupted": counts.get("pending", 0) + counts.get("running", 0),
+            "valid": True}
+
+
+
+class JournalEvidenceChecksumMismatch(ValueError):
+    """A retained pre-restore backup no longer matches its filename-bound digest."""
+
+    def __init__(self, filename: str, expected_sha256: str, actual_sha256: str) -> None:
+        super().__init__("Forensic backup checksum does not match its recorded digest.")
+        self.filename = filename
+        self.expected_sha256 = expected_sha256
+        self.actual_sha256 = actual_sha256
+
+
+class JournalCandidateCleanupError(OSError):
+    """An incomplete hidden candidate temporary could not be removed."""
+
+    def __init__(self, filename: str, operation_error: str, cleanup_error: str) -> None:
+        super().__init__("Repair candidate temporary cleanup failed.")
+        self.filename = filename
+        self.operation_error = operation_error
+        self.cleanup_error = cleanup_error
+
+
+class JournalCandidateDurabilityUncertain(OSError):
+    """A complete candidate was published but directory durability is uncertain."""
+
+    def __init__(self, filename: str, sha256: str) -> None:
+        super().__init__("Repair candidate is visible but directory durability is uncertain.")
+        self.filename = filename
+        self.sha256 = sha256
+
+
+def create_journal_restore_candidate(directory: str | Path, evidence_filename: str) -> dict[str, Any]:
+    """Atomically publish a complete candidate; incomplete copies stay hidden as .tmp files."""
+    if (not isinstance(evidence_filename, str) or not evidence_filename.startswith("native_action_invocations-")
+            or not evidence_filename.endswith(".evidence") or Path(evidence_filename).name != evidence_filename):
+        raise ValueError("Invalid preserved journal evidence filename.")
+    root = Path(directory) / "journal-recovery"
+    directory_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    published_name = None
+    published_digest = None
+    candidate_published = False
+    cleanup_failure = None
+    try:
+        directory_info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        source_fd = os.open(evidence_filename, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=directory_fd)
+        source_error = None
+        try:
+            info = os.fstat(source_fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+                raise ValueError("Preserved evidence is unsafe or oversized.")
+            if os.name == "posix" and info.st_mode & 0o077:
+                raise PermissionError("Preserved evidence permissions are too broad.")
+            chunks = []
+            total = 0
+            while total <= MAX_BYTES:
+                part = os.read(source_fd, min(65536, MAX_BYTES + 1 - total))
+                if not part:
+                    break
+                chunks.append(part)
+                total += len(part)
+            payload = b"".join(chunks)
+            after = os.fstat(source_fd)
+            if (total > MAX_BYTES or
+                    (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, stat.S_IMODE(info.st_mode))
+                    or len(payload) != info.st_size):
+                raise OSError("Preserved evidence changed or exceeded its limit while copying.")
+        except Exception as exc:
+            source_error = exc
+            raise
+        finally:
+            try:
+                os.close(source_fd)
+            except OSError as close_exc:
+                if source_error is not None:
+                    raise source_error from close_exc
+                raise
+
+        # New pre-restore backups bind their expected digest into the immutable
+        # filename. Never promote a backup whose bytes no longer match it.
+        if evidence_filename.startswith("native_action_invocations-pre-restore-"):
+            suffix = evidence_filename[:-len(".evidence")].rsplit("-", 1)[-1]
+            if len(suffix) == 64 and all(ch in "0123456789abcdef" for ch in suffix):
+                actual_digest = hashlib.sha256(payload).hexdigest()
+                if actual_digest != suffix:
+                    raise JournalEvidenceChecksumMismatch(evidence_filename, suffix, actual_digest)
+
+        token = uuid.uuid4().hex
+        name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{token}.candidate"
+        temp_name = f".native-action-invocation-candidate-{token}.tmp"
+        digest = hashlib.sha256(payload).hexdigest()
+        published_name = name
+        published_digest = digest
+        destination_fd = os.open(
+            temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600, dir_fd=directory_fd,
+        )
+        descriptor_open = True
+        published = False
+        try:
+            view = memoryview(payload)
+            while view:
+                written = os.write(destination_fd, view)
+                if written <= 0:
+                    raise OSError("Candidate copy did not complete.")
+                view = view[written:]
+            os.fsync(destination_fd)
+            # A failed close has an ambiguous descriptor state on some
+            # platforms. Never retry close(): the numeric fd may be reused.
+            descriptor_open = False
+            os.close(destination_fd)
+            os.rename(temp_name, name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+            published = True
+            candidate_published = True
+            if os.name == "posix":
+                try:
+                    os.fsync(directory_fd)
+                except OSError as exc:
+                    raise JournalCandidateDurabilityUncertain(name, digest) from exc
+        except JournalCandidateDurabilityUncertain:
+            raise
+        except Exception as exc:
+            if descriptor_open:
+                try:
+                    os.close(destination_fd)
+                except OSError:
+                    pass
+            if not published:
+                try:
+                    os.unlink(temp_name, dir_fd=directory_fd)
+                except FileNotFoundError:
+                    pass
+                except OSError as cleanup_exc:
+                    cleanup_failure = JournalCandidateCleanupError(
+                        temp_name, type(exc).__name__, type(cleanup_exc).__name__
+                    )
+                    raise cleanup_failure from exc
+            raise
+        return {"status": "created", "filename": name, "relative_path": "journal-recovery/" + name,
+                "size_bytes": len(payload), "sha256": digest, "evidence_unchanged": True}
+    finally:
+        try:
+            os.close(directory_fd)
+        except OSError as close_exc:
+            if candidate_published and published_name is not None and published_digest is not None:
+                raise JournalCandidateDurabilityUncertain(
+                    published_name, published_digest
+                ) from close_exc
+            if cleanup_failure is not None:
+                raise cleanup_failure from close_exc
+            raise
+
+
+def journal_restore_preview(directory: str | Path, active_path: str | Path, filename: str) -> dict[str, Any]:
+    """Bind a restore preview to a private repair candidate and active-file bytes."""
+    if not isinstance(filename, str) or not filename.endswith(".candidate"):
+        raise ValueError("Only a separate repair candidate can be previewed for restoration.")
+    evidence = inspect_journal_evidence(directory, filename)
+    target = Path(active_path)
+    try:
+        fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except FileNotFoundError:
+        active_hash = None
+    else:
+        preview_error = None
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+                raise ValueError("Active journal is unsafe or oversized.")
+            chunks = []
+            total = 0
+            while total <= MAX_BYTES:
+                part = os.read(fd, min(65536, MAX_BYTES + 1 - total))
+                if not part:
+                    break
+                chunks.append(part)
+                total += len(part)
+            if total > MAX_BYTES:
+                raise ValueError("Active journal exceeds its size limit.")
+            raw = b"".join(chunks)
+            after = os.fstat(fd)
+            if (len(raw) != info.st_size
+                    or (after.st_ino, after.st_size, after.st_mtime_ns)
+                    != (info.st_ino, info.st_size, info.st_mtime_ns)):
+                raise ValueError("Active journal changed during preview.")
+            active_hash = hashlib.sha256(raw).hexdigest()
+        except Exception as exc:
+            preview_error = exc
+            raise
+        finally:
+            try:
+                os.close(fd)
+            except OSError as close_exc:
+                if preview_error is not None:
+                    raise preview_error from close_exc
+                raise
+    binding = json.dumps({"filename": filename, "evidence": evidence["sha256"],
+                          "active": active_hash}, sort_keys=True, separators=(",", ":")).encode()
+    return {**evidence, "active_sha256": active_hash,
+            "preview_id": hashlib.sha256(binding).hexdigest()}
+
+
+def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
+                                       expected_sha256: str | None,
+                                       *, active_directory_fd: int | None = None,
+                                       recovery_directory_fd: int | None = None) -> dict[str, Any] | None:
+    """Preserve the exact active bytes before replacement; never alter the source."""
+    try:
+        source_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        if active_directory_fd is None:
+            source_fd = os.open(active_path, source_flags)
+        else:
+            source_fd = os.open(active_path.name, source_flags, dir_fd=active_directory_fd)
+    except FileNotFoundError:
+        if expected_sha256 is not None:
+            raise ValueError("Active journal disappeared before backup.")
+        return None
+    source_error = None
+    try:
+        info = os.fstat(source_fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+            raise ValueError("Active journal is unsafe or oversized.")
+        chunks = []
+        total = 0
+        while total <= MAX_BYTES:
+            part = os.read(source_fd, min(65536, MAX_BYTES + 1 - total))
+            if not part:
+                break
+            chunks.append(part)
+            total += len(part)
+        if total > MAX_BYTES:
+            raise ValueError("Active journal exceeds its size limit.")
+        payload = b"".join(chunks)
+        after = os.fstat(source_fd)
+        if ((after.st_ino, after.st_size, after.st_mtime_ns)
+                != (info.st_ino, info.st_size, info.st_mtime_ns)
+                or len(payload) != info.st_size):
+            raise ValueError("Active journal changed while its backup was created.")
+    except Exception as exc:
+        source_error = exc
+        raise
+    finally:
+        try:
+            os.close(source_fd)
+        except OSError as close_exc:
+            if source_error is not None:
+                raise source_error from close_exc
+            raise
+    digest = hashlib.sha256(payload).hexdigest()
+    if digest != expected_sha256:
+        raise ValueError("Active journal no longer matches the confirmed preview.")
+    recovery_path = Path(directory) / "journal-recovery"
+    owns_directory_fd = recovery_directory_fd is None
+    directory_fd = recovery_directory_fd
+    if directory_fd is None:
+        directory_fd = os.open(
+            recovery_path,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+        )
+    backup_result = None
+    backup_error = None
+    try:
+        directory_info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(directory_info.st_mode) or (
+                os.name == "posix" and directory_info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        name = (f"native_action_invocations-pre-restore-"
+                f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex}-{digest}.evidence")
+        backup_fd = os.open(
+            name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+            dir_fd=directory_fd,
+        )
+        write_complete = False
+        try:
+            view = memoryview(payload)
+            while view:
+                written = os.write(backup_fd, view)
+                if written <= 0:
+                    raise OSError("Active journal backup write did not complete.")
+                view = view[written:]
+            write_complete = True
+            # Once all bytes have been written, retain the file even if fsync
+            # reports an error: its durability is uncertain and it may be
+            # valuable forensic evidence.
+            os.fsync(backup_fd)
+        except Exception as write_or_sync_exc:
+            if write_complete:
+                # The complete bytes exist, but file sync did not confirm durability.
+                # Retain the forensic artifact and report its identity explicitly.
+                raise JournalRestoreBackupDurabilityUncertain(
+                    name, len(payload), digest
+                ) from write_or_sync_exc
+            try:
+                os.unlink(name, dir_fd=directory_fd)
+                if os.name == "posix":
+                    os.fsync(directory_fd)
+            except OSError:
+                pass
+            raise
+        finally:
+            try:
+                os.close(backup_fd)
+            except OSError as close_exc:
+                if write_complete:
+                    raise JournalRestoreBackupDurabilityUncertain(
+                        name, len(payload), digest
+                    ) from close_exc
+                raise
+        backup_result = {"filename": name, "size_bytes": len(payload), "sha256": digest}
+        if os.name == "posix":
+            try:
+                os.fsync(directory_fd)
+            except OSError as sync_exc:
+                raise JournalRestoreBackupDurabilityUncertain(
+                    name, len(payload), digest
+                ) from sync_exc
+        return backup_result
+    except JournalRestoreBackupDurabilityUncertain as exc:
+        backup_error = exc
+        raise
+    finally:
+        if owns_directory_fd:
+            try:
+                os.close(directory_fd)
+            except OSError as close_exc:
+                if backup_error is not None:
+                    raise backup_error
+                if backup_result is not None:
+                    raise JournalRestoreBackupDurabilityUncertain(
+                        backup_result["filename"], backup_result["size_bytes"],
+                        backup_result["sha256"]
+                    ) from close_exc
+                raise
+
+
+class JournalRestoreDurabilityUncertain(OSError):
+    """Atomic replacement occurred, but parent-directory durability was not confirmed."""
+
+    def __init__(self, filename: str, sha256: str, active_backup: dict[str, Any] | None) -> None:
+        super().__init__("Journal replacement occurred but directory durability is uncertain.")
+        self.filename = filename
+        self.sha256 = sha256
+        self.active_backup = dict(active_backup) if active_backup else None
+
+
+class JournalRestoreTemporaryCleanupError(OSError):
+    """Restore failed before installation and its temporary file could not be removed."""
+
+    def __init__(self, filename: str, operation_error: str, cleanup_error: str) -> None:
+        super().__init__("Restore temporary cleanup failed before journal installation.")
+        self.filename = filename
+        self.operation_error = operation_error
+        self.cleanup_error = cleanup_error
+
+
+class JournalRestoreBackupDurabilityUncertain(OSError):
+    """A complete forensic backup was written, but descriptor close failed."""
+
+    def __init__(self, filename: str, size_bytes: int, sha256: str) -> None:
+        super().__init__("Pre-restore backup was written but its descriptor close is uncertain.")
+        self.filename = filename
+        self.size_bytes = size_bytes
+        self.sha256 = sha256
+
+
+def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
+                             expected_evidence_sha256: str, expected_active_sha256: str) -> dict[str, Any]:
+    """Install a validated evidence copy only after preview-bound operator confirmation.
+
+    Every pending/running record is converted to interrupted before installation.
+    The evidence copy is never modified. The caller must restart the application;
+    the current in-memory unavailable scheduler is never hot-swapped.
+    """
+    if not isinstance(filename, str) or not filename.endswith(".candidate"):
+        raise ValueError("Only a separate repair candidate can be installed.")
+    preview = inspect_journal_evidence(directory, filename)
+    if preview["sha256"] != expected_evidence_sha256:
+        raise ValueError("Journal evidence changed after preview.")
+    target = Path(active_path)
+    active_hash = None
+    try:
+        fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except FileNotFoundError:
+        pass
+    else:
+        active_read_error = None
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
+                raise ValueError("Active journal is unsafe or oversized.")
+            raw = bytearray()
+            while len(raw) <= MAX_BYTES:
+                part = os.read(fd, min(65536, MAX_BYTES + 1 - len(raw)))
+                if not part:
+                    break
+                raw.extend(part)
+            if len(raw) > MAX_BYTES:
+                raise ValueError("Active journal exceeds its size limit.")
+            after = os.fstat(fd)
+            if ((after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns,
+                 after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+                        info.st_ctime_ns, stat.S_IMODE(info.st_mode))
+                    or len(raw) != info.st_size):
+                raise ValueError("Active journal changed during confirmation read.")
+            active_hash = hashlib.sha256(raw).hexdigest()
+        except Exception as exc:
+            active_read_error = exc
+            raise
+        finally:
+            try:
+                os.close(fd)
+            except OSError as close_exc:
+                if active_read_error is not None:
+                    raise active_read_error from close_exc
+                raise
+    if active_hash != expected_active_sha256:
+        raise ValueError("Active journal changed after preview.")
+    recovery_directory_fd = os.open(
+        Path(directory) / "journal-recovery",
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+    )
+    source_fd = None
+    try:
+        recovery_info = os.fstat(recovery_directory_fd)
+        if not stat.S_ISDIR(recovery_info.st_mode) or (os.name == "posix" and recovery_info.st_mode & 0o077):
+            raise PermissionError("Journal recovery directory is not private.")
+        source_fd = os.open(filename, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=recovery_directory_fd)
+    finally:
+        try:
+            os.close(recovery_directory_fd)
+        except OSError:
+            # Do not leak the already-open candidate descriptor if directory cleanup fails.
+            if source_fd is not None:
+                try:
+                    os.close(source_fd)
+                except OSError:
+                    pass
+            raise
+    source_error = None
+    try:
+        source_info = os.fstat(source_fd)
+        if not stat.S_ISREG(source_info.st_mode) or source_info.st_size > MAX_BYTES:
+            raise ValueError("Journal evidence is unsafe or oversized.")
+        if os.name == "posix" and source_info.st_mode & 0o077:
+            raise PermissionError("Journal evidence permissions are too broad.")
+        chunks = []
+        total = 0
+        while total <= MAX_BYTES:
+            part = os.read(source_fd, min(65536, MAX_BYTES + 1 - total))
+            if not part:
+                break
+            chunks.append(part)
+            total += len(part)
+        if total > MAX_BYTES:
+            raise ValueError("Journal evidence exceeds its size limit.")
+        payload = b"".join(chunks)
+        source_after = os.fstat(source_fd)
+        if ((source_after.st_dev, source_after.st_ino, source_after.st_size, source_after.st_mtime_ns,
+             source_after.st_ctime_ns, stat.S_IMODE(source_after.st_mode))
+                != (source_info.st_dev, source_info.st_ino, source_info.st_size, source_info.st_mtime_ns,
+                    source_info.st_ctime_ns, stat.S_IMODE(source_info.st_mode))
+                or len(payload) != source_info.st_size
+                or hashlib.sha256(payload).hexdigest() != expected_evidence_sha256):
+            raise ValueError("Journal evidence changed after validation.")
+    except Exception as exc:
+        source_error = exc
+        raise
+    finally:
+        try:
+            os.close(source_fd)
+        except OSError as close_exc:
+            if source_error is not None:
+                raise source_error from close_exc
+            raise
+    doc = _validate_document(_strict_json_loads(payload.decode("utf-8")))
+    if doc["revision"] >= 2**63 - 1:
+        raise ValueError("Restored journal revision cannot be incremented safely.")
+    now = _now()
+    changed = 0
+    for item in doc["records"]:
+        if item["status"] in {"pending", "running"}:
+            item["status"] = "interrupted"
+            item["updated_at"] = now
+            changed += 1
+    doc["revision"] += 1
+    encoded = json.dumps(doc, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("utf-8")
+    if len(encoded) > MAX_BYTES:
+        raise ValueError("Restored journal exceeds its size limit.")
+    # Pin the active journal's parent directory before creating or replacing
+    # anything. All installation-time opens, cleanup and rename are relative to
+    # this descriptor, so a concurrent pathname/symlink swap cannot redirect it.
+    target_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    target_directory_fd = os.open(target.parent, target_flags)
+    replacement_completed = False
+    active_backup = None
+    restored_sha256 = hashlib.sha256(encoded).hexdigest()
+    try:
+        target_directory_info = os.fstat(target_directory_fd)
+        if not stat.S_ISDIR(target_directory_info.st_mode):
+            raise ValueError("Active journal parent is not a directory.")
+        temp_name = f".action-invocations-restore-{uuid.uuid4().hex}.tmp"
+        fd = os.open(
+            temp_name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+            dir_fd=target_directory_fd,
+        )
+        replacement_completed = False
+        active_backup = None
+        restored_sha256 = hashlib.sha256(encoded).hexdigest()
+        descriptor_open = True
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            stream = os.fdopen(fd, "wb")
+            descriptor_open = False
+            with stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+
+            def active_hash_from_pinned_directory() -> str | None:
+                try:
+                    current_fd = os.open(
+                        target.name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+                        dir_fd=target_directory_fd,
+                    )
+                except FileNotFoundError:
+                    return None
+                current_read_error = None
+                try:
+                    current_info = os.fstat(current_fd)
+                    if not stat.S_ISREG(current_info.st_mode) or current_info.st_size > MAX_BYTES:
+                        raise ValueError("Active journal became unsafe before installation.")
+                    current_chunks = []
+                    current_total = 0
+                    while current_total <= MAX_BYTES:
+                        part = os.read(current_fd, min(65536, MAX_BYTES + 1 - current_total))
+                        if not part:
+                            break
+                        current_chunks.append(part)
+                        current_total += len(part)
+                    if current_total > MAX_BYTES:
+                        raise ValueError("Active journal exceeds its size limit.")
+                    current_bytes = b"".join(current_chunks)
+                    current_after = os.fstat(current_fd)
+                    if ((current_after.st_dev, current_after.st_ino, current_after.st_size,
+                         current_after.st_mtime_ns, current_after.st_ctime_ns,
+                         stat.S_IMODE(current_after.st_mode))
+                            != (current_info.st_dev, current_info.st_ino, current_info.st_size,
+                                current_info.st_mtime_ns, current_info.st_ctime_ns,
+                                stat.S_IMODE(current_info.st_mode))
+                            or len(current_bytes) != current_info.st_size):
+                        raise ValueError("Active journal changed during final verification.")
+                    return hashlib.sha256(current_bytes).hexdigest()
+                except Exception as exc:
+                    current_read_error = exc
+                    raise
+                finally:
+                    try:
+                        os.close(current_fd)
+                    except OSError as close_exc:
+                        if current_read_error is not None:
+                            raise current_read_error from close_exc
+                        raise
+
+            if active_hash_from_pinned_directory() != expected_active_sha256:
+                raise ValueError("Active journal changed immediately before installation.")
+            # Preserve the exact bytes from this same pinned parent directory.
+            recovery_backup_fd = os.open(
+                Path(directory) / "journal-recovery",
+                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+            )
+            backup_error = None
+            try:
+                recovery_backup_info = os.fstat(recovery_backup_fd)
+                if (not stat.S_ISDIR(recovery_backup_info.st_mode)
+                        or (os.name == "posix" and recovery_backup_info.st_mode & 0o077)):
+                    raise PermissionError("Journal recovery directory is not private.")
+                active_backup = _preserve_active_journal_snapshot(
+                    target, directory, expected_active_sha256,
+                    active_directory_fd=target_directory_fd,
+                    recovery_directory_fd=recovery_backup_fd,
+                )
+            except JournalRestoreBackupDurabilityUncertain as exc:
+                backup_error = exc
+                raise
+            finally:
+                try:
+                    os.close(recovery_backup_fd)
+                except OSError as close_exc:
+                    if backup_error is not None:
+                        raise backup_error
+                    if active_backup is not None:
+                        raise JournalRestoreBackupDurabilityUncertain(
+                            active_backup["filename"], active_backup["size_bytes"],
+                            active_backup["sha256"]
+                        ) from close_exc
+                    raise
+            if active_hash_from_pinned_directory() != expected_active_sha256:
+                raise ValueError("Active journal changed after its forensic backup.")
+
+            os.replace(
+                temp_name, target.name,
+                src_dir_fd=target_directory_fd,
+                dst_dir_fd=target_directory_fd,
+            )
+            replacement_completed = True
+            if os.name == "posix":
+                os.fsync(target_directory_fd)
+        except Exception as exc:
+            if replacement_completed:
+                raise JournalRestoreDurabilityUncertain(
+                    filename, restored_sha256, active_backup
+                ) from exc
+            if descriptor_open:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                descriptor_open = False
+            try:
+                os.unlink(temp_name, dir_fd=target_directory_fd)
+                if os.name == "posix":
+                    os.fsync(target_directory_fd)
+            except FileNotFoundError:
+                pass
+            except OSError as cleanup_exc:
+                raise JournalRestoreTemporaryCleanupError(
+                    temp_name, type(exc).__name__, type(cleanup_exc).__name__
+                ) from exc
+            raise
+        return {"restored": True, "filename": filename, "sha256": restored_sha256,
+                "interrupted_count": changed, "retained": len(doc["records"]),
+                "restart_required": True, "replayed": False,
+                "active_backup": active_backup}
+    finally:
+        try:
+            os.close(target_directory_fd)
+        except OSError as exc:
+            # The replacement may already be visible and synced. Preserve the
+            # explicit uncertain-durability result instead of reporting a plain failure.
+            if replacement_completed:
+                raise JournalRestoreDurabilityUncertain(
+                    filename, restored_sha256, active_backup
+                ) from exc
+            raise
+
+
+
+class UnavailableActionInvocationJournal:
+    """Fail-closed sentinel used when the durable journal cannot be opened safely."""
+
+    unavailable = True
+
+    def __init__(
+        self,
+        category: str = "storage_unavailable",
+        evidence: dict[str, Any] | None = None,
+        recovery_artifacts: dict[str, Any] | None = None,
+        candidate_artifacts: dict[str, Any] | None = None,
+        backup_artifacts: dict[str, Any] | None = None,
+        evidence_artifacts: dict[str, Any] | None = None,
+    ) -> None:
+        self.category = category if category in {"unsafe_or_invalid_document", "storage_unavailable"} else "storage_unavailable"
+        self.evidence = dict(evidence or {"status": "not_attempted"})
+        self.recovery_artifacts = dict(recovery_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
+        self.candidate_artifacts = dict(candidate_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
+        self.backup_artifacts = dict(backup_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
+        self.evidence_artifacts = dict(evidence_artifacts or {"status": "not_attempted", "count": 0, "items": [], "truncated": False})
+
+    def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
+        raise OSError("Durable invocation journal is unavailable.")
+
+    def acknowledge_interrupted(self, job_ids: list[str]) -> dict[str, Any]:
+        raise OSError("Durable invocation journal is unavailable.")
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "status": "unavailable",
+            "category": self.category,
+            "evidence": dict(self.evidence),
+            "revision": None,
+            "records": [],
+            "retained": 0,
+            "recovery": {
+                "status": "unavailable",
+                "category": self.category,
+                "interrupted_count": 0,
+                "interrupted_job_ids": [],
+                "replayed": False,
+                "orphaned_restore_temps": dict(self.recovery_artifacts),
+                "orphaned_candidate_temps": dict(self.candidate_artifacts),
+                "pre_restore_backups": dict(self.backup_artifacts),
+                "unverified_evidence_files": dict(self.evidence_artifacts),
+            },
+        }

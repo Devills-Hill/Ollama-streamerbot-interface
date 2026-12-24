@@ -1,0 +1,938 @@
+"""Independent hash-chained audit trail for native invocation journal recovery."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import stat
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+MAX_RECORDS = 5000
+MAX_BYTES = 4 * 1024 * 1024
+GENESIS = "0" * 64
+
+
+def _canonical(value: dict) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+class RecoveryAuditIntegrityError(ValueError):
+    pass
+
+
+
+class RecoveryAuditAnchorStore:
+    """Durable monotonic mirror of an operator/receiver-trusted checkpoint.
+
+    Keep this file separate from both the audit chain and delivery outbox so
+    restoring either store alone cannot roll back the remembered chain head.
+    Retain an exported copy outside the application data directory as well.
+    """
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+        self._degraded = False
+
+    def _read_locked(self) -> dict | None:
+        if self._degraded:
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor requires a fresh process after a persistence error.")
+        try:
+            before = self.path.lstat()
+        except FileNotFoundError:
+            return None
+        if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor path is unsafe.")
+        if stat.S_IMODE(before.st_mode) & 0o077 or before.st_size > 8192:
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor permissions or size are unsafe.")
+        fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed before reading.")
+            chunks = []
+            remaining = 8193
+            while remaining:
+                chunk = os.read(fd, min(4096, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            payload = b"".join(chunks)
+            after = os.fstat(fd)
+            if len(payload) != opened.st_size or len(payload) > 8192 or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed during reading.")
+        finally:
+            os.close(fd)
+        try:
+            document = json.loads(payload)
+            if not isinstance(document, dict) or set(document) != {"schema_version", "checkpoint", "pinned_at"}:
+                raise ValueError
+            if type(document["schema_version"]) is not int or document["schema_version"] != 1:
+                raise ValueError
+            _parse_anchor_timestamp(document["pinned_at"])
+            checkpoint = document["checkpoint"]
+            if not isinstance(checkpoint, dict) or set(checkpoint) != {"schema_version", "sequence", "head", "created_at", "checkpoint_id"}:
+                raise ValueError
+            sequence = checkpoint["sequence"]
+            if type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1 or type(sequence) is not int or not 0 <= sequence <= MAX_RECORDS:
+                raise ValueError
+            for key in ("head", "checkpoint_id"):
+                if not isinstance(checkpoint[key], str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint[key]):
+                    raise ValueError
+            _parse_anchor_timestamp(checkpoint["created_at"])
+            unsigned = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
+            if hashlib.sha256(_canonical(unsigned)).hexdigest() != checkpoint["checkpoint_id"]:
+                raise ValueError
+        except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor document is invalid.") from exc
+        return document
+
+    def _active_fingerprint(self) -> dict:
+        try:
+            before = self.path.lstat()
+        except FileNotFoundError:
+            return {"exists": False, "sha256": None, "size_bytes": 0}
+        if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor path is unsafe.")
+        if stat.S_IMODE(before.st_mode) & 0o077 or before.st_size > 8192:
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor permissions or size are unsafe.")
+        fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed before reading.")
+            chunks = []
+            remaining = 8193
+            while remaining:
+                chunk = os.read(fd, min(4096, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            payload = b"".join(chunks)
+            after = os.fstat(fd)
+            identity = lambda item: (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+            if len(payload) != opened.st_size or len(payload) > 8192 or identity(after) != identity(opened):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint anchor changed during reading.")
+        finally:
+            os.close(fd)
+        return {"exists": True, "sha256": hashlib.sha256(payload).hexdigest(),
+                "size_bytes": len(payload), "payload": payload}
+
+    def preview_restore(self, checkpoint: dict, audit_store: "RecoveryAuditStore") -> dict:
+        verified = audit_store.verify_checkpoint(checkpoint)
+        if verified.get("matched") is not True or verified.get("checkpoint_is_current") is not True:
+            raise RecoveryAuditIntegrityError("External checkpoint must match the current local audit head.")
+        with self._lock:
+            if self._degraded:
+                raise RecoveryAuditIntegrityError("Anchor restoration requires a fresh process after a persistence failure.")
+            try:
+                self._read_locked()
+            except RecoveryAuditIntegrityError:
+                pass
+            else:
+                raise RecoveryAuditIntegrityError("Anchor restoration is only available when the active anchor is unavailable.")
+            active = self._active_fingerprint()
+        preview_material = {
+            "checkpoint_id": checkpoint["checkpoint_id"],
+            "active_exists": active["exists"],
+            "active_sha256": active["sha256"],
+            "active_size": active["size_bytes"],
+        }
+        preview_id = hashlib.sha256(_canonical(preview_material)).hexdigest()
+        return {"preview_id": preview_id, "checkpoint_sequence": checkpoint["sequence"],
+                "checkpoint_head": checkpoint["head"], "active_anchor_exists": active["exists"],
+                "active_anchor_sha256": active["sha256"], "active_anchor_size_bytes": active["size_bytes"],
+                "evidence_required": active["exists"], "restart_required": True, "replayed": False}
+
+    def restore(self, checkpoint: dict, preview_id: str, audit_store: "RecoveryAuditStore",
+                confirmed: bool = False) -> dict:
+        if confirmed is not True or not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
+            raise ValueError("Exact anchor restore confirmation and preview identifier are required.")
+        with self._lock:
+            preview = self.preview_restore(checkpoint, audit_store)
+            if not hmac.compare_digest(preview["preview_id"], preview_id):
+                raise RecoveryAuditIntegrityError("Anchor restore preview is stale.")
+            active = self._active_fingerprint()
+            evidence = {"status": "not_present"}
+            if active["exists"]:
+                evidence = preserve_unavailable_anchor_evidence(self.path)
+                if evidence.get("status") != "preserved":
+                    raise OSError("Active anchor evidence could not be durably preserved.")
+            current = self._active_fingerprint()
+            if (current["exists"] != active["exists"] or current["sha256"] != active["sha256"]
+                    or current["size_bytes"] != active["size_bytes"]):
+                raise RecoveryAuditIntegrityError("Active anchor changed after evidence preservation.")
+            document = {"schema_version": 1, "checkpoint": dict(checkpoint),
+                        "pinned_at": datetime.now(timezone.utc).isoformat()}
+            encoded = _canonical(document) + b"\n"
+            if len(encoded) > 8192:
+                raise ValueError("Recovery checkpoint anchor exceeds its size limit.")
+            temp_name = None
+            parent_fd = None
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                parent_before = self.path.parent.lstat()
+                if stat.S_ISLNK(parent_before.st_mode) or not stat.S_ISDIR(parent_before.st_mode):
+                    raise OSError("Recovery anchor parent directory is unsafe.")
+                parent_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                parent_opened = os.fstat(parent_fd)
+                if (parent_opened.st_dev, parent_opened.st_ino) != (parent_before.st_dev, parent_before.st_ino):
+                    raise OSError("Recovery anchor parent changed while opening.")
+                temp_name = self.path.name + "." + os.urandom(8).hex() + ".restore.tmp"
+                fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=parent_fd)
+                try:
+                    view = memoryview(encoded)
+                    while view:
+                        written = os.write(fd, view)
+                        if written <= 0:
+                            raise OSError("Anchor restore write was incomplete.")
+                        view = view[written:]
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+                latest = self._active_fingerprint()
+                if (latest["exists"] != active["exists"] or latest["sha256"] != active["sha256"]
+                        or latest["size_bytes"] != active["size_bytes"]):
+                    raise RecoveryAuditIntegrityError("Active anchor changed immediately before replacement.")
+                parent_latest = self.path.parent.lstat()
+                if (stat.S_ISLNK(parent_latest.st_mode) or
+                        (parent_latest.st_dev, parent_latest.st_ino) != (parent_opened.st_dev, parent_opened.st_ino)):
+                    raise OSError("Recovery anchor parent path changed before replacement.")
+                os.replace(temp_name, self.path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                temp_name = None
+                parent_after = self.path.parent.lstat()
+                if (stat.S_ISLNK(parent_after.st_mode) or
+                        (parent_after.st_dev, parent_after.st_ino) != (parent_opened.st_dev, parent_opened.st_ino)):
+                    raise OSError("Recovery anchor parent path changed during replacement.")
+                os.fsync(parent_fd)
+            except OSError:
+                self._degraded = True
+                raise
+            finally:
+                if temp_name is not None and parent_fd is not None:
+                    try:
+                        os.unlink(temp_name, dir_fd=parent_fd)
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        self._degraded = True
+                if parent_fd is not None:
+                    os.close(parent_fd)
+            return {"restored": True, "anchor": self.snapshot(), "evidence": evidence,
+                    "restart_required": True, "replayed": False}
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            if self._degraded:
+                return {"status": "degraded", "sequence": None, "head": None,
+                        "checkpoint_id": None, "pinned_at": None}
+            try:
+                document = self._read_locked()
+            except RecoveryAuditIntegrityError:
+                return {"status": "unavailable", "sequence": None, "head": None,
+                        "checkpoint_id": None, "pinned_at": None}
+        return {
+            "status": "pinned" if document else "not_pinned",
+            "sequence": document["checkpoint"]["sequence"] if document else None,
+            "head": document["checkpoint"]["head"] if document else None,
+            "checkpoint_id": document["checkpoint"]["checkpoint_id"] if document else None,
+            "pinned_at": document["pinned_at"] if document else None,
+        }
+
+    def verify(self, audit_store: "RecoveryAuditStore") -> dict:
+        with self._lock:
+            if self._degraded:
+                return {"status": "unavailable", "matched": False, "sequence": None}
+            try:
+                document = self._read_locked()
+            except RecoveryAuditIntegrityError:
+                return {"status": "unavailable", "matched": False, "sequence": None}
+        if document is None:
+            return {"status": "not_pinned", "matched": True, "sequence": None}
+        result = audit_store.verify_checkpoint(document["checkpoint"])
+        return {
+            "status": "verified" if result["matched"] else "mismatch",
+            "matched": result["matched"],
+            "sequence": document["checkpoint"]["sequence"],
+            "current_sequence": result["current_sequence"],
+            "checkpoint_id": document["checkpoint"]["checkpoint_id"],
+        }
+
+    def pin(self, checkpoint: dict, audit_store: "RecoveryAuditStore") -> dict:
+        verified = audit_store.verify_checkpoint(checkpoint)
+        if verified["matched"] is not True:
+            raise RecoveryAuditIntegrityError("Checkpoint does not match the active recovery audit chain.")
+        with self._lock:
+            current = self._read_locked()
+            sequence = checkpoint["sequence"]
+            if current is not None:
+                previous = current["checkpoint"]
+                if sequence < previous["sequence"]:
+                    raise RecoveryAuditIntegrityError("A checkpoint anchor cannot move backwards.")
+                if sequence == previous["sequence"]:
+                    if checkpoint["head"] != previous["head"]:
+                        raise RecoveryAuditIntegrityError("A checkpoint anchor cannot fork at the same sequence.")
+                    return self.snapshot()
+            document = {
+                "schema_version": 1,
+                "checkpoint": dict(checkpoint),
+                "pinned_at": datetime.now(timezone.utc).isoformat(),
+            }
+            encoded = _canonical(document) + b"\n"
+            if len(encoded) > 8192:
+                raise ValueError("Recovery checkpoint anchor exceeds its size limit.")
+            temp = None
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                parent_info = self.path.parent.lstat()
+                if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
+                    raise OSError("Recovery checkpoint anchor parent is unsafe.")
+                candidate_temp = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".tmp")
+                fd = os.open(candidate_temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                temp = candidate_temp
+                try:
+                    view = memoryview(encoded)
+                    while view:
+                        written = os.write(fd, view)
+                        if written <= 0:
+                            raise OSError("Recovery checkpoint anchor write was incomplete.")
+                        view = view[written:]
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+                os.replace(temp, self.path)
+                temp = None
+                directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+                        raise OSError("Recovery checkpoint anchor parent is unsafe.")
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError:
+                self._degraded = True
+                raise
+            finally:
+                if temp is not None:
+                    try:
+                        temp.unlink()
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        self._degraded = True
+            return self.snapshot()
+
+
+
+
+def _validate_recovery_archive(archive: dict) -> dict:
+    if not isinstance(archive, dict) or set(archive) != {
+        "schema_version", "exported_at", "record_count", "head", "records", "archive_sha256"
+    }:
+        raise ValueError("Recovery audit archive schema is invalid.")
+    if len(_canonical(archive)) > MAX_BYTES:
+        raise ValueError("Recovery audit archive exceeds its size limit.")
+    if type(archive["schema_version"]) is not int or archive["schema_version"] != 1:
+        raise ValueError("Recovery audit archive version is unsupported.")
+    _parse_anchor_timestamp(archive["exported_at"])
+    records = archive["records"]
+    if not isinstance(records, list) or len(records) > MAX_RECORDS or type(archive["record_count"]) is not int or archive["record_count"] != len(records):
+        raise ValueError("Recovery audit archive record count is invalid.")
+    if not isinstance(archive["head"], str) or not re.fullmatch(r"[0-9a-f]{64}", archive["head"]):
+        raise ValueError("Recovery audit archive head is invalid.")
+    previous = GENESIS
+    normalized = []
+    for sequence, entry in enumerate(records, 1):
+        if not isinstance(entry, dict) or set(entry) != {"sequence", "previous_hash", "timestamp", "event", "metadata", "hash"}:
+            raise ValueError("Recovery audit archive record schema is invalid.")
+        if type(entry["sequence"]) is not int or entry["sequence"] != sequence or entry["previous_hash"] != previous:
+            raise ValueError("Recovery audit archive sequence is discontinuous.")
+        _parse_anchor_timestamp(entry["timestamp"])
+        if not isinstance(entry["event"], str) or not re.fullmatch(r"native_action_invocation_[a-z0-9_]{1,48}", entry["event"]):
+            raise ValueError("Recovery audit archive event is invalid.")
+        metadata = RecoveryAuditStore._safe_metadata(entry["metadata"])
+        unsigned_record = {key: entry[key] for key in ("sequence", "previous_hash", "timestamp", "event", "metadata")}
+        digest = hashlib.sha256(_canonical(unsigned_record)).hexdigest()
+        if entry["hash"] != digest or metadata != entry["metadata"]:
+            raise RecoveryAuditIntegrityError(f"Recovery audit archive integrity failed at record {sequence}.")
+        previous = digest
+        normalized.append(entry)
+    if previous != archive["head"]:
+        raise RecoveryAuditIntegrityError("Recovery audit archive head does not match its records.")
+    unsigned = {key: archive[key] for key in ("schema_version", "exported_at", "record_count", "head", "records")}
+    expected = hashlib.sha256(_canonical(unsigned)).hexdigest()
+    if not isinstance(archive["archive_sha256"], str) or not hmac.compare_digest(expected, archive["archive_sha256"]):
+        raise RecoveryAuditIntegrityError("Recovery audit archive fingerprint does not match its contents.")
+    return {"records": normalized, "head": previous, "record_count": len(normalized),
+            "archive_sha256": expected}
+
+
+def preserve_unavailable_audit_evidence(path: str | Path) -> dict:
+    """Preserve the exact bounded active audit bytes without following or modifying the source."""
+    source = Path(path)
+    directory = source.parent / "recovery-audit-chain-recovery"
+    name = None
+    try:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        directory_fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            dstat = os.fstat(directory_fd)
+            if not stat.S_ISDIR(dstat.st_mode) or stat.S_IMODE(dstat.st_mode) & 0o077:
+                raise PermissionError("Audit evidence directory is unsafe.")
+            source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            try:
+                before = os.fstat(source_fd)
+                if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BYTES or stat.S_IMODE(before.st_mode) & 0o077:
+                    raise ValueError("Active audit source is unsafe or oversized.")
+                chunks, remaining = [], MAX_BYTES + 1
+                while remaining:
+                    part = os.read(source_fd, min(65536, remaining))
+                    if not part:
+                        break
+                    chunks.append(part)
+                    remaining -= len(part)
+                after = os.fstat(source_fd)
+                identity = lambda x: (x.st_dev, x.st_ino, x.st_size, x.st_mtime_ns, x.st_ctime_ns, stat.S_IMODE(x.st_mode))
+                payload = b"".join(chunks)
+                if identity(before) != identity(after) or len(payload) != before.st_size or len(payload) > MAX_BYTES:
+                    raise OSError("Active audit changed during evidence preservation.")
+            finally:
+                os.close(source_fd)
+            name = "recovery-audit-chain-" + os.urandom(8).hex() + ".evidence"
+            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=directory_fd)
+            try:
+                view = memoryview(payload)
+                while view:
+                    n = os.write(fd, view)
+                    if n <= 0:
+                        raise OSError("Audit evidence write was incomplete.")
+                    view = view[n:]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+        return {"status": "preserved", "filename": name, "size_bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(), "source_unchanged": True}
+    except FileNotFoundError:
+        return {"status": "not_present", "source_unchanged": True}
+    except Exception as exc:
+        if name:
+            try:
+                (directory / name).unlink()
+            except OSError:
+                pass
+        return {"status": "not_preserved", "category": "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) else "preservation_failed",
+                "source_unchanged": True}
+
+
+class RecoveryAuditArchiveRecovery:
+    """Preview-bound restoration of a complete chain proven by the independent anchor."""
+
+    def __init__(self, path: str | Path, anchor: RecoveryAuditAnchorStore):
+        self.path = Path(path)
+        self.anchor = anchor
+        self._lock = threading.RLock()
+        self._restart_required = False
+        self._degraded = False
+
+    def _active_fingerprint(self) -> dict:
+        try:
+            before = self.path.lstat()
+        except FileNotFoundError:
+            return {"exists": False, "sha256": None, "size_bytes": 0}
+        if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BYTES or stat.S_IMODE(before.st_mode) & 0o077:
+            raise RecoveryAuditIntegrityError("Active recovery audit path is unsafe.")
+        fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Active recovery audit changed before inspection.")
+            chunks, remaining = [], MAX_BYTES + 1
+            while remaining:
+                part = os.read(fd, min(65536, remaining))
+                if not part:
+                    break
+                chunks.append(part)
+                remaining -= len(part)
+            payload = b"".join(chunks)
+            after = os.fstat(fd)
+            if len(payload) != opened.st_size or len(payload) > MAX_BYTES or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Active recovery audit changed during inspection.")
+        finally:
+            os.close(fd)
+        return {"exists": True, "sha256": hashlib.sha256(payload).hexdigest(), "size_bytes": len(payload)}
+
+    def preview_restore(self, archive: dict, external_checkpoint: dict) -> dict:
+        validated = _validate_recovery_archive(archive)
+        with self.anchor._lock:
+            anchor_document = self.anchor._read_locked()
+        if anchor_document is None:
+            raise RecoveryAuditIntegrityError("A separately pinned trusted checkpoint is required.")
+        trusted = anchor_document["checkpoint"]
+        if not isinstance(external_checkpoint, dict) or external_checkpoint != trusted:
+            raise RecoveryAuditIntegrityError("External checkpoint does not match the independently pinned trust anchor.")
+        sequence = trusted["sequence"]
+        observed = GENESIS if sequence == 0 else (
+            validated["records"][sequence - 1]["hash"] if sequence <= validated["record_count"] else None
+        )
+        if observed != trusted["head"] or validated["record_count"] != sequence or validated["head"] != trusted["head"]:
+            raise RecoveryAuditIntegrityError("Candidate archive must end exactly at the independently trusted checkpoint; unanchored tail records are not restored.")
+        active = self._active_fingerprint()
+        try:
+            active_store = RecoveryAuditStore(self.path)
+            active_store.snapshot(limit=1)
+        except RecoveryAuditIntegrityError:
+            pass
+        else:
+            active_verification = active_store.verify_checkpoint(trusted)
+            if active_verification.get("matched") is True:
+                raise RecoveryAuditIntegrityError("Active audit chain already contains the trusted checkpoint; replacing it is not permitted by this recovery workflow.")
+        material = {"archive_sha256": validated["archive_sha256"], "trusted_checkpoint_id": trusted["checkpoint_id"],
+                    "active_exists": active["exists"], "active_sha256": active["sha256"], "active_size": active["size_bytes"]}
+        preview_id = hashlib.sha256(_canonical(material)).hexdigest()
+        return {"preview_id": preview_id, "archive_sha256": validated["archive_sha256"],
+                "record_count": validated["record_count"], "head": validated["head"],
+                "trusted_sequence": sequence, "trusted_head": trusted["head"],
+                "active_audit_exists": active["exists"], "active_audit_sha256": active["sha256"],
+                "active_audit_size_bytes": active["size_bytes"], "evidence_required": active["exists"],
+                "restart_required": True, "replayed": False}
+
+    def restore(self, archive: dict, external_checkpoint: dict, preview_id: str, confirmed: bool = False) -> dict:
+        if confirmed is not True or not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
+            raise ValueError("Exact recovery audit restore confirmation and preview identifier are required.")
+        with self._lock, self.anchor._lock:
+            if self._degraded or self._restart_required:
+                raise RecoveryAuditIntegrityError("Audit restore requires a fresh process.")
+            preview = self.preview_restore(archive, external_checkpoint)
+            if not hmac.compare_digest(preview["preview_id"], preview_id):
+                raise RecoveryAuditIntegrityError("Recovery audit restore preview is stale.")
+            active = self._active_fingerprint()
+            evidence = preserve_unavailable_audit_evidence(self.path) if active["exists"] else {"status": "not_present"}
+            if active["exists"] and evidence.get("status") != "preserved":
+                raise OSError("Active audit evidence could not be durably preserved.")
+            latest = self._active_fingerprint()
+            if (latest["exists"], latest["sha256"], latest["size_bytes"]) != (active["exists"], active["sha256"], active["size_bytes"]):
+                raise RecoveryAuditIntegrityError("Active audit changed after evidence preservation.")
+            validated = _validate_recovery_archive(archive)
+            payload = b"".join(_canonical(record) + b"\n" for record in validated["records"])
+            if len(payload) > MAX_BYTES:
+                raise ValueError("Restored recovery audit exceeds its storage limit.")
+            parent_fd = None
+            temp_name = None
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                parent_before = self.path.parent.lstat()
+                if stat.S_ISLNK(parent_before.st_mode) or not stat.S_ISDIR(parent_before.st_mode):
+                    raise OSError("Recovery audit parent directory is unsafe.")
+                parent_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                parent_opened = os.fstat(parent_fd)
+                if (parent_opened.st_dev, parent_opened.st_ino) != (parent_before.st_dev, parent_before.st_ino):
+                    raise OSError("Recovery audit parent changed while opening.")
+                temp_name = self.path.name + "." + os.urandom(8).hex() + ".restore.tmp"
+                fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=parent_fd)
+                try:
+                    view = memoryview(payload)
+                    while view:
+                        n = os.write(fd, view)
+                        if n <= 0:
+                            raise OSError("Recovery audit restore write was incomplete.")
+                        view = view[n:]
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+                latest = self._active_fingerprint()
+                if (latest["exists"], latest["sha256"], latest["size_bytes"]) != (active["exists"], active["sha256"], active["size_bytes"]):
+                    raise RecoveryAuditIntegrityError("Active audit changed immediately before replacement.")
+                parent_latest = self.path.parent.lstat()
+                if stat.S_ISLNK(parent_latest.st_mode) or (parent_latest.st_dev, parent_latest.st_ino) != (parent_opened.st_dev, parent_opened.st_ino):
+                    raise OSError("Recovery audit parent changed before replacement.")
+                os.replace(temp_name, self.path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                temp_name = None
+                parent_after = self.path.parent.lstat()
+                if stat.S_ISLNK(parent_after.st_mode) or (parent_after.st_dev, parent_after.st_ino) != (parent_opened.st_dev, parent_opened.st_ino):
+                    raise OSError("Recovery audit parent changed during replacement.")
+                os.fsync(parent_fd)
+            except OSError:
+                self._degraded = True
+                raise
+            finally:
+                if temp_name is not None and parent_fd is not None:
+                    try:
+                        os.unlink(temp_name, dir_fd=parent_fd)
+                    except OSError:
+                        self._degraded = True
+                if parent_fd is not None:
+                    os.close(parent_fd)
+            self._restart_required = True
+            return {"restored": True, "record_count": validated["record_count"], "head": validated["head"],
+                    "evidence": evidence, "restart_required": True, "replayed": False}
+
+
+def preserve_unavailable_anchor_evidence(path: str | Path) -> dict:
+    """Preserve a bounded damaged anchor without modifying or following its source."""
+    source = Path(path)
+    directory = source.parent / "recovery-audit-anchor-recovery"
+    destination = None
+    try:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        directory_fd = os.open(
+            directory,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+        )
+        try:
+            directory_info = os.fstat(directory_fd)
+            if not stat.S_ISDIR(directory_info.st_mode) or (
+                os.name == "posix" and stat.S_IMODE(directory_info.st_mode) & 0o077
+            ):
+                raise PermissionError("Anchor evidence directory is not private.")
+            source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            try:
+                before = os.fstat(source_fd)
+                if not stat.S_ISREG(before.st_mode) or before.st_size > 8192:
+                    raise ValueError("Anchor source is not a bounded regular file.")
+                if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
+                    raise PermissionError("Anchor source permissions are unsafe.")
+                chunks = []
+                remaining = 8193
+                while remaining:
+                    chunk = os.read(source_fd, min(4096, remaining))
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    remaining -= len(chunk)
+                after = os.fstat(source_fd)
+                identity = lambda item: (
+                    item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns,
+                    item.st_ctime_ns, stat.S_IMODE(item.st_mode),
+                )
+                if identity(before) != identity(after):
+                    raise OSError("Anchor source changed during preservation.")
+                payload = b"".join(chunks)
+                if len(payload) != before.st_size or len(payload) > 8192:
+                    raise ValueError("Anchor source size is invalid.")
+            finally:
+                os.close(source_fd)
+
+            name = (
+                "recovery-audit-anchor-" +
+                datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" +
+                os.urandom(8).hex() + ".evidence"
+            )
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            evidence_fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
+            destination = name
+            try:
+                view = memoryview(payload)
+                while view:
+                    written = os.write(evidence_fd, view)
+                    if written <= 0:
+                        raise OSError("Anchor evidence copy was incomplete.")
+                    view = view[written:]
+                os.fsync(evidence_fd)
+            finally:
+                os.close(evidence_fd)
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+        return {
+            "status": "preserved", "filename": name, "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(), "source_unchanged": True,
+        }
+    except FileNotFoundError:
+        return {"status": "not_present", "source_unchanged": True}
+    except Exception as exc:
+        if destination is not None:
+            try:
+                (directory / destination).unlink()
+            except OSError:
+                pass
+        category = "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) else "preservation_failed"
+        return {"status": "not_preserved", "category": category, "source_unchanged": True}
+
+
+def _parse_anchor_timestamp(value: str) -> datetime:
+    if not isinstance(value, str) or not 1 <= len(value) <= 64:
+        raise ValueError("Invalid checkpoint anchor timestamp.")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("Checkpoint anchor timestamp must include a timezone.")
+    return parsed
+
+
+class RecoveryAuditStore:
+    """Append-only, independently stored hash chain; never silently repairs a damaged tail."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+        self._degraded_reason: str | None = None
+        self._restore_restart_required = False
+
+    @staticmethod
+    def _safe_metadata(metadata: dict | None) -> dict:
+        if metadata is None:
+            metadata = {}
+        if not isinstance(metadata, dict) or len(metadata) > 12:
+            raise ValueError("Recovery audit metadata is invalid.")
+        allowed = {"filename", "sha256", "preview_id", "active_sha256", "backup_filename",
+                   "backup_sha256", "candidate_filename", "candidate_sha256", "outcome",
+                   "error_category", "replayed"}
+        if set(metadata) - allowed:
+            raise ValueError("Recovery audit metadata contains unsupported fields.")
+        result = {}
+        for key, value in metadata.items():
+            if key == "replayed":
+                if value is not False:
+                    raise ValueError("Recovery audit replay marker must be false.")
+                result[key] = False
+                continue
+            if not isinstance(value, str) or not 1 <= len(value) <= 160:
+                raise ValueError("Recovery audit metadata value is invalid.")
+            if key.endswith("sha256") or key == "preview_id":
+                if len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                    raise ValueError("Recovery audit digest is invalid.")
+            if key.endswith("filename") and (Path(value).name != value or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-" for ch in value)):
+                raise ValueError("Recovery audit filename is invalid.")
+            result[key] = value
+        return result
+
+    def _read_locked(self) -> dict:
+        try:
+            before = self.path.lstat()
+        except FileNotFoundError:
+            return {"status": "healthy", "records": [], "head": GENESIS, "next_sequence": 1, "file_identity": None}
+        if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+            raise RecoveryAuditIntegrityError("Recovery audit path is not a regular file.")
+        if stat.S_IMODE(before.st_mode) & 0o077:
+            raise RecoveryAuditIntegrityError("Recovery audit permissions are unsafe.")
+        if before.st_size > MAX_BYTES:
+            raise RecoveryAuditIntegrityError("Recovery audit exceeds its size limit.")
+        fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery audit changed before reading.")
+            chunks = []
+            remaining = MAX_BYTES + 1
+            while remaining:
+                chunk = os.read(fd, min(65536, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            payload = b"".join(chunks)
+            after = os.fstat(fd)
+            if len(payload) > MAX_BYTES or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) or len(payload) != opened.st_size:
+                raise RecoveryAuditIntegrityError("Recovery audit changed during reading.")
+        finally:
+            os.close(fd)
+        if payload and not payload.endswith(b"\n"):
+            raise RecoveryAuditIntegrityError("Recovery audit has an incomplete final record.")
+        records = []
+        previous = GENESIS
+        lines = payload.splitlines()
+        if len(lines) > MAX_RECORDS:
+            raise RecoveryAuditIntegrityError("Recovery audit record limit exceeded.")
+        for sequence, line in enumerate(lines, 1):
+            try:
+                entry = json.loads(line)
+                if not isinstance(entry, dict) or set(entry) != {"sequence", "previous_hash", "timestamp", "event", "metadata", "hash"}:
+                    raise ValueError
+                if (not isinstance(entry["sequence"], int) or isinstance(entry["sequence"], bool)
+                        or entry["sequence"] != sequence or entry["previous_hash"] != previous):
+                    raise ValueError
+                if not isinstance(entry["timestamp"], str) or not 1 <= len(entry["timestamp"]) <= 64:
+                    raise ValueError
+                if not isinstance(entry["event"], str) or not re.fullmatch(r"native_action_invocation_[a-z0-9_]{1,48}", entry["event"]):
+                    raise ValueError
+                metadata = self._safe_metadata(entry["metadata"])
+                unsigned = {key: entry[key] for key in ("sequence", "previous_hash", "timestamp", "event", "metadata")}
+                digest = hashlib.sha256(_canonical(unsigned)).hexdigest()
+                if entry["hash"] != digest or metadata != entry["metadata"]:
+                    raise ValueError
+            except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+                raise RecoveryAuditIntegrityError(f"Recovery audit chain failed at record {sequence}.") from exc
+            previous = digest
+            records.append(entry)
+        return {"status": "healthy", "records": records, "head": previous, "next_sequence": len(records) + 1,
+                "file_identity": (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns,
+                                  opened.st_ctime_ns, stat.S_IMODE(opened.st_mode))}
+
+    def append(self, event: str, metadata: dict | None = None) -> dict:
+        if not isinstance(event, str) or not event.startswith("native_action_invocation_") or len(event) > 64:
+            raise ValueError("Unsupported recovery audit event.")
+        safe = self._safe_metadata(metadata)
+        with self._lock:
+            if self._restore_restart_required:
+                raise RecoveryAuditIntegrityError("Recovery audit writes require a fresh process after archive restoration.")
+            if self._degraded_reason is not None:
+                raise RecoveryAuditIntegrityError("Recovery audit writes are blocked after an uncertain persistence failure.")
+            snapshot = self._read_locked()
+            records = snapshot["records"]
+            if len(records) >= MAX_RECORDS:
+                raise OSError("Recovery audit capacity reached; operator intervention required.")
+            record = {
+                "sequence": snapshot["next_sequence"],
+                "previous_hash": snapshot["head"],
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "event": event,
+                "metadata": safe,
+            }
+            record["hash"] = hashlib.sha256(_canonical(record)).hexdigest()
+            encoded = _canonical(record) + b"\n"
+            identity = snapshot["file_identity"]
+            current_size = identity[2] if identity is not None else 0
+            if current_size + len(encoded) > MAX_BYTES:
+                raise OSError("Recovery audit capacity reached; operator intervention required.")
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            flags = os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+            created = identity is None
+            if created:
+                fd = os.open(self.path, flags | os.O_CREAT | os.O_EXCL, 0o600)
+            else:
+                fd = os.open(self.path, flags)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) & 0o077:
+                    raise RecoveryAuditIntegrityError("Recovery audit file is unsafe.")
+                actual_identity = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+                                   info.st_ctime_ns, stat.S_IMODE(info.st_mode))
+                if (actual_identity != identity if identity is not None else info.st_size != 0):
+                    raise RecoveryAuditIntegrityError("Recovery audit changed before append.")
+                os.fchmod(fd, 0o600)
+                view = memoryview(encoded)
+                try:
+                    while view:
+                        written = os.write(fd, view)
+                        if written <= 0:
+                            raise OSError("Recovery audit append was incomplete.")
+                        view = view[written:]
+                    os.fsync(fd)
+                    if created:
+                        directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                        try:
+                            if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+                                raise OSError("Recovery audit parent is not a directory.")
+                            os.fsync(directory_fd)
+                        finally:
+                            os.close(directory_fd)
+                except OSError as exc:
+                    self._degraded_reason = type(exc).__name__
+                    raise
+            finally:
+                os.close(fd)
+            return {"sequence": record["sequence"], "hash": record["hash"]}
+
+    def require_restart_after_restore(self) -> None:
+        """Block this process from appending until the restored chain is reloaded."""
+        with self._lock:
+            self._restore_restart_required = True
+
+    def export_archive(self, checkpoint: dict | None = None) -> dict:
+        """Export a verified chain archive, optionally ending at a trusted checkpoint."""
+        with self._lock:
+            state = self._read_locked()
+        records = state["records"]
+        if checkpoint is not None:
+            verification = self.verify_checkpoint(checkpoint)
+            if verification.get("matched") is not True:
+                raise RecoveryAuditIntegrityError("Requested archive checkpoint does not match the local chain.")
+            records = records[:checkpoint["sequence"]]
+            archive_head = checkpoint["head"]
+        else:
+            archive_head = state["head"]
+        unsigned = {
+            "schema_version": 1,
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "record_count": len(records),
+            "head": archive_head,
+            "records": records,
+        }
+        return {**unsigned, "archive_sha256": hashlib.sha256(_canonical(unsigned)).hexdigest()}
+
+    def export_checkpoint(self) -> dict:
+        """Return a portable external anchor for the current verified chain head."""
+        with self._lock:
+            state = self._read_locked()
+        unsigned = {
+            "schema_version": 1,
+            "sequence": state["next_sequence"] - 1,
+            "head": state["head"],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        return {**unsigned, "checkpoint_id": hashlib.sha256(_canonical(unsigned)).hexdigest()}
+
+    def verify_checkpoint(self, checkpoint: dict) -> dict:
+        """Verify an externally retained checkpoint against this chain prefix."""
+        if not isinstance(checkpoint, dict) or set(checkpoint) != {
+            "schema_version", "sequence", "head", "created_at", "checkpoint_id"
+        }:
+            raise ValueError("Checkpoint document has unsupported fields.")
+        sequence = checkpoint["sequence"]
+        if (type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1
+                or type(sequence) is not int or sequence < 0 or sequence > MAX_RECORDS):
+            raise ValueError("Checkpoint schema or sequence is invalid.")
+        for key in ("head", "checkpoint_id"):
+            value = checkpoint[key]
+            if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                raise ValueError("Checkpoint digest is invalid.")
+        if not isinstance(checkpoint["created_at"], str) or not 1 <= len(checkpoint["created_at"]) <= 64:
+            raise ValueError("Checkpoint timestamp is invalid.")
+        try:
+            created_at = datetime.fromisoformat(checkpoint["created_at"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Checkpoint timestamp is invalid.") from exc
+        if created_at.tzinfo is None or created_at.utcoffset() is None:
+            raise ValueError("Checkpoint timestamp must include a timezone.")
+        unsigned = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
+        expected_id = hashlib.sha256(_canonical(unsigned)).hexdigest()
+        if checkpoint["checkpoint_id"] != expected_id:
+            raise ValueError("Checkpoint fingerprint does not match its contents.")
+        with self._lock:
+            state = self._read_locked()
+        if sequence == 0:
+            observed = GENESIS
+        elif sequence <= len(state["records"]):
+            observed = state["records"][sequence - 1]["hash"]
+        else:
+            observed = None
+        matched = observed == checkpoint["head"]
+        return {
+            "status": "verified" if matched else "mismatch",
+            "matched": matched,
+            "checkpoint_sequence": sequence,
+            "current_sequence": len(state["records"]),
+            "checkpoint_is_current": matched and sequence == len(state["records"]),
+            "observed_hash": observed,
+            "checkpoint_head": checkpoint["head"],
+            "current_head": state["head"],
+            "checkpoint_id": checkpoint["checkpoint_id"],
+            "replayed": False,
+        }
+
+    def snapshot(self, limit: int = 100) -> dict:
+        bounded = max(1, min(int(limit), 100))
+        with self._lock:
+            state = self._read_locked()
+        records = state["records"][-bounded:]
+        return {
+            "status": state["status"],
+            "records": [{"timestamp": item["timestamp"], "event": item["event"],
+                         "metadata": item["metadata"], "sequence": item["sequence"],
+                         "hash": item["hash"], "previous_hash": item["previous_hash"]}
+                        for item in records],
+            "retained": len(state["records"]),
+            "head": state["head"],
+            "integrity": "verified",
+            "write_state": "degraded" if self._degraded_reason is not None else "healthy",
+            "write_error_category": self._degraded_reason,
+            "replayed": False,
+        }

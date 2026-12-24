@@ -1,0 +1,465 @@
+"""Privacy and status-shape tests for read-only diagnostics."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from diagnostics import build_diagnostics, _recent_audit_events, _memory_pressure_exceeded
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_memory_pressure_threshold_uses_exact_integer_arithmetic(self):
+        self.assertFalse(_memory_pressure_exceeded(9, 10))
+        self.assertTrue(_memory_pressure_exceeded(10, 10))
+        self.assertFalse(_memory_pressure_exceeded(9, 0))
+        self.assertFalse(_memory_pressure_exceeded(True, 10))
+        self.assertTrue(_memory_pressure_exceeded(10 ** 1000, 10 ** 1000))
+        self.assertFalse(_memory_pressure_exceeded(9 * (10 ** 999), 10 ** 1000))
+
+    def test_diagnostics_omit_private_runtime_fields_and_raw_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit = root / "audit.jsonl"
+            audit.write_text(json.dumps({
+                "timestamp": "2026-12-15T12:00:00Z",
+                "event": "runtime_started",
+                "metadata": {"viewer_id": "123456", "message": "private text"},
+            }) + "\n", encoding="utf-8")
+            result = build_diagnostics(
+                runtime={
+                    "running": True, "connected": False, "last_error": "RuntimeError: token=secret",
+                    "recent_logs": ["private chat message"], "current_viewer": "123456",
+                    "last_error_at": "2026-12-15T12:34:56+00:00",
+                    "handled_events": 3, "replies_sent": 1,
+                },
+                llama={"connected": True, "reachable": True, "state": "ready", "models": ["private-model-id"]},
+                streamerbot={"connected": False, "target": "host.docker.internal:8080", "error": "secret"},
+                capabilities={"status": "failed", "capabilities": {"GetInfo": {"status": "ok", "error": "secret"}}},
+                data_dir=root, model_dir=root, audit_file=audit,
+            )
+            encoded = json.dumps(result)
+            self.assertNotIn("123456", encoded)
+            self.assertNotIn("private text", encoded)
+            self.assertNotIn("private chat message", encoded)
+            self.assertNotIn("token=secret", encoded)
+            self.assertNotIn("private-model-id", encoded)
+            self.assertEqual(result["components"]["chatbot_runtime"]["last_error_type"], "RuntimeError")
+            self.assertEqual(result["recent_errors"][0]["observed_at"], "2026-12-15T12:34:56+00:00")
+            self.assertEqual(result["recent_events"][0]["event"], "runtime_started")
+            self.assertTrue(result["read_only"])
+
+    def test_diagnostics_handles_malformed_capability_container(self):
+        for malformed in (None, [], "unavailable"):
+            with self.subTest(capabilities=malformed), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities=malformed,
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+                self.assertEqual(result["components"]["streamerbot_capabilities"]["state"], "unknown")
+                self.assertEqual(result["components"]["streamerbot_capabilities"]["endpoints"], {})
+
+    def test_diagnostics_gpu_source_rejects_unrecognized_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                hardware={"hardware": {"gpu": {
+                    "available": True,
+                    "source": "token=private-value",
+                }}},
+            )
+            self.assertEqual(result["hardware"]["gpu_source"], "unknown")
+            self.assertNotIn("private-value", json.dumps(result))
+
+
+    def test_diagnostics_gpu_source_handles_unhashable_runtime_values(self):
+        for invalid_source in ([], {}, ["read-only host nvidia-smi inventory"]):
+            with self.subTest(source=invalid_source), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                    hardware={"hardware": {"gpu": {"available": True, "source": invalid_source}}},
+                )
+                self.assertEqual(result["hardware"]["gpu_source"], "unknown")
+
+    def test_diagnostics_inference_summary_rejects_unrecognized_enum_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                hardware={"desired": {
+                    "backend_mode": "token=private-value",
+                    "tuning_mode": "private-value",
+                    "gpu_layers": 12,
+                }},
+            )
+            self.assertEqual(result["hardware"]["desired_inference"], {"gpu_layers": 12})
+            self.assertNotIn("private-value", json.dumps(result))
+
+
+    def test_diagnostics_include_hardware_and_context_without_model_identifiers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True,
+                         "conversation_context_messages": 8,
+                         "conversation_context_characters": 1200,
+                         "stream_memory_topics": 3, "transcript_bytes": 4096},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": ["secret-model-name"]},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                hardware={"hardware": {
+                    "cpu": {"model": "Example CPU", "logical_cores": 8},
+                    "memory": {"total_bytes": 16000000000, "container_limit_bytes": 8000000000},
+                    "gpu": {"available": True, "name": "Example GPU", "memory_mb": 8192,
+                            "uuid": "private-gpu-uuid", "source": "host preflight"},
+                }, "desired": {"backend_mode": "cuda", "gpu_layers": 20,
+                    "inference_gpu_uuids": ["private-desired-gpu-uuid"]},
+                    "applied": {"backend_mode": "cuda", "gpu_layers": 10,
+                    "inference_gpu_uuids": ["private-applied-gpu-uuid"]},
+                    "restart_required": True},
+            )
+            self.assertEqual(result["hardware"]["gpu_memory_mb"], 8192)
+            self.assertEqual(result["hardware"]["desired_inference"]["gpu_layers"], 20)
+            self.assertEqual(result["hardware"]["applied_inference"]["gpu_layers"], 10)
+            self.assertTrue(result["hardware"]["restart_required"])
+            self.assertEqual(result["components"]["chatbot_runtime"]["context_messages"], 8)
+            encoded = json.dumps(result)
+            self.assertNotIn("secret-model-name", encoded)
+            self.assertNotIn("private-gpu-uuid", encoded)
+            self.assertNotIn("private-desired-gpu-uuid", encoded)
+            self.assertNotIn("private-applied-gpu-uuid", encoded)
+
+    def test_diagnostics_include_aggregate_inference_metrics_without_private_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": ["private-model"]},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"period_days": 14, "totals": {
+                    "inference_requests": 10, "inference_successes": 8,
+                    "inference_failures": 2, "inference_ms_average": 12000,
+                    "inference_ms_max": 20000, "prompt_tokens": 400,
+                    "completion_tokens": 200, "token_count": 600, "token_reports": 8,
+                }},
+            )
+            metrics = result["inference_metrics"]
+            self.assertEqual(metrics["requests"], 10)
+            self.assertEqual(metrics["average_latency_ms"], 12000)
+            self.assertEqual(metrics["token_count"], 600)
+            self.assertTrue(any("10 seconds" in item for item in result["bottlenecks"]))
+            self.assertTrue(any("10%" in item for item in result["bottlenecks"]))
+            self.assertNotIn("private-model", json.dumps(result))
+
+    def test_diagnostics_suppresses_inconsistent_inference_latency_totals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"totals": {
+                    "inference_requests": 10,
+                    "inference_ms_average": 15000,
+                    "inference_ms_max": 12000,
+                }},
+            )
+            metrics = result["inference_metrics"]
+            self.assertEqual(metrics["average_latency_ms"], 0)
+            self.assertEqual(metrics["maximum_latency_ms"], 0)
+            self.assertFalse(any("10 seconds" in item for item in result["bottlenecks"]))
+
+    def test_diagnostics_suppresses_inconsistent_inference_outcome_totals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"totals": {
+                    "inference_requests": 10,
+                    "inference_successes": 8,
+                    "inference_failures": 5,
+                }},
+            )
+            metrics = result["inference_metrics"]
+            self.assertEqual(metrics["requests"], 10)
+            self.assertEqual(metrics["successes"], 0)
+            self.assertEqual(metrics["failures"], 0)
+            self.assertFalse(any("10%" in item for item in result["bottlenecks"]))
+
+    def test_diagnostics_report_ready_components_without_warnings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True, "offline_mode": False},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": ["model"]},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            self.assertEqual(result["overall"], "healthy")
+            self.assertEqual(result["warnings"], [])
+
+
+    def test_recent_audit_events_reads_only_the_bounded_tail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            records = [
+                json.dumps({"timestamp": f"2026-12-17T00:00:{i:02d}Z", "event": f"event_{i}"})
+                for i in range(12)
+            ]
+            audit.write_text("\n".join(records) + "\n", encoding="utf-8")
+            result = _recent_audit_events(audit, limit=20, max_bytes=180)
+            self.assertTrue(result)
+            self.assertEqual(result[-1]["event"], "event_11")
+            self.assertNotIn("event_0", [item["event"] for item in result])
+
+    def test_recent_audit_events_rejects_symlinked_audit_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "private.jsonl"
+            target.write_text(json.dumps({"event": "must_not_be_read"}) + "\n", encoding="utf-8")
+            link = root / "audit.jsonl"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable on this platform")
+            self.assertEqual(_recent_audit_events(link), [])
+
+
+    def test_malformed_runtime_counters_do_not_break_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={
+                    "running": True, "connected": True,
+                    "handled_events": "not-a-number", "replies_sent": True,
+                    "dropped_events": -4, "capability_status": "token=private-value",
+                    "conversation_context_messages": None,
+                    "conversation_context_characters": 12.5,
+                    "stream_memory_topics": {"unexpected": "object"},
+                    "transcript_bytes": 2048,
+                },
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {
+                    "GetInfo": {"status": "ok"},
+                    "private name with spaces": {"status": "secret-status"},
+                    "BadName": {"status": {"unexpected": "object"}},
+                }},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"period_days": {"unexpected": "object"}, "totals": {}},
+            )
+            runtime = result["components"]["chatbot_runtime"]
+            self.assertEqual(runtime["handled_events"], 0)
+            self.assertEqual(runtime["replies_sent"], 0)
+            self.assertEqual(runtime["dropped_events"], 0)
+            self.assertEqual(runtime["context_messages"], 0)
+            self.assertEqual(runtime["context_characters"], 0)
+            self.assertEqual(runtime["stream_memory_topics"], 0)
+            self.assertEqual(runtime["transcript_bytes"], 2048)
+            self.assertEqual(runtime["capability_status"], "unknown")
+            self.assertNotIn("private-value", json.dumps(result))
+            self.assertEqual(result["inference_metrics"]["period_days"], 14)
+            self.assertEqual(result["components"]["streamerbot_capabilities"]["endpoints"], {"GetInfo": "ok"})
+
+
+
+    def test_recent_audit_events_clamps_invalid_read_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.jsonl"
+            audit.write_text(json.dumps({"event": "latest"}) + "\n", encoding="utf-8")
+            self.assertEqual(_recent_audit_events(audit, limit=-1), [])
+            self.assertEqual(_recent_audit_events(audit, limit=True)[-1]["event"], "latest")
+            self.assertEqual(_recent_audit_events(audit, max_bytes=False)[-1]["event"], "latest")
+
+    def test_diagnostics_failure_rate_handles_arbitrarily_large_counters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                analytics={"totals": {
+                    "inference_requests": 10 ** 1000,
+                    "inference_failures": 10 ** 999,
+                }},
+            )
+            self.assertTrue(any("10%" in item for item in result["bottlenecks"]))
+
+
+    def test_diagnostics_reject_untrusted_runtime_error_timestamps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True,
+                         "last_error": "RuntimeError: failed", "last_error_at": "token=private-value"},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            encoded = json.dumps(result)
+            self.assertNotIn("token=private-value", encoded)
+            self.assertNotIn("private-value", encoded)
+            self.assertEqual(result["recent_errors"][0]["observed_at"], result["generated_at"])
+            self.assertEqual(result["issues"][-1]["observed_at"], result["generated_at"])
+
+
+    def test_hardware_labels_reject_arbitrary_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                hardware={"hardware": {
+                    "cpu": {"model": "AMD Ryzen 9 7950X 16-Core Processor"},
+                    "gpu": {"name": "api_key=private-value", "available": True},
+                }},
+            )
+            hardware = result["hardware"]
+            self.assertEqual(hardware["cpu_model"], "AMD Ryzen 9 7950X 16-Core Processor")
+            self.assertEqual(hardware["gpu_name"], "not exposed")
+            self.assertNotIn("private-value", json.dumps(result))
+
+
+    def test_diagnostics_omits_nonfinite_or_negative_load_average(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("diagnostics.os.getloadavg", return_value=(float("nan"), 0.0, 0.0)):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertIsNone(result["resources"]["load_average_1m"])
+            self.assertNotIn("NaN", json.dumps(result, allow_nan=False))
+
+
+
+    def test_diagnostics_rejects_negative_or_zero_cgroup_memory_counters(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def invalid_counter(path, encoding=None):
+                return "-1" if path.name == "memory.current" else "0"
+            with patch.object(Path, "read_text", invalid_counter):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertIsNone(result["resources"]["container_memory_current_bytes"])
+            self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
+
+
+    def test_diagnostics_rejects_non_decimal_cgroup_memory_counters(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def malformed_counter(path, encoding=None):
+                return "+4096" if path.name == "memory.current" else "1_000_000"
+            with patch.object(Path, "read_text", malformed_counter):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertIsNone(result["resources"]["container_memory_current_bytes"])
+            self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
+
+
+    def test_diagnostics_rejects_oversized_cgroup_memory_counters(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def oversized_counter(path, encoding=None):
+                return "9" * 21
+            with patch.object(Path, "read_text", oversized_counter):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertIsNone(result["resources"]["container_memory_current_bytes"])
+            self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
+
+
+    def test_diagnostics_rejects_cgroup_counter_whitespace_and_extra_lines(self):
+        from unittest.mock import patch
+        malformed_values = (" 4096", "4096 ", "\t4096", "4096\n\n")
+        for malformed in malformed_values:
+            with self.subTest(value=repr(malformed)), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                def malformed_counter(path, encoding=None):
+                    return malformed
+                with patch.object(Path, "read_text", malformed_counter):
+                    result = build_diagnostics(
+                        runtime={"running": True, "connected": True},
+                        llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                        streamerbot={"connected": True, "target": "host:8080"},
+                        capabilities={"status": "ready", "capabilities": {}},
+                        data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                    )
+                self.assertIsNone(result["resources"]["container_memory_current_bytes"])
+                self.assertIsNone(result["resources"]["container_memory_limit_bytes"])
+
+    def test_diagnostics_accepts_single_kernel_counter_newline(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def valid_counter(path, encoding=None):
+                return "4096\n" if path.name == "memory.current" else "8192\n"
+            with patch.object(Path, "read_text", valid_counter):
+                result = build_diagnostics(
+                    runtime={"running": True, "connected": True},
+                    llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                    streamerbot={"connected": True, "target": "host:8080"},
+                    capabilities={"status": "ready", "capabilities": {}},
+                    data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+                )
+            self.assertEqual(result["resources"]["container_memory_current_bytes"], 4096)
+            self.assertEqual(result["resources"]["container_memory_limit_bytes"], 8192)
+
+
+if __name__ == "__main__":
+    unittest.main()

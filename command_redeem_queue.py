@@ -1,0 +1,134 @@
+"""Bounded asynchronous handoff primitives for typed command/redeem dispatch.
+
+No Streamer.bot subscription or output transport is attached here. Callers must
+supply a verified provider delivery ID; the documented Command.Triggered `id`
+field is not assumed to be one. This module is safe to exercise independently.
+"""
+from __future__ import annotations
+
+import copy
+import queue
+import threading
+from dataclasses import dataclass
+from typing import Any, Callable
+
+
+@dataclass(frozen=True)
+class DispatchEnvelope:
+    provider_event_id: str
+    profile: dict[str, Any]
+    context: dict[str, Any]
+
+
+class BoundedDispatchQueue:
+    """Non-blocking producer queue with bounded, in-memory duplicate suppression."""
+
+    def __init__(self, *, maxsize: int = 128, dedupe_entries: int = 5000):
+        if isinstance(maxsize, bool) or not isinstance(maxsize, int) or not 1 <= maxsize <= 4096:
+            raise ValueError("maxsize must be between 1 and 4096.")
+        if isinstance(dedupe_entries, bool) or not isinstance(dedupe_entries, int) or not 1 <= dedupe_entries <= 50000:
+            raise ValueError("dedupe_entries must be between 1 and 50000.")
+        self._queue: queue.Queue[DispatchEnvelope] = queue.Queue(maxsize=maxsize)
+        self._dedupe_entries = dedupe_entries
+        self._seen: dict[str, None] = {}
+        self._pending: set[str] = set()
+        self._lock = threading.Lock()
+        self._dropped = 0
+
+    @property
+    def dropped(self) -> int:
+        with self._lock:
+            return self._dropped
+
+    @property
+    def size(self) -> int:
+        return self._queue.qsize()
+
+    def submit(self, provider_event_id: str, profile: dict[str, Any],
+               context: dict[str, Any]) -> tuple[bool, str]:
+        """Never block the WebSocket reader; unknown IDs and full queues fail closed."""
+        if (not isinstance(provider_event_id, str) or not provider_event_id.strip()
+                or len(provider_event_id) > 256):
+            return False, "provider_event_id_required"
+        if not isinstance(profile, dict) or not isinstance(context, dict):
+            return False, "invalid_envelope"
+        event_id = provider_event_id.strip()
+        with self._lock:
+            if event_id in self._seen or event_id in self._pending:
+                return False, "duplicate"
+            envelope = DispatchEnvelope(event_id, copy.deepcopy(profile), copy.deepcopy(context))
+            try:
+                self._queue.put_nowait(envelope)
+            except queue.Full:
+                self._dropped += 1
+                return False, "queue_full"
+            self._seen[event_id] = None
+            self._pending.add(event_id)
+            self._prune_seen_locked()
+            return True, "queued"
+
+    def _prune_seen_locked(self) -> None:
+        while len(self._seen) > self._dedupe_entries:
+            oldest = next((key for key in self._seen if key not in self._pending), None)
+            if oldest is None:
+                break
+            self._seen.pop(oldest, None)
+
+    def release_event_id(self, provider_event_id: str) -> bool:
+        """Allow a transiently failed delivery to be submitted again."""
+        if not isinstance(provider_event_id, str) or not provider_event_id:
+            return False
+        with self._lock:
+            if provider_event_id not in self._seen:
+                return False
+            if provider_event_id in self._pending:
+                return False
+            del self._seen[provider_event_id]
+            return True
+
+    def run_one(self, handler: Callable[[DispatchEnvelope], Any], *, timeout: float = 0.0) -> bool:
+        """Process one item on a worker thread; handler failures do not kill the worker."""
+        if not callable(handler):
+            raise ValueError("handler must be callable.")
+        try:
+            envelope = self._queue.get(timeout=max(0.0, timeout))
+        except queue.Empty:
+            return False
+        succeeded = False
+        try:
+            handler(envelope)
+            succeeded = True
+            return True
+        except BaseException:
+            # Isolate even process-control exceptions from an untrusted handler;
+            # the worker owns queue cleanup and must remain available.
+            return False
+        finally:
+            with self._lock:
+                self._pending.discard(envelope.provider_event_id)
+                if not succeeded:
+                    self._seen.pop(envelope.provider_event_id, None)
+                self._prune_seen_locked()
+            self._queue.task_done()
+
+    def process_one(self, processor: Callable[[DispatchEnvelope], Any], *,
+                    timeout: float = 0.0) -> tuple[bool, Any]:
+        """Run one consumer callback and always acknowledge the queue task."""
+        if not callable(processor):
+            raise ValueError("processor must be callable.")
+        try:
+            envelope = self._queue.get(timeout=max(0.0, timeout))
+        except queue.Empty:
+            return False, None
+        try:
+            try:
+                return True, processor(envelope)
+            except BaseException:
+                # A processor failure is represented as an empty result; callers
+                # decide retry policy while this queue always completes bookkeeping.
+                return True, None
+        finally:
+            with self._lock:
+                self._pending.discard(envelope.provider_event_id)
+                self._prune_seen_locked()
+            self._queue.task_done()

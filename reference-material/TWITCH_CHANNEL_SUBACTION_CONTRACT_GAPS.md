@@ -1,0 +1,55 @@
+# Twitch channel sub-action contract gaps
+
+**Review date:** 2026-12-24  
+**Scope:** All five Twitch channel sub-action pages in the supplied historical reference archive, compared with current native action definitions, Twitch Helix lookup and EventSub contracts on `develop`.  
+**Disposition:** No channel-management action is marked end-to-end supported by this review.
+
+## Reference inventory
+
+| Reference operation | Reference contract | Native disposition |
+|---|---|---|
+| Add Viewer Count | Populate integer `viewerCount` with current live viewer count. | No current-channel viewer-count query or action output identified. EventSub raid events carry a raid viewer count, which is not the channel's current concurrent viewer count. |
+| Create Clip | Optional title; duration 5–60 seconds (default 30); success, clip ID, creation time and URL outputs. | No clip-creation action, Helix clips transport or equivalent output contract identified. |
+| Create Stream Marker | Optional description; success, marker ID, creation time, description and VOD position outputs. Requires VOD availability. | No stream-marker action or Helix marker transport identified. |
+| Set Channel Branded Content | Enabled/Disabled/Toggle state; success output. | No channel branded-content action or transport identified. |
+| Set Channel Game | String or selected game source; resolve game name/ID/box art; success and game outputs. | Native Helix client currently resolves viewer identities; no game catalogue lookup or channel-category mutation identified. |
+| Set Channel Title | New title; success output. | No channel-information update action or transport identified. |
+
+## Existing native capabilities and limits
+
+- `twitch_helix.py` provides bounded user lookup and viewer identity resolution. It does not establish support for channel information updates, game catalogue search, clip creation or stream markers.
+- `twitch_eventsub.py` normalizes provider events, including raid events with a raid-specific viewer count. That event field must not be reused as a live-channel concurrent viewer count.
+- `action_definitions.py` does not expose action types for viewer count, clip creation, stream markers, branded-content state, channel category or channel title.
+- The inspected action engine remains a sequential allowlisted executor and explicitly is not wired to HTTP/provider events/queues/chat output. A transport or schema addition alone would not prove executable support.
+
+## Contract and safety requirements
+
+1. **Viewer count:** Require an explicit live channel identity and a current Helix stream lookup. Define offline/no-stream behavior and output semantics; never substitute raid counts or cached stale values without declaring freshness.
+2. **Clip creation:** Enforce Twitch's duration range and title bounds; validate response identity, clip ID, creation timestamp and URL. Clip creation is a side effect and must preserve unknown outcomes if the request times out after submission.
+3. **Stream markers:** Require broadcaster authorization and the appropriate marker scope; validate VOD availability errors and bounded response fields. Do not retry an ambiguous create request automatically, as it may create duplicate markers.
+4. **Branded content:** Define Enabled/Disabled/Toggle against a fresh state read. Toggle must not be implemented as a blind retry because a timeout may have applied the first mutation.
+5. **Channel category:** Resolve a game name to a canonical Twitch game ID before mutation. Reject ambiguous/missing matches rather than guessing; keep display name, ID and artwork metadata distinct.
+6. **Channel title:** Validate length and control characters, require the broadcaster's channel-management authorization, and verify the returned channel identity/state.
+7. **All operations:** Use provider-qualified broadcaster identity, least-privilege OAuth scopes, bounded HTTP bodies/timeouts, response closure, sanitized errors, audit records and deterministic transport/executor tests. Keep schema, transport, executor registration and editor capability status separate evidence layers.
+
+## Recommended sequence
+
+1. Add a reusable, bounded Helix channel/stream read layer with explicit broadcaster identity and offline semantics.
+2. Implement viewer-count retrieval as a read-only capability and test online/offline/mismatched/duplicate response cases.
+3. Add channel-title and category mutations with canonical ID resolution, authorization, verified acknowledgement and unknown-outcome handling.
+4. Add clip and marker creation as distinct side-effecting capabilities with duplicate-creation protections and output-variable contracts.
+5. Add branded-content state only after the current-state read and toggle concurrency semantics are defined.
+6. Register each executor and publish editor support only after end-to-end tests prove schema, identity, transport, outputs and failure handling.
+
+## Sources inspected
+
+- Historical pages:
+  - `docs/streamerbot/3.api/1.sub-actions/twitch/channel/add-viewer-count.md`
+  - `create-clip.md`
+  - `create-stream-marker.md`
+  - `set-channel-branded-content.md`
+  - `set-channel-game.md`
+  - `set-channel-title.md`
+- Current `action_definitions.py`, `action_execution.py`, `twitch_helix.py`, `twitch_eventsub.py` and `provider_contracts.py` on `develop`.
+
+No runtime source changed and no tests were executed.

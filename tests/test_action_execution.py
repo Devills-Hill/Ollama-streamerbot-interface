@@ -1,0 +1,835 @@
+from __future__ import annotations
+
+import threading
+import time
+import unittest
+
+from action_execution import (
+    ActionExecutionEngine, ActionExecutionStatus, ExecutionContext,
+    StepExecutionOutcome, StepExecutionStatus, SubActionExecutorRegistry,
+)
+
+
+def action(steps, *, enabled=True):
+    return {
+        "id": "test-action", "enabled": enabled,
+        "options": {"enabled": enabled}, "subactions": steps,
+    }
+
+
+def step(step_id, step_type, config=None, *, enabled=True, children=None):
+    item = {"id": step_id, "type": step_type, "enabled": enabled, "config": config or {}}
+    if children is not None:
+        item["children"] = children
+    return item
+
+
+class NativeActionExecutionContractTests(unittest.TestCase):
+    def test_execution_budget_rejects_non_finite_and_unrepresentable_values(self):
+        invalid_values = (
+            ("nan", float("nan")),
+            ("positive_infinity", float("inf")),
+            ("negative_infinity", float("-inf")),
+            ("zero", 0),
+            ("negative", -1),
+            ("fractional_over_limit", 60.1),
+            ("boolean", True),
+            ("text", "1"),
+            ("oversized_integer", 10 ** 10000),
+        )
+        for label, value in invalid_values:
+            with self.subTest(max_seconds=label):
+                with self.assertRaises(ValueError):
+                    ActionExecutionEngine(SubActionExecutorRegistry(), max_seconds=value)
+
+    def test_engine_has_no_default_executors_and_fails_closed(self):
+        registry = SubActionExecutorRegistry()
+        self.assertEqual(registry.supported_types(), ())
+        result = ActionExecutionEngine(registry).execute(action([step("s1", "chat.send", {"message": "hello"})]))
+        self.assertEqual(result.status, ActionExecutionStatus.UNSUPPORTED)
+        self.assertEqual(result.steps[0].status, StepExecutionStatus.UNSUPPORTED)
+
+    def test_registered_executors_run_in_order_and_record_steps(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test.one", lambda config, context, cancel: calls.append(config["value"]))
+        registry.register("test.two", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("a", "test.one", {"value": 1}),
+            step("b", "test.two", {"value": 2}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [1, 2])
+        self.assertEqual([record.step_id for record in result.steps], ["a", "b"])
+
+    def test_disabled_steps_are_skipped_and_disabled_actions_do_not_run(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        engine = ActionExecutionEngine(registry)
+        result = engine.execute(action([step("off", "test", enabled=False)]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(result.steps, ())
+        result = engine.execute(action([step("on", "test")], enabled=False))
+        self.assertEqual(result.status, ActionExecutionStatus.NOT_ENABLED)
+        self.assertEqual(calls, [])
+
+    def test_executor_failure_stops_following_steps_and_is_sanitized(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        def fail(config, context, cancel):
+            raise RuntimeError("secret details must not enter history")
+        registry.register("fail", fail)
+        registry.register("after", lambda config, context, cancel: calls.append("after"))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("bad", "fail"), step("later", "after"),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertNotIn("secret", result.steps[0].error or "")
+        self.assertEqual(calls, [])
+
+    def test_sequential_group_executes_children_and_records_them(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("group", "group", {"random": False}, children=[
+                step("child-a", "test", {"value": "a"}),
+                step("child-b", "test", {"value": "b"}),
+            ])
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["a", "b"])
+        self.assertEqual({record.step_id for record in result.steps}, {"group", "child-a", "child-b"})
+
+    def test_random_group_runs_one_weighted_enabled_child(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("group", "group", {"random": True}, children=[
+                step("eligible", "test", {"value": "chosen"}),
+                step("disabled", "test", {"value": "must-not-run"}, enabled=False),
+            ])
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["chosen"])
+        child_records = [record for record in result.steps if record.step_id in {"eligible", "disabled"}]
+        self.assertEqual(len(child_records), 2)
+        self.assertEqual(
+            {record.step_id: record.status for record in child_records}["disabled"],
+            StepExecutionStatus.SKIPPED,
+        )
+
+    def test_random_group_with_no_enabled_children_completes_without_side_effects(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("group", "group", {"random": True}, children=[
+                step("disabled", "test", enabled=False),
+            ])
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+
+    def test_cancellation_is_observed_between_steps(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        cancellation = threading.Event()
+        def cancel(config, context, event):
+            calls.append("first")
+            event.set()
+        registry.register("cancel", cancel)
+        registry.register("later", lambda config, context, event: calls.append("later"))
+        result = ActionExecutionEngine(registry).execute(
+            action([step("first", "cancel"), step("second", "later")]),
+            cancellation=cancellation,
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
+        self.assertEqual(calls, ["first"])
+
+    def test_execution_step_and_depth_limits_are_enforced(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("noop", lambda config, context, cancel: None)
+        engine = ActionExecutionEngine(registry, max_steps=1, max_depth=1)
+        result = engine.execute(action([step("one", "noop"), step("two", "noop")]))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        nested = step("g1", "group", {"random": False}, children=[
+            step("g2", "group", {"random": False}, children=[])
+        ])
+        result = engine.execute(action([nested]))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+    def test_executor_registry_rejects_duplicate_registration(self):
+        registry = SubActionExecutorRegistry()
+        executor = lambda config, context, cancel: None
+        registry.register("noop", executor)
+        with self.assertRaises(ValueError):
+            registry.register("noop", executor)
+
+
+class ExecutionContextScopeIntegrationTests(unittest.TestCase):
+    def test_child_context_inherits_arguments_and_shadows_with_new_frame(self):
+        parent = ExecutionContext(arguments={"viewer": "alice"}, variables={"count": 2})
+        child = parent.child(arguments={"viewer": "bob"})
+        self.assertEqual(child.lookup("viewer").value, "bob")
+        self.assertEqual(parent.lookup("viewer").value, "alice")
+
+    def test_child_context_variable_changes_do_not_mutate_parent(self):
+        parent = ExecutionContext(variables={"count": 2})
+        child = parent.child()
+        child.variables.increment("count")
+        child.variables.set("child_only", True)
+        self.assertEqual(child.lookup("count").value, 3)
+        self.assertEqual(parent.lookup("count").value, 2)
+        self.assertFalse(parent.lookup("child_only").found)
+
+
+class ExecutionHistoryIntegrationTests(unittest.TestCase):
+    def test_engine_appends_completed_and_disabled_results_when_store_is_supplied(self):
+        import tempfile
+        from pathlib import Path
+        from action_history import ActionExecutionHistoryStore
+        with tempfile.TemporaryDirectory() as directory:
+            history = ActionExecutionHistoryStore(Path(directory) / "history.json")
+            registry = SubActionExecutorRegistry()
+            registry.register("noop", lambda config, context, cancel: None)
+            engine = ActionExecutionEngine(registry, history_store=history)
+            engine.execute(action([step("one", "noop")]))
+            engine.execute(action([], enabled=False))
+            snapshot = history.snapshot()
+            self.assertEqual(snapshot["retained"], 2)
+            self.assertEqual(snapshot["records"][0]["status"], "not_enabled")
+            self.assertEqual(snapshot["records"][1]["status"], "completed")
+
+    def test_engine_rejects_invalid_history_store(self):
+        with self.assertRaises(ValueError):
+            ActionExecutionEngine(SubActionExecutorRegistry(), history_store=object())
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class ActionHistoryFailureIsolationTests(unittest.TestCase):
+    def test_history_write_failure_does_not_change_successful_execution_result(self):
+        class BrokenHistory:
+            def append(self, result):
+                raise OSError("disk unavailable")
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("local", lambda config, context, cancel: calls.append("ran"))
+        result = ActionExecutionEngine(registry, history_store=BrokenHistory()).execute(
+            action([step("one", "local")])
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["ran"])
+
+    def test_history_write_failure_does_not_mask_disabled_action_status(self):
+        class BrokenHistory:
+            def append(self, result):
+                raise OSError("disk unavailable")
+        result = ActionExecutionEngine(SubActionExecutorRegistry(), history_store=BrokenHistory()).execute(
+            action([], enabled=False)
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.NOT_ENABLED)
+
+
+class ActionHistoryHealthDiagnosticsTests(unittest.TestCase):
+    def test_history_health_reports_failure_and_recovers_after_success(self):
+        class SwitchableHistory:
+            fail = True
+            def append(self, result):
+                if self.fail:
+                    raise OSError("private filesystem detail")
+        history = SwitchableHistory()
+        engine = ActionExecutionEngine(SubActionExecutorRegistry(), history_store=history)
+        definition = action([])
+        first = engine.execute(definition)
+        self.assertEqual(first.status, ActionExecutionStatus.COMPLETED)
+        degraded = engine.history_health()
+        self.assertEqual(degraded["status"], "degraded")
+        self.assertEqual(degraded["write_attempts"], 1)
+        self.assertEqual(degraded["write_failures"], 1)
+        self.assertEqual(degraded["last_failure_category"], "OSError")
+        self.assertNotIn("private filesystem detail", str(degraded))
+        history.fail = False
+        second = engine.execute(definition)
+        self.assertEqual(second.status, ActionExecutionStatus.COMPLETED)
+        healthy = engine.history_health()
+        self.assertEqual(healthy["status"], "healthy")
+        self.assertEqual(healthy["write_attempts"], 2)
+        self.assertEqual(healthy["write_failures"], 1)
+        self.assertIsNotNone(healthy["last_success_at"])
+
+    def test_history_health_reports_not_configured(self):
+        engine = ActionExecutionEngine(SubActionExecutorRegistry())
+        self.assertEqual(engine.history_health()["status"], "not_configured")
+        class UnusedHistory:
+            def append(self, result):
+                raise AssertionError("not called")
+        configured = ActionExecutionEngine(SubActionExecutorRegistry(), history_store=UnusedHistory())
+        self.assertEqual(configured.history_health()["status"], "not_checked")
+
+class LiveProgressObserverTests(unittest.TestCase):
+    def test_engine_reports_started_and_completed_steps_without_config(self):
+        registry = SubActionExecutorRegistry()
+        gate = threading.Event()
+        started = threading.Event()
+        def slow_executor(config, context, cancel):
+            started.set()
+            gate.wait(2)
+
+        registry.register("slow", slow_executor)
+        updates = []
+        context = ExecutionContext(metadata={"_native_action_progress": updates.append})
+        worker = threading.Thread(target=lambda: ActionExecutionEngine(registry).execute(
+            action([step("safe-step-id", "slow", {"private": "must-not-be-published"})]), context=context))
+        worker.start()
+        self.assertTrue(started.wait(1))
+        self.assertEqual(updates[0]["step_id"], "safe-step-id")
+        self.assertEqual(updates[0]["state"], "running")
+        self.assertIn("step_started_at_monotonic", updates[0])
+        gate.set()
+        worker.join(2)
+        self.assertEqual(updates[-1]["state"], "completed")
+        self.assertNotIn("private", repr(updates))
+
+    def test_nested_execution_progress_identifies_depth_without_arguments(self):
+        from action_execution import ExecutionBudget
+        registry = SubActionExecutorRegistry()
+        registry.register("noop", lambda config, context, cancel: None)
+        updates = []
+        context = ExecutionContext(metadata={
+            "_native_action_progress": updates.append,
+            "_native_action_execution_budget": ExecutionBudget(time.monotonic() + 2, 10, 4, action_stack=["parent"]),
+        })
+        result = ActionExecutionEngine(registry).execute(action([step("child-step", "noop")]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(updates[0]["action_id"], "test-action")
+        self.assertEqual(updates[0]["depth"], 1)
+        self.assertNotIn("arguments", updates[0])
+
+
+class ConditionalActionExecutionTests(unittest.TestCase):
+    def test_membership_group_condition_uses_provider_account_and_immutable_user_identity(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        seen = []
+        def resolver(group_id, arguments):
+            seen.append((group_id, arguments))
+            return arguments.get("actor_id") == "viewer-7"
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "membership_group", "group_id": "regulars", "operator": "is_member"},
+            "children": [step("inside", "test", {"value": "member"})],
+        }])
+        context = ExecutionContext(arguments={
+            "provider": "twitch", "platform": "twitch", "account_id": "broadcaster-1",
+            "actor_id": "viewer-7", "login": "mutable-login",
+        }, metadata={"_native_action_membership_group_resolver": resolver})
+        result = ActionExecutionEngine(registry).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["member"])
+        self.assertEqual(seen[0][0], "regulars")
+        self.assertEqual(seen[0][1]["account_id"], "broadcaster-1")
+        self.assertEqual(seen[0][1]["actor_id"], "viewer-7")
+
+    def test_membership_group_condition_fails_closed_without_resolver_or_identity(self):
+        registry = SubActionExecutorRegistry()
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "membership_group", "group_id": "regulars", "operator": "is_member"},
+            "children": [],
+        }])
+        self.assertEqual(ActionExecutionEngine(registry).execute(definition).status, ActionExecutionStatus.FAILED)
+        context = ExecutionContext(
+            arguments={"provider": "twitch", "platform": "twitch", "actor_id": "viewer-7"},
+            metadata={"_native_action_membership_group_resolver": lambda *_: True},
+        )
+        self.assertEqual(ActionExecutionEngine(registry).execute(definition, context=context).status, ActionExecutionStatus.FAILED)
+
+    def test_condition_executes_children_when_variable_matches(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "score",
+                       "operator": "greater_or_equal", "value": 10},
+            "children": [step("inside", "test", {"value": "yes"})],
+        }])
+        context = ExecutionContext(variables={"score": 12})
+        result = ActionExecutionEngine(registry).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["yes"])
+        self.assertEqual(next(record for record in result.steps if record.step_id == "condition").status,
+                         StepExecutionStatus.COMPLETED)
+
+    def test_condition_skips_children_when_comparison_is_false(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "argument", "name": "viewer", "operator": "equals", "value": "owner"},
+            "children": [step("inside", "test")],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(arguments={"viewer": "guest"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+        self.assertEqual(next(record for record in result.steps if record.step_id == "inside").status,
+                         StepExecutionStatus.SKIPPED)
+
+    def test_condition_fails_closed_for_missing_or_incomparable_values(self):
+        registry = SubActionExecutorRegistry()
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "missing", "operator": "greater_than", "value": 1},
+            "children": [],
+        }])
+        result = ActionExecutionEngine(registry).execute(definition)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        definition["subactions"][0]["config"]["operator"] = "greater_than"
+        definition["subactions"][0]["config"]["name"] = "text"
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"text": "abc"}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+
+class ConditionalTypeSafetyTests(unittest.TestCase):
+    def test_equality_does_not_conflate_boolean_and_number(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "flag", "operator": "equals", "value": 1},
+            "children": [step("inside", "test")],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"flag": True}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+
+    def test_false_condition_marks_nested_descendants_skipped(self):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "flag", "operator": "truthy"},
+            "children": [step("outer", "group", {"random": False}, children=[
+                step("inner", "delay", {"milliseconds": 0}),
+            ])],
+        }])
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=ExecutionContext(variables={"flag": False}))
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["outer"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["inner"], StepExecutionStatus.SKIPPED)
+
+
+    def test_contains_comparison_preserves_json_scalar_types(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "values", "operator": "contains", "value": 1},
+            "children": [step("inside", "test")],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"values": [True]}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+
+class ConditionalCaseInsensitiveOperatorExecutionTests(unittest.TestCase):
+    def test_case_insensitive_equality_uses_unicode_casefold(self):
+        for operator, actual, expected in (
+            ("equals_ignore_case", "Straße", "STRASSE"),
+            ("not_equals_ignore_case", "Moderator", "viewer"),
+        ):
+            with self.subTest(operator=operator):
+                calls = []
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "value",
+                               "operator": operator, "value": expected},
+                    "children": [step("inside", "test")],
+                }])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables={"value": actual}))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(calls, [True])
+
+    def test_case_insensitive_equality_rejects_non_text_values(self):
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": "equals_ignore_case", "value": "1"},
+            "children": [],
+        }])
+        result = ActionExecutionEngine(SubActionExecutorRegistry()).execute(
+            definition, context=ExecutionContext(variables={"value": 1}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+
+class ConditionalStringOperatorExecutionTests(unittest.TestCase):
+    def test_starts_with_and_ends_with_match_text(self):
+        for operator, actual, expected in (
+            ("starts_with", "hello world", "hello"),
+            ("ends_with", "hello world", "world"),
+        ):
+            with self.subTest(operator=operator):
+                registry = SubActionExecutorRegistry()
+                calls = []
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "message",
+                               "operator": operator, "value": expected},
+                    "children": [step("inside", "test")],
+                }])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables={"message": actual}))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(calls, [True])
+
+    def test_string_operators_fail_closed_for_non_text_values(self):
+        registry = SubActionExecutorRegistry()
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "value",
+                       "operator": "starts_with", "value": "1"},
+            "children": [],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"value": 1}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+class ConditionalEmptyOperatorExecutionTests(unittest.TestCase):
+    def test_empty_operators_cover_null_empty_text_list_and_object(self):
+        cases = ((None, True), ("", True), ([], True), ({}, True),
+                 (0, False), (False, False), ("x", False), ([0], False), ({"x": 1}, False))
+        for operator in ("is_empty", "is_not_empty"):
+            for value, is_empty in cases:
+                with self.subTest(operator=operator, value=value):
+                    calls = []
+                    registry = SubActionExecutorRegistry()
+                    registry.register("test", lambda config, context, cancel: calls.append(True))
+                    definition = action([{
+                        "id": "condition", "type": "condition", "enabled": True,
+                        "config": {"source": "variable", "name": "value", "operator": operator},
+                        "children": [step("inside", "test")],
+                    }])
+                    result = ActionExecutionEngine(registry).execute(
+                        definition, context=ExecutionContext(variables={"value": value}))
+                    self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                    expected = is_empty if operator == "is_empty" else not is_empty
+                    self.assertEqual(bool(calls), expected)
+
+
+class ConditionalExistenceOperatorExecutionTests(unittest.TestCase):
+    def test_exists_and_not_exists_distinguish_missing_from_explicit_null(self):
+        cases = (
+            ("exists", {}, False),
+            ("not_exists", {}, True),
+            ("exists", {"optional": None}, True),
+            ("not_exists", {"optional": None}, False),
+            ("exists", {"optional": False}, True),
+            ("not_exists", {"optional": False}, False),
+        )
+        for operator, variables, expected_to_run in cases:
+            with self.subTest(operator=operator, variables=variables):
+                calls = []
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "optional", "operator": operator},
+                    "children": [step("inside", "test")],
+                }])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables=variables))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(bool(calls), expected_to_run)
+
+    def test_exists_checks_event_arguments(self):
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "argument", "name": "optional", "operator": "exists"},
+            "children": [step("inside", "test")],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(arguments={"optional": "present"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [True])
+
+
+class ConditionalMembershipOperatorExecutionTests(unittest.TestCase):
+    def test_membership_operators_preserve_json_scalar_types(self):
+        cases = (
+            ("one_of", "vip", ["guest", "vip"], True),
+            ("one_of", 1, [True, 2], False),
+            ("one_of", False, [0, False], True),
+            ("not_one_of", "guest", ["vip", "moderator"], True),
+            ("not_one_of", None, [None, "vip"], False),
+            ("not_one_of", 2, [True, 1], True),
+        )
+        for operator, actual, expected, should_run in cases:
+            with self.subTest(operator=operator, actual=actual):
+                calls = []
+                registry = SubActionExecutorRegistry()
+                registry.register("test", lambda config, context, cancel: calls.append(True))
+                definition = action([{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "config": {"source": "variable", "name": "value",
+                               "operator": operator, "value": expected},
+                    "children": [step("inside", "test")],
+                }])
+                result = ActionExecutionEngine(registry).execute(
+                    definition, context=ExecutionContext(variables={"value": actual}))
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(bool(calls), should_run)
+
+
+class ConditionalElseBranchExecutionTests(unittest.TestCase):
+    def _run_case(self, value, expected_calls, expected_skipped):
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("test", lambda config, context, cancel: calls.append(config["label"]))
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "variable", "name": "flag", "operator": "truthy"},
+            "children": [step("yes", "test", {"label": "yes"})],
+            "else_children": [step("no", "test", {"label": "no"})],
+        }])
+        result = ActionExecutionEngine(registry).execute(
+            definition, context=ExecutionContext(variables={"flag": value}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, expected_calls)
+        skipped_ids = {record.step_id for record in result.steps
+                       if record.status == StepExecutionStatus.SKIPPED}
+        self.assertEqual(skipped_ids, expected_skipped)
+
+    def test_true_condition_runs_true_branch_and_records_else_as_skipped(self):
+        self._run_case(True, ["yes"], {"no"})
+
+    def test_false_condition_runs_else_branch_and_records_true_as_skipped(self):
+        self._run_case(False, ["no"], {"yes"})
+
+
+class NativeActionFlowControlTests(unittest.TestCase):
+    def test_stop_flow_skips_remaining_siblings_and_nested_descendants(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("before", "test", {"value": "before"}),
+            step("stop", "flow.stop"),
+            step("after", "test", {"value": "after"}),
+            step("after-group", "group", {"random": False}, children=[
+                step("nested-after", "test", {"value": "nested"})
+            ]),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["before"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["stop"], StepExecutionStatus.COMPLETED)
+        self.assertEqual(statuses["after"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["after-group"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["nested-after"], StepExecutionStatus.SKIPPED)
+
+    def test_stop_flow_inside_nested_group_stops_parent_sequence(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("group", "group", {"random": False}, children=[
+                step("stop", "flow.stop"),
+                step("nested-after", "test", {"value": "nested"}),
+            ]),
+            step("parent-after", "test", {"value": "parent"}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["nested-after"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["parent-after"], StepExecutionStatus.SKIPPED)
+
+    def test_stop_flow_flag_does_not_leak_between_reused_contexts(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        engine = ActionExecutionEngine(registry)
+        context = ExecutionContext()
+        first = engine.execute(action([step("stop", "flow.stop")]), context=context)
+        second = engine.execute(action([step("after", "test", {"value": "second"})]), context=context)
+        self.assertEqual(first.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(second.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["second"])
+
+
+    def test_core_break_stops_action_and_records_remaining_steps_as_skipped(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("before", "test", {"value": "before"}),
+            step("break", "logic.break"),
+            step("after", "test", {"value": "after"}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["before"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["break"], StepExecutionStatus.COMPLETED)
+        self.assertEqual(statuses["after"], StepExecutionStatus.SKIPPED)
+
+
+    def test_core_break_stops_action_and_records_remaining_steps_as_skipped(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("before", "test", {"value": "before"}),
+            step("break", "logic.break"),
+            step("after", "test", {"value": "after"}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["before"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["break"], StepExecutionStatus.COMPLETED)
+        self.assertEqual(statuses["after"], StepExecutionStatus.SKIPPED)
+
+
+
+
+    def test_comment_annotations_do_not_consume_execution_budget_or_history(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        engine = ActionExecutionEngine(registry, max_steps=1)
+        result = engine.execute(action([
+            step("annotation", "comment", {"text": "explain this section"}),
+            step("real-step", "record", {"value": "ran"}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["ran"])
+        self.assertEqual([record.step_id for record in result.steps], ["real-step"])
+
+    def test_switch_executes_only_first_exact_typed_matching_case_and_skips_others(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        switch = step("switch", "logic.switch", {"source": "variable", "name": "choice"}, children=[
+            step("case-string", "logic.case", {"value": "1"}, children=[step("string-child", "record", {"value": "string"})]),
+            step("case-number", "logic.case", {"value": 1}, children=[step("number-child", "record", {"value": "number"})]),
+            step("case-other", "logic.case", {"value": 2}, children=[step("other-child", "record", {"value": "other"})]),
+            step("default", "logic.default", children=[step("default-child", "record", {"value": "default"})]),
+        ])
+        result = ActionExecutionEngine(registry).execute(
+            action([switch]), context=ExecutionContext(variables={"choice": 1}),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["number"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["case-number"], StepExecutionStatus.COMPLETED)
+        self.assertEqual(statuses["case-string"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["string-child"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["case-other"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["default-child"], StepExecutionStatus.SKIPPED)
+
+    def test_switch_runs_default_when_no_case_matches_and_fails_for_missing_value(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        switch = step("switch", "logic.switch", {"source": "argument", "name": "mode"}, children=[
+            step("case-a", "logic.case", {"value": "a"}, children=[step("a-child", "record", {"value": "a"})]),
+            step("default", "logic.default", children=[step("fallback", "record", {"value": "fallback"})]),
+        ])
+        engine = ActionExecutionEngine(registry)
+        result = engine.execute(action([switch]), context=ExecutionContext(arguments={"mode": "unknown"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["fallback"])
+        missing = engine.execute(action([switch]), context=ExecutionContext())
+        self.assertEqual(missing.status, ActionExecutionStatus.FAILED)
+
+    def test_while_rechecks_live_variable_until_condition_is_false(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("increment", lambda config, context, cancel: context.variables.set("count", context.variables.lookup("count").value + 1))
+        definition = action([{
+            "id": "loop", "type": "logic.while", "enabled": True,
+            "config": {"source": "variable", "name": "count", "operator": "less_than", "value": 3, "max_iterations": 5},
+            "children": [step("increment", "increment")],
+        }])
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext(variables={"count": 0}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+
+    def test_while_fails_closed_when_iteration_limit_is_exceeded(self):
+        registry = SubActionExecutorRegistry()
+        registry.register("noop", lambda config, context, cancel: None)
+        definition = action([{
+            "id": "loop", "type": "logic.while", "enabled": True,
+            "config": {"source": "variable", "name": "flag", "operator": "equals", "value": True, "max_iterations": 2},
+            "children": [step("noop", "noop")],
+        }])
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext(variables={"flag": True}))
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+
+    def test_loop_break_exits_nearest_while_and_continues_parent(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        definition = action([
+            {"id":"loop","type":"logic.while","enabled":True,"config":{"source":"variable","name":"flag","operator":"equals","value":True,"max_iterations":4},"children":[step("record","record",{"value":"inside"}),step("break","logic.loop-break")]},
+            step("after","record",{"value":"after"}),
+        ])
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext(variables={"flag":True}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["inside","after"])
+
+    def test_loop_continue_skips_remaining_iteration_and_outside_loop_fails(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        registry.register("increment", lambda config, context, cancel: context.variables.set("count", context.variables.lookup("count").value + 1))
+        definition = action([{"id":"loop","type":"logic.while","enabled":True,"config":{"source":"variable","name":"count","operator":"less_than","value":3,"max_iterations":4},"children":[step("increment","increment"),step("continue","logic.loop-continue"),step("unreachable","record",{"value":"bad"})]}])
+        result = ActionExecutionEngine(registry).execute(definition, context=ExecutionContext(variables={"count":0}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context_value := result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+        invalid = ActionExecutionEngine(registry).execute(action([step("break","logic.loop-break")]))
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+
+
+class RandomGroupSkippedHistoryTests(unittest.TestCase):
+    def test_random_group_records_all_descendants_of_unselected_branch(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config.get("value")))
+        skipped_group = step("unselected-group", "group", {"random": False}, children=[
+            step("nested-step", "test", {"value": "must-not-run"}),
+            step("nested-condition", "condition", {"source": "argument", "name": "missing",
+                 "operator": "exists"}, children=[step("deep-step", "test", {"value": "must-not-run"})],
+                 ),
+        ])
+        result = ActionExecutionEngine(registry).execute(action([
+            step("random-group", "group", {"random": True}, children=[
+                step("only-selected", "test", {"value": "selected"}),
+                skipped_group,
+            ])
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["selected"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["unselected-group"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["nested-step"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["nested-condition"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["deep-step"], StepExecutionStatus.SKIPPED)

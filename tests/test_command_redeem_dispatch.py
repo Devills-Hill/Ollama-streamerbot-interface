@@ -1,0 +1,86 @@
+"""Tests for strict Streamer.bot command event adapters."""
+import unittest
+
+from command_redeem_dispatch import (
+    build_command_context, resolve_command_profile, validate_command_triggered,
+)
+
+
+class CommandTriggeredAdapterTests(unittest.TestCase):
+    def event(self, **changes):
+        value = {
+            "id": "command-resource-id",
+            "name": "!hello",
+            "command": "!hello",
+            "message": "hello there",
+            "counter": 3,
+            "userCounter": 2,
+            "FirstMessage": False,
+            "ReturningChatter": True,
+            "user": {
+                "id": "viewer-1", "name": "viewer", "display": "Viewer",
+                "type": "twitch", "role": 1, "subscribed": True,
+            },
+        }
+        value.update(changes)
+        return value
+
+    def test_valid_event_preserves_invoking_user_and_untrusted_input(self):
+        result = validate_command_triggered(self.event())
+        context = build_command_context(result, {"roll": 8})
+        self.assertEqual(context["user"], "Viewer")
+        self.assertEqual(context["user_id"], "viewer-1")
+        self.assertEqual(context["input"], "hello there")
+        self.assertEqual(context["random_values"], {"roll": 8})
+
+    def test_nullable_user_is_not_replaced_with_another_identity(self):
+        context = build_command_context(self.event(user=None))
+        self.assertEqual(context["user"], "")
+        self.assertEqual(context["user_id"], "")
+
+    def test_rejects_undeclared_root_and_user_properties(self):
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(broadcaster={"name": "owner"}))
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(user={"name": "viewer", "moderator": True}))
+
+    def test_rejects_boolean_as_integer_and_non_boolean_flags(self):
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(counter=True))
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(FirstMessage=1))
+
+    def test_rejects_invalid_user_role_and_overlong_strings(self):
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(user={"role": 5}))
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(counter=None))
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(message="x" * 501))
+
+    def test_redacts_links_and_emails(self):
+        result = validate_command_triggered(self.event(message="visit https://example.com or a@b.com"))
+        self.assertEqual(result["message"], "visit [link] or [email]")
+
+    def test_profile_resolution_requires_one_exact_match(self):
+        profiles = [
+            {"kind": "command", "id": "a", "display_name": "!hello"},
+            {"kind": "redeem", "id": "b", "display_name": "!hello"},
+        ]
+        self.assertEqual(resolve_command_profile(self.event(), profiles), profiles[0])
+        self.assertIsNone(resolve_command_profile(self.event(), profiles + [
+            {"kind": "command", "id": "c", "display_name": "!HELLO"}
+        ]))
+
+    def test_profile_resolution_does_not_guess_from_message_or_unverified_name_alias(self):
+        profiles = [{"kind": "command", "id": "a", "display_name": "!hello"}]
+        self.assertIsNone(resolve_command_profile(self.event(command="!hell", name="!hell"), profiles))
+        self.assertIsNone(resolve_command_profile(self.event(command=None, name=None), profiles))
+        # The schema declares name, but its command-alias semantics are not
+        # verified against a sanitized live packet; only command may match.
+        self.assertIsNone(resolve_command_profile(self.event(command=None, name="!hello"), profiles))
+        self.assertEqual(build_command_context(self.event(command=None, name="!hello"))["command"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()

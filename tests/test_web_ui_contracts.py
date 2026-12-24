@@ -1,0 +1,564 @@
+"""Static UI contract checks for the V1.1 dashboard controls and accessibility hooks."""
+from pathlib import Path
+import re
+import unittest
+
+
+class WebUIContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1] / "web"
+        cls.index_html = re.sub(
+            r"\?v=[^\"']+",
+            "",
+            (root / "index.html").read_text(encoding="utf-8"),
+        )
+        cls.css = (root / "assets" / "css" / "app.css").read_text(encoding="utf-8")
+        cls.search_css = (root / "assets" / "css" / "settings-search.css").read_text(encoding="utf-8")
+        cls.tokens = (root / "assets" / "css" / "tokens.css").read_text(encoding="utf-8")
+        cls.ui_core = (root / "assets" / "js" / "ui-core.js").read_text(encoding="utf-8")
+        cls.event_guidance = (root / "assets" / "js" / "event-guidance.js").read_text(encoding="utf-8")
+        cls.app_js = (root / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        cls.settings_search_js = (root / "assets" / "js" / "settings-search.js").read_text(encoding="utf-8")
+        cls.dashboard_live_js = (root / "assets" / "js" / "dashboard-live.js").read_text(encoding="utf-8")
+        cls.model_manager_js = (root / "assets" / "js" / "model-manager.js").read_text(encoding="utf-8")
+        cls.event_subscriptions_js = (root / "assets" / "js" / "event-subscriptions.js").read_text(encoding="utf-8")
+        # Reconstruct the complete modular production asset graph for cross-asset contract checks.
+        nl = chr(10)
+        cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
+        cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
+
+    def test_provider_lifecycle_dashboard_renders_structured_failure_diagnostics(self):
+        renderer = self.app_js[
+            self.app_js.index("function renderProviderRegistryHealth"):
+            self.app_js.index("function renderProviderCapabilities")
+        ]
+        self.assertIn("last_error_detail", renderer)
+        self.assertIn("detail.category", renderer)
+        self.assertIn("detail.code", renderer)
+        self.assertIn("detail.message", renderer)
+        self.assertIn("detail.retryable", renderer)
+        self.assertIn("Failure detail:", renderer)
+        self.assertNotIn("detail.request_id", renderer)
+
+    def test_dashboard_assets_are_external_and_loaded_in_dependency_order(self):
+        for asset in (
+            'href="/assets/css/tokens.css"',
+            'href="/assets/css/app.css"',
+            'href="/assets/css/settings-search.css"',
+            'src="/assets/js/ui-core.js"',
+            'src="/assets/js/event-guidance.js"',
+            'src="/assets/js/settings-search.js"',
+            'src="/assets/js/dashboard-live.js"',
+            'src="/assets/js/model-manager.js"',
+            'src="/assets/js/event-subscriptions.js"',
+            'src="/assets/js/app.js"',
+        ):
+            self.assertIn(asset, self.index_html)
+        self.assertNotRegex(self.index_html, r"<style\b")
+        inline_scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", self.index_html, re.DOTALL)
+        inline_scripts = [(attributes, body) for attributes, body in inline_scripts if "src=" not in attributes]
+        # A tiny inline bootstrap reports external asset load/runtime errors before
+        # app.js exists; application behavior remains in versioned external modules.
+        self.assertEqual(len(inline_scripts), 1)
+        bootstrap = inline_scripts[0][1]
+        self.assertIn('window.addEventListener("error"', bootstrap)
+        self.assertIn('target.tagName==="SCRIPT"', bootstrap)
+        self.assertNotIn("function unlockDashboard", bootstrap)
+        self.assertNotIn("function refreshLiveDashboard", bootstrap)
+
+    def test_event_catalog_search_filter_and_source_bulk_controls_preserve_reaction_choices(self):
+        for token in ("event-catalog-search", "event-catalog-source", "event-catalog-enabled-only", "Listen to all", "Stop all"):
+            self.assertIn(token, self.event_subscriptions_js)
+        self.assertIn("Existing React choices and reaction guidance will not be changed.", self.event_subscriptions_js)
+        self.assertIn('responseCheckbox.setAttribute("aria-label"', self.event_subscriptions_js)
+        self.assertIn('input.dispatchEvent(new Event("change",{bubbles:true}))', self.event_subscriptions_js)
+        self.assertIn("Search and filters affect only this view", self.event_subscriptions_js)
+        self.assertIn('changes.forEach(function(input){input.checked=enabled;input.dispatchEvent(new Event("change",{bubbles:true}))})', self.event_subscriptions_js)
+        self.assertIn("React preferences were left unchanged.", self.event_subscriptions_js)
+        self.assertIn('$("stream-events-json").value=JSON.stringify(next);notifyEventSettingsChanged();applyFilters();', self.event_subscriptions_js)
+        self.assertIn("applyFilters();", self.event_subscriptions_js)
+
+    def test_personality_preset_choices_match_the_current_settings_schema(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"personality_preset": {"Balanced companion", "Quiet observer"}', source)
+        self.assertNotIn('"personality_preset": {"Balanced companion", "Balanced companion"', source)
+
+    def test_dashboard_assets_have_safe_static_serving_route(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('self.path.startswith("/assets/")', source)
+        self.assertIn('asset_root = (Path(__file__).parent / "web" / "assets").resolve()', source)
+        self.assertIn("asset_root not in asset_path.parents", source)
+        self.assertIn('"X-Content-Type-Options", "nosniff"', source)
+
+    def test_shared_ui_helpers_and_event_guidance_are_separate_assets(self):
+        self.assertIn("window.LocalCastUI.setStatus", self.app_js)
+        self.assertIn("window.LocalCastEventGuidance", self.event_guidance)
+        self.assertIn("role", self.ui_core)
+        self.assertIn("--ui-color-page", self.tokens)
+    def test_event_guidance_handles_missing_or_non_string_event_names(self):
+        self.assertIn('const eventName=String(name||"Unknown event");', self.event_guidance)
+        self.assertIn('eventName.replace(/([a-z0-9])([A-Z])/g', self.event_guidance)
+        self.assertNotIn('const readable=name.replace(', self.event_guidance)
+
+    def test_localcast_ai_product_brand_is_visible(self):
+        self.assertIn("<title>LocalCast AI</title>", self.html)
+        self.assertIn("<strong>LocalCast AI</strong>", self.html)
+        self.assertIn("SELF-HOSTED STREAMING COMPANION", self.html)
+        self.assertIn("Your stream. Your companion. Your rules.", self.html)
+        self.assertNotIn("Saint Prototype NR5", self.html)
+        self.assertNotIn("Saint Prototypr NR5", self.html)
+        self.assertNotIn("saint_prototype_nr5", self.html)
+        self.assertNotIn("Number 5", self.html)
+        self.assertNotIn("Johnny 5-inspired", self.html)
+        self.assertNotIn("Number 5", self.app_js)
+        self.assertNotIn("Johnny 5-inspired", self.app_js)
+        self.assertNotIn("Number 5", self.event_guidance)
+
+    def test_system_workspace_intro_tracks_selected_destination_and_lan_warning_is_in_header(self):
+        self.assertIn('heading.textContent=title;', self.html)
+        self.assertIn('eyebrow.textContent="SYSTEM / "+(category?category.textContent.trim():"WORKSPACE");', self.html)
+        self.assertIn('data-workspace-panel-link="system-complete-supported-settings-inventory"', self.html)
+        self.assertIn("Configuration overview", self.html)
+        header_start = self.html.index('<header class="app-topbar">')
+        header_end = self.html.index("</header>", header_start)
+        header = self.html[header_start:header_end]
+        self.assertLess(header.index('<div class="topbar-brand">'), header.index('id="lan-access-warning"'))
+        self.assertLess(header.index('id="lan-access-warning"'), header.index('class="header-search"'))
+        self.assertIn("Private-network control is enabled.", header)
+        self.assertIn("never a detached banner", self.html)
+
+    def test_dashboard_header_fills_lan_warning_space_and_hides_search_results_until_needed(self):
+        self.assertIn(".lan-access-warning{position:relative;z-index:2;display:flex", self.css)
+        self.assertIn("flex:0 1 285px;max-width:285px", self.css)
+        self.assertIn(".header-search{flex:1 1 360px;min-width:220px;max-width:470px", self.css)
+        self.assertIn(".topbar-tools{flex:1 1 100%;justify-content:stretch;flex-wrap:wrap;gap:8px}", self.css)
+        self.assertIn("body:has(#dashboard:not(.hidden)) .header-search{flex:1 1 100%;width:100%;max-width:none}", self.css)
+        self.assertIn("top:calc(100% + 6px);left:0;right:0;z-index:200;width:100%", self.search_css)
+        self.assertIn("#settings-search-results[hidden]{display:none!important}", self.search_css)
+    def test_global_settings_search_indexes_accessible_controls_and_supports_keyboard_navigation(self):
+        self.assertIn('control.closest("label")', self.settings_search_js)
+        self.assertIn('getAttribute("aria-label")', self.settings_search_js)
+        self.assertIn('getAttribute("aria-describedby")', self.settings_search_js)
+        self.assertIn('control.textContent', self.settings_search_js)
+        self.assertIn('event.key==="Escape"', self.settings_search_js)
+        self.assertIn('event.key==="ArrowDown"', self.settings_search_js)
+        self.assertIn('input.setAttribute("aria-expanded"', self.settings_search_js)
+        self.assertIn('grid-template-columns:minmax(0,1fr)', self.css)
+        self.assertIn('z-index:200', self.search_css)
+    def test_global_search_indexes_workspace_context_and_supports_result_keyboard_navigation(self):
+        self.assertIn('querySelectorAll("[data-workspace-panel]")', self.settings_search_js)
+        self.assertIn('querySelectorAll("input,select,textarea,button,[role=button]")', self.settings_search_js)
+        self.assertIn('const terms=normalise(query).split(/\\s+/).filter(Boolean)', self.settings_search_js)
+        self.assertIn('const score=value=>{', self.settings_search_js)
+        self.assertIn('control.labels||[]', self.settings_search_js)
+        self.assertIn('getAttribute("aria-labelledby")', self.settings_search_js)
+        self.assertIn('while(ancestor){', self.settings_search_js)
+        self.assertIn('ancestor.hidden&&!advancedHidden', self.settings_search_js)
+        self.assertIn('ancestor.getAttribute("aria-hidden")==="true"', self.settings_search_js)
+        self.assertIn('labels.push(...labelledBy', self.settings_search_js)
+        self.assertIn('never index live field values', self.settings_search_js)
+        self.assertIn('role="option"', self.settings_search_js)
+        self.assertIn('event.key==="ArrowUp"', self.settings_search_js)
+        self.assertIn('item.control.focus({preventScroll:true})', self.settings_search_js)
+        self.assertIn('aria-controls="settings-search-results"', self.html)
+        self.assertIn('role="listbox"', self.html)
+        self.assertIn('z-index:200', self.search_css)
+
+    def test_global_search_uses_workspace_navigation_and_ranked_labelled_results(self):
+        self.assertIn('normalize("NFKC")', self.settings_search_js)
+        self.assertIn('querySelectorAll("[data-workspace-panel]")', self.settings_search_js)
+        self.assertIn('label[for]', self.settings_search_js)
+        self.assertIn('data-workspace-panel-link', self.settings_search_js)
+        self.assertIn('activateTab(item.tab)', self.settings_search_js)
+        self.assertIn('activateWorkspacePanel(item.panel.id)', self.settings_search_js)
+        self.assertIn('settings-search-result', self.settings_search_js)
+        self.assertIn('aria-live="polite"', self.html)
+        self.assertIn('.settings-search-result', self.search_css)
+        self.assertIn('#settings-search-results[hidden]{display:none!important}', self.search_css)
+    def test_quiet_sidebar_first_application_shell(self):
+        self.assertIn('<header class="app-topbar">', self.html)
+        self.assertIn('<div class="sidebar-brand">', self.html)
+        self.assertIn('id="settings-search"', self.html)
+        self.assertIn('id="lan-access-warning"', self.html)
+        self.assertIn("Open WebUI v0.11-inspired application shell", self.html)
+        self.assertIn("width:256px", self.html)
+        self.assertIn("background:#141414", self.html)
+        self.assertIn('<div class="topbar-tools">', self.html)
+        self.assertLess(self.html.index('<header class="app-topbar">'), self.html.index('<nav class="tabs"'))
+
+    def test_login_and_responsive_navigation_shell_refinements(self):
+        self.assertIn("body:has(#login:not(.hidden)) header.app-topbar", self.html)
+        self.assertIn("body:has(#login:not(.hidden)) #login{width:min(100%,480px)", self.html)
+        self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))", self.html)
+        self.assertIn("max-height:46vh", self.html)
+        self.assertIn('button[aria-current="page"]', self.html)
+        self.assertIn("max-width:1560px", self.html)
+
+    def test_primary_v11_controls_are_present(self):
+        required_ids = (
+            "configuration-overview-refresh", "configuration-overview",
+            "advanced-settings-search", "advanced-settings-save",
+            "settings-compatibility", "hardware-save", "profile-apply",
+            "permissions-save", "emergency-stop-toggle", "update-refresh",
+            "analytics-refresh", "capabilities-refresh", "backup-create",
+            "setup-event-preview", "setup-event-preview-result",
+            "security-access-status", "dashboard-token-rotate",
+        )
+        for element_id in required_ids:
+            with self.subTest(element_id=element_id):
+                self.assertIn(f'id="{element_id}"', self.html)
+
+    def test_settings_overview_and_apply_timing_have_live_feedback(self):
+        self.assertIn("Apply timing:", self.html)
+        self.assertIn("function pendingAdvancedSettingChanges()", self.html)
+        self.assertIn("function renderConfigurationOverview()", self.html)
+        self.assertIn("configuration-overview-grid", self.html)
+        self.assertIn("configuration-overview-workspace-links", self.html)
+        self.assertIn("Applied state not reported", self.html)
+        self.assertNotIn("JSON.stringify(hardware.desired", self.html)
+        self.assertNotIn("Hardware apply pending:", self.html)
+        self.assertIn('id="configuration-overview-status"', self.html)
+        self.assertIn('aria-live="polite"', self.html)
+
+    def test_complete_settings_inventory_categories_are_always_visible(self):
+        self.assertIn('section.className="settings-category-section"', self.html)
+        self.assertIn('heading.className="settings-category-heading"', self.html)
+        self.assertIn('grid.className="settings-category-grid"', self.html)
+        self.assertNotIn('document.createElement("details");details.open=!!query||groups.size<=2', self.html)
+        self.assertNotIn("#advanced-settings-list>details>summary", self.html)
+        self.assertIn("#advanced-settings-list>.settings-category-section", self.html)
+
+    def test_character_editor_has_persistent_named_character_library(self):
+        for element_id in ("character-library-select", "character-library-load", "character-library-create", "character-library-save", "character-library-delete"):
+            self.assertIn(f'id="{element_id}"', self.html)
+        self.assertIn('api("/api/v1/character/profiles"', self.html)
+        for action in ('action:"create"', 'action:"load"', 'action:"save"', 'action:"delete"'):
+            self.assertIn(action, self.html)
+
+    def test_character_library_supports_portable_json_import_and_export(self):
+        for element_id in ("character-library-export", "character-library-import", "character-library-import-file"):
+            self.assertIn(f'id="{element_id}"', self.html)
+        self.assertRegex(
+            self.html,
+            r'<button\b(?=[^>]*\bid="character-library-import")(?=[^>]*\bclass="secondary")[^>]*>Import character JSON</button>',
+        )
+        self.assertIn('$("character-library-import").onclick=()=> $("character-library-import-file").click()', self.html)
+        self.assertIn('action:"export"', self.html)
+        self.assertIn('action:"import"', self.html)
+        self.assertIn('accept=".json,application/json"', self.html)
+        self.assertIn('file.size>262144', self.html)
+
+    def test_offline_setup_preview_uses_local_only_endpoint(self):
+        self.assertIn('JSON.stringify({action:"offline_event_preview"})', self.html)
+        self.assertIn("No public output, Streamer.bot action, viewer-history write or live stream-state change occurred.", self.html)
+        self.assertIn('id="setup-event-preview"', self.html)
+
+    def test_access_mode_capability_evidence_and_update_notes_are_visible(self):
+        self.assertIn('id="security-access-status"', self.html)
+        self.assertIn("Current access mode: LAN", self.html)
+        self.assertIn("item.implementation_evidence", self.html)
+        self.assertIn("result.recovery_method", self.html)
+        self.assertIn("result.release_notes", self.html)
+
+    def test_events_and_reactions_workspace_has_conditional_per_event_guidance(self):
+        self.assertRegex(self.html, r'<button\b(?=[^>]*data-workspace-panel-link="streamerbot-event-settings")[^>]*>Events &amp; reactions</button>')
+        self.assertIn("<h2>Events &amp; reactions</h2>", self.html)
+        self.assertIn('id="event-reaction-guidance-json"', self.html)
+        self.assertIn('className="event-reaction-config";reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked);responseCheckbox.disabled=!checkbox.checked', self.html)
+        self.assertIn('dependencyHelp.textContent="Turn on Listen to enable React for this event."', self.html)
+        self.assertIn('dependencyHelp.hidden=checkbox.checked', self.html)
+        self.assertIn('responseCheckbox.addEventListener("change",function(){reactionConfig.hidden=!(checkbox.checked&&responseCheckbox.checked)})', self.html)
+        self.assertIn('responseCheckbox.disabled=!checkbox.checked', self.html)
+        self.assertIn("existing React choices and guidance are preserved.", self.html)
+        self.assertIn('responseHeading.title="Allow an AI response after this event is received. Requires On."', self.html)
+        self.assertIn('How should the bot react to this event?', self.html)
+        self.assertIn("const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name)", self.html)
+        self.assertIn('return eventKey&&typeof events[eventKey]==="string"?events[eventKey]:null', self.html)
+        self.assertIn('guidance.value=typeof savedGuidance==="string"?savedGuidance:suggestedGuidance', self.html)
+        self.assertIn("setOwnValue(events,eventKey,value)", self.html)
+        self.assertNotIn("if(!savedGuidance)setReactionGuidance", self.html)
+        self.assertNotIn("guidance.placeholder=suggestedGuidance", self.html)
+        self.assertIn("filled into this text box, not shown as placeholder text", self.html)
+        self.assertIn("the local model still generates a fresh, unique message each time", self.html)
+        self.assertIn('event_reaction_guidance_json:snapshot[\"event-reaction-guidance-json\"]', self.app_js)
+
+    def test_dashboard_what_happened_panel_is_the_bot_activity_timeline(self):
+        self.assertIn("Bot activity · events and chat", self.html)
+        self.assertIn('id="dashboard-bot-activity"', self.html)
+        self.assertIn('id="dashboard-bot-activity" class="live-dashboard-audit live-dashboard-log"', self.html)
+        self.assertIn("runtime.recent_activity", self.html)
+        self.assertIn("No bot activity yet. Incoming events and chatter interactions will appear here.", self.html)
+        self.assertNotIn("Recent recorded actions", self.html)
+
+    def test_dashboard_contains_responsive_and_keyboard_accessibility_hooks(self):
+        self.assertIn("@media", self.html)
+        self.assertIn("max-width", self.html)
+        self.assertIn('role="status"', self.html)
+        self.assertIn('aria-live="polite"', self.html)
+
+    def test_dashboard_stylesheet_has_no_dangling_selector_before_shell_rules(self):
+        self.assertNotIn(".header-search \\nbody:has(", self.css)
+        self.assertIn("body:has(#dashboard:not(.hidden)) main{", self.css)
+        self.assertIn("/* Authoritative shell geometry:", self.css)
+
+    def test_sidebar_workspace_links_resolve_to_unique_panels(self):
+        nav_start = self.html.index('<nav class="tabs"')
+        nav_end = self.html.index("</nav>", nav_start)
+        nav = self.html[nav_start:nav_end]
+        links = re.findall(r'data-workspace-panel-link="([^"]+)"', nav)
+        panels = re.findall(r'<section\b(?=[^>]*\bdata-workspace-panel)([^>]*)>', self.html)
+        panel_ids = [
+            match.group(1)
+            for attributes in panels
+            if (match := re.search(r'\bid="([^"]+)"', attributes))
+        ]
+        self.assertGreater(len(links), 0)
+        self.assertEqual(len(links), len(set(links)))
+        self.assertGreater(len(panel_ids), 0)
+        self.assertEqual(len(panel_ids), len(set(panel_ids)))
+        self.assertEqual(set(links), set(panel_ids))
+
+    def test_sidebar_shows_every_category_and_workspace_link_at_once(self):
+        nav_start = self.html.index('<nav class="tabs"')
+        nav_end = self.html.index("</nav>", nav_start)
+        nav = self.html[nav_start:nav_end]
+        self.assertNotIn('role="tablist"', nav)
+        self.assertEqual(nav.count('role="group"'), 9)
+        for category in ("dashboard", "companion", "stream", "models", "safety", "system"):
+            with self.subTest(category=category):
+                self.assertIn(f'data-workspace-subnav="{category}"', nav)
+        self.assertNotRegex(nav, r'data-workspace-subnav="[^"]+"[^>]*hidden')
+        self.assertIn('data-workspace-panel-link="setup-wizard"', nav)
+
+    def test_stale_saved_workspace_falls_back_to_tab_default(self):
+        self.assertIn('const savedIds=[sessionStorage.getItem("nr5-active-workspace-panel-"+storedTab),sessionStorage.getItem("nr5-active-workspace-panel-"+activeTab)]', self.app_js)
+        self.assertIn('savedPanel?.hasAttribute("data-workspace-panel")&&savedPanel.dataset.tabSection===activeTab', self.app_js)
+        self.assertIn('return document.querySelector(\'[data-tab-section="\'+activeTab+\'"][data-workspace-panel]:not([hidden])\')', self.app_js)
+        self.assertIn("activateWorkspacePanel(id)", self.app_js)
+    def test_sidebar_category_headings_are_prominent_and_top_clearance_is_reserved(self):
+        self.assertIn("Sidebar hierarchy and top clearance refinement", self.html)
+        self.assertIn("font-size:.78rem", self.html)
+        self.assertIn("font-weight:900", self.html)
+        self.assertIn("#dashboard>.tabs{padding-top:126px}", self.html)
+
+    def test_sidebar_category_items_are_indented_under_larger_headings(self):
+        self.assertIn("Sidebar category hierarchy: stronger titles and indented destinations", self.html)
+        self.assertIn("font-size:.88rem;font-weight:950", self.html)
+        self.assertIn("width:calc(100% - 12px);margin-left:12px;padding-left:15px", self.html)
+        self.assertIn(".workspace-subnav .system-nav-group{padding-left:8px}", self.html)
+
+    def test_notice_feedback_never_renders_as_a_floating_bar(self):
+        self.assertIn("Status feedback is inline; never reserve a floating/sticky notice bar.", self.html)
+        notice_rules = re.search(
+            r"/\* Status feedback is inline;[^*]+\*/\s*(#notice\{[^}]+\})\s*(#notice:not\(:empty\)\{[^}]+\})",
+            self.html,
+        )
+        self.assertIsNotNone(notice_rules)
+        notice_styles = " ".join(notice_rules.groups())
+        self.assertIn("#notice{position:static", notice_styles)
+        self.assertIn("display:none;min-height:0", notice_styles)
+        self.assertIn("#notice:not(:empty){display:block", notice_styles)
+        self.assertNotIn("position:sticky", notice_styles)
+        self.assertNotIn("backdrop-filter:blur", notice_styles)
+
+    def test_dashboard_topbar_stays_in_flow_and_reserves_content_space(self):
+        shell = self.html[self.html.index("/* Authoritative shell geometry:"):self.html.index("</style>")]
+        self.assertIn("position:sticky;top:0", shell)
+        self.assertIn("width:calc(100% - 256px)", shell)
+        self.assertIn("main{box-sizing:border-box;width:calc(100% - 256px);max-width:none;margin:0 0 0 256px;padding:26px", shell)
+        self.assertIn("@media(max-width:860px)", shell)
+        self.assertIn("position:relative;inset:auto;width:auto;height:auto", shell)
+        self.assertIn("main{box-sizing:border-box;width:auto;max-width:none;margin:0;padding:18px", shell)
+
+    def test_sidebar_workspace_navigation_is_always_visible_and_responsive(self):
+        self.assertIn("#dashboard>.tabs>.primary-tab-list{display:flex;flex-direction:column", self.css)
+        self.assertIn("@media(max-width:860px)", self.css)
+        self.assertIn("#dashboard>.tabs .workspace-subnav{flex:1 0 100%;width:100%", self.css)
+        self.assertIn('#dashboard>.tabs .workspace-subnav[hidden]{display:none!important}', self.css)
+        self.assertIn('sessionStorage.setItem("nr5-active-workspace-panel-"+tab,target.id)', self.app_js)
+    def test_overview_runtime_logs_focus_on_the_current_connection(self):
+        self.assertIn('id="runtime-log-label"', self.html)
+        self.assertIn("recentLogs.slice(latestConnection)", self.html)
+        self.assertIn("recentLogs.slice(-12)", self.html)
+        self.assertIn("Current connection activity", self.html)
+        self.assertIn("Recent runtime activity (last 12 entries)", self.html)
+
+
+    def test_hardware_dashboard_reads_nested_detection_snapshot(self):
+        start = self.app_js.index('async function refreshHardware({allowPending=false}={}){')
+        end = self.app_js.index('$("hardware-gpu-list").addEventListener("change",()=>{', start)
+        script = self.app_js[start:end]
+        self.assertIn('const h=result&&result.hardware,desired=result&&result.desired;', script)
+        self.assertIn('h.cpu.model', script)
+        self.assertIn('h.memory.total_bytes', script)
+        self.assertIn('Array.isArray(h?.gpus)', script)
+        self.assertIn('typeof gpu.name!==\"string\"', script)
+        self.assertIn('h.recommendations.backend_mode', script)
+        self.assertIn('result.desired.tuning_mode', script)
+        self.assertIn('typeof h.cpu.model!=="string"', script)
+        self.assertIn('Number.isFinite(h.cpu.logical_cores)', script)
+        self.assertIn('validGpuInventory', script)
+        self.assertIn('validGpuSelection', script)
+        self.assertIn('typeof result.restart_required!=="boolean"', script)
+        self.assertNotIn('const h=result;', script)
+
+    def test_streamerbot_workspace_sections_are_always_visible_cards(self):
+        self.assertRegex(self.html, r'<section\b(?=[^>]*\bid="streamerbot-discovery")(?=[^>]*\bdata-workspace-panel)[^>]*>\s*<h2>Streamer\.bot capabilities</h2>')
+        self.assertRegex(self.html, r'<section\b(?=[^>]*\bid="streamerbot-guarded-actions")(?=[^>]*\bdata-workspace-panel)[^>]*>\s*<h2>Guarded Streamer\.bot actions</h2>')
+        self.assertNotIn("streamerbot-collapsible", self.html)
+        self.assertNotIn("collapsible-content", self.html)
+        self.assertNotIn("event-source-details", self.html)
+        self.assertNotIn("event-source-summary", self.html)
+        self.assertIn('const card=document.createElement("article");card.className="card event-source-card"', self.html)
+        self.assertNotIn("<details><summary><span><strong>Streamer.bot capabilities", self.html)
+
+    def test_streamerbot_capability_refresh_polls_until_discovery_finishes(self):
+        self.assertIn('while(result&&result.status==="refreshing"&&polls<40)', self.html)
+        self.assertIn('window.setTimeout(resolve,1500)', self.html)
+        self.assertIn('Discovery is taking longer than expected.', self.html)
+
+
+    def test_streamerbot_capability_refresh_uses_its_own_function_name(self):
+        self.assertIn("async function refreshStreamerBotCapabilities({afterRequest=false}={})", self.html)
+        self.assertIn("refreshStreamerBotCapabilities", self.app_js)
+        self.assertIn("refreshStreamerBotCapabilities", self.app_js)
+        self.assertNotIn("void refreshCapabilities();", self.html)
+        self.assertIn('"0 "+label.toLowerCase()+" discovered."', self.html)
+        # The separate product-capabilities panel retains its own refresh handler.
+        self.assertIn('$("capabilities-refresh").onclick=refreshCapabilities;', self.html)
+
+
+    def test_settings_search_exposes_combobox_and_listbox_relationship(self):
+        start = self.index_html.index('id="settings-search"')
+        end = self.index_html.index(">", start)
+        search_input = self.index_html[start:end]
+        self.assertIn('role="combobox"', search_input)
+        self.assertIn('aria-haspopup="listbox"', search_input)
+        self.assertIn('aria-controls="settings-search-results"', search_input)
+        self.assertIn('role="listbox"', self.index_html)
+        self.assertIn('aria-label="Settings search results"', self.index_html)
+
+    def test_settings_search_keeps_focus_on_the_selected_destination(self):
+        start = self.settings_search_js.index("const openResult=item=>{")
+        end = self.settings_search_js.index("items.forEach((item,index)=>{", start)
+        open_result = self.settings_search_js[start:end]
+        self.assertIn('target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})', open_result)
+        self.assertIn('item.control.focus({preventScroll:true})', open_result)
+        self.assertIn('item.panel.querySelector(":scope > h2")||item.panel', open_result)
+        self.assertIn('heading.focus({preventScroll:true})', open_result)
+        self.assertNotIn("input.focus()", open_result)
+
+    def test_dashboard_refresh_starts_before_optional_configuration_overview(self):
+        start = self.app_js.index("async function unlockDashboard(){")
+        end = self.app_js.index('$(\"unlock\").onclick=unlockDashboard;', start)
+        unlock = self.app_js[start:end]
+        self.assertLess(unlock.index("void refreshLiveDashboard();"), unlock.index("await refreshConfigurationOverview()"))
+        self.assertIn('window.setInterval(()=>{if(hasDashboardSession()){void refresh();void refreshLiveDashboard()}},5000)', unlock)
+        self.assertIn('try{await refreshConfigurationOverview()}catch(error){console.warn("Configuration overview could not be refreshed:",error)}', unlock)
+    def test_dashboard_controls_have_accessible_names_and_shared_confirmation(self):
+        for control_id in (
+            "character-profile-versions", "action-select", "hf-direct-url", "model-search",
+            "model-results", "model-library", "advanced-settings-search",
+            "config-transfer-json", "dashboard-token-new",
+        ):
+            self.assertIn('id="' + control_id + '"', self.index_html)
+        for accessible_name in (
+            "Select a previous character profile version", "Select a Streamer.bot action",
+            "Direct Hugging Face GGUF download URL", "Search model repositories",
+            "Search results for model repositories", "Downloaded GGUF model library",
+            "Filter all supported settings", "Configuration export or import JSON",
+            "New dashboard access token",
+        ):
+            self.assertIn('aria-label="' + accessible_name + '"', self.index_html)
+        self.assertIn('id="action-confirmation-dialog"', self.index_html)
+        self.assertIn('aria-describedby="action-confirmation-message"', self.index_html)
+        self.assertIn("function confirmAction(message,options={})", self.ui_core)
+        self.assertIn("await window.LocalCastUI.confirmAction(", self.app_js)
+        # Native confirmation is retained only for leaving Advanced mode with unsaved drafts;
+        # consequential mutations use the shared, accessible confirmation dialog.
+        self.assertIn("window.confirm(", self.app_js)
+        self.assertIn("Switching to Basic mode will ", self.app_js)
+        self.assertIn("await window.LocalCastUI.confirmAction(", self.app_js)
+        self.assertIn("Permanently delete the owner-managed viewer profile and its associated viewer-memory record", self.app_js)
+
+    def test_manual_workspace_statuses_use_polite_atomic_announcements(self):
+        for element_id in (
+            "event-subscription-status", "model-selection-status", "digest-status",
+            "facts-status", "continuity-status", "hardware-apply-status",
+            "offline-mode-status", "event-category-visibility-status",
+        ):
+            start = self.html.index('id="' + element_id + '"')
+            opening = self.html.rfind("<", 0, start)
+            closing = self.html.index(">", start)
+            tag = self.html[opening:closing]
+            self.assertIn('role="status"', tag)
+            self.assertIn('aria-live="polite"', tag)
+            self.assertIn('aria-atomic="true"', tag)
+
+
+    def test_disabled_model_and_setup_actions_reference_status_explanations(self):
+        self.assertIn('aria-describedby="model-download-help"', self.index_html)
+        self.assertIn('id="model-download-help"', self.index_html)
+        self.assertIn('aria-describedby="setup-complete-help"', self.index_html)
+        self.assertIn('aria-describedby="setup-reopen-help"', self.index_html)
+        self.assertIn('id="setup-complete-help"', self.index_html)
+        self.assertIn('id="setup-reopen-help"', self.index_html)
+        self.assertIn('This repository is not public. The dashboard downloader only downloads public GGUF repositories.', self.model_manager_js)
+        self.assertIn('A download is already in progress. Wait for it to finish or cancel it before starting another.', self.model_manager_js)
+
+    def test_advanced_settings_explain_read_only_and_pending_reset_controls(self):
+        self.assertIn('const updateControlHelp=()=>{const resetPending=pendingSettingResets.has(item.key)', self.app_js)
+        self.assertIn('"Read-only here. Manage this setting in "+(item.dedicated_label||"its dedicated workspace")', self.app_js)
+        self.assertIn('This setting will use its runtime default when the pending changes are saved.', self.app_js)
+        self.assertIn('if(!controlHelp.hidden)describedBy.push(controlHelp.id);control.setAttribute("aria-describedby",describedBy.join(" "))', self.app_js)
+        self.assertIn("updateControlHelp();renderConfigurationOverview()", self.app_js)
+
+    def test_model_download_help_tracks_the_current_download_state(self):
+        self.assertIn("const downloadHelp=active?", self.model_manager_js)
+        self.assertIn('!selectedModelDetails?"Inspect a public repository and select a GGUF file to enable downloading."', self.model_manager_js)
+        self.assertIn('selectedModelDetails.access!=="public"?"This repository is not public.', self.model_manager_js)
+        self.assertIn('!modelFiles.length?"Choose a GGUF file from this public repository before downloading."', self.model_manager_js)
+        self.assertIn('$("model-download-help").textContent=downloadHelp', self.model_manager_js)
+
+    def test_disabled_hardware_and_streamerbot_choices_explain_why(self):
+        self.assertIn('id="hardware-mode-help"', self.index_html)
+        self.assertIn('<option value="cuda" disabled>CUDA GPU offload (check hardware first)</option>', self.index_html)
+        self.assertIn('id="hardware-gpu-telemetry-status" class="muted" role="status" aria-live="off" aria-atomic="true"', self.index_html)
+        self.assertIn('aria-describedby="hardware-mode-help"', self.index_html)
+        self.assertIn('CUDA GPU offload (no supported GPU detected)', self.app_js)
+        self.assertIn('Choose Manual only when you want to manage those values yourself.', self.index_html)
+        self.assertIn('(disabled in Streamer.bot)', self.app_js)
+        self.assertIn('This action is disabled in Streamer.bot. Enable it there before using it.', self.app_js)
+
+    def test_dashboard_status_renderers_use_shared_announcement_helper(self):
+        self.assertIn("function announceStatus(id,message)", self.app_js)
+        self.assertIn("window.LocalCastUI.announce(node,message)", self.app_js)
+        direct_status_writes = re.findall(
+            r'\$\("([a-z0-9-]*status)"\)\.textContent\s*=',
+            self.app_js,
+        )
+        # These two editor-local fields also carry inline validation and dirty-draft
+        # guidance; dashboard/runtime announcements use the shared helper instead.
+        self.assertTrue(set(direct_status_writes).issubset({
+            "character-guidance-status",
+            "viewer-retention-status",
+        }))
+        for excluded in ("model-download-status", "hardware-gpu-telemetry-status", "dashboard-gpu-status", "llama-status"):
+            self.assertIn('"' + excluded + '"', self.app_js)
+        self.assertIn('node.setAttribute("aria-atomic","true")', self.ui_core)
+        self.assertIn("if(node.textContent===nextMessage&&node.className===nextClass)return", self.ui_core)
+        self.assertIn("function announceStatusNode(node,message)", self.app_js)
+        self.assertIn("announceStatus(id,label)", self.app_js)
+        self.assertIn("function renderEventSubscriptions(){return window.LocalCastEventSubscriptions.renderSubscriptions()}", self.app_js)
+        self.assertIn("function renderSubscriptions(){", self.event_subscriptions_js)
+        self.assertNotIn("status.textContent=", self.event_subscriptions_js)
+
+
+    def test_every_catalog_event_gets_source_and_event_specific_suggested_guidance(self):
+        self.assertIn('For this "+category+" event ("+readable+")', self.html)
+        self.assertIn('For this "+category+" event ("+readable+"): infer the event\'s purpose only from its name and payload', self.event_guidance)
+        self.assertIn('const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name)', self.html)
+
+if __name__ == "__main__":
+    unittest.main()

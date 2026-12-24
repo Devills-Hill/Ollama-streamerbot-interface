@@ -1,0 +1,135 @@
+"""Tests for bounded, non-blocking typed dispatch handoff."""
+import unittest
+import threading
+
+from command_redeem_queue import BoundedDispatchQueue
+
+
+class BoundedDispatchQueueTests(unittest.TestCase):
+    def test_empty_generic_worker_poll_returns_false(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertFalse(dispatch.run_one(lambda _: self.fail("no event expected")))
+        self.assertEqual(dispatch.size, 0)
+
+    def test_requires_verified_provider_event_id(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertEqual(dispatch.submit("", {}, {})[1], "provider_event_id_required")
+        self.assertEqual(dispatch.submit(None, {}, {})[1], "provider_event_id_required")
+
+    def test_queue_is_bounded_and_producer_does_not_block(self):
+        dispatch = BoundedDispatchQueue(maxsize=1)
+        self.assertTrue(dispatch.submit("event-1", {"id": "p"}, {})[0])
+        self.assertEqual(dispatch.submit("event-2", {"id": "p"}, {})[1], "queue_full")
+        self.assertEqual(dispatch.dropped, 1)
+        self.assertEqual(dispatch.size, 1)
+
+    def test_duplicate_is_suppressed_until_dedupe_eviction(self):
+        dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
+        self.assertTrue(dispatch.submit("event-1", {}, {})[0])
+        self.assertEqual(dispatch.submit("event-1", {}, {})[1], "duplicate")
+        self.assertTrue(dispatch.submit("event-2", {}, {})[0])
+        # Both IDs are still pending, so neither may be evicted to make room.
+        self.assertEqual(dispatch.submit("event-1", {}, {})[1], "duplicate")
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        # Completed IDs are subject to the bounded historical cache.
+        self.assertLessEqual(len(dispatch._seen), 1)
+        self.assertTrue(dispatch.submit("event-1", {}, {})[0])
+
+    def test_concurrent_submit_of_same_id_enqueues_exactly_once(self):
+        dispatch = BoundedDispatchQueue(maxsize=8)
+        barrier = threading.Barrier(8)
+        results = []
+        result_lock = threading.Lock()
+
+        def submit():
+            barrier.wait()
+            result = dispatch.submit("one-delivery", {}, {})
+            with result_lock:
+                results.append(result)
+
+        workers = [threading.Thread(target=submit) for _ in range(8)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=2)
+        self.assertTrue(all(not worker.is_alive() for worker in workers))
+        self.assertEqual(sum(1 for ok, _ in results if ok), 1)
+        self.assertEqual(sum(1 for ok, reason in results if reason == "duplicate"), 7)
+        self.assertEqual(dispatch.size, 1)
+
+    def test_pending_ids_are_not_evicted_from_duplicate_cache(self):
+        dispatch = BoundedDispatchQueue(maxsize=4, dedupe_entries=1)
+        self.assertEqual(dispatch.submit("event-1", {}, {}), (True, "queued"))
+        self.assertEqual(dispatch.submit("event-2", {}, {}), (True, "queued"))
+        # The cache may temporarily exceed its target rather than evict an ID
+        # whose event is still waiting in the queue.
+        self.assertEqual(dispatch.submit("event-1", {}, {})[1], "duplicate")
+        self.assertFalse(dispatch.release_event_id("event-1"))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        # Once processing is complete, normal bounded eviction can resume.
+        self.assertLessEqual(len(dispatch._seen), 1)
+
+    def test_worker_receives_snapshotted_envelope_and_marks_task_done(self):
+        dispatch = BoundedDispatchQueue()
+        profile = {"id": "command:hello"}
+        context = {"kind": "command"}
+        self.assertTrue(dispatch.submit("provider-123", profile, context)[0])
+        profile["id"] = "mutated"
+        context["kind"] = "mutated"
+        received = []
+        self.assertTrue(dispatch.run_one(received.append))
+        self.assertEqual(received[0].provider_event_id, "provider-123")
+        self.assertEqual(received[0].profile, {"id": "command:hello"})
+        self.assertEqual(received[0].context, {"kind": "command"})
+        self.assertEqual(dispatch.size, 0)
+        dispatch._queue.join()
+
+    def test_generic_worker_failure_releases_delivery_for_retry(self):
+        dispatch = BoundedDispatchQueue()
+        self.assertTrue(dispatch.submit("retry-id", {}, {})[0])
+        self.assertFalse(dispatch.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("temporary"))))
+        self.assertEqual(dispatch.submit("retry-id", {}, {}), (True, "queued"))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+
+    def test_fatal_generic_worker_failure_releases_delivery_and_keeps_queue_usable(self):
+        dispatch = BoundedDispatchQueue()
+        dispatch.submit("fatal-id", {}, {})
+        self.assertFalse(dispatch.run_one(
+            lambda _: (_ for _ in ()).throw(SystemExit("sensitive payload"))))
+        self.assertEqual(dispatch.submit("fatal-id", {}, {}), (True, "queued"))
+        received = []
+        self.assertTrue(dispatch.run_one(received.append))
+        self.assertEqual(len(received), 1)
+        dispatch._queue.join()
+
+    def test_fatal_processor_failure_completes_task_and_allows_next_event(self):
+        dispatch = BoundedDispatchQueue()
+        dispatch.submit("fatal-processor", {}, {})
+        self.assertEqual(dispatch.process_one(
+            lambda _: (_ for _ in ()).throw(SystemExit("sensitive payload"))),
+            (True, None))
+        dispatch.submit("next-event", {}, {})
+        received = []
+        self.assertEqual(dispatch.process_one(received.append), (True, None))
+        # The callback returned the append result (None), and both tasks were
+        # acknowledged; a later event remains processable.
+        self.assertEqual(dispatch.size, 0)
+        dispatch._queue.join()
+
+    def test_handler_exception_does_not_leave_queue_task_unfinished(self):
+        dispatch = BoundedDispatchQueue()
+        dispatch.submit("provider-1", {}, {})
+        self.assertFalse(dispatch.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("failed"))))
+        self.assertTrue(dispatch.submit("provider-2", {}, {})[0])
+        completed = []
+        self.assertTrue(dispatch.run_one(completed.append))
+        self.assertEqual(len(completed), 1)
+        dispatch._queue.join()
+
+
+if __name__ == "__main__":
+    unittest.main()

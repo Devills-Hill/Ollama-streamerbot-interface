@@ -1,0 +1,1103 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from action_definitions import ActionDefinitionStore, validate_action_definition
+
+
+def sample_action():
+    return {
+        "schema_version": 1, "id": "welcome", "name": "Welcome", "group": "Chat",
+        "description": "A safe draft workflow", "enabled": False,
+        "options": {"enabled": False, "concurrent": False, "always_run": False,
+                    "exclude_from_history": False, "random_weight": 2, "queue": "default"},
+        "triggers": [{"id": "chat-trigger", "type": "chat.message", "enabled": True,
+                      "config": {"contains": "!hello"}}],
+        "subactions": [
+            {"id": "delay-1", "type": "delay", "enabled": True,
+             "name": "Wait", "config": {"milliseconds": 250}},
+            {"id": "random-1", "type": "random.number", "enabled": True,
+             "name": "Pick", "config": {"minimum": 1, "maximum": 10}},
+        ],
+    }
+
+
+class ActionDefinitionTests(unittest.TestCase):
+    def test_membership_group_condition_schema_requires_group_id_and_membership_operator(self):
+        valid = sample_action()
+        valid["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Regular viewer",
+            "config": {"source": "membership_group", "group_id": "regulars", "operator": "is_member"},
+            "children": [],
+        }]
+        validated = validate_action_definition(valid)
+        self.assertEqual(validated["subactions"][0]["config"]["group_id"], "regulars")
+        invalid = sample_action()
+        invalid["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Invalid membership",
+            "config": {"source": "membership_group", "group_id": "regulars", "operator": "equals", "value": True},
+            "children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
+
+    def test_switch_schema_accepts_typed_cases_and_final_default(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "switch", "type": "logic.switch", "enabled": True,
+            "name": "Mode", "config": {"source": "variable", "name": "mode"},
+            "children": [
+                {"id": "case-one", "type": "logic.case", "enabled": True, "name": "One",
+                 "config": {"value": 1}, "children": []},
+                {"id": "case-text", "type": "logic.case", "enabled": True, "name": "Text",
+                 "config": {"value": "1"}, "children": []},
+                {"id": "default", "type": "logic.default", "enabled": True, "name": "Default",
+                 "config": {}, "children": []},
+            ],
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual([branch["type"] for branch in validated["subactions"][0]["children"]],
+                         ["logic.case", "logic.case", "logic.default"])
+
+    def test_switch_schema_rejects_duplicate_cases_bad_default_and_orphan_branch(self):
+        base = sample_action()
+        switch = {
+            "id": "switch", "type": "logic.switch", "enabled": True, "name": "Mode",
+            "config": {"source": "variable", "name": "mode"},
+            "children": [
+                {"id": "case-a", "type": "logic.case", "enabled": True, "name": "A",
+                 "config": {"value": "same"}, "children": []},
+                {"id": "case-b", "type": "logic.case", "enabled": True, "name": "B",
+                 "config": {"value": "same"}, "children": []},
+            ],
+        }
+        base["subactions"] = [switch]
+        with self.assertRaises(ValueError):
+            validate_action_definition(base)
+        base = sample_action()
+        switch["children"] = [
+            {"id": "default", "type": "logic.default", "enabled": True, "name": "Default", "config": {}, "children": []},
+            {"id": "case-a", "type": "logic.case", "enabled": True, "name": "A", "config": {"value": 1}, "children": []},
+        ]
+        base["subactions"] = [switch]
+        with self.assertRaises(ValueError):
+            validate_action_definition(base)
+        base = sample_action()
+        base["subactions"] = [{
+            "id": "orphan", "type": "logic.case", "enabled": True, "name": "Orphan",
+            "config": {"value": 1}, "children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(base)
+
+    def test_normalizes_defaults_and_preserves_order(self):
+        action = validate_action_definition(sample_action())
+        self.assertEqual(action["id"], "welcome")
+        self.assertEqual([step["id"] for step in action["subactions"]], ["delay-1", "random-1"])
+        self.assertEqual(action["options"]["queue"], "default")
+
+    def test_rejects_unknown_trigger_and_subaction_types(self):
+        action = sample_action()
+        action["triggers"][0]["type"] = "arbitrary.python"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action = sample_action()
+        action["subactions"][0]["type"] = "shell.execute"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_rejects_unbounded_or_invalid_delay_and_random_bounds(self):
+        action = sample_action()
+        action["subactions"][0]["config"]["milliseconds"] = 3_600_001
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action = sample_action()
+        action["subactions"][1]["config"] = {"minimum": 10, "maximum": 1}
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_rejects_duplicate_nested_ids_and_unknown_fields(self):
+        action = sample_action()
+        action["subactions"][1]["id"] = action["subactions"][0]["id"]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action = sample_action()
+        action["arbitrary"] = "not accepted"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+
+    def test_supports_nested_group_steps_and_rejects_children_on_leaf_steps(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "group-1", "type": "group", "enabled": True, "name": "Nested",
+            "config": {}, "children": [{
+                "id": "child-1", "type": "delay", "enabled": True,
+                "name": "Wait", "config": {"milliseconds": 10}
+            }]
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["subactions"][0]["children"][0]["id"], "child-1")
+        action["subactions"][0]["type"] = "delay"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_group_random_selection_requires_boolean(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "group-1", "type": "group", "enabled": True, "name": "Weighted",
+            "config": {"random": "yes"}, "children": []
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_action_step_weights_are_bounded_and_round_trip(self):
+        action = sample_action()
+        action["subactions"][0]["weight"] = 7
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["subactions"][0]["weight"], 7)
+        action["subactions"][0]["weight"] = 0
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_random_number_float_mode_is_validated_and_rejects_integer_bounds(self):
+        item = definition()
+        item["subactions"] = [{
+            "id": "rng", "type": "random.number", "enabled": True,
+            "name": "Random", "config": {"mode": "float"},
+        }]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"]["mode"], "float")
+        item["subactions"][0]["config"]["minimum"] = 0
+        with self.assertRaises(ValueError):
+            validate_action_definition(item)
+
+    def test_validates_increment_amount_and_random_result_variable(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "inc", "type": "variable.increment", "enabled": True,
+            "name": "Increment", "config": {"name": "count", "amount": 1.5},
+        }]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["amount"], 1.5)
+        for invalid in (True, "2", float("inf"), float("nan")):
+            action["subactions"][0]["config"]["amount"] = invalid
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+        action["subactions"] = [{
+            "id": "rng", "type": "random.number", "enabled": True,
+            "name": "Random", "config": {"minimum": 1, "maximum": 2, "variable": ""},
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+    def test_reward_redemption_trigger_filters_are_typed_and_bounded(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "reward-trigger", "type": "channel.reward_redemption", "enabled": True,
+            "config": {"reward_id": "reward-1", "status": "unfulfilled",
+                       "minimum_cost": 100, "maximum_cost": 500,
+                       "user_input_contains": "hello"},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["triggers"][0]["config"]["minimum_cost"], 100)
+        for config in (
+            {"status": "pending"},
+            {"status": ["unfulfilled"]},
+            {"minimum_cost": True},
+            {"maximum_cost": 10_000_001},
+            {"minimum_cost": 501, "maximum_cost": 500},
+            {"reward_id": ""},
+            {"unknown_filter": "x"},
+        ):
+            action["triggers"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
+    def test_chat_send_requires_bounded_message_and_supported_platform(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "send", "type": "chat.send", "enabled": True,
+            "name": "Send", "config": {"message": "Hello ${viewer}", "platform": "twitch"},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["subactions"][0]["config"]["platform"], "twitch")
+        for config in (
+            {"message": ""},
+            {"message": "x" * 1001},
+            {"message": "x" * 501, "platform": "twitch"},
+            {"message": "hello", "platform": ["twitch"]},
+            {"message": "hello", "platform": "discord"},
+            {"message": "hello", "unknown": True},
+        ):
+            action["subactions"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
+    def test_chat_reply_requires_bounded_message_and_no_untrusted_target(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "reply", "type": "chat.reply", "enabled": True,
+            "name": "Reply", "config": {"message": "Hello ${viewer}"},
+        }]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["type"], "chat.reply")
+        for config in ({"message": ""}, {"message": "x" * 501},
+                       {"message": "hello", "reply_parent_message_id": "forged"}):
+            action["subactions"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
+    def test_native_local_subactions_reject_unknown_config_fields(self):
+        cases = [
+            ("delay", {"milliseconds": 10, "shell": "no"}),
+            ("variable.set", {"name": "x", "value": 1, "extra": True}),
+            ("variable.increment", {"name": "x", "amount": 1, "extra": True}),
+            ("random.number", {"minimum": 1, "maximum": 2, "extra": True}),
+            ("action.run", {"action_id": "other", "extra": True}),
+        ]
+        for kind, config in cases:
+            with self.subTest(kind=kind):
+                action = sample_action()
+                action["subactions"] = [{
+                    "id": "step", "type": kind, "enabled": True,
+                    "name": kind, "config": config,
+                }]
+                with self.assertRaises(ValueError):
+                    validate_action_definition(action)
+
+    def test_native_local_subaction_typed_values_enforce_numeric_bounds(self):
+        cases = [
+            ("delay", {"milliseconds": True}),
+            ("delay", {"milliseconds": 3_600_001}),
+            ("variable.increment", {"name": "x", "amount": float("inf")}),
+            ("random.number", {"minimum": 2, "maximum": 1}),
+            ("random.number", {"minimum": 0, "maximum": 1, "variable": ""}),
+        ]
+        for kind, config in cases:
+            with self.subTest(kind=kind, config=config):
+                action = sample_action()
+                action["subactions"] = [{
+                    "id": "step", "type": kind, "enabled": True,
+                    "name": kind, "config": config,
+                }]
+                with self.assertRaises(ValueError):
+                    validate_action_definition(action)
+
+    def test_log_write_has_bounded_typed_configuration(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "log", "type": "log.write", "enabled": True,
+            "name": "Log", "config": {"message": "hello ${viewer}", "level": "warning"},
+        }]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["level"], "warning")
+        for config in ({"message": ""}, {"message": "x" * 2001},
+                       {"message": "hello", "level": "critical"},
+                       {"message": "hello", "level": []},
+                       {"message": "hello", "path": "/tmp/file"}):
+            action["subactions"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
+    def test_chat_message_and_command_trigger_filters_are_typed_and_bounded(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "message", "type": "chat.message", "enabled": True,
+            "config": {"message_contains": "hello", "platform": "twitch"},
+        }, {
+            "id": "command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!hello", "case_sensitive": True},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["triggers"][1]["config"]["command"], "!hello")
+        self.assertTrue(normalized["triggers"][1]["config"]["case_sensitive"])
+        for trigger_type, config in (
+            ("chat.message", {"message_contains": "x" * 501}),
+            ("chat.message", {"regex": ".*"}),
+            ("chat.command", {"command": "hello"}),
+            ("chat.command", {"command": "!two words"}),
+            ("chat.command", {"command": "!hello", "case_sensitive": "yes"}),
+            ("chat.command", {"command": "!hello", "extra": True}),
+        ):
+            action["triggers"] = [{
+                "id": "bad", "type": trigger_type, "enabled": True, "config": config,
+            }]
+            with self.subTest(trigger_type=trigger_type, config=config):
+                with self.assertRaises(ValueError):
+                    validate_action_definition(action)
+
+    def test_legacy_chat_message_contains_filter_is_normalized(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "message", "type": "chat.message", "enabled": True,
+            "config": {"contains": "!hello"},
+        }]
+        normalized = validate_action_definition(action)
+        self.assertEqual(normalized["triggers"][0]["config"], {"message_contains": "!hello"})
+
+    def test_store_revision_checked_create_update_delete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            initial = store.snapshot()
+            self.assertEqual(initial["revision"], 0)
+            created = store.save(sample_action(), 0)
+            self.assertEqual(created["revision"], 1)
+            updated_action = sample_action()
+            updated_action["name"] = "Welcome updated"
+            updated = store.save(updated_action, 1)
+            self.assertEqual(updated["revision"], 2)
+            self.assertEqual(updated["actions"][0]["name"], "Welcome updated")
+            with self.assertRaises(RuntimeError):
+                store.save(sample_action(), 1)
+            deleted = store.delete("welcome", 2)
+            self.assertEqual(deleted["revision"], 3)
+            self.assertEqual(deleted["actions"], [])
+
+    def test_store_duplicate_creates_disabled_copy_with_fresh_id_and_preserves_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            source = sample_action()
+            source["enabled"] = True
+            source["options"]["enabled"] = True
+            source["triggers"] = [{"id": "manual-trigger", "type": "manual", "enabled": True, "config": {}}]
+            source["subactions"] = [{"id": "step-1", "type": "log.write", "enabled": True,
+                                     "config": {"message": "keep this step"}}]
+            store.save(source, 0)
+            duplicated = store.duplicate("welcome", "welcome-copy", 1)
+            self.assertEqual(duplicated["revision"], 2)
+            original, copied = duplicated["actions"]
+            self.assertEqual(original["id"], "welcome")
+            self.assertTrue(original["enabled"])
+            self.assertEqual(copied["id"], "welcome-copy")
+            self.assertEqual(copied["name"], "Welcome (Copy)")
+            self.assertFalse(copied["enabled"])
+            self.assertFalse(copied["options"]["enabled"])
+            self.assertEqual(copied["triggers"], original["triggers"])
+            self.assertEqual(copied["subactions"], original["subactions"])
+
+    def test_store_duplicate_rejects_stale_revision_missing_source_and_duplicate_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.duplicate("welcome", "copy", 0)
+            with self.assertRaises(KeyError):
+                store.duplicate("missing", "copy", 1)
+            with self.assertRaisesRegex(ValueError, "already in use"):
+                store.duplicate("welcome", "welcome", 1)
+            self.assertEqual(store.snapshot()["revision"], 1)
+
+    def test_store_rejects_corrupt_document(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            path.write_text(json.dumps({"schema_version": 99, "revision": 0, "actions": []}))
+            with self.assertRaises(ValueError):
+                ActionDefinitionStore(path).snapshot()
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class SandboxedFileExistenceDefinitionTests(unittest.TestCase):
+    def test_file_and_folder_existence_schemas_normalize_paths_and_defaults(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "file", "type": "file.exists", "enabled": True,
+            "name": "Check file", "config": {"path": r"assets\welcome.txt"},
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(validated["subactions"][0]["config"], {
+            "path": "assets/welcome.txt", "variable_name": "fileExists",
+        })
+
+        action["subactions"] = [{
+            "id": "folder", "type": "folder.exists", "enabled": True,
+            "name": "Check folder", "config": {"path": "assets", "variable_name": "hasAssets"},
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(validated["subactions"][0]["config"]["variable_name"], "hasAssets")
+
+    def test_file_and_folder_existence_schemas_reject_escape_paths_and_unknown_fields(self):
+        for kind, path in (
+            ("file.exists", "../secret.txt"),
+            ("folder.exists", "/etc"),
+            ("file.exists", "C:/Windows"),
+            ("folder.exists", "assets/../../secret"),
+        ):
+            with self.subTest(kind=kind, path=path):
+                action = sample_action()
+                action["subactions"] = [{
+                    "id": "check", "type": kind, "enabled": True,
+                    "name": "Check", "config": {"path": path},
+                }]
+                with self.assertRaises(ValueError):
+                    validate_action_definition(action)
+
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "check", "type": "file.exists", "enabled": True,
+            "name": "Check", "config": {"path": "safe.txt", "arbitrary": True},
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+
+class NativeSubscriptionTriggerConfigTests(unittest.TestCase):
+    def test_subscription_trigger_accepts_bounded_tier_and_gift_filters(self):
+        from action_definitions import validate_action_definition
+        definition = {"id": "subscription-filter", "name": "Subscription filter",
+            "enabled": True, "options": {"enabled": True},
+            "triggers": [{"id": "sub-trigger", "type": "channel.subscription",
+                "enabled": True, "config": {"tier": "2000", "is_gift": True}}],
+            "subactions": []}
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["triggers"][0]["config"]["tier"], "2000")
+        self.assertIs(normalized["triggers"][0]["config"]["is_gift"], True)
+
+    def test_subscription_trigger_rejects_invalid_tier_gift_and_unknown_fields(self):
+        from action_definitions import validate_action_definition
+        for config in ({"tier": "4000"}, {"tier": True}, {"is_gift": "yes"}, {"unknown": 1}):
+            definition = {"id": "subscription-filter", "name": "Subscription filter",
+                "enabled": True, "options": {"enabled": True},
+                "triggers": [{"id": "sub-trigger", "type": "channel.subscription",
+                    "enabled": True, "config": config}], "subactions": []}
+            with self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
+class FollowRaidTriggerConfigTests(unittest.TestCase):
+    def _definition(self, trigger_type, config):
+        return {"id": "event-filter", "name": "Event filter", "enabled": True,
+            "options": {"enabled": True}, "triggers": [{"id": "event-trigger",
+            "type": trigger_type, "enabled": True, "config": config}], "subactions": []}
+
+    def test_follow_accepts_only_common_identity_filters(self):
+        action = self._definition("channel.follow", {"channel_id": "channel-1", "actor_id": "viewer-1"})
+        self.assertEqual(validate_action_definition(action)["triggers"][0]["config"], action["triggers"][0]["config"])
+        with self.assertRaises(ValueError):
+            validate_action_definition(self._definition("channel.follow", {"minimum_viewers": 5}))
+
+    def test_raid_viewer_bounds_and_source_channel_are_validated(self):
+        config = {"source_channel_id": "raider-1", "minimum_viewers": 5, "maximum_viewers": 50}
+        action = self._definition("channel.raid", config)
+        self.assertEqual(validate_action_definition(action)["triggers"][0]["config"], config)
+        for invalid in ({"minimum_viewers": True}, {"maximum_viewers": -1},
+                        {"minimum_viewers": 9, "maximum_viewers": 2},
+                        {"source_channel_id": ""}, {"unknown": 1}):
+            with self.assertRaises(ValueError):
+                validate_action_definition(self._definition("channel.raid", invalid))
+
+
+class StreamLifecycleTriggerConfigTests(unittest.TestCase):
+    def test_stream_lifecycle_accepts_only_bounded_identity_filters(self):
+        for trigger_type in ("stream.online", "stream.offline"):
+            definition = {"id": "stream-filter", "name": "Stream filter",
+                "enabled": True, "options": {"enabled": True},
+                "triggers": [{"id": "stream-trigger", "type": trigger_type,
+                    "enabled": True, "config": {"platform": "twitch", "channel_id": "channel-1"}}],
+                "subactions": []}
+            normalized = validate_action_definition(definition)
+            self.assertEqual(normalized["triggers"][0]["config"]["channel_id"], "channel-1")
+
+    def test_stream_lifecycle_rejects_unknown_and_invalid_identity_filters(self):
+        for trigger_type in ("stream.online", "stream.offline"):
+            for config in ({"unexpected": "value"}, {"channel_id": ""}, {"platform": 42}):
+                definition = {"id": "stream-filter", "name": "Stream filter",
+                    "enabled": True, "options": {"enabled": True},
+                    "triggers": [{"id": "stream-trigger", "type": trigger_type,
+                        "enabled": True, "config": config}], "subactions": []}
+                with self.assertRaises(ValueError):
+                    validate_action_definition(definition)
+
+
+class OfflineSafeOptionTests(unittest.TestCase):
+    def test_offline_safe_defaults_false_and_requires_boolean(self):
+        action = sample_action()
+        normalized = validate_action_definition(action)
+        self.assertIs(normalized["options"]["offline_safe"], False)
+        action["options"]["offline_safe"] = True
+        self.assertIs(validate_action_definition(action)["options"]["offline_safe"], True)
+        action["options"]["offline_safe"] = "yes"
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+
+class ModerationTimeoutDefinitionTests(unittest.TestCase):
+    def test_timeout_schema_bounds_duration_and_rejects_arbitrary_target(self):
+        action = sample_action()
+        action["subactions"] = [{"id": "timeout", "type": "moderation.timeout", "enabled": True,
+            "name": "Timeout", "config": {"duration_seconds": 300, "reason": "Rule violation"}}]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["duration_seconds"], 300)
+        for config in ({"duration_seconds": 0}, {"duration_seconds": 1_209_601},
+                       {"duration_seconds": True}, {"duration_seconds": 60, "user_id": "arbitrary"}):
+            action["subactions"][0]["config"] = config
+            with self.assertRaises(ValueError):
+                validate_action_definition(action)
+
+
+class ModerationBanDefinitionTests(unittest.TestCase):
+    def test_ban_reason_is_bounded_and_unban_rejects_configuration(self):
+        action = sample_action()
+        action["triggers"] = [{"id": "ban-command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!ban"}}]
+        action["subactions"] = [{"id": "ban", "type": "moderation.ban", "enabled": True,
+            "name": "Ban", "config": {"reason": "Repeated harassment", "operator_confirmed": True}}]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"]["reason"],
+                         "Repeated harassment")
+        action["subactions"][0]["config"] = {"reason": "x" * 501, "operator_confirmed": True}
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action["subactions"] = [{"id": "ban", "type": "moderation.ban", "enabled": True,
+            "name": "Ban", "config": {"reason": "", "operator_confirmed": False}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action["subactions"] = [{"id": "unban", "type": "moderation.unban", "enabled": True,
+            "name": "Unban", "config": {}}]
+        self.assertEqual(validate_action_definition(action)["subactions"][0]["config"], {})
+        action["subactions"][0]["config"] = {"user_id": "untrusted"}
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+
+class PermanentBanTriggerScopeTests(unittest.TestCase):
+    def test_permanent_ban_rejects_broad_event_and_missing_command_triggers(self):
+        action = sample_action()
+        action["subactions"] = [{"id": "ban", "type": "moderation.ban", "enabled": True,
+            "name": "Ban", "config": {"reason": "", "operator_confirmed": True}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action["triggers"] = [{"id": "broad", "type": "chat.message", "enabled": True,
+            "config": {}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+        action["triggers"] = [{"id": "command", "type": "chat.command", "enabled": True,
+            "config": {"command": "!ban"}},
+            {"id": "follow", "type": "channel.follow", "enabled": True, "config": {}}]
+        with self.assertRaises(ValueError):
+            validate_action_definition(action)
+
+
+    def test_backup_restore_preview_verifies_checksum_and_does_not_mutate_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            store.save(dict(sample_action(), id="later", name="Later"), 1)
+            before = store.snapshot()
+            preview = store.preview_backup_restore(backup, 2)
+            self.assertTrue(preview["valid"])
+            self.assertTrue(preview["integrity_verified"])
+            self.assertEqual(preview["backup_revision"], 1)
+            self.assertEqual(preview["current_revision"], 2)
+            self.assertEqual(preview["action_count"], 1)
+            self.assertEqual(preview["enabled_count"], 1)
+            self.assertEqual(preview["groups"], [{"name": "Chat", "count": 1}])
+            self.assertEqual(store.snapshot(), before)
+
+    def test_backup_restore_preview_rejects_tampering_and_stale_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            store.save(dict(sample_action(), id="later", name="Later"), 1)
+            altered = json.loads(json.dumps(backup))
+            altered["actions"][0]["name"] = "tampered"
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                store.preview_backup_restore(altered, 2)
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.preview_backup_restore(backup, 1)
+
+class ActionStoreBackupRestoreTests(unittest.TestCase):
+    def test_restore_backup_replaces_store_and_advances_current_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            store.save(dict(sample_action(), id="later", name="Later"), 1)
+            restored = store.restore_backup(backup, 2)
+            self.assertEqual(restored["revision"], 3)
+            self.assertEqual([item["id"] for item in restored["actions"]], ["welcome"])
+
+    def test_restore_rejects_tampering_and_stale_revision_without_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            store.save(dict(sample_action(), id="later", name="Later"), 1)
+            before = store.snapshot()
+            altered = json.loads(json.dumps(backup))
+            altered["actions"][0]["name"] = "tampered"
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                store.restore_backup(altered, 2)
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.restore_backup(backup, 1)
+            self.assertEqual(store.snapshot(), before)
+
+
+class ActionGroupImportPreviewTests(unittest.TestCase):
+    def test_preview_reports_add_replace_skip_without_mutating_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            bundle = store.export_group("Chat")
+            before = store.snapshot()
+            preview = store.preview_group_import(bundle, conflict="replace", target_group="Imported")
+            self.assertTrue(preview["valid"])
+            self.assertEqual(preview["revision"], before["revision"])
+            self.assertEqual(preview["imported"], 0)
+            self.assertEqual(preview["replaced"], 1)
+            self.assertEqual(preview["actions"][0]["outcome"], "replace")
+            self.assertEqual(store.snapshot(), before)
+
+    def test_preview_rejects_invalid_package_without_creating_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            bundle = {"format": "native-action-group", "schema_version": 1,
+                      "group": "Chat", "actions": [sample_action()]}
+            bundle["actions"][0]["subactions"][0]["type"] = "arbitrary.code"
+            with self.assertRaises(ValueError):
+                store.preview_group_import(bundle)
+            self.assertFalse(store.path.exists())
+
+    def test_exported_package_detects_tampering_and_legacy_packages_remain_readable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            package = store.export_group("Chat")
+            self.assertEqual(package["integrity"]["algorithm"], "sha256")
+            verified = store.preview_group_import(package)
+            self.assertTrue(verified["integrity_verified"])
+            tampered = json.loads(json.dumps(package))
+            tampered["actions"][0]["name"] = "Changed after export"
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                store.preview_group_import(tampered)
+            legacy = dict(package)
+            legacy.pop("integrity")
+            preview = store.preview_group_import(legacy)
+            self.assertFalse(preview["integrity_verified"])
+            self.assertEqual(preview["integrity_status"], "legacy_unverified")
+
+    def test_full_store_backup_is_integrity_checked_and_matches_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            self.assertEqual(backup["format"], "native-action-store-backup")
+            self.assertEqual(backup["revision"], 1)
+            payload = {key: value for key, value in backup.items() if key != "integrity"}
+            encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                 separators=(",", ":"), allow_nan=False).encode("utf-8")
+            self.assertEqual(backup["integrity"]["digest"], hashlib.sha256(encoded).hexdigest())
+
+    def test_preview_rejects_unknown_conflict_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            bundle = {"format": "native-action-group", "schema_version": 1,
+                      "group": "Chat", "actions": [sample_action()]}
+            with self.assertRaisesRegex(ValueError, "Conflict policy"):
+                store.preview_group_import(bundle, conflict="merge")
+            with self.assertRaisesRegex(ValueError, "Conflict policy"):
+                store.preview_group_import(bundle, conflict=[])
+            with self.assertRaisesRegex(ValueError, "schema version"):
+                store.preview_group_import(dict(bundle, schema_version=True))
+
+
+class ActionGroupPortabilityTests(unittest.TestCase):
+    def test_group_export_import_round_trip_and_retarget(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            bundle = store.export_group("Chat")
+            self.assertEqual(bundle["format"], "native-action-group")
+            self.assertEqual(len(bundle["actions"]), 1)
+            target = store.import_group(bundle, 1, target_group="Imported", conflict="skip")
+            self.assertEqual(target["imported"], 0)
+            self.assertEqual(target["skipped"], 1)
+            self.assertEqual(target["revision"], 1)
+            replacement = store.import_group(bundle, 1, target_group="Imported", conflict="replace")
+            self.assertEqual(replacement["replaced"], 1)
+            self.assertEqual(replacement["actions"][0]["group"], "Imported")
+            self.assertEqual(replacement["revision"], 2)
+
+    def test_import_rejects_malformed_or_mixed_group_package_atomically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            before = store.snapshot()
+            bundle = {"format": "native-action-group", "schema_version": 1,
+                      "group": "Chat", "actions": [sample_action()]}
+            bundle["actions"][0]["group"] = "Other"
+            with self.assertRaises(ValueError):
+                store.import_group(bundle, 0)
+            self.assertEqual(store.snapshot(), before)
+
+    def test_import_checks_revision_and_unknown_conflict_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            bundle = {"format": "native-action-group", "schema_version": 1,
+                      "group": "Chat", "actions": [sample_action()]}
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.import_group(bundle, 1)
+            with self.assertRaisesRegex(ValueError, "Conflict policy"):
+                store.import_group(bundle, 0, conflict="merge")
+
+
+class ConditionalActionDefinitionTests(unittest.TestCase):
+    def test_validates_typed_condition_group(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "condition-1", "type": "condition", "enabled": True,
+            "name": "Viewer level", "config": {
+                "source": "variable", "name": "viewer_level",
+                "operator": "greater_or_equal", "value": 10,
+            },
+            "children": [{"id": "inside", "type": "log.write", "enabled": True,
+                          "name": "Inside", "config": {"message": "matched", "level": "info"}}],
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(validated["subactions"][0]["type"], "condition")
+        self.assertEqual(validated["subactions"][0]["children"][0]["id"], "inside")
+
+    def test_argument_set_accepts_bounded_json_values_and_rejects_unknown_fields(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "set-argument", "type": "argument.set", "enabled": True,
+            "config": {"name": "viewer", "value": "alice"},
+        }]
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["subactions"][0]["config"]["value"], "alice")
+        definition["subactions"][0]["config"]["extra"] = True
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+        definition["subactions"][0]["config"] = {"name": "viewer"}
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+
+    def test_rejects_invalid_condition_source_operator_value_and_children(self):
+        base = {"id": "condition-1", "type": "condition", "enabled": True,
+                "name": "Check", "config": {"source": "variable", "name": "x",
+                "operator": "equals", "value": 1}, "children": []}
+        for change in (
+            {"config": {"source": "environment", "name": "x", "operator": "equals", "value": 1}},
+            {"config": {"source": "variable", "name": "x", "operator": "execute", "value": 1}},
+            {"config": {"source": "variable", "name": "x", "operator": "equals", "value": {"secret": 1}}},
+            {"config": {"source": "variable", "name": "x", "operator": "truthy", "value": True}},
+            {"children": None},
+        ):
+            action = sample_action()
+            step = dict(base)
+            step.update(change)
+            action["subactions"] = [step]
+            with self.assertRaises((ValueError, TypeError)):
+                validate_action_definition(action)
+
+class ConditionalCaseInsensitiveOperatorSchemaTests(unittest.TestCase):
+    def test_case_insensitive_equality_operators_are_validated(self):
+        for operator in ("equals_ignore_case", "not_equals_ignore_case"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Case insensitive",
+                "config": {"source": "variable", "name": "value",
+                           "operator": operator, "value": "HELLO"},
+                "children": [],
+            }]
+            self.assertEqual(validate_action_definition(definition)["subactions"][0]["config"]["operator"], operator)
+
+
+class ConditionalStringOperatorSchemaTests(unittest.TestCase):
+    def test_starts_with_and_ends_with_are_valid_condition_operators(self):
+        for operator in ("starts_with", "ends_with"):
+            with self.subTest(operator=operator):
+                definition = sample_action()
+                definition["subactions"] = [{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "name": "Condition",
+                    "config": {"source": "variable", "name": "message",
+                               "operator": operator, "value": "hello"},
+                    "children": [],
+                }]
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
+
+class ConditionalEmptyOperatorSchemaTests(unittest.TestCase):
+    def test_empty_operators_do_not_require_comparison_value(self):
+        for operator in ("is_empty", "is_not_empty"):
+            with self.subTest(operator=operator):
+                definition = sample_action()
+                definition["subactions"] = [{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "name": "Empty check",
+                    "config": {"source": "variable", "name": "value", "operator": operator},
+                    "children": [],
+                }]
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
+
+    def test_empty_operators_reject_unexpected_comparison_value(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Empty check",
+            "config": {"source": "variable", "name": "value", "operator": "is_empty", "value": ""},
+            "children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+
+
+class ConditionalExistenceOperatorSchemaTests(unittest.TestCase):
+    def test_existence_operators_do_not_require_comparison_value(self):
+        for operator in ("exists", "not_exists"):
+            with self.subTest(operator=operator):
+                definition = sample_action()
+                definition["subactions"] = [{
+                    "id": "condition", "type": "condition", "enabled": True,
+                    "name": "Optional value",
+                    "config": {"source": "variable", "name": "optional", "operator": operator},
+                    "children": [],
+                }]
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["subactions"][0]["config"]["operator"], operator)
+
+    def test_existence_operators_reject_comparison_value(self):
+        for operator in ("exists", "not_exists"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Optional value",
+                "config": {"source": "variable", "name": "optional", "operator": operator, "value": None},
+                "children": [],
+            }]
+            with self.subTest(operator=operator), self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
+class ConditionalMembershipOperatorSchemaTests(unittest.TestCase):
+    def test_membership_operators_accept_bounded_scalar_lists(self):
+        for operator in ("one_of", "not_one_of"):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Membership",
+                "config": {"source": "variable", "name": "role", "operator": operator,
+                           "value": ["vip", "moderator", None, 2, False]},
+                "children": [],
+            }]
+            normalized = validate_action_definition(definition)
+            self.assertEqual(normalized["subactions"][0]["config"]["value"],
+                             ["vip", "moderator", None, 2, False])
+
+    def test_membership_operators_reject_nested_values_and_oversized_lists(self):
+        for value in ([{"role": "vip"}], [["vip"]], list(range(101))):
+            definition = sample_action()
+            definition["subactions"] = [{
+                "id": "condition", "type": "condition", "enabled": True,
+                "name": "Membership",
+                "config": {"source": "variable", "name": "role", "operator": "one_of",
+                           "value": value},
+                "children": [],
+            }]
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
+class ConditionalElseBranchSchemaTests(unittest.TestCase):
+    def test_else_branch_is_validated_and_normalized_recursively(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Branch",
+            "config": {"source": "variable", "name": "flag", "operator": "truthy"},
+            "children": [{"id": "yes", "type": "log.write", "enabled": True,
+                          "name": "Yes", "config": {"message": "yes"}}],
+            "else_children": [{"id": "no", "type": "log.write", "enabled": True,
+                               "name": "No", "config": {"message": "no"}}],
+        }]
+        normalized = validate_action_definition(definition)
+        condition = normalized["subactions"][0]
+        self.assertEqual(condition["children"][0]["id"], "yes")
+        self.assertEqual(condition["else_children"][0]["id"], "no")
+
+    def test_else_branch_is_rejected_on_non_condition_steps(self):
+        definition = sample_action()
+        definition["subactions"] = [{
+            "id": "group", "type": "group", "enabled": True, "name": "Group",
+            "config": {"random": False}, "children": [], "else_children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+
+
+class ConditionalElseBranchSafetyTests(unittest.TestCase):
+    def _condition(self, true_steps, else_steps):
+        return {
+            "id": "branch", "type": "condition", "enabled": True,
+            "name": "Branch",
+            "config": {"source": "variable", "name": "flag", "operator": "truthy"},
+            "children": true_steps, "else_children": else_steps,
+        }
+
+    def test_permanent_ban_in_else_branch_still_requires_command_only_trigger(self):
+        definition = sample_action()
+        definition["subactions"] = [self._condition([], [{
+            "id": "ban", "type": "moderation.ban", "enabled": True,
+            "name": "Ban", "config": {"operator_confirmed": True},
+        }])]
+        with self.assertRaisesRegex(ValueError, "chat-command triggers only"):
+            validate_action_definition(definition)
+
+    def test_ids_must_be_unique_across_true_and_else_branches(self):
+        definition = sample_action()
+        definition["subactions"] = [self._condition(
+            [{"id": "shared", "type": "log.write", "enabled": True,
+              "name": "True", "config": {"message": "true"}}],
+            [{"id": "shared", "type": "log.write", "enabled": True,
+              "name": "Else", "config": {"message": "else"}}],
+        )]
+        with self.assertRaisesRegex(ValueError, "ids must be unique"):
+            validate_action_definition(definition)
+
+
+class AccountScopedTriggerFilterDefinitionTests(unittest.TestCase):
+    def test_account_id_filter_is_validated_and_preserved_for_trigger_families(self):
+        for trigger_type in ("chat.message", "chat.command", "channel.follow", "channel.subscription", "channel.raid", "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "stream.online", "stream.offline"):
+            config = {"account_id": "account-123"}
+            if trigger_type == "chat.command": config["command"] = "!hello"
+            definition = sample_action()
+            definition["triggers"] = [{"id":"account-filter","type":trigger_type,"enabled":True,"config":config}]
+            with self.subTest(trigger_type=trigger_type):
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["triggers"][0]["config"]["account_id"], "account-123")
+
+    def test_account_id_filter_rejects_blank_and_oversized_values(self):
+        for account_id in ("", "x" * 257):
+            definition = sample_action()
+            definition["triggers"] = [{"id":"account-filter","type":"channel.follow","enabled":True,"config":{"account_id":account_id}}]
+            with self.subTest(account_id=account_id), self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
+class AdBreakTriggerDefinitionTests(unittest.TestCase):
+    def test_ad_break_trigger_accepts_optional_identity_filters(self):
+        definition = sample_action()
+        definition["triggers"] = [{"id":"ad-break","type":"channel.ad_break.begin","enabled":True,
+                                   "config":{"platform":"twitch","channel_id":"broadcaster-1","actor_id":"requester-1"}}]
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["triggers"][0]["config"],
+                         {"platform":"twitch","channel_id":"broadcaster-1","actor_id":"requester-1"})
+
+    def test_ad_break_trigger_rejects_unsupported_filters(self):
+        definition = sample_action()
+        definition["triggers"] = [{"id":"ad-break","type":"channel.ad_break.begin","enabled":True,
+                                   "config":{"duration_seconds":30}}]
+        with self.assertRaisesRegex(ValueError, "Ad-break trigger config"):
+            validate_action_definition(definition)
+
+
+class RewardRedemptionUpdateTriggerDefinitionTests(unittest.TestCase):
+    def test_reward_update_trigger_reuses_bounded_redemption_filters(self):
+        definition = sample_action()
+        definition["triggers"] = [{
+            "id": "reward-update", "type": "channel.reward_redemption_update", "enabled": True,
+            "config": {"reward_id": "reward-1", "status": "fulfilled", "minimum_cost": 10},
+        }]
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["triggers"][0]["config"],
+                         {"reward_id": "reward-1", "status": "fulfilled", "minimum_cost": 10})
+
+    def test_reward_update_trigger_rejects_invalid_status_and_unknown_fields(self):
+        for config in ({"status": "pending"}, {"redemption_id": "id"}):
+            definition = sample_action()
+            definition["triggers"] = [{"id": "reward-update",
+                "type": "channel.reward_redemption_update", "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
+
+class SubscriptionEventTypeFilterDefinitionTests(unittest.TestCase):
+    def test_subscription_trigger_accepts_supported_event_subtypes(self):
+        definition = sample_action()
+        definition["triggers"] = [{
+            "id": "subscription", "type": "channel.subscription", "enabled": True,
+            "config": {"event_types": ["channel.subscription.gift", "channel.subscription.end"]},
+        }]
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["triggers"][0]["config"]["event_types"],
+                         ["channel.subscription.gift", "channel.subscription.end"])
+
+    def test_subscription_trigger_rejects_empty_duplicate_and_unknown_subtypes(self):
+        for event_types in ([], ["channel.subscribe", "channel.subscribe"], ["channel.cheer"], "channel.subscribe"):
+            definition = sample_action()
+            definition["triggers"] = [{
+                "id": "subscription", "type": "channel.subscription", "enabled": True,
+                "config": {"event_types": event_types},
+            }]
+            with self.subTest(event_types=event_types), self.assertRaisesRegex(ValueError, "event_types"):
+                validate_action_definition(definition)
+
+
+class NativeActionFlowControlDefinitionTests(unittest.TestCase):
+    def test_stop_flow_step_is_valid_without_configuration(self):
+        from action_definitions import validate_action_definition
+        definition = {"id": "stop-flow", "name": "Stop flow", "enabled": True,
+            "options": {"enabled": True}, "triggers": [],
+            "subactions": [{"id": "stop", "type": "flow.stop", "enabled": True, "config": {}}]}
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["subactions"][0]["type"], "flow.stop")
+
+    def test_stop_flow_rejects_configuration(self):
+        from action_definitions import validate_action_definition
+        definition = {"id": "stop-flow", "name": "Stop flow", "enabled": True,
+            "options": {"enabled": True}, "triggers": [],
+            "subactions": [{"id": "stop", "type": "flow.stop", "enabled": True,
+                            "config": {"target": "other"}}]}
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
+
+
+class NativeLoopControlDefinitionTests(unittest.TestCase):
+    def test_loop_controls_are_allowlisted_and_accept_empty_config(self):
+        for kind in ("logic.loop-break", "logic.loop-continue"):
+            definition = {"id":"loop-control","name":"Loop control","enabled":True,
+                "options":{"enabled":True},"triggers":[],
+                "subactions":[{"id":"step","type":kind,"enabled":True,"config":{}}]}
+            normalized = validate_action_definition(definition)
+            self.assertEqual(normalized["subactions"][0]["type"], kind)
+
+    def test_loop_controls_reject_configuration(self):
+        for kind in ("logic.loop-break", "logic.loop-continue"):
+            definition = {"id":"loop-control","name":"Loop control","enabled":True,
+                "options":{"enabled":True},"triggers":[],
+                "subactions":[{"id":"step","type":kind,"enabled":True,"config":{"target":"outer"}}]}
+            with self.assertRaises(ValueError):
+                validate_action_definition(definition)
+
+
+class NativeQueueControlDefinitionTests(unittest.TestCase):
+    def test_queue_control_steps_accept_named_or_all_queue(self):
+        from action_definitions import validate_action_definition
+        for kind in ("queue.pause", "queue.resume", "queue.clear"):
+            for queue_id in ("default", "secondary.queue-1", "all"):
+                definition = {"id": "queue-control", "name": "Queue control",
+                    "enabled": True, "options": {"enabled": True}, "triggers": [],
+                    "subactions": [{"id": "step", "type": kind, "enabled": True,
+                                    "config": {"queue_id": queue_id}}]}
+                normalized = validate_action_definition(definition)
+                self.assertEqual(normalized["subactions"][0]["config"]["queue_id"], queue_id)
+
+    def test_queue_control_rejects_invalid_or_extra_configuration(self):
+        from action_definitions import validate_action_definition
+        for config in ({"queue_id": ""}, {"queue_id": "bad id"},
+                       {"queue_id": "default", "force": True}):
+            definition = {"id": "queue-control", "name": "Queue control",
+                "enabled": True, "options": {"enabled": True}, "triggers": [],
+                "subactions": [{"id": "step", "type": "queue.clear", "enabled": True,
+                                "config": config}]}
+            with self.assertRaises(ValueError):
+                validate_action_definition(definition)
