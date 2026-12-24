@@ -10,6 +10,8 @@ import json
 from typing import Any, Callable
 
 from command_redeem_profiles import EventRollStore, validate_profile
+from command_redeem_catalog import resolve_discovered_command_profile
+from command_redeem_dispatch import build_command_context
 from command_redeem_queue import BoundedDispatchQueue, DispatchEnvelope
 from command_redeem_runtime import DispatchGate
 
@@ -39,6 +41,35 @@ class NativeDispatchService:
         if len(encoded.encode("utf-8")) > 16 * 1024:
             return False, "context_too_large"
         return self.queue.submit(provider_event_id, profile, context)
+
+    def submit_command_event(self, provider_delivery_id: str, raw_event: Any,
+                            command_catalog: Any, profiles: Any) -> tuple[bool, str]:
+        """Resolve a validated command event and enqueue its native profile.
+
+        The delivery identity must come from the provider transport. The
+        Streamer.bot command resource ID is deliberately not substituted for
+        a delivery ID; callers without a documented delivery identity fail
+        closed rather than inventing deduplication semantics.
+        """
+        if (not isinstance(provider_delivery_id, str)
+                or not provider_delivery_id.strip()
+                or len(provider_delivery_id) > 256
+                or any(ord(char) < 32 for char in provider_delivery_id)):
+            return False, "delivery_identity_missing"
+        if not isinstance(profiles, list):
+            return False, "invalid_profiles"
+        try:
+            profile = resolve_discovered_command_profile(
+                raw_event, command_catalog, profiles
+            )
+            if profile is None:
+                return False, "unmatched_or_ambiguous"
+            context = build_command_context(raw_event)
+            context["provider_delivery_id"] = provider_delivery_id.strip()
+            context["profile_id"] = profile.get("id", "")
+        except (TypeError, ValueError):
+            return False, "malformed_event_or_catalog"
+        return self.submit(provider_delivery_id.strip(), profile, context)
 
     def run_one(self, handler: Callable[[DispatchEnvelope], Any], *,
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
