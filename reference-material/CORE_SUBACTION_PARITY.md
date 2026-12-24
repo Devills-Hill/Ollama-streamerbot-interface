@@ -51,7 +51,7 @@
 | `core/logic/loop-break` | Loop Break | No verified native mapping; unsupported for compatibility claims. |
 | `core/logic/loop-continue` | Loop Continue | No verified native mapping; unsupported for compatibility claims. |
 | `core/logic/switch` | Switch | No verified native mapping; unsupported for compatibility claims. |
-| `core/logic/while` | While | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/while` | While | `logic.while` — implemented with live variable/argument comparison, bounded 1–1,000 iteration cap, shared deadline/step/cancellation budgets and nested child execution. Native analogue only; upstream auto-type and exact comparison contract remain unverified. |
 | `core/midi/control-change` | Control Change | No verified native mapping; unsupported for compatibility claims. |
 | `core/midi/generic-event` | Generic Event | No verified native mapping; unsupported for compatibility claims. |
 | `core/midi/note-on` | Note On | No verified native mapping; unsupported for compatibility claims. |
