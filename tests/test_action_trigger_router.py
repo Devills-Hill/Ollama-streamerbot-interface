@@ -578,6 +578,27 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class AccountScopedTriggerFilterRoutingTests(unittest.TestCase):
+    def test_account_id_filter_matches_only_the_verified_event_account(self):
+        router = NativeActionTriggerRouter()
+        matching = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-shared", account_id="account-a", actor_id="viewer-1",
+            occurred_at=None, delivery_id="account-a-follow", data={})
+        other = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-shared", account_id="account-b", actor_id="viewer-1",
+            occurred_at=None, delivery_id="account-b-follow", data={})
+        definition = [action("account-only", "channel.follow", config={"account_id":"account-a"})]
+        self.assertEqual([item[0] for item in router.route(matching, definition)], ["account-only"])
+        self.assertEqual(router.route(other, definition), [])
+
+    def test_account_id_filter_does_not_fall_back_to_channel_id(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="account-a", account_id=None, actor_id="viewer-1",
+            occurred_at=None, delivery_id="missing-account", data={})
+        definition = [action("account-only", "channel.follow", config={"account_id":"account-a"})]
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
 class AdBreakTriggerRoutingTests(unittest.TestCase):
     def test_routes_native_twitch_ad_break_started_event(self):
         event = NormalizedEvent(
