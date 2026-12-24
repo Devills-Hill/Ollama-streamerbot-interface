@@ -6031,13 +6031,13 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     if payload["action"] == "list":
-                        if set(payload) - {"action", "reward_id", "status", "first"}:
+                        if set(payload) - {"action", "reward_id", "status", "first", "after"}:
                             raise ValueError("Redemption query contains unsupported fields.")
-                        items = adapter.list_custom_reward_redemptions(
+                        page = adapter.list_custom_reward_redemptions_page(
                             payload.get("reward_id"), status=payload.get("status", "UNFULFILLED"),
-                            first=payload.get("first", 50),
+                            first=payload.get("first", 50), after=payload.get("after"),
                         )
-                        self.send_json(200, {"redemptions": items})
+                        self.send_json(200, page)
                     else:
                         if set(payload) != {"action", "reward_id", "redemption_id", "status"}:
                             raise ValueError("Redemption update fields are invalid.")
