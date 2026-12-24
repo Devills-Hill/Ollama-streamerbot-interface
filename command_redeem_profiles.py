@@ -86,6 +86,21 @@ def validate_rng_sources(value: Any) -> list[dict[str, Any]]:
     return result
 
 
+def streamerbot_command_profile_id(provider_id: Any, display_name: Any) -> str:
+    """Build the same stable, bounded Streamer.bot identity used by the workspace."""
+    if isinstance(provider_id, str) and provider_id and len(provider_id) <= 160 and re.fullmatch(r"[A-Za-z0-9:_-]+", provider_id):
+        return "streamerbot:command:" + provider_id
+    name = display_name.strip() if isinstance(display_name, str) else ""
+    canonical = name.casefold()
+    digest = 2166136261
+    for character in canonical:
+        digest ^= ord(character)
+        digest = (digest * 16777619) & 0xFFFFFFFF
+    slug = re.sub(r"[^a-z0-9_-]+", "-", canonical)
+    slug = slug.strip("-")[:120] or "command"
+    return f"streamerbot:command-name:{slug}-{digest:08x}"
+
+
 def validate_profile(value: Any) -> dict[str, Any]:
     """Return a normalized, safe profile or raise ValueError."""
     if not isinstance(value, dict):
