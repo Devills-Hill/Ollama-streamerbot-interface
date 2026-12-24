@@ -3,6 +3,7 @@ import json
 import unittest
 import threading
 import websocket
+import requests
 
 from twitch_eventsub import (
     EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
@@ -1850,6 +1851,36 @@ class TwitchEventSubBoundedHTTPResponseTests(unittest.TestCase):
             )
         self.assertTrue(response.closed)
         self.assertEqual(response.requested_chunk_sizes, [4096])
+
+    def test_streamed_acknowledgement_transport_failure_is_transient(self):
+        class BrokenResponse(FakeResponse):
+            def iter_content(self, chunk_size):
+                raise requests.ConnectionError("simulated interrupted body")
+                yield b""
+        response = BrokenResponse()
+        session = FakeSession(response)
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        with self.assertRaises(TwitchEventSubTransientError):
+            client.subscribe_chat_messages(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1",
+            )
+        self.assertTrue(response.closed)
+
+    def test_streamed_inventory_transport_failure_is_transient(self):
+        class BrokenResponse(FakeResponse):
+            def iter_content(self, chunk_size):
+                raise requests.ConnectionError("simulated interrupted body")
+                yield b""
+        response = BrokenResponse(status=200)
+        class Session:
+            def get(self, url, **kwargs):
+                return response
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=Session(),
+        )
+        with self.assertRaises(TwitchEventSubTransientError):
+            client.list_subscriptions()
+        self.assertTrue(response.closed)
 
     def test_inventory_rejects_oversized_streamed_body_and_closes_response(self):
         response = FakeResponse(status=200, raw_body=b" " * (4 * 1024 * 1024 + 1))
