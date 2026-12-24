@@ -6138,3 +6138,8 @@ ActionInvocationJournal._read() now preserves failures that occur before ownersh
 ## Active invocation journal bounded-read race protection — 2026-12-24
 
 A source review found that the active journal reader trusted the initial fstat size and passed the live stream directly to json.load. A concurrently growing journal could therefore exceed the configured byte limit after the initial check. The reader now consumes at most MAX_BYTES + 1 bytes, checks descriptor metadata again after the read, rejects size/content races and decodes strict UTF-8 before JSON parsing. Added regressions for a file growing during the read and for the exact bounded read request. Source and tests are committed; tests remain unexecuted and Phase 0 exact-HEAD validation remains open.
+
+
+## Active-journal bounded-read regression follow-up — 2026-12-24
+
+Corrected the concurrent-growth regression's expected message to match the reader's earlier size-mismatch rejection path. Added a second race fixture that rewrites the journal with different same-length content during the read, exercising the post-read metadata stability check independently of the size check. The tests are committed but not executed; exact-HEAD validation remains open.
