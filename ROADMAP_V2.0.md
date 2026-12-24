@@ -5473,3 +5473,8 @@ The stream lookup response validator bounded the number of records and verified 
 ### Native Twitch Helix stream timestamp validation — 2026-12-24
 
 The stream response boundary previously accepted any non-empty timestamp string up to 80 characters. A malformed or timezone-less value could therefore enter downstream live-state handling despite the response otherwise passing validation. Stream start times now require an RFC 3339-shaped date/time with an explicit UTC marker or numeric offset, and calendar/time values are parsed before acceptance. Added malformed syntax, impossible date and missing-timezone regressions, including response-close assertions. Tests remain unexecuted; compilation, full regression, clean-container and live-provider acceptance remain open.
+
+
+### Native Twitch Helix user response consistency — 2026-12-24
+
+The user lookup path previously accepted any structurally valid identity returned by Helix, even when it did not match a requested login or user ID. It also accepted duplicate user IDs and could admit records with omitted optional identity fields before later code assumed a login existed. The response boundary now caps result count to the number of requested identities, requires complete login/display-name values, verifies each record matches one of the requested IDs or case-insensitive logins, and rejects duplicate IDs. Added regressions for unrelated, duplicate and incomplete records, with response-closure assertions. Tests remain unexecuted; compilation, full regression, clean-container and live-provider acceptance remain open.
