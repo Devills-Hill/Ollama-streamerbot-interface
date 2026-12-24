@@ -1238,7 +1238,7 @@ class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
             subscription_client=bot, on_event=lambda event: True,
         )
         result = client._subscribe("current-session")
-        self.assertEqual(len(bot.calls), 4)
+        self.assertEqual(len(bot.calls), 5)
         self.assertTrue(all(session == "current-session" for _, session in bot.calls))
         self.assertEqual([specs[0]["type"] for specs, _ in bot.calls[1:]],
                          ["stream.online", "stream.offline", "channel.follow", "channel.raid"])
