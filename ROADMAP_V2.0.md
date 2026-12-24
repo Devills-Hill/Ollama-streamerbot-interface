@@ -5299,3 +5299,11 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Reject invalid `chunk_size` values (booleans, non-integers, zero and negative values) before invoking the response iterator.
 - [x] Add focused helper tests for exact-limit split JSON, overflow, invalid byte limits, invalid chunk sizes and non-byte chunks.
 - [ ] Execute the new helper tests and the wider Twitch transport suite on a clean current-head checkout; full Phase 0 validation remains open.
+
+
+### Strict Twitch provider JSON parsing — 2026-12-24
+
+- [x] Reject non-standard JSON numeric constants (`NaN`, `Infinity`, `-Infinity`) in the shared bounded response reader.
+- [x] Reject duplicate object keys, including nested objects, to avoid ambiguous provider acknowledgement and metadata interpretation.
+- [x] Add focused regression cases for each non-standard constant and duplicate-key behavior.
+- [ ] Execute helper and dependent Twitch transport tests on a clean current-head checkout; broader Phase 0 validation remains open.
