@@ -304,5 +304,23 @@ class ProviderContractTests(unittest.TestCase):
         self.assertIsNone(event.deduplication_key)
 
 
+    def test_contract_text_rejects_unpaired_unicode_surrogates(self):
+        # Lone surrogates cannot be encoded as UTF-8 and must not escape
+        # provider validation as a raw UnicodeEncodeError downstream.
+        with self.assertRaises(ValueError):
+            ProviderIdentity("native", "twitch", "account-\\ud800")
+
+        with self.assertRaises(ValueError):
+            NormalizedEvent(
+                provider="native", platform="twitch", event_type="chat.message",
+                channel_id=None, actor_id=None, occurred_at=None,
+                delivery_id=None, data={},
+            ).__class__(
+                provider="native", platform="twitch", event_type="chat.message",
+                channel_id=None, actor_id=None, occurred_at=None,
+                delivery_id=None, data={"message": "bad-\\udfff"},
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
