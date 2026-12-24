@@ -32,7 +32,11 @@ _TWITCH_LEGACY_PROFILE_RE = re.compile(r"^twitch:(command|redeem):([A-Za-z0-9:_-
 _STREAMERBOT_PROFILE_RE = re.compile(r"^streamerbot:(command|command-name):([A-Za-z0-9:_-]{1,160})$")
 _ALLOWED_MODES = {"ai_prompt", "fixed_template", "built_in", "observe_only"}
 _BUILTIN_HANDLERS = {"greet_user", "random_roll"}
-_ALLOWED_PLACEHOLDERS = {"user", "command", "reward", "reward_cost", "input", "channel"}
+_ALLOWED_PLACEHOLDERS = {
+    "user", "user_id", "command", "reward", "reward_cost", "input", "channel",
+    "redeemer_user_id", "redeemer_login", "redeemer_display_name",
+    "redemption_id", "redeemed_at",
+}
 
 
 def _bounded_int(value: Any, label: str, minimum: int, maximum: int) -> int:
