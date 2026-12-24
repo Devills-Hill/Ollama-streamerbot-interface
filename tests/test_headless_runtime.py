@@ -2512,8 +2512,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.connection = Mock()
             runtime.connected.set()
             runtime.stream_live.set()
-            with patch.object(runtime, "_model_id", return_value="localcast-local"), \\
-                 patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A generated reply."}}]}), \\
+            with patch.object(runtime, "_model_id", return_value="localcast-local"), \
+                 patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A generated reply."}}]}), \
                  patch("headless_runtime.llama_response_text", return_value="A generated reply."):
                 runtime._generate_and_send_inner(
                     "Alice", "@localcastbot hello", settings,
