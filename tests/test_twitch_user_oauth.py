@@ -286,6 +286,29 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertEqual(self.session.post.call_args.kwargs["timeout"], (1.25, 2.5))
         self.assertEqual(self.session.get.call_args.kwargs["timeout"], (1.25, 2.5))
 
+    def test_timeout_provider_is_re_evaluated_between_refresh_and_validation(self):
+        self.client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1050, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "123", "login": "botlogin",
+        })
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "new-access", "refresh_token": "new-refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=self.validated)
+        budgets = iter(((2.0, 4.0), (0.75, 1.5)))
+        self.assertEqual(
+            self.client.get_valid_access_token_with_timeout_provider(lambda: next(budgets)),
+            "new-access",
+        )
+        self.assertEqual(self.session.post.call_args.kwargs["timeout"], (2.0, 4.0))
+        self.assertEqual(self.session.get.call_args.kwargs["timeout"], (0.75, 1.5))
+
+    def test_timeout_provider_must_be_callable(self):
+        with self.assertRaises(ValueError):
+            self.client.get_valid_access_token_with_timeout_provider((1, 2))
+
     def test_deadline_timeout_rejects_invalid_values(self):
         for timeout in ((0, 1), (1,), (True, 1), "5"):
             with self.subTest(timeout=timeout):
