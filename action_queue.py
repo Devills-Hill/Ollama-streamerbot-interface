@@ -470,7 +470,9 @@ class ActionQueueScheduler:
                 if self._invocation_journal is not None:
                     try:
                         self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "cancelled")
-                    except Exception:
+                    except BaseException:
+                        # Cancellation already took effect in memory; persistence
+                        # is now uncertain, so block future durable admissions.
                         self._journal_degraded = True
                 job.finished_at = time.monotonic()
                 self._condition.notify_all()
@@ -578,7 +580,9 @@ class ActionQueueScheduler:
                             if self._invocation_journal is not None:
                                 try:
                                     self._invocation_journal.record(job.job_id, job.action_id, job.queue_id, "cancelled")
-                                except Exception:
+                                except BaseException:
+                                    # Continue shutdown cleanup after any ambiguous
+                                    # terminal write and fail closed for new work.
                                     self._journal_degraded = True
                             job.finished_at = time.monotonic()
                 if cancel_pending:
