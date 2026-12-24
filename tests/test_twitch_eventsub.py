@@ -588,6 +588,7 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(call["headers"]["Client-Id"], "client-id")
         self.assertEqual(call["json"]["transport"]["session_id"], "session-1")
         self.assertEqual(call["timeout"], (3, 5))
+        self.assertTrue(session.response.closed)
 
     def test_subscription_fails_closed_when_ack_is_not_enabled(self):
         response = FakeResponse(payload={"data": [{
@@ -602,6 +603,7 @@ class TwitchEventSubTests(unittest.TestCase):
             client.subscribe_chat_messages(
                 broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1"
             )
+        self.assertTrue(response.closed)
 
 
 
