@@ -76,7 +76,7 @@ class InputPromptBroker:
                     "choices": list(item["choices"]),
                     "expires_at": item["expires_at"],
                 })
-            pending.sort(key=lambda item: item["prompt_id"])
+            pending.sort(key=lambda item: self._prompts[item["prompt_id"]]["created_monotonic"])
             return {"prompts": pending, "operator_connected": True}
 
     def respond(self, prompt_id: str, value: Any) -> None:
