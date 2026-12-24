@@ -1528,3 +1528,21 @@ class UnverifiedEvidenceInventoryTests(unittest.TestCase):
         inventory = {"status": "unavailable", "count": 0, "items": [], "truncated": False}
         journal = journal_module.UnavailableActionInvocationJournal(evidence_artifacts=inventory)
         self.assertEqual(journal.snapshot()["recovery"]["unverified_evidence_files"], inventory)
+
+    def test_inventory_rejects_recovery_directory_with_broad_permissions(self):
+        if os.name != "posix":
+            self.skipTest("POSIX directory permission contract")
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory) / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            (recovery / "native_action_invocations-partial.evidence").write_bytes(b"partial")
+            recovery.chmod(0o755)
+            inventory = journal_module.inspect_unverified_evidence_files(recovery)
+            self.assertEqual(inventory["status"], "unavailable")
+            self.assertEqual(inventory["items"], [])
+
+    def test_inventory_treats_absent_recovery_directory_as_clear(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory) / "journal-recovery"
+            inventory = journal_module.inspect_unverified_evidence_files(recovery)
+            self.assertEqual(inventory, {"status": "clear", "count": 0, "items": [], "truncated": False})
