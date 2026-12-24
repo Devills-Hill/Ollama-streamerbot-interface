@@ -30,6 +30,32 @@ from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
 
 
+def _resolve_action_file_path(root: Path, relative: str) -> Path:
+    """Resolve a relative sandbox path and reject existing symlink components.
+
+    This is a best-effort check, not a defense against a hostile process racing
+    filesystem mutations between validation and use.
+    """
+    if not isinstance(relative, str) or not relative.strip() or len(relative) > 512:
+        raise ValueError("Invalid action file path.")
+    normalized = relative.strip().replace("\\", "/")
+    parts = normalized.split("/")
+    if (normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized)
+            or any(part in {"", ".", ".."} for part in parts)):
+        raise ValueError("Action file path escapes its sandbox.")
+    root_path = root.resolve(strict=True)
+    if not root_path.is_dir():
+        raise ValueError("Action file root is unavailable.")
+    candidate = root_path
+    for part in parts:
+        candidate = candidate / part
+        if candidate.is_symlink():
+            raise ValueError("Symbolic links are not allowed in action file paths.")
+    resolved = candidate.resolve(strict=False)
+    resolved.relative_to(root_path)
+    return resolved
+
+
 def _safety_check_allows(safety_check: Any) -> bool:
     """Treat every failure from a runtime authorization callback as denial."""
     if not callable(safety_check):
@@ -221,8 +247,7 @@ class NativeActionService:
                     or variable_name != variable_name.strip()):
                 return StepExecutionOutcome("File and folder paths must stay inside the action-files directory.")
             try:
-                target = (root / Path(*parts)).resolve(strict=False)
-                target.relative_to(root)
+                target = _resolve_action_file_path(root, relative)
                 exists = target.is_file() if kind == "file.exists" else target.is_dir()
                 context.variables.set(variable_name, exists)
             except (OSError, RuntimeError, TypeError, ValueError):
@@ -252,8 +277,7 @@ class NativeActionService:
             if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in parts):
                 return StepExecutionOutcome("File paths must stay inside the action-files directory.")
             try:
-                target = (root / Path(*parts)).resolve(strict=False)
-                target.relative_to(root)
+                target = _resolve_action_file_path(root, relative)
                 if kind == "file.write":
                     content, append = config.get("content"), config.get("append", False)
                     if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000 or not isinstance(append, bool):

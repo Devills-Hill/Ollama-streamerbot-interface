@@ -24,8 +24,8 @@
 | `file-io/read-specific-line-from-file` | Read a one-based selected line into a named variable; optional interpolation/auto-typing and `fileFound`. | `file.read_line` reads a bounded one-based line into an execution-local string variable; upstream interpolation/auto-typing and fileFound semantics remain unmapped. |
 | `file-io/write-to-file` | Write interpolated text to a selected/manual path; append or overwrite. | `file.write` performs bounded UTF-8 replace/append inside the sandbox using atomic publication; not offline-safe. Path-component symlink races and cross-process append coordination remain documented limitations. |
 
-**Security and correctness requirements before implementation:**
-- Restrict paths to an explicit configured workspace/root; reject traversal, symlink escapes and device/special files.
+**Security and correctness requirements:**
+- Restrict paths to an explicit configured workspace/root; reject traversal, symlink escapes and device/special files. The current resolver rejects existing symlink components, but check/use races still require descriptor-relative filesystem operations.
 - Bound file size, line count, line length, encoding and total output-variable count before allocation.
 - Define atomic overwrite, append concurrency, newline and encoding semantics.
 - Make variable parsing/auto-typing explicit opt-ins with deterministic rules; never silently execute inline code.
