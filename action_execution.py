@@ -363,11 +363,59 @@ class ActionExecutionEngine:
                 else:
                     context.metadata["_native_action_stop_requested"] = True
                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
-            elif step_type in {"group", "condition"}:
+            elif step_type in {"group", "condition", "logic.while"}:
                 config = step.get("config", {})
                 children = step.get("children", [])
                 if not isinstance(config, Mapping) or not isinstance(children, list):
                     outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Malformed group configuration."
+                elif step_type == "logic.while":
+                    source, name = config.get("source"), config.get("name")
+                    operator, expected = config.get("operator"), config.get("value")
+                    maximum = config.get("max_iterations", 100)
+                    ignore_case = config.get("ignore_case", False)
+                    outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+                    for iteration in range(maximum):
+                        lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
+                        if not lookup.found:
+                            outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While input is missing."
+                            break
+                        actual = lookup.value
+                        try:
+                            left, right = actual, expected
+                            if ignore_case:
+                                if not isinstance(left, str) or not isinstance(right, str):
+                                    raise TypeError("Ignore-case comparison requires text.")
+                                left, right = left.casefold(), right.casefold()
+                            if operator in {"less_than", "greater_than"}:
+                                if not ((isinstance(left, (int, float)) and not isinstance(left, bool) and isinstance(right, (int, float)) and not isinstance(right, bool)) or (isinstance(left, str) and isinstance(right, str))):
+                                    raise TypeError("While values are not comparable.")
+                                matched = left < right if operator == "less_than" else left > right
+                            else:
+                                equal = type(left) is type(right) and left == right
+                                matched = equal if operator == "equals" else not equal
+                        except (TypeError, ValueError):
+                            outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While comparison is invalid."
+                            break
+                        if not matched:
+                            break
+                        if cancellation.is_set():
+                            outcome_status, outcome_error = ActionExecutionStatus.CANCELLED, "Execution was cancelled."
+                            break
+                        if time.monotonic() >= deadline:
+                            outcome_status, outcome_error = ActionExecutionStatus.TIMED_OUT, "Execution time limit exceeded."
+                            break
+                        outcome_status, outcome_error = self._run_sequence(children, context, cancellation, deadline, counter, records, depth=depth + 1)
+                        if outcome_status is not ActionExecutionStatus.COMPLETED or context.metadata.get("_native_action_stop_requested") is True:
+                            break
+                    else:
+                        lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
+                        if lookup.found:
+                            try:
+                                still_true = (lookup.value == expected) if operator == "equals" else (lookup.value != expected) if operator == "not_equals" else (lookup.value < expected) if operator == "less_than" else (lookup.value > expected)
+                            except (TypeError, ValueError):
+                                still_true = False
+                            if still_true:
+                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While iteration limit exceeded."
                 elif step_type == "condition":
                     source = config.get("source")
                     name = config.get("name")
