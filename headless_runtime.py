@@ -613,7 +613,53 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._last_response_latency_ms = None
         self._reset_stream_context()
         self._ensure_background_workers()
-        self.provider_registry.connect(provider_identity)
+        try:
+            self.provider_registry.connect(provider_identity)
+        except BaseException as startup_error:
+            # Compatibility-provider startup has the same transactional
+            # boundary as native Twitch: a failed connect must not strand a
+            # registered adapter, event consumer, queued work or scheduler.
+            cleanup_failures: list[str] = []
+            self.stop_event.set()
+            try:
+                removed = self.provider_registry.unregister(provider_identity)
+            except BaseException as cleanup_error:
+                cleanup_failures.append(type(cleanup_error).__name__)
+            else:
+                if removed or self.provider_registry.get(provider_identity) is None:
+                    self.provider_adapter = None
+                    self.connection = None
+            for cleanup in (self._discard_queued_events, self._discard_queued_replies):
+                try:
+                    cleanup()
+                except BaseException as cleanup_error:
+                    cleanup_failures.append(type(cleanup_error).__name__)
+            try:
+                self.native_action_service.shutdown(
+                    cancel_pending=True, wait=True, timeout=3.0
+                )
+            except BaseException as cleanup_error:
+                cleanup_failures.append(type(cleanup_error).__name__)
+            worker = self.worker
+            if worker is not None and worker is not threading.current_thread():
+                try:
+                    worker.join(timeout=3.0)
+                    if not worker.is_alive():
+                        self.worker = None
+                    else:
+                        cleanup_failures.append("EventConsumerStillRunning")
+                except BaseException as cleanup_error:
+                    cleanup_failures.append(type(cleanup_error).__name__)
+            self._last_error = (
+                f"Streamer.bot startup failed ({type(startup_error).__name__})."
+            )
+            if cleanup_failures:
+                self._last_error += (
+                    " Cleanup incomplete: " + ", ".join(cleanup_failures[:4]) + "."
+                )
+            self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self._status("Error")
+            raise
         self._status("Starting")
 
     def stop(self) -> None:
