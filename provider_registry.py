@@ -69,12 +69,20 @@ class ProviderRegistry:
                 adapter = self._adapters.get(key)
                 if adapter is None:
                     return False
-                # Remove only after in-flight lifecycle work has completed.
+            # Disconnect before removing the registration. If the provider
+            # reports a failure, keep its identity and lifecycle lock so the
+            # caller can inspect it and retry shutdown instead of orphaning a
+            # potentially live adapter.
+            if disconnect:
+                adapter.disconnect()
+            with self._lock:
+                # The per-account lifecycle lock prevents replacement while
+                # this operation is active; retain the identity guard anyway.
+                if self._adapters.get(key) is not adapter:
+                    return False
                 self._adapters.pop(key, None)
                 self._identities.pop(key, None)
                 self._lifecycle_locks.pop(key, None)
-            if disconnect:
-                adapter.disconnect()
         return True
 
     def get(self, identity: ProviderIdentity) -> ProviderAdapter | None:
