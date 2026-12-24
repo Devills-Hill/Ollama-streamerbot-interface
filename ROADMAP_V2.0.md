@@ -5493,3 +5493,8 @@ The shared Helix collection normalizer now rejects duplicate requested identitie
 ### Twitch application-token lifetime bound — 2026-12-24
 
 The native application-token response validator now rejects expiry values above one year, in addition to booleans, non-integers and values too short to survive the expiry safety skew. This prevents unreasonable provider-supplied lifetimes and avoids overflow when converting untrusted arbitrary-precision JSON integers into the monotonic expiry timestamp. Regression coverage includes a just-over-bound value and a 1,001-digit integer. Tests are committed but not executed; compilation, full regression, clean-container and live OAuth acceptance remain open.
+
+
+### Twitch application bearer-token character validation — 2026-12-24
+
+The native application-token boundary now rejects non-ASCII and DEL characters in access tokens, in addition to existing empty/oversize and control/whitespace checks. Bearer credentials are subsequently placed in HTTP authorization headers; restricting accepted values to visible ASCII prevents invalid header characters from crossing that boundary. Regression cases cover DEL and a non-ASCII token. Tests are committed but not executed; compilation, full regression, clean-container and live OAuth acceptance remain open.
