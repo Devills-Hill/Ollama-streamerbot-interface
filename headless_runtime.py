@@ -38,6 +38,7 @@ from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
 from action_service import NativeActionService
+from membership_groups import MembershipGroupStore
 from command_redeem_observer import observe_command_event
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
@@ -105,12 +106,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
         self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
         self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
+        self.membership_group_store = MembershipGroupStore(self.data_dir / "membership_groups.json")
         self.native_action_service = NativeActionService(
             self.action_definition_store, self.action_execution_history,
             invocation_journal=invocation_journal,
             chat_sender=self._send_native_action_chat,
             moderation_timeout=self._timeout_native_action_user,
             moderation_action=self._moderate_native_action_user,
+            membership_group_resolver=self._native_action_membership_group_contains,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -1475,6 +1478,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     )
                 return
         self._log("Native command/redeem response delivered.")
+
+    def _native_action_membership_group_contains(
+        self, group_id: str, arguments: Mapping[str, Any],
+    ) -> bool:
+        """Resolve group membership using provider/account/immutable-user identity."""
+        if not isinstance(arguments, Mapping):
+            return False
+        provider = arguments.get("provider")
+        platform = arguments.get("platform")
+        account_id = arguments.get("account_id")
+        user_id = arguments.get("actor_id")
+        if not all(isinstance(value, str) and value.strip()
+                   for value in (provider, platform, account_id, user_id)):
+            return False
+        return self.membership_group_store.contains(group_id, {
+            "provider": provider, "platform": platform,
+            "account_id": account_id, "user_id": user_id,
+        })
 
     def _native_action_safety_check(self, generation: int) -> bool:
         settings = self.settings_provider()
