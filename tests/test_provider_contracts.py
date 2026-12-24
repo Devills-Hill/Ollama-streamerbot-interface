@@ -1,7 +1,7 @@
 import unittest
 
 from provider_contracts import (
-    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity, ViewerIdentity,
+    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderError, ProviderIdentity, ViewerIdentity,
 )
 
 
@@ -122,6 +122,27 @@ class ProviderContractTests(unittest.TestCase):
         self.assertEqual(Capability("chat.output", "unknown").state, "unknown")
         with self.assertRaises(ValueError):
             Capability("chat.output", "probably")
+
+    def test_provider_error_exposes_bounded_safe_classification(self):
+        error = ProviderError(
+            "native", "twitch", "rate_limit", "helix_rate_limited",
+            "The provider is temporarily rate limiting requests.", True, "request-123",
+        )
+        self.assertEqual(error.category, "rate_limit")
+        self.assertTrue(error.retryable)
+        self.assertEqual(error.request_id, "request-123")
+
+    def test_provider_error_rejects_unsafe_or_ambiguous_contract_values(self):
+        values = ("native", "twitch", "internal", "provider_failure", "Request failed", False)
+        for field, value in (("category", "maybe"), ("code", ""), ("message", ""), ("retryable", 1)):
+            kwargs = dict(zip(("provider", "platform", "category", "code", "message", "retryable"), values))
+            kwargs[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                ProviderError(**kwargs)
+        with self.assertRaises(ValueError):
+            ProviderError("native", "twitch", "internal", "x", "y" * 513, False)
+        with self.assertRaises(ValueError):
+            ProviderError("native", "twitch", "internal", "x", "failed\\nsecret", False)
 
     def test_delivery_result_has_bounded_known_status(self):
         result = DeliveryResult("native", "twitch", "sent", "msg-1")
