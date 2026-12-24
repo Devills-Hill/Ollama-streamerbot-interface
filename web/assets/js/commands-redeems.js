@@ -5,7 +5,17 @@ const $=id=>document.getElementById(id);
 let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
-function profileId(item){return item.identity||("streamerbot:command-name:"+item.name)}
+function profileId(item){
+ if(typeof item.identity==="string"&&item.identity)return item.identity;
+ const name=String(item.name||"").trim();
+ // Keep the stable local identity within the backend's ASCII ID contract.
+ // The readable prefix helps diagnostics; the hash distinguishes names that
+ // collapse to the same slug (for example "!hello" and "hello").
+ let hash=2166136261;
+ for(let index=0;index<name.length;index++){hash^=name.charCodeAt(index);hash=Math.imul(hash,16777619)>>>0;}
+ const slug=name.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"command";
+ return "streamerbot:command-name:"+slug+"-"+hash.toString(16).padStart(8,"0");
+}
 function renderList(){
  const root=$("commands-redeems-list");if(!root)return;root.replaceChildren();
  const query=($("commands-redeems-search")?.value||"").trim().toLowerCase();
