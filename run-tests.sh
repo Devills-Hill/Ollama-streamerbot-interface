@@ -287,11 +287,11 @@ fi
 case "$MODE" in
   --ui)
     TEST_DESCRIPTION="Dashboard UI contract tests"
-    "$PYTHON" -m unittest discover -s tests -p 'test_web_ui_contracts.py' -v 2>&1 | tee "$PYTHON_LOG"
+    "$PYTHON" -m unittest discover -s tests -p 'test_web_ui_contracts.py' -v 2>&1 | "$PYTHON" "$ROOT_DIR/tools/redact_test_output.py" | tee "$PYTHON_LOG"
     PYTHON_STATUS=$? ;;
   --focus)
     TEST_DESCRIPTION="Focused Python tests matching $TEST_PATTERN"
-    "$PYTHON" -m unittest discover -s tests -p "$TEST_PATTERN" -v 2>&1 | tee "$PYTHON_LOG"
+    "$PYTHON" -m unittest discover -s tests -p "$TEST_PATTERN" -v 2>&1 | "$PYTHON" "$ROOT_DIR/tools/redact_test_output.py" | tee "$PYTHON_LOG"
     PYTHON_STATUS=$? ;;
   --smoke)
     TEST_DESCRIPTION="Curated cross-subsystem smoke suite"
@@ -307,13 +307,13 @@ case "$MODE" in
         echo
         echo "===== SMOKE GROUP: $pattern ====="
         "$PYTHON" -m unittest discover -s tests -p "$pattern" -v
-      } 2>&1 | tee -a "$PYTHON_LOG" || PYTHON_STATUS=1
+      } 2>&1 | "$PYTHON" "$ROOT_DIR/tools/redact_test_output.py" | tee -a "$PYTHON_LOG" || PYTHON_STATUS=1
     done ;;
   --all)
     TEST_DESCRIPTION="Complete Python regression suite (with branch coverage)"
     if "$PYTHON" -m coverage --version >/dev/null 2>&1; then
       echo "[$(date -u +%H:%M:%S)] Discovering and running all test_*.py modules with branch coverage..."
-      "$PYTHON" -m coverage run --branch --data-file="$TEST_DATA_DIR/.coverage" --source=. -m unittest discover -s tests -p 'test_*.py' -v 2>&1 | tee "$PYTHON_LOG"
+      "$PYTHON" -m coverage run --branch --data-file="$TEST_DATA_DIR/.coverage" --source=. -m unittest discover -s tests -p 'test_*.py' -v 2>&1 | "$PYTHON" "$ROOT_DIR/tools/redact_test_output.py" | tee "$PYTHON_LOG"
       PYTHON_STATUS=$?
       if [[ "$PYTHON_STATUS" -eq 0 ]]; then
         if "$PYTHON" -m coverage report --data-file="$TEST_DATA_DIR/.coverage" --skip-empty --show-missing > "$COVERAGE_LOG" 2>&1; then
