@@ -6155,11 +6155,19 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(502, {"error": "Twitch did not confirm the reward change. Refresh reward discovery before retrying."})
                 return
             if self.path == "/api/v1/commands-redeems/redemptions":
-                if not isinstance(payload, dict) or payload.get("action") not in {"list", "update"}:
+                if not isinstance(payload, dict) or payload.get("action") not in {"list", "update", "sync_status"}:
                     raise ValueError("Redemption operation is invalid.")
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
                     adapter = getattr(runtime, "native_twitch_adapter", None) if runtime else None
+                if payload["action"] == "sync_status":
+                    if set(payload) != {"action"}:
+                        raise ValueError("Redemption sync status does not accept additional fields.")
+                    if runtime is None:
+                        self.send_json(200, {"revision": 0, "last_event": {}, "provider_state": "disconnected"})
+                    else:
+                        self.send_json(200, runtime.reward_redemption_sync_snapshot())
+                    return
                 if adapter is None:
                     self.send_json(503, {"error": "Native Twitch broadcaster is not connected."})
                     return
