@@ -7,7 +7,7 @@ The project is developed on the `develop` branch. The only supported application
 > **Project rules**
 >
 > - Work only in the designated project repository.
-> - Read `ROADMAP.md` before choosing work. Update it when work is completed, deferred or newly discovered.
+> - Read `ROADMAP_V2.0.md` before choosing work. It is the canonical roadmap; update it when work is completed, deferred or newly discovered.
 > - Never use GitHub Actions. Run checks manually in a developer checkout or on the target host.
 > - Never claim a test, deployment, Twitch delivery or GPU check passed unless it was actually run and its result inspected.
 > - Preserve the persistent Docker volumes. Never use `docker compose down -v` as a routine update or troubleshooting step.
@@ -85,7 +85,7 @@ Do not use a merge commit to paper over divergence. If fast-forward fails, inspe
 ### Step 2 — Read the roadmap
 
 ```bash
-less ROADMAP.md
+less ROADMAP_V2.0.md
 ```
 
 Before coding:
@@ -243,13 +243,27 @@ This checks syntax/bytecode compilation; it does not prove imports, runtime beha
 
 ### 3.5 Run the consolidated local test runner
 
-From the repository root, run:
+From the repository root, choose the narrowest mode appropriate to the change:
 
 ```bash
+# Fast cross-subsystem confidence before integration
+bash run-tests.sh --smoke
+
+# One affected test module while iterating
+bash run-tests.sh --focus test_action_queue.py
+
+# Dashboard UI contract tests
+bash run-tests.sh --ui
+
+# Full integration gate with branch coverage
 bash run-tests.sh --all
 ```
 
-The `--all` runner is the one-command verification pass. It runs the complete Python unittest suite under branch coverage (including the API, backup/restore, Streamer.bot WebSocket and model-download regression tests), produces a coverage report, checks Bash syntax, parses every `.js` file under `web/` when Node.js is installed, compiles Python modules, and validates the rendered Docker Compose configuration when the Docker Compose plugin is available. It records each check and any skip in the timestamped report.
+`--smoke` runs the curated provider-contract, offline-replay, Actions-execution, Commands & Redeems, safety-control and UI-contract groups. `--focus` discovers only the matching `test_*.py` module (the argument must be a filename pattern without a path). `--ui` runs the dashboard UI contract module. These three modes do not collect coverage. `--all` runs the complete Python unittest suite under branch coverage.
+
+Every mode also runs the runner's host-side static checks: Bash syntax checks for the deployment scripts, JavaScript syntax checks when Node.js is installed, Python compilation and Docker Compose configuration validation when Docker Compose is available. Missing optional host tools are reported as SKIP; a missing coverage dependency is a failure for `--all`.
+
+Each invocation allocates its own uniquely named report directory and ZIP archive beneath `test-results/`, including when multiple runs start during the same second. The report records the selected mode, environment, test output, failures and available static-check results.
 
 Install development dependencies first so coverage is available:
 
