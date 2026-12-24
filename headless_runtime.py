@@ -5,6 +5,7 @@ import json
 import logging
 import hashlib
 import os
+from collections import deque
 import queue
 import re
 import stat
@@ -128,6 +129,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.obs_reconcile_thread: threading.Thread | None = None
         self.session_generation = 0
         self.event_queue: queue.Queue[tuple[dict[str, Any], int]] = queue.Queue(maxsize=64)
+        # Bounded burst absorption keeps provider callbacks nonblocking.
+        self._event_overflow: deque[tuple[dict[str, Any], int]] = deque()
+        self._event_overflow_capacity = 256
         self.reply_queue: queue.Queue[tuple[str, str, dict[str, Any], int, str | None]] = queue.Queue(maxsize=1000)
         self.worker: threading.Thread | None = None
         self._runtime_started_monotonic: float | None = None
@@ -164,6 +168,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._reward_redemption_last_event: dict[str, str] = {}
         self._replies_sent = 0
         self._dropped_events = 0
+        self._overflow_admitted_events = 0
+        self._overflow_dropped_events = 0
         self._stale_connection_events = 0
         self._chat_messages_seen = 0
         self._generation_active = False
@@ -387,10 +393,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "handled_events": self._handled_events,
                 "replies_sent": self._replies_sent,
                 "dropped_events": self._dropped_events,
+                "overflow_admitted_events": self._overflow_admitted_events,
+                "overflow_dropped_events": self._overflow_dropped_events,
                 "stale_connection_events": self._stale_connection_events,
                 "event_consumer_errors": self._event_consumer_error_count,
-                "event_queue_depth": self.event_queue.qsize(),
-                "event_queue_capacity": self.event_queue.maxsize,
+                "event_queue_depth": self.event_queue.qsize() + len(self._event_overflow),
+                "event_queue_primary_depth": self.event_queue.qsize(),
+                "event_queue_overflow_depth": len(self._event_overflow),
+                "event_queue_capacity": self.event_queue.maxsize + self._event_overflow_capacity,
+                "event_queue_primary_capacity": self.event_queue.maxsize,
+                "event_queue_overflow_capacity": self._event_overflow_capacity,
                 "chat_messages_seen": self._chat_messages_seen,
                 "generation_active": self._generation_active,
                 "current_viewer": self._current_viewer,
@@ -2777,6 +2789,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.event_queue.task_done()
                 except queue.Empty:
                     break
+            self._event_overflow.clear()
 
     def _queue_event(self, event: dict[str, Any],
                      connection_generation: int | None = None,
@@ -2785,51 +2798,59 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or not isinstance(admission_timeout, (int, float))
                 or not 0.0 <= admission_timeout <= 1.0):
             raise ValueError("Event queue admission timeout must be between zero and one second.")
-        stale = False
-        try:
-            with self._event_admission_lock:
-                with self._lock:
-                    if (connection_generation is not None
-                            and (self.stop_event.is_set()
-                                 or connection_generation != self._connection_generation)):
-                        self._stale_connection_events += 1
-                        return False
-                    generation = self.session_generation
-                # Do not hold _lock here: the consumer must be able to dequeue
-                # and lifecycle/status paths must remain responsive under pressure.
-                if admission_timeout:
-                    self.event_queue.put((event, generation), timeout=admission_timeout)
-                else:
-                    self.event_queue.put_nowait((event, generation))
-                with self._lock:
-                    stale = (
-                        connection_generation is not None
-                        and (
-                            self.stop_event.is_set()
-                            or connection_generation != self._connection_generation
-                        )
-                    )
-                    if stale:
-                        self._stale_connection_events += 1
-            # If Stop/supersession raced with insertion, the lifecycle drain
-            # follows this admission lock and removes the now-stale queued item.
-            return not stale
-        except queue.Full:
+        with self._event_admission_lock:
             with self._lock:
-                stale = (
-                    connection_generation is not None
-                    and (
-                        self.stop_event.is_set()
-                        or connection_generation != self._connection_generation
-                    )
-                )
+                if (connection_generation is not None
+                        and (self.stop_event.is_set()
+                             or connection_generation != self._connection_generation)):
+                    self._stale_connection_events += 1
+                    return False
+                generation = self.session_generation
+            item = (event, generation)
+            # Do not let newer primary-tier arrivals overtake older overflow.
+            if self._event_overflow or self.event_queue.full():
+                if len(self._event_overflow) >= self._event_overflow_capacity:
+                    with self._lock:
+                        self._dropped_events += 1
+                        self._overflow_dropped_events += 1
+                    self._log("Runtime event queue and bounded overflow are full; one incoming event was rejected.")
+                    return False
+                self._event_overflow.append(item)
+                with self._lock:
+                    self._overflow_admitted_events += 1
+            else:
+                try:
+                    if admission_timeout:
+                        self.event_queue.put(item, timeout=admission_timeout)
+                    else:
+                        self.event_queue.put_nowait(item)
+                except queue.Full:
+                    if len(self._event_overflow) >= self._event_overflow_capacity:
+                        with self._lock:
+                            self._dropped_events += 1
+                            self._overflow_dropped_events += 1
+                        self._log("Runtime event queue and bounded overflow are full; one incoming event was rejected.")
+                        return False
+                    self._event_overflow.append(item)
+                    with self._lock:
+                        self._overflow_admitted_events += 1
+            with self._lock:
+                stale = (connection_generation is not None
+                         and (self.stop_event.is_set()
+                              or connection_generation != self._connection_generation))
                 if stale:
                     self._stale_connection_events += 1
-                else:
-                    self._dropped_events += 1
-            if not stale:
-                self._log("Runtime event queue full; one incoming event was rejected.")
-            return False
+            return not stale
+
+    def _take_queued_event(self) -> tuple[tuple[dict[str, Any], int], bool] | None:
+        """Take the oldest event; bool indicates primary Queue task accounting."""
+        with self._event_admission_lock:
+            try:
+                return self.event_queue.get_nowait(), True
+            except queue.Empty:
+                if self._event_overflow:
+                    return self._event_overflow.popleft(), False
+                return None
 
     def queue_normalized_provider_event(
         self, event: NormalizedEvent, *, connection_generation: int | None = None,
@@ -2855,25 +2876,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _consume_events(self) -> None:
         while not self.stop_event.is_set():
-            try:
-                event, generation = self.event_queue.get(timeout=0.25)
-            except queue.Empty:
-                continue
+            item = self._take_queued_event()
+            if item is None:
+                try:
+                    queued = self.event_queue.get(timeout=0.1)
+                    item = (queued, True)
+                except queue.Empty:
+                    continue
+            (event, generation), primary_queue_item = item
             try:
                 if self._is_current_runtime_event(generation):
                     self._handle_event(event, generation)
             except BaseException as exc:
-                # A fatal exception from one event handler must not silently
-                # terminate the sole consumer and strand every later event.
-                # Keep the failure visible and release the queue task exactly
-                # once; the next event can then be processed independently.
                 with self._lock:
                     self._last_error = f"{type(exc).__name__}: event handler failed"
                     self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     self._event_consumer_error_count += 1
                 self._log(f"Event handling failed: {type(exc).__name__}.")
             finally:
-                self.event_queue.task_done()
+                if primary_queue_item:
+                    self.event_queue.task_done()
 
     @staticmethod
     def _reply_target_login(reply: Any) -> str:
