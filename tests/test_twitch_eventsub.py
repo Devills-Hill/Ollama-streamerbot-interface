@@ -2172,3 +2172,36 @@ class TwitchEventSubBoundedHTTPResponseTests(unittest.TestCase):
         self.assertEqual(session.kwargs["timeout"], (3, 5))
         self.assertTrue(response.closed)
         self.assertEqual(response.requested_chunk_sizes, [4096])
+
+
+class TwitchEventSubIncompleteShutdownTests(unittest.TestCase):
+    def test_stop_reports_worker_that_exceeds_shutdown_deadline(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        release = threading.Event()
+        worker = threading.Thread(target=release.wait, name="blocked-eventsub-fixture")
+        worker.start()
+        client._thread = worker
+
+        self.assertFalse(client.stop(timeout=0))
+        self.assertEqual(client.state, "stopping")
+        with self.assertRaisesRegex(RuntimeError, "still shutting down"):
+            client.start()
+
+        release.set()
+        worker.join(timeout=1)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(client.stop(timeout=0))
+        self.assertEqual(client.state, "stopped")
+
+    def test_stop_rejects_non_finite_or_invalid_timeout(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        for timeout in (True, -1, float("inf"), float("nan"), "1"):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    client.stop(timeout=timeout)
