@@ -26,21 +26,27 @@ class CommandRedeemHistoryStore:
             raise ValueError("History retention is outside the supported range.")
         self.path = Path(path)
         self.max_records = max_records
+        self._max_records_cap = max_records
         self._lock = threading.RLock()
 
     def _read(self) -> dict[str, Any]:
         try:
             raw = self.path.read_bytes()
         except FileNotFoundError:
-            return {"schema_version": SCHEMA_VERSION, "revision": 0, "records": []}
+            return {"schema_version": SCHEMA_VERSION, "revision": 0, "retention_limit": self.max_records, "records": []}
         if len(raw) > MAX_BYTES:
             raise ValueError("Command/redeem history exceeds the maximum size.")
         value = json.loads(raw.decode("utf-8"))
+        retention_limit = value.get("retention_limit", self.max_records) if isinstance(value, dict) else None
         if (not isinstance(value, dict) or value.get("schema_version") != SCHEMA_VERSION
                 or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
-                or value["revision"] < 0 or not isinstance(value.get("records"), list)
-                or len(value["records"]) > self.max_records):
+                or value["revision"] < 0 or isinstance(retention_limit, bool)
+                or not isinstance(retention_limit, int) or not 1 <= retention_limit <= self._max_records_cap
+                or not isinstance(value.get("records"), list)
+                or len(value["records"]) > retention_limit):
             raise ValueError("Command/redeem history is invalid.")
+        self.max_records = retention_limit
+        value["retention_limit"] = retention_limit
         for item in value["records"]:
             if (not isinstance(item, dict) or item.get("kind") not in {"command", "redeem"}
                     or not isinstance(item.get("profile_id"), str)
@@ -95,6 +101,7 @@ class CommandRedeemHistoryStore:
             document = self._read()
             document["records"].append(record)
             document["records"] = document["records"][-self.max_records:]
+            document["retention_limit"] = self.max_records
             document["revision"] += 1
             self._write(document)
         return record
@@ -122,6 +129,25 @@ class CommandRedeemHistoryStore:
                     "retained": len(document["records"]), "matching": len(records),
                     "offset": offset, "limit": limit, "has_more": offset + len(page) < len(records),
                     "retention_limit": self.max_records}
+
+    def set_retention(self, limit: int, *, expected_revision: int) -> dict[str, Any]:
+        if (isinstance(limit, bool) or not isinstance(limit, int)
+                or not 1 <= limit <= self._max_records_cap
+                or isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("History retention settings are invalid.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("History changed; refresh before changing retention.")
+            removed = max(0, len(document["records"]) - limit)
+            document["records"] = document["records"][-limit:]
+            document["retention_limit"] = limit
+            self.max_records = limit
+            document["revision"] += 1
+            self._write(document)
+            return {"revision": document["revision"], "retention_limit": limit,
+                    "removed": removed, "retained": len(document["records"])}
 
     def delete(self, *, profile_id: str | None = None,
                expected_revision: int | None = None) -> dict[str, Any]:
