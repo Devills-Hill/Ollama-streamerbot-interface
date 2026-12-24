@@ -253,6 +253,12 @@ Establish a fast feedback loop first; do not freeze all product work for a lengt
 
 If the current environment cannot execute the project (for example, repository tools expose source but no runnable checkout), state that limitation and do not claim tests/builds passed. Obtain a runnable checkout before claiming completion.
 
+### 2026-12-24 — Queue journal-health publication synchronization
+
+The queue worker now publishes running-transition and terminal-transition journal failures through a helper that acquires the scheduler condition lock. This serializes the degraded flag with submit() admission checks and lifecycle_snapshot() reads; a worker can no longer mutate journal health outside the lock while admission is in its critical section. Added tests/test_action_queue_journal_health.py to verify health publication blocks behind the scheduler condition and exposes both degraded and restart-required diagnostics after release.
+
+Commits: source d489025adc38a033b9601a004f03f72da9dc4ba4; regression 56a458c7d802977bb3f86c128089eb56c8499957. Test execution is pending: the connected GitHub source interface cannot run the Python suite and no runnable local checkout is available. P0.1 exact-HEAD compile, focused/full regression, clean container build and startup gates remain open.
+
 ## 6. Work-package definition of done
 
 A work package is complete only when all applicable items are satisfied:
