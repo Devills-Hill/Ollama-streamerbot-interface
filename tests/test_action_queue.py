@@ -1201,6 +1201,59 @@ class JournalRecoveryRestartDiagnosticsTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True)
 
+    def test_terminal_journal_write_failure_degrades_scheduler_and_blocks_new_work(self):
+        class TerminalWriteFailingJournal:
+            unavailable = False
+
+            def __init__(self):
+                self.records = []
+                self.terminal_attempted = threading.Event()
+
+            def record(self, job_id, action_id, queue_id, status):
+                self.records.append((job_id, action_id, queue_id, status))
+                if status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
+                    self.terminal_attempted.set()
+                    raise OSError("terminal journal write failed")
+                return {"job_id": job_id, "status": status}
+
+        journal = TerminalWriteFailingJournal()
+        scheduler = ActionQueueScheduler(
+            default_capacity=2, default_workers=1, invocation_journal=journal,
+        )
+        ran = threading.Event()
+        second_runner_ran = threading.Event()
+        try:
+            job_id = scheduler.submit("terminal-write-failure", lambda _cancel: ran.set())
+            self.assertTrue(ran.wait(1))
+            self.assertTrue(journal.terminal_attempted.wait(1))
+
+            deadline = time.monotonic() + 1
+            job = None
+            while time.monotonic() < deadline:
+                job = next(
+                    (item for item in scheduler.snapshot(include_completed=True)["jobs"]
+                     if item["id"] == job_id),
+                    None,
+                )
+                if job and job["status"] == "completed":
+                    break
+                time.sleep(0.01)
+
+            self.assertIsNotNone(job)
+            self.assertEqual(job["status"], "completed")
+            lifecycle = scheduler.lifecycle_snapshot()
+            self.assertTrue(lifecycle["invocation_journal_degraded"])
+            self.assertTrue(lifecycle["invocation_journal_recovery_requires_restart"])
+            with self.assertRaisesRegex(OSError, "journal is degraded"):
+                scheduler.submit("must-remain-blocked", lambda _cancel: second_runner_ran.set())
+            self.assertFalse(second_runner_ran.is_set())
+            self.assertEqual(
+                [status for _, _, _, status in journal.records],
+                ["pending", "running", "completed"],
+            )
+        finally:
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_journal_recovery_restart_flag_is_sticky_after_write_failure(self):
         class FailingJournal:
             unavailable = False
