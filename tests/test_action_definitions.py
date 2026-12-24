@@ -849,3 +849,23 @@ class AdBreakTriggerDefinitionTests(unittest.TestCase):
                                    "config":{"duration_seconds":30}}]
         with self.assertRaisesRegex(ValueError, "Ad-break trigger config"):
             validate_action_definition(definition)
+
+
+class RewardRedemptionUpdateTriggerDefinitionTests(unittest.TestCase):
+    def test_reward_update_trigger_reuses_bounded_redemption_filters(self):
+        definition = sample_action()
+        definition["triggers"] = [{
+            "id": "reward-update", "type": "channel.reward_redemption_update", "enabled": True,
+            "config": {"reward_id": "reward-1", "status": "fulfilled", "minimum_cost": 10},
+        }]
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["triggers"][0]["config"],
+                         {"reward_id": "reward-1", "status": "fulfilled", "minimum_cost": 10})
+
+    def test_reward_update_trigger_rejects_invalid_status_and_unknown_fields(self):
+        for config in ({"status": "pending"}, {"redemption_id": "id"}):
+            definition = sample_action()
+            definition["triggers"] = [{"id": "reward-update",
+                "type": "channel.reward_redemption_update", "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(definition)
