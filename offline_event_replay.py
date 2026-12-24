@@ -6,10 +6,16 @@ queue, executor, inference client or outbound sink.
 from __future__ import annotations
 
 import json
+import tempfile
+import time
+from pathlib import Path
 from typing import Any
 
 from action_trigger_router import NativeActionTriggerRouter
-from provider_contracts import NormalizedEvent
+from action_definitions import ActionDefinitionStore
+from action_history import ActionExecutionHistoryStore
+from action_service import NativeActionService
+from provider_contracts import DeliveryResult, NormalizedEvent
 
 MAX_FIXTURE_BYTES = 1024 * 1024
 MAX_FIXTURE_EVENTS = 500
@@ -109,3 +115,117 @@ def replay_event_fixture(
             ],
         })
     return results
+
+
+def execute_event_fixture(
+    raw: str | bytes,
+    definitions: list[dict[str, Any]],
+    *,
+    max_wait_seconds: float = 5.0,
+) -> dict[str, Any]:
+    """Run fixture events through the native action queue with a local-only output sink.
+
+    The real action definition validator, trigger router, queue scheduler and
+    execution engine are used. Chat output is captured in memory and acknowledged
+    by a fake DeliveryResult. No provider adapter, network client, inference
+    service or real moderation callback is constructed.
+    """
+    if not isinstance(definitions, list) or len(definitions) > 2000:
+        raise ValueError("Offline replay action definitions must be a bounded list.")
+    if (isinstance(max_wait_seconds, bool) or not isinstance(max_wait_seconds, (int, float))
+            or not 0.05 <= max_wait_seconds <= 30.0):
+        raise ValueError("Offline replay wait must be between 0.05 and 30 seconds.")
+
+    events = parse_event_fixture(raw)
+    fake_outputs: list[dict[str, str]] = []
+    output_lock = __import__("threading").Lock()
+
+    def fake_chat_sender(message, safety_check):
+        if not callable(safety_check) or safety_check() is not True:
+            return DeliveryResult(
+                provider="offline-replay", platform=message.platform,
+                status="rejected", detail="Offline replay safety check denied output.",
+            )
+        with output_lock:
+            delivery_number = len(fake_outputs) + 1
+            fake_outputs.append({
+                "platform": message.platform,
+                "message": message.message,
+                "reply_parent_message_id": message.reply_parent_message_id or "",
+            })
+        return DeliveryResult(
+            provider="offline-replay", platform=message.platform,
+            status="sent", delivery_id=f"offline-{delivery_number}",
+            detail="Captured by the offline replay sink.",
+        )
+
+    with tempfile.TemporaryDirectory(prefix="native-action-replay-") as directory:
+        root = Path(directory)
+        store = ActionDefinitionStore(root / "definitions.json")
+        revision = 0
+        for definition in definitions:
+            if not isinstance(definition, dict):
+                raise ValueError("Offline replay action definitions must be objects.")
+            saved = store.save(definition, revision)
+            revision = saved["revision"]
+
+        history = ActionExecutionHistoryStore(root / "history.json")
+        service = NativeActionService(
+            store, history, chat_sender=fake_chat_sender,
+            # No moderation callbacks are provided: moderation actions fail closed.
+            moderation_timeout=None, moderation_action=None,
+        )
+        event_results: list[dict[str, Any]] = []
+        all_job_ids: list[str] = []
+        try:
+            service.start()
+            for index, event in enumerate(events):
+                job_ids = service.dispatch_event(event, safety_check=lambda: True)
+                all_job_ids.extend(job_ids)
+                event_results.append({
+                    "event_index": index,
+                    "event_type": event.event_type,
+                    "delivery_id_present": event.delivery_id is not None,
+                    "job_ids": job_ids,
+                })
+
+            deadline = time.monotonic() + float(max_wait_seconds)
+            terminal = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}
+            jobs_by_id: dict[str, dict[str, Any]] = {}
+            while time.monotonic() < deadline:
+                snapshot = service.scheduler.snapshot(include_completed=True)
+                jobs_by_id = {
+                    item["id"]: item for item in snapshot.get("jobs", [])
+                    if isinstance(item, dict) and isinstance(item.get("id"), str)
+                }
+                if all(
+                    job_id in jobs_by_id and jobs_by_id[job_id].get("status") in terminal
+                    for job_id in all_job_ids
+                ):
+                    break
+                time.sleep(0.01)
+
+            unresolved = [
+                job_id for job_id in all_job_ids
+                if job_id not in jobs_by_id or jobs_by_id[job_id].get("status") not in terminal
+            ]
+            if unresolved:
+                raise TimeoutError("Offline replay did not finish within its bounded wait.")
+
+            job_results = [{
+                "job_id": job_id,
+                "action_id": jobs_by_id[job_id].get("action_id"),
+                "status": jobs_by_id[job_id].get("status"),
+                "error": jobs_by_id[job_id].get("error", ""),
+            } for job_id in all_job_ids]
+            return {
+                "events": event_results,
+                "jobs": job_results,
+                "fake_outputs": list(fake_outputs),
+                "history_count": len(history.snapshot(limit=500).get("records", [])),
+                "provider_transports_used": False,
+                "inference_services_used": False,
+                "moderation_callbacks_configured": False,
+            }
+        finally:
+            service.shutdown(cancel_pending=True, wait=True, timeout=2.0)
