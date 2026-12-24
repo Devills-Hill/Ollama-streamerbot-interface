@@ -3563,6 +3563,46 @@ class NativeOutboundEffectSerializationTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+
+class NativeCommandRedeemPreviewEligibilityTests(unittest.TestCase):
+    def test_preview_eligibility_is_read_only_and_uses_supplied_roles(self):
+        from command_redeem_runtime import DispatchGate
+
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-command-eligibility-")),
+        )
+        gate = DispatchGate(clock=lambda: 11)
+        runtime.command_redeem_dispatch.gate = gate
+        profile = {
+            "kind": "command", "id": "twitch:1:command:hello",
+            "enabled": True, "mode": "fixed_template",
+            "permission": "moderator", "cooldown_seconds": 10,
+            "per_user_cooldown_seconds": 0, "rate_limit_per_minute": 2,
+        }
+        try:
+            self.assertEqual(
+                gate.evaluate(profile, {"roles": ["moderator"]}, now=10),
+                (True, "accepted"),
+            )
+            result = runtime.inspect_native_command_redeem(
+                profile, {"kind": "command", "roles": ["moderator"]},
+            )
+            self.assertEqual(result, {
+                "eligible": False, "reason": "cooldown", "checked": "read_only",
+            })
+            # A preview must not reserve capacity or alter the saved timestamp.
+            self.assertEqual(
+                runtime.inspect_native_command_redeem(
+                    profile, {"kind": "command", "roles": ["moderator"]},
+                ),
+                result,
+            )
+        finally:
+            runtime.native_action_service.shutdown()
+            runtime.command_redeem_dispatch.stop_workers(timeout=0)
+
 class NativeCommandRedeemAIPromptTests(unittest.TestCase):
     def test_ai_prompt_uses_separate_untrusted_event_data_and_final_output_boundary(self):
         from types import SimpleNamespace
