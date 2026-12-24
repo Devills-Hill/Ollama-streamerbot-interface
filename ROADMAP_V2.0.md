@@ -5817,3 +5817,7 @@ Added a regression that seeds HeadlessRuntime's general last-error diagnostic wi
 ## Event-consumer diagnostic timestamp — 2026-12-24
 
 A source audit found the event-consumer exception handler updated the shared last-error text but not its timestamp, unlike the capability-discovery failure path. The handler now records an ISO-8601 UTC timestamp under the same runtime lock as the error text and dedicated replay-error counter. This keeps the health snapshot's last-error fields coherent. Source inspection only; exact-HEAD tests and runtime acceptance remain open.
+
+## Event-consumer timestamp regression — 2026-12-24
+
+Added a runtime-level regression that drives the actual event-consumer loop with an injected handler exception, waits for queue acknowledgement, stops the worker, and verifies the health snapshot exposes the matching error and a parseable ISO-8601 timestamp alongside one incremented consumer-error count. The test is committed but not executed; Phase 0 remains open.
