@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "quote.add", "quote.delete", "quote.get", "quote.count", "points.definition.create", "points.get", "points.award", "points.spend", "points.set", "points.transfer",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "quote.add", "quote.delete", "quote.get", "quote.count", "points.definition.create", "points.get", "points.check", "points.award", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -353,7 +353,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if set(config) - {"definition_id", "name", "currency", "starting_balance"}:
                 raise ValueError("Points definition contains unsupported fields.")
             config.update({"definition_id": definition_id, "name": name, "currency": currency, "starting_balance": starting})
-        if kind in {"points.get", "points.award", "points.spend", "points.set", "points.transfer"}:
+        if kind in {"points.get", "points.check", "points.award", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer"}:
             definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
             if kind == "points.transfer":
                 source_user_id = _bounded_text(config.get("source_user_id"), "Source user ID", 256)
@@ -361,7 +361,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 amount = config.get("amount")
                 if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
                     raise ValueError("Points transfer amount must be an integer or bounded variable expression.")
-                if isinstance(amount, int) and not 0 <= amount <= 2**53 - 1:
+                if isinstance(amount, int) and not (-(2**53 - 1) <= amount <= 2**53 - 1 if kind == "points.update" else 0 <= amount <= 2**53 - 1):
                     raise ValueError("Points transfer amount is outside the supported range.")
                 config.update({"definition_id": definition_id, "source_user_id": source_user_id,
                                "target_user_id": target_user_id, "amount": amount})
@@ -377,7 +377,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 variable_name = _bounded_text(config.get("variable_name", "userPoints"), "Points output variable", 64)
                 config["variable_name"] = variable_name
                 allowed = {"definition_id", "user_id", "platform", "variable_name"}
-                if kind != "points.get":
+                if kind not in {"points.get", "points.reset", "points.delete"}:
                     amount = config.get("amount")
                     if isinstance(amount, bool) or not isinstance(amount, (int, str)) or (isinstance(amount, str) and (not amount.strip() or len(amount) > 128)):
                         raise ValueError("Points amount must be an integer or bounded variable expression.")
