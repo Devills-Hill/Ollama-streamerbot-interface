@@ -2167,7 +2167,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     break
 
     def _queue_event(self, event: dict[str, Any],
-                     connection_generation: int | None = None) -> bool:
+                     connection_generation: int | None = None,
+                     admission_timeout: float = 0.0) -> bool:
+        if (isinstance(admission_timeout, bool)
+                or not isinstance(admission_timeout, (int, float))
+                or not 0.0 <= admission_timeout <= 1.0):
+            raise ValueError("Event queue admission timeout must be between zero and one second.")
         try:
             with self._lock:
                 if (connection_generation is not None
@@ -2175,7 +2180,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._stale_connection_events += 1
                     return False
                 generation = self.session_generation
-                self.event_queue.put_nowait((event, generation))
+                if admission_timeout:
+                    self.event_queue.put((event, generation), timeout=admission_timeout)
+                else:
+                    self.event_queue.put_nowait((event, generation))
             return True
         except queue.Full:
             with self._lock:
@@ -2190,7 +2198,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if event.provider != "twitch" or event.platform != "twitch":
             raise ValueError("No native runtime event mapper is registered for this provider.")
         runtime_event = normalized_twitch_event_to_runtime(event)
-        return self._queue_event(runtime_event)
+        return self._queue_event(runtime_event, admission_timeout=0.5)
 
     def _is_current_runtime_event(self, generation: int) -> bool:
         """Accept events for the active runtime session, independent of provider transport state."""
