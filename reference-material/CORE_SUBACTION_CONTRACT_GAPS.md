@@ -141,3 +141,8 @@ Persisted-global (~name~) and inline-function ($...$) expansion are deliberately
 ## If / Else persisted-global references — 2026-12-24
 
 The native action service now injects a read-only resolver backed by GlobalVariableStore for persisted application globals. If/Else accepts an exact `~name~` token for its input or comparison value. Lookup is limited to the persisted global scope; user-scoped globals and non-persisted globals are not implicitly exposed. Resolver/storage failures and missing names fail closed. This closes the persisted application-global token gap without introducing arbitrary expression parsing. Inline functions and full Streamer.bot interpolation remain unsupported.
+
+
+## If / Else embedded parsed comparison tokens — 2026-12-24
+
+The native condition comparison value now interpolates embedded `%name%` and `~name~` references alongside literal text. Argument/variable tokens use the shared resolver (variables shadow arguments); persisted-global tokens use the read-only persisted application-global resolver. Missing or unsupported compound references fail closed. Null resolves to empty text, booleans to lowercase text, and scalar strings/numbers to their textual representation before the existing Auto Type comparison step. This is intentionally not full Streamer.bot parsing: `$inlineFunctions()$` remains unsupported because arbitrary function evaluation is not safe and no verified bounded function allowlist has been established.

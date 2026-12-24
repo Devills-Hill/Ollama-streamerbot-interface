@@ -9,7 +9,6 @@ import logging
 import math
 import random
 import re
-import math
 import threading
 from datetime import datetime, timezone
 import time
@@ -551,26 +550,38 @@ class ActionExecutionEngine:
                     else:
                         actual = lookup.value
                         expected = config.get("value")
-                        # Resolve only an exact %name% comparison reference.
-                        # Variables shadow arguments through the shared resolver.
-                        if isinstance(expected, str) and len(expected) >= 3 and expected.startswith("%") and expected.endswith("%"):
-                            referenced = resolve_value(expected[1:-1], context.arguments, context.variables)
-                            if not referenced.found:
-                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value is missing."
-                                expected = None
-                            else:
-                                expected = referenced.value
-                        elif isinstance(expected, str) and len(expected) >= 3 and expected.startswith("~") and expected.endswith("~"):
-                            global_resolver = context.metadata.get("_native_action_persisted_global_resolver")
-                            try:
-                                referenced = global_resolver(expected[1:-1]) if callable(global_resolver) else VariableLookup(False)
-                            except BaseException:
-                                referenced = VariableLookup(False)
-                            if not referenced.found:
-                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value is missing."
-                                expected = None
-                            else:
-                                expected = referenced.value
+                        # Parse embedded argument/variable and persisted-global tokens.
+                        # This deliberately does not evaluate Streamer.bot inline functions.
+                        if isinstance(expected, str) and ("%" in expected or "~" in expected):
+                            token_pattern = re.compile(r"%([A-Za-z0-9_.\[\]-]{1,64})%|~([A-Za-z0-9_.\[\]-]{1,64})~")
+                            resolution_failed = False
+                            def replace_condition_token(token_match: re.Match[str]) -> str:
+                                nonlocal resolution_failed
+                                argument_or_variable = token_match.group(1)
+                                global_name = token_match.group(2)
+                                if argument_or_variable is not None:
+                                    referenced = resolve_value(argument_or_variable, context.arguments, context.variables)
+                                else:
+                                    resolver = context.metadata.get("_native_action_persisted_global_resolver")
+                                    try:
+                                        referenced = resolver(global_name) if callable(resolver) else VariableLookup(False)
+                                    except BaseException:
+                                        referenced = VariableLookup(False)
+                                if not referenced.found:
+                                    resolution_failed = True
+                                    return ""
+                                value = referenced.value
+                                if value is None:
+                                    return ""
+                                if isinstance(value, bool):
+                                    return "true" if value else "false"
+                                if isinstance(value, (str, int, float)):
+                                    return str(value)
+                                resolution_failed = True
+                                return ""
+                            expected = token_pattern.sub(replace_condition_token, expected)
+                            if resolution_failed:
+                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value contains a missing or unsupported reference."
                         matched = False
                         try:
                             if outcome_status == ActionExecutionStatus.FAILED:
