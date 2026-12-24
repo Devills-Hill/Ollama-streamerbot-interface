@@ -5598,3 +5598,8 @@ A transitive import audit starting from the actual `headless_runtime.py` and pro
 ### Docker image command discovery dependencies — 2026-12-24
 
 Continued tracing the newly included command/redeem runtime chain. `command_redeem_observer.py` imports `command_redeem_catalog.py`, which imports `command_redeem_dispatch.py`; neither transitive dependency was in the Dockerfile allowlist. Added both files to the image source copy list. The static dependency walk now covers this discovered observer → catalogue → dispatch chain. Docker build and startup remain unverified.
+
+
+### Docker runtime direct-import allowlist cross-check — 2026-12-24
+
+Compared the Dockerfile's explicit Python source-copy list against direct local-module imports in `webapp.py`, `headless_runtime.py`, `streamerbot_provider_adapter.py` and `twitch_provider_adapter.py`. The check found no missing local modules among those entry-point imports after the preceding dependency fixes. Also inspected the direct import sets for the action execution/service/queue/router/definition/history modules and the provider protocol plus Twitch chat, EventSub, moderation and user-OAuth modules; their identified first-level local dependencies are present in the image allowlist. This is a scoped static cross-check, not a complete recursive import-graph proof. Clean image build, container startup and tests remain outstanding.
