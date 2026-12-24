@@ -5100,3 +5100,14 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Execute this matrix and the complete focused action-service/runtime suites on current `develop`.
 
 **Verification boundary:** this regression covers an already-expired budget at executor entry. Existing final callback checks still cover the interval after local interpolation and after waiting to enter the runtime's serialized outbound-effect boundary. It does not claim preemption of an in-flight provider request.
+
+
+## V2.0 Native Twitch moderation — bounded acknowledgement parsing — December 24, 2026
+
+- [x] Confirm timeout, ban and unban HTTP requests use finite connect/read timeouts; user-token refresh/validation calls also use finite request timeouts.
+- [x] Bound successful timeout and permanent-ban acknowledgement parsing to 16 KiB before JSON decoding.
+- [x] Treat oversized success acknowledgements as an unknown outcome rather than parsing or claiming success.
+- [x] Add regressions proving oversized timeout and ban acknowledgement bodies are not passed to JSON parsing.
+- [ ] Execute the moderation transport tests and broader Twitch OAuth/provider suites on current `develop`.
+
+**Transport boundary:** Requests calls use a finite `(5, 15)` connect/read timeout. The acknowledgement size check bounds parsing, but Requests' default non-streaming response handling may already have buffered the response before this check; this is not a hard cap on bytes received. In-flight moderation requests remain non-preemptible and ambiguous timeouts must not be automatically retried.
