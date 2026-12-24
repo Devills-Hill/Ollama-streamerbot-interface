@@ -200,7 +200,7 @@ class GlobalVariableStore:
         if not isinstance(persisted, bool) or not isinstance(create_if_missing, bool):
             raise ValueError("Global variable options must be boolean.")
         user_key = self._user_key(user_identity) if scope == "user" else None
-        if scope not in {"global", "user"}:
+        if not isinstance(scope, str) or scope not in {"global", "user"}:
             raise ValueError("Global variable scope is unsupported.")
         if not persisted:
             with self._thread_lock:
@@ -228,10 +228,10 @@ class GlobalVariableStore:
         key = _name(name)
         if not isinstance(persisted, bool):
             raise ValueError("Global persisted flag must be boolean.")
-        if mode not in {"set", "increment", "decrement"}:
+        if not isinstance(mode, str) or mode not in {"set", "increment", "decrement"}:
             raise ValueError("Global update mode is unsupported.")
         user_key = self._user_key(user_identity) if scope == "user" else None
-        if scope not in {"global", "user"}:
+        if not isinstance(scope, str) or scope not in {"global", "user"}:
             raise ValueError("Global variable scope is unsupported.")
         if mode == "set":
             next_value = _validate_value(value)
