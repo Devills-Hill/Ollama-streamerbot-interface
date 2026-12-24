@@ -55,7 +55,7 @@ def build_migration_preview(
         planned.append({
             "kind": kind, "display_name": normalized["display_name"],
             "old_id": old_id, "new_id": new_id, "mode": normalized["mode"],
-            "was_enabled": profile["enabled"], "enabled_after_import": False,
+            "enabled_after_import": False,
             "preserves": ["prompt", "template", "handler", "random_values", "permission",
                           "cooldown_seconds", "per_user_cooldown_seconds",
                           "rate_limit_per_minute", "output_destination"],
