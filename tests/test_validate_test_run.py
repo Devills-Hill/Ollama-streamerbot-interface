@@ -85,7 +85,7 @@ class ValidateTestRunTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             log_path = pathlib.Path(directory) / "run.log"
-            log_path.write_text("Ran 1 test in 0.001s\\n", encoding="utf-8")
+            log_path.write_text("Ran 1 test in 0.001s\n", encoding="utf-8")
             stderr = StringIO()
             with redirect_stderr(stderr):
                 result = main([str(log_path), "--unknown"])
