@@ -5598,7 +5598,15 @@ void initialiseDashboardAccess();
    const enabled=make("input");enabled.type="checkbox";enabled.checked=trigger.enabled;const enabledLabel=make("label","Enabled ");enabledLabel.prepend(enabled);row.append(enabledLabel);
    enabled.addEventListener("change",()=>{trigger.enabled=enabled.checked;markDirty()});
    let readConfig=()=>trigger.config;
-   if(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update"){
+   if(trigger.type==="file.tail"){
+    const draft={...trigger.config};
+    const wrap=make("label","Sandbox-relative file path (inside data/action-files)");
+    const input=make("input");input.type="text";input.maxLength=512;input.placeholder="logs/events.txt";input.value=draft.path||"";
+    input.addEventListener("input",()=>{draft.path=input.value});
+    wrap.append(input);row.append(wrap);
+    row.append(make("p","The watcher starts at the current end of the file when enabled. Only newly appended complete UTF-8 lines are dispatched; absolute paths, traversal and symlinks are rejected."));
+    readConfig=()=>{const path=String(draft.path||"").trim();if(!path||path.length>512)throw new Error("Enter a sandbox-relative file path.");return {path}};
+   }else if(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update"){
     const draft={...trigger.config};
     const field=(label,key,type="text",placeholder="")=>{
      const wrap=make("label",label);const input=make("input");input.type=type;input.maxLength=type==="text"?500:undefined;

@@ -37,7 +37,7 @@
 |---|---|---|
 | `file-tail/set-file-tail-state` | Select a configured file-tail instance and set Enabled/Disabled/Toggle. | Native `file.tail` trigger resources are watched by the runtime-owned bounded sandboxed scheduler; `action.set_file_tail_state` atomically enables/disables/toggles one trigger. Native analogue only; exact upstream file-tail resource selection/serialization and runtime acceptance remain open. |
 
-Implemented native lifecycle: the watcher is a dedicated runtime-owned scheduler, not an ordinary action worker. It uses sandbox-relative paths, bounded polling and line buffering, rotation/truncation handling, stop-aware queue submission, atomic trigger-state mutation and diagnostics. Remaining hardening includes descriptor-relative filesystem operations to close hostile-process check/use races, UI trigger creation, exact upstream selector parity and runtime acceptance.
+Implemented native lifecycle: the watcher is a dedicated runtime-owned scheduler, not an ordinary action worker. It uses sandbox-relative paths, bounded polling and line buffering, rotation/truncation handling, stop-aware queue submission, atomic trigger-state mutation and diagnostics. Remaining hardening includes descriptor-relative filesystem operations to close hostile-process check/use races, exact upstream selector parity and runtime acceptance.
 
 ## Global variables
 
