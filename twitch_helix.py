@@ -41,7 +41,9 @@ class TwitchHelixRequestError(TwitchHelixError):
 
 class TwitchHelixClient:
     def __init__(self, client_id: str, token_provider: TwitchAppTokenProvider, *, session=None):
-        if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256:
+        if (not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256
+                or any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in client_id)):
             raise ValueError("A valid Twitch client ID is required.")
         self._client_id = client_id.strip()
         self._tokens = token_provider
@@ -60,8 +62,10 @@ class TwitchHelixClient:
         result = []
         seen = set()
         for value in iterator:
-            if not isinstance(value, str) or not value.strip() or len(value) > 256:
-                raise ValueError(f"{label} values must be non-empty bounded strings.")
+            if (not isinstance(value, str) or not value.strip() or len(value) > 256
+                    or any(ord(char) < 32 or ord(char) == 127
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+                raise ValueError(f"{label} values must be non-empty bounded strings without control characters.")
             normalized = value.strip()
             identity_key = normalized.casefold() if label == "login" else normalized
             if identity_key in seen:
