@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, profiles=[], commands=[], redeems=[], selected=null, busy=false;
+let revision=0, profiles=[], commands=[], redeems=[], nativeBroadcasterId="", selected=null, busy=false;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){return item.identity||("streamerbot:command-name:"+item.name)}
@@ -130,7 +130,7 @@ function init(){
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
  $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;\n $("commands-redeems-mode").addEventListener("change",()=>{$("commands-redeems-handler-wrap").hidden=$("commands-redeems-mode").value!=="built_in";});$("commands-redeems-delete").onclick=removeProfile;
  $("commands-redeems-rng-add").onclick=()=>addRandomSourceRow({name:"result",minimum:1,maximum:30,type:"integer"});
- $("commands-redeems-new-command").onclick=()=>{const name=prompt("Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;selectItem({kind:"command",id:"streamerbot:command-name:"+name.trim(),name:name.trim()})};
+ $("commands-redeems-new-command").onclick=()=>{let name=prompt(nativeBroadcasterId?"Enter a native Twitch chat command (for example !hello):":"Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;name=name.trim();if(nativeBroadcasterId){if(!name.startsWith("!"))name="!"+name;const slug=name.slice(1).toLowerCase();if(!/^[a-z0-9_-]{1,120}$/.test(slug)){status("Twitch command names may contain letters, numbers, underscores and hyphens.");return;}selectItem({kind:"command",id:"twitch:"+nativeBroadcasterId+":command:"+slug,name});}else selectItem({kind:"command",id:"streamerbot:command-name:"+name,name});};
  load();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
