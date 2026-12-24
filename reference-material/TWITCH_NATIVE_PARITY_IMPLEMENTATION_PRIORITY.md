@@ -365,3 +365,8 @@ Candidate source read/validation errors are no longer masked by a subsequent sou
 ## P0 restore candidate source-read error precedence — 2026-12-24
 
 Restore-time candidate read/validation errors remain primary when descriptor close also fails; close failure is chained and not retried. Regression checks candidate and active journal preservation and no restore temp artifact. Committed, not executed; exact-HEAD validation remains open.
+
+
+## P0 active-journal preview error precedence — 2026-12-24
+
+Preview read/validation errors for the active journal remain primary if descriptor close also fails; the close error is chained and the descriptor is closed once. Regression committed, not executed; exact-HEAD validation remains open.
