@@ -45,7 +45,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             consumer.join(timeout=1)
             snapshot = runtime.snapshot()
             self.assertFalse(consumer.is_alive())
-            self.assertEqual(snapshot["last_error"], "RuntimeError: consumer failed")
+            self.assertEqual(snapshot["last_error"], "RuntimeError: event handler failed")
             timestamp = datetime.fromisoformat(snapshot["last_error_at"])
             self.assertEqual(timestamp.utcoffset(), timezone.utc.utcoffset(timestamp))
             self.assertEqual(runtime._event_consumer_error_count, 1)
@@ -64,7 +64,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.event_queue.put(({"event": "second"}, generation))
             with patch.object(
                 runtime, "_handle_event",
-                side_effect=[SystemExit("fatal event failure"), None],
+                side_effect=[SystemExit("sensitive provider payload token-123"), None],
             ) as handler:
                 consumer = threading.Thread(target=runtime._consume_events, daemon=True)
                 consumer.start()
@@ -76,7 +76,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
 
             self.assertTrue(consumer.is_alive())
             self.assertEqual(runtime._event_consumer_error_count, 1)
-            self.assertEqual(runtime.snapshot()["last_error"], "SystemExit: fatal event failure")
+            self.assertEqual(runtime.snapshot()["last_error"], "SystemExit: event handler failed")
+            self.assertNotIn("token-123", runtime.snapshot()["last_error"])
         finally:
             runtime.stop_event.set()
             if consumer is not None:
