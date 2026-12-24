@@ -5618,3 +5618,8 @@ After aligning the Dockerfile liveness path with Compose, compared the remaining
 ### Docker source-manifest and build-context cross-check — 2026-12-24
 
 A follow-up consistency pass compared every Python filename in the Dockerfile's explicit application COPY manifest against the current `develop` Git tree and confirmed all 79 listed source files exist. The referenced `data/reference/` build input also exists as `data/reference/sub_actions.core.index.json`, and the current `.dockerignore` explicitly re-includes that directory and its contents after excluding other data. This validates manifest path existence and the known reference-data inclusion rule only; it does not prove the full transitive runtime import graph or substitute for a clean Docker build. Runtime/container acceptance remains outstanding.
+
+
+### Initial Core sub-action parity matrix — 2026-12-24
+
+Created `reference-material/CORE_SUBACTION_PARITY.md` as the first bounded slice of the outstanding archive parity audit. It enumerates all 82 Core sub-action documentation keys and records conservative dispositions against the current native definition allowlist and built-in executor registry. Five entries are identified only as broad native analogues (`action.run`, `delay`, `random.number`, `condition`, `log.write`); none is claimed behaviorally or serialization-compatible. The other 77 remain explicitly unmapped/unsupported for compatibility claims. This is not the complete archive-wide matrix: individual page schemas, active-scope Twitch/OBS sub-actions and trigger catalogues remain to be audited; no tests or runtime acceptance were performed.
