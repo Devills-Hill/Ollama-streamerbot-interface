@@ -251,8 +251,6 @@ class NativeTwitchAdapterStoppingStateTests(unittest.TestCase):
             self.assertEqual(adapter.state, "stopping")
             self.assertFalse(adapter.is_connected)
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class NativeTwitchModerationAdapterTests(unittest.TestCase):
@@ -277,3 +275,6 @@ class NativeTwitchModerationAdapterTests(unittest.TestCase):
             result = adapter.timeout_user("viewer-1", 60, "reason")
             self.assertEqual(result.status, "sent")
             sender.timeout_user.assert_called_once_with("viewer-1", 60, "reason")
+
+if __name__ == "__main__":
+    unittest.main()
