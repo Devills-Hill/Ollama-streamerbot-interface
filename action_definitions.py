@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "random.number", "log.write", "group", "condition",
+    "variable.increment", "random.number", "log.write", "group", "condition", "flow.stop",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -90,6 +90,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         step = {"id": step_id, "type": kind, "enabled": enabled,
                 "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
                 "config": config, "weight": weight}
+        if kind == "flow.stop" and config:
+            raise ValueError("Stop-flow does not accept configuration fields.")
         if kind == "log.write":
             message = config.get("message")
             level = config.get("level", "info")
