@@ -872,6 +872,11 @@ class TwitchEventSubWebSocketClient:
             return self._state
 
     def _set_state(self, state, detail=""):
+        # A late worker callback must not report an active connection after
+        # stop() has requested shutdown. Terminal outcomes remain reportable.
+        if self._stop.is_set() and state not in {
+                "stopping", "stopped", "authorization_revoked", "authorization_error"}:
+            return
         with self._state_lock:
             self._state = state
         try:
