@@ -35,10 +35,10 @@
 | `core/delay` | Delay | `delay` — Native analogue; timing/flow semantics not yet parity-verified. |
 | `core/file-io/file-exists` | File Exists | file.exists — implemented sandboxed boolean check under data/action-files; variable defaults to fileExists. Not compatible with arbitrary host paths. |
 | `core/file-io/folder-exists` | Folder Exists | folder.exists — implemented sandboxed boolean check under data/action-files; variable defaults to folderExists. Not compatible with arbitrary host paths. |
-| `core/file-io/read-lines-from-file` | Read Lines From File | No verified native mapping; unsupported for compatibility claims. |
-| `core/file-io/read-random-line-from-file` | Read Random Lines From File | No verified native mapping; unsupported for compatibility claims. |
-| `core/file-io/read-specific-line-from-file` | Read Specific Line From File | No verified native mapping; unsupported for compatibility claims. |
-| `core/file-io/write-to-file` | Write To File | No verified native mapping; unsupported for compatibility claims. |
+| `core/file-io/read-lines-from-file` | Read Lines From File | `file.read_lines` — sandboxed UTF-8 line array in an execution variable; 1 MB / 10000-line bounds. |
+| `core/file-io/read-random-line-from-file` | Read Random Lines From File | `file.read_random_line` — sandboxed random line string; intentionally unavailable in deterministic offline replay. |
+| `core/file-io/read-specific-line-from-file` | Read Specific Line From File | `file.read_line` — sandboxed 1-based line lookup into an execution variable. |
+| `core/file-io/write-to-file` | Write To File | `file.write` — sandboxed UTF-8 replace/append, bounded to 1 MB; not offline-safe. |
 | `core/file-tail/set-file-tail-state` | Set File Tail State | No verified native mapping; unsupported for compatibility claims. |
 | `core/globals/clear-non-persisted-globals` | Clear Non-Persisted Globals | No verified native mapping; unsupported for compatibility claims. |
 | `core/globals/clear-non-persisted-user-globals` | Clear Non-Persisted User Globals | No verified native mapping; unsupported for compatibility claims. |
