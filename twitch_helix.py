@@ -48,6 +48,8 @@ class TwitchHelixClient:
     def _values(values: Iterable[str] | None, label: str) -> list[str]:
         if values is None:
             return []
+        if isinstance(values, (str, bytes, bytearray)):
+            raise ValueError(f"{label} values must be supplied as an iterable of strings, not a scalar string.")
         result = []
         for value in values:
             if not isinstance(value, str) or not value.strip() or len(value) > 256:
