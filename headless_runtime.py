@@ -444,7 +444,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if self.stop_event.is_set():
                     raise RuntimeError("The previous chatbot session is still shutting down; retry shortly.")
                 return
-        if (self.command_redeem_dispatch.worker_count:
+        if self.command_redeem_dispatch.worker_count > 0:
             raise RuntimeError("Previous command/redeem workers are still shutting down; retry Start later.")
         if (self.native_twitch_adapter is not None or self.provider_adapter is not None
                 or self.connection is not None):
