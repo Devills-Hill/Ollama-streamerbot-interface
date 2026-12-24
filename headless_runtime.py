@@ -1608,6 +1608,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("A validated outbound message and runtime safety check are required.")
         with OUTBOUND_EFFECT_LOCK:
             if not self._native_action_final_safety_allows(safety_check):
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "authorization_blocked")
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
                                       detail="Runtime safety interlocks blocked chat output.")
             # Action execution permission and chat-output permission are
@@ -1622,6 +1623,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     or current_settings.get("action_execution_enabled") is not True
                     or current_settings.get("chat_output_enabled", True) is not True
                     or current_settings.get("offline_mode") is True):
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "authorization_blocked")
                 return DeliveryResult(
                     "runtime", outbound.platform, "permanent_failure",
                     detail="Current action-execution or chat-output permissions block public delivery.",
@@ -1631,6 +1633,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # Never pass a YouTube/Kick-labelled request to that transport: the
             # adapter may ignore the label and publish to the wrong platform.
             if outbound.platform.casefold() != "twitch":
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "provider_unsupported")
                 return DeliveryResult(
                     "runtime", outbound.platform, "permanent_failure",
                     detail="The active runtime does not provide a chat transport for this platform.",
@@ -1653,9 +1656,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     detail=f"Chat provider capability is unavailable ({type(exc).__name__}).",
                 )
             if not connected:
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "retryable_failure", "provider_disconnected")
                 return DeliveryResult("runtime", outbound.platform, "retryable_failure",
                                       detail="The active chat provider is disconnected.")
             if not callable(sender):
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
                                       detail="The active chat provider does not support chat output.")
             try:
