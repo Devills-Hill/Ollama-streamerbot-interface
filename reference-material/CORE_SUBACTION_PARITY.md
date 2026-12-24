@@ -329,3 +329,8 @@ A final recovery-directory close failure no longer masks `JournalCandidateCleanu
 ## Cross-cutting recovery safety — candidate source-read error precedence
 
 Candidate source read/validation failures now remain primary when source descriptor cleanup also fails; the close error is chained and the descriptor is not retried. Regression covers both failures and confirms no candidate/temp publication. Committed, not executed; recovery safety only.
+
+
+## Cross-cutting recovery safety — restore candidate source-read error precedence
+
+Restore candidate read/validation errors are no longer masked by a subsequent descriptor-close failure. The original error remains primary, close is attempted once, and the candidate/active journal remain unchanged. Regression committed, not executed; recovery safety only.
