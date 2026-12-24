@@ -351,21 +351,14 @@ Saving a setting does not necessarily apply it immediately. Check the setting's 
 
 Development takes place on the `develop` branch. The stable production branch is `main`. Do not assume work on `develop` is released.
 
-Run the Python unit tests from the project root:
-
-```bash
-.venv/bin/python -m unittest discover -s tests -v
-```
-
-The tests use mocked services. They do not send live Twitch messages or execute actions on a real Streamer.bot installation. Live browser, Streamer.bot/Twitch, upgrade and backup/restore acceptance must be performed separately.
+For a reproducible local environment, install the development dependencies and run the documented checks in [Development and testing](docs/DEVELOPMENT_TESTING.md). The suite uses mocked services; it does not send live Twitch messages or perform actions against a real streaming account. Browser, live-provider, container, upgrade and backup/restore acceptance must be performed separately.
 
 No GitHub Actions workflows are used.
 
 ## Roadmap and license
 
-- [V1.3 event identity and complete event coverage roadmap](ROADMAP_V1.3.md)
+- [V2.0 master roadmap](ROADMAP_V2.0.md)
+- [V2.0 feature and acceptance status](docs/V2.0_FEATURE_STATUS.md)
 - [Future Ideas backlog](FUTURE_IDEAS.md)
-- [V1.2 roadmap and stable-baseline history](ROADMAP_V1.2.md)
-- [Full project roadmap](ROADMAP.md)
 
 This project is licensed under the [MIT License](LICENSE).
