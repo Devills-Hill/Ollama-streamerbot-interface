@@ -1,6 +1,7 @@
 """Tests for fail-closed native dispatch service orchestration."""
 import unittest
 import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import patch
 
