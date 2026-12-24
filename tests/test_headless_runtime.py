@@ -217,6 +217,59 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(len(adapter.sent), 1)
         runtime.native_action_service.shutdown()
 
+    def test_native_action_chat_enforces_current_chat_output_permissions(self):
+        from provider_contracts import OutboundMessage
+
+        for blocked_settings in (
+            {"chat_output_enabled": False, "offline_mode": False},
+            {"chat_output_enabled": True, "offline_mode": True},
+        ):
+            with self.subTest(settings=blocked_settings):
+                runtime = self.make_runtime()
+                runtime.settings_provider = lambda: blocked_settings
+
+                class FakeAdapter:
+                    is_connected = True
+                    def __init__(self):
+                        self.sent = []
+                    def send_chat(self, message):
+                        self.sent.append(message)
+                        from provider_contracts import DeliveryResult
+                        return DeliveryResult("twitch", message.platform, "sent")
+
+                adapter = FakeAdapter()
+                runtime.native_twitch_adapter = adapter
+                result = runtime._send_native_action_chat(
+                    OutboundMessage(platform="twitch", message="must remain blocked"),
+                    lambda: True,
+                )
+                self.assertEqual(result.status, "permanent_failure")
+                self.assertIn("chat-output permissions", result.detail)
+                self.assertEqual(adapter.sent, [])
+                runtime.native_action_service.shutdown()
+
+    def test_native_action_chat_fails_closed_when_output_settings_cannot_be_read(self):
+        from provider_contracts import OutboundMessage
+
+        runtime = self.make_runtime()
+        def unavailable_settings():
+            raise SystemExit("settings backend detail")
+        runtime.settings_provider = unavailable_settings
+
+        class FakeAdapter:
+            is_connected = True
+            def send_chat(self, message):
+                raise AssertionError("unverified output permissions must block transport")
+
+        runtime.native_twitch_adapter = FakeAdapter()
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="must remain blocked"),
+            lambda: True,
+        )
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertIn("chat-output permissions", result.detail)
+        runtime.native_action_service.shutdown()
+
     def test_native_action_chat_rejects_unimplemented_platforms_before_transport(self):
         from provider_contracts import OutboundMessage
         runtime = self.make_runtime()
