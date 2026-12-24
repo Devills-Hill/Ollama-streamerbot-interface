@@ -6093,3 +6093,8 @@ The confirmed restore path had the same exception-precedence gap previously corr
 ## Active-journal preview error precedence — 2026-12-24
 
 `journal_restore_preview()` read the active journal under a file descriptor but allowed a close failure in `finally` to replace an earlier read/validation error. It now preserves the primary preview exception and chains a close error; the descriptor is still closed only once. Added a combined-failure regression using a generated private restore candidate and asserting the active journal remains unchanged. Also corrected the preceding restore-candidate close-precedence regression to capture and compare the candidate's pre-operation bytes explicitly. Source/test committed; execution remains pending.
+
+
+## Pre-restore backup source-read error precedence — 2026-12-24
+
+`_preserve_active_journal_snapshot()` could allow a source read/validation exception to be replaced by an `os.close(source_fd)` failure. It now preserves the original exception and chains the close failure, while attempting descriptor close once. Added a combined-failure regression that verifies the active journal remains byte-for-byte unchanged and no partial pre-restore backup is published. Source/test committed; execution remains pending.
