@@ -1,0 +1,118 @@
+# Core sub-action parity matrix (initial pass)
+
+**Reference:** `data/reference/sub_actions.core.index.json` (82 Core documentation records; archive reviewed 2026-12-23).  
+**Scope:** Core sub-actions only. This is the first bounded slice of the V2.0 Actions parity audit, not the complete archive-wide trigger/sub-action matrix.
+
+## Interpretation
+
+- A documentation entry is not an executable contract. Names and documentation keys do not establish serialized fields, defaults, argument names or exact runtime behavior.
+- “Native analogue” means this repository has a broadly related native action type/executor. It does **not** mean compatible serialization or behavior has been demonstrated.
+- “No verified native mapping” means no direct supported native executor was identified in the current action-definition allowlist and built-in executor registry. It must remain unavailable/unsupported rather than silently succeeding.
+- The current native definition types and built-in executor registry are separate boundaries; group/condition are handled by the execution engine, while registered executor types are installed by `action_service.py`.
+
+## Matrix
+
+| Documentation key | Reference title | Current native disposition |
+|---|---|---|
+| `core/action-queues/clear-action-queue` | Clear Action Queue | No verified native mapping; unsupported for compatibility claims. |
+| `core/action-queues/set-action-queue-blocking-state` | Set Action Queue Blocking State | No verified native mapping; unsupported for compatibility claims. |
+| `core/action-queues/set-action-queue-pause-state` | Set Action Queue Pause State | No verified native mapping; unsupported for compatibility claims. |
+| `core/actions/get-action-group-state` | Get Action Group State | No verified native mapping; unsupported for compatibility claims. |
+| `core/actions/get-action-state` | Get Action State | No verified native mapping; unsupported for compatibility claims. |
+| `core/actions/run-action` | Run Action | `action.run` — Native analogue; serialized config and behavioral parity unverified. |
+| `core/actions/set-action-group-state` | Set Action Group State | No verified native mapping; unsupported for compatibility claims. |
+| `core/actions/set-action-state` | Set Action State | No verified native mapping; unsupported for compatibility claims. |
+| `core/actions/set-sub-action-state` | Set Sub-Action State | No verified native mapping; unsupported for compatibility claims. |
+| `core/actions/set-sub-action-weight` | Set Sub-Action Weight | No verified native mapping; unsupported for compatibility claims. |
+| `core/arguments/set-argument` | Set Argument | No verified native mapping; unsupported for compatibility claims. |
+| `core/commands/get-command-group-state` | Get Command Group State | No verified native mapping; unsupported for compatibility claims. |
+| `core/commands/get-command-state` | Get Command State | No verified native mapping; unsupported for compatibility claims. |
+| `core/commands/get-commands` | Get Commands | No verified native mapping; unsupported for compatibility claims. |
+| `core/commands/set-command-group-state` | Set Command Group State | No verified native mapping; unsupported for compatibility claims. |
+| `core/commands/set-command-state` | Set Command State | No verified native mapping; unsupported for compatibility claims. |
+| `core/csharp/execute-csharp-code` | Execute C# Code | No verified native mapping; unsupported for compatibility claims. |
+| `core/csharp/execute-csharp-method` | Execute C# Method | No verified native mapping; unsupported for compatibility claims. |
+| `core/delay` | Delay | `delay` — Native analogue; timing/flow semantics not yet parity-verified. |
+| `core/file-io/file-exists` | File Exists | No verified native mapping; unsupported for compatibility claims. |
+| `core/file-io/folder-exists` | Folder Exists | No verified native mapping; unsupported for compatibility claims. |
+| `core/file-io/read-lines-from-file` | Read Lines From File | No verified native mapping; unsupported for compatibility claims. |
+| `core/file-io/read-random-line-from-file` | Read Random Lines From File | No verified native mapping; unsupported for compatibility claims. |
+| `core/file-io/read-specific-line-from-file` | Read Specific Line From File | No verified native mapping; unsupported for compatibility claims. |
+| `core/file-io/write-to-file` | Write To File | No verified native mapping; unsupported for compatibility claims. |
+| `core/file-tail/set-file-tail-state` | Set File Tail State | No verified native mapping; unsupported for compatibility claims. |
+| `core/globals/clear-non-persisted-globals` | Clear Non-Persisted Globals | No verified native mapping; unsupported for compatibility claims. |
+| `core/globals/clear-non-persisted-user-globals` | Clear Non-Persisted User Globals | No verified native mapping; unsupported for compatibility claims. |
+| `core/globals/global-get` | Get Global Variable | No verified native mapping; unsupported for compatibility claims. |
+| `core/globals/global-set` | Set Global Variable | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/break` | Break | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/get-input` | Get Input | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/get-random-number` | Get Random Number | `random.number` — Native analogue; bounds, precision and output-variable semantics not parity-verified. |
+| `core/logic/if-else` | If / Else | `condition` — Native conditional branch exists; upstream condition/config semantics not parity-verified. |
+| `core/logic/loop-break` | Loop Break | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/loop-continue` | Loop Continue | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/switch` | Switch | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/while` | While | No verified native mapping; unsupported for compatibility claims. |
+| `core/midi/control-change` | Control Change | No verified native mapping; unsupported for compatibility claims. |
+| `core/midi/generic-event` | Generic Event | No verified native mapping; unsupported for compatibility claims. |
+| `core/midi/note-on` | Note On | No verified native mapping; unsupported for compatibility claims. |
+| `core/misc/comment` | Comment | No verified native mapping; unsupported for compatibility claims. |
+| `core/misc/log` | Log | `log.write` — Native analogue; logging destinations and formatting semantics not parity-verified. |
+| `core/network/fetch-url` | Fetch URL | No verified native mapping; unsupported for compatibility claims. |
+| `core/network/udp-broadcast` | UDP Broadcast | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/admin/get-points-definition` | Get Points Definition | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/admin/reset-points-definition` | Reset Points Definition | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/bulk/award-points-to-all` | Award Points to All | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/groups/award-points-to-group` | Award Points to Group | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/groups/get-group-multiplier` | Get Group Multiplier | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/groups/remove-group-multiplier` | Remove Group Multiplier | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/groups/set-group-multiplier` | Set Group Multiplier | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/leaderboards/get-points-leaderboard` | Get Points Leaderboard | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/award-points` | Award Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/check-points` | Check Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/delete-points` | Delete Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/get-points` | Get Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/get-user-multiplier` | Get User Multiplier | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/reset-user-points` | Reset User Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/set-points` | Set Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/spend-points` | Spend Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/transfer-points` | Transfer Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/update-points` | Update Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/quotes/add-quote` | Add Quote | No verified native mapping; unsupported for compatibility claims. |
+| `core/quotes/delete-quote` | Delete Quote | No verified native mapping; unsupported for compatibility claims. |
+| `core/quotes/get-quote-count` | Get Quote Count | No verified native mapping; unsupported for compatibility claims. |
+| `core/quotes/get-quote` | Get Quote | No verified native mapping; unsupported for compatibility claims. |
+| `core/signals/send-local-signal` | Send Local Signal | No verified native mapping; unsupported for compatibility claims. |
+| `core/signals/wait-for-local-signal` | Wait for Local Signal | No verified native mapping; unsupported for compatibility claims. |
+| `core/sounds/play-sound-from-folder` | Play Sound From Folder | No verified native mapping; unsupported for compatibility claims. |
+| `core/sounds/play-sound` | Play Sound | No verified native mapping; unsupported for compatibility claims. |
+| `core/sounds/stop-all-sound-playback` | Stop All Sound Playback | No verified native mapping; unsupported for compatibility claims. |
+| `core/sounds/stop-sound-playback` | Stop Sound Playback | No verified native mapping; unsupported for compatibility claims. |
+| `core/system/keyboard-press` | Keyboard Press | No verified native mapping; unsupported for compatibility claims. |
+| `core/system/run-a-program` | Run a Program | No verified native mapping; unsupported for compatibility claims. |
+| `core/system/toast-notification` | Toast Notification | No verified native mapping; unsupported for compatibility claims. |
+| `core/timers/set-timer-state` | Set Timer State | No verified native mapping; unsupported for compatibility claims. |
+| `core/triggers/custom-event-trigger` | Trigger Custom Event | No verified native mapping; unsupported for compatibility claims. |
+| `core/triggers/set-trigger-state` | Set Trigger State | No verified native mapping; unsupported for compatibility claims. |
+| `core/users/clear-users-from-group` | Clear Users From Group | No verified native mapping; unsupported for compatibility claims. |
+| `core/voice-control/set-voice-control-command-state` | Set Voice Control Command State | No verified native mapping; unsupported for compatibility claims. |
+| `core/voice-control/set-voice-control-command` | Set Voice Control Command | No verified native mapping; unsupported for compatibility claims. |
+
+## Initial findings
+
+- Reference inventory: **82** Core sub-actions.
+- Broad native analogues identified for further contract review: **5**.
+- Entries with no verified direct native mapping: **77**.
+- This matrix intentionally does not mark any entry “compatible” or “behaviorally verified”.
+- Core actions involving arbitrary C# execution, process launch, keyboard input, network/UDP, file writes, points/economy, timers, queues, audio, MIDI, globals and local signals require individual threat, permission, capability and contract review before native support is considered.
+
+## Next audit steps
+
+1. Extract the corresponding source-page metadata and original archive paths for each candidate; preserve provenance and extraction confidence.
+2. Compare candidate parameter/output-variable contracts with the native definition schema and executor implementation.
+3. Add explicit supported/partial/unsupported capability states to the editor palette; never imply that documentation presence means executable support.
+4. Extend the same audit to active-scope Twitch/OBS sub-actions and the Core/Twitch/OBS trigger catalogue.
+5. Keep compatibility claims blocked until deterministic fixtures and controlled acceptance verify semantics.
+
+## Evidence limitations
+
+This pass inspected the current Core index and the current native definition/executor boundaries. It did not execute reference code, inspect all 82 individual source pages, run tests, or perform live acceptance. The five analogue mappings are hypotheses for focused contract review, not parity assertions.
