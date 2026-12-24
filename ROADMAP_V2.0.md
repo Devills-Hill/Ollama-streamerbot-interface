@@ -4514,3 +4514,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve revision-conflict guidance and distinguish definite client rejections from ambiguous transport/server failures.
 - [x] Add regression coverage for all three mutation paths and refresh-before-retry messaging.
 - [ ] Execute focused API/dashboard tests and browser acceptance with dropped responses, server errors, revision conflicts and failed refreshes. No GitHub Actions.
+
+## Native Actions — reusable-set save outcome reconciliation — December 24, 2026
+
+- [x] Permit an authoritative library refresh while the mutation wrapper still holds its write guard, fixing a deadlock-by-policy that prevented ambiguous-outcome reconciliation from running.
+- [x] Apply the same ambiguous-response refresh-before-retry handling to both save-as-template entry points.
+- [x] Surface post-commit audit-log warnings for both save entry points, explicitly advising against retry.
+- [x] Add regression coverage for in-flight guarded refresh and both save paths.
+- [ ] Execute focused API/dashboard tests and browser acceptance for dropped save responses, audit failures and lock lifecycle. No GitHub Actions.
