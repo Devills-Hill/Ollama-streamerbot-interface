@@ -127,6 +127,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.connection: StreamerBotConnection | None = None
         self.provider_adapter: StreamerBotProviderAdapter | None = None
         self.native_twitch_adapter: NativeTwitchProviderAdapter | None = None
+        self.native_twitch_state = "stopped"
         self.provider_registry = ProviderRegistry()
         self._native_twitch_helix_client: TwitchHelixClient | None = None
         self._native_twitch_credential_id = ""
@@ -344,6 +345,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "generation_active": self._generation_active,
                 "current_viewer": self._current_viewer,
                 "capability_status": self.capability_status,
+                "native_twitch_state": self.native_twitch_state,
                 "conversation_context_messages": len(self.conversation_history),
                 "conversation_context_characters": sum(len(item.get("content", "")) for item in self.conversation_history),
                 "transcript_bytes": transcript_bytes,
@@ -590,6 +592,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             if generation is not None and generation != self._connection_generation:
                 return
+            self.native_twitch_state = normalized
             if normalized == "connected":
                 self.connected.set()
                 self.capability_status = "loaded"
@@ -687,6 +690,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         native_adapter, self.native_twitch_adapter = self.native_twitch_adapter, None
         if native_adapter:
             self.provider_registry.unregister(native_adapter.identity)
+            # Preserve the final transport state after unregistering the adapter.
+            # A bounded stop may legitimately leave its worker in "stopping".
+            self.native_twitch_state = native_adapter.state
+        else:
+            self.native_twitch_state = "stopped"
         connection, self.connection = self.connection, None
         adapter, self.provider_adapter = self.provider_adapter, None
         if adapter:
