@@ -5752,3 +5752,7 @@ This is committed test coverage, not an executed test result. No compile, focuse
 ## Trigger range validation hardening — 2026-12-24
 
 A further source review found that malformed persisted raid viewer bounds or reward-cost bounds could reach Python numeric comparisons and raise TypeError instead of failing closed. Trigger matching now validates configured bounds as non-negative integers (excluding booleans), rejects inverted minimum/maximum ranges, and rejects negative/non-integer event values when a range is active. Regression cases cover malformed, boolean, negative and inverted bounds and confirm a malformed definition does not consume the delivery claim. Tests are committed but not executed; Phase 0 compile and regression gates remain open.
+
+## Trigger regression test syntax correction — 2026-12-24
+
+Reviewing the newly added numeric-filter regression uncovered a missing closing parenthesis in its final valid-range assertion. Corrected the assertion so the test module can be parsed. This demonstrates why committed tests still require execution: the previous source-only verification did not catch a syntax defect. The corrected test file is committed, but no local interpreter/test environment was available to execute it. Phase 0 compile and regression gates remain open.
