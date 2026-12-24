@@ -99,7 +99,7 @@
 
 ## Initial findings
 
-Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md), [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md), [`CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`](CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md) and [`CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md`](CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md), plus [`CORE_MIDI_NETWORK_CONTRACT_GAPS.md`](CORE_MIDI_NETWORK_CONTRACT_GAPS.md) and [`CORE_POINTS_REWARDS_CONTRACT_GAPS.md`](CORE_POINTS_REWARDS_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the 15 control-plane entries and 13 file/global/custom-code entries have no exact native matches. The seven control-flow/input/annotation entries also have no exact or partial behavioral matches. Per-queue pause/resume is only a low-level partial capability. No source-compatible or behaviorally verified parity is claimed.
+Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md), [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md), [`CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`](CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md) and [`CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md`](CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md), plus [`CORE_MIDI_NETWORK_CONTRACT_GAPS.md`](CORE_MIDI_NETWORK_CONTRACT_GAPS.md), [`CORE_POINTS_REWARDS_CONTRACT_GAPS.md`](CORE_POINTS_REWARDS_CONTRACT_GAPS.md) and [`CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md`](CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the 15 control-plane entries and 13 file/global/custom-code entries have no exact native matches. The seven control-flow/input/annotation entries also have no exact or partial behavioral matches. Per-queue pause/resume is only a low-level partial capability. No source-compatible or behaviorally verified parity is claimed.
 
 - Reference inventory: **82** Core sub-actions.
 - Broad native analogues identified for further contract review: **5**.
@@ -118,3 +118,8 @@ Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](C
 ## Evidence limitations
 
 This pass inspected the current Core index and the current native definition/executor boundaries. It did not execute reference code, inspect all 82 individual source pages, run tests, or perform live acceptance. The five analogue mappings are hypotheses for focused contract review, not parity assertions.
+
+
+### Additional Core contract audit — quotes, signals and host operations
+
+Reviewed 17 Core pages covering quotes, local signals, audio playback, desktop/system operations, timer state, trigger operations and user groups. Added [`CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md`](CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md). No exact native sub-action matches were identified. The native interval scheduler is related to, but not equivalent to, Set Timer State; native event triggers do not provide generic custom-event dispatch or trigger-state mutation. The user-group reference is marked work-in-progress and has no usable contract. Host process/keyboard/audio/notification capabilities require explicit capability boundaries and must not be approximated with unrestricted execution shortcuts. No runtime code changed and no tests were run.
