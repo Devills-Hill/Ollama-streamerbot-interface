@@ -35,6 +35,30 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True)
 
+    def test_shutdown_from_worker_does_not_attempt_to_join_itself(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        completed = threading.Event()
+        errors = []
+
+        def shutdown_from_worker(_cancel):
+            try:
+                scheduler.shutdown(wait=True, timeout=0.1)
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                completed.set()
+
+        try:
+            scheduler.submit("self-shutdown", shutdown_from_worker)
+            self.assertTrue(completed.wait(1.0))
+            deadline = time.monotonic() + 1.0
+            while time.monotonic() < deadline and not scheduler.is_stopped:
+                time.sleep(0.01)
+            self.assertEqual(errors, [])
+            self.assertTrue(scheduler.is_stopped)
+        finally:
+            scheduler.shutdown(wait=True, timeout=1.0)
+
     def test_configure_many_applies_all_policies_atomically(self):
         self.scheduler.configure("alerts", capacity=8, workers=2)
         self.scheduler.configure_many([
