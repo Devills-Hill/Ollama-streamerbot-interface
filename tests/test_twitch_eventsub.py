@@ -107,6 +107,64 @@ class TwitchEventSubReconciliationShutdownTests(unittest.TestCase):
         self.assertEqual(session.posts, 1)
 
 
+class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
+    def test_deadline_bounds_each_inventory_request_and_stops_pagination(self):
+        clock = {"now": 100.0}
+        class AdvancingResponse(FakeResponse):
+            def iter_content(self, chunk_size):
+                yield from super().iter_content(chunk_size)
+                clock["now"] += 4.0
+        class Session:
+            def __init__(self): self.calls = []; self.responses = []
+            def get(self, url, **kwargs):
+                self.calls.append(kwargs)
+                response = AdvancingResponse(status=200, payload={
+                    "data": [], "pagination": {"cursor": "next"},
+                })
+                self.responses.append(response)
+                return response
+        session = Session()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+            monotonic=lambda: clock["now"],
+        )
+        with self.assertRaises(TwitchEventSubDeadlineError):
+            client.reconcile_subscriptions([], session_id="s", timeout_seconds=5)
+        self.assertEqual(len(session.calls), 2)
+        self.assertEqual(session.calls[0]["timeout"], (3, 5))
+        self.assertEqual(session.calls[1]["timeout"], (1, 1))
+        self.assertTrue(all(response.closed for response in session.responses))
+
+    def test_expired_deadline_prevents_create_request(self):
+        clock = {"now": 10.0}
+        class Session:
+            def __init__(self): self.posts = 0
+            def get(self, url, **kwargs):
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+            def post(self, url, **kwargs):
+                self.posts += 1
+                return FakeResponse(status=202)
+        session = Session()
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+            monotonic=lambda: clock["now"],
+        )
+        desired = [{"type": "channel.raid", "version": "1",
+                    "condition": {"to_broadcaster_user_id": "c"},
+                    "transport": {"method": "websocket", "session_id": "s"}}]
+        # The token provider advances time while resolving credentials.
+        class SlowTokenProvider:
+            def get_valid_access_token(self):
+                clock["now"] += 3
+                return "token"
+        client.token_provider = SlowTokenProvider()
+        with self.assertRaises(TwitchEventSubDeadlineError):
+            client.reconcile_subscriptions(
+                desired, session_id="s", timeout_seconds=2,
+            )
+        self.assertEqual(session.posts, 0)
+
+
 class TwitchEventSubTokenRefreshFailureTests(unittest.TestCase):
     def test_subscription_refresh_failure_is_transient(self):
         client = TwitchEventSubSubscriptionClient(
