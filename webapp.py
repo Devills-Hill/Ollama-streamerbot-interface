@@ -3322,7 +3322,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -5934,6 +5934,39 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 self.send_json(200, {"deleted": True, "revision": stored["revision"], "sets": stored["sets"],
                                      "audit_recorded": audit_recorded})
+                return
+            if self.path == "/api/v1/commands-redeems/redemptions":
+                if not isinstance(payload, dict) or payload.get("action") not in {"list", "update"}:
+                    raise ValueError("Redemption operation is invalid.")
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                    adapter = getattr(runtime, "native_twitch_adapter", None) if runtime else None
+                if adapter is None:
+                    self.send_json(503, {"error": "Native Twitch broadcaster is not connected."})
+                    return
+                try:
+                    if payload["action"] == "list":
+                        if set(payload) - {"action", "reward_id", "status", "first"}:
+                            raise ValueError("Redemption query contains unsupported fields.")
+                        items = adapter.list_custom_reward_redemptions(
+                            payload.get("reward_id"), status=payload.get("status", "UNFULFILLED"),
+                            first=payload.get("first", 50),
+                        )
+                        self.send_json(200, {"redemptions": items})
+                    else:
+                        if set(payload) != {"action", "reward_id", "redemption_id", "status"}:
+                            raise ValueError("Redemption update fields are invalid.")
+                        result = adapter.update_custom_reward_redemption(
+                            payload["reward_id"], payload["redemption_id"], payload["status"],
+                        )
+                        append_audit_event("twitch_reward_redemption_status_updated", {
+                            "status": result["status"],
+                        })
+                        self.send_json(200, {"updated": True, **result})
+                except PermissionError:
+                    self.send_json(403, {"error": "The broadcaster account lacks the required redemption scope. Reconnect it to grant channel:manage:redemptions."})
+                except (ConnectionError, OSError):
+                    self.send_json(502, {"error": "Twitch did not confirm the redemption operation. Check its current status before retrying."})
                 return
             if self.path == "/api/v1/commands-redeems/profile/save":
                 if not isinstance(payload, dict) or set(payload) != {"profile", "expected_revision"}:
