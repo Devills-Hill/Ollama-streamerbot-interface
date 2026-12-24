@@ -5387,7 +5387,8 @@ void initialiseDashboardAccess();
     const originals=items.slice();for(let i=originals.length-1;i>=0;i--){const item=originals[i];if(!set.has(item.id))continue;const copy=regenerateClipboardIds(JSON.parse(JSON.stringify(item)),kind);const at=items.findIndex(entry=>entry.id===item.id);if(at>=0)items.splice(at+1,0,copy)}
    }
   };
-  if(operation==="delete"&&!window.confirm("Delete "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" from this draft?"))return;\n  if(operation==="duplicate"&&!window.confirm("Duplicate "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" in this draft?"))return;
+  if(operation==="delete"&&!window.confirm("Delete "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" from this draft?"))return;
+  if(operation==="duplicate"&&!window.confirm("Duplicate "+set.size+" selected "+(kind==="trigger"?"trigger(s)":"sub-action(s)")+" in this draft?"))return;
   const items=kind==="trigger"?action.triggers:action.subactions;process(items);
   if(kind==="subaction")pruneSubactionSelections(action);
   set.clear();if(kind==="subaction")state.selectedSetStepIds.clear();markDirty();renderDetail();status("Bulk "+operation+" applied to "+(kind==="trigger"?"triggers":"sub-actions")+". Save action to persist.");
