@@ -45,8 +45,16 @@ class TwitchAppTokenProvider:
         self._expires_at = 0.0
         self._credential_fingerprint: tuple[str, str] | None = None
 
-    def invalidate(self) -> None:
+    def invalidate(self, rejected_token: str | None = None) -> None:
+        """Invalidate the cache, optionally only when it still holds a rejected token.
+
+        A delayed 401 for an older request must not evict a newer token acquired
+        concurrently by another request. Omitting the argument retains the
+        unconditional administrative invalidation behavior.
+        """
         with self._lock:
+            if rejected_token is not None and self._token != rejected_token:
+                return
             self._token = None
             self._expires_at = 0.0
             self._credential_fingerprint = None
