@@ -5787,3 +5787,7 @@ A trigger-router review found that a payload-level `data.event_type` string coul
 ### Normalized-event nesting-depth containment — 2026-12-24
 
 A provider-contract boundary review found that excessively nested JSON-compatible event data could raise an uncaught `RecursionError` during canonical serialization. The normalized-event constructor now translates that condition into the same bounded `ValueError` contract used for other invalid payloads. Added a regression using a 1,500-level nested mapping. This is input-boundary hardening; the focused test, compilation and full regression remain unexecuted.
+
+### Runtime replay scope reconciliation — 2026-12-24
+
+The Phase 1 replay milestone above predates the expanded runtime-mode fixtures. The current `execute_runtime_event_fixture` path accepts the native Twitch event families supported by the mapper: chat message, follow, incoming raid, subscription notifications (all four mapped subscription subtypes), Channel Points reward redemption, and stream online/offline lifecycle. Regression fixtures exercise normalized intake, the runtime queue/consumer, native trigger dispatch and execution using fake/no provider transports. Unsupported normalized event types are rejected. This is deterministic offline source/test coverage only: the tests remain unexecuted, and it does not establish live Twitch contract or provider acceptance. The older chat-only wording is superseded by this clarification; no broader event-family support is implied.
