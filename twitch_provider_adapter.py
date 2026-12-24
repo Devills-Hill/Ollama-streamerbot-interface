@@ -320,6 +320,9 @@ class NativeTwitchProviderAdapter:
         allowed = {
             "title", "cost", "prompt", "is_enabled", "is_user_input_required",
             "is_paused", "background_color", "should_redemptions_skip_request_queue",
+            "is_max_per_stream_enabled", "max_per_stream",
+            "is_max_per_user_per_stream_enabled", "max_per_user_per_stream",
+            "is_global_cooldown_enabled", "global_cooldown_seconds",
         }
         if creating:
             allowed.discard("is_paused")
@@ -346,6 +349,22 @@ class NativeTwitchProviderAdapter:
                     "should_redemptions_skip_request_queue"):
             if key in result and not isinstance(result[key], bool):
                 raise ValueError(f"{key} must be a boolean.")
+        for enabled_key in ("is_max_per_stream_enabled", "is_max_per_user_per_stream_enabled",
+                            "is_global_cooldown_enabled"):
+            if enabled_key in result and not isinstance(result[enabled_key], bool):
+                raise ValueError(f"{enabled_key} must be a boolean.")
+        for enabled_key, value_key in (
+            ("is_max_per_stream_enabled", "max_per_stream"),
+            ("is_max_per_user_per_stream_enabled", "max_per_user_per_stream"),
+            ("is_global_cooldown_enabled", "global_cooldown_seconds"),
+        ):
+            if (enabled_key in result) != (value_key in result):
+                raise ValueError(f"{enabled_key} and {value_key} must be updated together.")
+            if value_key in result and (
+                isinstance(result[value_key], bool) or not isinstance(result[value_key], int)
+                or result[value_key] < 1 or result[value_key] > 1_000_000_000
+            ):
+                raise ValueError(f"{value_key} must be a positive whole number.")
         if "background_color" in result and (
             not isinstance(result["background_color"], str)
             or not re.fullmatch(r"#[0-9A-Fa-f]{6}", result["background_color"])
