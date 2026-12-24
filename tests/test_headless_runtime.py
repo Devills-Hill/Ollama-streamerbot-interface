@@ -3845,6 +3845,11 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
             ]
             self.assertTrue(all(result.status == "permanent_failure" for result in results))
             self.assertEqual(adapter.calls, [])
+            diagnostics = runtime.snapshot()["output_diagnostics"][-3:]
+            self.assertEqual(
+                [(item["kind"], item["status"], item["reason"]) for item in diagnostics],
+                [("moderation", "permanent_failure", "authorization_blocked")] * 3,
+            )
         finally:
             set_emergency_stop(runtime.data_dir, False)
             runtime.native_action_service.shutdown()
@@ -3861,6 +3866,11 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
             ]
             self.assertTrue(all(result.status == "permanent_failure" for result in results))
             self.assertEqual(adapter.calls, [])
+            diagnostics = runtime.snapshot()["output_diagnostics"][-3:]
+            self.assertEqual(
+                [(item["kind"], item["status"], item["reason"]) for item in diagnostics],
+                [("moderation", "permanent_failure", "authorization_blocked")] * 3,
+            )
         finally:
             runtime.native_action_service.shutdown()
 
@@ -3901,6 +3911,33 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
         self.assertTrue(all(result.status == "permanent_failure" for result in results))
         self.assertEqual(adapter.calls, [])
         runtime.native_action_service.shutdown()
+
+    def test_moderation_disconnected_and_unsupported_capabilities_are_diagnosed(self):
+        class DisconnectedAdapter:
+            is_connected = False
+
+        class UnsupportedAdapter:
+            is_connected = True
+
+        for adapter, expected_status, expected_reason in (
+            (DisconnectedAdapter(), "retryable_failure", "provider_disconnected"),
+            (UnsupportedAdapter(), "permanent_failure", "provider_unsupported"),
+        ):
+            with self.subTest(adapter=type(adapter).__name__):
+                runtime = self.make_runtime()
+                runtime.native_twitch_adapter = adapter
+                results = [
+                    runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True),
+                    runtime._moderate_native_action_user("ban", "viewer-2", "reason", lambda: True),
+                    runtime._moderate_native_action_user("unban", "viewer-3", "", lambda: True),
+                ]
+                self.assertEqual([result.status for result in results], [expected_status] * 3)
+                diagnostics = runtime.snapshot()["output_diagnostics"][-3:]
+                self.assertEqual(
+                    [(item["kind"], item["status"], item["reason"]) for item in diagnostics],
+                    [("moderation", expected_status, expected_reason)] * 3,
+                )
+                runtime.native_action_service.shutdown()
 
     def test_authorized_native_moderation_operations_reach_only_matching_transport_methods(self):
         runtime = self.make_runtime()
