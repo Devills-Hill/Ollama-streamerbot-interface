@@ -247,13 +247,6 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 variable = _bounded_text(config.get("variable_name", "fileLines" if kind == "file.read_lines" else "fileLine"), "File result variable name", 64)
                 config["variable_name"] = variable
                 allowed.add("variable_name")
-                parse_variables = config.get("parse_variables", False)
-                auto_type = config.get("auto_type", False)
-                if not isinstance(parse_variables, bool) or not isinstance(auto_type, bool):
-                    raise ValueError("File parsing and auto-typing options must be boolean.")
-                config["parse_variables"] = parse_variables
-                config["auto_type"] = auto_type
-                allowed.update({"parse_variables", "auto_type"})
                 if kind == "file.read_line":
                     line_number = config.get("line_number")
                     if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000:
