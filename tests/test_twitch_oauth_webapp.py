@@ -44,8 +44,8 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             return response.status, json.loads(response.read()), response.headers
 
     def test_twitch_credential_status_is_authenticated_and_secret_free(self):
-        with tempfile.TemporaryDirectory() as directory, \\
-             patch.object(webapp, "DATA_DIR", Path(directory)), \\
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
              patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}):
             status, payload, _ = self.request("/api/v1/twitch/credentials/status")
             self.assertEqual(status, 200)
@@ -59,9 +59,9 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, 401)
 
     def test_twitch_credential_save_rejects_stale_revision_and_clear_is_secret_free(self):
-        with tempfile.TemporaryDirectory() as directory, \\
-             patch.object(webapp, "DATA_DIR", Path(directory)), \\
-             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}), \\
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}), \
              patch.object(webapp, "append_audit_event"):
             _, initial, _ = self.request("/api/v1/twitch/credentials/status")
             status, saved, _ = self.request(
