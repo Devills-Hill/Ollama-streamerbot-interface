@@ -22,6 +22,24 @@ from command_redeem_history import CommandRedeemHistoryStore
 from command_redeem_dedupe import DurableDispatchDedupeStore
 
 
+def dispatch_persistence_warnings(diagnostics: Any) -> list[str]:
+    """Return stable, non-sensitive readiness warnings for dispatch persistence."""
+    if not isinstance(diagnostics, dict):
+        return ["dispatch_diagnostics_unavailable"]
+    warnings = []
+    history = diagnostics.get("history_status")
+    if history == "degraded":
+        warnings.append("dispatch_history_degraded")
+    elif history not in {"enabled", "disabled"}:
+        warnings.append("dispatch_history_unavailable")
+    dedupe = diagnostics.get("dedupe_status")
+    if dedupe == "degraded":
+        warnings.append("dispatch_dedupe_degraded")
+    elif dedupe != "healthy":
+        warnings.append("dispatch_dedupe_unavailable")
+    return warnings
+
+
 class NativeDispatchService:
     def __init__(self, *, queue_size: int = 128, dedupe_entries: int = 5000,
                  gate: DispatchGate | None = None,
