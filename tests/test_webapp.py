@@ -5786,3 +5786,24 @@ class ReusableSubactionSetPostCommitAuditTests(unittest.TestCase):
                            source.index(f'if self.path == "{end}":')]
             self.assertIn("audit_recorded = _append_reusable_set_audit_event", route)
             self.assertIn("self.send_json(200", route)
+
+class ReusableSubactionSetAuditWarningDashboardTests(unittest.TestCase):
+    def test_import_update_and_delete_surface_committed_audit_failures(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('result.audit_recorded===false', source)
+        self.assertIn('data.audit_recorded===false', source)
+        self.assertIn("Audit logging failed after the import committed. Do not retry; refresh the library.", source)
+        self.assertIn("Audit logging failed after the update committed. Do not retry; the updated set is already saved.", source)
+        self.assertIn("Audit logging failed after deletion committed. Do not retry; the set is already deleted.", source)
+
+    def test_successful_mutation_state_is_applied_before_audit_warning(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        import_pos = source.index('state.setsRevision=result.revision;state.sets=result.sets;input.value="";renderSubactionSets();')
+        import_warning = source.index('result.audit_recorded===false', import_pos)
+        update_pos = source.index('state.setsRevision=data.revision;state.sets=data.sets;', source.index('const updateSelectedSubactionSet'))
+        update_warning = source.index('data.audit_recorded===false', update_pos)
+        delete_pos = source.index('state.setsRevision=data.revision;state.sets=data.sets;renderSubactionSets();', source.index('const deleteSelectedSubactionSet'))
+        delete_warning = source.index('data.audit_recorded===false', delete_pos)
+        self.assertLess(import_pos, import_warning)
+        self.assertLess(update_pos, update_warning)
+        self.assertLess(delete_pos, delete_warning)
