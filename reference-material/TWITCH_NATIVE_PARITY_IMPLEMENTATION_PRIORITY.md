@@ -187,3 +187,8 @@ The worker exception handler now selects cancelled versus failed under the same 
 ## Runner result status single-read and cancellation assertion — 2026-12-24
 
 The committed result-status/cancellation regression had an incorrect `completed` expectation despite asserting cancellation was accepted. It now expects `cancelled`. The same review found nested `getattr` defaults eagerly accessed a property-backed result status twice; the worker now reads it once, and the regression asserts one access. P0 executable validation remains outstanding.
+
+
+## Cancellation diagnostic consistency — 2026-12-24
+
+When cancellation wins an exceptional runner exit, the job is now marked cancelled without retaining the generic execution-failed error. Genuine uncancelled runner exceptions still report failure. The deterministic regression checks the cancelled status and empty error field. P0 executable validation remains outstanding.
