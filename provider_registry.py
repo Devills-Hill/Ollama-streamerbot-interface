@@ -193,10 +193,13 @@ class ProviderRegistry:
             if disconnect:
                 with self._lock:
                     if self._adapters.get(key) is adapter:
-                        self._health[key].update({
+                        health = self._health[key]
+                        health.update({
                             "state": "disconnecting", "last_operation": "unregister",
-                            "last_error": "", "updated_at_monotonic": time.monotonic(),
+                            "last_error": "", "last_error_detail": None,
+                            "updated_at_monotonic": time.monotonic(),
                         })
+                        unregister_revision = health.get("state_revision", 0)
                 try:
                     adapter.disconnect()
                 except BaseException as exc:
@@ -208,12 +211,36 @@ class ProviderRegistry:
                                 "updated_at_monotonic": time.monotonic(),
                             })
                     raise
+                with self._lock:
+                    if self._adapters.get(key) is not adapter:
+                        return False
+                    health = self._health[key]
+                    # A lifecycle callback is authoritative when it raced with
+                    # disconnect(). Never discard an adapter whose worker has
+                    # not confirmed its terminal registered state.
+                    if health.get("state_revision", 0) != unregister_revision:
+                        if health.get("state") != ProviderLifecycleState.REGISTERED.value:
+                            return False
+                    else:
+                        try:
+                            still_connected = getattr(adapter, "is_connected", None)
+                        except BaseException:
+                            still_connected = True
+                        if still_connected is True:
+                            health.update({
+                                "state": "disconnecting",
+                                "last_operation": "unregister",
+                                "last_error": "",
+                                "last_error_detail": None,
+                                "updated_at_monotonic": time.monotonic(),
+                            })
+                            return False
             with self._lock:
                 # The per-account lifecycle lock prevents replacement while
                 # this operation is active; retain the identity guard anyway.
                 if self._adapters.get(key) is not adapter:
                     return False
-                self._adapters.pop(key, None)
+                self._adapters.pop(key, None);
                 self._identities.pop(key, None)
                 self._lifecycle_locks.pop(key, None)
                 self._health.pop(key, None)
