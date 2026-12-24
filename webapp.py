@@ -46,7 +46,7 @@ from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import MAX_BUNDLE_BYTES, ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
-from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, JournalEvidenceChecksumMismatch, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
+from action_invocation_journal import (ActionInvocationJournal, UnavailableActionInvocationJournal, JournalRestoreDurabilityUncertain, JournalRestoreTemporaryCleanupError, JournalCandidateCleanupError, JournalCandidateDurabilityUncertain, JournalEvidenceChecksumMismatch, preserve_corrupt_journal_evidence, inspect_interrupted_restore_temps, inspect_interrupted_candidate_temps, inspect_pre_restore_backups, inspect_unverified_evidence_files, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 from moderation_audit import ModerationAuditStore
 from action_recovery_audit import (RecoveryAuditStore, RecoveryAuditAnchorStore, RecoveryAuditArchiveRecovery, RecoveryAuditIntegrityError, preserve_unavailable_anchor_evidence, preserve_unavailable_audit_evidence)
 from recovery_checkpoint_webhook import CheckpointWebhookPublisher
@@ -96,25 +96,38 @@ MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
 QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.json")
 QUEUE_POLICY_LOCK = threading.RLock()
 INVOCATION_JOURNAL_RESTORE_LOCK = threading.RLock()
+
+
+def _build_unavailable_action_invocation_journal(
+    data_dir: str | Path,
+    category: str,
+    evidence: dict[str, Any] | None = None,
+) -> UnavailableActionInvocationJournal:
+    """Capture every bounded recovery inventory before failing action admission closed."""
+    root = Path(data_dir)
+    recovery_dir = root / "journal-recovery"
+    return UnavailableActionInvocationJournal(
+        category,
+        evidence=evidence,
+        recovery_artifacts=inspect_interrupted_restore_temps(root),
+        candidate_artifacts=inspect_interrupted_candidate_temps(recovery_dir),
+        backup_artifacts=inspect_pre_restore_backups(recovery_dir),
+        evidence_artifacts=inspect_unverified_evidence_files(recovery_dir),
+    )
+
+
 try:
     ACTION_INVOCATION_JOURNAL = ActionInvocationJournal(DATA_DIR / "native_action_invocations.json")
 except OSError:
     # Storage/permission failures are distinct from a document that failed validation.
-    recovery_artifacts = inspect_interrupted_restore_temps(DATA_DIR)
-    candidate_artifacts = inspect_interrupted_candidate_temps(DATA_DIR / "journal-recovery")
-    backup_artifacts = inspect_pre_restore_backups(DATA_DIR / "journal-recovery")
-    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal(
-        "storage_unavailable", recovery_artifacts=recovery_artifacts,
-        candidate_artifacts=candidate_artifacts, backup_artifacts=backup_artifacts
+    ACTION_INVOCATION_JOURNAL = _build_unavailable_action_invocation_journal(
+        DATA_DIR, "storage_unavailable"
     )
 except (ValueError, TypeError, UnicodeError, json.JSONDecodeError):
     # Preserve a private, bounded evidence copy; never rewrite or delete the source.
     evidence = preserve_corrupt_journal_evidence(DATA_DIR / "native_action_invocations.json")
-    recovery_artifacts = inspect_interrupted_restore_temps(DATA_DIR)
-    candidate_artifacts = inspect_interrupted_candidate_temps(DATA_DIR / "journal-recovery")
-    backup_artifacts = inspect_pre_restore_backups(DATA_DIR / "journal-recovery")
-    ACTION_INVOCATION_JOURNAL = UnavailableActionInvocationJournal(
-        "unsafe_or_invalid_document", evidence, recovery_artifacts, candidate_artifacts, backup_artifacts
+    ACTION_INVOCATION_JOURNAL = _build_unavailable_action_invocation_journal(
+        DATA_DIR, "unsafe_or_invalid_document", evidence
     )
 COMMAND_REDEEM_ROLL_STORE = EventRollStore(DATA_DIR / "command_redeem_event_rolls.json")
 TWITCH_OAUTH_REDIRECT_URI = os.environ.get("TWITCH_OAUTH_REDIRECT_URI", "").strip()
