@@ -3013,5 +3013,141 @@ class NativeModerationFinalBoundaryTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+
+
+class NativeOutboundEffectSerializationTests(unittest.TestCase):
+    def make_runtime(self):
+        return HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False, "action_execution_enabled": True},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-outbound-serialization-")),
+        )
+
+    def test_chat_and_moderation_transport_calls_share_one_serialization_lock(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        runtime = self.make_runtime()
+        chat_entered = threading.Event()
+        release_chat = threading.Event()
+        moderation_started = threading.Event()
+        calls = []
+
+        class FakeAdapter:
+            is_connected = True
+
+            def send_chat(self, outbound):
+                calls.append("chat-start")
+                chat_entered.set()
+                if not release_chat.wait(2):
+                    raise TimeoutError("test did not release chat transport")
+                calls.append("chat-end")
+                return DeliveryResult("twitch", "twitch", "sent")
+
+            def timeout_user(self, user_id, duration, reason):
+                calls.append("moderation")
+                return DeliveryResult("twitch", "twitch", "sent")
+
+        runtime.native_twitch_adapter = FakeAdapter()
+        chat_result = []
+        moderation_result = []
+
+        chat_thread = threading.Thread(target=lambda: chat_result.append(
+            runtime._send_native_action_chat(
+                OutboundMessage(platform="twitch", message="hello"),
+                lambda: True,
+            )
+        ))
+        def run_moderation():
+            moderation_started.set()
+            moderation_result.append(
+                runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True)
+            )
+        moderation_thread = threading.Thread(target=run_moderation)
+        try:
+            chat_thread.start()
+            self.assertTrue(chat_entered.wait(1), "chat transport did not start")
+            moderation_thread.start()
+            self.assertTrue(moderation_started.wait(1))
+            self.assertFalse(any(call == "moderation" for call in calls),
+                             "moderation overlapped the active chat transport")
+            release_chat.set()
+            chat_thread.join(2)
+            moderation_thread.join(2)
+            self.assertFalse(chat_thread.is_alive())
+            self.assertFalse(moderation_thread.is_alive())
+            self.assertEqual([result.status for result in chat_result], ["sent"])
+            self.assertEqual([result.status for result in moderation_result], ["sent"])
+            self.assertEqual(calls, ["chat-start", "chat-end", "moderation"])
+        finally:
+            release_chat.set()
+            chat_thread.join(2)
+            moderation_thread.join(2)
+            runtime.native_action_service.shutdown()
+
+    def test_emergency_stop_activation_waits_for_inflight_transport_then_blocks_next_effect(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+        from safety_controls import set_emergency_stop
+
+        runtime = self.make_runtime()
+        transport_entered = threading.Event()
+        release_transport = threading.Event()
+        stop_attempting = threading.Event()
+        stop_finished = threading.Event()
+        calls = []
+
+        class FakeAdapter:
+            is_connected = True
+
+            def send_chat(self, outbound):
+                calls.append("chat")
+                transport_entered.set()
+                if not release_transport.wait(2):
+                    raise TimeoutError("test did not release chat transport")
+                return DeliveryResult("twitch", "twitch", "sent")
+
+            def timeout_user(self, user_id, duration, reason):
+                calls.append("moderation")
+                return DeliveryResult("twitch", "twitch", "sent")
+
+        runtime.native_twitch_adapter = FakeAdapter()
+        chat_result = []
+        chat_thread = threading.Thread(target=lambda: chat_result.append(
+            runtime._send_native_action_chat(
+                OutboundMessage(platform="twitch", message="already-started"),
+                lambda: True,
+            )
+        ))
+
+        def activate_stop():
+            stop_attempting.set()
+            set_emergency_stop(runtime.data_dir, True)
+            stop_finished.set()
+
+        stop_thread = threading.Thread(target=activate_stop)
+        try:
+            chat_thread.start()
+            self.assertTrue(transport_entered.wait(1), "chat transport did not start")
+            stop_thread.start()
+            self.assertTrue(stop_attempting.wait(1))
+            self.assertFalse(stop_finished.wait(0.1),
+                             "emergency stop should serialize behind the in-flight transport")
+            release_transport.set()
+            chat_thread.join(2)
+            stop_thread.join(2)
+            self.assertFalse(chat_thread.is_alive())
+            self.assertFalse(stop_thread.is_alive())
+            self.assertEqual([result.status for result in chat_result], ["sent"])
+            self.assertTrue(stop_finished.is_set())
+            blocked = runtime._timeout_native_action_user("viewer-2", 60, "reason", lambda: True)
+            self.assertEqual(blocked.status, "permanent_failure")
+            self.assertEqual(calls, ["chat"])
+        finally:
+            release_transport.set()
+            chat_thread.join(2)
+            stop_thread.join(2)
+            set_emergency_stop(runtime.data_dir, False)
+            runtime.native_action_service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
