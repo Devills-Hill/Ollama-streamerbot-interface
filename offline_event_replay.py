@@ -300,15 +300,21 @@ def execute_runtime_event_fixture(
         settings.update(runtime_settings)
 
     captured: list[dict[str, str]] = []
+    captured_lock = threading.Lock()
 
     class FakeConnectedAdapter:
         is_connected = True
 
         def send_chat(self, message):
-            captured.append({"platform": message.platform, "message": message.message})
+            # Action workers may deliver concurrently. Serialize capture and
+            # sequence assignment so the fake transport never races its own
+            # delivery IDs or returns a partially observed output snapshot.
+            with captured_lock:
+                captured.append({"platform": message.platform, "message": message.message})
+                delivery_number = len(captured)
             return DeliveryResult(
                 provider="offline-runtime", platform=message.platform, status="sent",
-                delivery_id=f"runtime-fake-{len(captured)}",
+                delivery_id=f"runtime-fake-{delivery_number}",
                 detail="Captured by the offline runtime replay sink.",
             )
 
@@ -406,16 +412,22 @@ def execute_runtime_event_fixture(
             ]
             if unresolved:
                 raise TimeoutError("Offline runtime replay did not finish within its bounded wait.")
+            with captured_lock:
+                output_snapshot = list(captured)
             return {
                 "events_admitted": len(admitted),
-                "events_handled": runtime._handled_events,
+                # Report this replay's work, not the runtime's cumulative
+                # counter (which may already include setup/earlier activity).
+                "events_handled": handled_count,
+                "duplicate_events_suppressed": duplicate_count,
                 "jobs": [{
                     "job_id": item["id"],
                     "action_id": item.get("action_id"),
                     "status": item.get("status"),
                     "error": item.get("error", ""),
                 } for item in jobs_by_id.values()],
-                "fake_outputs": list(captured),
+                "fake_outputs": output_snapshot,
+                "fake_output_count": len(output_snapshot),
                 "runtime_connected": runtime.connected.is_set(),
                 "stream_live": runtime.stream_live.is_set(),
                 "provider_transports_used": False,
