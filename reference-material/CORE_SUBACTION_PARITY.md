@@ -416,3 +416,6 @@ Cross-cutting recovery safety: journal directory-fsync failures now remain prima
 
 
 Pinned-directory cleanup follow-up: ownership is relinquished before closing the recovery-directory descriptor. A close error is not retried against a possibly reused descriptor; a regression verifies one close attempt and retains the evidence artifact for manual inspection when close outcome is uncertain. Tests remain unexecuted.
+
+
+Cross-cutting P0 recovery reliability: corrupt-journal evidence preservation now keeps a source read/validation exception primary when source descriptor close also fails, chaining the close error and avoiding a second close attempt. Regression committed, not executed. This is recovery infrastructure, not a Core sub-action parity claim.
