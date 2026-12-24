@@ -33,4 +33,7 @@ def read_bounded_json(response, max_bytes: int, *, chunk_size: int = 4096):
         body.extend(chunk[:remaining])
         if len(body) > max_bytes:
             raise ValueError("Response exceeds its size limit.")
-    return json.loads(bytes(body), parse_constant=_reject_json_constant,\n                      object_pairs_hook=_unique_json_object)
+    # Provider JSON is UTF-8; do not auto-detect UTF-16/32 encodings.
+    decoded = bytes(body).decode("utf-8")
+    return json.loads(decoded, parse_constant=_reject_json_constant,
+                      object_pairs_hook=_unique_json_object)
