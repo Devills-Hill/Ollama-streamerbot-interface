@@ -278,6 +278,15 @@ class OfflineEventReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nondeterministic random"):
             execute_runtime_event_fixture(fixture([runtime_chat_event()]), [definition])
 
+    def test_runtime_replay_counts_verified_duplicate_suppression_as_handled(self):
+        events = [runtime_chat_event(), runtime_chat_event()]
+        result = execute_runtime_event_fixture(fixture(events), [])
+
+        self.assertEqual(result["events_admitted"], 2)
+        self.assertEqual(result["events_handled"], 1)
+        self.assertEqual(result["jobs"], [])
+        self.assertEqual(result["fake_outputs"], [])
+
     def test_runtime_replay_fails_when_event_consumer_raises(self):
         with patch(
             "headless_runtime.HeadlessChatbotRuntime._handle_event",
