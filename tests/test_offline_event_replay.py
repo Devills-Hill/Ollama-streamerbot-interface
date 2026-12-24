@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest.mock import patch
 
 from offline_event_replay import (execute_event_fixture, execute_runtime_event_fixture,
                                   parse_event_fixture, replay_event_fixture)
@@ -276,6 +277,14 @@ class OfflineEventReplayTests(unittest.TestCase):
         }]
         with self.assertRaisesRegex(ValueError, "nondeterministic random"):
             execute_runtime_event_fixture(fixture([runtime_chat_event()]), [definition])
+
+    def test_runtime_replay_fails_when_event_consumer_raises(self):
+        with patch(
+            "headless_runtime.HeadlessChatbotRuntime._handle_event",
+            side_effect=RuntimeError("synthetic event failure"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "event consumer reported an error"):
+                execute_runtime_event_fixture(fixture([runtime_chat_event()]), [])
 
     def test_runtime_replay_offline_mode_blocks_native_action_delivery(self):
         definition = executable_action()
