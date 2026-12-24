@@ -195,11 +195,11 @@ class TestRunnerSelectionTests(unittest.TestCase):
 
     def test_dashboard_token_is_redacted_from_log_and_archive(self):
         (self.root / "tests" / "test_example.py").write_text(
-            "import unittest\\n"
-            "class Example(unittest.TestCase):\\n"
-            "    def test_token_output(self):\\n"
-            "        print('First-run web UI token (shown once): SUCCESS_PATH_SECRET')\\n"
-            "        self.assertTrue(True)\\n",
+            "import unittest\n"
+            "class Example(unittest.TestCase):\n"
+            "    def test_token_output(self):\n"
+            "        print('First-run web UI token (shown once): SUCCESS_PATH_SECRET')\n"
+            "        self.assertTrue(True)\n",
             encoding="utf-8",
         )
 
@@ -217,7 +217,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
 
         archive_path = next((self.root / "test-results").glob("test-report-*.zip"))
         with zipfile.ZipFile(archive_path) as archive:
-            packaged_text = "\\n".join(
+            packaged_text = "\n".join(
                 archive.read(name).decode("utf-8", errors="replace")
                 for name in archive.namelist()
             )
