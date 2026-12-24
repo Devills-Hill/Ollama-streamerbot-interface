@@ -20554,7 +20554,7 @@ def test_joystick_tv_follower_count_update_ignores_injected_roles_and_is_source_
     assert "JoystickTvCountEvent" in guidance
     assert "aggregate counts" in guidance
 
-\n\n
+
 def test_joystick_tv_subscription_maps_event_user_without_inventing_other_roles():
     payload = {
         "eventId": "sub-event", "occurredAt": "2026-12-22T12:00:00Z",
