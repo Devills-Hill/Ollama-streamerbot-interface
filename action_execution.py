@@ -316,11 +316,12 @@ class ActionExecutionEngine:
             for item in items:
                 if not isinstance(item, Mapping):
                     continue
-                skipped_at = time.monotonic()
-                records.append(StepExecutionRecord(
-                    str(item.get("id", "")), str(item.get("type", "")),
-                    StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
-                ))
+                if item.get("type") != "comment":
+                    skipped_at = time.monotonic()
+                    records.append(StepExecutionRecord(
+                        str(item.get("id", "")), str(item.get("type", "")),
+                        StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
+                    ))
                 for branch_name in ("children", "else_children"):
                     nested = item.get(branch_name)
                     if isinstance(nested, list):
@@ -342,11 +343,14 @@ class ActionExecutionEngine:
                 return ActionExecutionStatus.FAILED, "Malformed sub-action definition."
             if step.get("enabled", True) is not True:
                 continue
+            step_type = step.get("type")
+            if step_type == "comment":
+                # Editor annotations are persisted with definitions but are not executable work.
+                continue
             counter[0] += 1
             if counter[0] > self.max_steps:
                 return ActionExecutionStatus.FAILED, "Maximum sub-action count exceeded."
             step_id = str(step.get("id", ""))
-            step_type = step.get("type")
             step_started = time.monotonic()
             progress_callback = context.metadata.get("_native_action_progress")
             budget = context.metadata.get("_native_action_execution_budget")
@@ -361,10 +365,7 @@ class ActionExecutionEngine:
                     progress_callback(progress)
                 except Exception:
                     logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
-            if step_type == "comment":
-                # Editor annotation only: it is recorded as a completed step and never logged or emitted.
-                outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
-            elif step_type in {"flow.stop", "logic.break"}:
+            if step_type in {"flow.stop", "logic.break"}:
                 if step.get("config", {}) != {}:
                     outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Stop-flow step configuration is invalid."
                 else:
