@@ -598,5 +598,61 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(raised.exception.url, url)
 
 
+
+class TwitchEventSubAdmissionRecoveryTests(unittest.TestCase):
+    def test_runtime_queue_rejection_enters_reconnect_loop(self):
+        class RecoveryClient(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: False,
+                    on_status=lambda state, detail="": states.append(state),
+                    websocket_factory=lambda *args, **kwargs: FakeSocket(),
+                    sleeper=lambda delay: None,
+                )
+                self.connect_count = 0
+                self.serve_count = 0
+
+            def _connect(self, url):
+                self.connect_count += 1
+                return FakeSocket()
+
+            def _welcome(self, sock, **kwargs):
+                return "session-1", 10
+
+            def _subscribe(self, session_id):
+                return {}
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    self._handle_frame({
+                        "metadata": {
+                            "message_type": "notification",
+                            "subscription_type": "channel.chat.message",
+                            "message_id": "delivery-rejected",
+                            "message_timestamp": "2026-12-24T00:00:00Z",
+                        },
+                        "payload": {"event": {
+                            "broadcaster_user_id": "channel-1",
+                            "chatter_user_id": "viewer-1",
+                            "chatter_user_login": "viewer",
+                            "chatter_user_name": "Viewer",
+                            "message_id": "chat-1",
+                            "message": {"text": "hello"},
+                        }},
+                    })
+                else:
+                    self._stop.set()
+
+        states = []
+        client = RecoveryClient()
+        client._run()
+        self.assertEqual(client.connect_count, 2)
+        self.assertEqual(client.serve_count, 2)
+        self.assertIn("reconnecting", states)
+        self.assertEqual(client.state, "stopped")
+
 if __name__ == "__main__":
     unittest.main()
