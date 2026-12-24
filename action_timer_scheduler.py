@@ -161,7 +161,17 @@ class NativeActionTimerScheduler:
                     def timer_safety_check(base=safety, expected_generation=generation):
                         with self._lock:
                             current = expected_generation == self._generation and not self._stop.is_set()
-                        return current and base() is True
+                        if not current:
+                            return False
+                        try:
+                            return base() is True
+                        except Exception as exc:
+                            # Safety callbacks are evaluated again by the
+                            # execution worker. An exception there must deny
+                            # the action rather than escape the guard.
+                            with self._lock:
+                                self._last_error = type(exc).__name__
+                            return False
                     try:
                         if not self._stop.is_set():
                             self.submit(action_id, safety_check=timer_safety_check, context=context)
