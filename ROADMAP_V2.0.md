@@ -4684,3 +4684,12 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Reject excess distinct concurrent delivery keys with a retryable scheduler admission error rather than silently dropping work.
 - [x] Add a controlled two-callback regression test: first dispatch admits one action then fails the next; the waiting duplicate routes only the released action, with no duplicate first action.
 - [ ] Execute action-service and trigger-router concurrency suites under the project's supported runtime. No GitHub Actions.
+
+
+## Native Actions — bounded same-delivery coordination waits — December 24, 2026
+
+- [x] Bound waiting for another callback dispatching the same provider delivery identity to five seconds.
+- [x] Return a retryable scheduler admission error when the wait expires; do not silently discard the callback.
+- [x] Release the timed-out waiter reference and remove the keyed registry entry when no callback remains.
+- [x] Add regression coverage for bounded wait expiry and registry cleanup.
+- [ ] Execute action-service concurrency tests and verify provider callback retry behavior under a saturated dispatch workload. No GitHub Actions.
