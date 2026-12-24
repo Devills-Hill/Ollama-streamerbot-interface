@@ -263,9 +263,9 @@ def inspect_interrupted_restore_temps(directory, limit=16, scan_limit=4096):
             os.close(directory_fd)
         except OSError:
             cleanup_failed = True
-        if cleanup_failed:
-            return {"status": "unavailable", "items": [], "count": None, "truncated": False,
-                    "category": "descriptor_cleanup_failed", **inventory_limits}
+    if cleanup_failed:
+        return {"status": "unavailable", "items": [], "count": None, "truncated": False,
+                "category": "descriptor_cleanup_failed", **inventory_limits}
     return {"status": "detected" if count else "clear", "items": items, "count": count,
             "truncated": truncated, "scanned_entries": scanned_entries, **inventory_limits}
 
