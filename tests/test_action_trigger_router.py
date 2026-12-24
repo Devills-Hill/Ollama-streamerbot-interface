@@ -170,6 +170,54 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             ["valid"],
         )
 
+    def test_present_string_filters_reject_null_empty_and_non_string_values(self):
+        router = NativeActionTriggerRouter()
+        event = self.event()
+        invalid = (
+            ("chat.message", {"platform": None}),
+            ("chat.message", {"channel_id": ""}),
+            ("chat.message", {"actor_id": 7}),
+            ("chat.message", {"message_contains": ""}),
+            ("channel.subscription", {"tier": None}),
+            ("channel.raid", {"source_channel_id": []}),
+            ("channel.reward_redemption", {"reward_id": None}),
+            ("channel.reward_redemption", {"reward_title": ""}),
+            ("channel.reward_redemption", {"status": 7}),
+            ("channel.reward_redemption", {"user_input_contains": ""}),
+        )
+        for index, (trigger_type, config) in enumerate(invalid):
+            with self.subTest(trigger_type=trigger_type, config=config):
+                candidate = self.event(delivery_id=f"invalid-string-filter-{index}")
+                if trigger_type == "channel.reward_redemption":
+                    candidate = NormalizedEvent(
+                        provider="twitch", platform="twitch", event_type=trigger_type,
+                        channel_id="channel-1", actor_id="actor-1",
+                        occurred_at="2026-12-23T12:20:00Z",
+                        delivery_id=f"invalid-string-filter-{index}",
+                        data={"status": "unfulfilled", "user_input": "hello",
+                              "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
+                    )
+                elif trigger_type == "channel.subscription":
+                    candidate = NormalizedEvent(
+                        provider="twitch", platform="twitch", event_type=trigger_type,
+                        channel_id="channel-1", actor_id="actor-1",
+                        occurred_at="2026-12-23T12:20:00Z",
+                        delivery_id=f"invalid-string-filter-{index}",
+                        data={"tier": "1000"},
+                    )
+                elif trigger_type == "channel.raid":
+                    candidate = NormalizedEvent(
+                        provider="twitch", platform="twitch", event_type=trigger_type,
+                        channel_id="channel-1", actor_id="actor-1",
+                        occurred_at="2026-12-23T12:20:00Z",
+                        delivery_id=f"invalid-string-filter-{index}",
+                        data={"from_broadcaster_user_id": "actor-1", "viewers": 2},
+                    )
+                self.assertEqual(router.route(candidate, [
+                    action(f"invalid-{index}", trigger_type, config=config)
+                ]), [])
+                self.assertEqual(len(router._seen), 0)
+
     def test_unknown_trigger_types_and_unknown_filter_keys_fail_closed(self):
         router = NativeActionTriggerRouter()
         self.assertEqual(router.route(self.event(event_type="unknown.event"),
