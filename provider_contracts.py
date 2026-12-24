@@ -6,6 +6,8 @@ module intentionally imports no provider transport or SDK modules.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
+import math
 from typing import Any, Protocol, runtime_checkable
 import re
 
@@ -131,6 +133,68 @@ class ProviderError:
         if type(self.retryable) is not bool:
             raise ValueError("retryable must be a boolean.")
         object.__setattr__(self, "request_id", _bounded_text(self.request_id, "request_id", 256, optional=True))
+
+
+
+
+class ProviderLifecycleState(str, Enum):
+    REGISTERED = "registered"
+    CONNECTING = "connecting"
+    CONNECTED = "connected"
+    DISCONNECTING = "disconnecting"
+    ERROR = "error"
+
+
+@dataclass(frozen=True)
+class ProviderHealth:
+    """Versioned, provider-neutral lifecycle and health snapshot."""
+
+    provider: str
+    platform: str
+    account_id: str
+    state: ProviderLifecycleState
+    last_operation: str
+    updated_at_monotonic: float
+    last_error: str | None = None
+    last_error_detail: ProviderError | None = None
+
+    def __post_init__(self) -> None:
+        for field in ("provider", "platform", "account_id"):
+            object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
+        if not isinstance(self.state, ProviderLifecycleState):
+            raise ValueError("Invalid provider lifecycle state.")
+        if self.last_operation not in {"register", "connect", "disconnect", "unregister"}:
+            raise ValueError("Invalid provider lifecycle operation.")
+        if isinstance(self.updated_at_monotonic, bool) or not isinstance(self.updated_at_monotonic, (int, float)) or not math.isfinite(self.updated_at_monotonic) or self.updated_at_monotonic < 0:
+            raise ValueError("Provider health timestamp must be finite and non-negative.")
+        if self.last_error is not None:
+            object.__setattr__(self, "last_error", _bounded_text(self.last_error, "last_error", 96))
+        if self.last_error_detail is not None:
+            if not isinstance(self.last_error_detail, ProviderError):
+                raise ValueError("Provider health error detail must use ProviderError.")
+            if (self.last_error_detail.provider, self.last_error_detail.platform) != (self.provider, self.platform):
+                raise ValueError("Provider health error identity does not match its provider.")
+
+    def to_dict(self) -> dict[str, Any]:
+        detail = self.last_error_detail
+        return {
+            "provider": self.provider,
+            "platform": self.platform,
+            "account_id": self.account_id,
+            "state": self.state.value,
+            "last_operation": self.last_operation,
+            "last_error": self.last_error or "",
+            "last_error_detail": ({
+                "provider": detail.provider,
+                "platform": detail.platform,
+                "category": detail.category,
+                "code": detail.code,
+                "message": detail.message,
+                "retryable": detail.retryable,
+                "request_id": detail.request_id,
+            } if detail is not None else None),
+            "updated_at_monotonic": float(self.updated_at_monotonic),
+        }
 
 
 @dataclass(frozen=True)
