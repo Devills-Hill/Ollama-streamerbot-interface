@@ -931,3 +931,22 @@ class SubscriptionEventTypeFilterDefinitionTests(unittest.TestCase):
             }]
             with self.subTest(event_types=event_types), self.assertRaisesRegex(ValueError, "event_types"):
                 validate_action_definition(definition)
+
+
+class NativeActionFlowControlDefinitionTests(unittest.TestCase):
+    def test_stop_flow_step_is_valid_without_configuration(self):
+        from action_definitions import validate_action_definition
+        definition = {"id": "stop-flow", "name": "Stop flow", "enabled": True,
+            "options": {"enabled": True}, "triggers": [],
+            "subactions": [{"id": "stop", "type": "flow.stop", "enabled": True, "config": {}}]}
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["subactions"][0]["type"], "flow.stop")
+
+    def test_stop_flow_rejects_configuration(self):
+        from action_definitions import validate_action_definition
+        definition = {"id": "stop-flow", "name": "Stop flow", "enabled": True,
+            "options": {"enabled": True}, "triggers": [],
+            "subactions": [{"id": "stop", "type": "flow.stop", "enabled": True,
+                            "config": {"target": "other"}}]}
+        with self.assertRaises(ValueError):
+            validate_action_definition(definition)
