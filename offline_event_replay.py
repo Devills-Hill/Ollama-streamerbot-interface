@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -138,7 +139,7 @@ def execute_event_fixture(
 
     events = parse_event_fixture(raw)
     fake_outputs: list[dict[str, str]] = []
-    output_lock = __import__("threading").Lock()
+    output_lock = threading.Lock()
 
     def fake_chat_sender(message, safety_check):
         if not callable(safety_check) or safety_check() is not True:
