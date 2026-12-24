@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -316,6 +316,28 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if set(config) - allowed:
                 raise ValueError("File operation contains unsupported configuration fields.")
             config["path"] = normalized_path
+        if kind in {"signal.send", "signal.wait"}:
+            name = _bounded_text(config.get("name"), "Local signal name", 128)
+            if any(ord(char) < 32 or ord(char) == 127 for char in name):
+                raise ValueError("Local signal name contains unsupported characters.")
+            if kind == "signal.send":
+                payload = config.get("payload", {})
+                _validate_json_object(payload, "Local signal payload", max_bytes=8_192)
+                queue_if_unmatched = config.get("queue_if_unmatched", True)
+                if not isinstance(queue_if_unmatched, bool):
+                    raise ValueError("Queue unmatched signal must be boolean.")
+                if set(config) - {"name", "payload", "queue_if_unmatched"}:
+                    raise ValueError("Send Local Signal contains unsupported configuration fields.")
+                config.update({"name": name, "payload": payload, "queue_if_unmatched": queue_if_unmatched})
+            else:
+                timeout = config.get("timeout_seconds", 30)
+                overwrite = config.get("overwrite_variables", True)
+                if (isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 30
+                        or not isinstance(overwrite, bool)):
+                    raise ValueError("Signal wait timeout must be 1-30 seconds and overwrite_variables must be boolean.")
+                if set(config) - {"name", "timeout_seconds", "overwrite_variables"}:
+                    raise ValueError("Wait for Local Signal contains unsupported configuration fields.")
+                config.update({"name": name, "timeout_seconds": timeout, "overwrite_variables": overwrite})
         if kind == "delay":
             ms = config.get("milliseconds")
             random_delay = config.get("random", False)
