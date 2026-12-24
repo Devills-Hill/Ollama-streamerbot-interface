@@ -5868,3 +5868,8 @@ A lifecycle review found that the deferred timer safety guard checked its genera
 ## Queue pause declaration syntax repair — 2026-12-24
 
 A current-HEAD source inspection found a missing colon on `ActionQueueScheduler.pause`, which made `action_queue.py` fail Python parsing and blocked application import/compilation. Restored the method declaration syntax in commit `5b551d70774aa6dacf0cb0c8a935e16d87acd37e`. This is a source-level repair only: Python compilation and the queue regression suite have not been executed. Phase 0 compile, focused tests and full regression remain open.
+
+
+## Queue worker-limit diagnostic correction — 2026-12-24
+
+A scheduler review found the invalid-worker-count error claimed a maximum of 32 while `MAX_QUEUE_WORKERS` is 8. The message now reports the actual configured maximum, and a focused regression asserts the boundary text. Commits: source `992173d62b708a6de4fc500ee3e2a8a581c70523`; test `d8b6aee86546b77dac499a0641b4658fb7d4a805`. Tests and compilation remain unexecuted; Phase 0 validation remains open.
