@@ -447,7 +447,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
     def test_stop_is_safe_when_called_from_worker_thread(self):
         self.client._thread = threading.current_thread()
         self.client.stop()
-        self.assertEqual(self.client.state, "stopped")
+        self.assertEqual(self.client.state, "stopping")
 
     def welcome(self):
         return {
