@@ -171,7 +171,7 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
     return NormalizedEvent(
         provider=event.provider, platform=event.platform,
         event_type="channel.reward_redemption_update",
-        channel_id=event.channel_id, actor_id=event.actor_id,
+        channel_id=event.channel_id, account_id=event.account_id, actor_id=event.actor_id,
         occurred_at=event.occurred_at, delivery_id=event.delivery_id,
         data=dict(event.data),
     )
@@ -214,7 +214,7 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
         raise TwitchEventSubError("EventSub reward definition is invalid.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type="channel.reward_redemption",
-        channel_id=broadcaster_user_id, actor_id=user_id, occurred_at=redeemed_at,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=user_id, occurred_at=redeemed_at,
         delivery_id=delivery_id,
         data={
             "broadcaster_user_id": broadcaster_user_id,
@@ -254,7 +254,7 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         raise TwitchEventSubError("EventSub raid viewer count is invalid.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
-        channel_id=broadcaster_user_id, actor_id=source_values[0],
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=source_values[0],
         occurred_at=metadata.get("message_timestamp") if isinstance(metadata.get("message_timestamp"), str) else None,
         delivery_id=delivery_id,
         data={
@@ -294,7 +294,7 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub stream timestamp is invalid.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=event_type,
-        channel_id=broadcaster_user_id, actor_id=None, occurred_at=timestamp,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None, occurred_at=timestamp,
         delivery_id=delivery_id,
         data={"broadcaster_user_id": broadcaster_user_id,
               "broadcaster_user_login": login, "broadcaster_user_name": display,
@@ -475,7 +475,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub timestamp is invalid.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=CHAT_MESSAGE_TYPE,
-        channel_id=broadcaster_user_id, actor_id=actor_id,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id,
         occurred_at=timestamp, delivery_id=delivery_id,
         data={
             "message": text,
