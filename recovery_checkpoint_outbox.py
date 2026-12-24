@@ -275,13 +275,13 @@ class RecoveryCheckpointOutbox:
 
     def __init__(self, path, max_attempts=MAX_ATTEMPTS):
         self.path = Path(path)
+        self.max_attempts = max(1, min(int(max_attempts), 100))
         self._process_lock_key = str(self.path.absolute())
         with _OUTBOX_PROCESS_LOCKS_GUARD:
             if self._process_lock_key in _OUTBOX_ACTIVE_INSTANCES:
                 raise BlockingIOError("This process already owns an outbox instance for the data path.")
             self._process_lock_fd = _acquire_outbox_process_lock(self.path)
             _OUTBOX_ACTIVE_INSTANCES.add(self._process_lock_key)
-        self.max_attempts = max(1, min(int(max_attempts), 100))
         self._lock = threading.RLock()
         self._inflight = False
         self._inflight_checkpoint_id = None
@@ -294,8 +294,15 @@ class RecoveryCheckpointOutbox:
         try:
             self._document = self._load()
         except Exception:
+            lock_path_key = str(self.path.with_name("recovery-checkpoint-outbox.lock").absolute())
             with _OUTBOX_PROCESS_LOCKS_GUARD:
                 _OUTBOX_ACTIVE_INSTANCES.discard(self._process_lock_key)
+                if _OUTBOX_PROCESS_LOCKS.get(lock_path_key) == self._process_lock_fd:
+                    _OUTBOX_PROCESS_LOCKS.pop(lock_path_key, None)
+                    try:
+                        os.close(self._process_lock_fd)
+                    except OSError:
+                        pass
             raise
 
     @staticmethod
