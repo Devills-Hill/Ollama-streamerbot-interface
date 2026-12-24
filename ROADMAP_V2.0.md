@@ -5338,3 +5338,10 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Convert unpaired Unicode surrogate failures in text WebSocket frames into the parser's sanitized `TwitchEventSubError` instead of leaking `UnicodeEncodeError`.
 - [x] Add a regression using a JSON-escaped unpaired surrogate in the frame payload.
 - [ ] Execute the focused EventSub parser/lifecycle tests and full regression from a clean checkout; live-provider acceptance remains open.
+
+
+### Twitch EventSub decoded Unicode validation — 2026-12-24
+
+- [x] Validate every decoded JSON string, including object keys and nested values, for UTF-8 encodability after parsing; escaped unpaired surrogates are rejected at the protocol boundary.
+- [x] Extend regression coverage to escaped unpaired surrogates in both a payload value and an object key.
+- [ ] Execute focused EventSub parser/lifecycle tests and full regression from a clean checkout; live-provider acceptance remains open.
