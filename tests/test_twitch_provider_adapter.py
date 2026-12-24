@@ -309,3 +309,31 @@ class NativeTwitchSubscriptionCapabilityTests(unittest.TestCase):
             self.assertEqual(states["stream.lifecycle"], "unknown")
             self.assertEqual(states["channel.follow"], "unknown")
             self.assertEqual(states["channel.raid"], "unknown")
+
+
+class NativeTwitchBroadcasterCapabilityIsolationTests(unittest.TestCase):
+    def test_partial_broadcaster_subscription_success_is_reported_per_capability(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            adapter._websocket.optional_subscription_status = {
+                "reward_redemptions": {"status": "enabled", "reason": ""},
+                "channel_subscriptions": {"status": "unavailable", "reason": "PermissionError"},
+            }
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["channel.reward_redemption"], "supported")
+            self.assertEqual(states["channel.subscription"], "unsupported")
+
+    def test_broadcaster_capabilities_remain_unknown_before_attempt(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["channel.reward_redemption"], "unknown")
+            self.assertEqual(states["channel.subscription"], "unknown")
