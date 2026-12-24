@@ -450,3 +450,6 @@ Pinned-directory cleanup follow-up: ownership is relinquished before closing the
 
 
 Cross-cutting P0 scheduler reliability: fatal runner exceptions are isolated at the invocation boundary; regression coverage now checks both worker survival and the durable pending → running → failed state sequence. This is shared runtime hardening, not Twitch parity progress; test execution remains pending.
+
+
+Cross-cutting P0 scheduler reliability: fatal exceptions from terminal invocation-journal writes are contained during worker cleanup; health is marked degraded and worker bookkeeping proceeds. Regression checks worker-pool survival and subsequent-job completion. This is shared runtime hardening, not Twitch parity progress; test execution remains pending.
