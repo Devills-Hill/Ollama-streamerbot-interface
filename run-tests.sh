@@ -281,48 +281,7 @@ esac
 # unittest exits successfully when discovery finds zero tests. Treat that as a
 # failed selection rather than allowing an empty focused/smoke run to go green.
 if [[ "$PYTHON_STATUS" -eq 0 ]]; then
-  if ! "$PYTHON" - "$PYTHON_LOG" "$MODE" <<'PY'
-import pathlib
-import re
-import sys
-
-log = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
-mode = sys.argv[2]
-if mode == "--smoke":
-    expected_groups = (
-        "test_provider_contracts.py",
-        "test_offline_event_replay.py",
-        "test_action_execution.py",
-        "test_command_redeem_runtime.py",
-        "test_safety_controls.py",
-        "test_web_ui_contracts.py",
-    )
-    headers = re.findall(r"(?m)^===== SMOKE GROUP: (.+) =====$", log)
-    group_sections = re.split(r"(?m)^===== SMOKE GROUP: .+ =====$", log)[1:]
-    invalid_groups = []
-    for index, expected in enumerate(expected_groups):
-        section = group_sections[index] if index < len(group_sections) else ""
-        counts = [int(value) for value in re.findall(r"(?m)^Ran (\d+) tests? in ", section)]
-        if index >= len(headers) or headers[index] != expected or len(counts) != 1 or counts[0] == 0:
-            invalid_groups.append(expected)
-    if len(headers) != len(expected_groups) or invalid_groups:
-        print(
-            "ERROR: every smoke group must contain exactly one non-empty unittest run; "
-            f"invalid groups: {invalid_groups}; observed groups: {headers}.",
-            file=sys.stderr,
-        )
-        raise SystemExit(1)
-else:
-    counts = [int(value) for value in re.findall(r"(?m)^Ran (\d+) tests? in ", log)]
-    if len(counts) != 1 or counts[0] == 0:
-        print(
-            "ERROR: expected one non-empty unittest run, "
-            f"found {len(counts)} run(s) with counts {counts}.",
-            file=sys.stderr,
-        )
-        raise SystemExit(1)
-PY
-  then
+  if ! "$PYTHON" "$ROOT_DIR/tools/validate_test_run.py" "$PYTHON_LOG" "$MODE"; then
     PYTHON_STATUS=1
     printf 'Test selection completed without executing the expected test count.\n' >> "$FAILURES"
     printf 'Zero-test or missing unittest run detected; see python-tests.txt.\n' >> "$PYTHON_LOG"
