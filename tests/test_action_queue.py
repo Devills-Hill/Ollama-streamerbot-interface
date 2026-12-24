@@ -17,6 +17,24 @@ class ActionQueueSchedulerTests(unittest.TestCase):
     def tearDown(self):
         self.scheduler.shutdown(wait=True)
 
+    def test_huge_integer_shutdown_timeout_is_rejected_before_stopping(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        try:
+            with self.assertRaisesRegex(ValueError, "finite non-negative"):
+                scheduler.shutdown(timeout=10 ** 10000)
+            job_id = scheduler.submit("still-running", lambda cancel: None)
+            deadline = time.monotonic() + 1
+            job = None
+            while time.monotonic() < deadline:
+                job = next((item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id), None)
+                if job and job["status"] in {"completed", "failed", "cancelled"}:
+                    break
+                time.sleep(0.01)
+            self.assertIsNotNone(job)
+            self.assertEqual(job["status"], "completed")
+        finally:
+            scheduler.shutdown(wait=True)
+
     def test_configure_many_applies_all_policies_atomically(self):
         self.scheduler.configure("alerts", capacity=8, workers=2)
         self.scheduler.configure_many([
