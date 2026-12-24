@@ -236,6 +236,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [x] Apply the shared outbound-effect lock to native chat and moderation final transport calls and to durable emergency-stop updates. Fake-transport regressions now prove chat and moderation calls serialize with each other, emergency-stop activation waits behind an already-started transport call, and subsequent moderation is blocked after activation. The in-flight external request cannot be retracted; activation takes effect after the current locked call returns.
 - [ ] Extend the same final-boundary interlock and concurrency proof to every future provider side-effect family; execute focused tests and full regression.
 - [ ] Expose provider, event, queue, execution and output diagnostics.
+- [x] Add a deterministic, side-effect-free Twitch EventSub reconciliation planner. It matches exact enabled subscriptions for the current WebSocket session, reports missing desired subscriptions, classifies same-type/condition stale records, and leaves other sessions/unrelated types untouched. It rejects malformed/duplicate input and emits stable ordering. Creation/deletion automation remains deliberately separate.
 - [ ] Prove core runtime works with no Streamer.bot configured.
 
 **Exit gate:** stable native event/execution core without Streamer.bot dependency.
