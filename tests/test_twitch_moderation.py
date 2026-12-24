@@ -58,6 +58,15 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.session.post.side_effect = requests.Timeout()
         self.assertEqual(self.make_client().timeout_user("target-1", 60).status, "unknown")
 
+    def test_oversized_timeout_acknowledgement_is_unknown_without_json_parsing(self):
+        response = FakeResponse(200, {"data": [{
+            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+        }]})
+        response.content = b"x" * (16 * 1024 + 1)
+        response.json = Mock(side_effect=AssertionError("oversized body must not be parsed"))
+        self.session.post.return_value = response
+        self.assertEqual(self.make_client().timeout_user("target-1", 60).status, "unknown")
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -99,4 +108,13 @@ class TwitchPermanentBanTransportTests(unittest.TestCase):
     def test_permanent_ban_timeout_is_ambiguous(self):
         import requests
         self.session.post.side_effect = requests.Timeout()
+        self.assertEqual(self.client.ban_user("target-1").status, "unknown")
+
+    def test_oversized_ban_acknowledgement_is_unknown_without_json_parsing(self):
+        response = FakeResponse(200, {"data": [{
+            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+        }]})
+        response.content = b"x" * (16 * 1024 + 1)
+        response.json = Mock(side_effect=AssertionError("oversized body must not be parsed"))
+        self.session.post.return_value = response
         self.assertEqual(self.client.ban_user("target-1").status, "unknown")
