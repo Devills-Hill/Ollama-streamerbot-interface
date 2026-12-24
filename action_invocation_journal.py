@@ -692,6 +692,7 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
     published_name = None
     published_digest = None
     candidate_published = False
+    cleanup_failure = None
     try:
         directory_info = os.fstat(directory_fd)
         if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
@@ -776,9 +777,10 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
                 except FileNotFoundError:
                     pass
                 except OSError as cleanup_exc:
-                    raise JournalCandidateCleanupError(
+                    cleanup_failure = JournalCandidateCleanupError(
                         temp_name, type(exc).__name__, type(cleanup_exc).__name__
-                    ) from exc
+                    )
+                    raise cleanup_failure from exc
             raise
         return {"status": "created", "filename": name, "relative_path": "journal-recovery/" + name,
                 "size_bytes": len(payload), "sha256": digest, "evidence_unchanged": True}
@@ -790,6 +792,8 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
                 raise JournalCandidateDurabilityUncertain(
                     published_name, published_digest
                 ) from close_exc
+            if cleanup_failure is not None:
+                raise cleanup_failure from close_exc
             raise
 
 
