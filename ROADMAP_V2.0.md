@@ -19954,3 +19954,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-24 chat sender preflight consolidation — implemented, untested:** removed stale provider-selection preflights from event/proactive and addressed-reply delivery. They duplicated provider lookup outside the serialized final side-effect boundary and could let a fatal adapter-selection error escape before the new capability containment ran. Provider selection, connection-state inspection and sender discovery now occur only in the final guarded section for each attempted chunk. Commit: `9db9ae897b909571b747319642d3d6f4f76bce7e`. No tests or runtime checks were run.
+
+
+**2026-12-24 event-output fatal capability regression extension — implemented, untested:** extended the new event-output regression to inject a fatal `SystemExit` from the provider's `is_connected` capability property. It asserts the failure is classified as a retryable pre-transport `provider_capability_exception`, no send method is invoked, and private exception text is absent from diagnostics. Test commit: `c48a5be326e1204bfb13ec1c9c85996867a80306`. Not executed.
