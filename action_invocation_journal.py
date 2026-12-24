@@ -582,21 +582,29 @@ class ActionInvocationJournal:
 
 
 def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
-    """Copy a bounded regular journal file to a private, exclusive evidence file.
+    """Copy a bounded regular journal file into a pinned private evidence directory.
 
     The source is never renamed, truncated, repaired or deleted. Symlinks,
     non-regular files and oversized files are deliberately not followed/copied.
     """
     source = Path(path)
     quarantine = source.parent / "journal-recovery"
-    destination = None
+    directory_fd = None
+    destination_name = None
     try:
         quarantine.mkdir(mode=0o700, parents=True, exist_ok=True)
-        directory_info = os.stat(quarantine, follow_symlinks=False)
-        if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
+        directory_flags = (
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        )
+        directory_fd = os.open(quarantine, directory_flags)
+        directory_info = os.fstat(directory_fd)
+        if (
+            not stat.S_ISDIR(directory_info.st_mode)
+            or (os.name == "posix" and directory_info.st_mode & 0o077)
+        ):
             raise PermissionError("Evidence directory is not private.")
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-        source_fd = os.open(source, flags)
+
+        source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         try:
             info = os.fstat(source_fd)
             if not stat.S_ISREG(info.st_mode):
@@ -627,10 +635,14 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
         finally:
             os.close(source_fd)
 
-        name = f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex}.evidence"
-        destination = quarantine / name
+        destination_name = (
+            f"native_action_invocations-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-"
+            f"{uuid.uuid4().hex}.evidence"
+        )
         destination_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-        destination_fd = os.open(destination, destination_flags, 0o600)
+        destination_fd = os.open(
+            destination_name, destination_flags, 0o600, dir_fd=directory_fd
+        )
         try:
             view = memoryview(payload)
             while view:
@@ -641,25 +653,31 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
             os.fsync(destination_fd)
         finally:
             os.close(destination_fd)
+
         if os.name == "posix":
-            directory_fd = os.open(quarantine, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
+            os.fsync(directory_fd)
+        # A failed close is not reported as a successful preservation.
+        os.close(directory_fd)
+        directory_fd = None
         return {
             "status": "preserved",
-            "filename": name,
+            "filename": destination_name,
             "size_bytes": len(payload),
             "sha256": hashlib.sha256(payload).hexdigest(),
             "source_unchanged": True,
         }
     except Exception as exc:
-        if destination is not None:
+        if destination_name is not None and directory_fd is not None:
             try:
-                destination.unlink()
+                os.unlink(destination_name, dir_fd=directory_fd)
             except OSError:
                 pass
+        if directory_fd is not None:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                pass
+            directory_fd = None
         # Return only a bounded category; never leak paths, file contents or OS details.
         category = "source_unsafe" if isinstance(exc, ValueError) else "preservation_failed"
         return {"status": "not_preserved", "category": category, "source_unchanged": True}
