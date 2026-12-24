@@ -207,6 +207,9 @@ class NativeActionService:
             nested = next((item for item in document["actions"] if item["id"] == nested_id), None)
             if nested is None or nested.get("enabled") is not True or nested.get("options", {}).get("enabled") is not True:
                 return StepExecutionOutcome("Nested action is missing or disabled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not callable(safety_check) or safety_check() is not True:
+                return StepExecutionOutcome("Runtime safety interlocks no longer permit nested action execution.")
             arguments = config.get("arguments")
             if arguments is not None and not isinstance(arguments, Mapping):
                 return StepExecutionOutcome("Nested action arguments are invalid.")
