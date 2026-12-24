@@ -719,6 +719,14 @@ class TwitchEventSubWebSocketClient:
             self.optional_subscription_status[name] = {"status": "unavailable", "reason": reason}
 
     def _subscribe(self, session_id):
+        # Invalidate the previous session's observations before attempting any
+        # work for this session. Even required-chat failure must not leave
+        # stale optional capabilities advertised as enabled.
+        self.optional_subscription_status = {}
+        self.broadcaster_subscriptions_status = (
+            "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
+        )
+        self.broadcaster_subscriptions_error = ""
         # Chat is the required transport subscription. Optional event families
         # are isolated so one missing scope/unsupported type cannot prevent
         # unrelated subscriptions from being attempted on this session.
@@ -726,7 +734,6 @@ class TwitchEventSubWebSocketClient:
             broadcaster_user_id=self.broadcaster_user_id,
             bot_user_id=self.bot_user_id, session_id=session_id,
         )
-        self.optional_subscription_status = {}
         common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
         self._subscribe_optional(
             "stream_lifecycle",
