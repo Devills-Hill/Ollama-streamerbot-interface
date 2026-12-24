@@ -447,6 +447,50 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_fatal_safety_callbacks_fail_closed_at_admission_and_execution(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            item["subactions"] = [{"id": "send", "type": "chat.send", "enabled": True,
+                "name": "Guarded send", "config": {"message": "Must not send"}}]
+            item["triggers"] = [{"id": "trigger", "type": "chat.message", "enabled": True, "config": {}}]
+            store.save(item, 0)
+            sent = []
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: (sent.append(message.message), None)[1],
+            )
+            try:
+                def fatal_check():
+                    raise SystemExit("sensitive safety callback detail")
+                with self.assertRaises(PermissionError):
+                    service.submit("native-test", safety_check=fatal_check)
+                event = NormalizedEvent(provider="twitch", platform="twitch",
+                    event_type="channel.chat.message", channel_id="channel", actor_id="actor",
+                    occurred_at=None, delivery_id="delivery-fatal-safety", data={"text": "hello"})
+                with self.assertRaises(PermissionError):
+                    service.dispatch_event(event, safety_check=fatal_check)
+                checks = {"count": 0}
+                def becomes_fatal():
+                    checks["count"] += 1
+                    if checks["count"] >= 3:
+                        raise SystemExit("sensitive execution safety detail")
+                    return True
+                job_id = service.submit("native-test", safety_check=becomes_fatal)
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertIsNotNone(job)
+                self.assertNotEqual(job["status"], "running")
+                self.assertEqual(sent, [])
+            finally:
+                service.shutdown(wait=True)
+
     def test_submit_requires_runtime_safety_interlock(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")

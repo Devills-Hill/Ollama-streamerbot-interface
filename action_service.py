@@ -24,6 +24,19 @@ from execution_variables import interpolate_template
 from action_timer_scheduler import NativeActionTimerScheduler
 
 
+def _safety_check_allows(safety_check: Any) -> bool:
+    """Treat every failure from a runtime authorization callback as denial."""
+    if not callable(safety_check):
+        return False
+    try:
+        result = safety_check()
+    except BaseException:
+        # Safety callbacks are extension/runtime boundaries. Even fatal
+        # callback failures must never bypass the final side-effect interlock.
+        return False
+    return result is True
+
+
 class NativeActionService:
     def __init__(
         self,
@@ -80,7 +93,7 @@ class NativeActionService:
                     return False
                 if isinstance(budget, ExecutionBudget) and time.monotonic() >= budget.deadline:
                     return False
-                return callable(safety_check) and safety_check() is True
+                return _safety_check_allows(safety_check)
 
             return allowed
 
@@ -95,7 +108,7 @@ class NativeActionService:
             if (not isinstance(actor_id, str) or not actor_id.strip()
                     or isinstance(duration, bool) or not isinstance(duration, int)
                     or not isinstance(reason, str) or not callable(safety_check)
-                    or safety_check() is not True):
+                    or not _safety_check_allows(safety_check)):
                 return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
             try:
@@ -132,7 +145,7 @@ class NativeActionService:
             )
             if (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256
                     or not isinstance(reason, str) or not command_context_valid
-                    or not callable(safety_check) or safety_check() is not True):
+                    or not callable(safety_check) or not _safety_check_allows(safety_check)):
                 return StepExecutionOutcome("Moderation target or runtime authorization is unavailable.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
             try:
@@ -246,7 +259,7 @@ class NativeActionService:
             if nested is None or nested.get("enabled") is not True or nested.get("options", {}).get("enabled") is not True:
                 return StepExecutionOutcome("Nested action is missing or disabled.")
             safety_check = context.metadata.get("_native_action_safety_check")
-            if not callable(safety_check) or safety_check() is not True:
+            if not callable(safety_check) or not _safety_check_allows(safety_check):
                 return StepExecutionOutcome("Runtime safety interlocks no longer permit nested action execution.")
             arguments = config.get("arguments")
             if arguments is not None and not isinstance(arguments, Mapping):
@@ -295,7 +308,7 @@ class NativeActionService:
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Chat message interpolation or validation failed.")
             safety_check = context.metadata.get("_native_action_safety_check")
-            if not callable(safety_check) or safety_check() is not True or cancellation.is_set():
+            if not callable(safety_check) or not _safety_check_allows(safety_check) or cancellation.is_set():
                 return StepExecutionOutcome("Runtime safety interlocks no longer permit chat output.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
             if not final_safety_check():
@@ -347,7 +360,7 @@ class NativeActionService:
             raise ValueError("A valid native action id is required.")
         if not callable(safety_check):
             raise ValueError("A runtime safety check is required.")
-        if safety_check() is not True:
+        if not _safety_check_allows(safety_check):
             raise PermissionError("Runtime safety interlocks do not permit action execution.")
         document = self.definitions.snapshot()
         action = next((item for item in document["actions"] if item["id"] == action_id), None)
@@ -380,7 +393,7 @@ class NativeActionService:
             raise ValueError("A valid native action definition is required.")
         if not callable(safety_check):
             raise ValueError("A runtime safety check is required.")
-        if safety_check() is not True:
+        if not _safety_check_allows(safety_check):
             raise PermissionError("Runtime safety interlocks do not permit action execution.")
         options = action.get("options")
         if (action.get("enabled") is not True or not isinstance(options, Mapping)
@@ -400,7 +413,7 @@ class NativeActionService:
         frozen_context.metadata["_native_action_progress"] = report_progress
 
         def run(cancellation: threading.Event) -> Any:
-            if safety_check() is not True:
+            if not _safety_check_allows(safety_check):
                 raise PermissionError("Runtime safety interlocks changed before execution.")
             return self.engine.execute(action, context=frozen_context, cancellation=cancellation)
 
@@ -485,7 +498,7 @@ class NativeActionService:
         """Queue each enabled action matching one normalized provider event."""
         if not isinstance(event, NormalizedEvent):
             raise ValueError("A normalized provider event is required.")
-        if not callable(safety_check) or safety_check() is not True:
+        if not callable(safety_check) or not _safety_check_allows(safety_check):
             raise PermissionError("Runtime safety interlocks do not permit trigger execution.")
         with self._event_dispatch_guard(event):
             return self._dispatch_event_snapshot(event, safety_check=safety_check)
