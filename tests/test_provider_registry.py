@@ -1,3 +1,4 @@
+import threading
 import unittest
 from unittest.mock import Mock
 
@@ -54,6 +55,66 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(results[good.identity], "started")
         self.assertEqual(results[bad.identity], "failed:RuntimeError")
         self.assertNotIn("secret details", repr(results))
+
+    def test_unregister_waits_for_inflight_connect(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        entered = threading.Event()
+        release = threading.Event()
+
+        def blocked_connect():
+            entered.set()
+            self.assertTrue(release.wait(2))
+
+        adapter.connect.side_effect = blocked_connect
+        connect_thread = threading.Thread(target=registry.connect, args=(identity,))
+        unregister_result = []
+        unregister_thread = threading.Thread(
+            target=lambda: unregister_result.append(registry.unregister(identity))
+        )
+        connect_thread.start()
+        self.assertTrue(entered.wait(2))
+        unregister_thread.start()
+        self.assertTrue(unregister_thread.is_alive())
+        release.set()
+        connect_thread.join(2)
+        unregister_thread.join(2)
+        self.assertFalse(connect_thread.is_alive())
+        self.assertFalse(unregister_thread.is_alive())
+        self.assertEqual(unregister_result, [True])
+        adapter.disconnect.assert_called_once_with()
+        self.assertIsNone(registry.get(identity))
+
+    def test_connect_after_unregister_wait_race_fails_cleanly(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        entered = threading.Event()
+        release = threading.Event()
+        lifecycle_lock = registry._lifecycle_locks[registry._key(identity)]
+
+        def hold_lifecycle():
+            with lifecycle_lock:
+                entered.set()
+                self.assertTrue(release.wait(2))
+
+        holder = threading.Thread(target=hold_lifecycle)
+        holder.start()
+        self.assertTrue(entered.wait(2))
+        unregister_result = []
+        unregister_thread = threading.Thread(
+            target=lambda: unregister_result.append(registry.unregister(identity))
+        )
+        unregister_thread.start()
+        self.assertTrue(unregister_thread.is_alive())
+        release.set()
+        holder.join(2)
+        unregister_thread.join(2)
+        self.assertEqual(unregister_result, [True])
+        with self.assertRaises(KeyError):
+            registry.connect(identity)
+        adapter.connect.assert_not_called()
 
 
 if __name__ == "__main__":
