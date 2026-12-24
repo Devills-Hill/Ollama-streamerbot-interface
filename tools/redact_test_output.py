@@ -6,12 +6,12 @@ import re
 import sys
 
 _TOKEN_LINE = re.compile(
-    r"^First-run web UI token \\(shown once\\):\\s*\\S+\\s*$"
+    r"^First-run web UI token \(shown once\):\s*\S+\s*$"
 )
 
 for line in sys.stdin:
-    if _TOKEN_LINE.match(line.rstrip("\\r\\n")):
-        sys.stdout.write("[REDACTED: first-run dashboard access token]\\n")
+    if _TOKEN_LINE.match(line.rstrip("\r\n")):
+        sys.stdout.write("[REDACTED: first-run dashboard access token]\n")
     else:
         sys.stdout.write(line)
     sys.stdout.flush()
