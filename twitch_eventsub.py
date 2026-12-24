@@ -1194,6 +1194,8 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id,
                 bot_user_id=self.bot_user_id, session_id=session_id,
             )
+        if self._stop.is_set():
+            return result
         common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
         self._subscribe_optional(
             "stream_lifecycle",
@@ -1207,6 +1209,8 @@ class TwitchEventSubWebSocketClient:
                 for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
             ], **common,
         )
+        if self._stop.is_set():
+            return result
         self._subscribe_optional(
             "follows", getattr(self.subscription_client, "subscribe_follows", None),
             result, reconciliation_client=self.subscription_client,
@@ -1215,6 +1219,8 @@ class TwitchEventSubWebSocketClient:
                 moderator_user_id=self.bot_user_id, session_id=session_id,
             )], moderator_user_id=self.bot_user_id, **common,
         )
+        if self._stop.is_set():
+            return result
         self._subscribe_optional(
             "raids", getattr(self.subscription_client, "subscribe_raids", None),
             result, reconciliation_client=self.subscription_client,
@@ -1222,6 +1228,8 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
             )], **common,
         )
+        if self._stop.is_set():
+            return result
         if self.broadcaster_subscription_client is not None:
             reward_spec = {
                 "type": REWARD_REDEMPTION_TYPE, "version": "1",
@@ -1242,12 +1250,16 @@ class TwitchEventSubWebSocketClient:
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=[reward_spec], **common,
             )
+            if self._stop.is_set():
+                return result
             self._subscribe_optional(
                 "channel_subscriptions",
                 self.broadcaster_subscription_client.subscribe_channel_subscriptions,
                 result, reconciliation_client=self.broadcaster_subscription_client,
                 desired_specs=subscription_specs, **common,
             )
+            if self._stop.is_set():
+                return result
             states = [self.optional_subscription_status.get(name, {}).get("status")
                       for name in ("reward_redemptions", "channel_subscriptions")]
             if states and all(state == "enabled" for state in states):
@@ -1297,6 +1309,8 @@ class TwitchEventSubWebSocketClient:
                     self._set_state("subscribing")
                     self._keepalive_timeout = timeout
                     self._subscribe(session_id)
+                    if self._stop.is_set():
+                        break
                 else:
                     # Twitch's reconnect URL carries the old subscriptions.
                     self._keepalive_timeout = timeout
