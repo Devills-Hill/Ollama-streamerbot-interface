@@ -1335,6 +1335,13 @@ class TwitchEventSubWebSocketClient:
                     backoff = 1.0
                     next_url = EVENTSUB_URL
                     self._serve(candidate)
+                except _ReconnectRequested as reconnect_again:
+                    # A replacement session can itself request another
+                    # handoff. Carry its URL into the outer worker loop rather
+                    # than treating the protocol signal as a failed handoff.
+                    if not self._stop.is_set():
+                        self._set_state("reconnecting")
+                        next_url = reconnect_again.url
                 except TwitchEventSubAuthenticationError:
                     self._set_state("authorization_error")
                     self._request_stop()
