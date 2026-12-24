@@ -530,10 +530,13 @@ class NativeActionService:
                     # Timer startup is part of the service lifecycle. Do not
                     # leave a freshly recreated execution scheduler running
                     # after the timer component rejected the restart.
-                    with self._scheduler_lock:
-                        self._scheduler_stopped = True
-                        scheduler = self.scheduler
-                    scheduler.shutdown(cancel_pending=True, wait=True, timeout=2.0)
+                    if self._owns_scheduler:
+                        with self._scheduler_lock:
+                            self._scheduler_stopped = True
+                            scheduler = self.scheduler
+                        scheduler.shutdown(cancel_pending=True, wait=True, timeout=2.0)
+                    # An injected scheduler belongs to its caller. A timer
+                    # startup failure must not shut down that external owner.
                     raise
 
     def health_snapshot(self) -> dict[str, Any]:
