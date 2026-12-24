@@ -291,20 +291,29 @@ fi
 # First-run test environments may emit the generated dashboard bearer token
 # into captured application logs. Redact it before reports, failure extraction,
 # ZIP creation, or any other report artifact can expose it.
-"$PYTHON" - "$PYTHON_LOG" <<'PY'
+REDACTION_STATUS=0
+if ! "$PYTHON" - "$PYTHON_LOG" <<'PY'
 import pathlib
 import re
 import sys
 
 path = pathlib.Path(sys.argv[1])
+temporary = path.with_name(path.name + ".redacted.tmp")
 content = path.read_text(encoding="utf-8", errors="replace")
 content = re.sub(
-    r"(?m)^First-run web UI token \(shown once\):\s*\S+\s*$",
+    r"(?m)^First-run web UI token \\(shown once\\):\\s*\\S+\\s*$",
     "[REDACTED: first-run dashboard access token]",
     content,
 )
-path.write_text(content, encoding="utf-8")
+temporary.write_text(content, encoding="utf-8")
+temporary.replace(path)
 PY
+then
+  REDACTION_STATUS=1
+  # Fail closed: never package the original log if token redaction fails.
+  printf 'Report log withheld because dashboard-token redaction failed.\\n' > "$PYTHON_LOG"
+  printf 'Dashboard-token redaction failed; original Python log was withheld.\\n' >> "$FAILURES"
+fi
 
 if [[ "$PYTHON_STATUS" -ne 0 ]]; then
   # unittest prints each failure/error traceback in a delimited section before
@@ -339,7 +348,7 @@ PY
 fi
 
 
-if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 && ( "$MODE" != "--all" || "$COVERAGE_STATUS" -eq 0 ) ]]; then
+if [[ "$SHELL_STATUS" -eq 0 && "$STATIC_STATUS" -eq 0 && "$PYTHON_STATUS" -eq 0 && "$REDACTION_STATUS" -eq 0 && ( "$MODE" != "--all" || "$COVERAGE_STATUS" -eq 0 ) ]]; then
   RESULT="PASS"
 else
   RESULT="FAIL"
@@ -353,6 +362,7 @@ fi
   echo "Python compile checks: $([[ "$COMPILE_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "Docker Compose config: $([[ "$COMPOSE_STATUS" -eq 0 ]] && echo PASS || ([[ "$COMPOSE_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
   echo "Coverage report: $([[ "$COVERAGE_STATUS" -eq 0 ]] && echo PASS || ([[ "$COVERAGE_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
+  echo "Dashboard-token redaction: $([[ "$REDACTION_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "$TEST_DESCRIPTION: $([[ "$PYTHON_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "Python exit code: $PYTHON_STATUS"
   echo "Static-check exit code: $STATIC_STATUS"
