@@ -2937,6 +2937,26 @@ class CommandRedeemEditorContractTests(unittest.TestCase):
 
 
 
+class NativeCommandRedeemWorkspaceIntegrationTests(unittest.TestCase):
+    def test_workspace_exposes_native_reward_discovery_and_builtin_preview(self):
+        source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
+        adapter = (Path(webapp.__file__).parent / "twitch_provider_adapter.py").read_text(encoding="utf-8")
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        html = (Path(webapp.__file__).parent / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('reward_loader = getattr(native_adapter, "list_custom_rewards", None)', source)
+        self.assertIn('profile["handler"] == "greet_user"', source)
+        self.assertIn('profile["handler"] == "random_roll"', source)
+        self.assertIn("channel_points/custom_rewards", adapter)
+        self.assertIn("redeems=data.discovery?.redeems||[]", script)
+        self.assertIn('commands-redeems-handler', html)
+        self.assertIn('nativeBroadcasterId+":command:"+slug', script)
+
+    def test_reward_discovery_never_enables_profiles(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
+        self.assertIn('enabled:false,mode:"observe_only"', source)
+        self.assertIn('New profiles remain disabled until you explicitly enable them.', source)
+
+
 class NativeActionManualExecutionApiTests(unittest.TestCase):
     def test_manual_execution_uses_runtime_safety_interlocks_and_accepts_only_action_id(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
