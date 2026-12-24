@@ -139,6 +139,14 @@ class ProviderContractTests(unittest.TestCase):
         self.assertEqual(Capability("chat.output", "unknown").state, "unknown")
         with self.assertRaises(ValueError):
             Capability("chat.output", "probably")
+        with self.assertRaises(ValueError):
+            Capability("chat.output", [])
+        self.assertEqual(Capability("chat.output", "supported", "  Ready  ").reason, "Ready")
+        for reason in ("unsafe\\nreason", "unsafe\\x00reason", "unsafe\\x7freason"):
+            with self.subTest(reason=repr(reason)), self.assertRaises(ValueError):
+                Capability("chat.output", "supported", reason)
+        with self.assertRaises(ValueError):
+            Capability("chat.output", "supported", "x" * 513)
 
     def test_provider_error_exposes_bounded_safe_classification(self):
         error = ProviderError(

@@ -159,10 +159,13 @@ class Capability:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", _bounded_text(self.name, "name", MAX_EVENT_TYPE))
-        if self.state not in {"supported", "unsupported", "unknown"}:
+        if not isinstance(self.state, str) or self.state not in {"supported", "unsupported", "unknown"}:
             raise ValueError("Capability state must be supported, unsupported or unknown.")
         if not isinstance(self.reason, str) or len(self.reason) > 512:
             raise ValueError("Capability reason must be bounded text.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in self.reason):
+            raise ValueError("Capability reason contains control characters.")
+        object.__setattr__(self, "reason", self.reason.strip())
 
 
 @dataclass(frozen=True)
