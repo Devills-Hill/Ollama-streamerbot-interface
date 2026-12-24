@@ -105,6 +105,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
         self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
         self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
+        self.action_files_root = self.data_dir / "action-files"
+        self.action_files_root.mkdir(parents=True, exist_ok=True)
         self.moderation_audit = ModerationAuditStore(self.data_dir / "moderation_audit.json")
         self.membership_group_store = MembershipGroupStore(self.data_dir / "membership_groups.json")
         self.native_action_service = NativeActionService(
@@ -114,6 +116,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             moderation_timeout=self._timeout_native_action_user,
             moderation_action=self._moderate_native_action_user,
             membership_group_resolver=self._native_action_membership_group_contains,
+            file_root=self.action_files_root,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
