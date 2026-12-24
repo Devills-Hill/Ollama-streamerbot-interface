@@ -196,9 +196,18 @@ class ActionQueueScheduler:
             raise ValueError("A trusted execution runner is required.")
         if not isinstance(block, bool) or not isinstance(allow_concurrent, bool):
             raise ValueError("Queue flags must be booleans.")
-        if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 <= timeout <= 30):
-            raise ValueError("Queue wait timeout must be between 0 and 30 seconds.")
-        deadline = None if timeout is None else time.monotonic() + float(timeout)
+        if timeout is None:
+            numeric_timeout = None
+        else:
+            if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+                raise ValueError("Queue wait timeout must be a finite number between 0 and 30 seconds.")
+            try:
+                numeric_timeout = float(timeout)
+            except (OverflowError, TypeError, ValueError):
+                raise ValueError("Queue wait timeout must be a finite number between 0 and 30 seconds.") from None
+            if not math.isfinite(numeric_timeout) or not 0 <= numeric_timeout <= 30:
+                raise ValueError("Queue wait timeout must be a finite number between 0 and 30 seconds.")
+        deadline = None if numeric_timeout is None else time.monotonic() + numeric_timeout
         with self._condition:
             if self._stopping:
                 raise QueueStoppedError("Queue scheduler is stopping.")
