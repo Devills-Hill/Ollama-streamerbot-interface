@@ -3565,6 +3565,56 @@ class NativeOutboundEffectSerializationTests(unittest.TestCase):
 
 
 class NativeCommandRedeemPreviewEligibilityTests(unittest.TestCase):
+    def test_reward_preview_uses_trusted_helix_role_resolver(self):
+        from command_redeem_runtime import DispatchGate
+
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-reward-eligibility-")),
+        )
+        calls = []
+
+        class FakeTwitchAdapter:
+            def resolve_reward_permission(self, permission, user_id):
+                calls.append((permission, user_id))
+                return permission == "moderator" and user_id == "12345"
+
+        runtime.native_twitch_adapter = FakeTwitchAdapter()
+        runtime.command_redeem_dispatch.gate = DispatchGate(clock=lambda: 20)
+        profile = {
+            "kind": "redeem", "id": "twitch:1:redeem:reward-1",
+            "enabled": True, "mode": "fixed_template",
+            "permission": "moderator", "cooldown_seconds": 0,
+            "per_user_cooldown_seconds": 0, "rate_limit_per_minute": 2,
+        }
+        try:
+            self.assertEqual(
+                runtime.inspect_native_command_redeem(
+                    profile, {"kind": "redeem", "user_id": "12345"},
+                ),
+                {"eligible": True, "reason": "eligible", "checked": "read_only"},
+            )
+            self.assertEqual(calls, [("moderator", "12345")])
+            runtime.native_twitch_adapter.resolve_reward_permission = lambda permission, user_id: False
+            self.assertEqual(
+                runtime.inspect_native_command_redeem(
+                    profile, {"kind": "redeem", "user_id": "12345"},
+                ),
+                {"eligible": False, "reason": "permission_denied", "checked": "read_only"},
+            )
+            runtime.native_twitch_adapter.resolve_reward_permission = (
+                lambda *_: (_ for _ in ()).throw(ConnectionError("unavailable"))
+            )
+            self.assertEqual(
+                runtime.inspect_native_command_redeem(
+                    profile, {"kind": "redeem", "user_id": "12345"},
+                ),
+                {"eligible": False, "reason": "permission_unverified", "checked": "read_only"},
+            )
+        finally:
+            runtime.native_action_service.shutdown()
+            runtime.command_redeem_dispatch.stop_workers(timeout=0)
     def test_preview_eligibility_is_read_only_and_uses_supplied_roles(self):
         from command_redeem_runtime import DispatchGate
 
