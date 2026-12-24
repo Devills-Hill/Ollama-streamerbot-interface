@@ -320,16 +320,21 @@ class ActionQueueScheduler:
                 # Cancellation may arrive while the durable running transition is
                 # being committed. Recheck immediately before entering trusted code
                 # so a pre-execution cancellation cannot start external side effects.
-                if job.cancellation.is_set():
-                    job.status = "cancelled"
-                else:
-                    job.result = job.runner(job.cancellation)
-                    if job.cancellation.is_set():
+                with self._condition:
+                    cancelled_before_start = job.cancellation.is_set()
+                    if cancelled_before_start:
                         job.status = "cancelled"
-                    else:
-                        execution_status = getattr(getattr(job.result, "status", None), "value",
-                                                   getattr(job.result, "status", None))
-                        if execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
+                if not cancelled_before_start:
+                    job.result = job.runner(job.cancellation)
+                    execution_status = getattr(getattr(job.result, "status", None), "value",
+                                               getattr(job.result, "status", None))
+                    # Cancellation and terminal-state publication share the
+                    # scheduler lock. A cancel request that wins this boundary
+                    # must not be reported as accepted after completion.
+                    with self._condition:
+                        if job.cancellation.is_set():
+                            job.status = "cancelled"
+                        elif execution_status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
                             job.status = execution_status
                             if execution_status != "completed":
                                 job.error = "Action execution did not complete successfully."
