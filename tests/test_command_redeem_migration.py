@@ -1,0 +1,96 @@
+"""Regression coverage for safe Commands & Redeems legacy profile migration."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from command_redeem_migration import (
+    apply_migration, build_migration_preview, rollback_migration,
+)
+from command_redeem_profiles import ProfileStore
+
+
+def legacy_reward():
+    return {
+        "schema_version": 1, "id": "twitch:redeem:reward-1", "kind": "redeem",
+        "display_name": "Legacy reward", "enabled": False, "mode": "fixed_template",
+        "prompt": "Keep this prompt", "template": "Hello {user} {random.roll}",
+        "handler": "", "cooldown_seconds": 30, "per_user_cooldown_seconds": 60,
+        "rate_limit_per_minute": 2, "permission": "everyone",
+        "output_destination": "default",
+        "random_values": [{"name": "roll", "minimum": 1, "maximum": 20, "type": "integer"}],
+    }
+
+
+class CommandRedeemMigrationTests(unittest.TestCase):
+    def test_preview_maps_only_discovered_targets_and_preserves_settings_disabled(self):
+        source = legacy_reward()
+        plan = build_migration_preview(
+            [source],
+            [{"kind": "redeem", "old_id": source["id"],
+              "new_id": "twitch:12345:redeem:reward-1"}],
+            {("redeem", "twitch:12345:redeem:reward-1")},
+        )
+        self.assertEqual(plan["count"], 1)
+        migrated = plan["profiles"][0]["_profile"]
+        self.assertFalse(migrated["enabled"])
+        self.assertEqual(migrated["prompt"], source["prompt"])
+        self.assertEqual(migrated["template"], source["template"])
+        self.assertEqual(migrated["random_values"], source["random_values"])
+        self.assertEqual(migrated["permission"], source["permission"])
+        self.assertEqual(migrated["identity_scope"], "account_scoped")
+
+    def test_preview_rejects_unverified_destination_and_duplicate_mapping(self):
+        source = legacy_reward()
+        mapping = {"kind": "redeem", "old_id": source["id"],
+                   "new_id": "twitch:12345:redeem:reward-1"}
+        with self.assertRaises(ValueError):
+            build_migration_preview([source], [mapping], set())
+        with self.assertRaises(ValueError):
+            build_migration_preview([source], [mapping, mapping],
+                                    {("redeem", mapping["new_id"])})
+
+    def test_apply_creates_application_backup_and_profile_checkpoint_then_rolls_back(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = ProfileStore(root / "command_redeem_profiles.json")
+            store.save(legacy_reward(), 0)
+            applied = apply_migration(
+                store,
+                [{"kind": "redeem", "old_id": "twitch:redeem:reward-1",
+                  "new_id": "twitch:12345:redeem:reward-1"}],
+                {("redeem", "twitch:12345:redeem:reward-1")},
+                1, root,
+            )
+            self.assertTrue((root / "backups" / applied["application_backup"]).is_file())
+            self.assertTrue((root / "backups" / applied["checkpoint"]).is_file())
+            current = store.snapshot()
+            self.assertEqual(current["revision"], 2)
+            imported = current["profiles"][0]
+            self.assertEqual(imported["id"], "twitch:12345:redeem:reward-1")
+            self.assertFalse(imported["enabled"])
+            rolled_back = rollback_migration(store, root, applied["checkpoint"], 2)
+            self.assertTrue(rolled_back["rolled_back"])
+            restored = store.snapshot()
+            self.assertEqual(restored["revision"], 3)
+            self.assertEqual(restored["profiles"][0]["id"], "twitch:redeem:reward-1")
+            self.assertFalse(restored["profiles"][0]["enabled"])
+
+    def test_apply_rejects_stale_revision_without_changing_profiles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = ProfileStore(root / "command_redeem_profiles.json")
+            store.save(legacy_reward(), 0)
+            with self.assertRaises(RuntimeError):
+                apply_migration(
+                    store,
+                    [{"kind": "redeem", "old_id": "twitch:redeem:reward-1",
+                      "new_id": "twitch:12345:redeem:reward-1"}],
+                    {("redeem", "twitch:12345:redeem:reward-1")},
+                    0, root,
+                )
+            self.assertEqual(store.snapshot()["revision"], 1)
+            self.assertEqual(store.snapshot()["profiles"][0]["id"], "twitch:redeem:reward-1")
+
+
+if __name__ == "__main__":
+    unittest.main()
