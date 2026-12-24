@@ -667,6 +667,17 @@ class NativeActionService:
                 return StepExecutionOutcome("Nested action arguments are invalid.")
             try:
                 child_context = context.child(arguments=arguments)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Nested action context is invalid.")
+            if config.get("run_immediately", True) is False:
+                # Independent mode admits the selected snapshot and never waits
+                # for asynchronous variable writes to complete.
+                try:
+                    self.submit_definition_snapshot(nested, safety_check=safety_check, context=child_context)
+                except (KeyError, PermissionError, QueueSchedulerError, QueueFullError, OSError, TypeError, ValueError):
+                    return StepExecutionOutcome("Nested action could not be admitted to its independent queue.")
+                return None
+            try:
                 result = self.engine.execute(nested, context=child_context, cancellation=cancellation)
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Nested action context is invalid.")
@@ -674,9 +685,7 @@ class NativeActionService:
                 return StepExecutionOutcome("Nested action did not complete.")
             if cancellation.is_set() or not _safety_check_allows(safety_check):
                 return StepExecutionOutcome("Nested action results were not returned because execution was cancelled or safety interlocks changed.")
-            # Streamer.bot Run Action exposes variables created by the invoked
-            # action to its caller. Merge only the child's local writes: inherited
-            # caller values are already visible and must not be copied back.
+            # Inline mode returns child-local writes only after successful completion.
             try:
                 for variable_name, variable_value in child_context.variables.snapshot(include_parent=False).items():
                     context.variables.set(variable_name, variable_value)

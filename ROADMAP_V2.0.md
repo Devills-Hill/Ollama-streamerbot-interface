@@ -518,6 +518,10 @@ The report's Python compile diagnostics identified malformed test source in five
 
 **Exit gate:** clean install and supported workflows work without Streamer.bot; migration and rollback are proven; all release evidence is recorded.
 
+### 2026-12-24 — Run Action independent-queue mode
+
+Implemented both documented Run Action modes. `run_immediately` defaults to true; inline mode retains shared-engine execution and returns child-local variables on successful completion. When false, the nested validated definition snapshot is admitted to its configured queue and the caller continues without waiting; child context is isolated and asynchronous variable writes are not merged back. Schema validation, editor toggle/help, Core parity and contract-gap records updated. Exact imported source selector/queue serialization and upstream collision semantics remain open. No tests, builds, browser or runtime checks were run per owner direction.
+
 ## 5. Immediate next work package
 
 **P0.1 — Fast reproducible baseline, followed by full-suite characterization.**

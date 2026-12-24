@@ -5960,8 +5960,10 @@ void initialiseDashboardAccess();
       state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;target.append(option)});
       target.value=step.config.action_id||"";
       const args=make("textarea");args.rows=3;args.value=JSON.stringify(step.config.arguments||{},null,2);args.setAttribute("aria-label","Nested action arguments JSON");
-      row.append(make("label","Action to run"),target,make("label","Arguments (JSON object)"),args);
-      readStepConfig=()=>{const parsed=JSON.parse(args.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Arguments must be a JSON object.");return {action_id:target.value,arguments:parsed}};
+      const immediate=make("input");immediate.type="checkbox";immediate.checked=step.config.run_immediately!==false;immediate.setAttribute("aria-label","Run action immediately");
+      const modeHelp=make("p","Enabled: run inline and return child variables. Disabled: enqueue independently; the caller does not wait or receive asynchronous variables.");modeHelp.className="muted";
+      row.append(make("label","Action to run"),target,make("label","Arguments (JSON object)"),args,make("label","Run Action Immediately"),immediate,modeHelp);
+      readStepConfig=()=>{const parsed=JSON.parse(args.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Arguments must be a JSON object.");return {action_id:target.value,arguments:parsed,run_immediately:immediate.checked}};
      }else{
       const config=make("textarea");config.rows=3;config.value=JSON.stringify(step.config,null,2);config.setAttribute("aria-label","Sub-action configuration JSON");row.append(config);
       readStepConfig=()=>{const parsed=JSON.parse(config.value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error("Configuration must be a JSON object.");return parsed};

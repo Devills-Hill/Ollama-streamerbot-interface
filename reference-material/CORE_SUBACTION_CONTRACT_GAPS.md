@@ -20,10 +20,11 @@ Documented behavior:
 Native analogue:
 - `action.run` accepts `action_id` and optional JSON `arguments`.
 - The executor resolves the current definition, requires the nested action and its options to be enabled, creates a child context and executes through the same engine.
-- It does not expose the documented immediate-vs-independent-queue switch.
-- No verified action-selector import mapping or variable-return contract is present in the reference metadata reviewed here.
+- `run_immediately` defaults to `true`. When false, the nested definition snapshot is admitted to its configured native queue and the caller continues without waiting. The asynchronous invocation uses a child context and does not publish later variable writes into the caller.
+- Inline mode returns child-local variables only after successful completion; inherited caller variables are not redundantly copied.
+- No verified action-selector import mapping is present in the reference metadata reviewed here.
 
-**Disposition:** partial conceptual analogue only. Queue mode, invocation scheduling, variable propagation/merge semantics and serialized field mapping are open.
+**Disposition:** both documented execution modes now have native analogues. Exact imported source-selector serialization, queue selection parity, and upstream variable-collision semantics remain open.
 
 ## 2. Delay
 

@@ -388,7 +388,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             _validate_id(config.get("action_id"), "Nested action id")
             if "arguments" in config:
                 _validate_json_object(config["arguments"], "Nested action arguments", max_bytes=8_192)
-            if set(config) - {"action_id", "arguments"}:
+            run_immediately = config.get("run_immediately", True)
+            if not isinstance(run_immediately, bool):
+                raise ValueError("Run Action Immediately must be a boolean.")
+            config["run_immediately"] = run_immediately
+            if set(config) - {"action_id", "arguments", "run_immediately"}:
                 raise ValueError("Nested action contains unsupported configuration fields.")
         if kind == "chat.send" or kind == "chat.reply":
             _bounded_text(config.get("message"), "Chat message", 4000)
