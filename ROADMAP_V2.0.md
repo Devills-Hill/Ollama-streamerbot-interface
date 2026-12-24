@@ -5455,3 +5455,6 @@ The native chat sender previously caught the transient OAuth subtype as its perm
 
  
 - [x] Bound native Twitch Helix lookup iterable consumption at the 100-item API limit. User-ID/login generators are now rejected as soon as the 101st value is observed, rather than being fully materialized before the limit check. Added regressions for both user and stream lookup paths, asserting no provider request occurs and generator consumption stops at 101 items. Tests are committed but not executed; compile, full-suite and live-provider acceptance remain open.
+
+ 
+- [x] Reject scalar strings and byte strings at native Twitch Helix lookup collection boundaries. A single login or user ID string must not be interpreted as an iterable of individual characters/bytes; callers must provide a collection. Added regressions for user lookup by login/ID and stream lookup. Tests are committed but not executed; compile, full-suite and live-provider acceptance remain open.
