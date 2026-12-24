@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false;
+let revision=0, profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -68,16 +68,19 @@ async function selectItem(item,existing){
  loadHistory(profile.id,0);
  if(item.kind==="redeem"&&nativeBroadcasterId)loadRedemptions(item.reward?.id||item.id.split(":").pop());
 }
-async function loadRedemptions(rewardId){
+async function loadRedemptions(rewardId, requestedCursor){
  const anchor=$("commands-redeems-history");if(!anchor||!rewardId)return;
+ if(redemptionRewardId!==rewardId){redemptionRewardId=rewardId;redemptionCursors=[null];redemptionPageIndex=0;}
+ const cursor=arguments.length>1?requestedCursor:redemptionCursors[redemptionPageIndex];
  let panel=$("commands-redeems-redemptions");
  if(!panel){panel=document.createElement("section");panel.id="commands-redeems-redemptions";panel.className="card";panel.style.marginTop="12px";anchor.parentElement.append(panel);}
  panel.textContent="Loading unfulfilled redemptions…";
  try{
-  const data=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"list",reward_id:rewardId,status:"UNFULFILLED",first:50})});
+  const request={action:"list",reward_id:rewardId,status:"UNFULFILLED",first:50};if(cursor)request.after=cursor;
+  const data=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify(request)});
   panel.replaceChildren();const heading=document.createElement("h3");heading.textContent="Unfulfilled reward redemptions";panel.append(heading);
   const items=data.redemptions||[];
-  if(!items.length){const empty=document.createElement("p");empty.textContent="No unfulfilled redemptions for this reward.";panel.append(empty);return;}
+  if(!items.length){const empty=document.createElement("p");empty.textContent="No unfulfilled redemptions on this page.";panel.append(empty);}
   items.forEach(item=>{
    const row=document.createElement("div");row.className="card";row.style.margin="8px 0";
    const detail=document.createElement("p");detail.textContent=item.user_name+" · "+item.redeemed_at+(item.user_input?" · "+item.user_input:"");row.append(detail);
@@ -90,6 +93,10 @@ async function loadRedemptions(rewardId){
     };row.append(button);
    });panel.append(row);
   });
+  const paging=document.createElement("div");paging.style.marginTop="8px";
+  const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous page";previous.disabled=redemptionPageIndex<=0;previous.onclick=()=>{if(redemptionPageIndex>0){redemptionPageIndex--;loadRedemptions(rewardId,redemptionCursors[redemptionPageIndex]);}};
+  const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next page";next.disabled=!data.next_cursor;next.onclick=()=>{if(data.next_cursor){redemptionCursors=redemptionCursors.slice(0,redemptionPageIndex+1);redemptionCursors.push(data.next_cursor);redemptionPageIndex++;loadRedemptions(rewardId,data.next_cursor);}};
+  const page=document.createElement("span");page.textContent=" Page "+(redemptionPageIndex+1)+" ";paging.append(previous,page,next);panel.append(paging);
  }catch(error){panel.textContent="Could not load redemptions: "+error.message;}
 }
 async function loadHistory(profileId,offset=0){
@@ -239,7 +246,7 @@ function init(){
  $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
  $("commands-redeems-mode").addEventListener("change",()=>{$("commands-redeems-handler-wrap").hidden=$("commands-redeems-mode").value!=="built_in";});$("commands-redeems-delete").onclick=removeProfile;
  $("commands-redeems-rng-add").onclick=()=>addRandomSourceRow({name:"result",minimum:1,maximum:30,type:"integer"});
- $("commands-redeems-new-command").onclick=()=>{let name=prompt(nativeBroadcasterId?"Enter a native Twitch chat command (for example !hello):":"Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;name=name.trim();if(nativeBroadcasterId){if(!name.startsWith("!"))name="!"+name;const slug=name.slice(1).toLowerCase();if(!/^[a-z0-9_-]{1,120}$/.test(slug)){status("Twitch command names may contain letters, numbers, underscores and hyphens.");return;}selectItem({kind:"command",id:"twitch:"+nativeBroadcasterId+":command:"+slug,name});}else selectItem({kind:"command",id:"streamerbot:command-name:"+name,name});};
+ $("commands-redeems-new-command").onclick=()=>{let name=prompt(nativeBroadcasterId?"Enter a native Twitch chat command (for example !hello):":"Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;name=name.trim();if(nativeBroadcasterId){if(!name.startsWith("!"))name="!"+name;const slug=name.slice(1).toLowerCase();if(!/^[a-z0-9_-]{1,120}$/.test(slug)){status("Twitch command names may contain letters, numbers, underscores and hyphens.");return;}selectItem({kind:"command",id:"twitch:"+nativeBroadcasterId+":command:"+slug,name});}else selectItem({kind:"command",id:profileId({name}),name});};
  load();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
