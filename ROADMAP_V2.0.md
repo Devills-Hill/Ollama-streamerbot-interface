@@ -5463,3 +5463,8 @@ The native chat sender previously caught the transient OAuth subtype as its perm
 ### Native Twitch Helix collection type boundary — 2026-12-24
 
 A follow-up input audit found that non-iterable scalar values (for example integers) escaped the Helix lookup validation boundary as raw TypeError. Mapping objects were also accepted as collections, causing their keys to be treated as login/user-ID values. The shared collection normalizer now rejects mappings and translates non-iterable inputs into its documented ValueError boundary before token acquisition or HTTP access. Added user and stream lookup regressions for numeric scalars and mappings, asserting no provider request occurs. Source and tests are committed; tests and compilation remain unexecuted, and full Phase 0 acceptance remains open.
+
+
+### Native Twitch Helix stream response uniqueness — 2026-12-24
+
+The stream lookup response validator bounded the number of records and verified every broadcaster belonged to the requested IDs, but it accepted multiple stream records for the same broadcaster. That ambiguous provider response could create duplicate live-state entries. The client now rejects duplicate broadcaster IDs and blank stream IDs/timestamps while retaining the existing bounded response contract. Added a regression for duplicate broadcaster records and response closure. Tests remain unexecuted; compilation, full regression, clean-container and live-provider acceptance remain open.
