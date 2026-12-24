@@ -250,6 +250,25 @@ def build_diagnostics(
     streamerbot_reachable = streamerbot.get("connected") is True
     runtime_running = runtime.get("running") is True
     runtime_connected = runtime.get("connected") is True
+    provider_health = runtime.get("provider_registry", [])
+    if not isinstance(provider_health, list):
+        provider_health = []
+    native_provider_states = []
+    for provider in provider_health[:64]:
+        if not isinstance(provider, dict):
+            continue
+        provider_name = provider.get("provider")
+        state = provider.get("state")
+        if (isinstance(provider_name, str) and provider_name.casefold() not in {"streamerbot", "streamer.bot", "compatibility"}
+                and isinstance(state, str) and state in {"registered", "connecting", "connected", "disconnecting", "error"}):
+            native_provider_states.append({
+                "provider": provider_name[:64],
+                "platform": provider.get("platform")[:64] if isinstance(provider.get("platform"), str) else "unknown",
+                "state": state,
+                "last_error": _safe_component_error(provider.get("last_error")),
+            })
+    native_provider_connected = any(item["state"] == "connected" for item in native_provider_states)
+    provider_connected = native_provider_connected or streamerbot_reachable
     components = {
         "backend": {"state": "healthy", "detail": "Dashboard API is responding."},
         "llama_cpp": {
@@ -260,13 +279,15 @@ def build_diagnostics(
             "model_count": len(llama.get("models", [])) if isinstance(llama.get("models"), list) else 0,
         },
         "streamerbot_socket": {
-            "state": "connected" if streamerbot_reachable else "disconnected",
+            "state": "connected" if streamerbot_reachable else ("optional_disconnected" if native_provider_connected else "disconnected"),
+            "required": not native_provider_connected,
             "target": _safe_connection_target(streamerbot.get("target", "")),
         },
         "chatbot_runtime": {
-            "state": "connected" if runtime_running and runtime_connected else (
+            "state": "connected" if runtime_running and (runtime_connected or native_provider_connected) else (
                 "running_disconnected" if runtime_running else "stopped"
             ),
+            "provider_connected": provider_connected,
             "offline_mode": runtime.get("offline_mode") is True,
             "capability_status": runtime.get("capability_status") if isinstance(runtime.get("capability_status"), str) and runtime.get("capability_status") in {"ok", "ready", "supported", "unsupported", "unauthorized", "degraded", "failed", "unknown"} else "unknown",
             "handled_events": _safe_nonnegative_int(runtime.get("handled_events")),
@@ -279,6 +300,10 @@ def build_diagnostics(
             "transcript_bytes": _safe_nonnegative_int(runtime.get("transcript_bytes")),
             "last_error_type": _safe_component_error(runtime.get("last_error")),
         },
+        "native_providers": {
+            "state": "connected" if native_provider_connected else ("degraded" if native_provider_states else "unavailable"),
+            "providers": native_provider_states,
+        },
         "streamerbot_capabilities": {
             "state": capabilities.get("status") if isinstance(capabilities.get("status"), str) and capabilities.get("status") in {"ok", "ready", "degraded", "failed", "unknown"} else "unknown",
             "endpoints": capability_states,
@@ -287,10 +312,12 @@ def build_diagnostics(
     warnings = []
     if not llama_ready:
         warnings.append("llama.cpp is not reporting a loaded model. Check model selection and inference-container readiness.")
-    if not streamerbot_reachable:
-        warnings.append("The Streamer.bot WebSocket port is not reachable from the backend. Check the URL, host and port.")
-    if runtime_running and not runtime_connected:
-        warnings.append("The chatbot runtime is running but Streamer.bot is not connected; check authentication and reconnect status.")
+    if not streamerbot_reachable and not native_provider_connected:
+        warnings.append("No native provider is connected and the Streamer.bot compatibility WebSocket is unreachable. Connect a supported provider or check the compatibility endpoint.")
+    elif not streamerbot_reachable and native_provider_connected:
+        warnings.append("Streamer.bot compatibility is disconnected; native provider connectivity is active, so Streamer.bot is not required for the current runtime.")
+    if runtime_running and not (runtime_connected or native_provider_connected):
+        warnings.append("The chatbot runtime is running but no event provider is connected; review native provider lifecycle and compatibility connection status.")
     if not runtime_running:
         warnings.append("The chatbot runtime is stopped. Start it only when you are ready for normal event handling.")
     if runtime.get("last_error"):
@@ -409,16 +436,25 @@ def build_diagnostics(
                   "The local inference endpoint is not reporting a loaded model.",
                   "Check the selected GGUF, model volume availability and llama.cpp readiness before starting the chatbot runtime.",
                   possible_cause="The model may not have been loaded, the selected file may be unavailable, or the inference service may not be ready.")
-    if not streamerbot_reachable:
-        add_issue("Streamer.bot", "warning", "WebSocket is unreachable",
-                  "The backend cannot establish a TCP connection to the configured Streamer.bot host and port.",
-                  "Check the Streamer.bot WebSocket server, URL, host/container routing and port. The password is supplied separately through the server environment.",
-                  possible_cause="The configured host or port may be incorrect, Streamer.bot may be stopped, or network routing/firewall rules may block the backend.")
-    if runtime_running and not runtime_connected:
-        add_issue("Chatbot runtime", "warning", "Runtime is disconnected",
-                  "The chatbot runtime is running but has not completed its Streamer.bot connection.",
-                  "Review connection/authentication status and reconnect after confirming the WebSocket endpoint.",
-                  possible_cause="The endpoint may be reachable while authentication, subscription negotiation or the runtime's connection session is failing.")
+    if not streamerbot_reachable and not native_provider_connected:
+        add_issue("Event providers", "warning", "No event provider is connected",
+                  "No native provider is connected and the Streamer.bot compatibility WebSocket is unreachable.",
+                  "Connect a supported native provider, or configure and start Streamer.bot if compatibility mode is intended.",
+                  possible_cause="Native provider credentials, lifecycle startup, compatibility endpoint routing or network policy may be preventing event intake.")
+    elif not streamerbot_reachable and native_provider_connected:
+        add_issue("Streamer.bot compatibility", "info", "Compatibility adapter is disconnected",
+                  "Native provider connectivity is active; the optional Streamer.bot compatibility endpoint is not connected.",
+                  "No action is required unless Streamer.bot compatibility is intentionally in use.")
+    for provider in native_provider_states:
+        if provider["state"] == "error":
+            add_issue("Native provider", "warning", "Native provider lifecycle failed",
+                      f"{provider['provider']} ({provider['platform']}) reports a lifecycle error.",
+                      "Review provider credentials, account selection and the provider's safe lifecycle diagnostic; reconnect only after correcting the cause.")
+    if runtime_running and not (runtime_connected or native_provider_connected):
+        add_issue("Chatbot runtime", "warning", "Runtime has no connected event provider",
+                  "The chatbot runtime is running but neither a native provider nor Streamer.bot compatibility is connected.",
+                  "Review native provider lifecycle and compatibility connection status.",
+                  possible_cause="Provider startup, authentication, subscription negotiation or network connectivity may be failing.")
     if not runtime_running:
         add_issue("Chatbot runtime", "info", "Runtime is stopped",
                   "No event processing is currently active.",
@@ -453,7 +489,7 @@ def build_diagnostics(
                   "Backend container memory use is above 90% of its visible limit.",
                   "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.",
                   possible_cause="The active workload, model/context settings or queued requests may be consuming most of the backend container's memory limit.")
-    overall = "healthy" if llama_ready and streamerbot_reachable and runtime_running and runtime_connected else "degraded"
+    overall = "healthy" if llama_ready and provider_connected and runtime_running else "degraded"
     return {
         "generated_at": generated_at,
         "overall": overall,
