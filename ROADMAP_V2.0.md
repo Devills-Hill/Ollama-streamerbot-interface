@@ -5841,3 +5841,8 @@ A lifecycle review found that an in-flight or newly requested capability refresh
 ## Offline event replay timer isolation — 2026-12-24
 
 The HeadlessRuntime replay harness now starts the native action service with timer safety explicitly denied. Replay is scoped to the supplied provider-event fixtures; unrelated saved `timer.interval` triggers must not enqueue extra work or contaminate event replay results. A focused regression captures the timer safety callback and verifies that the fixture still completes its event-triggered action. The test is committed but not executed. This is harness isolation only and does not change production timer behavior or close Phase 0 validation.
+
+
+## Timer execution safety callback exception containment — 2026-12-24
+
+A timer's runtime safety guard is evaluated both before queue submission and again by the execution worker. The deferred evaluation previously allowed an exception from the safety callback to escape the guard. It now fails closed, records the exception type in timer diagnostics and returns `False`. A focused regression captures a submitted timer guard, injects a failing safety callback and verifies denial plus diagnostic recording. Test execution remains pending; Phase 0 validation is not closed.
