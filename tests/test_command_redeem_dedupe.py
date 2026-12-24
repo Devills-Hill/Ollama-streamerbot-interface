@@ -1,5 +1,8 @@
 """Regression coverage for durable command/redeem delivery claims."""
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -42,6 +45,47 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             self.assertTrue(all(not worker.is_alive() for worker in workers))
             self.assertEqual(results.count(True), 1)
             self.assertEqual(results.count(False), 7)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX advisory file locking")
+    def test_cross_process_writer_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            owner = DurableDispatchDedupeStore(path)
+            script = (
+                "import sys; from command_redeem_dedupe import DurableDispatchDedupeStore; "
+                "exec('try:\\n DurableDispatchDedupeStore(sys.argv[1])\\n print(\\"unexpected\\")"
+                "\\nexcept BlockingIOError:\\n print(\\"locked\\")')"
+            )
+            result = subprocess.run(
+                [sys.executable, "-c", script, str(path)],
+                cwd=str(Path(__file__).resolve().parents[1]),
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "locked")
+            self.assertTrue(owner.claim("owner-event"))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX file permission checks")
+    def test_dedupe_store_rejects_permissive_or_symlink_data_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "dedupe.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": 0, "fingerprints": []
+            }))
+            path.chmod(0o644)
+            store = DurableDispatchDedupeStore(path)
+            with self.assertRaises(OSError):
+                store.claim("event")
+            path.unlink()
+            target = root / "target.json"
+            target.write_text(json.dumps({
+                "schema_version": 1, "revision": 0, "fingerprints": []
+            }))
+            target.chmod(0o600)
+            path.symlink_to(target)
+            with self.assertRaises(OSError):
+                store.claim("event")
 
     def test_retention_is_bounded_and_oldest_claim_expires(self):
         with tempfile.TemporaryDirectory() as directory:
