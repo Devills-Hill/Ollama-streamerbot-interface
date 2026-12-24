@@ -2413,3 +2413,25 @@ class TwitchEventSubFatalIntegrationIsolationTests(unittest.TestCase):
         )
         client._set_state("connected")
         self.assertEqual(client.state, "connected")
+
+
+class TwitchEventSubFatalSocketShutdownTests(unittest.TestCase):
+    def test_fatal_close_failure_does_not_skip_other_sockets_or_shutdown(self):
+        close_attempts = []
+        class BrokenSocket:
+            def close(self):
+                close_attempts.append("broken")
+                raise SystemExit("sensitive socket close failure")
+        class HealthySocket:
+            def close(self):
+                close_attempts.append("healthy")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._sockets = [BrokenSocket(), HealthySocket()]
+
+        self.assertTrue(client.stop(timeout=0))
+        self.assertEqual(close_attempts, ["broken", "healthy"])
+        self.assertEqual(client.state, "stopped")
