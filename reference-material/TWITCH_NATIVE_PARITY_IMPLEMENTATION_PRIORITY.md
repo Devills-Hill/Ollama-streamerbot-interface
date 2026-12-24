@@ -23,6 +23,8 @@
 **P1 replay safety coverage update:** deterministic HeadlessRuntime replay now has committed regressions for emergency stop, offline mode and the global native-action execution disable switch. These are source/test coverage only; execution and live-provider acceptance remain unverified.
 
 ## 2. Ranked work packages
+**P1 corrupt-journal startup evidence coverage:** extended the invalid-startup integration test to verify fail-closed scheduler behavior, checksum-verifiable forensic evidence preservation, and unchanged original bytes. Test committed, not executed; no new native Twitch parity is claimed.
+
 **P1 batch shutdown recovery integration:** added a real-journal restart test for terminal persistence failures across three queued invocations and one running invocation. Fresh-process-style reconciliation must classify all unresolved records as interrupted; it must not replay them. Test committed, not executed.
 
 **P1 scheduler batch-shutdown durability coverage:** added a regression where each queued cancellation journal write fails. The shutdown loop must continue through the full batch, preserve in-memory cancellation for every queued invocation, and expose restart-required journal degradation. Test committed, not executed.
