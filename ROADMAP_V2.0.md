@@ -6028,3 +6028,8 @@ A recovery-diagnostics review found that the restore-temporary inventory used pa
 ## Restore-temporary inventory cleanup containment — 2026-12-24
 
 The restore-temp startup inspector now contains an `OSError` raised while closing its pinned directory descriptor. A cleanup diagnostic can no longer escape the read-only inventory boundary and interfere with construction of the unavailable-journal sentinel. Added a regression that closes the descriptor and then injects a close error, verifying the bounded inventory result is still returned. Test committed but not executed; Phase 0 exact-HEAD validation remains open.
+
+
+## Recovery inventory descriptor cleanup containment — 2026-12-24
+
+Extended the descriptor-close containment to the candidate-temp, unverified-evidence and pre-restore-backup inventories. These diagnostics now cannot escape startup recovery if directory descriptor cleanup reports an `OSError`; per-file backup close errors continue to be classified as unverified/changed rather than trusted. Added focused regression coverage across all three inventory functions. Tests committed but not executed; Phase 0 exact-HEAD validation remains open.
