@@ -254,3 +254,8 @@ A follow-up review found that startup inventory validation checked envelope type
 ## Restore-temporary inventory directory pinning — 2026-12-24
 
 A recovery-diagnostics review found that the restore-temporary inventory used path-based `os.scandir(directory)`, unlike the other recovery inventories that pin a no-follow directory descriptor. A symlinked journal parent could therefore redirect this read-only scan to an unintended directory. The inspector now opens the directory with `O_DIRECTORY`/`O_NOFOLLOW` where supported, validates the opened descriptor is a directory, scans through that descriptor, and closes it deterministically. Added a regression proving a symlinked parent is reported unavailable without exposing or modifying the target file. Tests remain committed but unexecuted; Phase 0 exact-HEAD validation remains open.
+
+
+## Restore-temporary inventory cleanup containment
+
+The read-only startup restore-temp inventory now contains directory-descriptor cleanup `OSError` so diagnostic cleanup cannot escape the fail-closed startup boundary. A focused regression is committed but unexecuted. This is recovery hardening, not additional sub-action parity or live acceptance.
