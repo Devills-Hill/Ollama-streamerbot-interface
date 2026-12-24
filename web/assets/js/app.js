@@ -5880,8 +5880,24 @@ void initialiseDashboardAccess();
         const foundVariable=make("input");foundVariable.maxLength=64;foundVariable.value=step.config.file_found_variable||"fileFound";
         const countVariable=make("input");countVariable.maxLength=64;countVariable.value=step.config.line_count_variable||"lineCount";
         row.append(make("label","Store file-found flag in"),foundVariable,make("label","Store line count in"),countVariable);
-        readStepConfig=()=>({path:path.value,variable_name:variableName.value,file_found_variable:foundVariable.value,line_count_variable:countVariable.value});
-       }else readStepConfig=()=>({path:path.value,variable_name:variableName.value});
+        const parse=make("input");parse.type="checkbox";parse.checked=step.config.parse_variables===true;
+        const autoType=make("input");autoType.type="checkbox";autoType.checked=step.config.auto_type===true;
+        row.append(make("label","Parse %variables% in file contents"),parse,make("label","Attempt line-by-line auto-typing"),autoType);
+        readStepConfig=()=>({path:path.value,variable_name:variableName.value,file_found_variable:foundVariable.value,line_count_variable:countVariable.value,parse_variables:parse.checked,auto_type:autoType.checked});
+       }else if(step.type==="file.read_random_line"){
+        const count=make("input");count.type="number";count.min="1";count.max="100";count.step="1";count.value=String(step.config.count??1);
+        const indicesVariable=make("input");indicesVariable.maxLength=64;indicesVariable.value=step.config.indices_variable||"fileLineIndices";
+        const foundVariable=make("input");foundVariable.maxLength=64;foundVariable.value=step.config.file_found_variable||"fileFound";
+        const parse=make("input");parse.type="checkbox";parse.checked=step.config.parse_variables===true;
+        const autoType=make("input");autoType.type="checkbox";autoType.checked=step.config.auto_type===true;
+        row.append(make("label","Number of distinct random lines (1–100)"),count,make("label","Store original zero-based line indices in"),indicesVariable,make("label","Store file-found flag in"),foundVariable,make("label","Parse %variables% in file contents"),parse,make("label","Attempt line-by-line auto-typing"),autoType);
+        readStepConfig=()=>({path:path.value,variable_name:variableName.value,count:Number(count.value),indices_variable:indicesVariable.value,file_found_variable:foundVariable.value,parse_variables:parse.checked,auto_type:autoType.checked});
+       }else{
+        const found=make("input");found.type="checkbox";found.checked=step.config.parse_variables===true;
+        const autoType=make("input");autoType.type="checkbox";autoType.checked=step.config.auto_type===true;
+        row.append(make("label","Parse %variables% in file contents"),found,make("label","Attempt line-by-line auto-typing"),autoType);
+        readStepConfig=()=>({path:path.value,variable_name:variableName.value,line_number:Number(step.config.line_number||1),parse_variables:found.checked,auto_type:autoType.checked});
+       }
       }
       const note=make("p","File access is confined to data/action-files. Reads are limited to 1 MB and 10000 lines; writes are limited to 1 MB.");note.className="muted";row.append(note);
      }else if(step.type==="delay"){

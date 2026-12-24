@@ -325,6 +325,10 @@ class NativeActionService:
                 if not isinstance(variable, str) or not variable.strip() or len(variable) > 64:
                     return StepExecutionOutcome("File result variable name is invalid.")
                 found_variable = count_variable = indices_variable = None
+                parse_variables = config.get("parse_variables", False)
+                auto_type = config.get("auto_type", False)
+                if not isinstance(parse_variables, bool) or not isinstance(auto_type, bool):
+                    return StepExecutionOutcome("File parsing options are invalid.")
                 random_count = 1
                 if kind == "file.read_lines":
                     found_variable = config.get("file_found_variable", "fileFound")
@@ -350,6 +354,8 @@ class NativeActionService:
                         context.variables.set(found_variable, False)
                         context.variables.set(variable, [])
                         context.variables.set(indices_variable, [])
+                    elif kind == "file.read_line":
+                        context.variables.set("fileFound", False)
                     return StepExecutionOutcome("Requested action file does not exist.")
                 if target.stat().st_size > 1_000_000:
                     return StepExecutionOutcome("Action file exceeds the 1 MB read limit.")
@@ -357,8 +363,28 @@ class NativeActionService:
                     lines = stream.read().splitlines()
                 if len(lines) > 10000:
                     return StepExecutionOutcome("Action file exceeds the 10000-line read limit.")
+                def normalize_line(raw_line):
+                    rendered = raw_line
+                    if parse_variables:
+                        rendered = re.sub(r"%([A-Za-z_][A-Za-z0-9_.-]{0,63})%", r"${\\1}", rendered)
+                        rendered = interpolate_template(rendered, context.arguments, context.variables)
+                    if auto_type:
+                        stripped = rendered.strip()
+                        if stripped.lower() in {"true", "false"}:
+                            return stripped.lower() == "true"
+                        if re.fullmatch(r"[+-]?(?:0|[1-9][0-9]*)", stripped):
+                            try:
+                                return int(stripped)
+                            except ValueError:
+                                pass
+                        if re.fullmatch(r"[+-]?(?:[0-9]+\\.[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?", stripped):
+                            try:
+                                return float(stripped)
+                            except ValueError:
+                                pass
+                    return rendered
                 if kind == "file.read_lines":
-                    value = lines
+                    value = [normalize_line(line) for line in lines]
                     context.variables.set(found_variable, True)
                     context.variables.set(count_variable, len(lines))
                 elif kind == "file.read_random_line":
@@ -366,13 +392,15 @@ class NativeActionService:
                     if random_count > len(lines):
                         return StepExecutionOutcome("Random line count exceeds the number of available lines.")
                     selected_indices = random.SystemRandom().sample(range(len(lines)), random_count)
-                    value = lines[selected_indices[0]] if random_count == 1 else [lines[index] for index in selected_indices]
+                    selected_lines = [normalize_line(lines[index]) for index in selected_indices]
+                    value = selected_lines[0] if random_count == 1 else selected_lines
                     context.variables.set(indices_variable, selected_indices)
                 else:
                     line_number = config.get("line_number")
                     if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000 or line_number > len(lines):
                         return StepExecutionOutcome("Requested file line does not exist.")
-                    value = lines[line_number - 1]
+                    value = normalize_line(lines[line_number - 1])
+                    context.variables.set("fileFound", True)
                 context.variables.set(variable, value)
             except (OSError, UnicodeError, RuntimeError, TypeError, ValueError):
                 return StepExecutionOutcome("Action file operation could not be completed safely.")
