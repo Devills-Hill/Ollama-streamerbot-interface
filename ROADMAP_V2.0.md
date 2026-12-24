@@ -5698,3 +5698,8 @@ Reviewed ten Twitch poll/prediction sub-action pages and ten lifecycle trigger p
 ### Twitch follower sub-action contract audit — 2026-12-24
 
 Reviewed all three historical follower lookup sub-actions against current Helix, EventSub, action-definition and execution-engine source. Added `reference-material/TWITCH_FOLLOWER_SUBACTION_CONTRACT_GAPS.md`. The three lookup operations (follow age for target, follower count, latest follower) have no identified native query actions/transports. Existing `channel.follow` v2 EventSub subscription, notification normalization and trigger configuration provide partial event infrastructure, but do not implement lookup parity or establish end-to-end execution. Documented target resolution, broadcaster identity, authorization, freshness, age calculations, output compatibility, deduplication and failure semantics. No runtime source changed and no tests were run.
+
+
+### Twitch subscriber sub-action and trigger audit — 2026-12-24
+
+Reviewed both subscriber lookup actions and all eight subscription lifecycle trigger reference pages against current EventSub, Helix, action-definition, provider-contract and execution-engine source. Added `reference-material/TWITCH_SUBSCRIBER_SUBACTION_TRIGGER_CONTRACT_GAPS.md`. Existing subscription event subscriptions and a generic bounded normalizer provide partial ingestion; a generic subscription trigger config exists, but dedicated legacy classification, complete trigger mappings, gift-bomb aggregation, paid-upgrade/pay-it-forward handling, counter rollover and subscriber lookup actions are not established. Documented authorization, query semantics, event classification, deduplication and end-to-end integration requirements. No runtime source changed and no tests were run.
