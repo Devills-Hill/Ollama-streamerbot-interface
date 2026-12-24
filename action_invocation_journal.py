@@ -1040,21 +1040,37 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
     except FileNotFoundError:
         pass
     else:
+        active_read_error = None
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
                 raise ValueError("Active journal is unsafe or oversized.")
-            raw = b""
+            raw = bytearray()
             while len(raw) <= MAX_BYTES:
                 part = os.read(fd, min(65536, MAX_BYTES + 1 - len(raw)))
                 if not part:
                     break
-                raw += part
+                raw.extend(part)
             if len(raw) > MAX_BYTES:
                 raise ValueError("Active journal exceeds its size limit.")
+            after = os.fstat(fd)
+            if ((after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns,
+                 after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+                        info.st_ctime_ns, stat.S_IMODE(info.st_mode))
+                    or len(raw) != info.st_size):
+                raise ValueError("Active journal changed during confirmation read.")
             active_hash = hashlib.sha256(raw).hexdigest()
+        except Exception as exc:
+            active_read_error = exc
+            raise
         finally:
-            os.close(fd)
+            try:
+                os.close(fd)
+            except OSError as close_exc:
+                if active_read_error is not None:
+                    raise active_read_error from close_exc
+                raise
     if active_hash != expected_active_sha256:
         raise ValueError("Active journal changed after preview.")
     recovery_directory_fd = os.open(
