@@ -57,7 +57,10 @@ class NativeActionTimerScheduler:
         while not self._stop.wait(self.poll_seconds):
             try:
                 self._tick()
-            except Exception as exc:
+            except BaseException as exc:
+                # Definition stores, safety callbacks and queue submission
+                # are integration boundaries. A fatal failure in one tick
+                # must not silently kill the runtime-owned timer worker.
                 self._last_error = type(exc).__name__
                 logging.getLogger("native_actions.timers").warning(
                     "Timer scheduler iteration failed (%s).", type(exc).__name__
