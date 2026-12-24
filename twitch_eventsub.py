@@ -1273,6 +1273,9 @@ class TwitchEventSubWebSocketClient:
                 replacement = None
                 try:
                     replacement = self._connect(reconnect.url)
+                    # Publish the in-progress handoff socket so stop() can
+                    # close it while the replacement welcome is pending.
+                    self._socket = replacement
                     if self._stop.is_set():
                         break
                     new_id, timeout = self._welcome(replacement, old_socket=candidate, deadline_seconds=24.0)
@@ -1310,6 +1313,8 @@ class TwitchEventSubWebSocketClient:
                             replacement.close()
                         except Exception:
                             pass
+                        if replacement is self._socket:
+                            self._socket = None
             except TwitchEventSubAuthenticationError:
                 self._set_state("authorization_error")
                 self._stop.set()
