@@ -5904,6 +5904,32 @@ class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
 
 
 class UnavailableInvocationJournalInventoryTests(unittest.TestCase):
+    def test_inventory_inspector_failure_does_not_block_unavailable_sentinel(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            artifact = recovery / "native_action_invocations-partial.evidence"
+            artifact.write_bytes(b"partial")
+
+            with patch.object(
+                webapp, "inspect_unverified_evidence_files",
+                side_effect=RuntimeError("diagnostic inspector failed"),
+            ):
+                journal = webapp._build_unavailable_action_invocation_journal(
+                    root, "storage_unavailable"
+                )
+
+            snapshot = journal.snapshot()
+            self.assertEqual(
+                snapshot["recovery"]["unverified_evidence_files"],
+                {"status": "unavailable", "count": 0, "items": [], "truncated": False},
+            )
+            self.assertEqual(
+                snapshot["recovery"]["orphaned_candidate_temps"]["status"], "clear"
+            )
+            self.assertEqual(artifact.read_bytes(), b"partial")
+
     def test_storage_failure_retains_all_recovery_inventories(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
