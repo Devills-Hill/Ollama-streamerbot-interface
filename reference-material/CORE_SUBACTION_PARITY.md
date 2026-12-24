@@ -24,7 +24,7 @@
 | `core/actions/set-action-state` | Set Action State | No verified native mapping; unsupported for compatibility claims. |
 | `core/actions/set-sub-action-state` | Set Sub-Action State | No verified native mapping; unsupported for compatibility claims. |
 | `core/actions/set-sub-action-weight` | Set Sub-Action Weight | No verified native mapping; unsupported for compatibility claims. |
-| `core/arguments/set-argument` | Set Argument | No verified native mapping; unsupported for compatibility claims. |
+| `core/arguments/set-argument` | Set Argument | `argument.set` — implemented as a bounded JSON assignment to the current invocation argument frame; nested action frames are isolated. Native analogue only; upstream serialization and exact compatibility remain unverified. |
 | `core/commands/get-command-group-state` | Get Command Group State | No verified native mapping; unsupported for compatibility claims. |
 | `core/commands/get-command-state` | Get Command State | No verified native mapping; unsupported for compatibility claims. |
 | `core/commands/get-commands` | Get Commands | No verified native mapping; unsupported for compatibility claims. |
