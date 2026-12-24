@@ -70,7 +70,7 @@ class NativeActionTriggerRouter:
             return False
         # A present filter must be a meaningful value. Treating null/empty
         # values as an omitted filter can silently broaden a saved trigger.
-        for key in ("platform", "channel_id", "actor_id"):
+        for key in ("platform", "channel_id", "account_id", "actor_id"):
             if key in config and (not isinstance(config[key], str) or not config[key]):
                 return False
         if "message_contains" in config and (
@@ -104,7 +104,7 @@ class NativeActionTriggerRouter:
         checks = {
             "platform": event.platform,
             "channel_id": event.channel_id,
-            "account_id": event.account_id or event.channel_id,
+            "account_id": event.account_id,
             "actor_id": event.actor_id,
         }
         for key, actual in checks.items():
