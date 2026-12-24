@@ -294,8 +294,8 @@ async function applyMigration(){
    mappings:migrationPreview.mappings,expected_revision:migrationPreview.revision,confirmation:"IMPORT DISABLED PROFILES"
   })});
   migrationCheckpoint=result.checkpoint;
-  $("commands-redeems-migration-result").textContent="Imported "+result.imported+" disabled draft(s).\nApplication backup: "+result.application_backup+"\nProfile rollback checkpoint: "+result.checkpoint+"\nPost-migration comparison:\n"+JSON.stringify(result.comparison,null,2)+"\n\n"+JSON.stringify(result.warnings,null,2);
-  migrationPreview=null;await load();
+  const summary="Imported "+result.imported+" disabled draft(s).\\nApplication backup: "+result.application_backup+"\\nProfile rollback checkpoint: "+result.checkpoint+"\\nPost-migration comparison:\\n"+JSON.stringify(result.comparison,null,2)+"\\n\\n"+JSON.stringify(result.warnings,null,2);
+  migrationPreview=null;await load();$("commands-redeems-migration-result").textContent=summary;
  }catch(error){$("commands-redeems-migration-result").textContent="Migration was not confirmed: "+error.message+" Refresh the inventory before retrying.";}
  finally{busy=false;}
 }
