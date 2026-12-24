@@ -106,9 +106,9 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             {"clear": "true", "expected_revision": "none"},
             {"clear": True, "client_secret": "secret", "expected_revision": "none"},
         ]
-        with tempfile.TemporaryDirectory() as directory, \\
-             patch.object(webapp, "DATA_DIR", Path(directory)), \\
-             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}), \\
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}), \
              patch.object(webapp, "append_audit_event"):
             for payload in invalid_payloads:
                 with self.subTest(payload=payload):
