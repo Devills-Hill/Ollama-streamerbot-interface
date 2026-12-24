@@ -52,9 +52,13 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             path = Path(directory) / "dedupe.json"
             owner = DurableDispatchDedupeStore(path)
             script = (
-                "import sys; from command_redeem_dedupe import DurableDispatchDedupeStore; "
-                "exec('try:\\n DurableDispatchDedupeStore(sys.argv[1])\\n print(\\"unexpected\\")"
-                "\\nexcept BlockingIOError:\\n print(\\"locked\\")')"
+                "import sys\n"
+                "from command_redeem_dedupe import DurableDispatchDedupeStore\n"
+                "try:\n"
+                "    DurableDispatchDedupeStore(sys.argv[1])\n"
+                "    print('unexpected')\n"
+                "except BlockingIOError:\n"
+                "    print('locked')\n"
             )
             result = subprocess.run(
                 [sys.executable, "-c", script, str(path)],
