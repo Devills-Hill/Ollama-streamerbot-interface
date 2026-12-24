@@ -674,3 +674,29 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(first.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(second.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(calls, ["second"])
+
+
+class RandomGroupSkippedHistoryTests(unittest.TestCase):
+    def test_random_group_records_all_descendants_of_unselected_branch(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config.get("value")))
+        skipped_group = step("unselected-group", "group", {"random": False}, children=[
+            step("nested-step", "test", {"value": "must-not-run"}),
+            step("nested-condition", "condition", {"source": "argument", "name": "missing",
+                 "operator": "exists"}, children=[step("deep-step", "test", {"value": "must-not-run"})],
+                 ),
+        ])
+        result = ActionExecutionEngine(registry).execute(action([
+            step("random-group", "group", {"random": True}, children=[
+                step("only-selected", "test", {"value": "selected"}),
+                skipped_group,
+            ])
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["selected"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["unselected-group"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["nested-step"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["nested-condition"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["deep-step"], StepExecutionStatus.SKIPPED)
