@@ -395,3 +395,8 @@ Evidence preview read/validation failures remain primary if descriptor close als
 ## P0 evidence-preview directory-open precedence — 2026-12-24
 
 Evidence preview directory validation/open failures remain primary if pinned recovery-directory descriptor close also fails. Any opened evidence descriptor is closed best-effort; the close error is chained. Regression verifies unchanged evidence bytes. Committed, not executed; exact-HEAD P0 validation remains open.
+
+
+## P0 evidence-preview dual descriptor-close failure — 2026-12-24
+
+Evidence preview now retains both recovery-directory and evidence-descriptor close failures in the exception chain while preserving any earlier validation/open failure as primary. Regression verifies each close is attempted once. Committed, not executed; no Twitch live-provider acceptance is implied and P0 validation remains open.
