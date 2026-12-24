@@ -5798,3 +5798,8 @@ A router review found `channel.subscription` trigger configuration did not expli
 
 
 - [x] Reject unknown string subtype metadata on generic `channel.subscription` envelopes. When `data.event_type` is present it must be one of the four mapper-supported subscription subtypes; malformed and unrecognized values fail closed rather than silently falling back to gift flags. A focused regression verifies delivery-claim preservation. Test is committed but not executed; no live-provider acceptance is implied.
+
+
+## Offline replay consumer-error visibility — 2026-12-24
+
+A focused review found that the HeadlessRuntime replay harness treated an empty event queue as successful processing even when the consumer had caught an unhandled event exception (the consumer calls `task_done()` in its `finally` block). The harness now fails closed when the runtime records an event-consumer error, and a regression patches the consumer handler to exercise that failure path. This improves the reliability of the P0 replay gate; the regression is committed but not executed. Exact-HEAD compile, focused/full tests and clean container acceptance remain open.
