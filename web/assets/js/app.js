@@ -6270,6 +6270,7 @@ void initialiseDashboardAccess();
  byId("actions-trigger-type").addEventListener("change",renderTriggerCatalogue);
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const subactionHelp={
+  "comment":{purpose:"Adds an editor-only annotation to explain an action or section.",settings:"Free-form text up to 2,000 characters.",requirements:"Never writes to logs, chat or external systems; execution history records the annotation step as completed."},
   "chat.send":{purpose:"Sends a public chat message through the active provider adapter.",settings:"Message template; supports the execution argument and variable interpolation.",requirements:"A connected provider with chat.send capability, outbound permission and all runtime safety gates."},
   "chat.reply":{purpose:"Replies to the exact chat message that triggered this action.",settings:"Message template; reply target is taken from the verified triggering event, never entered manually.",requirements:"Native Twitch chat event with a real message ID, connected Twitch adapter and chat.reply capability."},
   "moderation.timeout":{purpose:"Temporarily restricts the triggering user.",settings:"Duration in seconds (1–1,209,600) and optional reason.",requirements:"Verified actor ID from the triggering event and a connected adapter with moderation.timeout capability and moderator authorization."},
@@ -6310,6 +6311,7 @@ void initialiseDashboardAccess();
   else if(type==="condition")config={source:"variable",name:value||"value",operator:"equals",value:""};
   else if(type==="logic.while")config={source:"variable",name:value||"value",operator:"equals",value:true,max_iterations:100,ignore_case:false};
   else if(type==="logic.loop-break"||type==="logic.loop-continue"||type==="flow.stop"||type==="logic.break")config={};
+  else if(type==="comment")config={text:value||""};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
