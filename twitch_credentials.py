@@ -54,7 +54,7 @@ def _read_file(data_dir: Path) -> dict[str, str] | None:
         if not isinstance(payload, dict) or set(payload) != {"client_id", "client_secret"}:
             raise ValueError("Twitch credential storage has an invalid format.")
         return validate_twitch_credentials(payload)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("Twitch credential storage is unreadable.") from exc
     finally:
         if descriptor >= 0:
