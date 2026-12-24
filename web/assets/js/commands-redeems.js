@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0;
+let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -32,8 +32,10 @@ function renderList(){
   const button=document.createElement("button");button.type="button";button.className="secondary";button.style.cssText="display:block;width:100%;text-align:left;margin:4px 0";
   const profile=profiles.find(p=>p.kind===item.kind&&p.id.toLowerCase()===item.id.toLowerCase());
   const diagnostic=diagnostics.find(d=>d.kind===item.kind&&d.profile_id===item.id);
+  const readiness=profileReadiness.find(d=>d.kind===item.kind&&d.profile_id===item.id);
+  const readinessLabel=readiness?" · readiness: "+readiness.status:"";
   const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+diagnostic.last_outcome:" · no runtime activity";
-  button.textContent=(item.kind==="command"?"COMMAND · ":"REDEEM · ")+item.name+" — "+(profile?(profile.enabled?"Enabled":"Disabled"):"Not configured")+diagnosticLabel;
+  button.textContent=(item.kind==="command"?"COMMAND · ":"REDEEM · ")+item.name+" — "+(profile?(profile.enabled?"Enabled":"Disabled"):"Not configured")+readinessLabel+diagnosticLabel;
   button.onclick=()=>selectItem(item,profile);root.append(button);
  }
 }
@@ -149,6 +151,15 @@ async function selectItem(item,existing){
  const scope=profile.identity_scope||(accountId?"account_scoped":provider==="streamerbot"?"instance_scoped":"legacy_unscoped");
  identity.textContent="Identity · "+provider+" · "+(accountId?"account "+accountId:provider==="streamerbot"?"local Streamer.bot instance":"unscoped legacy identity")+" · "+scope;
  identity.dataset.scope=scope;
+ const readiness=profileReadiness.find(item=>item.kind===profile.kind&&item.profile_id===profile.id);
+ if(readiness){
+  const explain=[...(readiness.blockers||[]),...(readiness.warnings||[])];
+  identity.textContent+=" · Readiness: "+readiness.status+(explain.length?" · "+explain.join(", "):"");
+  identity.dataset.readiness=readiness.status;
+ }else{
+  identity.textContent+=" · Readiness: not evaluated";
+  identity.dataset.readiness="unknown";
+ }
  $("commands-redeems-preview-result").textContent="Preview has not been run.";
  loadHistory(profile.id,0);
  if(item.kind==="redeem"&&nativeBroadcasterId)loadRedemptions(item.reward?.id||item.id.split(":").pop());
@@ -274,7 +285,7 @@ function startRedemptionStatusPolling(){
 }
 async function load(){
  try{
-  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
+  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];profileReadiness=data.profile_readiness||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
   const discoveryText="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" app-manageable channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   $("commands-redeems-discovery-status").dataset.discoveryText=discoveryText;
   $("commands-redeems-discovery-status").textContent=discoveryText;
