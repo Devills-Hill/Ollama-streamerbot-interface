@@ -13,6 +13,7 @@ from typing import Callable, Any
 import requests
 
 from twitch_credentials import read_twitch_credentials
+from twitch_http import read_bounded_json
 
 TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 _TOKEN_TIMEOUT = (5, 15)
@@ -71,10 +72,14 @@ class TwitchAppTokenProvider:
                         "grant_type": "client_credentials",
                     },
                     timeout=_TOKEN_TIMEOUT,
+                    stream=True,
                 )
-                if response.status_code != 200:
-                    raise TwitchTokenError("Twitch token endpoint rejected the application credentials.")
-                payload: Any = response.json()
+                try:
+                    if response.status_code != 200:
+                        raise TwitchTokenError("Twitch token endpoint rejected the application credentials.")
+                    payload: Any = read_bounded_json(response, 32 * 1024)
+                finally:
+                    response.close()
             except TwitchTokenError:
                 raise
             except (requests.RequestException, ValueError, TypeError) as exc:
