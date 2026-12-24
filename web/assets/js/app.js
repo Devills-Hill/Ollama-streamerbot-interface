@@ -5844,7 +5844,11 @@ void initialiseDashboardAccess();
   }
  };
  const handleReusableSetMutationError=async(error,operation)=>{
-  if(error.status===409){status("Reusable sets changed elsewhere. Reload the Actions tab before "+operation+".");return}
+  if(error.status===409){
+   const refreshed=await loadSubactionSets({duringWrite:true});
+   status("Reusable sets changed elsewhere; this "+operation+" was rejected without applying your stale revision. "+(refreshed?"The latest library has been loaded; review it before trying again.":"The latest library could not be loaded; reload the Actions tab before trying again."));
+   return;
+  }
   if(!error.status||error.status>=500){
    const refreshed=await loadSubactionSets({duringWrite:true});
    status("Could not confirm whether the reusable-set "+operation+" committed. "+(refreshed?"The library has been refreshed; inspect it before deciding whether to retry.":"The library could not be refreshed; reload the Actions tab before retrying.")+" "+error.message);
