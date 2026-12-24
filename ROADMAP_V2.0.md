@@ -5603,3 +5603,8 @@ Continued tracing the newly included command/redeem runtime chain. `command_rede
 ### Docker runtime direct-import allowlist cross-check — 2026-12-24
 
 Compared the Dockerfile's explicit Python source-copy list against direct local-module imports in `webapp.py`, `headless_runtime.py`, `streamerbot_provider_adapter.py` and `twitch_provider_adapter.py`. The check found no missing local modules among those entry-point imports after the preceding dependency fixes. Also inspected the direct import sets for the action execution/service/queue/router/definition/history modules and the provider protocol plus Twitch chat, EventSub, moderation and user-OAuth modules; their identified first-level local dependencies are present in the image allowlist. This is a scoped static cross-check, not a complete recursive import-graph proof. Clean image build, container startup and tests remain outstanding.
+
+
+### Docker liveness probe consistency — 2026-12-24
+
+The image-level Docker HEALTHCHECK probed `/`, which serves the dashboard HTML and therefore coupled container liveness to successful web-asset availability. Docker Compose already probes the dedicated `/healthz` endpoint, whose handler returns a minimal liveness response without checking inference readiness or external providers. Aligned the Dockerfile probe with Compose by targeting `/healthz` and consuming the response body. This keeps both container health definitions on the same liveness contract; it does not assert application readiness. Docker build and runtime probe execution remain outstanding.
