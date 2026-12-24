@@ -215,7 +215,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 
 - [x] Make V2.0 the sole roadmap; consolidate the complete V1.3, V1.4 and V1.5 contents into its historical appendices and remove standalone V1.x roadmap files from the active branch.
 - [x] Reconcile V1.x implementation notes, open work and limitations into the active V2.0 sections; historical appendices remain traceability-only.
-- [ ] Build a feature inventory with separate implementation, automated-test, browser-test, live-provider and acceptance statuses.
+- [x] Build a feature inventory with separate implementation, automated-test, browser-test, live-provider and acceptance statuses. See [`docs/V2.0_FEATURE_STATUS.md`](docs/V2.0_FEATURE_STATUS.md); all unverified states remain explicitly open.
 - [ ] Run clean compile, focused tests and full regression; repair failures before dependent work.
 - [ ] Verify clean container build/startup and document reproducible local validation.
 - [ ] Audit the supplied Streamer.bot reference archive into an Actions/trigger/sub-action parity matrix.
@@ -4928,3 +4928,11 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Treat the native EventSub `stopping` notification as a session-invalidating transition, clearing connected/live state and advancing the session generation just like reconnecting or stopped.
 - [x] Add a runtime regression proving a stopping notification prevents the runtime from continuing to treat the stream session as live.
 - [ ] Execute runtime lifecycle and safety-interlock tests. No GitHub Actions.
+
+## V2.0 Phase 0 — implementation and acceptance inventory — December 24, 2026
+
+- [x] Add `docs/V2.0_FEATURE_STATUS.md` to distinguish source implementation, automated-test presence/execution, browser verification, live-provider verification and acceptance for each major workstream.
+- [x] Explicitly mark the current test, browser, container, Streamer.bot-free and live-provider evidence gaps; do not infer acceptance from committed source or tests.
+- [x] Record an evidence-based order for clean checkout verification, full offline tests, container startup, deterministic offline replay and controlled provider acceptance.
+- [ ] Execute the listed verification gates on the current `develop` HEAD and update the inventory with exact evidence.
+
