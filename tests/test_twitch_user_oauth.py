@@ -405,6 +405,33 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
         self.assertEqual(self.session.post.call_args.kwargs["data"]["token"], "rotated-access")
         self.assertIsNone(self.client.store.read())
 
+    def test_token_validation_rejects_malformed_validated_scope_entries(self):
+        self.session.post.return_value = FakeResponse(payload={
+            "access_token": "access", "refresh_token": "refresh",
+            "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
+        })
+        self.session.get.return_value = FakeResponse(payload=dict(
+            self.validated, scopes=sorted(REQUIRED_CHAT_SCOPES) + [[]]
+        ))
+        with self.assertRaises(TwitchUserOAuthError):
+            self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+        self.assertIsNone(self.client.store.read())
+
+    def test_token_validation_rejects_duplicate_and_invalid_scope_tokens(self):
+        for scopes in (
+            sorted(REQUIRED_CHAT_SCOPES) + [next(iter(REQUIRED_CHAT_SCOPES))],
+            sorted(REQUIRED_CHAT_SCOPES) + ["x" * 129],
+            sorted(REQUIRED_CHAT_SCOPES) + ["invalid scope"],
+        ):
+            with self.subTest(scopes=scopes):
+                self.session.post.return_value = FakeResponse(payload={
+                    "access_token": "access", "refresh_token": "refresh",
+                    "expires_in": 3600, "scope": scopes,
+                })
+                with self.assertRaises(TwitchUserOAuthError):
+                    self.client.exchange_code(code="code", redirect_uri="http://localhost/callback", verifier="v" * 64)
+                self.assertIsNone(self.client.store.read())
+
     def test_revoke_clears_only_after_remote_success(self):
         self.client.store.save({
             "access_token": "access", "refresh_token": "refresh",
