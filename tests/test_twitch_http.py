@@ -46,6 +46,18 @@ class BoundedHTTPJSONTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid response stream"):
             read_bounded_json(response, 16)
 
+    def test_rejects_non_standard_json_numeric_constants(self):
+        for body in (b'{"value":NaN}', b'{"value":Infinity}', b'{"value":-Infinity}'):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(ValueError, "JSON constant"):
+                    read_bounded_json(FakeResponse([body]), 64)
+
+    def test_rejects_duplicate_json_keys_at_any_depth(self):
+        for body in (b'{"value":1,"value":2}', b'{"outer":{"value":1,"value":2}}'):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(ValueError, "Duplicate JSON object key"):
+                    read_bounded_json(FakeResponse([body]), 64)
+
 
 if __name__ == "__main__":
     unittest.main()
