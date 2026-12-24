@@ -254,6 +254,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("viewer payload", repr(entry))
         runtime.native_action_service.shutdown()
 
+    def test_command_redeem_chat_output_has_distinct_diagnostic_kind(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+        runtime = self.make_runtime()
+
+        class FakeAdapter:
+            is_connected = True
+            def send_chat(self, message):
+                return DeliveryResult("twitch", message.platform, "sent")
+
+        runtime.native_twitch_adapter = FakeAdapter()
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="command response"),
+            lambda: True,
+            diagnostic_kind="command_redeem",
+        )
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(runtime.snapshot()["output_diagnostics"][-1]["kind"], "command_redeem")
+        runtime.native_action_service.shutdown()
+
     def test_native_action_chat_uses_active_provider_and_rechecks_safety(self):
         from provider_contracts import DeliveryResult, OutboundMessage
         runtime = self.make_runtime()
