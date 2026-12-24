@@ -1258,6 +1258,32 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
             time.sleep(0.01)
         self.fail("Queued action did not reach a terminal state.")
 
+    def test_submit_definition_snapshot_does_not_reload_a_different_revision(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            item = definition()
+            store.save(item, 0)
+            validated_action = store.snapshot()["actions"][0]
+            scheduler = ActionQueueScheduler()
+            scheduler.pause()
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                scheduler=scheduler,
+            )
+            try:
+                with patch.object(store, "snapshot", side_effect=AssertionError(
+                    "validated manual-trigger snapshot must be queued without a second lookup"
+                )):
+                    job_id = service.submit_definition_snapshot(
+                        validated_action, safety_check=lambda: True,
+                    )
+                scheduler.resume()
+                job = self._wait_for_terminal(service, job_id)
+                self.assertEqual(job["status"], "completed")
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
     def test_revoked_authorization_before_worker_start_blocks_queued_chat(self):
         from action_queue import ActionQueueScheduler
         from provider_contracts import DeliveryResult
