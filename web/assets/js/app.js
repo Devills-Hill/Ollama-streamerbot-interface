@@ -5971,6 +5971,13 @@ void initialiseDashboardAccess();
       const queue=make("input");queue.maxLength=64;queue.value=step.config.queue_id||"default";queue.setAttribute("aria-label","Queue ID (or all)");
       row.append(make("label","Queue ID (use all for every queue)"),queue);
       readStepConfig=()=>{const value=queue.value.trim();if(!/^(?:all|[A-Za-z0-9._-]{1,64})$/.test(value))throw new Error("Enter a valid queue ID or all.");return {queue_id:value}};
+     }else if(step.type==="action.set_trigger_state"){
+      const actionId=make("input");actionId.maxLength=80;actionId.value=step.config.action_id||"";actionId.setAttribute("aria-label","Parent action ID");
+      const triggerId=make("input");triggerId.maxLength=80;triggerId.value=step.config.trigger_id||"";triggerId.setAttribute("aria-label","Target trigger ID");
+      const state=make("select");[["Enabled","Enable trigger"],["Disabled","Disable trigger"],["Toggle","Toggle trigger"]].forEach(([v,label])=>{const option=make("option",label);option.value=v;state.append(option)});state.value=step.config.state||"Enabled";
+      row.append(make("label","Parent action ID"),actionId,make("label","Stable trigger ID"),triggerId,make("label","Trigger state"),state,
+       make("p","Targets one trigger by its stable ID within the selected action. Display names are not used."));
+      readStepConfig=()=>({action_id:actionId.value.trim(),trigger_id:triggerId.value.trim(),state:state.value});
      }else if(["action.set_subaction_state","action.set_subaction_weight"].includes(step.type)){
       const parent=make("select");parent.setAttribute("aria-label","Parent action");
       state.actions.forEach(action=>{const option=make("option",action.name+" ("+action.id+")");option.value=action.id;parent.append(option)});
