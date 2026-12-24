@@ -133,6 +133,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._connection_generation = 0
         self._background_shutdown = threading.Event()
         self._lock = threading.RLock()
+        # Serialize queue admission with lifecycle drains without holding the
+        # runtime state lock across a bounded Queue.put() wait.
+        self._event_admission_lock = threading.Lock()
         self._lifecycle_lock = threading.RLock()
         self._inference_lock = threading.Lock()
         self._logs: list[str] = []
@@ -2156,9 +2159,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return answer[:220].strip()
 
     def _discard_queued_events(self) -> None:
-        # Queue producers hold this same lock while validating generation and
-        # enqueueing, so lifecycle drains cannot finish before a stale producer.
-        with self._lock:
+        # Admission and draining share a dedicated lock. The runtime state lock
+        # is never held while a producer waits for queue capacity.
+        with self._event_admission_lock:
             while True:
                 try:
                     self.event_queue.get_nowait()
@@ -2173,26 +2176,35 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or not isinstance(admission_timeout, (int, float))
                 or not 0.0 <= admission_timeout <= 1.0):
             raise ValueError("Event queue admission timeout must be between zero and one second.")
+        stale = False
         try:
-            with self._lock:
-                if (connection_generation is not None
-                        and (self.stop_event.is_set()
-                             or connection_generation != self._connection_generation)):
-                    self._stale_connection_events += 1
-                    return False
-                generation = self.session_generation
+            with self._event_admission_lock:
+                with self._lock:
+                    if (connection_generation is not None
+                            and (self.stop_event.is_set()
+                                 or connection_generation != self._connection_generation)):
+                        self._stale_connection_events += 1
+                        return False
+                    generation = self.session_generation
+                # Do not hold _lock here: the consumer must be able to dequeue
+                # and lifecycle/status paths must remain responsive under pressure.
                 if admission_timeout:
                     self.event_queue.put((event, generation), timeout=admission_timeout)
                 else:
                     self.event_queue.put_nowait((event, generation))
-                # Stop can signal without acquiring this lock. If it races with
-                # a producer already inside put(), report rejection to EventSub
-                # rather than acknowledging an event that shutdown will discard.
-                if (connection_generation is not None
-                        and self.stop_event.is_set()):
-                    self._stale_connection_events += 1
-                    return False
-            return True
+                with self._lock:
+                    stale = (
+                        connection_generation is not None
+                        and (
+                            self.stop_event.is_set()
+                            or connection_generation != self._connection_generation
+                        )
+                    )
+                    if stale:
+                        self._stale_connection_events += 1
+            # If Stop/supersession raced with insertion, the lifecycle drain
+            # follows this admission lock and removes the now-stale queued item.
+            return not stale
         except queue.Full:
             with self._lock:
                 stale = (
