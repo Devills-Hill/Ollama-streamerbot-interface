@@ -4608,3 +4608,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Keep duplicate detection, insertion, and bounded-retention pruning in one critical section.
 - [x] Add a concurrent 12-callback regression test asserting exactly one route is produced for one delivery identity.
 - [ ] Execute focused trigger-router tests and stress the deduplication path with concurrent provider callback threads. No GitHub Actions.
+
+
+## Provider contracts — normalized event payload ownership — December 24, 2026
+
+- [x] Deep-copy normalized event payloads through the validated JSON representation so nested provider-owned dictionaries and lists cannot mutate an event after construction.
+- [x] Add a regression test that mutates nested source containers after event creation and verifies the normalized event retains its original payload.
+- [ ] Execute provider-contract, adapter and trigger-router tests; verify all adapters continue to consume the detached JSON payload shape. No GitHub Actions.
