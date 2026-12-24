@@ -324,3 +324,8 @@ Candidate file close errors are no longer retried because descriptor state may b
 ## Cross-cutting recovery safety — candidate cleanup-error precedence
 
 A final recovery-directory close failure no longer masks `JournalCandidateCleanupError` when removal of an unpublished candidate temporary already failed. The cleanup exception retains the temporary filename and error classifications, with directory-close failure chained. Combined-failure regression committed, not executed; recovery safety only.
+
+
+## Cross-cutting recovery safety — candidate source-read error precedence
+
+Candidate source read/validation failures now remain primary when source descriptor cleanup also fails; the close error is chained and the descriptor is not retried. Regression covers both failures and confirms no candidate/temp publication. Committed, not executed; recovery safety only.
