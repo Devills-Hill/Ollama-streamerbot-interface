@@ -4712,3 +4712,9 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Make EventSub treat an explicit callback rejection as a transient transport failure instead of silently accepting a notification the runtime discarded.
 - [x] Add runtime queue-saturation and EventSub callback-rejection regression tests.
 - [ ] Execute runtime and EventSub suites; validate operational recovery behavior during sustained queue saturation. No GitHub Actions.
+
+## Native Twitch EventSub — runtime queue pressure visibility — December 24, 2026
+
+- [x] Expose current bounded event-queue depth and configured capacity in the runtime snapshot alongside cumulative rejected-event diagnostics.
+- [x] Add regression coverage for empty and occupied queue snapshots.
+- [ ] Execute runtime diagnostics and EventSub saturation tests; validate dashboard presentation and alert thresholds under sustained load. No GitHub Actions.
