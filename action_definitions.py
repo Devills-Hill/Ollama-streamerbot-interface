@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "random.number", "log.write", "group", "condition", "flow.stop",
+    "variable.increment", "random.number", "log.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -137,6 +137,13 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Twitch chat messages cannot exceed 500 characters.")
             if set(config) - {"message", "platform"}:
                 raise ValueError("Chat send contains unsupported configuration fields.")
+        if kind in {"queue.pause", "queue.resume", "queue.clear"}:
+            queue_id = config.get("queue_id", "default")
+            if not isinstance(queue_id, str) or not re.fullmatch(r"(?:all|[A-Za-z0-9._-]{1,64})", queue_id):
+                raise ValueError("Queue control requires a valid queue ID or all.")
+            config["queue_id"] = queue_id
+            if set(config) - {"queue_id"}:
+                raise ValueError("Queue control contains unsupported configuration fields.")
         if kind == "delay":
             ms = config.get("milliseconds")
             if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
