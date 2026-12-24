@@ -121,6 +121,7 @@ class TwitchHelixClient:
         requested_logins = {value.casefold() for value in login_values}
         requested_ids = set(id_values)
         seen_user_ids = set()
+        seen_user_logins = set()
         users = []
         for item in payload["data"]:
             if not isinstance(item, dict):
@@ -137,9 +138,11 @@ class TwitchHelixClient:
                 raise TwitchHelixRequestError("Twitch user lookup returned an invalid user record.") from None
             if (user.login is None or user.display_name is None
                     or user.user_id in seen_user_ids
+                    or user.login.casefold() in seen_user_logins
                     or (user.user_id not in requested_ids and user.login.casefold() not in requested_logins)):
                 raise TwitchHelixRequestError("Twitch user lookup returned an unexpected or duplicate user.")
             seen_user_ids.add(user.user_id)
+            seen_user_logins.add(user.login.casefold())
             users.append(user)
         return users
 
