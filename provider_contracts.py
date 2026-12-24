@@ -168,6 +168,8 @@ class Capability:
             raise ValueError("Capability reason must be bounded text.")
         if any(ord(char) < 32 or ord(char) == 127 for char in self.reason):
             raise ValueError("Capability reason contains control characters.")
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in self.reason):
+            raise ValueError("Capability reason contains invalid Unicode surrogate code points.")
         object.__setattr__(self, "reason", self.reason.strip())
 
 
@@ -278,6 +280,8 @@ class DeliveryResult:
             raise ValueError("Delivery detail must be bounded text.")
         if any(ord(char) < 32 or ord(char) == 127 for char in self.detail):
             raise ValueError("Delivery detail contains control characters.")
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in self.detail):
+            raise ValueError("Delivery detail contains invalid Unicode surrogate code points.")
         object.__setattr__(self, "detail", self.detail.strip())
 
 
