@@ -717,9 +717,9 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
             config["event_types"] = list(event_types)
         return config
-    if trigger_type == "channel.ad_break.begin":
+    if trigger_type in {"channel.ad_break.begin", "quote.added"}:
         if set(config) - common:
-            raise ValueError("Ad-break trigger config contains unsupported fields.")
+            raise ValueError("Trigger config contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
