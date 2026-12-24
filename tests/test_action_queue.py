@@ -144,7 +144,8 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             job_id = scheduler.submit("progress-validation", runner)
             self.assertTrue(started.wait(1))
             self.assertTrue(scheduler.update_progress(job_id, base))
-            for invalid_timestamp in (float("nan"), float("inf"), float("-inf"), 10 ** 10000, True):
+            for invalid_timestamp in (float("nan"), float("inf"), float("-inf"), 10 ** 10000, True,
+                                     time.monotonic() + 3600):
                 invalid = dict(base, step_started_at_monotonic=invalid_timestamp)
                 self.assertFalse(scheduler.update_progress(job_id, invalid))
             job = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
