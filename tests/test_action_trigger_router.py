@@ -279,9 +279,16 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
     def test_duplicate_observation_refreshes_claim_retention(self):
         router = NativeActionTriggerRouter(max_seen_deliveries=2)
         definition = [action("a", "chat.message")]
-        first = self.event(delivery_id="active-delivery")
-        second = self.event(delivery_id="second-delivery")
-        third = self.event(delivery_id="third-delivery")
+        def event(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.chat.message",
+                channel_id="channel-1", actor_id="actor-1", occurred_at=None,
+                delivery_id=delivery_id, data={"text": "hello"},
+            )
+
+        first = event("active-delivery")
+        second = event("second-delivery")
+        third = event("third-delivery")
 
         self.assertEqual(len(router.route(first, definition)), 1)
         self.assertEqual(len(router.route(second, definition)), 1)
