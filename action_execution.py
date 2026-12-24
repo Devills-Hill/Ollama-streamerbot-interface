@@ -347,7 +347,19 @@ class ActionExecutionEngine:
                     source = config.get("source")
                     name = config.get("name")
                     operator = config.get("operator")
-                    if not isinstance(name, str):
+                    if source == "membership_group":
+                        resolver = context.metadata.get("_native_action_membership_group_resolver")
+                        group_id = config.get("group_id")
+                        try:
+                            if not callable(resolver) or not isinstance(group_id, str) or not group_id:
+                                raise ValueError("Membership group lookup is unavailable.")
+                            member = resolver(group_id, context.arguments.snapshot())
+                            if type(member) is not bool:
+                                raise ValueError("Membership group lookup returned an invalid result.")
+                            lookup = VariableLookup(True, member)
+                        except BaseException:
+                            lookup = VariableLookup(False)
+                    elif not isinstance(name, str):
                         lookup = VariableLookup(False)
                     elif source == "variable":
                         lookup = context.variables.lookup(name)
@@ -364,7 +376,15 @@ class ActionExecutionEngine:
                         expected = config.get("value")
                         matched = False
                         try:
-                            if operator == "exists":
+                            if operator == "is_member":
+                                if source != "membership_group" or type(actual) is not bool:
+                                    raise TypeError("Membership group condition is invalid.")
+                                matched = actual is True
+                            elif operator == "is_not_member":
+                                if source != "membership_group" or type(actual) is not bool:
+                                    raise TypeError("Membership group condition is invalid.")
+                                matched = actual is False
+                            elif operator == "exists":
                                 matched = actual is True
                             elif operator == "not_exists":
                                 matched = actual is False
