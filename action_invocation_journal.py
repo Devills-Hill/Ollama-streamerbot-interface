@@ -894,14 +894,19 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
             # reports an error: its durability is uncertain and it may be
             # valuable forensic evidence.
             os.fsync(backup_fd)
-        except Exception:
-            if not write_complete:
-                try:
-                    os.unlink(name, dir_fd=directory_fd)
-                    if os.name == "posix":
-                        os.fsync(directory_fd)
-                except OSError:
-                    pass
+        except Exception as write_or_sync_exc:
+            if write_complete:
+                # The complete bytes exist, but file sync did not confirm durability.
+                # Retain the forensic artifact and report its identity explicitly.
+                raise JournalRestoreBackupDurabilityUncertain(
+                    name, len(payload), digest
+                ) from write_or_sync_exc
+            try:
+                os.unlink(name, dir_fd=directory_fd)
+                if os.name == "posix":
+                    os.fsync(directory_fd)
+            except OSError:
+                pass
             raise
         finally:
             try:
@@ -912,9 +917,14 @@ def _preserve_active_journal_snapshot(active_path: Path, directory: str | Path,
                         name, len(payload), digest
                     ) from close_exc
                 raise
-        if os.name == "posix":
-            os.fsync(directory_fd)
         backup_result = {"filename": name, "size_bytes": len(payload), "sha256": digest}
+        if os.name == "posix":
+            try:
+                os.fsync(directory_fd)
+            except OSError as sync_exc:
+                raise JournalRestoreBackupDurabilityUncertain(
+                    name, len(payload), digest
+                ) from sync_exc
         return backup_result
     except JournalRestoreBackupDurabilityUncertain as exc:
         backup_error = exc
