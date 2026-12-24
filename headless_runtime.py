@@ -482,7 +482,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             safe_platform = "unknown"
         safe_status = status if status in allowed_statuses else "unknown"
         allowed_reasons = {"provider_confirmed", "provider_rejected", "provider_exception",
-                           "authorization_blocked", "provider_disconnected", "provider_unsupported"}
+                           "provider_capability_exception", "authorization_blocked",
+                           "provider_disconnected", "provider_unsupported"}
         safe_reason = reason if reason in allowed_reasons else "provider_rejected"
         entry = {"timestamp": datetime.now(timezone.utc).isoformat(), "kind": safe_kind,
                  "platform": safe_platform, "status": safe_status, "reason": safe_reason}
