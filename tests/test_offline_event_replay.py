@@ -61,6 +61,10 @@ class OfflineEventReplayTests(unittest.TestCase):
         })
         self.assertNotIn("delivery", results[0])
 
+    def test_fixture_rejects_duplicate_json_keys(self):
+        with self.assertRaises(ValueError):
+            parse_event_fixture('{"schema_version":1,"schema_version":1,"events":[]}')
+
     def test_fixture_rejects_unknown_fields_and_versions(self):
         invalid = event()
         invalid["secret"] = "must-not-be-accepted"
