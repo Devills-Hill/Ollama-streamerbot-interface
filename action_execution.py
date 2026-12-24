@@ -514,6 +514,14 @@ class ActionExecutionEngine:
                     # retaining the native explicit variable/argument selector.
                     if isinstance(name, str) and len(name) >= 3 and name.startswith("%") and name.endswith("%"):
                         name = name[1:-1]
+                    global_resolver = context.metadata.get("_native_action_persisted_global_resolver")
+                    if isinstance(name, str) and len(name) >= 3 and name.startswith("~") and name.endswith("~"):
+                        global_name = name[1:-1]
+                        try:
+                            resolved_global = global_resolver(global_name) if callable(global_resolver) else VariableLookup(False)
+                        except BaseException:
+                            resolved_global = VariableLookup(False)
+                        lookup = resolved_global
                     if source == "membership_group":
                         resolver = context.metadata.get("_native_action_membership_group_resolver")
                         group_id = config.get("group_id")
@@ -545,6 +553,17 @@ class ActionExecutionEngine:
                         # Variables shadow arguments through the shared resolver.
                         if isinstance(expected, str) and len(expected) >= 3 and expected.startswith("%") and expected.endswith("%"):
                             referenced = resolve_value(expected[1:-1], context.arguments, context.variables)
+                            if not referenced.found:
+                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value is missing."
+                                expected = None
+                            else:
+                                expected = referenced.value
+                        elif isinstance(expected, str) and len(expected) >= 3 and expected.startswith("~") and expected.endswith("~"):
+                            global_resolver = context.metadata.get("_native_action_persisted_global_resolver")
+                            try:
+                                referenced = global_resolver(expected[1:-1]) if callable(global_resolver) else VariableLookup(False)
+                            except BaseException:
+                                referenced = VariableLookup(False)
                             if not referenced.found:
                                 outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Condition comparison value is missing."
                                 expected = None

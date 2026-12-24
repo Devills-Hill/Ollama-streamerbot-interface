@@ -24,7 +24,7 @@ from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError, QueueFullError
 from action_trigger_router import NativeActionTriggerRouter
 from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
-from execution_variables import interpolate_template
+from execution_variables import interpolate_template, VariableLookup
 from action_timer_scheduler import NativeActionTimerScheduler
 from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
@@ -935,6 +935,13 @@ class NativeActionService:
             raise ValueError("A valid execution context is required.")
 
         frozen_context.metadata["_native_action_safety_check"] = safety_check
+        def resolve_persisted_global(name: str) -> VariableLookup:
+            try:
+                found, value = self.global_variable_store.get(name, scope="global", persisted=True)
+                return VariableLookup(found, value if found else None, "persisted_global" if found else None)
+            except (TypeError, ValueError, OSError, OverflowError):
+                return VariableLookup(False)
+        frozen_context.metadata["_native_action_persisted_global_resolver"] = resolve_persisted_global
         if self.membership_group_resolver is not None:
             frozen_context.metadata["_native_action_membership_group_resolver"] = self.membership_group_resolver
 

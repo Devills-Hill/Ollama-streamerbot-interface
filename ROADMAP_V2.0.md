@@ -20086,3 +20086,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-24 If/Else parsed reference increment:** exact percent-wrapped input names and comparison-value references are now supported by the native executor using invocation-local argument/variable resolution. Persisted-global and inline-function parsing remain open because their resolver/evaluator contracts are not yet established. Implementation is untested; all P3 parity and acceptance gates remain open.
+
+
+**2026-12-24 If/Else persisted-global reference increment:** exact `~name~` tokens are now resolved against persisted application globals through the action service. Resolver failures and missing names fail closed; user-scoped and ephemeral globals remain intentionally outside this token contract. Inline-function evaluation and full Streamer.bot parser parity remain outstanding. Implementation is untested; P3 acceptance gates remain open.

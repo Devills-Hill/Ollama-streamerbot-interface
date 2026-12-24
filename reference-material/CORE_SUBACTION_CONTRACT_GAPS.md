@@ -136,3 +136,8 @@ The documented `Run Action Immediately` switch and independent queued invocation
 The native If/Else executor now accepts the percent-wrapped argument/variable token form in the configured input name and as an exact comparison-value reference. The editor explicit source selector remains authoritative for Input (variable vs argument); comparison references use the shared resolver, where variables shadow argument frames. Literal strings containing percent signs are unchanged unless the entire value is one %name% token. Missing comparison references fail the condition rather than silently comparing against empty text.
 
 Persisted-global (~name~) and inline-function ($...$) expansion are deliberately not emulated: the current execution context has no verified persisted-global resolver or safe inline-function evaluator contract. Full Streamer.bot parser and .NET regex parity remain open. No tests/builds/compilation/browser/runtime checks were run by owner direction.
+
+
+## If / Else persisted-global references — 2026-12-24
+
+The native action service now injects a read-only resolver backed by GlobalVariableStore for persisted application globals. If/Else accepts an exact `~name~` token for its input or comparison value. Lookup is limited to the persisted global scope; user-scoped globals and non-persisted globals are not implicitly exposed. Resolver/storage failures and missing names fail closed. This closes the persisted application-global token gap without introducing arbitrary expression parsing. Inline functions and full Streamer.bot interpolation remain unsupported.
