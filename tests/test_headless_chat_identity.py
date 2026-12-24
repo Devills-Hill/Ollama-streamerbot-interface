@@ -27,3 +27,12 @@ def test_reply_target_login_normalizes_common_reply_metadata():
     assert reply_target_login({"parent_user_login": "Carol"}) == "carol"
     assert reply_target_login({"userLogin": "", "parentUserLogin": "Dave"}) == "dave"
     assert reply_target_login(None) == ""
+
+
+def test_authenticated_native_bot_login_overrides_stale_configured_login():
+    from headless_chat_identity import resolve_bot_login
+
+    assert resolve_bot_login("old_bot", "CurrentBot") == "currentbot"
+    assert resolve_bot_login("@ConfiguredBot", None) == "configuredbot"
+    assert resolve_bot_login("ConfiguredBot", "") == "configuredbot"
+    assert resolve_bot_login("", "NativeBot") == "nativebot"
