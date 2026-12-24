@@ -5144,3 +5144,14 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Execute focused OAuth/app-token/Helix tests and the full suite. Source and committed tests are not evidence of execution; browser and live-provider acceptance remain open.
 
 Transport boundary: the parser retains no more than 32 KiB plus one overflow byte before JSON decoding. Requests streaming bounds application-consumed bytes; finite (5, 15) timeouts remain separate and this is not a strict socket-level receive cap.
+
+
+### Native Twitch Helix response bounds — 2026-12-24
+
+- [x] Helix Get Users and Get Streams now request streamed responses and decode through the shared bounded JSON reader with the existing 1 MiB parsing limit.
+- [x] Close responses for successful results, authorization/rate-limit/server/client errors, malformed or oversized JSON, and interrupted streams.
+- [x] Preserve existing status mapping, application-token invalidation on 401, record-count checks and identity/field validation.
+- [x] Add regressions for streamed oversized bodies, interrupted streams, non-success response closure, stream request configuration and successful response cleanup.
+- [ ] Execute focused Helix/OAuth/app-token tests and the complete suite; browser and controlled live-provider acceptance remain open.
+
+Transport boundary: the parser retains no more than 1 MiB plus one overflow byte before JSON decoding. Requests streaming bounds application-consumed bytes, not a strict socket-level receive cap; finite connect/read timeouts remain configured separately.
