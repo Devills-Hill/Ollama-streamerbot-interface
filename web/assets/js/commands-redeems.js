@@ -15,7 +15,7 @@ function renderList(){
   ...profiles.filter(p=>p.kind==="command"&&!commands.some(c=>profileId(c).toLowerCase()===p.id.toLowerCase())).map(p=>({kind:"command",id:p.id,name:p.display_name,profile:p}))
  ];
  const filtered=rows.filter(x=>(x.kind+" "+x.name+" "+x.id).toLowerCase().includes(query));
- if(!filtered.length){const p=document.createElement("p");p.className="muted";p.textContent="No matching commands or observed redeem profiles. Connect Streamer.bot and refresh capabilities to discover commands. Rewards are only listed after a validated redemption has been observed.";root.append(p);return}
+ if(!filtered.length){const p=document.createElement("p");p.className="muted";p.textContent="No matching commands, discovered rewards or saved profiles. Connect Streamer.bot or authorize the native Twitch broadcaster account, then refresh discovery.";root.append(p);return}
  for(const item of filtered){
   const button=document.createElement("button");button.type="button";button.className="secondary";button.style.cssText="display:block;width:100%;text-align:left;margin:4px 0";
   const profile=profiles.find(p=>p.kind===item.kind&&p.id.toLowerCase()===item.id.toLowerCase());
@@ -104,7 +104,7 @@ function currentProfile(){
 async function save(){
  if(busy)return;busy=true;
  try{const data=await api("/api/v1/commands-redeems/profile/save",{method:"POST",body:JSON.stringify({profile:currentProfile(),expected_revision:revision})});
- revision=data.revision;profiles=data.profiles||[];$("commands-redeems-delete").hidden=false;renderList();status("Profile saved. Note: live event dispatch is not enabled in this build yet; this setting cannot trigger public output.");}
+ revision=data.revision;profiles=data.profiles||[];$("commands-redeems-delete").hidden=false;renderList();status("Profile saved. New profiles remain disabled until you explicitly enable them.");}
  catch(error){status("Save failed; your editor draft remains visible. "+error.message)}
  finally{busy=false}
 }
