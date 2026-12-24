@@ -57,6 +57,8 @@ class TwitchCredentialStorageTests(unittest.TestCase):
         for payload in (
             {}, {"client_id": "id"}, {"client_id": "id", "client_secret": "secret", "extra": "x"},
             {"client_id": "id\n", "client_secret": "secret"},
+            {"client_id": "id\x7f", "client_secret": "secret"},
+            {"client_id": "id", "client_secret": "secret\x85"},
             {"client_id": "id", "client_secret": ""},
         ):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
