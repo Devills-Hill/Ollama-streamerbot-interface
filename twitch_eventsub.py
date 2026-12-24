@@ -706,6 +706,18 @@ class TwitchEventSubWebSocketClient:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
+                family = (
+                    "follows" if revoked_type == FOLLOW_EVENT_TYPE else
+                    "raids" if revoked_type == RAID_EVENT_TYPE else
+                    "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
+                    "reward_redemptions" if revoked_type == REWARD_REDEMPTION_TYPE else
+                    "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
+                    None
+                )
+                if family is not None:
+                    self.optional_subscription_status[family] = {
+                        "status": "unavailable", "reason": "subscription_revoked",
+                    }
                 self._set_state("authorization_revoked", status)
                 self._stop.set()
             return
@@ -899,7 +911,11 @@ class TwitchEventSubWebSocketClient:
                         pass
                 if candidate is self._socket:
                     self._socket = None
-        self._set_state("stopped")
+        # Preserve terminal authorization states for diagnostics. A plain
+        # stopped state would hide why the worker exited and could make a
+        # revoked connection look like an ordinary user shutdown.
+        if self.state not in {"authorization_revoked", "authorization_error"}:
+            self._set_state("stopped")
 
 
 class _ReconnectRequested(Exception):
