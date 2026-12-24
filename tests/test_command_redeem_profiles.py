@@ -60,6 +60,22 @@ class CommandRedeemProfileTests(unittest.TestCase):
             }, 0)
             self.assertEqual(saved["profiles"][0]["account_id"], "123456")
 
+    def test_profile_store_disables_legacy_unscoped_profiles_when_loading(self):
+        import json
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": 4,
+                "profiles": [{
+                    "id": "twitch:command:old", "kind": "command",
+                    "display_name": "!old", "enabled": True,
+                }],
+            }), encoding="utf-8")
+            profile = ProfileStore(path).snapshot()["profiles"][0]
+            self.assertFalse(profile["enabled"])
+            self.assertEqual(profile["identity_scope"], "legacy_unscoped")
+
     def test_profile_store_reads_one_item_without_mutating_other_profiles(self):
         from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
