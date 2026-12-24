@@ -590,6 +590,22 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(call["timeout"], (3, 5))
         self.assertTrue(session.response.closed)
 
+    def test_subscription_response_is_closed_for_provider_error_statuses(self):
+        for status in (400, 401, 409, 429, 503):
+            with self.subTest(status=status):
+                response = FakeResponse(status=status)
+                session = FakeSession(response)
+                client = TwitchEventSubSubscriptionClient(
+                    "client-id", FakeTokenProvider(), session=session,
+                )
+                with self.assertRaises(TwitchEventSubError):
+                    client._create_subscription(
+                        {"type": "channel.chat.message"}, 
+                        expected_type="channel.chat.message", session_id="session-1",
+                    )
+                self.assertTrue(response.closed)
+
+
     def test_subscription_fails_closed_when_ack_is_not_enabled(self):
         response = FakeResponse(payload={"data": [{
             "id": "sub-1", "status": "websocket_disconnected",
