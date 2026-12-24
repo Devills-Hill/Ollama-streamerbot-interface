@@ -26,7 +26,7 @@ function renderList(){
 }
 function selectItem(item,existing){
  selected={kind:item.kind,id:item.id,name:item.name};
- const profile=existing||{schema_version:1,id:item.id,kind:item.kind,display_name:item.name,enabled:false,mode:"observe_only",prompt:"",template:"",handler:"",cooldown_seconds:0,per_user_cooldown_seconds:Number($("commands-redeems-per-user-cooldown").value),rate_limit_per_minute:Number($("commands-redeems-rate-limit").value),permission:"everyone",output_destination:"default",random_values:[]};
+ const profile=existing||{schema_version:1,id:item.id,kind:item.kind,display_name:item.name,enabled:false,mode:"observe_only",prompt:"",template:"",handler:"",cooldown_seconds:0,per_user_cooldown_seconds:0,rate_limit_per_minute:1,permission:"everyone",output_destination:"default",random_values:[]};
  $("commands-redeems-editor").hidden=false;
  $("commands-redeems-delete").hidden=!existing;
  $("commands-redeems-id").value=profile.id;$("commands-redeems-kind").value=profile.kind;$("commands-redeems-name").value=profile.display_name;
@@ -101,7 +101,7 @@ function currentProfile(){
   display_name:$("commands-redeems-name").value,enabled:$("commands-redeems-enabled").checked,
   mode:$("commands-redeems-mode").value,prompt:$("commands-redeems-prompt").value,
   template:$("commands-redeems-template").value,handler:$("commands-redeems-mode").value==="built_in"?$("commands-redeems-handler").value:"",cooldown_seconds:Number($("commands-redeems-cooldown").value),
-  per_user_cooldown_seconds:0,rate_limit_per_minute:1,permission:$("commands-redeems-permission").value,
+  per_user_cooldown_seconds:Number($("commands-redeems-per-user-cooldown").value),rate_limit_per_minute:Number($("commands-redeems-rate-limit").value),permission:$("commands-redeems-permission").value,
   output_destination:"default",random_values};
 }
 async function save(){
