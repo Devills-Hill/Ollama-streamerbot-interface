@@ -5508,3 +5508,8 @@ Reviewing the newly added token-character regression revealed its DEL case had b
 ### Twitch application bearer-token grammar validation — 2026-12-24
 
 The native application-token boundary now validates access tokens against the RFC 6750 bearer `b64token` character grammar rather than accepting every visible ASCII character. This rejects separators and misplaced padding that are not valid bearer-token syntax while preserving legal trailing padding. Regression cases cover comma, misplaced padding and valid trailing padding. Tests are committed but not executed; compilation, full regression, clean-container and live OAuth acceptance remain open.
+
+
+### Native Twitch credential JSON duplicate-key rejection — 2026-12-24
+
+The private native Twitch credential file was decoded with the standard JSON parser, which silently accepts duplicate object keys and keeps the last value. The file reader now rejects duplicate keys before validating the exact credential schema, preventing ambiguous credential documents from being interpreted differently by other tooling. Added a regression containing duplicate client_id fields. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
