@@ -832,3 +832,20 @@ class ConditionalElseBranchSafetyTests(unittest.TestCase):
         )]
         with self.assertRaisesRegex(ValueError, "ids must be unique"):
             validate_action_definition(definition)
+
+
+class AdBreakTriggerDefinitionTests(unittest.TestCase):
+    def test_ad_break_trigger_accepts_optional_identity_filters(self):
+        definition = sample_action()
+        definition["triggers"] = [{"id":"ad-break","type":"channel.ad_break.begin","enabled":True,
+                                   "config":{"platform":"twitch","channel_id":"broadcaster-1","actor_id":"requester-1"}}]
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["triggers"][0]["config"],
+                         {"platform":"twitch","channel_id":"broadcaster-1","actor_id":"requester-1"})
+
+    def test_ad_break_trigger_rejects_unsupported_filters(self):
+        definition = sample_action()
+        definition["triggers"] = [{"id":"ad-break","type":"channel.ad_break.begin","enabled":True,
+                                   "config":{"duration_seconds":30}}]
+        with self.assertRaisesRegex(ValueError, "Ad-break trigger config"):
+            validate_action_definition(definition)
