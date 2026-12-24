@@ -28,6 +28,19 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_provider_lifecycle_dashboard_renders_structured_failure_diagnostics(self):
+        renderer = self.app_js[
+            self.app_js.index("function renderProviderRegistryHealth"):
+            self.app_js.index("function renderProviderCapabilities")
+        ]
+        self.assertIn("last_error_detail", renderer)
+        self.assertIn("detail.category", renderer)
+        self.assertIn("detail.code", renderer)
+        self.assertIn("detail.message", renderer)
+        self.assertIn("detail.retryable", renderer)
+        self.assertIn("Failure detail:", renderer)
+        self.assertNotIn("detail.request_id", renderer)
+
     def test_dashboard_assets_are_external_and_loaded_in_dependency_order(self):
         for asset in (
             'href="/assets/css/tokens.css"',
