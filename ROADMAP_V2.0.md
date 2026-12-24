@@ -4545,3 +4545,10 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Disable restore while a new inspection is pending and ignore stale success/failure responses.
 - [x] Add regression coverage for concurrent inspection responses and mutation invalidation.
 - [ ] Execute focused API/dashboard tests and browser acceptance for overlapping inspections and mutation-start races. No GitHub Actions.
+
+## Native Actions — reusable-set write-guard cleanup — December 24, 2026
+
+- [x] Move the initial dashboard render inside the write guard's protected try/finally lifecycle.
+- [x] Isolate initial and completion render failures so they cannot strand the mutation lock or mask the operation result.
+- [x] Add regression coverage for guard release when rendering throws.
+- [ ] Execute focused API/dashboard tests and browser acceptance for render failures at both guard boundaries. No GitHub Actions.
