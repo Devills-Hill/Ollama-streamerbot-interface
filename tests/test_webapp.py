@@ -6029,3 +6029,23 @@ class UnavailableInvocationJournalInventoryTests(unittest.TestCase):
             self.assertEqual(
                 snapshot["recovery"]["unverified_evidence_files"]["count"], 1
             )
+
+
+class MembershipGroupsWebApiWiringTests(unittest.TestCase):
+    def test_authenticated_membership_group_api_exposes_read_and_mutations(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath("webapp.py").read_text(encoding="utf-8")
+        self.assertIn('self.path == "/api/v1/membership-groups"', source)
+        for endpoint in (
+            "/api/v1/membership-groups/create",
+            "/api/v1/membership-groups/rename",
+            "/api/v1/membership-groups/delete",
+            "/api/v1/membership-groups/members/add",
+            "/api/v1/membership-groups/members/remove",
+            "/api/v1/membership-groups/import/preview",
+            "/api/v1/membership-groups/import",
+        ):
+            self.assertIn(endpoint, source)
+        self.assertIn("MembershipGroupStore(DATA_DIR / \"membership_groups.json\")", source)
+        self.assertIn('payload["confirmation"] != "REPLACE MEMBERSHIP GROUPS"', source)
+        self.assertIn("except MembershipConflict", source)
