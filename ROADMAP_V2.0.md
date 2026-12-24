@@ -5846,3 +5846,8 @@ The HeadlessRuntime replay harness now starts the native action service with tim
 ## Timer execution safety callback exception containment — 2026-12-24
 
 A timer's runtime safety guard is evaluated both before queue submission and again by the execution worker. The deferred evaluation previously allowed an exception from the safety callback to escape the guard. It now fails closed, records the exception type in timer diagnostics and returns `False`. A focused regression captures a submitted timer guard, injects a failing safety callback and verifies denial plus diagnostic recording. Test execution remains pending; Phase 0 validation is not closed.
+
+
+## Timer deferred-safety shutdown fence — 2026-12-24
+
+A lifecycle review found that the deferred timer safety guard checked its generation only before calling the runtime safety callback. If that callback blocked while Stop/restart occurred, it could return `True` after shutdown had begun. The guard now revalidates stop state and generation after callback completion; stale callback exceptions also cannot overwrite diagnostics for a later generation. Added a blocking-callback regression that stops the scheduler while the callback is in flight and expects a denied result. Test is committed but not executed; Phase 0 validation remains open.
