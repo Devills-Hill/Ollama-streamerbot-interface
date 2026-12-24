@@ -334,3 +334,8 @@ Candidate source read/validation failures now remain primary when source descrip
 ## Cross-cutting recovery safety — restore candidate source-read error precedence
 
 Restore candidate read/validation errors are no longer masked by a subsequent descriptor-close failure. The original error remains primary, close is attempted once, and the candidate/active journal remain unchanged. Regression committed, not executed; recovery safety only.
+
+
+## Cross-cutting recovery safety — active-journal preview error precedence
+
+Active-journal preview read/validation failures are no longer masked by descriptor-close errors. The close failure is chained and the descriptor is closed once. Regression verifies the active journal remains unchanged; recovery safety only, not a Core sub-action implementation claim. Committed, not executed.
