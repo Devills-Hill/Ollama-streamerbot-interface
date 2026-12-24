@@ -5823,7 +5823,7 @@ void initialiseDashboardAccess();
   });
   visible.forEach(item=>{const labels=(item.tags||[]).length?" · "+item.tags.join(", "):"";const option=make("option",item.name+" · "+item.subactions.length+" step(s)"+labels);option.value=item.id;picker.append(option)});
   picker.value=visible.some(item=>item.id===previous)?previous:"";
-  const canEditSets=hasDashboardSession()&&!state.setsWriteInFlight;byId("actions-insert-subaction-set").disabled=!canEditSets||!selected()||!picker.value;byId("actions-delete-subaction-set").disabled=!canEditSets||!picker.value;["actions-save-subaction-set","actions-save-selected-subaction-set","actions-update-subaction-set","actions-import-subaction-sets-button","actions-subaction-set-picker","actions-edit-set-name","actions-edit-set-description","actions-edit-set-category","actions-edit-set-tags","actions-import-subaction-sets","actions-import-conflict"].forEach(id=>{const node=byId(id);if(node)node.disabled=!canEditSets});
+  const canEditSets=hasDashboardSession()&&!state.setsWriteInFlight;byId("actions-insert-subaction-set").disabled=!canEditSets||!selected()||!picker.value;byId("actions-delete-subaction-set").disabled=!canEditSets||!picker.value;byId("actions-subaction-set-recovery-inspect").disabled=state.setsWriteInFlight;byId("actions-subaction-set-recovery-restore").disabled=state.setsWriteInFlight||!reusableSetRecoveryPreview?.recoverable||!hasDashboardSession();["actions-save-subaction-set","actions-save-selected-subaction-set","actions-update-subaction-set","actions-import-subaction-sets-button","actions-subaction-set-picker","actions-edit-set-name","actions-edit-set-description","actions-edit-set-category","actions-edit-set-tags","actions-import-subaction-sets","actions-import-conflict"].forEach(id=>{const node=byId(id);if(node)node.disabled=!canEditSets});
   const current=state.sets.find(item=>item.id===picker.value);
   byId("actions-edit-set-name").value=current?.name||"";byId("actions-edit-set-description").value=current?.description||"";
   byId("actions-edit-set-category").value=current?.category||"General";byId("actions-edit-set-tags").value=(current?.tags||[]).join(", ");
@@ -5934,7 +5934,7 @@ void initialiseDashboardAccess();
    ]);
    reusableSetRecoveryPreview=preview;
    byId("actions-subaction-set-recovery-report").textContent=JSON.stringify({health,preview},null,2);
-   byId("actions-subaction-set-recovery-restore").disabled=!preview.recoverable||!hasDashboardSession();
+   byId("actions-subaction-set-recovery-restore").disabled=state.setsWriteInFlight||!preview.recoverable||!hasDashboardSession();
    status(preview.recoverable?"A validated last-good library is available. Review the report before restoring.":"No safe last-good recovery is currently available.");
   }catch(error){byId("actions-subaction-set-recovery-report").textContent="Storage inspection failed: "+error.message;status("Reusable-set recovery inspection failed.")}
  };
@@ -5947,9 +5947,10 @@ void initialiseDashboardAccess();
   try{
    const result=await api("/api/v1/actions/subaction-sets/recovery/restore",{method:"POST",body:JSON.stringify({expected_fingerprint:preview.active_fingerprint,confirmation:byId("actions-subaction-set-recovery-confirmation").value})});
    byId("actions-subaction-set-recovery-confirmation").value="";reusableSetRecoveryPreview=null;
-   await loadSubactionSets();await inspectReusableSetRecovery();
-   status("Reusable-set library restored. Preserved evidence file: "+(result.evidence_file||"none (active file was missing)")+".");
-  }catch(error){status(error.status===409?"Storage changed since preview. Inspect it again before recovery.":"Recovery failed safely: "+error.message);await inspectReusableSetRecovery()}
+   const refreshed=await loadSubactionSets({duringWrite:true});
+   if(!refreshed)status("Library restore committed, but the refreshed template list could not be loaded. Reload the Actions tab before editing.");
+   else status("Reusable-set library restored. Preserved evidence file: "+(result.evidence_file||"none (active file was missing)")+".");
+  }catch(error){reusableSetRecoveryPreview=null;status(error.status===409?"Storage changed since preview. Inspect it again before recovery.":"Recovery failed safely: "+error.message)}
  };
  const importSubactionSets=async()=>{
   const input=byId("actions-import-subaction-sets"),file=input.files?.[0];if(!file){status("Choose a JSON template package first.");return}
@@ -6091,7 +6092,7 @@ void initialiseDashboardAccess();
  byId("actions-export-subaction-sets").addEventListener("click",()=>void exportSubactionSets());
  byId("actions-import-subaction-sets-button").addEventListener("click",()=>void withSubactionSetWrite(importSubactionSets));
  byId("actions-subaction-set-recovery-inspect").addEventListener("click",()=>void inspectReusableSetRecovery());
- byId("actions-subaction-set-recovery-restore").addEventListener("click",()=>void restoreReusableSetRecovery());
+ byId("actions-subaction-set-recovery-restore").addEventListener("click",()=>void withSubactionSetWrite(restoreReusableSetRecovery).then(()=>inspectReusableSetRecovery()));
  byId("actions-subaction-set-picker").addEventListener("change",renderSubactionSets);
  byId("actions-subaction-set-search").addEventListener("input",renderSubactionSets);
  byId("actions-subaction-set-category-filter").addEventListener("change",renderSubactionSets);
