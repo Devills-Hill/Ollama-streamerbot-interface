@@ -90,6 +90,17 @@ def _write_private_atomic(path: Path, raw: bytes) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
+        # Persist the directory entry as well as file contents. Without this
+        # fsync, a power loss after replace can lose the checkpoint name even
+        # though the checkpoint file itself was fsynced.
+        directory_fd = os.open(
+            path.parent,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+        )
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     except Exception:
         try:
             os.unlink(temporary)
