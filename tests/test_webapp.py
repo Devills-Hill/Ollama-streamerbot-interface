@@ -5896,3 +5896,7 @@ class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
         self.assertIn("state.setsWriteInFlight=false", wrapper)
         self.assertIn('console.error("Could not render reusable-set write state."', wrapper)
         self.assertIn('console.error("Could not render reusable-set completion state."', wrapper)
+    def test_runtime_dashboard_displays_event_queue_and_stale_callback_diagnostics(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('Queue ${runtime.event_queue_depth??0}/${runtime.event_queue_capacity??"—"}', source)
+        self.assertIn('Stale callbacks ${runtime.stale_connection_events||0}', source)
