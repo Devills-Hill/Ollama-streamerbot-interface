@@ -1849,12 +1849,13 @@ class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
             on_event=lambda event: True,
         )
         result = client._subscribe("current-session")
-        self.assertEqual(len(broadcaster.calls), 5)
+        self.assertEqual(len(broadcaster.calls), 6)
         self.assertTrue(all(session == "current-session" for _, session in broadcaster.calls))
         self.assertEqual(broadcaster.calls[0][0][0]["type"],
                          "channel.channel_points_custom_reward_redemption.add")
         self.assertEqual(broadcaster.calls[0][0][0]["condition"],
                          {"broadcaster_user_id": "channel-1"})
+        self.assertIn("channel.ad_break.begin", [specs[0]["type"] for specs, _ in broadcaster.calls])
         self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "unavailable")
         self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "partial")
         self.assertEqual(result["channel_subscriptions"]["channel.subscription.gift"]["status"],
@@ -1886,6 +1887,9 @@ class TwitchEventSubOptionalSubscriptionIsolationTests(unittest.TestCase):
             def subscribe_channel_subscriptions(self, **kwargs):
                 calls.append("subscriptions")
                 return {"status": "enabled"}
+            def subscribe_ad_break_begin(self, **kwargs):
+                calls.append("ad_breaks")
+                return {"status": "enabled"}
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=BotSubscriptions(),
@@ -1893,7 +1897,7 @@ class TwitchEventSubOptionalSubscriptionIsolationTests(unittest.TestCase):
             on_event=lambda event: True,
         )
         result = client._subscribe("session-1")
-        self.assertEqual(calls, ["chat", "lifecycle", "follows", "raids", "rewards", "subscriptions"])
+        self.assertEqual(calls, ["chat", "lifecycle", "follows", "raids", "rewards", "subscriptions", "ad_breaks"])
         self.assertEqual(result["stream_lifecycle"]["status"], "unavailable")
         self.assertEqual(result["follows"]["status"], "enabled")
         self.assertEqual(result["raids"]["status"], "enabled")
