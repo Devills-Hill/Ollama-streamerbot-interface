@@ -44,7 +44,7 @@
 | `core/globals/clear-non-persisted-user-globals` | Clear Non-Persisted User Globals | No verified native mapping; unsupported for compatibility claims. |
 | `core/globals/global-get` | Get Global Variable | No verified native mapping; unsupported for compatibility claims. |
 | `core/globals/global-set` | Set Global Variable | No verified native mapping; unsupported for compatibility claims. |
-| `core/logic/break` | Break | No verified native mapping; unsupported for compatibility claims. |
+| `core/logic/break` | Break | `logic.break` — implemented as successful termination of the current action; remaining steps and descendants are recorded as skipped. Native analogue only; serialized compatibility remains unverified. |
 | `core/logic/get-input` | Get Input | No verified native mapping; unsupported for compatibility claims. |
 | `core/logic/get-random-number` | Get Random Number | `random.number` — Native analogue; bounds, precision and output-variable semantics not parity-verified. |
 | `core/logic/if-else` | If / Else | `condition` — Native conditional branch exists; upstream condition/config semantics not parity-verified. |
