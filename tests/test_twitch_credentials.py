@@ -29,6 +29,14 @@ class TwitchCredentialStorageTests(unittest.TestCase):
         self.assertTrue(twitch_credentials_revision(self.data_dir).startswith("dashboard:"))
         self.assertNotIn("secret-value", twitch_credentials_revision(self.data_dir))
 
+    def test_read_rejects_group_or_world_access_without_changing_permissions(self):
+        path = self.data_dir / "twitch-app-credentials.json"
+        path.write_text('{"client_id":"id","client_secret":"secret"}')
+        path.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, "permissions must be private"):
+            read_twitch_credentials(self.data_dir, environ={})
+        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+
     def test_atomic_save_does_not_chmod_replaced_path(self):
         credentials = {"client_id": "client-123", "client_secret": "secret-value"}
         with patch("twitch_credentials.os.chmod") as path_chmod:
