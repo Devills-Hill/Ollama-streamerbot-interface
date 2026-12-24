@@ -634,6 +634,53 @@ if __name__ == "__main__":
 
 
 class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
+    def test_offline_dispatch_queues_the_same_definition_snapshot_it_validated(self):
+        from provider_contracts import DeliveryResult, NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            local = definition()
+            local["triggers"] = [{"id": "offline", "type": "stream.offline",
+                                  "enabled": True, "config": {}}]
+            local["options"]["offline_safe"] = True
+            local["subactions"] = [{"id": "log", "type": "log.write", "enabled": True,
+                "name": "Local", "config": {"message": "safe snapshot", "level": "info"}}]
+            store.save(local, 0)
+            sent = []
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: (
+                    sent.append(message) or DeliveryResult("twitch", "twitch", "sent")),
+            )
+            original_route = service.trigger_router.route
+
+            def route_then_replace(event, definitions):
+                matches = original_route(event, definitions)
+                changed = dict(local)
+                changed["subactions"] = [{"id": "send", "type": "chat.send", "enabled": True,
+                    "name": "External", "config": {"message": "must not send", "platform": "twitch"}}]
+                store.save(changed, 1)
+                return matches
+
+            service.trigger_router.route = route_then_replace
+            try:
+                event = NormalizedEvent(provider="twitch", platform="twitch",
+                    event_type="stream.offline", channel_id="channel-1", actor_id=None,
+                    occurred_at=None, delivery_id="offline-snapshot-race", data={})
+                jobs = service.dispatch_event(event, safety_check=lambda: True)
+                self.assertEqual(len(jobs), 1)
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((item for item in service.snapshot()["jobs"] if item["id"] == jobs[0]), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "completed")
+                self.assertEqual(sent, [])
+            finally:
+                service.shutdown()
+
+
     def test_offline_event_runs_only_opted_in_local_only_actions(self):
         from provider_contracts import NormalizedEvent
         with tempfile.TemporaryDirectory() as directory:
