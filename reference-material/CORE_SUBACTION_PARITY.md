@@ -369,3 +369,8 @@ Evidence preview now retains its primary directory validation or evidence-open e
 ## Cross-cutting recovery safety — evidence preview dual-close failure
 
 Evidence preview now retains both cleanup exceptions if the pinned recovery-directory close and subsequent best-effort evidence-descriptor close fail. The directory-close failure is surfaced, the evidence-close failure is chained beneath it, and any earlier validation/open failure remains primary. Regression committed, not executed; recovery safety only, not a Core sub-action implementation claim.
+
+
+## Cross-cutting recovery safety — active journal parser close precedence
+
+The active journal reader now preserves JSON/parser errors when closing its owned text stream also fails, retaining the close failure as chained context. Deep-nesting parser errors remain translated to ValueError. Regression committed, not executed; recovery safety only, not a Core sub-action implementation claim.
