@@ -1942,3 +1942,45 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_moderation_timeout_executor_revalidates_target_duration_and_reason_bounds(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                moderation_timeout=lambda *args: calls.append(args),
+            )
+            try:
+                cancellation = threading.Event()
+                context = ExecutionContext(
+                    arguments={"actor_id": "verified-actor"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                invalid_configs = (
+                    {"duration_seconds": 0, "reason": "x"},
+                    {"duration_seconds": -1, "reason": "x"},
+                    {"duration_seconds": 1_209_601, "reason": "x"},
+                    {"duration_seconds": True, "reason": "x"},
+                    {"duration_seconds": 30, "reason": "x" * 501},
+                )
+                for config in invalid_configs:
+                    with self.subTest(config=config):
+                        outcome = service.executors.get("moderation.timeout")(
+                            config, context, cancellation,
+                        )
+                        self.assertIsNotNone(outcome)
+                oversized_target = ExecutionContext(
+                    arguments={"actor_id": "u" * 257},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("moderation.timeout")(
+                    {"duration_seconds": 30, "reason": "x"},
+                    oversized_target, cancellation,
+                )
+                self.assertIsNotNone(outcome)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
