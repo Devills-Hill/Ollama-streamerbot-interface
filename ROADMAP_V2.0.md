@@ -5419,3 +5419,6 @@ The reconnect replacement socket was held only in a worker-local variable until 
 
 
 - [x] Propagate EventSub shutdown checks into native paginated inventory and multi-create conflict reconciliation. The client now checks before each inventory page, after streamed page consumption, between desired creates and before conflict-triggered refreshes. The currently active HTTP request is still allowed to finish and its response is closed; subsequent provider operations are abandoned. Added pagination and multi-create shutdown regressions; execution remains pending.
+
+
+- [x] Add an aggregate monotonic deadline to native EventSub reconciliation. The 45-second default budget is bounded to 1–180 seconds when overridden; each inventory/create HTTP timeout is clamped to the remaining budget, and no new provider operation starts after expiry. Token acquisition itself remains synchronous and cannot be forcibly interrupted, but expiry is checked immediately after it returns. Added deterministic deadline regressions; execution remains pending.
