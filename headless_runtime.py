@@ -143,6 +143,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._activity: list[dict[str, str]] = []
         self._last_error = ""
         self._last_error_at = ""
+        self._event_consumer_error_count = 0
         self._last_response_at = ""
         self._last_response_latency_ms: int | None = None
         self._streamerbot_connected_at = ""
@@ -2283,6 +2284,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             except Exception as exc:
                 with self._lock:
                     self._last_error = f"{type(exc).__name__}: {exc}"[:300]
+                    self._event_consumer_error_count += 1
                 self._log(f"Event handling failed: {type(exc).__name__}: {exc}")
             finally:
                 self.event_queue.task_done()
