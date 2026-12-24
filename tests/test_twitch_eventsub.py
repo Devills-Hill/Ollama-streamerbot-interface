@@ -349,6 +349,23 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual((session_id, timeout), ("replacement-session", 30))
         self.assertEqual(client._last_activity, 250.0)
 
+    def test_old_session_notification_does_not_refresh_replacement_keepalive(self):
+        clock = {"now": 250.0}
+        received = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: received.append(event) or True,
+            clock=lambda: clock["now"],
+        )
+        client._last_activity = 100.0
+        client._handle_frame(self.frame(), update_activity=False)
+        self.assertEqual(len(received), 1)
+        self.assertEqual(client._last_activity, 100.0)
+        client._handle_frame(
+            {"metadata": {"message_type": "session_keepalive"}}, update_activity=True,
+        )
+        self.assertEqual(client._last_activity, 250.0)
+
     def test_notification_decoded_before_stop_is_not_admitted_after_shutdown(self):
         admitted = []
         client = TwitchEventSubWebSocketClient(
