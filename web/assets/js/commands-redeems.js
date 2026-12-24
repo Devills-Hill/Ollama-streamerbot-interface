@@ -97,6 +97,16 @@ async function loadHistory(profileId,offset=0){
   const query=new URLSearchParams({profile_id:profileId,limit:"20",offset:String(offset)});if(historyOutcome)query.set("outcome",historyOutcome);
   const data=await api("/api/v1/commands-redeems/history?"+query.toString());
   historyRevision=data.revision;
+  const retentionWrap=document.createElement("label");retentionWrap.textContent="Retain most recent ";
+  const retention=document.createElement("select");
+  [250,500,1000,2000].forEach(value=>{const option=document.createElement("option");option.value=String(value);option.textContent=String(value)+" records";retention.append(option)});
+  retention.value=String(data.retention_limit||2000);
+  retention.onchange=async()=>{if(busy)return;const value=Number(retention.value);if(!confirm("Set history retention to "+value+" records? Older retained records may be permanently deleted.")){retention.value=String(data.retention_limit||2000);return;}busy=true;retention.disabled=true;
+   try{const result=await api("/api/v1/commands-redeems/history/retention",{method:"POST",body:JSON.stringify({retention_limit:value,expected_revision:historyRevision})});historyRevision=result.revision;status("History retention set to "+result.retention_limit+" records; "+result.removed+" older record(s) removed.");await loadHistory(profileId,0);}
+   catch(error){status("Retention was not changed. Refresh history before retrying. "+error.message);retention.disabled=false;retention.value=String(data.retention_limit||2000);}
+   finally{busy=false;}
+  };
+  retentionWrap.append(retention);panel.insertBefore(retentionWrap,controls);
   (data.records||[]).forEach(item=>{const row=document.createElement("li");row.textContent=item.occurred_at+" · "+item.outcome+" · event "+item.event_fingerprint;list.append(row);});
   if(!list.children.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No retained history matches this filter.";panel.append(empty);}else panel.append(list);
   const paging=document.createElement("div");paging.style.marginTop="8px";
