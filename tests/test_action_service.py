@@ -840,6 +840,12 @@ class QueueHealthDiagnosticsTests(unittest.TestCase):
                 self.assertEqual(snapshot["worker_threads_alive"], snapshot["worker_threads_expected"])
                 self.assertEqual(snapshot["retention_capacity"], 2000)
                 self.assertEqual(snapshot["status"], "running")
+                self.assertEqual(len(snapshot["queues"]), 1)
+                queue = snapshot["queues"][0]
+                self.assertEqual(queue["status"], "paused")
+                self.assertEqual(queue["pending"], 1)
+                self.assertGreaterEqual(queue["pending_capacity_percent"], 0)
+                self.assertGreaterEqual(queue["oldest_pending_age_seconds"], 0)
             finally:
                 service.shutdown(wait=True)
 
