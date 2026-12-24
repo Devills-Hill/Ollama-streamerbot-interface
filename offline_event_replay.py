@@ -268,16 +268,14 @@ def execute_runtime_event_fixture(
     """
     from headless_runtime import HeadlessChatbotRuntime
     from provider_contracts import DeliveryResult
-    from pathlib import Path
-    import tempfile
-    import threading
-
     if not isinstance(definitions, list) or len(definitions) > 2000:
         raise ValueError("Offline replay action definitions must be a bounded list.")
     if (isinstance(max_wait_seconds, bool) or not isinstance(max_wait_seconds, (int, float))
             or not 0.05 <= max_wait_seconds <= 30.0):
         raise ValueError("Offline replay wait must be between 0.05 and 30 seconds.")
     events = parse_event_fixture(raw)
+    if any(event.event_type != "channel.chat.message" for event in events):
+        raise ValueError("Headless runtime execution replay currently accepts chat-message fixtures only.")
     settings = {
         "bot_login": "",
         "action_execution_enabled": True,
@@ -289,6 +287,11 @@ def execute_runtime_event_fixture(
     if runtime_settings is not None:
         if not isinstance(runtime_settings, dict):
             raise ValueError("Runtime replay settings must be an object.")
+        allowed_settings = {"offline_mode", "action_execution_enabled", "deduplicate_events", "chat_output_enabled"}
+        if set(runtime_settings) - allowed_settings or any(
+            not isinstance(value, bool) for value in runtime_settings.values()
+        ):
+            raise ValueError("Runtime replay accepts only boolean safety-setting overrides.")
         settings.update(runtime_settings)
 
     captured: list[dict[str, str]] = []
@@ -318,6 +321,9 @@ def execute_runtime_event_fixture(
             saved = runtime.action_definition_store.save(definition, revision)
             revision = saved["revision"]
 
+        for saved_action in runtime.action_definition_store.snapshot()["actions"]:
+            _reject_nondeterministic_steps(saved_action.get("subactions", []))
+
         runtime.native_twitch_adapter = FakeConnectedAdapter()
         runtime.connected.set()
         runtime.stream_live.set()
@@ -332,7 +338,6 @@ def execute_runtime_event_fixture(
         runtime.worker = consumer
         consumer.start()
         admitted: list[bool] = []
-        job_ids: list[str] = []
         try:
             for event in events:
                 admitted.append(runtime.queue_normalized_provider_event(event))
@@ -352,7 +357,6 @@ def execute_runtime_event_fixture(
                     item["id"]: item for item in snapshot.get("jobs", [])
                     if isinstance(item, dict) and isinstance(item.get("id"), str)
                 }
-                job_ids = list(jobs_by_id)
                 if all(item.get("status") in terminal for item in jobs_by_id.values()):
                     break
                 time.sleep(0.01)
