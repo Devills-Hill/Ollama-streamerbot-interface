@@ -72,5 +72,28 @@ class BackupInventoryCleanupTests(unittest.TestCase):
             self.assertEqual(backup.read_bytes(), payload)
 
 
+    def test_checksum_mismatch_is_reported_without_changing_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory)
+            payload = b"forensic backup whose filename digest is incorrect"
+            actual_digest = hashlib.sha256(payload).hexdigest()
+            incorrect_digest = "0" * 64
+            self.assertNotEqual(actual_digest, incorrect_digest)
+            backup = recovery / f"native_action_invocations-pre-restore-test-{incorrect_digest}.evidence"
+            backup.write_bytes(payload)
+            backup.chmod(0o600)
+
+            inventory = journal.inspect_pre_restore_backups(recovery)
+
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["count"], 1)
+            item = inventory["items"][0]
+            self.assertEqual(item["category"], "checksum_mismatch")
+            self.assertEqual(item["checksum_status"], "mismatch")
+            self.assertEqual(item["sha256"], actual_digest)
+            self.assertEqual(item["size_bytes"], len(payload))
+            self.assertEqual(backup.read_bytes(), payload)
+
+
 if __name__ == "__main__":
     unittest.main()
