@@ -200,3 +200,7 @@ The shared `channel.subscription` trigger receives normalized events whose `data
 ## Native trigger numeric filter validation
 
 The native trigger router now fails closed for invalid raid viewer-count and reward-cost range configuration: bounds must be non-negative integers (not booleans), minimum must not exceed maximum, and event values must be valid non-negative integers when range filtering is active. Added malformed-config regression cases and a delivery-claim preservation assertion. Tests remain unexecuted; this is defensive router validation, not additional legacy sub-action parity.
+
+## Trigger regression test syntax correction
+
+Source review caught and corrected a missing closing parenthesis in the final valid-range assertion added to `tests/test_action_trigger_router.py`. The test file is now corrected in the repository, but no Python interpreter was available to execute compilation or tests in this session. Treat all related regression coverage as present but unverified.
