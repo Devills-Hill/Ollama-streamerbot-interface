@@ -5359,3 +5359,8 @@ A reconnect URL is received from the provider and later passed to the WebSocket 
 ### Twitch EventSub reconnect URL length bound — 2026-12-24
 
 The reconnect URL handler already rejected values longer than 4,096 characters, but the lower-level WebSocket connection boundary did not enforce the same bound independently. The connection boundary now applies the 4,096-character maximum itself, alongside type, empty-value and control-character checks, so direct callers cannot bypass the resource bound. Added an oversized URL regression. Source and test are committed; execution remains pending. Clean-checkout, lifecycle, full-suite, container and live-provider acceptance remain open.
+
+
+### Twitch EventSub shutdown handoff guard — 2026-12-24
+
+A shutdown request could arrive while the worker was blocked in a WebSocket connect call. When that call returned, the worker proceeded into welcome handling (and, in a narrow timing window, subscription setup) despite shutdown already being requested. The worker now checks the stop signal immediately after initial and replacement connections and again after welcome, exiting through socket cleanup before advancing the lifecycle. The blocked-connect lifecycle regression now asserts that neither welcome processing nor subscription setup occurs after stop. The regression is committed but not executed; clean-checkout, full-suite, container and live-provider acceptance remain open.
