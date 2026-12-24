@@ -380,3 +380,8 @@ Pre-restore backup source read/validation errors remain primary when descriptor 
 ### V2.0 P0 recovery follow-up — 2026-12-24
 
 The restore path's initial active-journal confirmation read now checks descriptor stability and preserves read-error precedence over a simultaneous close failure. Regression committed but not executed. This does not change Twitch native parity or live-provider acceptance; P0 validation remains outstanding.
+
+
+### V2.0 P0 recovery follow-up — pinned verification
+
+Restore's pinned active-journal verification now validates stable descriptor metadata and preserves the primary read failure if close also fails. Regression committed but not executed; no Twitch live-provider acceptance is implied and P0 remains open.
