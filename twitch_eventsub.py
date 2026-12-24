@@ -1052,10 +1052,34 @@ class TwitchEventSubWebSocketClient:
         # Chat is the required transport subscription. Optional event families
         # are isolated so one missing scope/unsupported type cannot prevent
         # unrelated subscriptions from being attempted on this session.
-        result = self.subscription_client.subscribe_chat_messages(
-            broadcaster_user_id=self.broadcaster_user_id,
-            bot_user_id=self.bot_user_id, session_id=session_id,
-        )
+        reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
+        if callable(reconcile):
+            desired_chat = build_chat_message_subscription(
+                broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=self.bot_user_id, session_id=session_id,
+            )
+            reconciliation = reconcile([desired_chat], session_id=session_id)
+            if reconciliation.get("missing"):
+                raise TwitchEventSubError(
+                    "The required Twitch chat subscription remains missing after reconciliation."
+                )
+            confirmed = reconciliation.get("matched") or reconciliation.get("created")
+            if not isinstance(confirmed, list) or len(confirmed) != 1:
+                raise TwitchEventSubError(
+                    "The required Twitch chat subscription was not confirmed."
+                )
+            result = {
+                "subscription_id": confirmed[0]["subscription_id"],
+                "status": "enabled", "session_id": session_id,
+                "type": CHAT_MESSAGE_TYPE,
+            }
+        else:
+            # Keep protocol test doubles and older injected adapters compatible;
+            # the production subscription client always uses reconciliation.
+            result = self.subscription_client.subscribe_chat_messages(
+                broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=self.bot_user_id, session_id=session_id,
+            )
         common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
         self._subscribe_optional(
             "stream_lifecycle",
