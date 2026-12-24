@@ -29,6 +29,7 @@ from action_timer_scheduler import NativeActionTimerScheduler
 from action_file_tail_scheduler import NativeActionFileTailScheduler
 from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
+from action_local_signals import LocalSignalBroker
 
 
 def _resolve_action_file_path(root: Path, relative: str) -> Path:
@@ -126,6 +127,7 @@ class NativeActionService:
         if input_prompt_broker is not None and not isinstance(input_prompt_broker, InputPromptBroker):
             raise ValueError("Input prompt broker must be an InputPromptBroker.")
         self.input_prompt_broker = input_prompt_broker or InputPromptBroker()
+        self.local_signal_broker = LocalSignalBroker()
         if global_variable_store is not None and not isinstance(global_variable_store, GlobalVariableStore):
             raise ValueError("Global variable store must be a GlobalVariableStore.")
         definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
@@ -891,6 +893,44 @@ class NativeActionService:
                 return StepExecutionOutcome("Pending actions could not be cleared; check the queue ID.")
             return None
 
+        def send_local_signal(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                payload = config.get("payload", {})
+                # Resolve only the explicitly supported scalar template syntax
+                # by preserving structured JSON values as data.
+                delivered = self.local_signal_broker.send(
+                    config["name"], payload,
+                    queue_if_unmatched=config.get("queue_if_unmatched", True),
+                )
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Local signal configuration is invalid.")
+            if not delivered:
+                return StepExecutionOutcome("Local signal could not be queued (capacity reached or no waiter).")
+            return None
+
+        def wait_local_signal(config, context, cancellation):
+            try:
+                payload = self.local_signal_broker.wait(
+                    config["name"], config["timeout_seconds"], cancellation,
+                    overwrite_variables=config.get("overwrite_variables", True),
+                )
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Local signal wait configuration is invalid.")
+            if payload is None:
+                if cancellation.is_set():
+                    return StepExecutionOutcome("Execution cancelled while waiting for a local signal.")
+                return StepExecutionOutcome("Local signal wait timed out.")
+            try:
+                for key, value in payload.items():
+                    if config.get("overwrite_variables", True) or not context.variables.lookup(key).found:
+                        context.variables.set(key, value)
+                context.variables.set("signalReceived", True)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Local signal payload could not be assigned to execution variables.")
+            return None
+
         for kind, executor in (
             ("chat.send", send_chat),
             ("chat.reply", send_chat_reply),
@@ -928,6 +968,8 @@ class NativeActionService:
             ("queue.pause", queue_pause),
             ("queue.resume", queue_resume),
             ("queue.clear", queue_clear),
+            ("signal.send", send_local_signal),
+            ("signal.wait", wait_local_signal),
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
