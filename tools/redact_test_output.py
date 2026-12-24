@@ -6,7 +6,7 @@ import re
 import sys
 
 _TOKEN_TEXT = re.compile(
-    r"First-run web UI token \\(shown once\\):\\s*\\S+"
+    r"First-run web UI token \(shown once\):\s*\S+"
 )
 
 for line in sys.stdin:
