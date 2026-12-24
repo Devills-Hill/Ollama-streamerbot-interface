@@ -373,13 +373,13 @@ class TwitchEventSubTests(unittest.TestCase):
             def get(self, url, **kwargs):
                 self.calls.append((url, kwargs))
                 if len(self.calls) == 1:
-                    return FakeResponse(payload={"data": [{
+                    return FakeResponse(status=200, payload={"data": [{
                         "id": "sub-1", "type": "channel.chat.message",
                         "version": "1", "status": "enabled",
                         "condition": {"broadcaster_user_id": "channel-1"},
                         "transport": {"method": "websocket", "session_id": "session-1"},
                     }], "pagination": {"cursor": "next-page"}})
-                return FakeResponse(payload={"data": [], "pagination": {}})
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
         session = InventorySession()
         client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
         result = client.list_subscriptions(status="enabled")
@@ -394,7 +394,7 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_list_subscriptions_rejects_repeated_cursor_and_page_overrun(self):
         class RepeatingSession:
             def get(self, url, **kwargs):
-                return FakeResponse(payload={"data": [], "pagination": {"cursor": "same"}})
+                return FakeResponse(status=200, payload={"data": [], "pagination": {"cursor": "same"}})
         client = TwitchEventSubSubscriptionClient(
             "client-id", FakeTokenProvider(), session=RepeatingSession(),
         )
