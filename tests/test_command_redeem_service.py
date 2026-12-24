@@ -60,6 +60,60 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
+        service = NativeDispatchService()
+        received = []
+        completed = threading.Event()
+
+        def handler(envelope):
+            received.append(envelope)
+            completed.set()
+
+        self.assertEqual(service.start_workers(handler, workers=2), 2)
+        self.assertEqual(service.submit(
+            "worker-delivery", valid_profile(), {"kind": "command"}), (True, "queued"))
+        self.assertTrue(completed.wait(2))
+        self.assertTrue(service.stop_workers(timeout=2))
+        self.assertEqual(service.worker_count, 0)
+        self.assertEqual([item.provider_event_id for item in received], ["worker-delivery"])
+
+    def test_managed_worker_shutdown_drains_already_queued_events(self):
+        service = NativeDispatchService()
+        entered = threading.Event()
+        release = threading.Event()
+        received = []
+
+        def handler(envelope):
+            entered.set()
+            release.wait(2)
+            received.append(envelope.provider_event_id)
+
+        service.submit("first", valid_profile(), {"kind": "command"})
+        service.submit("second", valid_profile(), {"kind": "command"})
+        service.start_workers(handler)
+        self.assertTrue(entered.wait(2))
+        stopped = []
+        stopper = threading.Thread(
+            target=lambda: stopped.append(service.stop_workers(timeout=2)))
+        stopper.start()
+        release.set()
+        stopper.join(3)
+        self.assertFalse(stopper.is_alive())
+        self.assertEqual(stopped, [True])
+        self.assertEqual(set(received), {"first", "second"})
+        self.assertEqual(service.queue.size, 0)
+
+    def test_managed_workers_reject_invalid_configuration_and_duplicate_start(self):
+        service = NativeDispatchService()
+        with self.assertRaises(ValueError):
+            service.start_workers(lambda _: None, workers=0)
+        service.start_workers(lambda _: None)
+        with self.assertRaises(RuntimeError):
+            service.start_workers(lambda _: None)
+        self.assertTrue(service.stop_workers(timeout=2))
+        with self.assertRaises(ValueError):
+            service.stop_workers(timeout=-1)
+
     def test_valid_event_reaches_handler_with_normalized_profile(self):
         service = NativeDispatchService()
         ok, reason = service.submit("delivery-1", valid_profile(),
