@@ -5447,3 +5447,8 @@ The reconnect replacement socket was held only in a worker-local variable until 
 ## Shared Twitch HTTP JSON nesting boundary — 2026-12-24
 
 The shared bounded HTTP JSON reader now converts decoder `RecursionError` from deeply nested but byte-bounded provider responses into its documented `ValueError` parse-failure boundary. This prevents low-level recursion exceptions escaping OAuth and other consumers that classify malformed response data through `ValueError`; EventSub retains its existing defensive catch. Added a regression using a 2,000-level payload below the byte ceiling. Source and test are committed; execution, full regression, clean-container and live-provider acceptance remain open.
+
+
+## Native Twitch chat OAuth retry classification — 2026-12-24
+
+The native chat sender previously caught the transient OAuth subtype as its permanent base error, so a temporary token-refresh transport failure was surfaced as a permanent authorization failure. The sender now maps transient OAuth failures to `retryable_failure` and keeps permanent authorization rejection as `permanent_failure`. This is safe because token acquisition happens before the chat-send HTTP request, so no public message can have been ambiguously delivered at this boundary. Added regressions for both transient and permanent token failures and verified neither proceeds to the send endpoint. Tests are committed but not executed; chat transport, full-suite and live-provider acceptance remain open.
