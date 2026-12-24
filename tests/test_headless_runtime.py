@@ -2475,6 +2475,52 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.connection.request.assert_not_called()
 
 
+    def test_runtime_chat_rejects_non_twitch_destinations_before_transport(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {"send_platform": "youtube", "chat_output_enabled": True}
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            adapter = Mock()
+            adapter.is_connected = True
+            runtime.native_twitch_adapter = adapter
+            runtime.connected.set()
+            runtime.stream_live.set()
+
+            self.assertFalse(runtime._send_runtime_message(
+                "must not reach Twitch", runtime.session_generation,
+            ))
+            adapter.send_chat.assert_not_called()
+
+    def test_native_chat_reply_rejects_non_twitch_destination_before_transport(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {
+                "send_platform": "kick",
+                "chat_output_enabled": True,
+                "context_messages": 0,
+            }
+            runtime = HeadlessChatbotRuntime(
+                settings_provider=lambda: settings,
+                llama_url="http://llama:8080/v1",
+                data_dir=Path(directory),
+            )
+            adapter = Mock()
+            adapter.is_connected = True
+            runtime.native_twitch_adapter = adapter
+            runtime.connection = Mock()
+            runtime.connected.set()
+            runtime.stream_live.set()
+            with patch.object(runtime, "_model_id", return_value="localcast-local"), \\
+                 patch("headless_runtime.llama_chat_completion", return_value={"choices": [{"message": {"content": "A generated reply."}}]}), \\
+                 patch("headless_runtime.llama_response_text", return_value="A generated reply."):
+                runtime._generate_and_send_inner(
+                    "Alice", "@localcastbot hello", settings,
+                    runtime.session_generation, send_to_chat=True,
+                )
+            adapter.send_chat.assert_not_called()
+
     def test_emergency_stop_blocks_runtime_chat_messages_and_queued_replies(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = HeadlessChatbotRuntime(
