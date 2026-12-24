@@ -155,46 +155,53 @@ class ProviderRegistry:
         """Return bounded, provider-neutral capability inventories without leaking adapter failures."""
         with self._lock:
             entries = tuple(
-                (self._identities[key], self._adapters[key])
+                (self._identities[key], self._adapters[key], self._lifecycle_locks[key])
                 for key in self._identities
-                if key in self._adapters
+                if key in self._adapters and key in self._lifecycle_locks
             )
         snapshots: list[dict[str, object]] = []
-        for identity, adapter in entries:
-            try:
-                capabilities = adapter.capabilities()
-                if not isinstance(capabilities, list) or len(capabilities) > 128:
-                    raise ValueError("Invalid capability inventory.")
-                normalized: list[dict[str, str]] = []
-                seen: set[str] = set()
-                for capability in capabilities:
-                    if not isinstance(capability, Capability):
-                        raise ValueError("Invalid capability contract.")
-                    if capability.name in seen:
-                        raise ValueError("Duplicate capability name.")
-                    seen.add(capability.name)
-                    normalized.append({
-                        "name": capability.name,
-                        "state": capability.state,
-                        "reason": capability.reason,
+        for identity, adapter, lifecycle_lock in entries:
+            # Capability discovery is an adapter operation too. Serialize it
+            # with connect/disconnect/unregister so an adapter cannot be
+            # queried while its transport is being torn down or replaced.
+            with lifecycle_lock:
+                with self._lock:
+                    if self._adapters.get(self._key(identity)) is not adapter:
+                        continue
+                try:
+                    capabilities = adapter.capabilities()
+                    if not isinstance(capabilities, list) or len(capabilities) > 128:
+                        raise ValueError("Invalid capability inventory.")
+                    normalized: list[dict[str, str]] = []
+                    seen: set[str] = set()
+                    for capability in capabilities:
+                        if not isinstance(capability, Capability):
+                            raise ValueError("Invalid capability contract.")
+                        if capability.name in seen:
+                            raise ValueError("Duplicate capability name.")
+                        seen.add(capability.name)
+                        normalized.append({
+                            "name": capability.name,
+                            "state": capability.state,
+                            "reason": capability.reason,
+                        })
+                    snapshots.append({
+                        "provider": identity.provider,
+                        "platform": identity.platform,
+                        "account_id": identity.account_id,
+                        "status": "available",
+                        "capabilities": normalized,
+                        "error": "",
                     })
-                snapshots.append({
-                    "provider": identity.provider,
-                    "platform": identity.platform,
-                    "account_id": identity.account_id,
-                    "status": "available",
-                    "capabilities": normalized,
-                    "error": "",
-                })
-            except BaseException as exc:
-                snapshots.append({
-                    "provider": identity.provider,
-                    "platform": identity.platform,
-                    "account_id": identity.account_id,
-                    "status": "failed",
-                    "capabilities": [],
-                    "error": type(exc).__name__,
-                })
+                except BaseException as exc:
+                    snapshots.append({
+                        "provider": identity.provider,
+                        "platform": identity.platform,
+                        "account_id": identity.account_id,
+                        "status": "failed",
+                        "capabilities": [],
+                        "error": type(exc).__name__,
+                    })
         return tuple(snapshots)
 
     def health_snapshot(self) -> tuple[dict[str, object], ...]:
