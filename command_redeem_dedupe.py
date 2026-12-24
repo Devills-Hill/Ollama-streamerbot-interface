@@ -33,6 +33,13 @@ def _acquire_process_lock(path: Path) -> tuple[int, threading.RLock]:
         if existing is not None:
             return existing["fd"], existing["thread_lock"]
         lock_path.parent.mkdir(parents=True, exist_ok=True)
+        parent = lock_path.parent.lstat()
+        if stat.S_ISLNK(parent.st_mode) or not stat.S_ISDIR(parent.st_mode):
+            raise OSError("Durable deduplication directory is unsafe.")
+        if os.name == "posix" and (
+            parent.st_uid != os.geteuid() or stat.S_IMODE(parent.st_mode) & 0o077
+        ):
+            raise OSError("Durable deduplication directory ownership or permissions are unsafe.")
         flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
         fd = os.open(lock_path, flags, 0o600)
         try:
