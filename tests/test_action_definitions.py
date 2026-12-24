@@ -97,6 +97,17 @@ class ActionDefinitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_action_definition(action)
 
+    def test_random_number_float_mode_is_validated_and_rejects_integer_bounds(self):
+        item = definition()
+        item["subactions"] = [{
+            "id": "rng", "type": "random.number", "enabled": True,
+            "name": "Random", "config": {"mode": "float"},
+        }]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"]["mode"], "float")
+        item["subactions"][0]["config"]["minimum"] = 0
+        with self.assertRaises(ValueError):
+            validate_action_definition(item)
+
     def test_validates_increment_amount_and_random_result_variable(self):
         action = sample_action()
         action["subactions"] = [{
