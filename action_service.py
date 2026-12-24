@@ -1149,6 +1149,7 @@ class NativeActionService:
                 if operation == "check":
                     balance = self.points_store.get_balance(definition_id, platform, user_id)
                     required = int(interpolate_template(str(config.get("amount", 0)), context.arguments, context.variables))
+                    if required < 0: raise ValueError("Required points cannot be negative.")
                     enough = balance >= required
                     context.variables.set(config.get("variable_name", "userPoints"), balance)
                     context.variables.set("userPoints", balance)
