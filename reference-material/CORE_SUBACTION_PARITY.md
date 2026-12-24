@@ -178,3 +178,8 @@ See [`TWITCH_CHARITY_GUEST_STAR_SUBACTION_CONTRACT_GAPS.md`](TWITCH_CHARITY_GUES
 ## Twitch raid, sub-counter, channel tags and user groups
 
 See [`TWITCH_RAID_SUB_COUNTER_TAGS_USER_GROUPS_CONTRACT_GAPS.md`](TWITCH_RAID_SUB_COUNTER_TAGS_USER_GROUPS_CONTRACT_GAPS.md) for eleven historical operations. Incoming raid EventSub is partial infrastructure only; outgoing raid controls are not implemented. Sub-counter and channel-tag actions are absent. Historical user groups are application-owned membership lists, not Twitch API groups and not native action groups. No parity or live acceptance is claimed.
+
+
+## Twitch implementation priority
+
+See [`TWITCH_NATIVE_PARITY_IMPLEMENTATION_PRIORITY.md`](TWITCH_NATIVE_PARITY_IMPLEMENTATION_PRIORITY.md) for the ranked cross-audit implementation plan. It separates application-owned membership/counter semantics from provider-dependent APIs, and puts baseline verification plus end-to-end acceptance of existing runtime paths ahead of adding more feature schemas. The chat and moderation contract audits were corrected to recognize the `NativeActionService` → `HeadlessChatbotRuntime` → active provider adapter wiring; tests and live acceptance remain open.
