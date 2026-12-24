@@ -517,6 +517,50 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(result["matched"][0]["subscription_id"], "raced")
         self.assertEqual(result["conflicts_recovered"], 1)
 
+    def test_conflict_refresh_preserves_prior_successful_creations(self):
+        class PartialInventorySession:
+            def __init__(self):
+                self.get_calls = 0
+                self.post_calls = []
+            def get(self, url, **kwargs):
+                self.get_calls += 1
+                data = []
+                if self.get_calls == 2:
+                    data = [{
+                        "id": "raced-second", "type": "channel.raid", "version": "1",
+                        "status": "enabled", "condition": {"to_broadcaster_user_id": "c"},
+                        "transport": {"method": "websocket", "session_id": "s"},
+                    }]
+                return FakeResponse(status=200, payload={"data": data, "pagination": {}})
+            def post(self, url, **kwargs):
+                body = kwargs["json"]
+                self.post_calls.append(body["type"])
+                if body["type"] == "channel.raid":
+                    return FakeResponse(status=409, payload={})
+                return FakeResponse(status=202, payload={"data": [{
+                    "id": "created-first", "status": "enabled",
+                    "type": body["type"], "transport": {"session_id": "s"},
+                }]})
+        session = PartialInventorySession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        desired = [
+            {"type": "channel.chat.message", "version": "1",
+             "condition": {"broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+            {"type": "channel.raid", "version": "1",
+             "condition": {"to_broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+        ]
+        result = client.reconcile_subscriptions(desired, session_id="s")
+        self.assertEqual(session.post_calls, ["channel.chat.message", "channel.raid"])
+        self.assertEqual(session.get_calls, 2)
+        self.assertEqual(
+            {item["subscription_id"] for item in result["matched"]},
+            {"created-first", "raced-second"},
+        )
+        self.assertEqual(result["missing"], [])
+        self.assertEqual([item["subscription_id"] for item in result["created"]], ["created-first"])
+
     def test_reconcile_subscriptions_rejects_invalid_retry_bound_before_network(self):
         client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider())
         with self.assertRaises(ValueError):
