@@ -1032,11 +1032,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                       detail="The active chat provider is disconnected.")
             try:
                 delivery = adapter.send_chat(outbound)
-            except Exception as exc:
+            except BaseException as exc:
+                # Once the transport call begins, even a fatal adapter error
+                # leaves delivery outcome ambiguous. Never retry automatically:
+                # contain it at the final side-effect boundary and report unknown.
                 return DeliveryResult(
                     getattr(getattr(adapter, "identity", None), "provider", "runtime"),
                     outbound.platform, "unknown",
-                    detail=f"Provider delivery failed ({type(exc).__name__}).",
+                    detail=f"Provider delivery failed ({type(exc).__name__}); do not retry automatically.",
                 )
             return delivery
 
@@ -1060,7 +1063,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                                       detail="The active provider does not support moderation.")
             try:
                 result = moderator(user_id, duration_seconds, reason)
-            except Exception as exc:
+            except BaseException as exc:
+                # The provider may have applied the moderation operation before
+                # failing. Preserve the ambiguous outcome and prevent a worker
+                # from retrying a potentially duplicated side effect.
                 result = DeliveryResult("twitch", "twitch", "unknown",
                                         detail=f"Moderation outcome is unknown ({type(exc).__name__}); do not retry automatically.")
             self._record_moderation_audit("timeout", user_id, result)
