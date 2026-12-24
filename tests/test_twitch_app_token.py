@@ -114,6 +114,24 @@ class TwitchAppTokenTests(unittest.TestCase):
         provider.invalidate()
         self.assertEqual(provider.get_access_token(), "two")
 
+    def test_stale_rejection_does_not_invalidate_newer_cached_token(self):
+        session = FakeSession([self.response("old"), self.response("new")])
+        provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
+        self.assertEqual(provider.get_access_token(), "old")
+        provider.invalidate()
+        self.assertEqual(provider.get_access_token(), "new")
+        provider.invalidate("old")
+        self.assertEqual(provider.get_access_token(), "new")
+        self.assertEqual(len(session.calls), 2)
+
+    def test_rejected_token_invalidates_matching_cached_token(self):
+        session = FakeSession([self.response("old"), self.response("new")])
+        provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
+        self.assertEqual(provider.get_access_token(), "old")
+        provider.invalidate("old")
+        self.assertEqual(provider.get_access_token(), "new")
+        self.assertEqual(len(session.calls), 2)
+
     def test_changed_credentials_invalidate_cached_token(self):
         session = FakeSession([self.response("one"), self.response("two")])
         provider = TwitchAppTokenProvider(self.data, session=session, clock=self.clock)
