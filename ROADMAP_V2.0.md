@@ -19857,3 +19857,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-24 EventSub reconnect shutdown socket ownership — implemented, untested:** the WebSocket client now tracks every socket participating in a session handoff, not only the most recently published socket. `stop()` closes both the replacement and the still-live old socket, so a worker blocked while reading the old session during replacement welcome cannot outlive the shutdown deadline merely because the replacement was the active pointer. Socket cleanup removes each socket by object identity. Regression coverage and runtime acceptance remain open; no tests/build/runtime checks were run.
+
+
+**2026-12-24 EventSub handoff socket retirement — implemented, untested:** follow-up review of reconnect socket tracking found that successfully closed old-session sockets remained in the tracked-socket list until final worker cleanup. Repeated reconnects could therefore grow that list for the lifetime of the connection. Successful handoff now removes the old socket immediately in a `finally` block after close, including when the socket's close method raises. No tests or runtime checks were run; reconnect/shutdown acceptance remains open.
