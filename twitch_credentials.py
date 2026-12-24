@@ -20,6 +20,16 @@ def _credential_path(data_dir: Path) -> Path:
     return Path(data_dir) / _SECRET_NAME
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate JSON keys instead of silently accepting the last value."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Twitch credential storage contains duplicate fields.")
+        result[key] = value
+    return result
+
+
 def _read_file(data_dir: Path) -> dict[str, str] | None:
     path = _credential_path(data_dir)
     flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
@@ -40,7 +50,7 @@ def _read_file(data_dir: Path) -> dict[str, str] | None:
             raw = handle.read(_MAX_CREDENTIAL_BYTES + 1)
         if len(raw) > _MAX_CREDENTIAL_BYTES:
             raise ValueError("Twitch credential storage exceeds the size limit.")
-        payload: Any = json.loads(raw.decode("utf-8"))
+        payload: Any = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
         if not isinstance(payload, dict) or set(payload) != {"client_id", "client_secret"}:
             raise ValueError("Twitch credential storage has an invalid format.")
         return validate_twitch_credentials(payload)
