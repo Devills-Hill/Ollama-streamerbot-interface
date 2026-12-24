@@ -9,6 +9,7 @@ import json
 import os
 import stat
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -70,7 +71,7 @@ def validate_twitch_credentials(payload: object) -> dict[str, str]:
         raise ValueError("Twitch client ID must be non-empty bounded text.")
     if not isinstance(client_secret, str) or not client_secret.strip() or len(client_secret) > 4096:
         raise ValueError("Twitch client secret must be non-empty bounded text.")
-    if any(ord(char) < 32 for char in client_id + client_secret):
+    if any(unicodedata.category(char) == "Cc" for char in client_id + client_secret):
         raise ValueError("Twitch credentials must not contain control characters.")
     return {"client_id": client_id.strip(), "client_secret": client_secret.strip()}
 
