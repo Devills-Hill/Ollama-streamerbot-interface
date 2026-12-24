@@ -235,3 +235,7 @@ The native trigger router now treats a specific normalized subscription event ty
 ## Normalized-event nesting-depth containment
 
 The provider-neutral `NormalizedEvent` constructor now converts excessive JSON nesting that triggers `RecursionError` during canonical serialization into a bounded contract validation error. A 1,500-level nested mapping regression is committed but unexecuted. This is provider-contract hardening, not additional legacy sub-action parity or live acceptance.
+
+## Subscription gift-filter type validation
+
+The native trigger router now requires a present `channel.subscription` `is_gift` filter to be a boolean. Regression coverage rejects string, integer, null, list and mapping substitutes and confirms malformed definitions do not consume delivery claims. This is native trigger configuration hardening, not additional legacy sub-action parity. Tests remain unexecuted.
