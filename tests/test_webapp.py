@@ -5877,3 +5877,12 @@ class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
         source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         wrapper = source[source.index("const withSubactionSetWrite="):source.index("const renderSubactionSets=")]
         self.assertIn("recoveryInspectionGeneration++", wrapper)
+
+    def test_write_guard_releases_even_when_dashboard_rendering_throws(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        wrapper = source[source.index("const withSubactionSetWrite="):source.index("const renderSubactionSets=")]
+        self.assertLess(wrapper.index("try{"), wrapper.index("renderSubactionSets()"))
+        self.assertIn("finally{", wrapper)
+        self.assertIn("state.setsWriteInFlight=false", wrapper)
+        self.assertIn('console.error("Could not render reusable-set write state."', wrapper)
+        self.assertIn('console.error("Could not render reusable-set completion state."', wrapper)
