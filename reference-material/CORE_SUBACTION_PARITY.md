@@ -143,3 +143,8 @@ Reviewed the five Twitch channel reference pages (six operations) and added [`TW
 ### Twitch advertising sub-action contract audit
 
 Reviewed all four Twitch advertising reference pages and added [`TWITCH_ADVERTISING_SUBACTION_CONTRACT_GAPS.md`](TWITCH_ADVERTISING_SUBACTION_CONTRACT_GAPS.md). No native ad schedule, pre-roll, commercial or snooze action/transport was identified. Documented duration validation, distinct advertising authorization, output freshness, broadcaster identity and ambiguous side-effect handling. Verify current provider endpoint/scope contracts before implementation. No runtime code changed and no tests were run.
+
+
+### Twitch polls and predictions contract audit
+
+Reviewed ten Twitch poll/prediction sub-action pages and ten lifecycle trigger pages. Added [`TWITCH_POLLS_PREDICTIONS_CONTRACT_GAPS.md`](TWITCH_POLLS_PREDICTIONS_CONTRACT_GAPS.md). No native poll/prediction action definitions or EventSub trigger types/normalizers/subscriptions were identified in the inspected source. Documented missing create inputs, choice encoding, duration units, lifecycle distinctions, authorization, state reconciliation and event deduplication. No runtime code changed and no tests were run.
