@@ -20,6 +20,15 @@ _FIXTURE_FIELDS = {
 _REQUIRED_FIELDS = {"provider", "platform", "event_type", "data"}
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Offline event fixture contains a duplicate JSON key.")
+        result[key] = value
+    return result
+
+
 def parse_event_fixture(raw: str | bytes) -> list[NormalizedEvent]:
     """Parse a bounded version-1 JSON fixture into validated normalized events."""
     if isinstance(raw, bytes):
@@ -41,7 +50,7 @@ def parse_event_fixture(raw: str | bytes) -> list[NormalizedEvent]:
         raise ValueError("Offline event fixture must be text or bytes.")
 
     try:
-        document = json.loads(text)
+        document = json.loads(text, object_pairs_hook=_unique_object)
     except (TypeError, ValueError) as exc:
         raise ValueError("Offline event fixture is not valid JSON.") from exc
     if not isinstance(document, dict) or set(document) != {"schema_version", "events"}:
