@@ -6113,3 +6113,8 @@ The two installation-time active-journal checks now share the same stability exp
 ## Evidence-preview read/close error precedence — 2026-12-24
 
 `inspect_journal_evidence()` previously allowed an evidence descriptor close failure to replace an earlier read/validation error. It now attempts close once and preserves the primary error, chaining the close failure as secondary context. Added a combined read/close failure regression that verifies the evidence remains byte-for-byte unchanged. Source/test committed; execution remains pending. Phase 0 validation remains open.
+
+
+## Evidence-preview directory-open/cleanup precedence — 2026-12-24
+
+`inspect_journal_evidence()` now also preserves a recovery-directory validation or evidence-open failure when closing the pinned directory descriptor fails. If the evidence descriptor was already opened, it is closed best-effort before the primary error is re-raised with the directory-close failure chained. Added a combined evidence-open/directory-close regression, including unchanged evidence bytes and a single directory-close attempt. Source/test committed; execution remains pending. Phase 0 validation remains open.
