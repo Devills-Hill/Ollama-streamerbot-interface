@@ -18938,3 +18938,9 @@ Items below are moved verbatim from the active v1.2 roadmap. Their original sect
 - [x] Add a versioned, sanitized Streamer.bot transport fixture corpus for chat, follow, subscription, cheer, raid, stream lifecycle and OBS scene events, including duplicate delivery, ordered bursts and malformed envelopes. `tests/fixtures/streamerbot_events_v1.json` is replayed through the in-memory production packet dispatcher by `tests/test_streamerbot_event_fixtures.py`; this is transport/normalization coverage only.
 
 <!-- END SOURCE: ROADMAP_V1.2_FINISHED.md -->
+
+
+### Corrupt-journal evidence source stability
+- Evidence preservation now compares device, inode, size, modification time, change time and permission mode on the already-open source descriptor before accepting the copied bytes.
+- Added a POSIX regression that changes source mode during the copy and verifies preservation is rejected without changing source contents or publishing an evidence artifact.
+- Test execution and exact-HEAD validation remain pending.
