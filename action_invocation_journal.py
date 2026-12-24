@@ -511,7 +511,7 @@ def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
             except OSError:
                 pass
         # Return only a bounded category; never leak paths, file contents or OS details.
-        category = "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) else "preservation_failed"
+        category = "source_unsafe" if isinstance(exc, ValueError) else "preservation_failed"
         return {"status": "not_preserved", "category": category, "source_unchanged": True}
 
 
