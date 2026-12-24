@@ -90,12 +90,12 @@ class ActionQueueScheduler:
         for worker in self._workers:
             worker.start()
 
-    @staticmethod
     def _mark_journal_degraded(self) -> None:
         """Publish journal failure under the same lock used by admission and health reads."""
         with self._condition:
             self._journal_degraded = True
 
+    @staticmethod
     def _validate_limits(capacity: int, workers: int) -> None:
         if isinstance(capacity, bool) or not isinstance(capacity, int) or not 1 <= capacity <= MAX_QUEUE_CAPACITY:
             raise ValueError("Queue capacity must be between 1 and 1000.")
