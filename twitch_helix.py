@@ -7,6 +7,7 @@ import requests
 
 from provider_contracts import ViewerIdentity
 from twitch_app_token import TwitchAppTokenProvider, TwitchTokenError
+from twitch_http import read_bounded_json
 
 USERS_URL = "https://api.twitch.tv/helix/users"
 STREAMS_URL = "https://api.twitch.tv/helix/streams"
@@ -75,30 +76,32 @@ class TwitchHelixClient:
                     "Client-Id": self._client_id,
                 },
                 timeout=_TIMEOUT,
+                stream=True,
             )
         except TwitchTokenError:
             raise
         except requests.RequestException:
             raise TwitchHelixTransientError("Twitch user lookup could not reach the API.") from None
 
-        status = response.status_code
-        if status == 401:
-            self._tokens.invalidate()
-            raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
-        if status == 429:
-            raise TwitchHelixRateLimitError("Twitch user lookup is rate limited.")
-        if status >= 500:
-            raise TwitchHelixTransientError("Twitch user lookup is temporarily unavailable.")
-        if status != 200:
-            raise TwitchHelixRequestError("Twitch user lookup was rejected.")
-
-        content = getattr(response, "content", None)
-        if isinstance(content, (bytes, bytearray)) and len(content) > _MAX_RESPONSE_BYTES:
-            raise TwitchHelixRequestError("Twitch user lookup returned an oversized response.")
         try:
-            payload: Any = response.json()
-        except (ValueError, TypeError):
-            raise TwitchHelixRequestError("Twitch user lookup returned invalid JSON.") from None
+            status = response.status_code
+            if status == 401:
+                self._tokens.invalidate()
+                raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch user lookup is rate limited.")
+            if status >= 500:
+                raise TwitchHelixTransientError("Twitch user lookup is temporarily unavailable.")
+            if status != 200:
+                raise TwitchHelixRequestError("Twitch user lookup was rejected.")
+            try:
+                payload: Any = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch user lookup returned invalid or oversized JSON.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch user lookup response was interrupted.") from None
+        finally:
+            response.close()
         if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
             raise TwitchHelixRequestError("Twitch user lookup returned an invalid response.")
         if len(payload["data"]) > _MAX_LOOKUPS:
@@ -140,23 +143,25 @@ class TwitchHelixClient:
             raise
         except requests.RequestException:
             raise TwitchHelixTransientError("Twitch stream lookup could not reach the API.") from None
-        status = response.status_code
-        if status == 401:
-            self._tokens.invalidate()
-            raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
-        if status == 429:
-            raise TwitchHelixRateLimitError("Twitch stream lookup is rate limited.")
-        if status >= 500:
-            raise TwitchHelixTransientError("Twitch stream lookup is temporarily unavailable.")
-        if status != 200:
-            raise TwitchHelixRequestError("Twitch stream lookup was rejected.")
-        content = getattr(response, "content", None)
-        if isinstance(content, (bytes, bytearray)) and len(content) > _MAX_RESPONSE_BYTES:
-            raise TwitchHelixRequestError("Twitch stream lookup returned an oversized response.")
         try:
-            payload: Any = response.json()
-        except (ValueError, TypeError):
-            raise TwitchHelixRequestError("Twitch stream lookup returned invalid JSON.") from None
+            status = response.status_code
+            if status == 401:
+                self._tokens.invalidate()
+                raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch stream lookup is rate limited.")
+            if status >= 500:
+                raise TwitchHelixTransientError("Twitch stream lookup is temporarily unavailable.")
+            if status != 200:
+                raise TwitchHelixRequestError("Twitch stream lookup was rejected.")
+            try:
+                payload: Any = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch stream lookup returned invalid or oversized JSON.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch stream lookup response was interrupted.") from None
+        finally:
+            response.close()
         if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
             raise TwitchHelixRequestError("Twitch stream lookup returned an invalid response.")
         if len(payload["data"]) > len(ids):
