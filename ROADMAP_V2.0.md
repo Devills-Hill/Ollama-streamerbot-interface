@@ -4537,3 +4537,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Disable recovery inspection and restore controls during competing library mutations.
 - [x] Add regression coverage for recovery guard usage, in-guard refresh and control disabling.
 - [ ] Execute focused API/dashboard tests and browser acceptance for recovery racing with import/save/update/delete. No GitHub Actions.
+
+## Native Actions — reusable-set recovery inspection race protection — December 24, 2026
+
+- [x] Give recovery inspections a monotonically increasing generation so older concurrent health/preview responses cannot overwrite newer results.
+- [x] Invalidate in-flight recovery inspections when a library mutation begins.
+- [x] Disable restore while a new inspection is pending and ignore stale success/failure responses.
+- [x] Add regression coverage for concurrent inspection responses and mutation invalidation.
+- [ ] Execute focused API/dashboard tests and browser acceptance for overlapping inspections and mutation-start races. No GitHub Actions.
