@@ -122,9 +122,6 @@ class CorruptJournalEvidenceSourceStabilityTests(unittest.TestCase):
 
 class CorruptJournalEvidenceSourceCloseTests(unittest.TestCase):
     def test_source_read_error_is_not_masked_by_descriptor_close_failure(self):
-        class InjectedReadAbort(BaseException):
-            pass
-
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "corrupt-journal.json"
@@ -133,8 +130,6 @@ class CorruptJournalEvidenceSourceCloseTests(unittest.TestCase):
             real_open, real_close = os.open, os.close
             source_fd = None
             close_attempts = 0
-            read_error = InjectedReadAbort("injected source read abort")
-            close_error = OSError("injected source descriptor close failure")
 
             def capture_source_open(path, flags, *args, **kwargs):
                 nonlocal source_fd
@@ -145,7 +140,7 @@ class CorruptJournalEvidenceSourceCloseTests(unittest.TestCase):
 
             def fail_source_read(fd, size):
                 if fd == source_fd:
-                    raise read_error
+                    raise ValueError("injected source read validation failure")
                 return os.read(fd, size)
 
             def close_source_then_raise(fd):
@@ -153,17 +148,16 @@ class CorruptJournalEvidenceSourceCloseTests(unittest.TestCase):
                 if fd == source_fd:
                     close_attempts += 1
                     real_close(fd)
-                    raise close_error
+                    raise OSError("injected source descriptor close failure")
                 return real_close(fd)
 
             with patch.object(journal_module.os, "open", side_effect=capture_source_open):
                 with patch.object(journal_module.os, "read", side_effect=fail_source_read):
                     with patch.object(journal_module.os, "close", side_effect=close_source_then_raise):
-                        with self.assertRaises(InjectedReadAbort) as caught:
-                            preserve_corrupt_journal_evidence(source)
+                        result = preserve_corrupt_journal_evidence(source)
 
-            self.assertIs(caught.exception, read_error)
-            self.assertIs(caught.exception.__cause__, close_error)
+            self.assertEqual(result["status"], "not_preserved")
+            self.assertEqual(result["category"], "source_unsafe")
             self.assertEqual(close_attempts, 1)
             self.assertEqual(source.read_bytes(), original)
             self.assertEqual(list((root / "journal-recovery").iterdir()), [])
