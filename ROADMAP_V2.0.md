@@ -6063,3 +6063,8 @@ Review found that a complete pre-restore backup could be retained after `fsync()
 ## Candidate publication descriptor-close uncertainty — 2026-12-24
 
 The candidate-copy path already reported directory `fsync()` failure after atomic rename, but its final pinned recovery-directory descriptor close could still escape as a generic `OSError` after publication. It now raises `JournalCandidateDurabilityUncertain` with the published candidate filename and digest when that late close fails. The uncertainty classification is gated on successful rename, so pre-publication cleanup failures are not mislabeled. Added a regression that injects the final directory-close failure and verifies the candidate bytes, digest and unchanged source evidence. Source/test committed; not executed. Phase 0 validation remains open.
+
+
+## Candidate publication tracking correction — 2026-12-24
+
+A follow-up exact-source review caught an ordering defect in the newly added late-close reporting path: the candidate digest was referenced before assignment, and the post-rename publication flag was not set. Both are corrected: the digest is computed before publication metadata is recorded, and the durability-uncertain close path is enabled only after `os.rename()` succeeds. The existing injected-close regression exercises the resulting published-candidate identity path. Source correction committed; execution remains pending.
