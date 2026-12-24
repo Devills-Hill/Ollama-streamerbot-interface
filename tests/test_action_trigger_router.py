@@ -738,3 +738,14 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
             "event_types":["channel.subscription.end"],
         })]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
+    def test_non_twitch_channel_scope_is_not_inferred_as_account_identity(self):
+        event = NormalizedEvent(
+            provider="youtube", platform="youtube", event_type="channel.follow",
+            channel_id="channel-yt-1", actor_id="viewer-yt-1",
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="youtube-no-account", data={},
+        )
+        matches = NativeActionTriggerRouter().route(event, [action("follow", "channel.follow")])
+        self.assertEqual(len(matches), 1)
+        self.assertIsNone(matches[0][1].arguments.snapshot()["account_id"])
