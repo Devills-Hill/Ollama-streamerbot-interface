@@ -345,3 +345,8 @@ Candidate creation now reports `JournalCandidateDurabilityUncertain` with filena
 ## P0 candidate publication tracking correction — 2026-12-24
 
 Corrected digest initialization and the post-rename publication flag for candidate directory-close uncertainty reporting. Only successfully renamed candidates are reported as published uncertainty. Existing regression covers this path; committed, not executed.
+
+
+## P0 candidate descriptor close no-retry — 2026-12-24
+
+The candidate writer now avoids retrying a failed file-descriptor close, preventing a possible close of a reused descriptor. Publication aborts and temporary cleanup is attempted. Regression verifies exactly one close attempt and no candidate/temp artifact; committed, not executed.
