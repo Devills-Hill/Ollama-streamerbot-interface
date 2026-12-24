@@ -354,3 +354,8 @@ Restore confirmation now validates stable active-journal descriptor metadata acr
 ### V2.0 recovery infrastructure follow-up — pinned verification
 
 The pinned active-journal restore verification now checks stable device/inode, size, timestamps and mode, and preserves read-error precedence over descriptor-close failure. Regression committed but not executed. This is recovery infrastructure hardening, not a Core sub-action parity claim.
+
+
+## Cross-cutting recovery safety — evidence preview close precedence
+
+Evidence preview now preserves the primary read/validation error when closing its pinned evidence descriptor also fails. The close error is chained and close is attempted once; regression confirms evidence bytes remain unchanged. Recovery safety only, not a Core sub-action implementation claim. Committed, not executed.
