@@ -230,3 +230,8 @@ The trigger router now rejects present null, empty or non-string values for comm
 ## Authoritative subscription subtype matching
 
 The native trigger router now treats a specific normalized subscription event type as authoritative when deriving gift status. Only a generic `channel.subscription` envelope may use a recognized subtype from payload metadata; malformed generic-envelope subtype values and contradictory subtype/gift metadata fail closed. Regression coverage includes malformed list/mapping/non-string subtype values and is committed but unexecuted. This is native event-routing hardening, not additional legacy sub-action parity or live acceptance.
+
+
+## Normalized-event nesting-depth containment
+
+The provider-neutral `NormalizedEvent` constructor now converts excessive JSON nesting that triggers `RecursionError` during canonical serialization into a bounded contract validation error. A 1,500-level nested mapping regression is committed but unexecuted. This is provider-contract hardening, not additional legacy sub-action parity or live acceptance.
