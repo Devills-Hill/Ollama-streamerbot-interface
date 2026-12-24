@@ -444,3 +444,6 @@ Pinned-directory cleanup follow-up: ownership is relinquished before closing the
 
 
 **P0 journal evidence cleanup follow-up:** source read/validation errors during corrupt-journal evidence preservation remain primary when source descriptor close also fails; the close error is chained and close is attempted once. Regression committed, not executed. This is baseline recovery reliability only; Twitch parity and P0 validation remain open.
+
+
+**P0 journal evidence-copy cleanup follow-up:** destination write/fsync failures during corrupt-journal evidence preservation remain primary when destination descriptor close also fails; the close error is chained and close is attempted once. Regression committed, not executed. This is baseline recovery reliability only; Twitch parity and P0 validation remain open.
