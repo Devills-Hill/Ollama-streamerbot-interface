@@ -165,6 +165,40 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(reward["type"], "channel.channel_points_custom_reward_redemption.add")
         self.assertEqual(session.calls[-1]["headers"]["Authorization"], "Bearer broadcaster-user-token")
 
+    def test_channel_subscription_family_preserves_partial_success(self):
+        class TokenProvider:
+            def get_valid_access_token(self):
+                return "broadcaster-user-token"
+        class Response:
+            def __init__(self, event_type):
+                self.status_code = 202
+                self.event_type = event_type
+            def json(self):
+                if self.event_type == "channel.subscription.gift":
+                    return {"data": []}
+                return {"data": [{
+                    "id": "sub-" + self.event_type,
+                    "status": "enabled", "type": self.event_type,
+                    "transport": {"session_id": "session-1"},
+                }]}
+        class Session:
+            def __init__(self): self.calls = []
+            def post(self, url, **kwargs):
+                event_type = kwargs["json"]["type"]
+                self.calls.append(event_type)
+                return Response(event_type)
+        session = Session()
+        client = TwitchEventSubSubscriptionClient("client-id", TokenProvider(), session=session)
+        result = client.subscribe_channel_subscriptions(
+            broadcaster_user_id="channel-1", session_id="session-1",
+        )
+        self.assertEqual(len(session.calls), 4)
+        self.assertEqual(result["channel.subscribe"]["status"], "enabled")
+        self.assertEqual(result["channel.subscription.gift"]["status"], "unavailable")
+        self.assertEqual(result["channel.subscription.gift"]["reason"], "TwitchEventSubError")
+        self.assertEqual(result["channel.subscription.message"]["status"], "enabled")
+        self.assertEqual(result["channel.subscription.end"]["status"], "enabled")
+
     def test_parse_validates_json_envelope_and_frame_size(self):
         parsed = parse_eventsub_frame(json.dumps(self.frame()))
         self.assertEqual(parsed["metadata"]["message_id"], "delivery-1")
