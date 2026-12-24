@@ -265,3 +265,6 @@ The HeadlessRuntime replay harness previously could return success when an admit
 
 
 **P1 recovery-diagnostics boundary follow-up:** the unavailable-journal sentinel referenced an unverified-evidence inventory value without accepting it in its constructor. The constructor contract is now consistent, and tests cover sentinel snapshot propagation, symlink-safe entry/directory handling and the 16-item inventory bound. Tests remain unexecuted; P0 validation remains open.
+
+
+**P1 forensic inventory validation follow-up:** added explicit regressions distinguishing a missing recovery directory (`clear`) from a present but permissive directory (`unavailable`), including proof that unsafe directory contents are not enumerated. Tests are committed but unexecuted; P0 validation remains open.
