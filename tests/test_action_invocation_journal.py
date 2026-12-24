@@ -1487,3 +1487,44 @@ class UnverifiedEvidenceInventoryTests(unittest.TestCase):
             after = partial.stat()
             self.assertEqual((before.st_ino, before.st_size, before.st_mtime_ns),
                              (after.st_ino, after.st_size, after.st_mtime_ns))
+
+
+    def test_inventory_reports_symlink_entries_without_following_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            target = recovery / "target"
+            target.write_bytes(b"do not follow")
+            link = recovery / "native_action_invocations-link.evidence"
+            link.symlink_to(target)
+            inventory = journal_module.inspect_unverified_evidence_files(recovery)
+            self.assertEqual(inventory["status"], "detected")
+            self.assertEqual(inventory["items"][0]["category"], "not_regular")
+            self.assertEqual(target.read_bytes(), b"do not follow")
+
+    def test_inventory_is_bounded_and_signals_truncation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recovery = Path(directory) / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            for index in range(18):
+                (recovery / f"native_action_invocations-{index}.evidence").write_bytes(b"x")
+            inventory = journal_module.inspect_unverified_evidence_files(recovery)
+            self.assertEqual(inventory["count"], 16)
+            self.assertEqual(len(inventory["items"]), 16)
+            self.assertTrue(inventory["truncated"])
+
+    def test_symlinked_recovery_directory_is_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real = root / "real"
+            real.mkdir(mode=0o700)
+            link = root / "journal-recovery"
+            link.symlink_to(real, target_is_directory=True)
+            inventory = journal_module.inspect_unverified_evidence_files(link)
+            self.assertEqual(inventory["status"], "unavailable")
+
+    def test_unavailable_journal_preserves_unverified_evidence_inventory(self):
+        inventory = {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+        journal = journal_module.UnavailableActionInvocationJournal(evidence_artifacts=inventory)
+        self.assertEqual(journal.snapshot()["recovery"]["unverified_evidence_files"], inventory)
