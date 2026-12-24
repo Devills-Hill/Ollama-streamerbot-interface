@@ -257,6 +257,18 @@ class TwitchEventSubTests(unittest.TestCase):
                                   "followed_at": "2026-12-23T12:00:00Z"}},
         }
 
+    def test_fatal_event_callback_is_contained_as_transient_delivery_failure(self):
+        from twitch_eventsub import TwitchEventSubTransientError
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(),
+            on_event=lambda event: (_ for _ in ()).throw(SystemExit("callback failure")),
+        )
+        with self.assertRaises(TwitchEventSubTransientError) as raised:
+            client._handle_frame(self.frame())
+        self.assertIn("callback failed", str(raised.exception))
+        self.assertNotIn("callback failure", str(raised.exception))
+
     def test_follow_subscription_v2_and_normalization(self):
         body = build_follow_subscription(
             broadcaster_user_id="channel-1", moderator_user_id="bot-1", session_id="session-1",
