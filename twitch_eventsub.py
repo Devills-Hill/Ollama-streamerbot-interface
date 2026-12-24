@@ -861,6 +861,7 @@ class TwitchEventSubWebSocketClient:
         self._socket_lock = threading.Lock()
         self._socket = None
         self._state_lock = threading.Lock()
+        self._status_lock = threading.RLock()
         self._state = "stopped"
         self._last_activity = 0.0
         self._keepalive_timeout = 10
@@ -872,17 +873,21 @@ class TwitchEventSubWebSocketClient:
             return self._state
 
     def _set_state(self, state, detail=""):
-        # A late worker callback must not report an active connection after
-        # stop() has requested shutdown. Terminal outcomes remain reportable.
-        if self._stop.is_set() and state not in {
-                "stopping", "stopped", "authorization_revoked", "authorization_error"}:
-            return
-        with self._state_lock:
-            self._state = state
-        try:
-            self.on_status(state, detail[:160] if isinstance(detail, str) else "")
-        except Exception:
-            pass
+        # Serialize state decisions and notifications so an older callback
+        # cannot be delivered after a newer shutdown status.
+        with self._status_lock:
+            with self._state_lock:
+                # stop() sets the event while holding this same state lock.
+                # Checking here makes the shutdown boundary atomic with state
+                # publication, rather than relying on a racy pre-lock check.
+                if self._stop.is_set() and state not in {
+                        "stopping", "stopped", "authorization_revoked", "authorization_error"}:
+                    return
+                self._state = state
+            try:
+                self.on_status(state, detail[:160] if isinstance(detail, str) else "")
+            except Exception:
+                pass
 
     def _publish_socket(self, sock):
         """Publish a connected socket unless shutdown has already begun."""
@@ -910,7 +915,8 @@ class TwitchEventSubWebSocketClient:
     def stop(self, timeout=5):
         with self._lifecycle_lock:
             with self._socket_lock:
-                self._stop.set()
+                with self._state_lock:
+                    self._stop.set()
                 sock = self._socket
             if sock is not None:
                 try:
