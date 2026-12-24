@@ -385,3 +385,8 @@ The restore path's initial active-journal confirmation read now checks descripto
 ### V2.0 P0 recovery follow-up — pinned verification
 
 Restore's pinned active-journal verification now validates stable descriptor metadata and preserves the primary read failure if close also fails. Regression committed but not executed; no Twitch live-provider acceptance is implied and P0 remains open.
+
+
+## P0 evidence-preview close precedence — 2026-12-24
+
+Evidence preview read/validation failures remain primary if descriptor close also fails; the close error is chained and the descriptor is closed once. Regression verifies unchanged evidence bytes. Committed, not executed; exact-HEAD P0 validation remains open.
