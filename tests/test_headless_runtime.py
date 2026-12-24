@@ -3625,6 +3625,32 @@ class NativeCommandRedeemAIPromptTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+
+    def test_ai_preview_runs_real_response_generation_without_sending(self):
+        runtime = self.make_runtime()
+        runtime._model_id = lambda current: "test-model"
+        calls = []
+        runtime._llama_inference = lambda *args, **kwargs: (
+            calls.append((args, kwargs)) or
+            {"choices": [{"message": {"content": "Preview response"}}]}
+        )
+        try:
+            result = runtime.preview_native_command_redeem(
+                {"mode": "ai_prompt", "prompt": "Be concise."},
+                {"kind": "command", "command": "!hello", "user": "Viewer",
+                 "input": "untrusted input"},
+                {"roll": 4},
+            )
+            self.assertEqual(result["response"], "Preview response")
+            self.assertEqual(result["chunks"], ["Preview response"])
+            self.assertFalse(result["sent"])
+            messages = calls[0][0][2]
+            self.assertIn("Creator instructions (trusted configuration)", messages[0]["content"])
+            self.assertNotIn("untrusted input", messages[0]["content"])
+            self.assertIn('"input":"untrusted input"', messages[1]["content"])
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_ai_prompt_does_not_send_when_runtime_generation_is_stale(self):
         from types import SimpleNamespace
 
