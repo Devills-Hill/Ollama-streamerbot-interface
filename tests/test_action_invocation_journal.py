@@ -2607,9 +2607,11 @@ class JournalWriteRawDescriptorCleanupTests(unittest.TestCase):
                 os.fstat(captured[0][0])
 
     def test_fchmod_failure_closes_raw_temp_descriptor(self):
-        with patch.object(journal_module.os, "fchmod", side_effect=OSError("injected fchmod failure")) as failure:
-            self._exercise_setup_failure(failure)
+        self._exercise_setup_failure(
+            patch.object(journal_module.os, "fchmod", side_effect=OSError("injected fchmod failure"))
+        )
 
     def test_fdopen_failure_closes_raw_temp_descriptor(self):
-        with patch.object(journal_module.os, "fdopen", side_effect=OSError("injected fdopen failure")) as failure:
-            self._exercise_setup_failure(failure)
+        self._exercise_setup_failure(
+            patch.object(journal_module.os, "fdopen", side_effect=OSError("injected fdopen failure"))
+        )
