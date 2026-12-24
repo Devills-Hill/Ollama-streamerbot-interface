@@ -264,7 +264,7 @@ class ActionQueueScheduler:
                 and running.status == "running"
             )
             configured_worker_limit = (queue.workers * queue.action_worker_percent + 99) // 100
-            action_worker_limit = min(queue.workers, max(2, configured_worker_limit))
+            action_worker_limit = min(queue.workers, max(1, configured_worker_limit))
             if not job.allow_concurrent and job.action_id in self._active_serial_actions:
                 continue
             if job.allow_concurrent and active_for_action >= action_worker_limit:
