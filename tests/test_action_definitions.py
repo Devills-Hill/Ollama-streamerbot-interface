@@ -869,3 +869,26 @@ class RewardRedemptionUpdateTriggerDefinitionTests(unittest.TestCase):
                 "type": "channel.reward_redemption_update", "enabled": True, "config": config}]
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(definition)
+
+
+
+class SubscriptionEventTypeFilterDefinitionTests(unittest.TestCase):
+    def test_subscription_trigger_accepts_supported_event_subtypes(self):
+        definition = sample_action()
+        definition["triggers"] = [{
+            "id": "subscription", "type": "channel.subscription", "enabled": True,
+            "config": {"event_types": ["channel.subscription.gift", "channel.subscription.end"]},
+        }]
+        normalized = validate_action_definition(definition)
+        self.assertEqual(normalized["triggers"][0]["config"]["event_types"],
+                         ["channel.subscription.gift", "channel.subscription.end"])
+
+    def test_subscription_trigger_rejects_empty_duplicate_and_unknown_subtypes(self):
+        for event_types in ([], ["channel.subscribe", "channel.subscribe"], ["channel.cheer"], "channel.subscribe"):
+            definition = sample_action()
+            definition["triggers"] = [{
+                "id": "subscription", "type": "channel.subscription", "enabled": True,
+                "config": {"event_types": event_types},
+            }]
+            with self.subTest(event_types=event_types), self.assertRaisesRegex(ValueError, "event_types"):
+                validate_action_definition(definition)
