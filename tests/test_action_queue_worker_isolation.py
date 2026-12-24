@@ -182,3 +182,31 @@ class QueueWorkerIsolationTests(unittest.TestCase):
                 scheduler.submit("must-remain-blocked", lambda _cancel: None)
         finally:
             scheduler.shutdown(wait=True, timeout=2)
+
+    def test_fatal_pending_journal_error_degrades_admission(self):
+        class FatalPendingJournal:
+            unavailable = False
+
+            def record(self, job_id, action_id, queue_id, state):
+                if state == "pending":
+                    raise SystemExit("journal backend terminated during admission write")
+
+        scheduler = ActionQueueScheduler(
+            default_capacity=2,
+            default_workers=1,
+            invocation_journal=FatalPendingJournal(),
+        )
+        invoked = threading.Event()
+        try:
+            with self.assertRaises(SystemExit):
+                scheduler.submit("fatal-pending-journal", lambda _cancel: invoked.set())
+
+            health = scheduler.lifecycle_snapshot()
+            self.assertTrue(health["invocation_journal_degraded"])
+            self.assertEqual(health["workers_alive"], 8)
+            self.assertFalse(invoked.is_set())
+            with self.assertRaises(OSError):
+                scheduler.submit("blocked-after-fatal-admission", lambda _cancel: invoked.set())
+            self.assertFalse(invoked.is_set())
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
