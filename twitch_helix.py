@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
+import re
 from typing import Any, Iterable
 
 import requests
@@ -182,10 +184,23 @@ class TwitchHelixClient:
             if not isinstance(item, dict):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
             user_id, stream_id, started_at = item.get("user_id"), item.get("id"), item.get("started_at")
+            timestamp_valid = (
+                isinstance(started_at, str)
+                and len(started_at) <= 80
+                and re.fullmatch(
+                    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})",
+                    started_at,
+                ) is not None
+            )
+            if timestamp_valid:
+                try:
+                    datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+                except ValueError:
+                    timestamp_valid = False
             if (not isinstance(user_id, str) or user_id not in ids
                     or user_id in seen_user_ids
                     or not isinstance(stream_id, str) or not stream_id.strip()
-                    or not isinstance(started_at, str) or not started_at.strip() or len(started_at) > 80):
+                    or not timestamp_valid):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
             seen_user_ids.add(user_id)
             streams.append({"user_id": user_id, "stream_id": stream_id, "started_at": started_at})
