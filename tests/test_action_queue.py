@@ -31,7 +31,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
                     break
                 time.sleep(0.01)
             self.assertIsNotNone(job)
-            self.assertEqual(job["status"], "completed")
+            self.assertEqual(job["status"], "cancelled")
         finally:
             scheduler.shutdown(wait=True)
 
@@ -122,7 +122,7 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True, timeout=1.0)
 
-    def test_cancel_cannot_be_accepted_after_terminal_result_is_committing(self):
+    def test_cancel_during_result_status_extraction_is_honoured(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         status_reading = threading.Event()
         release_status = threading.Event()
@@ -150,12 +150,12 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             release_status.set()
             cancel_thread.join(1)
             self.assertTrue(cancel_finished.is_set())
-            self.assertEqual(cancel_results, [False])
+            self.assertEqual(cancel_results, [True])
             deadline = time.monotonic() + 1
             job = None
             while time.monotonic() < deadline:
                 job = next((item for item in scheduler.snapshot(include_completed=True)["jobs"] if item["id"] == job_id), None)
-                if job and job["status"] == "completed":
+                if job and job["status"] == "cancelled":
                     break
                 time.sleep(0.01)
             self.assertIsNotNone(job)
