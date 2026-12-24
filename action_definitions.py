@@ -142,10 +142,17 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if set(config) != {"milliseconds"}:
                 raise ValueError("Delay contains unsupported configuration fields.")
         if kind == "random.number":
-            low, high = config.get("minimum"), config.get("maximum")
-            if any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high)) or low > high or low < -1_000_000_000 or high > 1_000_000_000:
-                raise ValueError("Random number bounds must be ordered integers within the supported range.")
-            if set(config) - {"minimum", "maximum", "variable"}:
+            mode = config.get("mode", "between")
+            if mode not in {"between", "float"}:
+                raise ValueError("Random number mode must be between or float.")
+            if mode == "between":
+                low, high = config.get("minimum"), config.get("maximum")
+                if (any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high))
+                        or low > high or low < -1_000_000_000 or high > 1_000_000_000):
+                    raise ValueError("Random number bounds must be ordered integers within the supported range.")
+            elif set(config) & {"minimum", "maximum"}:
+                raise ValueError("Float random mode does not accept integer bounds.")
+            if set(config) - {"mode", "minimum", "maximum", "variable"}:
                 raise ValueError("Random number contains unsupported configuration fields.")
         if kind == "variable.set":
             _bounded_text(config.get("name"), "Variable name", 64)
