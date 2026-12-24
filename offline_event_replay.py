@@ -326,6 +326,7 @@ def execute_runtime_event_fixture(
             _reject_nondeterministic_steps(saved_action.get("subactions", []))
 
         runtime.native_twitch_adapter = FakeConnectedAdapter()
+        consumer_error_count_before = runtime._event_consumer_error_count
         runtime.connected.set()
         runtime.stream_live.set()
         runtime.stream_state = "live"
@@ -353,7 +354,7 @@ def execute_runtime_event_fixture(
             # The consumer always calls task_done(), including after an
             # unhandled event exception. Queue drainage alone therefore does
             # not prove that the fixture was processed successfully.
-            if runtime._last_error:
+            if runtime._event_consumer_error_count > consumer_error_count_before:
                 raise RuntimeError("Offline runtime event consumer reported an error.")
             terminal = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}
             jobs_by_id: dict[str, dict[str, Any]] = {}
