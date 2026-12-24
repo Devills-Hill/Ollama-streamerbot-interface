@@ -317,6 +317,22 @@ def _unique_eventsub_json_object(pairs):
     return result
 
 
+def _validate_eventsub_unicode(value: Any) -> None:
+    pending = [value]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, str):
+            try:
+                current.encode("utf-8")
+            except UnicodeEncodeError:
+                raise TwitchEventSubError("EventSub frame is not valid UTF-8.") from None
+        elif isinstance(current, dict):
+            pending.extend(current.keys())
+            pending.extend(current.values())
+        elif isinstance(current, list):
+            pending.extend(current)
+
+
 def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
     if isinstance(raw, bytes):
         if len(raw) > _MAX_FRAME_BYTES:
@@ -341,6 +357,7 @@ def parse_eventsub_frame(raw: str | bytes) -> dict[str, Any]:
         )
     except (ValueError, TypeError):
         raise TwitchEventSubError("EventSub frame is not valid JSON.") from None
+    _validate_eventsub_unicode(payload)
     frame = _object(payload, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     message_type = metadata.get("message_type")
