@@ -18,6 +18,25 @@ class CommandRedeemProfileTests(unittest.TestCase):
         value.update(changes)
         return validate_profile(value)
 
+    def test_template_supports_twitch_redemption_attribution_placeholders(self):
+        context = {
+            "user": "Viewer", "user_id": "123456",
+            "redeemer_user_id": "123456", "redeemer_login": "viewer_login",
+            "redeemer_display_name": "Viewer Name", "redemption_id": "redemption-uuid",
+            "redeemed_at": "2026-12-24T12:00:00Z", "reward": "Hydrate",
+            "reward_cost": 100, "input": "blue", "channel": "streamer",
+        }
+        rendered = render_template(
+            "{redeemer_display_name} (@{redeemer_login}, {redeemer_user_id}) "
+            "redeemed {reward} [{redemption_id}] for {reward_cost}: {input} at {redeemed_at}",
+            context, {},
+        )
+        self.assertEqual(
+            rendered,
+            "Viewer Name (@viewer_login, 123456) redeemed Hydrate [redemption-uuid] "
+            "for 100: blue at 2026-12-24T12:00:00Z",
+        )
+
     def test_profiles_default_to_disabled_and_observe_only(self):
         profile = validate_profile({"id": "twitch:redeem:reward-1", "kind": "redeem",
                                     "display_name": "Mystery reward"})
