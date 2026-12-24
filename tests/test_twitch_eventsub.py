@@ -1355,6 +1355,7 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
             "wss://eventsub.wss.twitch.tv:invalid/ws",
             "wss://eventsub.wss.twitch.tv/ws?reconnect=1\\r\\nHost:attacker.invalid",
             "wss://eventsub.wss.twitch.tv/ws?reconnect=1\\t",
+            "wss://eventsub.wss.twitch.tv/ws?" + "a" * 4100,
         ):
             with self.subTest(url=url):
                 with self.assertRaises(TwitchEventSubError):
