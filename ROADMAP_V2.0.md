@@ -159,6 +159,8 @@ The previous roadmap records substantial foundations in these areas:
 
 **2026-12-24 Native Actions per-queue health diagnostics — implemented, untested:** the authenticated Actions health snapshot now includes a bounded operational record for each configured queue: idle/busy/pending/full/paused state, pending capacity utilization, pending/running counts, worker allocation and oldest pending/running age. The dashboard renders these queue-specific values instead of exposing only aggregate scheduler pressure, making a saturated or paused queue distinguishable from a healthy idle queue. Added a regression to the existing queue-health test. No tests, compilation, build or browser checks were run per owner direction; queue acceptance remains open.
 
+**2026-12-24 Core Break control-flow slice — implemented, untested:** added `logic.break` as an explicit Core-facing action type. It uses the engine's successful action-stop signal, preserves completed status, and records remaining siblings/nested descendants as skipped. Added schema allowlisting, offline-safe classification and an editor palette entry, plus an unexecuted execution regression. This is a native semantic mapping only; upstream serialized contract parity and runtime acceptance remain open. No tests/builds/browser checks were run by owner direction.
+
 ## 4. Prioritized delivery plan
 
 Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
