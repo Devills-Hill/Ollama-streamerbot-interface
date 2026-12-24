@@ -372,7 +372,7 @@ class NativeActionService:
                 def normalize_line(raw_line):
                     rendered = raw_line
                     if parse_variables:
-                        rendered = re.sub(r"%([A-Za-z_][A-Za-z0-9_.-]{0,63})%", r"${\\1}", rendered)
+                        rendered = re.sub(r"%([A-Za-z_][A-Za-z0-9_.-]{0,63})%", r"${\1}", rendered)
                         rendered = interpolate_template(rendered, context.arguments, context.variables)
                     if auto_type:
                         stripped = rendered.strip()
@@ -383,7 +383,7 @@ class NativeActionService:
                                 return int(stripped)
                             except ValueError:
                                 pass
-                        if re.fullmatch(r"[+-]?(?:[0-9]+\\.[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?", stripped):
+                        if re.fullmatch(r"[+-]?(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", stripped):
                             try:
                                 return float(stripped)
                             except ValueError:
