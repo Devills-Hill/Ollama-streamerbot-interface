@@ -6049,7 +6049,8 @@ class Handler(BaseHTTPRequestHandler):
                         })
                         self.send_json(200, {"updated": True, **result})
                 except PermissionError:
-                    self.send_json(403, {"error": "The broadcaster account lacks the required redemption scope. Reconnect it to grant channel:manage:redemptions."})
+                    required_scope = "channel:read:redemptions" if payload.get("action") == "list" else "channel:manage:redemptions"
+                    self.send_json(403, {"error": "The broadcaster account lacks the required redemption scope. Reconnect it to grant " + required_scope + "."})
                 except (ConnectionError, OSError):
                     self.send_json(502, {"error": "Twitch did not confirm the redemption operation. Check its current status before retrying."})
                 return
