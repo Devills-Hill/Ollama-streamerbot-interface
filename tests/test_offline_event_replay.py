@@ -61,6 +61,16 @@ def executable_action():
     }
 
 
+
+def executable_moderation_action():
+    definition = executable_action()
+    definition["subactions"] = [{
+        "id": "timeout-1", "type": "moderation.timeout", "enabled": True,
+        "name": "Timeout", "config": {"duration_seconds": 60, "reason": "Offline replay test"},
+    }]
+    return definition
+
+
 class OfflineEventReplayTests(unittest.TestCase):
 
     def test_execution_replay_uses_native_queue_and_captures_chat_in_fake_sink(self):
@@ -89,6 +99,14 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(len(result["jobs"]), 2)
         self.assertEqual([job["status"] for job in result["jobs"]], ["completed", "completed"])
         self.assertEqual(len(result["fake_outputs"]), 2)
+
+
+    def test_execution_replay_fails_closed_for_moderation_without_provider_callback(self):
+        result = execute_event_fixture(fixture([event()]), [executable_moderation_action()])
+        self.assertEqual(len(result["jobs"]), 1)
+        self.assertEqual(result["jobs"][0]["status"], "failed")
+        self.assertEqual(result["fake_outputs"], [])
+        self.assertFalse(result["moderation_callbacks_configured"])
 
     def test_execution_replay_keeps_offline_unsafe_output_out_of_queue(self):
         offline_event = {
