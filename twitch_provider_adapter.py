@@ -365,7 +365,7 @@ class NativeTwitchProviderAdapter:
                                        first: int = 50) -> list[dict]:
         """List bounded redemptions for one reward using the broadcaster grant."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
-                or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                or not isinstance(status, str) or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
                 or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50):
             raise ValueError("Reward redemption query is invalid.")
         oauth = self.broadcaster_oauth
@@ -424,7 +424,7 @@ class NativeTwitchProviderAdapter:
         """Fulfil or cancel one redemption; never retries an ambiguous mutation."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
                 or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
-                or status not in {"FULFILLED", "CANCELED"}):
+                or not isinstance(status, str) or status not in {"FULFILLED", "CANCELED"}):
             raise ValueError("Reward redemption update is invalid.")
         oauth = self.broadcaster_oauth
         grant = oauth.store.status() if oauth is not None else {}
