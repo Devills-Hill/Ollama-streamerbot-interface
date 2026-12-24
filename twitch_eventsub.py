@@ -688,7 +688,7 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
 
 
 class TwitchEventSubSubscriptionClient:
-    """Create chat and stream lifecycle subscriptions on one user-token socket."""
+    """Create Twitch chat, lifecycle and broadcaster event subscriptions on one user-token socket."""
 
     def __init__(self, client_id: str, token_provider, *, session=None, monotonic=None):
         if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256:
