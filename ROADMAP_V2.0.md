@@ -334,6 +334,8 @@ The report's Python compile diagnostics identified malformed test source in five
 **Outcome:** users can safely move from Streamer.bot and install/use V2.0 independently.
 
 - [ ] Provide migration preview, validation, pre-migration backup, disabled-draft import, warnings, rollback and post-migration comparison.
+
+**2026-12-24 migration checkpoint durability hardening — implemented, untested:** the Commands & Redeems migration checkpoint writer already fsynced the checkpoint file before atomic replacement, but did not fsync the containing directory after `os.replace`. A sudden power loss could therefore lose the newly created checkpoint directory entry despite the file-content fsync. The writer now fsyncs the backup directory after replacement, and a regression asserts both file and directory fsync calls. Commits: implementation `44cda9a06d60eeeb256f900f7fa8804cb77c8809`; regression `9a8b65f7d8e339f03e1d89fa3d78bd55b4ccf151`. No tests, compilation or migration execution were run. Migration implementation remains source-only; exact-HEAD rollback/restore acceptance remains open.
 - [ ] Prove old and new paths cannot respond twice to the same event unless an explicit safe source policy permits it.
 - [ ] Complete security/privacy review of authentication, authorization, origin checks, secrets, file permissions, untrusted input, audit and output.
 - [ ] Stress-test event bursts, reconnect storms, queue saturation, worker failure and non-cooperative actions.
