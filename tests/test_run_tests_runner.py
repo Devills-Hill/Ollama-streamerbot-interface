@@ -87,7 +87,7 @@ class TestRunnerSelectionTests(unittest.TestCase):
         result = self.run_runner("--focus", "test_empty_module.py")
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("expected 1 non-empty unittest run", result.stderr)
+        self.assertIn("expected one non-empty unittest run", result.stderr)
         report_dir = pathlib.Path(
             (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
         )
@@ -110,11 +110,42 @@ class TestRunnerSelectionTests(unittest.TestCase):
         result = self.run_runner("--smoke")
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("expected 6 non-empty unittest run", result.stderr)
+        self.assertIn("every smoke group must contain exactly one non-empty unittest run", result.stderr)
         report_dir = pathlib.Path(
             (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
         )
         self.assertIn("Ran 0 tests", (report_dir / "python-tests.txt").read_text(encoding="utf-8"))
+
+    def test_smoke_rejects_one_empty_group_when_other_groups_pass(self):
+        required_modules = (
+            "test_provider_contracts.py",
+            "test_offline_event_replay.py",
+            "test_action_execution.py",
+            "test_command_redeem_runtime.py",
+            "test_safety_controls.py",
+            "test_web_ui_contracts.py",
+        )
+        for index, module in enumerate(required_modules):
+            source = (
+                "# Deliberately empty smoke group.\\n"
+                if index == 2
+                else "import unittest\\n"
+                     "class SmokePlaceholder(unittest.TestCase):\\n"
+                     "    def test_placeholder(self):\\n"
+                     "        self.assertTrue(True)\\n"
+            )
+            (self.root / "tests" / module).write_text(source, encoding="utf-8")
+
+        result = self.run_runner("--smoke")
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("invalid groups: ['test_action_execution.py']", result.stderr)
+        report_dir = pathlib.Path(
+            (self.root / "test-results" / "latest-report.txt").read_text(encoding="utf-8").strip()
+        )
+        report = (report_dir / "python-tests.txt").read_text(encoding="utf-8")
+        self.assertEqual(report.count("Ran 1 test in "), 5)
+        self.assertEqual(report.count("Ran 0 tests in "), 1)
 
     def test_focus_rejects_pattern_that_matches_no_test_module(self):
         result = self.run_runner(
