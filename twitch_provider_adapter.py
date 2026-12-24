@@ -452,7 +452,7 @@ class NativeTwitchProviderAdapter:
             scopes = status.get("scopes", []) if isinstance(status, dict) else []
             if (not isinstance(status, dict) or status.get("connected") is not True
                     or status.get("user_id") != self.broadcaster_user_id
-                    or "channel:read:redemptions" not in scopes):
+                    or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
                 raise PermissionError("The broadcaster reward-discovery grant is unavailable.")
             credentials = read_twitch_credentials(self.data_dir)
             if credentials is None:
@@ -460,7 +460,7 @@ class NativeTwitchProviderAdapter:
             token = oauth.get_valid_access_token()
             response = requests.get(
                 "https://api.twitch.tv/helix/channel_points/custom_rewards",
-                params={"broadcaster_id": self.broadcaster_user_id},
+                params={"broadcaster_id": self.broadcaster_user_id, "only_manageable_rewards": "true"},
                 headers={"Authorization": "Bearer " + token,
                          "Client-Id": credentials["client_id"]},
                 timeout=(5, 15), stream=True,
