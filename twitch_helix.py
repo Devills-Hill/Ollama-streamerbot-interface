@@ -215,7 +215,7 @@ class TwitchHelixClient:
             if (not isinstance(user_id, str) or user_id not in ids
                     or user_id in seen_user_ids
                     or not isinstance(stream_id, str)
-                    or re.fullmatch(r"[^\\x00-\\x20\\x7f]{1,256}", stream_id) is None
+                    or re.fullmatch(r"[^\x00-\x20\x7f]{1,256}", stream_id) is None
                     or not timestamp_valid):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
             seen_user_ids.add(user_id)
