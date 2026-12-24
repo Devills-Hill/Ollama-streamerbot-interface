@@ -597,21 +597,28 @@ def inspect_journal_evidence(directory: str | Path, filename: str, *, max_record
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     directory_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     fd = None
+    directory_error = None
     try:
         directory_info = os.fstat(directory_fd)
         if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
             raise PermissionError("Journal recovery directory is not private.")
         fd = os.open(filename, flags, dir_fd=directory_fd)
+    except BaseException as exc:
+        directory_error = exc
+        raise
     finally:
         try:
             os.close(directory_fd)
-        except OSError:
-            # If directory cleanup fails after opening the evidence, do not leak its descriptor.
+        except OSError as close_exc:
+            # Preserve a failed directory validation/open as the primary error.
+            # If the evidence file was opened, do not leak its descriptor.
             if fd is not None:
                 try:
                     os.close(fd)
                 except OSError:
                     pass
+            if directory_error is not None:
+                raise directory_error from close_exc
             raise
     evidence_read_error = None
     try:
