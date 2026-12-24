@@ -161,6 +161,10 @@ The previous roadmap records substantial foundations in these areas:
 
 **2026-12-24 Core Break control-flow slice — implemented, untested:** added `logic.break` as an explicit Core-facing action type. It uses the engine's successful action-stop signal, preserves completed status, and records remaining siblings/nested descendants as skipped. Added schema allowlisting, offline-safe classification and an editor palette entry, plus an unexecuted execution regression. This is a native semantic mapping only; upstream serialized contract parity and runtime acceptance remain open. No tests/builds/browser checks were run by owner direction.
 
+
+
+**2026-12-24 Native Actions history and timer diagnostics — implemented, untested:** the diagnostics API now distinguishes execution-history write health from its storage preflight, exposes only bounded storage reason codes, and flags history persistence degradation. Timer diagnostics now expose bounded tracked-trigger/overlap counters and a boolean error indicator without forwarding raw timer exception text; a running runtime with configured timer triggers but no active timer worker is reported as degraded. Actionable warnings/issues identify history-storage and timer-lifecycle remediation. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD acceptance remains open.
+
 ## 4. Prioritized delivery plan
 
 Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.

@@ -390,6 +390,21 @@ def build_diagnostics(
     scheduler_status = action_scheduler.get("status")
     if not isinstance(scheduler_status, str) or scheduler_status not in {"running", "stopped", "stopping", "degraded", "unavailable"}:
         scheduler_status = "unavailable"
+    history_status = action_history.get("status")
+    if history_status not in {"healthy", "degraded", "not_configured", "not_checked", "unknown"}:
+        history_status = "unknown"
+    history_storage = action_history.get("storage", {})
+    history_storage = history_storage if isinstance(history_storage, dict) else {}
+    history_storage_status = history_storage.get("status")
+    if history_storage_status not in {"healthy", "degraded", "not_initialized", "unknown"}:
+        history_storage_status = "unknown"
+    history_storage_category = history_storage.get("category")
+    if not isinstance(history_storage_category, str) or not re.fullmatch(r"[a-z_]{1,48}", history_storage_category):
+        history_storage_category = None
+    timer_status = action_timers.get("status")
+    if timer_status not in {"running", "stopped", "unknown"}:
+        timer_status = "unknown"
+    timer_error = action_timers.get("last_error")
     action_summary = {
         "state": scheduler_status,
         "pending_jobs": _safe_nonnegative_int(action_scheduler.get("pending_jobs")),
@@ -403,14 +418,22 @@ def build_diagnostics(
         "oldest_pending_age_seconds": safe_seconds(action_scheduler.get("oldest_pending_age_seconds")),
         "oldest_running_age_seconds": safe_seconds(action_scheduler.get("oldest_running_age_seconds")),
         "queues": safe_action_queues,
-        "history_status": action_history.get("status") if isinstance(action_history.get("status"), str) else "unknown",
-        "timer_status": action_timers.get("status") if isinstance(action_timers.get("status"), str) else "unknown",
+        "history_status": history_status,
+        "history_storage_status": history_storage_status,
+        "history_storage_category": history_storage_category,
+        "timer_status": timer_status,
+        "timer_tracked_triggers": _safe_nonnegative_int(action_timers.get("tracked_triggers")),
+        "timer_skipped_overlaps": _safe_nonnegative_int(action_timers.get("skipped_overlaps")),
+        "timer_error": isinstance(timer_error, str) and bool(timer_error.strip()),
     }
     components["native_actions"] = action_summary
     action_degraded = (
         scheduler_status in {"degraded", "stopping", "unavailable"}
         or action_summary["shutdown_incomplete"] or action_summary["journal_degraded"]
         or action_summary["journal_recovery_requires_restart"]
+        or history_status == "degraded" or history_storage_status == "degraded"
+        or action_summary["timer_error"]
+        or (runtime_running and action_summary["timer_tracked_triggers"] > 0 and timer_status != "running")
         or action_summary["worker_threads_alive"] < action_summary["worker_threads_expected"]
         or any(item["status"] == "full" or item["oldest_pending_age_seconds"] >= 120
                or item["oldest_running_age_seconds"] >= 300 for item in safe_action_queues)
@@ -429,7 +452,7 @@ def build_diagnostics(
     if runtime.get("last_error"):
         warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
     if action_degraded:
-        warnings.append("Native Actions scheduler health is degraded; inspect worker availability, queue pressure and invocation-journal state.")
+        warnings.append("Native Actions health is degraded; inspect scheduler workers/queues, invocation journal, execution-history storage and timer lifecycle.")
     elif action_summary["pending_jobs"] or action_summary["running_jobs"]:
         warnings.append("Native Actions has queued or running work; inspect per-queue pressure and oldest-job age if execution appears delayed.")
     if queue_capacity and queue_ratio >= 0.8:
@@ -553,6 +576,18 @@ def build_diagnostics(
         add_issue("Native Actions", "warning", "Native Actions scheduler is degraded",
                   "The scheduler reports a worker, queue, shutdown or invocation-journal health problem.",
                   "Inspect queue pressure and worker availability; resolve journal persistence/recovery problems before relying on durable invocation guarantees.")
+    if history_status == "degraded" or history_storage_status == "degraded":
+        category = history_storage_category or "history_persistence"
+        add_issue("Native Actions history", "warning", "Native Actions execution history is degraded",
+                  "Execution-history writes or the history storage preflight report a persistence problem; action execution outcomes are not changed by history failures.",
+                  "Inspect the history file, directory permissions and available disk space. Preserve existing history before attempting repair.",
+                  possible_cause="The history document may be unreadable, unsafe, unwritable or unavailable.")
+    if action_summary["timer_error"] or (
+        runtime_running and action_summary["timer_tracked_triggers"] > 0 and timer_status != "running"
+    ):
+        add_issue("Native Actions timers", "warning", "Native Actions timer scheduler is unavailable",
+                  "One or more timer triggers are configured but the timer worker is stopped or reports an error.",
+                  "Review timer lifecycle diagnostics and restart the runtime after correcting the underlying scheduler error.")
     if not llama_ready:
         add_issue("llama.cpp", "error", "Inference model is not ready",
                   "The local inference endpoint is not reporting a loaded model.",
