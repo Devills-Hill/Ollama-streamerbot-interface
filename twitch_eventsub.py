@@ -1130,7 +1130,16 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_reward_redemption_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
-            admitted = self.on_event(event)
+            try:
+                admitted = self.on_event(event)
+            except BaseException:
+                # Provider callbacks are an application boundary. A fatal
+                # exception in the callback must not kill the sole socket
+                # worker; classify it as a transient local delivery failure
+                # so the normal reconnect/recovery path remains in control.
+                raise TwitchEventSubTransientError(
+                    "The local event callback failed while admitting a Twitch notification."
+                ) from None
             if admitted is False:
                 raise TwitchEventSubTransientError(
                     "The local event queue rejected a Twitch notification."
