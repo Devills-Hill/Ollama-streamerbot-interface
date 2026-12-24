@@ -5006,3 +5006,12 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Extend this lock discipline and regression coverage to any newly introduced provider side-effect boundary.
 
 **Scope boundary:** the lock serializes the start/finish window of local provider calls against emergency-stop updates. It cannot cancel or retract a remote request already accepted or in progress; the stop becomes durable after the current locked operation exits, and blocks later operations.
+
+
+## V2.0 Phase 1 — outbound-effect interlock symmetry — December 24, 2026
+
+- [x] Extend concurrency coverage so both permanent ban and unban hold the shared outbound-effect lock against concurrent chat output.
+- [x] Add the reverse emergency-stop scenario: activation waits for an in-flight moderation call, then a later chat output is denied.
+- [x] Preserve the documented limitation that the operation already inside the provider call may complete; emergency stop is not remote cancellation.
+- [ ] Execute the expanded focused concurrency tests and complete HeadlessRuntime suite on current `develop`.
+- [ ] Retain this cross-operation regression matrix whenever new outbound provider operations are introduced.
