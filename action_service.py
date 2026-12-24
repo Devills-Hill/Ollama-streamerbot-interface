@@ -223,6 +223,75 @@ class NativeActionService:
                           cancellation: threading.Event):
             return file_presence("folder.exists", config, context, cancellation)
 
+        def file_operation(kind: str, config: Mapping[str, Any], context: ExecutionContext,
+                           cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            root = self.file_root
+            relative = config.get("path")
+            if root is None:
+                return StepExecutionOutcome("Native action file access is not configured.")
+            if not isinstance(relative, str) or not relative.strip() or len(relative) > 512:
+                return StepExecutionOutcome("File operation path is invalid.")
+            normalized = relative.strip().replace("\\\\", "/")
+            parts = normalized.split("/")
+            if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in parts):
+                return StepExecutionOutcome("File paths must stay inside the action-files directory.")
+            try:
+                target = (root / Path(*parts)).resolve(strict=False)
+                target.relative_to(root)
+                if kind == "file.write":
+                    content, append = config.get("content"), config.get("append", False)
+                    if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000 or not isinstance(append, bool):
+                        return StepExecutionOutcome("File write configuration is invalid.")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    if target.exists() and not target.is_file():
+                        return StepExecutionOutcome("File write target is not a regular file.")
+                    size = target.stat().st_size if target.exists() else 0
+                    if size + len(content.encode("utf-8")) > 1_000_000:
+                        return StepExecutionOutcome("File exceeds the 1 MB action-file limit.")
+                    with target.open("a" if append else "w", encoding="utf-8", newline="") as stream:
+                        stream.write(content)
+                    return None
+                if not target.is_file():
+                    return StepExecutionOutcome("Requested action file does not exist.")
+                if target.stat().st_size > 1_000_000:
+                    return StepExecutionOutcome("Action file exceeds the 1 MB read limit.")
+                with target.open("r", encoding="utf-8", newline="") as stream:
+                    lines = stream.read().splitlines()
+                if len(lines) > 10000:
+                    return StepExecutionOutcome("Action file exceeds the 10000-line read limit.")
+                variable = config.get("variable_name", "fileLines" if kind == "file.read_lines" else "fileLine")
+                if not isinstance(variable, str) or not variable.strip() or len(variable) > 64:
+                    return StepExecutionOutcome("File result variable name is invalid.")
+                if kind == "file.read_lines":
+                    value = lines
+                elif kind == "file.read_random_line":
+                    if not lines:
+                        return StepExecutionOutcome("Action file contains no lines.")
+                    value = random.SystemRandom().choice(lines)
+                else:
+                    line_number = config.get("line_number")
+                    if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000 or line_number > len(lines):
+                        return StepExecutionOutcome("Requested file line does not exist.")
+                    value = lines[line_number - 1]
+                context.variables.set(variable, value)
+            except (OSError, UnicodeError, RuntimeError, TypeError, ValueError):
+                return StepExecutionOutcome("Action file operation could not be completed safely.")
+            return None
+
+        def file_read_lines(config, context, cancellation):
+            return file_operation("file.read_lines", config, context, cancellation)
+
+        def file_read_random_line(config, context, cancellation):
+            return file_operation("file.read_random_line", config, context, cancellation)
+
+        def file_read_line(config, context, cancellation):
+            return file_operation("file.read_line", config, context, cancellation)
+
+        def file_write(config, context, cancellation):
+            return file_operation("file.write", config, context, cancellation)
+
         def set_variable(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -449,6 +518,10 @@ class NativeActionService:
             ("log.write", write_log),
             ("file.exists", file_exists),
             ("folder.exists", folder_exists),
+            ("file.read_lines", file_read_lines),
+            ("file.read_random_line", file_read_random_line),
+            ("file.read_line", file_read_line),
+            ("file.write", file_write),
             ("queue.pause", queue_pause),
             ("queue.resume", queue_resume),
             ("queue.clear", queue_clear),
