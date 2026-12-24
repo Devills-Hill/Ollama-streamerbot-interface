@@ -1603,11 +1603,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "runtime", "twitch", "permanent_failure",
                     detail="Current moderation permissions block provider delivery.",
                 )
-            adapter = self._active_provider_adapter()
-            if adapter is None or not bool(getattr(adapter, "is_connected", False)):
+            try:
+                adapter = self._active_provider_adapter()
+                connected = adapter is not None and bool(getattr(adapter, "is_connected", False))
+                moderator = getattr(adapter, "timeout_user", None) if connected else None
+            except BaseException as exc:
+                # Adapter discovery and capability properties are integration
+                # boundaries too; a fatal property failure must not escape the
+                # action worker or be mistaken for a provider-side effect.
+                self._record_output_diagnostic("moderation", "twitch", "unknown",
+                                               "provider_capability_exception")
+                return DeliveryResult(
+                    "runtime", "twitch", "retryable_failure",
+                    detail=f"Provider moderation capability is unavailable ({type(exc).__name__}).",
+                )
+            if not connected:
                 return DeliveryResult("runtime", "twitch", "retryable_failure",
                                       detail="The active Twitch provider is disconnected.")
-            moderator = getattr(adapter, "timeout_user", None)
             if not callable(moderator):
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support moderation.")
@@ -1648,11 +1660,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "runtime", "twitch", "permanent_failure",
                     detail="Current moderation permissions block provider delivery.",
                 )
-            adapter = self._active_provider_adapter()
-            if adapter is None or not bool(getattr(adapter, "is_connected", False)):
+            try:
+                adapter = self._active_provider_adapter()
+                connected = adapter is not None and bool(getattr(adapter, "is_connected", False))
+                method = (getattr(adapter, "ban_user" if operation == "ban" else "unban_user", None)
+                          if connected else None)
+            except BaseException as exc:
+                self._record_output_diagnostic("moderation", "twitch", "unknown",
+                                               "provider_capability_exception")
+                return DeliveryResult(
+                    "runtime", "twitch", "retryable_failure",
+                    detail=f"Provider moderation capability is unavailable ({type(exc).__name__}).",
+                )
+            if not connected:
                 return DeliveryResult("runtime", "twitch", "retryable_failure",
                                       detail="The active Twitch provider is disconnected.")
-            method = getattr(adapter, "ban_user" if operation == "ban" else "unban_user", None)
             if not callable(method):
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support this moderation operation.")
