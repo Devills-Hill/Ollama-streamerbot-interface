@@ -5034,3 +5034,12 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Continue auditing nested-action definition revision semantics and browser acceptance.
 
 **Scope boundary:** this closes the nested-entry authorization gap. Existing final chat/moderation transport checks remain necessary because authorization can still change while a nested action is running.
+
+
+## V2.0 Native Actions — nested-definition snapshot consistency — December 24, 2026
+
+- [x] Add a deterministic regression proving a nested action executes the exact detached definition snapshot it validated, even if a concurrent edit commits immediately after that snapshot is read.
+- [ ] Execute the nested authorization and snapshot-consistency tests plus focused action-service/runtime suites on current `develop`.
+- [ ] Decide and document the product-level binding policy for nested references (latest committed definition at nested-entry time versus invocation-wide graph snapshot) before claiming full composition parity.
+
+**Scope boundary:** nested references currently resolve the latest stored child definition when the parent reaches the nested step. Once resolved, that detached snapshot is used for the entire child invocation; edits committed afterward do not rewrite the in-flight child.
