@@ -1949,10 +1949,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     raise ConnectionError("Streamer.bot disconnected before the action could be sent.")
                 request_started = True
                 response = connection.request("DoAction", timeout=15, action={"id": action_id}, args={})
-        except Exception:
-            # Retain cooldown after a request was attempted because a timeout
-            # may hide a successful action. A known pre-send denial did not
-            # create an external effect, so restore the prior cooldown state.
+        except BaseException:
+            # Every exit path, including fatal connection/extension failures,
+            # must release the in-flight reservation. Once request() begins,
+            # the remote action may have executed even if the caller receives
+            # SystemExit or another BaseException, so retain the cooldown to
+            # prevent an unsafe duplicate. Only a proven pre-send denial rolls
+            # the reservation back to its previous state.
             with self._action_lock:
                 self._actions_in_flight.discard(action_id)
                 if request_started:
