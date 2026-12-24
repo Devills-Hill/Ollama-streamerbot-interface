@@ -750,8 +750,10 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
                     raise OSError("Candidate copy did not complete.")
                 view = view[written:]
             os.fsync(destination_fd)
-            os.close(destination_fd)
+            # A failed close has an ambiguous descriptor state on some
+            # platforms. Never retry close(): the numeric fd may be reused.
             descriptor_open = False
+            os.close(destination_fd)
             os.rename(temp_name, name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
             published = True
             candidate_published = True
