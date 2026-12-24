@@ -17,6 +17,14 @@ class ActionQueueSchedulerTests(unittest.TestCase):
     def tearDown(self):
         self.scheduler.shutdown(wait=True)
 
+    def test_queue_admission_rejects_non_finite_and_unrepresentable_timeouts(self):
+        for timeout in (float("nan"), float("inf"), float("-inf"), -0.1, 30.1, True, "1", 10 ** 10000):
+            with self.subTest(timeout=repr(timeout)[:40]):
+                with self.assertRaises(ValueError):
+                    self.scheduler.submit("invalid-timeout", lambda _cancel: None,
+                                          block=True, timeout=timeout)
+        self.assertEqual(self.scheduler.snapshot()["pending_jobs"], 0)
+
     def test_huge_integer_shutdown_timeout_is_rejected_before_stopping(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         try:
