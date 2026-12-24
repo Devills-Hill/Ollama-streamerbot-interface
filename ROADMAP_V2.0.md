@@ -5024,3 +5024,13 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Update the manual-trigger API source-contract regression to require the snapshot-preserving runtime entry point.
 - [ ] Execute the focused service and webapp tests and browser-check manual trigger invocation while another editor session changes or disables the saved action.
 - [ ] Preserve the rule that synthetic trigger-match tests never queue or execute actions.
+
+
+## V2.0 Native Actions — nested-action authorization recheck — December 24, 2026
+
+- [x] Recheck the inherited runtime safety callback immediately before entering a referenced nested action.
+- [x] Add a deterministic service regression that revokes authorization after the parent worker starts and proves the nested child never enters the execution engine.
+- [ ] Execute the focused nested-action authorization test and the complete action-service/runtime suites on current `develop`.
+- [ ] Continue auditing nested-action definition revision semantics and browser acceptance.
+
+**Scope boundary:** this closes the nested-entry authorization gap. Existing final chat/moderation transport checks remain necessary because authorization can still change while a nested action is running.
