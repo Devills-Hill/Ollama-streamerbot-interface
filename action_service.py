@@ -328,8 +328,9 @@ class NativeActionService:
                                     pass
                     return None
                 variable = config.get("variable_name", "fileLines" if kind == "file.read_lines" else "fileLine")
-                if not isinstance(variable, str) or not variable.strip() or len(variable) > 64:
-                    return StepExecutionOutcome("File result variable name is invalid.")
+                suffix_budget = 4 if kind == "file.read_lines" else 8 if kind == "file.read_random_line" else 0
+                if not isinstance(variable, str) or not variable.strip() or len(variable) > 64 - suffix_budget:
+                    return StepExecutionOutcome("File result variable name is invalid or too long for indexed outputs.")
                 found_variable = count_variable = indices_variable = None
                 parse_variables = config.get("parse_variables", False)
                 auto_type = config.get("auto_type", False)

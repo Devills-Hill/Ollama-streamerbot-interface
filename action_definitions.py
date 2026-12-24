@@ -245,6 +245,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             allowed = {"path"}
             if kind in {"file.read_lines", "file.read_random_line", "file.read_line"}:
                 variable = _bounded_text(config.get("variable_name", "fileLines" if kind == "file.read_lines" else "fileLine"), "File result variable name", 64)
+                suffix_budget = 4 if kind == "file.read_lines" else 8 if kind == "file.read_random_line" else 0
+                if len(variable) > 64 - suffix_budget:
+                    raise ValueError("File result variable name is too long for indexed outputs.")
                 config["variable_name"] = variable
                 allowed.add("variable_name")
                 parse_variables = config.get("parse_variables", False)
