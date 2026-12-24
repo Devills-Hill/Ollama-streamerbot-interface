@@ -37,6 +37,28 @@ class ProviderContractTests(unittest.TestCase):
         self.assertEqual(event.data["message"]["text"], "original")
         self.assertEqual(event.data["tags"], ["first"])
 
+
+    def test_normalized_event_preserves_dataclass_serialization_and_introspection(self):
+        from dataclasses import asdict, fields, replace
+
+        event = self._event_for_serialization()
+        serialized = asdict(event)
+        self.assertEqual(serialized["data"], {"nested": {"value": 7}})
+        self.assertNotIn("_data_json", serialized)
+        self.assertNotIn("_data_json", {item.name for item in fields(event)})
+        cloned = replace(event)
+        self.assertEqual(cloned.data, event.data)
+        serialized["data"]["nested"]["value"] = 99
+        self.assertEqual(event.data["nested"]["value"], 7)
+
+    @staticmethod
+    def _event_for_serialization():
+        return NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
+            delivery_id="serialize-1", data={"nested": {"value": 7}},
+        )
+
     def test_missing_delivery_id_does_not_fabricate_dedupe_key(self):
         event = NormalizedEvent(
             provider="compat", platform="twitch", event_type="chat.message",
