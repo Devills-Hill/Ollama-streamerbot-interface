@@ -751,5 +751,44 @@ class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(client.state, "stopped")
 
+class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
+    def test_blocked_connect_keeps_stopping_state_and_prevents_restart_until_exit(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+            on_status=lambda state, detail="": None,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+
+        def blocked_connect(url):
+            entered.set()
+            release.wait(timeout=2)
+            return FakeSocket()
+
+        client._connect = blocked_connect
+        self.assertTrue(client.start())
+        self.assertTrue(entered.wait(timeout=1))
+        client.stop(timeout=0.01)
+        self.assertEqual(client.state, "stopping")
+        self.assertFalse(client.start())
+        release.set()
+        first_thread = client._thread
+        first_thread.join(timeout=1)
+        self.assertFalse(first_thread.is_alive())
+        self.assertEqual(client.state, "stopped")
+
+        client._connect = lambda url: FakeSocket()
+        client._welcome = lambda sock, **kwargs: ("session-restarted", 10)
+        client._subscribe = lambda session_id: {}
+        client._serve = lambda sock: client._stop.set()
+        self.assertTrue(client.start())
+        second_thread = client._thread
+        second_thread.join(timeout=1)
+        self.assertFalse(second_thread.is_alive())
+        self.assertEqual(client.state, "stopped")
+
 if __name__ == "__main__":
     unittest.main()
