@@ -2645,6 +2645,52 @@ class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
             self.assertTrue(captured["called"])
         finally:
             runtime.native_action_service.shutdown()
+
+class NativeEventQueueShutdownContentionTests(unittest.TestCase):
+    def test_stop_completes_when_native_admission_waits_on_a_full_queue(self):
+        from provider_contracts import NormalizedEvent
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.event_queue = type(runtime.event_queue)(maxsize=1)
+        runtime.event_queue.put_nowait(({"type": "filler"}, runtime.session_generation))
+        admission_entered = threading.Event()
+        original_put = runtime.event_queue.put
+
+        def observed_put(item, block=True, timeout=None):
+            admission_entered.set()
+            return original_put(item, block=block, timeout=timeout)
+
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", channel_id="channel-1",
+            event_type="channel.follow", delivery_id="delivery-full",
+            data={"user_id": "viewer-1"},
+        )
+        result = {}
+        producer = threading.Thread(target=lambda: result.setdefault(
+            "accepted", runtime.queue_normalized_provider_event(event),
+        ))
+        try:
+            with patch.object(runtime.event_queue, "put", side_effect=observed_put):
+                producer.start()
+                self.assertTrue(admission_entered.wait(1.0))
+                stopper = threading.Thread(target=runtime.stop)
+                stopper.start()
+                producer.join(2.0)
+                stopper.join(2.0)
+            self.assertFalse(producer.is_alive())
+            self.assertFalse(stopper.is_alive())
+            self.assertFalse(result["accepted"])
+            snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["event_queue_depth"], 0)
+            self.assertEqual(snapshot["dropped_events"], 1)
+        finally:
+            runtime.native_action_service.shutdown()
+
+
+
 class NativeTwitchStaleCallbackTests(unittest.TestCase):
     def test_native_callback_from_superseded_connection_is_rejected(self):
         from provider_contracts import NormalizedEvent
