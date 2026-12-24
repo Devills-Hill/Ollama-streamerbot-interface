@@ -1116,6 +1116,7 @@ class UnavailableActionInvocationJournal:
         recovery_artifacts: dict[str, Any] | None = None,
         candidate_artifacts: dict[str, Any] | None = None,
         backup_artifacts: dict[str, Any] | None = None,
+        evidence_artifacts: dict[str, Any] | None = None,
     ) -> None:
         self.category = category if category in {"unsafe_or_invalid_document", "storage_unavailable"} else "storage_unavailable"
         self.evidence = dict(evidence or {"status": "not_attempted"})
