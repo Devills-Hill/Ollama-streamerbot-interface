@@ -5349,3 +5349,8 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 ### Twitch EventSub parser nesting limit — 2026-12-24
 
 A size-bounded EventSub JSON frame could still exceed Python's JSON decoder recursion limit and leak `RecursionError` out of `parse_eventsub_frame`. The parser now converts that decoder failure into the same sanitized `TwitchEventSubError` used for malformed JSON, preventing deeply nested input from escaping the protocol boundary. A regression builds a nested payload below the existing frame-size limit and asserts rejection through the public parser error. Source and test are committed; execution remains pending because this session has no clean local checkout/test runner. Full EventSub, application and live-provider acceptance remain open.
+
+
+### Twitch EventSub reconnect URL control-character validation — 2026-12-24
+
+A reconnect URL is received from the provider and later passed to the WebSocket client. The host, scheme, port, path, credentials and fragment were already constrained, but raw control characters (including CR/LF and tabs) were not rejected before URL parsing and transport handoff. The connection boundary now rejects non-string/empty URLs and every ASCII control or whitespace character before parsing. Regression cases cover CR/LF header-like input and a tab suffix. Source and tests are committed; execution remains pending. Full EventSub, clean-checkout, container and live-provider acceptance remain open.
