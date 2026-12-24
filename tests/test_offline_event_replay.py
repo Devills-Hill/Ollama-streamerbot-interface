@@ -170,6 +170,17 @@ class OfflineEventReplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_event_fixture(chr(0xD800))
 
+
+    def test_fixture_rejects_excessively_nested_json(self):
+        nested = "[" * 1100 + "0" + "]" * 1100
+        raw = (
+            '{"schema_version":1,"events":[{"provider":"twitch",'
+            '"platform":"twitch","event_type":"channel.chat.message",'
+            '"data":' + nested + ' }]}'
+        )
+        with self.assertRaises(ValueError):
+            parse_event_fixture(raw)
+
     def test_fixture_rejects_oversized_and_invalid_event_payloads(self):
         with self.assertRaises(ValueError):
             parse_event_fixture(" " * (1024 * 1024 + 1))
