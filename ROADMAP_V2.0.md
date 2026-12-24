@@ -177,6 +177,9 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **2026-12-24 validator CLI failure-path coverage:** added three focused cases for wrong argument count, unreadable log paths and unsupported runner modes. These exercise the helper's command-line boundary in addition to the eight existing pure log-validation cases. Test commit: `2ee0e7f0566d45c06e69af19c4accdaab609bbe2`. Tests have **not** been executed against a complete exact-HEAD checkout; this is regression coverage added, not a passing test result. Next gate remains `python -m unittest tests.test_validate_test_run tests.test_run_tests_runner -v`, followed by `bash run-tests.sh --focus test_run_tests_runner.py`, smoke and full regression when a current checkout is available.
 
+
+**2026-12-24 fixture review correction:** source review caught and corrected an over-escaped newline in the unsupported-mode CLI test's temporary log fixture. Correction commit: `143173e0e5eb4f5991fffd96a57281168aa3673a`. The test remains unexecuted; no pass is inferred from this source correction.
+
 ### P1 — Finish the shared native runtime and provider foundation
 
 **Outcome:** a reliable application-owned event-to-action runtime works without Streamer.bot.
