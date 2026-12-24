@@ -291,8 +291,12 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if "children" not in raw:
                 raise ValueError("Condition sub-actions require an ordered children list.")
             step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+        elif kind == "logic.while":
+            if "children" not in raw or "else_children" in raw:
+                raise ValueError("While requires children and does not accept an else branch.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
         elif "children" in raw:
-            raise ValueError("Only group and condition steps may contain children.")
+            raise ValueError("Only group, condition and while steps may contain children.")
         if kind == "condition" and "else_children" in raw:
             step["else_children"] = _validate_steps(raw["else_children"], depth=depth + 1, count=count)
         elif kind != "condition" and "else_children" in raw:
