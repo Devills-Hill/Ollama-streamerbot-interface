@@ -3274,6 +3274,7 @@ class Handler(BaseHTTPRequestHandler):
                     "profiles": stored["profiles"],
                     "discovery": {
                         "status": capability_snapshot.get("status", "not_loaded"),
+                        "native_broadcaster_id": getattr(getattr(native_adapter, "identity", None), "account_id", "") if native_adapter else "",
                         "commands": discovered_commands[:10000],
                         "redeems": discovered_redeems[:1000],
                         "redeem_discovery": redeem_discovery,
