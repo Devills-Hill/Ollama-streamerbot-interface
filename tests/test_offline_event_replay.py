@@ -21,6 +21,24 @@ def event(delivery_id="delivery-1"):
     }
 
 
+
+def runtime_chat_event(delivery_id="runtime-delivery-1"):
+    return {
+        "provider": "twitch",
+        "platform": "twitch",
+        "event_type": "channel.chat.message",
+        "channel_id": "channel-1",
+        "actor_id": "viewer-1",
+        "delivery_id": delivery_id,
+        "data": {
+            "message": "!hello",
+            "user_id": "viewer-1",
+            "user_login": "viewer",
+            "user_name": "Viewer",
+        },
+    }
+
+
 def action():
     return {
         "id": "welcome-action",
@@ -81,7 +99,7 @@ class OfflineEventReplayTests(unittest.TestCase):
             "id": "chat-message-trigger", "type": "chat.message",
             "enabled": True, "config": {},
         }]
-        result = execute_runtime_event_fixture(fixture([event()]), [definition])
+        result = execute_runtime_event_fixture(fixture([runtime_chat_event()]), [definition])
         self.assertEqual(result["events_admitted"], 1)
         self.assertEqual(result["events_handled"], 1)
         self.assertEqual(len(result["jobs"]), 1)
@@ -108,7 +126,7 @@ class OfflineEventReplayTests(unittest.TestCase):
             execute_runtime_event_fixture(fixture([offline_event]), [definition])
         with self.assertRaisesRegex(ValueError, "safety-setting overrides"):
             execute_runtime_event_fixture(
-                fixture([event()]), [definition], runtime_settings={"bot_login": "unsafe"},
+                fixture([runtime_chat_event()]), [definition], runtime_settings={"bot_login": "unsafe"},
             )
 
     def test_runtime_replay_rejects_random_steps(self):
@@ -122,7 +140,7 @@ class OfflineEventReplayTests(unittest.TestCase):
             "name": "Random", "config": {"minimum": 1, "maximum": 10},
         }]
         with self.assertRaisesRegex(ValueError, "nondeterministic random"):
-            execute_runtime_event_fixture(fixture([event()]), [definition])
+            execute_runtime_event_fixture(fixture([runtime_chat_event()]), [definition])
 
     def test_runtime_replay_offline_mode_blocks_native_action_delivery(self):
         definition = executable_action()
@@ -131,7 +149,7 @@ class OfflineEventReplayTests(unittest.TestCase):
             "enabled": True, "config": {},
         }]
         result = execute_runtime_event_fixture(
-            fixture([event()]), [definition], runtime_settings={"offline_mode": True},
+            fixture([runtime_chat_event()]), [definition], runtime_settings={"offline_mode": True},
         )
         self.assertEqual(result["events_admitted"], 1)
         self.assertEqual(result["events_handled"], 1)
