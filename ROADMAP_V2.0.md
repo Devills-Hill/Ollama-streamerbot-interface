@@ -4674,3 +4674,13 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Confirm native Twitch EventSub normalization supplies the broadcaster channel ID for normalized follow and other channel events.
 - [x] Confirm the compatibility adapter does not invent delivery IDs when its upstream event envelope has no verified delivery identity.
 - [ ] Execute provider-contract, EventSub normalization and trigger-router suites together to catch remaining cross-module contract drift. No GitHub Actions.
+
+
+## Native Actions — concurrent provider-delivery retry coordination — December 24, 2026
+
+- [x] Serialize dispatch attempts sharing the same verified provider delivery identity so a concurrent duplicate cannot observe temporary per-action claims and disappear before the original attempt releases failed admissions.
+- [x] Keep unrelated delivery identities concurrent; callbacks without a verified delivery ID retain the existing non-deduplicated behavior.
+- [x] Bound active keyed coordination entries to 256 and remove entries when the final waiting/active callback exits.
+- [x] Reject excess distinct concurrent delivery keys with a retryable scheduler admission error rather than silently dropping work.
+- [x] Add a controlled two-callback regression test: first dispatch admits one action then fails the next; the waiting duplicate routes only the released action, with no duplicate first action.
+- [ ] Execute action-service and trigger-router concurrency suites under the project's supported runtime. No GitHub Actions.
