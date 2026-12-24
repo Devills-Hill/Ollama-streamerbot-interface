@@ -23,6 +23,8 @@
 **P1 replay safety coverage update:** deterministic HeadlessRuntime replay now has committed regressions for emergency stop, offline mode and the global native-action execution disable switch. These are source/test coverage only; execution and live-provider acceptance remain unverified.
 
 ## 2. Ranked work packages
+**P1 scheduler durability coverage:** added a regression for terminal invocation-journal write failure. Runtime job state remains inspectable, scheduler health becomes degraded/restart-required, and new action admission is blocked. This is committed source/test coverage, not execution evidence.
+
 **P1 shutdown/cancellation coverage:** added a deterministic durable-journal regression for scheduler shutdown while a native action is running. It verifies shutdown cancellation survives a later successful runner return in both scheduler state and persisted invocation state. Committed coverage is not execution evidence.
 
 **P1 scheduler lifecycle coverage:** added a durable-journal regression for cancellation accepted while a native action is running but before its runner returns. A late successful runner result must not overwrite cancellation in either scheduler state or the journal. This is committed test coverage, not executed evidence.
