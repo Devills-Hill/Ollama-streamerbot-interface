@@ -40,10 +40,10 @@
 | `core/file-io/read-specific-line-from-file` | Read Specific Line From File | `file.read_line` — sandboxed 1-based line lookup into an execution variable. |
 | `core/file-io/write-to-file` | Write To File | `file.write` — sandboxed UTF-8 replace/append, bounded to 1 MB; not offline-safe. |
 | `core/file-tail/set-file-tail-state` | Set File Tail State | No verified native mapping; unsupported for compatibility claims. |
-| `core/globals/clear-non-persisted-globals` | Clear Non-Persisted Globals | No verified native mapping; unsupported for compatibility claims. |
-| `core/globals/clear-non-persisted-user-globals` | Clear Non-Persisted User Globals | No verified native mapping; unsupported for compatibility claims. |
-| `core/globals/global-get` | Get Global Variable | No verified native mapping; unsupported for compatibility claims. |
-| `core/globals/global-set` | Set Global Variable | No verified native mapping; unsupported for compatibility claims. |
+| `core/globals/clear-non-persisted-globals` | Clear Non-Persisted Globals | `global.clear_non_persisted` clears ephemeral application globals; persisted values and user globals are untouched. Native analogue only. |
+| `core/globals/clear-non-persisted-user-globals` | Clear Non-Persisted User Globals | `global.clear_non_persisted_user` clears ephemeral user globals; persisted user values are untouched. Native analogue only. |
+| `core/globals/global-get` | Get Global Variable | `global.get` reads application/user and persisted/ephemeral values into an execution variable; supports optional found flag and create-if-missing default. User scope requires platform + broadcaster account + immutable actor ID. Native analogue only. |
+| `core/globals/global-set` | Set Global Variable | `global.set` atomically sets/increments/decrements application or user values in persisted or ephemeral storage. User scope requires platform + broadcaster account + immutable actor ID. Native analogue only. |
 | `core/logic/break` | Break | `logic.break` — implemented as successful termination of the current action; remaining steps and descendants are recorded as skipped. Native analogue only; serialized compatibility remains unverified. |
 | `core/logic/get-input` | Get Input | `input.get` pauses the current bounded action worker for an authenticated dashboard response; supports text, finite number, boolean and choice values, execution-local output/success variables, timeout, cancellation, dismissal and operator-disconnect handling. | Native analogue only; exact upstream prompt fields, output naming, cancel semantics and serialization remain unverified. Secret/password input is intentionally not exposed because action variable/history semantics are not yet classified for secret data. |
 | `core/logic/get-random-number` | Get Random Number | `random.number` — Native analogue; bounds, precision and output-variable semantics not parity-verified. |
