@@ -377,6 +377,63 @@ class ActionExecutionEngine:
                 else:
                     frames[-1]["signal"] = "break" if step_type == "logic.loop-break" else "continue"
                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+            elif step_type == "logic.switch":
+                config = step.get("config", {})
+                branches = step.get("children", [])
+                source, name = config.get("source"), config.get("name") if isinstance(config, Mapping) else (None, None)
+                if (not isinstance(config, Mapping) or set(config) != {"source", "name"}
+                        or source not in {"variable", "argument"} or not isinstance(name, str)
+                        or not isinstance(branches, list)):
+                    outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Switch configuration is invalid."
+                else:
+                    lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
+                    if not lookup.found:
+                        outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Switch input is missing."
+                    else:
+                        selected_branch = None
+                        default_branch = None
+                        valid_branches = True
+                        for branch in branches:
+                            if not isinstance(branch, Mapping) or branch.get("type") not in {"logic.case", "logic.default"} or not isinstance(branch.get("children"), list):
+                                valid_branches = False
+                                break
+                            branch_config = branch.get("config", {})
+                            if not isinstance(branch_config, Mapping):
+                                valid_branches = False
+                                break
+                            if branch.get("type") == "logic.default":
+                                if branch_config:
+                                    valid_branches = False
+                                    break
+                                default_branch = branch
+                            elif set(branch_config) == {"value"}:
+                                candidate = branch_config["value"]
+                                if type(candidate) is type(lookup.value) and candidate == lookup.value and selected_branch is None:
+                                    selected_branch = branch
+                            else:
+                                valid_branches = False
+                                break
+                        if not valid_branches:
+                            outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Switch branch definition is invalid."
+                        else:
+                            selected_branch = selected_branch or default_branch
+                            outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+                            for branch in branches:
+                                if branch is selected_branch:
+                                    continue
+                                record_skipped([branch])
+                            if selected_branch is not None:
+                                branch_started = time.monotonic()
+                                records.append(StepExecutionRecord(
+                                    str(selected_branch.get("id", "")), str(selected_branch.get("type", "")),
+                                    StepExecutionStatus.COMPLETED, branch_started, branch_started,
+                                ))
+                                outcome_status, outcome_error = self._run_sequence(
+                                    selected_branch["children"], context, cancellation, deadline,
+                                    counter, records, depth=depth + 1,
+                                )
+            elif step_type in {"logic.case", "logic.default"}:
+                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Switch branches can only execute inside a Switch."
             elif step_type in {"group", "condition", "logic.while"}:
                 config = step.get("config", {})
                 children = step.get("children", [])
