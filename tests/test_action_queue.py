@@ -1008,6 +1008,53 @@ class ConfirmedFailureRetryTests(unittest.TestCase):
 
 
 class DurableInvocationSchedulerIntegrationTests(unittest.TestCase):
+    def test_running_cancellation_overrides_success_result_in_durable_journal(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from action_invocation_journal import ActionInvocationJournal
+
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "journal.json")
+            scheduler = ActionQueueScheduler(
+                default_capacity=2, default_workers=1, invocation_journal=journal,
+            )
+            started = threading.Event()
+            release = threading.Event()
+
+            def runner(_cancel):
+                started.set()
+                release.wait(2)
+                # Even a runner that returns success after cancellation must
+                # not turn the accepted cancellation into a completed job.
+                return SimpleNamespace(status="completed")
+
+            try:
+                job_id = scheduler.submit("cancelled-durable-action", runner)
+                self.assertTrue(started.wait(1))
+                self.assertTrue(scheduler.cancel(job_id))
+                release.set()
+
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next(
+                        (item for item in scheduler.snapshot(include_completed=True)["jobs"]
+                         if item["id"] == job_id),
+                        None,
+                    )
+                    if job and job["status"] in {"completed", "cancelled", "failed"}:
+                        break
+                    time.sleep(0.01)
+
+                self.assertIsNotNone(job)
+                self.assertEqual(job["status"], "cancelled")
+                records = {item["job_id"]: item for item in journal.snapshot()["records"]}
+                self.assertEqual(records[job_id]["status"], "cancelled")
+            finally:
+                release.set()
+                scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
     def test_scheduler_persists_pending_running_and_terminal_states(self):
         import tempfile
         from pathlib import Path
