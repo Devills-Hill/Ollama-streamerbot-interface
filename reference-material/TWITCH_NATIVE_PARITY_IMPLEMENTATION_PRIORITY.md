@@ -413,3 +413,6 @@ Active journal setup/validation failures remain primary if closing the raw descr
 
 
 **P0 journal-boundary update:** active invocation journal reads now enforce the byte cap during the read itself and verify descriptor stability afterward, closing a growth-after-fstat gap. Regression coverage is committed but not executed. This is baseline safety work only; P0 compile/test/container validation remains open.
+
+
+**P0 bounded-read regression follow-up:** corrected the growth-test expected error and added a same-length journal rewrite case to cover metadata-based mutation detection beyond the byte-count check. Tests are committed but not executed; P0 validation remains open.
