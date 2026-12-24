@@ -223,3 +223,7 @@ Queue progress now must identify the same action as its running job. Mismatches 
 ## Scheduler progress clock ordering — 2026-12-24
 
 Finite progress timestamps that lie in the future relative to the scheduler's monotonic clock now fail closed. The clock is sampled under the scheduler lock and reused as the progress update time, preventing future-dated step starts from being accepted and appearing to have zero elapsed duration. Regression coverage includes a future timestamp. P0 executable validation remains outstanding.
+
+### P0 follow-up — durable journal parser integrity
+
+The invocation journal active-read and recovery evidence preview/restore paths now use strict JSON object-key and numeric-constant handling. Duplicate keys and NaN/Infinity are rejected instead of being normalized silently by Python's default decoder. Regression tests are present for active journal and evidence-preview inputs. These tests are not executed yet; this does not close the P0 exact-HEAD verification gate.
