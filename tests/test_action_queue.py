@@ -154,6 +154,34 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             release.set()
             scheduler.shutdown(wait=True, timeout=2)
 
+    def test_progress_rejects_overlength_action_id_with_matching_prefix(self):
+        scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
+        started = threading.Event()
+        release = threading.Event()
+
+        def runner(_cancel):
+            started.set()
+            release.wait(2)
+
+        progress = {
+            "step_id": "step-1",
+            "step_type": "action",
+            "step_name": "Example",
+            "state": "running",
+            "action_id": "a" * 129,
+            "depth": 0,
+            "step_started_at_monotonic": time.monotonic(),
+        }
+        try:
+            job_id = scheduler.submit("a" * 128, runner)
+            self.assertTrue(started.wait(1))
+            self.assertFalse(scheduler.update_progress(job_id, progress))
+            job = next(item for item in scheduler.snapshot()["jobs"] if item["id"] == job_id)
+            self.assertIsNone(job["progress"])
+        finally:
+            release.set()
+            scheduler.shutdown(wait=True, timeout=2)
+
     def test_cancel_during_runner_exception_is_honoured(self):
         scheduler = ActionQueueScheduler(default_capacity=2, default_workers=1)
         runner_started = threading.Event()
