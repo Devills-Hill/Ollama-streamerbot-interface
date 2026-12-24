@@ -402,15 +402,39 @@ def execute_runtime_event_fixture(
                     item["id"]: item for item in snapshot.get("jobs", [])
                     if isinstance(item, dict) and isinstance(item.get("id"), str)
                 }
-                if all(item.get("status") in terminal for item in jobs_by_id.values()):
+                queues = snapshot.get("queues", [])
+                queue_busy = any(
+                    isinstance(queue, dict)
+                    and (queue.get("pending", 0) > 0 or queue.get("running", 0) > 0)
+                    for queue in queues
+                )
+                jobs_terminal = all(item.get("status") in terminal for item in jobs_by_id.values())
+                # Event handling completes before dispatch_event returns to the
+                # consumer, but the scheduler snapshot can briefly precede job
+                # admission. Require both semantic event completion and queue
+                # quiescence before declaring replay complete.
+                if (handled_count + duplicate_count == len(admitted)
+                        and not queue_busy and jobs_terminal):
                     break
                 time.sleep(0.01)
 
+            final_snapshot = runtime.native_action_service.scheduler.snapshot(include_completed=True)
+            jobs_by_id = {
+                item["id"]: item for item in final_snapshot.get("jobs", [])
+                if isinstance(item, dict) and isinstance(item.get("id"), str)
+            }
+            final_queues = final_snapshot.get("queues", [])
+            queue_busy = any(
+                isinstance(queue, dict)
+                and (queue.get("pending", 0) > 0 or queue.get("running", 0) > 0)
+                for queue in final_queues
+            )
             unresolved = [
                 item for item in jobs_by_id.values()
                 if item.get("status") not in terminal
             ]
-            if unresolved:
+            if (handled_count + duplicate_count != len(admitted)
+                    or queue_busy or unresolved):
                 raise TimeoutError("Offline runtime replay did not finish within its bounded wait.")
             with captured_lock:
                 output_snapshot = list(captured)
