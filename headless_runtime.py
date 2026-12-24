@@ -566,9 +566,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             ),
         )
         self.native_action_service.start(timer_safety_check=lambda: self._native_action_safety_check(self.session_generation))
-        dispatch_generation = self.session_generation
         self.command_redeem_dispatch.start_workers(
-            lambda envelope: self._execute_native_command_redeem(envelope, dispatch_generation),
+            lambda envelope: self._execute_native_command_redeem(
+                envelope, envelope.context.get("runtime_generation")
+            ),
             workers=2,
             permission_resolver=self._resolve_native_command_permission,
         )
@@ -2501,6 +2502,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             "user_id": user.get("userId", ""),
                             "user": user.get("userName") or user.get("userLogin") or "",
                             "channel": meta.get("channel_id", ""),
+                            "runtime_generation": generation,
                         },
                         profiles,
                     )
@@ -2526,6 +2528,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             "user": user.get("userName") or user.get("userLogin") or "",
                             "channel": meta.get("channel_id", ""),
                             "input": redemption.get("user_input", ""),
+                            "runtime_generation": generation,
                         },
                         profiles,
                     )
