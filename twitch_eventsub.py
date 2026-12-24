@@ -1175,7 +1175,10 @@ class TwitchEventSubWebSocketClient:
             for sock in sockets:
                 try:
                     sock.close()
-                except Exception:
+                except BaseException:
+                    # Socket close is an integration boundary. A fatal failure
+                    # from one socket must not prevent closing the remaining
+                    # handoff sockets or joining the worker below.
                     pass
             thread = self._thread
             if thread and thread is not threading.current_thread():
