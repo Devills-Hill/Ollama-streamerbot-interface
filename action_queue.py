@@ -440,6 +440,8 @@ class ActionQueueScheduler:
         )
 
     def cancel(self, job_id: str) -> bool:
+        if not isinstance(job_id, str) or not job_id or len(job_id) > MAX_JOB_ID_LENGTH:
+            return False
         with self._condition:
             job = self._jobs.get(job_id)
             if job is None:
