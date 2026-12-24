@@ -23,6 +23,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
     "channel.reward_redemption": {"channel.reward_redemption"},
+    "channel.ad_break.begin": {"channel.ad_break.begin"},
     "stream.online": {"stream.online"},
     "stream.offline": {"stream.offline"},
 }
@@ -56,7 +57,7 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
-        elif trigger.get("type") == "channel.follow":
+        elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
             allowed = common_keys
         elif trigger.get("type") == "channel.reward_redemption":
             reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
