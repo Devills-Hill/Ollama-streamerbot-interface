@@ -5563,3 +5563,8 @@ The credential status synchronization regression initially inspected the private
 ### Twitch HTTP response chunk-size ceiling — 2026-12-24
 
 The shared bounded JSON reader accepted any positive integer as its requested stream chunk size. Although retained response bytes were capped, an accidentally oversized chunk-size argument could ask the underlying HTTP library to buffer an unnecessarily large chunk. The helper now caps requested chunks at 64 KiB and rejects larger values (including arbitrary-precision integers) before reading the response. Added regressions proving invalid chunk sizes do not invoke the response iterator. Tests are committed but not executed; focused transport suites, full regression, clean-container and live-provider acceptance remain outstanding.
+
+
+### Twitch HTTP chunk-size regression coverage correction — 2026-12-24
+
+A follow-up review of the previous chunk-size change found its regression fixture had accidentally added the oversized values to the response-byte-limit cases rather than the chunk-size cases. Corrected the chunk-size test to reject 65,537 and an arbitrary-precision integer before response iteration, and added a positive test for the exact 65,536-byte upper bound. This is a test-coverage correction; the implementation is unchanged. Tests are committed but not executed.
