@@ -14,6 +14,10 @@
 5. **Do not implement every historical operation just to reach a count.** Historical WIP, deprecated, unsupported, duplicate or unsafe contracts must be marked not applicable/unsupported with evidence. Compatibility is not permission to invent semantics.
 6. **Capability means executable and authorized.** A schema, helper transport or EventSub subscription alone is not full feature support. A capability is supported only when its required runtime path, grant/role, tests and documented failure behavior are in place.
 
+
+
+**P1 replay safety coverage update:** the deterministic HeadlessRuntime fixture suite now has a committed emergency-stop regression for native chat output. This is source/test coverage only; it does not establish passing execution or live Twitch acceptance. Exact-HEAD test execution remains part of P0/P1 exit evidence.
+
 ## 2. Ranked work packages
 
 | Rank | Work package | Classification | Why this order | Exit evidence |
