@@ -4972,3 +4972,15 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 
 **Scope boundary:** runtime replay covers the Twitch chat-message route end-to-end through fake output, plus the mapper's supported event families. It does not establish live Twitch contract acceptance, real provider transport, inference behaviour or real moderation.
 
+
+
+## V2.0 Phase 1 — native moderation final-boundary regression coverage — December 24, 2026
+
+- [x] Add direct runtime-boundary tests for timeout, permanent ban and unban using an injected fake adapter.
+- [x] Prove the persistent global emergency stop blocks all three moderation operations even when the supplied runtime safety callback returns true; assert no adapter method is invoked.
+- [x] Prove a failed runtime authorization callback blocks all three moderation operations; assert no adapter method is invoked.
+- [x] Prove authorized operations invoke only their corresponding fake transport methods and return the expected delivery result.
+- [ ] Execute the focused moderation-boundary tests and the complete HeadlessRuntime/action-service suites on current `develop`.
+- [ ] Verify equivalent final-boundary tests for any future provider side-effect family before exposing it as executable.
+
+**Scope boundary:** these tests exercise the final native moderation boundary with a fake adapter. They do not prove live Twitch moderation scopes, provider acceptance, browser behaviour or full-suite success.
