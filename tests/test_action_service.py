@@ -1356,6 +1356,52 @@ class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
                 service.shutdown(wait=True, timeout=2)
 
 
+
+class NativeActionNestedAuthorizationTests(unittest.TestCase):
+    def test_nested_action_rechecks_runtime_authorization_before_child_execution(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            child = definition()
+            child["id"] = "nested-child"
+            child["name"] = "Nested child"
+            child["subactions"] = [{
+                "id": "child-log", "type": "log.write", "enabled": True,
+                "name": "Child log", "config": {"message": "must not run", "level": "info"},
+            }]
+            parent = definition()
+            parent["subactions"] = [{
+                "id": "run-child", "type": "action.run", "enabled": True,
+                "name": "Run child", "config": {"action_id": "nested-child"},
+            }]
+            store.save(child, 0)
+            store.save(parent, 1)
+            authorization_calls = {"count": 0}
+            def safety_check():
+                authorization_calls["count"] += 1
+                return authorization_calls["count"] < 3
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            original_execute = service.engine.execute
+            try:
+                with patch.object(service.engine, "execute", wraps=original_execute) as execute:
+                    job_id = service.submit("native-test", safety_check=safety_check)
+                    deadline = time.monotonic() + 2
+                    job = None
+                    while time.monotonic() < deadline:
+                        job = next((entry for entry in service.snapshot()["jobs"] if entry["id"] == job_id), None)
+                        if job and job["status"] in {"completed", "failed", "cancelled", "timed_out"}:
+                            break
+                        time.sleep(0.01)
+                    self.assertIsNotNone(job)
+                    self.assertEqual(job["status"], "failed")
+                    self.assertEqual(execute.call_count, 1, "the nested child must not enter the execution engine")
+                    self.assertEqual(authorization_calls["count"], 3)
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
+
 if __name__ == "__main__":
     unittest.main()
 
