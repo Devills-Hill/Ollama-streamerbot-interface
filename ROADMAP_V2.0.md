@@ -5593,3 +5593,8 @@ A documentation consistency check found the README still described `develop` as 
 ### Docker image command runtime dependencies — 2026-12-24
 
 A transitive import audit starting from the actual `headless_runtime.py` and provider adapter imports found two additional command/redeem modules absent from the Dockerfile's explicit Python source allowlist: `command_redeem_observer.py` (imported by `headless_runtime.py`) and `command_redeem_subscriptions.py` (imported by both `headless_runtime.py` and `streamerbot_provider_adapter.py`). Added both to the image copy list. This closes two concrete runtime import omissions found by the expanded dependency walk; Docker build and startup remain unexecuted.
+
+
+### Docker image command discovery dependencies — 2026-12-24
+
+Continued tracing the newly included command/redeem runtime chain. `command_redeem_observer.py` imports `command_redeem_catalog.py`, which imports `command_redeem_dispatch.py`; neither transitive dependency was in the Dockerfile allowlist. Added both files to the image source copy list. The static dependency walk now covers this discovered observer → catalogue → dispatch chain. Docker build and startup remain unverified.
