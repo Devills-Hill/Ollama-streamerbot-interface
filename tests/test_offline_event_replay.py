@@ -101,6 +101,16 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(len(result["fake_outputs"]), 2)
 
 
+
+    def test_execution_replay_rejects_nondeterministic_random_steps(self):
+        definition = executable_action()
+        definition["subactions"] = [{
+            "id": "random-1", "type": "random.number", "enabled": True,
+            "name": "Random", "config": {"minimum": 1, "maximum": 10},
+        }]
+        with self.assertRaisesRegex(ValueError, "nondeterministic random"):
+            execute_event_fixture(fixture([event()]), [definition])
+
     def test_execution_replay_fails_closed_for_moderation_without_provider_callback(self):
         result = execute_event_fixture(fixture([event()]), [executable_moderation_action()])
         self.assertEqual(len(result["jobs"]), 1)
