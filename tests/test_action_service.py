@@ -1990,6 +1990,33 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
         })
         self.assertTrue(NativeActionService._offline_safe_definition(definition_value))
 
+
+    def test_switch_and_all_branch_children_are_checked_for_offline_safety(self):
+        from action_definitions import validate_action_definition
+        definition_value = validate_action_definition({
+            "id": "offline-switch", "name": "Offline switch", "enabled": True,
+            "options": {"enabled": True, "offline_safe": True}, "triggers": [],
+            "subactions": [{
+                "id": "switch", "type": "logic.switch", "enabled": True,
+                "config": {"source": "variable", "name": "mode"},
+                "children": [
+                    {"id": "case", "type": "logic.case", "enabled": True,
+                     "config": {"value": "local"}, "children": [
+                         {"id": "log", "type": "log.write", "enabled": True,
+                          "config": {"message": "offline local"}},
+                     ]},
+                    {"id": "default", "type": "logic.default", "enabled": True,
+                     "config": {}, "children": []},
+                ],
+            }],
+        })
+        self.assertTrue(NativeActionService._offline_safe_definition(definition_value))
+        definition_value["subactions"][0]["children"][0]["children"].append({
+            "id": "send", "type": "chat.send", "enabled": True,
+            "config": {"message": "not offline safe"},
+        })
+        self.assertFalse(NativeActionService._offline_safe_definition(definition_value))
+
 if __name__ == "__main__":
     unittest.main()
 
