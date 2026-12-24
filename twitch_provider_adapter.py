@@ -474,6 +474,8 @@ class NativeTwitchProviderAdapter:
                     "prompt": item.get("prompt", "")[:500] if isinstance(item.get("prompt", ""), str) else "",
                     "is_paused": item.get("is_paused") is True,
                     "is_in_stock": item.get("is_in_stock") is True,
+                    "background_color": item.get("background_color", "#9147FF")[:7] if isinstance(item.get("background_color", "#9147FF"), str) else "#9147FF",
+                    "should_redemptions_skip_request_queue": item.get("should_redemptions_skip_request_queue") is True,
                 })
             self._reward_catalog_cache = rewards
             self._reward_catalog_cached_at = time.monotonic()
