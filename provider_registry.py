@@ -153,7 +153,10 @@ class ProviderRegistry:
                 results[identity] = "started"
             except KeyError:
                 results[identity] = "failed:NotRegistered"
-            except Exception as exc:
+            except BaseException as exc:
+                # A fatal adapter exception must not prevent later providers
+                # from receiving their lifecycle operation. The individual
+                # operation has already published sanitized health state.
                 results[identity] = f"failed:{type(exc).__name__}"
         return results
 
@@ -166,6 +169,8 @@ class ProviderRegistry:
                 results[identity] = "stopped"
             except KeyError:
                 results[identity] = "failed:NotRegistered"
-            except Exception as exc:
+            except BaseException as exc:
+                # Continue best-effort shutdown across all registered
+                # providers even if one adapter raises SystemExit-like errors.
                 results[identity] = f"failed:{type(exc).__name__}"
         return results
