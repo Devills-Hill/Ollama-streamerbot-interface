@@ -80,6 +80,10 @@ class ReusableSubactionSetStore:
             info = os.fstat(descriptor)
             if not stat.S_ISREG(info.st_mode):
                 raise ValueError("Reusable sub-action set lock is not a regular file.")
+            if info.st_nlink != 1:
+                raise ValueError("Reusable sub-action set lock has unsafe link count.")
+            if hasattr(os, "geteuid") and info.st_uid != os.geteuid():
+                raise ValueError("Reusable sub-action set lock has an unexpected owner.")
             os.fchmod(descriptor, 0o600)
             import fcntl
             deadline = time.monotonic() + PROCESS_LOCK_TIMEOUT_SECONDS
