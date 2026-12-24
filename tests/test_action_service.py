@@ -78,6 +78,48 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_fatal_moderation_transport_returns_unknown_without_retry(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            calls = []
+            def fatal_timeout(user, duration, reason, safety):
+                calls.append("timeout")
+                raise SystemExit("sensitive provider detail")
+            def fatal_action(operation, user, reason, safety):
+                calls.append(operation)
+                raise SystemExit("sensitive provider detail")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                moderation_timeout=fatal_timeout, moderation_action=fatal_action,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"actor_id": "verified-actor", "event_type": "channel.chat.message",
+                               "matched_trigger_types": ["chat.command"]},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                cancellation = threading.Event()
+                outcomes = [
+                    service.executors.get("moderation.timeout")(
+                        {"duration_seconds": 30, "reason": "test"}, context, cancellation,
+                    ),
+                    service.executors.get("moderation.ban")(
+                        {"reason": "test"}, context, cancellation,
+                    ),
+                    service.executors.get("moderation.unban")(
+                        {}, context, cancellation,
+                    ),
+                ]
+                self.assertEqual(calls, ["timeout", "ban", "unban"])
+                for outcome in outcomes:
+                    self.assertIsNotNone(outcome)
+                    self.assertIn("outcome is unknown", outcome.message)
+                    self.assertIn("do not retry automatically", outcome.message)
+                    self.assertNotIn("sensitive provider detail", outcome.message)
+            finally:
+                service.shutdown()
+
     def test_native_log_write_interpolates_to_bounded_application_logger(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
