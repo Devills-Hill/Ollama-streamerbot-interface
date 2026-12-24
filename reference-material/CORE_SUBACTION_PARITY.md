@@ -55,7 +55,7 @@
 | `core/midi/control-change` | Control Change | No verified native mapping; unsupported for compatibility claims. |
 | `core/midi/generic-event` | Generic Event | No verified native mapping; unsupported for compatibility claims. |
 | `core/midi/note-on` | Note On | No verified native mapping; unsupported for compatibility claims. |
-| `core/misc/comment` | Comment | `comment` — editor-only annotation, stored with the action and recorded as a no-side-effect completed step; exact upstream serialization remains unverified. |
+| `core/misc/comment` | Comment | `comment` — persisted editor-only annotation excluded from execution budgets, progress and execution history; optional upstream Color and exact serialization remain unmapped. |
 | `core/misc/log` | Log | `log.write` — Native analogue; logging destinations and formatting semantics not parity-verified. |
 | `core/network/fetch-url` | Fetch URL | No verified native mapping; unsupported for compatibility claims. |
 | `core/network/udp-broadcast` | UDP Broadcast | No verified native mapping; unsupported for compatibility claims. |
