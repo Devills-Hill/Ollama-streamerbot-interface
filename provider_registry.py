@@ -95,19 +95,28 @@ class ProviderRegistry:
                     # Preserve a callback that arrived while connect() returned.
                     if health.get("state_revision", 0) == operation_revision:
                         adapter_connected = None
+                        try:
+                            adapter_connected = getattr(adapter, "is_connected", None)
+                        except BaseException:
+                            # A broken status property must never make a
+                            # transport look healthier than we can establish.
+                            adapter_connected = False if operation == "connect" else True
                         if operation == "connect":
-                            try:
-                                adapter_connected = getattr(adapter, "is_connected", None)
-                            except BaseException:
-                                # A broken optional status property must not
-                                # turn a successfully started adapter into a
-                                # falsely healthy connection.
-                                adapter_connected = False
+                            resulting_state = (
+                                "connecting" if adapter_connected is False
+                                else "connected"
+                            )
+                        else:
+                            # Asynchronous transports may return from
+                            # disconnect() before their worker has stopped.
+                            # Keep that lifecycle visible until a callback
+                            # confirms the final registered state.
+                            resulting_state = (
+                                "disconnecting" if adapter_connected is True
+                                else "registered"
+                            )
                         health.update({
-                            "state": (
-                                "connecting" if operation == "connect" and adapter_connected is False
-                                else ("connected" if operation == "connect" else "registered")
-                            ),
+                            "state": resulting_state,
                             "last_error": "", "last_error_detail": None,
                             "updated_at_monotonic": time.monotonic(),
                         })
