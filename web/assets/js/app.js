@@ -6279,6 +6279,7 @@ void initialiseDashboardAccess();
   "random.number":{purpose:"Generates a random integer for use by later steps.",settings:"Inclusive minimum and maximum values.",requirements:"Minimum must not exceed maximum; result is stored in the execution variable scope."},
   "variable.set":{purpose:"Creates or replaces a variable in this execution scope.",settings:"Variable name and JSON-compatible value; later steps can interpolate it.",requirements:"Changes are local to this execution and child scopes inherit parent values read-only."},
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
+   "argument.set":{purpose:"Creates or replaces an argument for the current action invocation.",settings:"Argument name and JSON-compatible value; later steps and nested actions can read it.",requirements:"The assignment changes only the current argument frame; nested action frames do not mutate their caller."},
   "log.write":{purpose:"Writes a diagnostic message to the application log.",settings:"Message template and Debug, Information, Warning or Error severity.",requirements:"Writes only to the application logger; arbitrary file paths are not supported."},
   "file.exists":{purpose:"Checks whether a file exists in the native action-files sandbox.",settings:"Relative path under data/action-files and the variable name for the boolean result (default fileExists).",requirements:"Absolute paths, parent traversal and resolved paths outside the sandbox are rejected; no file contents are read."},
   "folder.exists":{purpose:"Checks whether a folder exists in the native action-files sandbox.",settings:"Relative path under data/action-files and the variable name for the boolean result (default folderExists).",requirements:"Absolute paths, parent traversal and resolved paths outside the sandbox are rejected; no file contents are read."},
@@ -6305,6 +6306,7 @@ void initialiseDashboardAccess();
   else if(type==="action.run")config={action_id:value};
   else if(type==="condition")config={source:"variable",name:value||"value",operator:"equals",value:""};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
+   else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
   else if(type==="folder.exists")config={path:value||"",variable_name:"folderExists"};
   else config={message:value};
