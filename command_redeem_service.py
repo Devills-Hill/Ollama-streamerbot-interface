@@ -7,6 +7,8 @@ the consumer side so a full queue cannot consume cooldown/rate-limit state.
 from __future__ import annotations
 
 import json
+import threading
+import time
 from typing import Any, Callable
 
 from command_redeem_profiles import EventRollStore, validate_profile
