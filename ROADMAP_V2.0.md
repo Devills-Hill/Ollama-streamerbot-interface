@@ -5693,3 +5693,8 @@ Reviewed all four Twitch advertising reference pages (ad schedule, pre-roll-free
 ### Twitch poll and prediction contract audit — 2026-12-24
 
 Reviewed ten Twitch poll/prediction sub-action pages and ten lifecycle trigger pages from the supplied historical archive against current native action definitions, provider contracts, EventSub and execution-engine boundaries. Added `reference-material/TWITCH_POLLS_PREDICTIONS_CONTRACT_GAPS.md`. No native poll/prediction action definitions, event types, normalizers or subscription specifications were identified in the inspected current source. Documented missing prediction-create inputs, poll choice encoding, duration units, lifecycle distinctions, provider scopes, state reconciliation, output models and event deduplication. No runtime source changed and no tests were run.
+
+
+### Twitch follower sub-action contract audit — 2026-12-24
+
+Reviewed all three historical follower lookup sub-actions against current Helix, EventSub, action-definition and execution-engine source. Added `reference-material/TWITCH_FOLLOWER_SUBACTION_CONTRACT_GAPS.md`. The three lookup operations (follow age for target, follower count, latest follower) have no identified native query actions/transports. Existing `channel.follow` v2 EventSub subscription, notification normalization and trigger configuration provide partial event infrastructure, but do not implement lookup parity or establish end-to-end execution. Documented target resolution, broadcaster identity, authorization, freshness, age calculations, output compatibility, deduplication and failure semantics. No runtime source changed and no tests were run.
