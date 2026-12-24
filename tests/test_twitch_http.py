@@ -57,6 +57,12 @@ class BoundedHTTPJSONTests(unittest.TestCase):
             with self.subTest(body=body):
                 with self.assertRaisesRegex(ValueError, "Duplicate JSON object key"):
                     read_bounded_json(FakeResponse([body]), 64)
+    def test_rejects_json_nested_beyond_decoder_recursion_limit(self):
+        body = (b"[" * 2000) + b"0" + (b"]" * 2000)
+        self.assertLess(len(body), 8192)
+        with self.assertRaisesRegex(ValueError, "nesting depth"):
+            read_bounded_json(FakeResponse([body]), 8192)
+
     def test_rejects_utf16_and_utf32_json_encodings(self):
         for encoding in ("utf-16", "utf-32"):
             body = '{"value":1}'.encode(encoding)
