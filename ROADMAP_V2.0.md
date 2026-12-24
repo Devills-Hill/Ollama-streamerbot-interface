@@ -144,6 +144,8 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **Outcome:** developers can reproduce the state of the exact commit and identify real blockers before adding features.
 
+**2026-12-24 smoke rerun review — one test-fixture defect isolated:** report `20261224T111106Z.2yknxF` ran `--smoke` on source commit `4f010f333033be835f884adfabea3c5bf89fedf1` with local worktree changes. All smoke groups passed except `test_provider_error_rejects_unsafe_or_ambiguous_contract_values` (14/15 provider-contract tests passed); its supposed newline input was written as the two literal characters `\\n`, so it did not exercise the control-character rejection implemented by `_bounded_text`. All other curated groups passed: offline replay 27, Action Execution 35, Commands & Redeems 12, safety 4, dashboard UI contracts 49. Bash (3), JavaScript (8), Python compile, Docker Compose and token-redaction checks passed; coverage skipped as expected for `--smoke`. Corrected the fixture to contain an actual newline in commit `f8652431ae52ebd69b3b4c8ff1d3c559b892eae2`. This is a test correction only; no production behavior changed. Not yet verified. Next: pull latest `develop`, rerun `bash run-tests.sh --smoke`, then proceed to `--all` only after smoke passes. Full regression and exact-clean-HEAD acceptance remain open.
+
 - [ ] Inspect the current `develop` HEAD, worktree state, project structure, test runner and deployment configuration.
 - [ ] Run clean Python compilation and the documented focused test suites; capture exact commands, environment and results.
 - [ ] Run the complete local regression suite; triage every failure and distinguish pre-existing failures from regressions.
