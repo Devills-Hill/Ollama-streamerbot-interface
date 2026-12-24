@@ -297,13 +297,24 @@ class TwitchUserOAuthClientTests(unittest.TestCase):
             "expires_in": 3600, "scope": sorted(REQUIRED_CHAT_SCOPES),
         })
         self.session.get.return_value = FakeResponse(payload=self.validated)
-        budgets = iter(((2.0, 4.0), (0.75, 1.5)))
+        budgets = iter(((2.0, 4.0), (2.0, 4.0), (0.75, 1.5)))
         self.assertEqual(
             self.client.get_valid_access_token_with_timeout_provider(lambda: next(budgets)),
             "new-access",
         )
         self.assertEqual(self.session.post.call_args.kwargs["timeout"], (2.0, 4.0))
         self.assertEqual(self.session.get.call_args.kwargs["timeout"], (0.75, 1.5))
+
+    def test_timeout_provider_bounds_wait_for_refresh_lock(self):
+        client = self.client
+        client._refresh_lock.acquire()
+        try:
+            with self.assertRaises(TwitchUserOAuthTransientError):
+                client.get_valid_access_token_with_timeout_provider(
+                    lambda: (0.01, 0.01),
+                )
+        finally:
+            client._refresh_lock.release()
 
     def test_timeout_provider_must_be_callable(self):
         with self.assertRaises(ValueError):
