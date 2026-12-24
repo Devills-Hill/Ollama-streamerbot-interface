@@ -5277,3 +5277,10 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Extend the focused subscription-client regressions to assert response closure for both a valid acknowledgement and an invalid acknowledgement.
 - [ ] Execute the focused EventSub suite and full regression locally; live Twitch connection-pool behavior remains unverified.
 
+
+
+### EventSub provider-error response cleanup regression — 2026-12-24
+
+- [x] Extend subscription-creation response lifecycle coverage to provider error statuses: ordinary rejection (400), authorization failure (401), subscription conflict (409), rate limiting (429) and service failure (503).
+- [x] Assert the HTTP response is closed for every status while preserving the existing sanitized error hierarchy.
+- [ ] Execute the focused EventSub suite and full regression locally; live Twitch behavior remains unverified.
