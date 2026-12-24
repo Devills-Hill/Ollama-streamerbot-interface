@@ -444,8 +444,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._start_native_twitch_locked(settings)
             return
         self.native_action_service.start(timer_safety_check=lambda: self._native_action_safety_check(self.session_generation))
+        dispatch_generation = self.session_generation
         self.command_redeem_dispatch.start_workers(
-            lambda envelope: self._execute_native_command_redeem(envelope, self.session_generation),
+            lambda envelope: self._execute_native_command_redeem(envelope, dispatch_generation),
             workers=2,
             permission_resolver=self._resolve_native_command_permission,
         )
