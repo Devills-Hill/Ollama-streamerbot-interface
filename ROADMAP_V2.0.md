@@ -4631,3 +4631,11 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Preserve the public `data` field in `dataclasses.asdict()`, dataclass field introspection and `dataclasses.replace()`, while continuing to return detached payload copies.
 - [x] Add regression coverage proving serialization returns the event payload, does not expose the private storage attribute and cannot mutate the event.
 - [ ] Execute provider-contract, adapter and trigger-router tests and verify serialization compatibility in downstream diagnostics. No GitHub Actions.
+
+
+## Provider contracts — collision-free delivery identity — December 24, 2026
+
+- [x] Encode provider, platform and verified delivery ID as an unambiguous structured tuple instead of delimiter-concatenated text.
+- [x] Prevent distinct provider/platform identity tuples containing delimiter characters from colliding in the trigger router's deduplication cache.
+- [x] Add regression coverage for identities that previously produced the same concatenated key.
+- [ ] Execute provider-contract and trigger-router tests, including concurrent duplicate delivery and cross-provider identity cases. No GitHub Actions.
