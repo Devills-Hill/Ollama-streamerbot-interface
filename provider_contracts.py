@@ -88,7 +88,8 @@ class NormalizedEvent:
         """Return provider-scoped identity only when the adapter supplied a real delivery ID."""
         if self.delivery_id is None:
             return None
-        return f"{self.provider}:{self.platform}:{self.delivery_id}"
+        import json
+        return json.dumps([self.provider, self.platform, self.delivery_id], ensure_ascii=False, separators=(",", ":"))
 
 
 @dataclass(frozen=True)
