@@ -563,6 +563,36 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.scheduler.shutdown()
 
+    def test_nested_actions_share_the_root_wall_clock_deadline(self):
+        from action_execution import ActionExecutionEngine, SubActionExecutorRegistry
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            parent = definition()
+            parent["subactions"] = [{
+                "id": "nested", "type": "action.run", "enabled": True,
+                "name": "Run child", "config": {"action_id": "slow-child"},
+            }]
+            child = definition()
+            child.update({"id": "slow-child", "name": "Slow child"})
+            child["subactions"] = [{
+                "id": "delay", "type": "delay", "enabled": True,
+                "name": "Wait", "config": {"milliseconds": 1000},
+            }]
+            store.save(parent, 0)
+            store.save(child, 1)
+            service = NativeActionService(store, ActionExecutionHistoryStore(Path(directory) / "history.json"))
+            service.engine = ActionExecutionEngine(
+                service.executors, max_seconds=0.05, history_store=service.history,
+            )
+            started = time.monotonic()
+            try:
+                result = service.engine.execute(parent)
+                elapsed = time.monotonic() - started
+                self.assertEqual(result.status.value, "failed")
+                self.assertLess(elapsed, 0.5, "nested execution must not receive a fresh time budget")
+            finally:
+                service.shutdown(wait=True, timeout=2)
+
     def test_nested_action_depth_limit_is_enforced_at_boundary(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
