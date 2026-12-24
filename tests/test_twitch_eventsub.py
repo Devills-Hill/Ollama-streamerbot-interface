@@ -268,6 +268,25 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(client._notification_rejected, 1)
         self.assertEqual(client._notification_callback_errors, 1)
 
+    def test_welcome_resets_keepalive_clock_for_new_session(self):
+        clock = {"now": 250.0}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: clock["now"],
+        )
+        client._last_activity = 100.0
+        client._read_json = lambda _sock: {
+            "metadata": {"message_type": "session_welcome"},
+            "payload": {"session": {
+                "id": "replacement-session",
+                "keepalive_timeout_seconds": 30,
+            }},
+        }
+        session_id, timeout = client._welcome(object(), old_socket=object())
+        self.assertEqual((session_id, timeout), ("replacement-session", 30))
+        self.assertEqual(client._last_activity, 250.0)
+
     def test_notification_decoded_before_stop_is_not_admitted_after_shutdown(self):
         admitted = []
         client = TwitchEventSubWebSocketClient(
