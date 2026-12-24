@@ -378,7 +378,7 @@ class ActionQueueScheduler:
             self._condition.notify_all()
             return True
 
-    def pause(self, queue_id: str = DEFAULT_QUEUE_ID) -> None
+    def pause(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
         with self._condition:
             queue = self._queues.get(self._validate_queue_id(queue_id))
             if queue is None:
