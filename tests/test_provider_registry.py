@@ -22,6 +22,17 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIs(registry.get(identity), adapter)
         self.assertEqual(registry.snapshot(), (identity,))
 
+    def test_snapshot_preserves_identity_captured_at_registration(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        registered_identity = registry.register(adapter)
+
+        adapter.identity = ProviderIdentity("changed", "youtube", "other-account")
+
+        self.assertEqual(registry.snapshot(), (registered_identity,))
+        self.assertIs(registry.get(registered_identity), adapter)
+        self.assertIsNone(registry.get(adapter.identity))
+
     def test_duplicate_account_registration_is_rejected(self):
         registry = ProviderRegistry()
         registry.register(self.make_adapter())
