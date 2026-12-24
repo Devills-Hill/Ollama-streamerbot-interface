@@ -363,6 +363,13 @@ class ActionExecutionEngine:
                 else:
                     context.metadata["_native_action_stop_requested"] = True
                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+            elif step_type in {"logic.loop-break", "logic.loop-continue"}:
+                frames = context.metadata.get("_native_action_loop_frames")
+                if step.get("config", {}) != {} or not isinstance(frames, list) or not frames:
+                    outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Loop control is only valid inside a While loop and accepts no configuration."
+                else:
+                    frames[-1]["signal"] = "break" if step_type == "logic.loop-break" else "continue"
+                    outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
             elif step_type in {"group", "condition", "logic.while"}:
                 config = step.get("config", {})
                 children = step.get("children", [])
@@ -374,6 +381,12 @@ class ActionExecutionEngine:
                     maximum = config.get("max_iterations", 100)
                     ignore_case = config.get("ignore_case", False)
                     outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+                    frames = context.metadata.setdefault("_native_action_loop_frames", [])
+                    frame = {"signal": None}
+                    if not isinstance(frames, list):
+                        outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Loop frame state is invalid."
+                    else:
+                        frames.append(frame)
                     for iteration in range(maximum):
                         lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
                         if not lookup.found:
@@ -407,6 +420,12 @@ class ActionExecutionEngine:
                         outcome_status, outcome_error = self._run_sequence(children, context, cancellation, deadline, counter, records, depth=depth + 1)
                         if outcome_status is not ActionExecutionStatus.COMPLETED or context.metadata.get("_native_action_stop_requested") is True:
                             break
+                        signal = frame.get("signal")
+                        frame["signal"] = None
+                        if signal == "break":
+                            break
+                        if signal == "continue":
+                            continue
                     else:
                         lookup = context.variables.lookup(name) if source == "variable" else context.arguments.lookup(name)
                         if lookup.found:
@@ -416,6 +435,8 @@ class ActionExecutionEngine:
                                 still_true = False
                             if still_true:
                                 outcome_status, outcome_error = ActionExecutionStatus.FAILED, "While iteration limit exceeded."
+                    if isinstance(frames, list) and frames and frames[-1] is frame:
+                        frames.pop()
                 elif step_type == "condition":
                     source = config.get("source")
                     name = config.get("name")
