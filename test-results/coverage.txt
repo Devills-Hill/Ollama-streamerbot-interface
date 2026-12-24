@@ -1,0 +1,1 @@
+SKIP: coverage is collected only by --all.
