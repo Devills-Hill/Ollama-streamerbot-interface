@@ -422,10 +422,13 @@ class ActionInvocationJournal:
         if len(encoded) > MAX_BYTES:
             raise ValueError("Invocation journal exceeds its size limit.")
         fd, temp = tempfile.mkstemp(prefix=".action-invocations-", suffix=".tmp", dir=str(self.path.parent))
+        write_error = None
         try:
             if hasattr(os, "fchmod"):
                 os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as stream:
+            stream = os.fdopen(fd, "wb")
+            fd = -1
+            with stream:
                 stream.write(encoded)
                 stream.flush()
                 os.fsync(stream.fileno())
@@ -440,12 +443,21 @@ class ActionInvocationJournal:
                     os.fsync(parent_fd)
                 finally:
                     os.close(parent_fd)
-        except Exception:
+        except BaseException as exc:
+            write_error = exc
             try:
                 os.unlink(temp)
             except OSError:
                 pass
             raise
+        finally:
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError as close_exc:
+                    if write_error is not None:
+                        raise write_error from close_exc
+                    raise
 
     def _trim_terminal_records(self, records: list[dict[str, Any]], *, incoming: int = 0) -> list[dict[str, Any]]:
         """Retain active invocations preferentially; never prune pending/running work."""
