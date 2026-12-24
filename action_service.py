@@ -1056,6 +1056,61 @@ class NativeActionService:
                 raise ValueError("Points operations require a platform and immutable user ID.")
             return platform.strip(), user_id.strip()
 
+        def points_definition_get(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            try:
+                definition = self.points_store.get_definition(config["definition_id"])
+                if definition is None: return StepExecutionOutcome("Points definition was not found.")
+                context.variables.set("pointsDefinition", definition)
+                context.variables.set("pointsDefinitionName", definition["name"])
+                context.variables.set("pointsCurrency", definition["currency"])
+                context.variables.set("pointsStartingBalance", definition["starting_balance"])
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Points definition is unavailable.")
+            return None
+
+        def points_user_multiplier_get(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            try:
+                platform, user_id = point_identity(config, context)
+                multiplier = self.points_store.get_user_multiplier(config["definition_id"], platform, user_id)
+                context.variables.set(config.get("variable_name", "userMultiplier"), multiplier)
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("User multiplier is unavailable.")
+            return None
+
+        def points_group_multiplier(config, context, cancellation, operation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            try:
+                definition_id = config["definition_id"]
+                group = interpolate_template(config["group"], context.arguments, context.variables)
+                if operation in {"set", "remove"}:
+                    safety_check = context.metadata.get("_native_action_safety_check")
+                    if not execution_safety_check(context, cancellation, safety_check)():
+                        return StepExecutionOutcome("Group multiplier change was blocked by runtime safety policy.")
+                if operation == "get":
+                    context.variables.set(config.get("variable_name", "groupMultiplier"),
+                                          self.points_store.get_group_multiplier(definition_id, group))
+                elif operation == "set":
+                    multiplier = float(interpolate_template(str(config["multiplier"]), context.arguments, context.variables))
+                    self.points_store.set_group_multiplier(definition_id, group, multiplier)
+                else:
+                    self.points_store.remove_group_multiplier(definition_id, group)
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Group multiplier operation failed.")
+            return None
+
+        def points_leaderboard(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            try:
+                rows = self.points_store.leaderboard(config["definition_id"], config.get("count", 10),
+                                                     config.get("offset", 0), config.get("platform"))
+                context.variables.set("pointsLeaderboard", rows)
+                context.variables.set("pointsLeaderboardCount", len(rows))
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Points leaderboard is unavailable.")
+            return None
+
         def points_define(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1198,6 +1253,12 @@ class NativeActionService:
             ("quote.get", get_quote),
             ("quote.count", quote_count),
             ("points.definition.create", points_define),
+            ("points.definition.get", points_definition_get),
+            ("points.user_multiplier.get", points_user_multiplier_get),
+            ("points.group_multiplier.get", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "get")),
+            ("points.group_multiplier.set", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "set")),
+            ("points.group_multiplier.remove", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "remove")),
+            ("points.leaderboard", points_leaderboard),
             ("points.get", points_get),
             ("points.check", lambda config, context, cancellation: points_mutation(config, context, cancellation, "check")),
             ("points.award", lambda config, context, cancellation: points_mutation(config, context, cancellation, "award")),
