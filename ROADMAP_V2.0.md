@@ -5836,3 +5836,8 @@ A follow-up review of the last-error timestamp paths found the capability-discov
 ## Capability refresh after stop guard — 2026-12-24
 
 A lifecycle review found that an in-flight or newly requested capability refresh could still publish a success/failure result while the runtime was stopping, because the discovery result path checked adapter identity and transport connectivity but not the runtime stop signal. `refresh_capabilities` now refuses to start after Stop, and both success and failure publication paths require the runtime to remain active. Added a regression proving a refresh requested after Stop does not launch discovery or overwrite the disconnected status. Tests remain unexecuted; Phase 0 remains open.
+
+
+## Offline event replay timer isolation — 2026-12-24
+
+The HeadlessRuntime replay harness now starts the native action service with timer safety explicitly denied. Replay is scoped to the supplied provider-event fixtures; unrelated saved `timer.interval` triggers must not enqueue extra work or contaminate event replay results. A focused regression captures the timer safety callback and verifies that the fixture still completes its event-triggered action. The test is committed but not executed. This is harness isolation only and does not change production timer behavior or close Phase 0 validation.
