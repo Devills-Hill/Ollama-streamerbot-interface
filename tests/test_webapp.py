@@ -2949,8 +2949,11 @@ class NativeCommandRedeemWorkspaceIntegrationTests(unittest.TestCase):
         self.assertIn("channel_points/custom_rewards", adapter)
         self.assertIn("redeems=data.discovery?.redeems||[]", script)
         self.assertIn("...redeems.map(item=>", script)
-        self.assertIn('handler:$("#commands-redeems-mode").value==="built_in"', script)
+        self.assertIn('handler:$("commands-redeems-mode").value==="built_in"', script)
         self.assertIn('commands-redeems-handler', html)
+        self.assertIn('id="commands-redeems-per-user-cooldown"', html)
+        self.assertIn('id="commands-redeems-rate-limit"', html)
+        self.assertIn('per_user_cooldown_seconds:Number($("commands-redeems-per-user-cooldown").value)', script)
         self.assertIn('nativeBroadcasterId+":command:"+slug', script)
 
     def test_reward_discovery_never_enables_profiles(self):
