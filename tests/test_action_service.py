@@ -26,6 +26,44 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_expired_root_budget_blocks_chat_and_moderation_side_effects(self):
+        from action_execution import ExecutionBudget, ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            calls = []
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: (
+                    calls.append(("chat", safety())), DeliveryResult("twitch", "twitch", "sent")
+                )[1],
+                moderation_timeout=lambda user, duration, reason, safety: (
+                    calls.append(("moderation", safety())), DeliveryResult("twitch", "twitch", "sent")
+                )[1],
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"actor_id": "viewer-1"},
+                    metadata={
+                        "_native_action_safety_check": lambda: True,
+                        "_native_action_execution_budget": ExecutionBudget(
+                            deadline=time.monotonic() - 1, max_steps=10, max_depth=4,
+                        ),
+                    },
+                )
+                cancellation = threading.Event()
+                chat = service.executors.get("chat.send")(
+                    {"message": "Hello"}, context, cancellation,
+                )
+                moderation = service.executors.get("moderation.timeout")(
+                    {"duration_seconds": 30, "reason": "Test"}, context, cancellation,
+                )
+                self.assertIsNotNone(chat)
+                self.assertIsNotNone(moderation)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
     def test_native_log_write_interpolates_to_bounded_application_logger(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
