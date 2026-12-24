@@ -3149,5 +3149,136 @@ class NativeOutboundEffectSerializationTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+
+
+    def test_chat_waits_for_ban_and_unban_transport_calls(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        for operation in ("ban", "unban"):
+            with self.subTest(operation=operation):
+                runtime = self.make_runtime()
+                moderation_entered = threading.Event()
+                release_moderation = threading.Event()
+                calls = []
+
+                class FakeAdapter:
+                    is_connected = True
+
+                    def ban_user(self, user_id, reason):
+                        calls.append("ban-start")
+                        moderation_entered.set()
+                        if not release_moderation.wait(2):
+                            raise TimeoutError("test did not release ban transport")
+                        calls.append("ban-end")
+                        return DeliveryResult("twitch", "twitch", "sent")
+
+                    def unban_user(self, user_id):
+                        calls.append("unban-start")
+                        moderation_entered.set()
+                        if not release_moderation.wait(2):
+                            raise TimeoutError("test did not release unban transport")
+                        calls.append("unban-end")
+                        return DeliveryResult("twitch", "twitch", "sent")
+
+                    def send_chat(self, outbound):
+                        calls.append("chat")
+                        return DeliveryResult("twitch", outbound.platform, "sent")
+
+                runtime.native_twitch_adapter = FakeAdapter()
+                moderation_result = []
+                chat_result = []
+                moderation_thread = threading.Thread(target=lambda: moderation_result.append(
+                    runtime._moderate_native_action_user(operation, "viewer-1", "reason", lambda: True)
+                ))
+                chat_thread = threading.Thread(target=lambda: chat_result.append(
+                    runtime._send_native_action_chat(
+                        OutboundMessage(platform="twitch", message="after moderation"),
+                        lambda: True,
+                    )
+                ))
+                try:
+                    moderation_thread.start()
+                    self.assertTrue(moderation_entered.wait(1), f"{operation} transport did not start")
+                    chat_thread.start()
+                    time.sleep(0.05)
+                    self.assertNotIn("chat", calls, "chat overlapped active moderation")
+                    release_moderation.set()
+                    moderation_thread.join(2)
+                    chat_thread.join(2)
+                    self.assertFalse(moderation_thread.is_alive())
+                    self.assertFalse(chat_thread.is_alive())
+                    self.assertEqual([result.status for result in moderation_result], ["sent"])
+                    self.assertEqual([result.status for result in chat_result], ["sent"])
+                    self.assertEqual(calls, [f"{operation}-start", f"{operation}-end", "chat"])
+                finally:
+                    release_moderation.set()
+                    moderation_thread.join(2)
+                    chat_thread.join(2)
+                    runtime.native_action_service.shutdown()
+
+    def test_emergency_stop_waits_for_inflight_moderation_then_blocks_chat(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+        from safety_controls import set_emergency_stop
+
+        runtime = self.make_runtime()
+        moderation_entered = threading.Event()
+        release_moderation = threading.Event()
+        stop_attempting = threading.Event()
+        stop_finished = threading.Event()
+        calls = []
+
+        class FakeAdapter:
+            is_connected = True
+
+            def timeout_user(self, user_id, duration, reason):
+                calls.append("moderation")
+                moderation_entered.set()
+                if not release_moderation.wait(2):
+                    raise TimeoutError("test did not release moderation transport")
+                return DeliveryResult("twitch", "twitch", "sent")
+
+            def send_chat(self, outbound):
+                calls.append("chat")
+                return DeliveryResult("twitch", outbound.platform, "sent")
+
+        runtime.native_twitch_adapter = FakeAdapter()
+        moderation_result = []
+        moderation_thread = threading.Thread(target=lambda: moderation_result.append(
+            runtime._timeout_native_action_user("viewer-1", 60, "reason", lambda: True)
+        ))
+
+        def activate_stop():
+            stop_attempting.set()
+            set_emergency_stop(runtime.data_dir, True)
+            stop_finished.set()
+
+        stop_thread = threading.Thread(target=activate_stop)
+        try:
+            moderation_thread.start()
+            self.assertTrue(moderation_entered.wait(1), "moderation transport did not start")
+            stop_thread.start()
+            self.assertTrue(stop_attempting.wait(1))
+            self.assertFalse(stop_finished.wait(0.1),
+                             "emergency stop should serialize behind in-flight moderation")
+            release_moderation.set()
+            moderation_thread.join(2)
+            stop_thread.join(2)
+            self.assertFalse(moderation_thread.is_alive())
+            self.assertFalse(stop_thread.is_alive())
+            self.assertEqual([result.status for result in moderation_result], ["sent"])
+            blocked = runtime._send_native_action_chat(
+                OutboundMessage(platform="twitch", message="must remain blocked"),
+                lambda: True,
+            )
+            self.assertEqual(blocked.status, "permanent_failure")
+            self.assertEqual(calls, ["moderation"])
+        finally:
+            release_moderation.set()
+            moderation_thread.join(2)
+            stop_thread.join(2)
+            set_emergency_stop(runtime.data_dir, False)
+            runtime.native_action_service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
