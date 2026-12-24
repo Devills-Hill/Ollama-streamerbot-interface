@@ -2581,6 +2581,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Never let a YouTube/Kick label fall through to a transport that may
         # ignore the platform field and publish into Twitch instead.
         if platform.casefold() != "twitch":
+            self._record_output_diagnostic(output_kind, platform, "permanent_failure", "provider_unsupported")
             self._record_usage(record_delivery_failure, len(chunks))
             self._log(
                 "Outbound chat message rejected: the active runtime "
@@ -2588,6 +2589,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             )
             return False
         if settings.get("chat_output_enabled", True) is not True:
+            self._record_output_diagnostic(output_kind, platform, "permanent_failure", "authorization_blocked")
             self._record_usage(record_suppressed_output, len(chunks))
             self._log("Outbound event/proactive message suppressed because chat output permission is disabled.")
             return False
@@ -2612,6 +2614,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     return bool(chunks)
                 if (current_settings.get("chat_output_enabled", True) is not True
                         or current_platform != platform):
+                    self._record_output_diagnostic(
+                        output_kind, platform, "permanent_failure",
+                        "authorization_blocked" if current_settings.get("chat_output_enabled", True) is not True
+                        else "provider_unsupported",
+                    )
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     self._log("Outbound message suppressed because chat permission or destination changed before delivery.")
                     return False
@@ -3939,6 +3946,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             "message": chunk,
                         }
                         if platform.casefold() != "twitch":
+                            self._record_output_diagnostic("chat", platform, "permanent_failure", "provider_unsupported")
                             self._record_usage(record_delivery_failure, len(chunks) - index)
                             self._log(
                                 "Chat reply rejected: the active runtime does not provide "
