@@ -5857,3 +5857,5 @@ A lifecycle review found that the deferred timer safety guard checked its genera
 - [x] Preserve ownership of an injected action queue scheduler when timer startup fails: rollback shuts down only a scheduler owned by NativeActionService. Added a regression proving an injected scheduler remains active and caller-owned; test execution remains pending.
 
 - [x] Limit timer-start rollback to an execution scheduler recreated by the same `start()` call. A timer startup failure during an ordinary repeated start must not shut down an already-running service-owned scheduler. Added a focused regression; execution remains pending.
+
+- [x] Validate NativeActionService shutdown flags and timeout before stopping either worker subsystem. Invalid arguments previously could stop the timer loop before the execution scheduler rejected the same call. Added regressions proving invalid flags and non-finite timeout leave both subsystems running; execution remains pending.
