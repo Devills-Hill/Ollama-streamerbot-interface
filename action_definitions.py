@@ -290,7 +290,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             _bounded_text(config.get("name"), "Global variable name", 64)
             _bounded_text(config.get("variable_name"), "Global result variable", 64)
             scope, persisted, create = config.get("scope", "global"), config.get("persisted", True), config.get("create_if_missing", False)
-            if scope not in {"global", "user"} or not isinstance(persisted, bool) or not isinstance(create, bool):
+            if not isinstance(scope, str) or scope not in {"global", "user"} or not isinstance(persisted, bool) or not isinstance(create, bool):
                 raise ValueError("Global get scope or flags are invalid.")
             if "found_variable" in config:
                 _bounded_text(config["found_variable"], "Global found variable", 64)
@@ -305,7 +305,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         if kind == "global.set":
             _bounded_text(config.get("name"), "Global variable name", 64)
             scope, persisted, mode = config.get("scope", "global"), config.get("persisted", True), config.get("mode", "set")
-            if scope not in {"global", "user"} or not isinstance(persisted, bool) or mode not in {"set", "increment", "decrement"}:
+            if (not isinstance(scope, str) or scope not in {"global", "user"}
+                    or not isinstance(persisted, bool) or not isinstance(mode, str)
+                    or mode not in {"set", "increment", "decrement"}):
                 raise ValueError("Global set scope, persistence or mode is invalid.")
             if mode == "set":
                 if "value" not in config:
