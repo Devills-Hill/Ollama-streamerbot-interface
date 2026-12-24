@@ -57,7 +57,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         profiles = [valid_profile(id="streamerbot:command:provider-command-id")]
         self.assertEqual(service.submit_command_event(
             "delivery-unique", event, catalog, profiles),
-            (False, "malformed_event_or_catalog"))
+            (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
     def test_valid_event_reaches_handler_with_normalized_profile(self):
