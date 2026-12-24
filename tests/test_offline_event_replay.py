@@ -95,6 +95,35 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertFalse(result["inference_services_used"])
         self.assertFalse(result["moderation_callbacks_configured"])
 
+
+    def test_runtime_replay_rejects_non_chat_events_and_unrestricted_settings(self):
+        definition = executable_action()
+        definition["triggers"] = [{
+            "id": "chat-message-trigger", "type": "chat.message",
+            "enabled": True, "config": {},
+        }]
+        offline_event = dict(event())
+        offline_event["event_type"] = "stream.online"
+        with self.assertRaisesRegex(ValueError, "chat-message fixtures only"):
+            execute_runtime_event_fixture(fixture([offline_event]), [definition])
+        with self.assertRaisesRegex(ValueError, "safety-setting overrides"):
+            execute_runtime_event_fixture(
+                fixture([event()]), [definition], runtime_settings={"bot_login": "unsafe"},
+            )
+
+    def test_runtime_replay_rejects_random_steps(self):
+        definition = executable_action()
+        definition["triggers"] = [{
+            "id": "chat-message-trigger", "type": "chat.message",
+            "enabled": True, "config": {},
+        }]
+        definition["subactions"] = [{
+            "id": "random-1", "type": "random.number", "enabled": True,
+            "name": "Random", "config": {"minimum": 1, "maximum": 10},
+        }]
+        with self.assertRaisesRegex(ValueError, "nondeterministic random"):
+            execute_runtime_event_fixture(fixture([event()]), [definition])
+
     def test_runtime_replay_offline_mode_blocks_native_action_delivery(self):
         definition = executable_action()
         definition["triggers"] = [{
