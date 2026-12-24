@@ -1,0 +1,65 @@
+# Core trigger catalogue contract gaps
+
+**Review date:** 2026-12-24  
+**Scope:** All 37 Core trigger reference pages in the supplied historical archive, compared with current `develop` trigger catalogue, normalized event router, timer scheduler and runtime event handling.  
+**Disposition:** This is a page-inventory and source-boundary audit, not a claim that every reference trigger was individually runtime-tested.
+
+## Inventory reviewed
+
+The 37 Core pages fall into these groups:
+
+| Reference category | Pages | Current native disposition |
+|---|---:|---|
+| Commands | 2 | Partial adjacent capability: native chat command trigger matches message text; command cooldown and Streamer.bot Command.Triggered observation are not the same trigger contracts. |
+| File/folder watcher | 4 | No native filesystem watcher event source or trigger type identified. |
+| File tail | 1 | No native file-tail reader/watcher or changed-event source identified. |
+| Global variables | 4 | No persistent global/user-global store or corresponding created/updated/deleted event source identified. |
+| Groups | 5 | No user-group membership service or group lifecycle event source identified. |
+| Inputs | 2 | No host keyboard/mouse event capture source or trigger types identified. |
+| MIDI | 1 | No MIDI device/event input service or trigger type identified. |
+| Processes | 2 | No process lifecycle monitor or process-started/stopped trigger types identified. |
+| Quotes | 2 | No quote store or quote-added/show-quote event source identified. |
+| Scheduling | 2 | Partial adjacent capability: native `timer.interval` schedules action invocations, but is not the documented cron/timed-actions event contract. |
+| Runtime/system | 4 | Native startup lifecycle and manual invocation are runtime concepts, but no verified parity for Streamer.bot Started, Test, clipboard changed or toast activation event payloads. |
+| Voice control | 2 | No speech recognition, microphone capture, voice-command or dictation event source. |
+| WebSocket | 6 | The app has provider WebSocket connections/adapters, but no verified generic Core client/custom-server trigger contract or matching event-variable schema in the native action router. |
+| **Total** | **37** | |
+
+## Native event-router boundary
+
+The current `EVENT_TRIGGER_TYPES` mapping accepts normalized provider events for:
+- `channel.chat.message` → `chat.message`, `chat.command`.
+- `channel.follow` → `channel.follow`.
+- Subscription variants → `channel.subscription`.
+- `channel.raid` → `channel.raid`.
+- `channel.reward_redemption` → `channel.reward_redemption`.
+- `stream.online` and `stream.offline` → matching stream lifecycle triggers.
+
+The native catalogue additionally exposes `timer.interval` and `manual`. Offline execution has a dedicated safety gate. Timer scheduling is runtime-owned, bounded and safety-checked; it is not a general cron scheduler.
+
+The runtime separately observes and correlates Streamer.bot `Command.Triggered` events for command/redeem observation. That path does not establish a general native command-cooldown trigger or claim full Streamer.bot trigger-variable parity.
+
+## Important non-equivalences
+
+- A WebSocket connection used to receive a provider event does not imply support for arbitrary WebSocket client/custom-server lifecycle and message triggers.
+- Native timer intervals do not establish cron syntax, wall-clock scheduling, timezone/DST semantics or timed-action queue parity.
+- Command matching on chat text does not implement a cooldown trigger's timing/state contract.
+- Runtime startup hooks and manual action invocation do not automatically provide the reference trigger event schema.
+- The presence of OBS/WebSocket integration settings does not prove that Core WebSocket, process, input, MIDI, file, quote, global-variable or group events are routed into native actions.
+
+## Required future work
+
+1. Preserve each reference trigger's event identity and documented variable schema in a machine-readable inventory.
+2. Decide product scope per category before implementation; do not imply desktop-host capabilities in a container-only deployment.
+3. For filesystem/process/input/MIDI/audio/voice events, use optional host agents with explicit permissions, lifecycle ownership, bounded payloads and privacy controls.
+4. For cron/timed actions, define timezone, DST, missed-run, overlap, persistence and restart semantics before adding a scheduler.
+5. For WebSocket triggers, distinguish client vs server ownership, authentication, origin policy, message size limits, connection limits, reconnect and shutdown behavior.
+6. Add synthetic event fixtures and deterministic routing tests before marking any trigger supported.
+7. Keep unsupported/partial states visible in the editor and prevent unknown trigger types from silently matching.
+
+## Evidence inspected
+
+- All 37 Core trigger Markdown pages under `docs/streamerbot/3.api/2.triggers/core/` in the supplied historical archive.
+- Current `trigger_catalogue.py`, `action_trigger_router.py`, `action_timer_scheduler.py`, `headless_runtime.py` and targeted event/settings boundaries in `webapp.py` on `develop`.
+
+No runtime source changed and no tests were executed.
