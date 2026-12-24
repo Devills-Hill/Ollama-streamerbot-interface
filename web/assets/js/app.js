@@ -7582,3 +7582,53 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
  });
  const panel=$m("membership-groups-workspace");if(panel){new MutationObserver(()=>{if(!panel.hidden)void refresh()}).observe(panel,{attributes:true,attributeFilter:["hidden"]});}
 })();
+
+
+/* Membership group portable backup and guarded replacement import. */
+(()=>{
+ const byId=id=>document.getElementById(id);let pendingDocument=null;let pendingPreview=null;
+ const setStatus=value=>{const node=byId("membership-groups-import-preview");if(node)node.textContent=value};
+ const apply=byId("membership-groups-import-apply"),fileInput=byId("membership-groups-import-file");
+ const exportButton=byId("membership-groups-export");
+ exportButton?.addEventListener("click",async()=>{
+  try{
+   const documentData=await api("/api/v1/membership-groups",{feedback:false});
+   if(!documentData||documentData.schema_version!==1||!Array.isArray(documentData.groups)||!Number.isInteger(documentData.revision))throw new Error("The server returned an invalid membership backup.");
+   const blob=new Blob([JSON.stringify(documentData,null,2)+"\n"],{type:"application/json"});
+   const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+   anchor.href=url;anchor.download="localcast-membership-groups-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";
+   document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+   setStatus("Exported "+documentData.groups.length+" groups and "+documentData.groups.reduce((n,g)=>n+g.members.length,0)+" memberships.");
+  }catch(error){setStatus("Export failed: "+error.message)}
+ });
+ const clearPending=()=>{pendingDocument=null;pendingPreview=null;if(apply)apply.disabled=true};
+ fileInput?.addEventListener("change",async()=>{
+  clearPending();const file=fileInput.files?.[0];if(!file){setStatus("No import file selected.");return}
+  if(file.size>32*1024*1024){setStatus("Import rejected: file exceeds the 32 MiB limit.");return}
+  try{
+   const parsed=JSON.parse(await file.text());
+   if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("The file must contain a membership document object.");
+   const preview=await api("/api/v1/membership-groups/import/preview",{method:"POST",body:JSON.stringify({document:parsed})});
+   if(preview?.valid!==true||preview.replacement_required!==true||!Number.isInteger(preview.group_count)||!Number.isInteger(preview.member_count))throw new Error("The server returned an invalid import preview.");
+   pendingDocument=parsed;pendingPreview=preview;
+   setStatus("Validated backup: "+preview.group_count+" groups, "+preview.member_count+" memberships. Current revision: "+preview.current_revision+". Applying will replace every current group. Review the file before confirming.");
+   if(apply)apply.disabled=false;
+  }catch(error){clearPending();setStatus("Import preview failed: "+error.message)}
+ });
+ apply?.addEventListener("click",async()=>{
+  if(!pendingDocument||!pendingPreview)return;
+  const message="Replace ALL current viewer membership groups with the validated backup? This cannot be undone unless you first export the current groups.";
+  if(!window.confirm(message))return;
+  apply.disabled=true;
+  try{
+   const result=await api("/api/v1/membership-groups/import",{method:"POST",body:JSON.stringify({document:pendingDocument,expected_revision:pendingPreview.current_revision,confirmation:"REPLACE MEMBERSHIP GROUPS"})});
+   clearPending();if(fileInput)fileInput.value="";
+   setStatus("Restored "+result.group_count+" groups at revision "+result.revision+".");
+   await byId("membership-groups-refresh")?.click();
+  }catch(error){
+   if(error.status===409)setStatus("Import not applied: groups changed after preview. Select the backup again to create a fresh preview.");
+   else setStatus("Import failed: "+error.message);
+   clearPending();
+  }
+ });
+})();
