@@ -319,3 +319,8 @@ Corrected candidate digest initialization and publication-state tracking for the
 ## Cross-cutting recovery safety — candidate descriptor close no-retry
 
 Candidate file close errors are no longer retried because descriptor state may be ambiguous and the numeric fd may have been reused. Candidate publication aborts and temporary cleanup proceeds. Regression verifies a single close attempt and no published/temp artifact. Committed, not executed; recovery safety only.
+
+
+## Cross-cutting recovery safety — candidate cleanup-error precedence
+
+A final recovery-directory close failure no longer masks `JournalCandidateCleanupError` when removal of an unpublished candidate temporary already failed. The cleanup exception retains the temporary filename and error classifications, with directory-close failure chained. Combined-failure regression committed, not executed; recovery safety only.
