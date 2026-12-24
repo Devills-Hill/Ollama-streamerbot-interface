@@ -2886,7 +2886,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.native_action_service.dispatch_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch", event_type="channel.follow",
-                        channel_id=data["meta"].get("channel_id"), actor_id=user.get("userId"),
+                        channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("channel_id"), actor_id=user.get("userId"),
                         occurred_at=data.get("followed_at") if isinstance(data.get("followed_at"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                         data={"broadcaster_user_id": data["meta"].get("channel_id"),
@@ -2903,7 +2903,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.native_action_service.dispatch_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch", event_type="channel.raid",
-                        channel_id=data["meta"].get("channel_id"),
+                        channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("channel_id"),
                         actor_id=source_broadcaster.get("userId"),
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
@@ -2929,7 +2929,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
                         event_type="channel.subscription",
-                        channel_id=data["meta"].get("channel_id"),
+                        channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("channel_id"),
                         actor_id=subscription_data.get("user_id") if isinstance(subscription_data.get("user_id"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
@@ -2946,7 +2946,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
                         event_type="channel.reward_redemption",
-                        channel_id=data["meta"].get("channel_id"),
+                        channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("channel_id"),
                         actor_id=redemption.get("user_id") if isinstance(redemption.get("user_id"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
@@ -2963,7 +2963,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
                         event_type="channel.reward_redemption_update",
-                        channel_id=data["meta"].get("channel_id"),
+                        channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("channel_id"),
                         actor_id=redemption.get("user_id") if isinstance(redemption.get("user_id"), str) else None,
                         occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                         delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
@@ -2998,7 +2998,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.native_action_service.dispatch_event(
                         NormalizedEvent(
                             provider="twitch", platform="twitch", event_type="stream.online",
-                            channel_id=data["meta"].get("channel_id"), actor_id=None,
+                            channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("channel_id"), actor_id=None,
                             occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                             delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                             data=dict(data.get("stream") or {}),
@@ -3029,7 +3029,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.native_action_service.dispatch_event(
                         NormalizedEvent(
                             provider="twitch", platform="twitch", event_type="stream.offline",
-                            channel_id=data["meta"].get("channel_id"), actor_id=None,
+                            channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("channel_id"), actor_id=None,
                             occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                             delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                             data=dict(data.get("stream") or {}),
@@ -3066,6 +3066,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 normalized = NormalizedEvent(
                     provider="twitch", platform="twitch", event_type="channel.chat.message",
                     channel_id=channel_id if isinstance(channel_id, str) else None,
+                    account_id=channel_id if isinstance(channel_id, str) else None,
                     actor_id=user_id if isinstance(user_id, str) else None,
                     occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                     delivery_id=delivery_id if isinstance(delivery_id, str) else None,
