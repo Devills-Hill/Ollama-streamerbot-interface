@@ -5877,6 +5877,9 @@ class ReusableSubactionSetRecoverySerializationTests(unittest.TestCase):
         source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         inspect = source[source.index("const inspectReusableSetRecovery="):source.index("const restoreReusableSetRecovery=")]
         self.assertIn("const generation=++recoveryInspectionGeneration", inspect)
+        self.assertIn('api("/api/v1/actions/subaction-sets/recovery/preview",{feedback:false})', inspect)
+        self.assertNotIn('api("/api/v1/actions/subaction-sets/health",{feedback:false})', inspect)
+        self.assertIn('JSON.stringify({preview},null,2)', inspect)
         self.assertIn("generation!==recoveryInspectionGeneration||state.setsWriteInFlight", inspect)
         self.assertIn('byId("actions-subaction-set-recovery-restore").disabled=true', inspect)
 
