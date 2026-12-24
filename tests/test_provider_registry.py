@@ -133,6 +133,42 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(results[bad.identity], "failed:RuntimeError")
         self.assertNotIn("secret details", repr(results))
 
+    def test_connect_all_contains_fatal_adapter_failure_and_continues(self):
+        registry = ProviderRegistry()
+        fatal = self.make_adapter(account="fatal")
+        healthy = self.make_adapter(account="healthy")
+        fatal.connect.side_effect = SystemExit("sensitive provider detail")
+        fatal_identity = registry.register(fatal)
+        healthy_identity = registry.register(healthy)
+
+        results = registry.connect_all()
+
+        self.assertEqual(results[fatal_identity], "failed:SystemExit")
+        self.assertEqual(results[healthy_identity], "started")
+        health = registry.health_snapshot()
+        self.assertEqual(health[0]["state"], "error")
+        self.assertEqual(health[0]["last_error"], "SystemExit")
+        self.assertNotIn("sensitive provider detail", repr(results))
+        self.assertEqual(health[1]["state"], "connected")
+
+    def test_disconnect_all_contains_fatal_adapter_failure_and_continues(self):
+        registry = ProviderRegistry()
+        fatal = self.make_adapter(account="fatal")
+        healthy = self.make_adapter(account="healthy")
+        fatal.disconnect.side_effect = SystemExit("sensitive provider detail")
+        fatal_identity = registry.register(fatal)
+        healthy_identity = registry.register(healthy)
+
+        results = registry.disconnect_all()
+
+        self.assertEqual(results[fatal_identity], "failed:SystemExit")
+        self.assertEqual(results[healthy_identity], "stopped")
+        health = registry.health_snapshot()
+        self.assertEqual(health[0]["state"], "error")
+        self.assertEqual(health[0]["last_error"], "SystemExit")
+        self.assertNotIn("sensitive provider detail", repr(results))
+        self.assertEqual(health[1]["state"], "registered")
+
     def test_unregister_waits_for_inflight_connect(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
