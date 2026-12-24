@@ -73,6 +73,35 @@ class DispatchGateTests(unittest.TestCase):
         self.assertEqual(gate.evaluate(p, {}, now=101)[1], "cooldown")
 
 
+
+    def test_inspect_reports_cooldown_rate_limit_and_permissions_without_mutating(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=10, rate_limit_per_minute=1)
+        self.assertEqual(gate.inspect(p, {}, now=10), (True, "eligible"))
+        self.assertEqual(gate.evaluate(p, {}, now=10), (True, "accepted"))
+        self.assertEqual(gate.inspect(p, {}, now=11), (False, "cooldown"))
+        p["cooldown_seconds"] = 0
+        self.assertEqual(gate.inspect(p, {}, now=11), (False, "rate_limit"))
+        p["permission"] = "moderator"
+        self.assertEqual(gate.inspect(p, {}, now=12), (False, "permission_unverified"))
+        self.assertEqual(
+            gate.inspect(p, {"roles": ["viewer"]},
+                         permission_resolver=lambda *_: False, now=12),
+            (False, "permission_denied"),
+        )
+        self.assertEqual(
+            gate.inspect(p, {"roles": ["moderator"]},
+                         permission_resolver=lambda *_: True, now=12),
+            (False, "rate_limit"),
+        )
+
+    def test_inspect_does_not_reserve_or_consume_cooldown(self):
+        gate = DispatchGate()
+        p = profile(cooldown_seconds=10)
+        self.assertEqual(gate.inspect(p, {}, now=10), (True, "eligible"))
+        self.assertEqual(gate.inspect(p, {}, now=10), (True, "eligible"))
+        self.assertEqual(gate.evaluate(p, {}, now=10), (True, "accepted"))
+
     def test_non_finite_timestamps_are_rejected_without_reserving_capacity(self):
         gate = DispatchGate()
         p = profile()
