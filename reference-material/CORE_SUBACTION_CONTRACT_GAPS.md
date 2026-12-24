@@ -1,0 +1,115 @@
+# Core sub-action contract gap review — initial native analogues
+
+**Reference snapshot:** user-supplied `streambot.web-main.zip`, reviewed 2026-12-23.  
+**Repository baseline:** `develop` at 2026-12-24.  
+**Scope:** five Core documentation entries previously mapped to broad native analogues in `CORE_SUBACTION_PARITY.md`.
+
+This document extracts the documented inputs/outputs from the original Markdown pages and compares them with the current native definition/executor contract. It is deliberately conservative: no entry is declared compatible.
+
+## 1. Run Action
+
+**Source:** `docs/streamerbot/3.api/1.sub-actions/core/actions/run-action.md`
+
+Documented parameters:
+- `Action` — required action selector.
+- `Run Action Immediately` — boolean, default `true`; inline execution when enabled, independent queue when disabled.
+
+Documented behavior:
+- The invoked action can populate variables that become available to the calling action.
+
+Native analogue:
+- `action.run` accepts `action_id` and optional JSON `arguments`.
+- The executor resolves the current definition, requires the nested action and its options to be enabled, creates a child context and executes through the same engine.
+- It does not expose the documented immediate-vs-independent-queue switch.
+- No verified action-selector import mapping or variable-return contract is present in the reference metadata reviewed here.
+
+**Disposition:** partial conceptual analogue only. Queue mode, invocation scheduling, variable propagation/merge semantics and serialized field mapping are open.
+
+## 2. Delay
+
+**Source:** `docs/streamerbot/3.api/1.sub-actions/core/delay.md`
+
+Documented parameters:
+- `Delay` — required numeric duration.
+- `Random` — checkbox to select a random delay.
+- `To` — checkbox/upper bound used when Random is selected.
+- The page references the `Wait` C# method and declares no output variables.
+
+Native analogue:
+- `delay` accepts exactly one integer field, `milliseconds`, from 0 through 3,600,000.
+- The executor waits in short cancellation-aware intervals and respects the action execution deadline.
+- No random range or `To` field exists in the native contract.
+
+**Disposition:** partial fixed-delay analogue. Units/defaults, random selection, bounds and exact timing behavior need a verified contract before compatibility.
+
+## 3. Get Random Number
+
+**Source:** `docs/streamerbot/3.api/1.sub-actions/core/logic/get-random-number.md`
+
+Documented parameters:
+- `Type` — selector defaulting to `Between`; documented choices are inclusive integer Between and Next Float (0..1).
+- `Between` — range control used for the integer mode.
+
+Documented outputs:
+- `randomNumber` — integer output for Between.
+- `randomFloat` — float output for Next Float.
+- `randomPercent` — integer percentage representation for Next Float.
+- The page references `Between` and `NextDouble` C# methods.
+
+Native analogue:
+- `random.number` accepts integer `minimum`, `maximum`, and optional `variable`.
+- It writes one inclusive integer using `SystemRandom().randint`; default output variable is `random_number`.
+- It has no float mode or documented output trio.
+
+**Disposition:** partial integer-only analogue. Float generation, percentage rounding, output names/types, default range and source-bound mapping remain open.
+
+## 4. If / Else
+
+**Source:** `docs/streamerbot/3.api/1.sub-actions/core/logic/if-else.md`
+
+Documented parameters:
+- `Input` — required parsed input; documentation describes argument, persisted-global and inline-function expansion.
+- `Operator` — required; default `Equals`. Documented operators include equals/not-equals, contains, regex match, less/greater than, does-not-exist, case-insensitive equals/not-equals, and null-or-empty.
+- `Auto Type` — boolean, default `true`, controlling automatic type interpretation.
+- `Value` — required parsed comparison value.
+
+Documented outputs:
+- Regex mode can expose `match.count`, indexed `match[<index>]`, and named capture-group arguments.
+
+Native analogue:
+- `condition` selects a value from either the native variable scope or argument scope by explicit `source` and `name`.
+- Supported operators include equality, inequality, contains, ordered comparison, string prefix/suffix, empty/non-empty, exists/not-exists, membership, truthy/falsy.
+- It executes explicit true and optional false child sequences.
+- It does not currently implement documented regex captures, case-insensitive comparison, Auto Type coercion, persisted-global/inline-function parsing or the documented `%...%` interpolation grammar.
+- Missing values for most operators fail the step; only exists/not-exists have explicit missing-key semantics.
+
+**Disposition:** partial conditional-flow analogue. Operator and value-resolution semantics differ materially; no compatibility claim.
+
+## 5. Log
+
+**Source:** `docs/streamerbot/3.api/1.sub-actions/core/misc/log.md`
+
+Documented parameters:
+- `Log Level` — required selector, default `Information`; documented values Information, Warning, Debug and Verbose.
+- `Message` — required string.
+
+Documented behavior:
+- Writes to Streamer.bot log files; Verbose output depends on the configured log level.
+
+Native analogue:
+- `log.write` accepts a message and optional level in `debug`, `info`, `warning`, `error`.
+- It interpolates native arguments/variables and writes to the application's `native_actions` Python logger.
+- It does not write to Streamer.bot log files and has no distinct Verbose level.
+
+**Disposition:** partial diagnostic-log analogue, not destination or level compatible.
+
+## Cross-cutting conclusion
+
+All five prior mappings remain **partial conceptual analogues only**. In particular, the editor must not present them as imported-compatible implementations. Before claiming parity, the project needs:
+1. Explicit source-to-native field mapping with provenance and confidence.
+2. Defined behavior for unsupported source options and output variables.
+3. Deterministic fixtures for each documented behavior, including boundary and failure cases.
+4. A user-visible partial/unsupported status where the native runtime does not implement a documented capability.
+5. Controlled acceptance against the reference application's observable behavior where documentation is insufficient.
+
+No implementation behavior was changed by this audit. No tests were run. The ZIP is a historical reference snapshot, not the current repository checkout.
