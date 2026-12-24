@@ -5820,6 +5820,26 @@ void initialiseDashboardAccess();
        row.append(make("p","Replies use the verified message ID from the triggering Twitch chat event."));
        readStepConfig=()=>({message:message.value});
       }
+     }else if(step.type==="input.get"){
+      const prompt=make("textarea");prompt.rows=2;prompt.maxLength=500;prompt.value=step.config.prompt||"";prompt.setAttribute("aria-label","Operator prompt text");
+      const inputType=make("select");[["text","Text"],["number","Number"],["boolean","True / false"],["choice","Choose an option"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;inputType.append(option)});inputType.value=step.config.input_type||"text";
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.variable_name||"inputValue";
+      const successName=make("input");successName.maxLength=64;successName.value=step.config.success_variable||"inputSuccess";
+      const placeholder=make("input");placeholder.maxLength=120;placeholder.value=step.config.placeholder||"";
+      const timeout=make("input");timeout.type="number";timeout.min="1";timeout.max="60";timeout.step="1";timeout.value=step.config.timeout_seconds??30;
+      const required=make("input");required.type="checkbox";required.checked=step.config.required!==false;
+      const choices=make("textarea");choices.rows=4;choices.maxLength=2000;choices.value=Array.isArray(step.config.choices)?step.config.choices.join("\n"):"";
+      const choicesLabel=make("label","Choice options (one per line; up to 20)");choicesLabel.append(choices);choicesLabel.hidden=inputType.value!=="choice";
+      inputType.addEventListener("change",()=>{choicesLabel.hidden=inputType.value!=="choice"});
+      row.append(make("label","Prompt shown to the operator"),prompt,make("label","Response type"),inputType,
+       make("label","Store response in variable"),variableName,make("label","Store success flag in variable"),successName,
+       make("label","Input placeholder (text only)"),placeholder,make("label","Timeout (seconds, 1–60)"),timeout,
+       make("label","Require a non-empty response"),required,choicesLabel);
+      readStepConfig=()=>{const result={prompt:prompt.value,input_type:inputType.value,variable_name:variableName.value,
+       success_variable:successName.value,timeout_seconds:Number(timeout.value),required:required.checked,placeholder:placeholder.value};
+       if(inputType.value==="choice")result.choices=choices.value.split("\n").map(item=>item.trim()).filter(Boolean);
+       return result};
+      const note=make("p","The action waits only while an authenticated dashboard operator is actively connected. The response is stored in this invocation's variable scope; timeout, dismissal or operator disconnect sets the success flag to false and continues. The action's shared 60-second deadline still applies.");note.className="muted";row.append(note);
      }else if(step.type==="comment"){
       const text=make("textarea");text.rows=3;text.maxLength=2000;text.value=step.config.text||"";text.setAttribute("aria-label","Editor-only comment annotation");
       row.append(make("label","Comment annotation (not executed)"),text);
@@ -6290,6 +6310,7 @@ void initialiseDashboardAccess();
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const subactionHelp={
   "comment":{purpose:"Adds an editor-only annotation to explain an action or section.",settings:"Free-form text up to 2,000 characters.",requirements:"Never writes to logs, chat or external systems; execution history records the annotation step as completed."},
+  "input.get":{purpose:"Pauses this action for a bounded operator response in the dashboard.",settings:"Prompt, text/number/boolean/choice input, output variable, success variable, required flag and 1–60 second timeout.",requirements:"Requires an authenticated dashboard operator actively connected. Timeout, dismissal or operator disconnect sets the success variable false; responses are execution-local and never persisted."},
   "chat.send":{purpose:"Sends a public chat message through the active provider adapter.",settings:"Message template; supports the execution argument and variable interpolation.",requirements:"A connected provider with chat.send capability, outbound permission and all runtime safety gates."},
   "chat.reply":{purpose:"Replies to the exact chat message that triggered this action.",settings:"Message template; reply target is taken from the verified triggering event, never entered manually.",requirements:"Native Twitch chat event with a real message ID, connected Twitch adapter and chat.reply capability."},
   "moderation.timeout":{purpose:"Temporarily restricts the triggering user.",settings:"Duration in seconds (1–1,209,600) and optional reason.",requirements:"Verified actor ID from the triggering event and a connected adapter with moderation.timeout capability and moderator authorization."},
@@ -7709,4 +7730,78 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
    clearPending();
   }
  });
+})();
+
+/* Native Actions Interactive Get Input operator prompt workflow. */
+(()=>{
+ const dialog=document.getElementById("actions-input-prompt-dialog");
+ const form=document.getElementById("actions-input-prompt-form");
+ const message=document.getElementById("actions-input-prompt-message");
+ const label=document.getElementById("actions-input-prompt-field-label");
+ const error=document.getElementById("actions-input-prompt-error");
+ const dismiss=document.getElementById("actions-input-prompt-dismiss");
+ const submit=document.getElementById("actions-input-prompt-submit");
+ if(!dialog||!form||!message||!label||!error||!dismiss||!submit)return;
+ let active=null,polling=false,mutating=false,field=null;
+ const make=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
+ const clearField=()=>{const existing=label.querySelector("input,select");if(existing)existing.remove();field=null};
+ const render=prompt=>{
+  if(active?.prompt_id===prompt.prompt_id)return;
+  active=prompt;clearField();message.textContent=prompt.prompt;
+  if(prompt.input_type==="choice"||prompt.input_type==="boolean"){
+   field=make("select");
+   if(prompt.input_type==="boolean"){
+    [["true","True"],["false","False"]].forEach(([value,text])=>{const option=make("option",text);option.value=value;field.append(option)});
+   }else{
+    prompt.choices.forEach(value=>{const option=make("option",value);option.value=value;field.append(option)});
+   }
+  }else{
+   field=make("input");field.type=prompt.input_type==="number"?"number":"text";
+   field.maxLength=prompt.input_type==="text"?1000:undefined;
+   field.placeholder=prompt.placeholder||"";
+   field.required=prompt.required===true;
+   field.autocomplete="off";
+  }
+  field.id="actions-input-prompt-value";field.setAttribute("aria-label","Operator response");
+  label.append(field);error.textContent="";submit.disabled=false;dismiss.disabled=false;
+  if(!dialog.open)dialog.showModal();
+  field.focus();
+ };
+ const close=()=>{active=null;clearField();if(dialog.open)dialog.close()};
+ const poll=async()=>{
+  if(polling||document.visibilityState==="hidden"||mutating)return;
+  polling=true;
+  try{
+   const result=await api("/api/v1/actions/prompts",{feedback:false});
+   if(!result||!Array.isArray(result.prompts))throw new Error("Invalid operator prompt response.");
+   if(active){
+    const current=result.prompts.find(item=>item.prompt_id===active.prompt_id);
+    if(current)return;
+   }
+   if(result.prompts.length)render(result.prompts[0]);else close();
+  }catch(_){
+   if(active){error.textContent="Dashboard connection lost. Reconnect before responding; this prompt will expire safely.";submit.disabled=true;}
+  }finally{polling=false}
+ };
+ const send=async(path,payload)=>{
+  if(!active||mutating)return;
+  mutating=true;submit.disabled=true;dismiss.disabled=true;
+  try{await api(path,{method:"POST",body:JSON.stringify(payload)});close();await poll();}
+  catch(failure){error.textContent=failure.message||"The prompt response could not be submitted.";submit.disabled=false;dismiss.disabled=false;}
+  finally{mutating=false}
+ };
+ form.addEventListener("submit",event=>{
+  event.preventDefault();if(!active||!field)return;
+  let value=field.value;
+  if(active.input_type==="number"){if(value.trim()===""){error.textContent="Enter a number.";return}value=Number(value);if(!Number.isFinite(value)){error.textContent="Enter a finite number.";return}}
+  else if(active.input_type==="boolean")value=value==="true";
+  if(active.required&&typeof value==="string"&&!value.trim()){error.textContent="A response is required.";return}
+  void send("/api/v1/actions/prompts/respond",{prompt_id:active.prompt_id,value});
+ });
+ dismiss.addEventListener("click",()=>{if(active)void send("/api/v1/actions/prompts/cancel",{prompt_id:active.prompt_id})});
+ dialog.addEventListener("cancel",event=>{event.preventDefault();if(active)void send("/api/v1/actions/prompts/cancel",{prompt_id:active.prompt_id})});
+ window.setInterval(()=>{void poll()},1500);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void poll()});
+ window.addEventListener("pagehide",()=>{if(active){const body=JSON.stringify({prompt_id:active.prompt_id});try{navigator.sendBeacon("/api/v1/actions/prompts/cancel",new Blob([body],{type:"application/json"}))}catch(_){}}});
+ void poll();
 })();
