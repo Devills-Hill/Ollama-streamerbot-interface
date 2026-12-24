@@ -396,6 +396,111 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     )
 
 
+def plan_subscription_reconciliation(desired: list[dict[str, Any]],
+                                      inventory: list[dict[str, Any]], *,
+                                      session_id: str) -> dict[str, list[dict[str, Any]]]:
+    """Plan safe, deterministic EventSub reconciliation without side effects.
+
+    Only subscriptions attached to the supplied current WebSocket session are
+    eligible for matching or stale classification. Other sessions are left
+    untouched because their lifecycle may still be active during handoff.
+    """
+    import json
+
+    if not isinstance(session_id, str) or not session_id or len(session_id) > 256:
+        raise ValueError("A valid EventSub session ID is required.")
+    if not isinstance(desired, list) or not isinstance(inventory, list):
+        raise ValueError("EventSub desired state and inventory must be lists.")
+    if len(desired) > 1000 or len(inventory) > 1000:
+        raise ValueError("EventSub reconciliation input exceeds its bound.")
+
+    def canonical(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+    desired_by_key = {}
+    for spec in desired:
+        if not isinstance(spec, dict):
+            raise ValueError("An EventSub desired subscription is invalid.")
+        kind, version = spec.get("type"), spec.get("version")
+        condition, transport = spec.get("condition"), spec.get("transport")
+        if (not isinstance(kind, str) or not kind or len(kind) > 128
+                or not isinstance(version, str) or not version or len(version) > 32
+                or not isinstance(condition, dict) or not isinstance(transport, dict)
+                or transport.get("method") != "websocket"):
+            raise ValueError("An EventSub desired subscription is invalid.")
+        if set(transport) - {"method", "session_id"}:
+            raise ValueError("An EventSub desired transport contains unsupported fields.")
+        if transport.get("session_id") != session_id:
+            raise ValueError("An EventSub desired subscription targets another session.")
+        try:
+            condition_key = canonical(condition)
+        except (TypeError, ValueError):
+            raise ValueError("An EventSub desired condition is not JSON-compatible.") from None
+        key = (kind, version, condition_key, "websocket", session_id)
+        if key in desired_by_key:
+            raise ValueError("Duplicate EventSub desired subscription signature.")
+        desired_by_key[key] = {
+            "type": kind, "version": version, "condition": condition,
+            "transport": {"method": "websocket", "session_id": session_id},
+        }
+
+    seen_ids = set()
+    eligible = []
+    unrelated = []
+    for record in inventory:
+        if not isinstance(record, dict):
+            raise ValueError("An EventSub inventory record is invalid.")
+        sub_id, kind, version, status = (record.get("id"), record.get("type"),
+                                         record.get("version"), record.get("status"))
+        condition, transport = record.get("condition"), record.get("transport")
+        if (not isinstance(sub_id, str) or not sub_id or len(sub_id) > 256
+                or sub_id in seen_ids or not isinstance(kind, str) or not kind
+                or not isinstance(version, str) or not version
+                or not isinstance(status, str) or not status
+                or not isinstance(condition, dict) or not isinstance(transport, dict)
+                or not isinstance(transport.get("method"), str)):
+            raise ValueError("An EventSub inventory record is invalid.")
+        seen_ids.add(sub_id)
+        record_session = transport.get("session_id")
+        if record_session is not None and not isinstance(record_session, str):
+            raise ValueError("An EventSub inventory session is invalid.")
+        try:
+            condition_key = canonical(condition)
+        except (TypeError, ValueError):
+            raise ValueError("An EventSub inventory condition is not JSON-compatible.") from None
+        if record_session != session_id or transport.get("method") != "websocket":
+            unrelated.append({"id": sub_id, "type": kind, "status": status,
+                              "session_id": record_session})
+            continue
+        eligible.append((record, (kind, version, condition_key, "websocket", session_id),
+                         (kind, condition_key)))
+
+    matched, missing, stale, consumed = [], [], [], set()
+    for key in sorted(desired_by_key):
+        spec = desired_by_key[key]
+        exact = [entry for entry in eligible if entry[1] == key and entry[0]["status"] == "enabled"]
+        if exact:
+            chosen = min(exact, key=lambda entry: entry[0]["id"])
+            matched.append({"desired": spec, "subscription_id": chosen[0]["id"], "status": "enabled"})
+            consumed.add(chosen[0]["id"])
+        else:
+            missing.append(spec)
+
+    desired_families = {(key[0], key[2]) for key in desired_by_key}
+    for record, key, family in eligible:
+        if family in desired_families and record["id"] not in consumed:
+            stale.append({"id": record["id"], "type": record["type"],
+                          "version": record["version"], "status": record["status"],
+                          "session_id": session_id})
+    matched.sort(key=lambda item: (item["desired"]["type"], item["desired"]["version"],
+                                   canonical(item["desired"]["condition"])))
+    missing.sort(key=lambda item: (item["type"], item["version"], canonical(item["condition"])))
+    stale.sort(key=lambda item: (item["type"], item["version"], item["id"]))
+    unrelated.sort(key=lambda item: (item["type"], item["id"]))
+    return {"matched": matched, "missing": missing, "stale": stale,
+            "unrelated": unrelated}
+
+
 class TwitchEventSubSubscriptionClient:
     """Create chat and stream lifecycle subscriptions on one user-token socket."""
 
