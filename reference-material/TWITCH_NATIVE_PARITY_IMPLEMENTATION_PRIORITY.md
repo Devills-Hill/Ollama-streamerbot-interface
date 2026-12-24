@@ -127,3 +127,7 @@ Source review found unhashable list/mapping values in persisted trigger `type` f
 ## Runtime replay scope update — 2026-12-24
 
 The current HeadlessRuntime replay harness and fixtures cover mapper-supported chat, follow, incoming raid, all four mapped subscription notification subtypes, reward redemption, and stream online/offline lifecycle. This is source/test coverage through normalized intake, queue/consumer, trigger routing and execution with fake/no provider transports; it is not proof of live Twitch behavior. Exact-HEAD test execution remains part of P0, and controlled provider acceptance remains part of P1.
+
+## Subscription gift-filter validation — 2026-12-24
+
+A source review found `channel.subscription` trigger definitions did not explicitly validate the type of a present `is_gift` filter. The router now requires a boolean and regression coverage checks malformed substitutes plus delivery-claim preservation. Tests remain unexecuted; P0 exact-HEAD compilation and regression remain outstanding.
