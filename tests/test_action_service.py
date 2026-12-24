@@ -919,6 +919,45 @@ class OfflineLifecycleExecutionPolicyTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_fatal_queue_admission_failure_releases_unattempted_delivery_claims(self):
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            for action_id, revision in (("first-action", 0), ("second-action", 1)):
+                item = definition()
+                item["id"] = action_id
+                item["triggers"] = [{"id": "t1", "type": "chat.message", "enabled": True, "config": {}}]
+                store.save(item, revision)
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.chat.message",
+                channel_id="channel-1", actor_id="actor-1", occurred_at=None,
+                delivery_id="fatal-queue-admission-retry", data={"text": "hello"},
+            )
+            original_submit = service._submit_definition
+            fail_once = [True]
+
+            def fail_second(action, *, safety_check, context=None):
+                if action["id"] == "second-action" and fail_once[0]:
+                    fail_once[0] = False
+                    raise SystemExit("fatal scheduler extension failure")
+                return original_submit(action, safety_check=safety_check, context=context)
+
+            service._submit_definition = fail_second
+            try:
+                with self.assertRaises(SystemExit):
+                    service.dispatch_event(event, safety_check=lambda: True)
+                service._submit_definition = original_submit
+                retry_ids = service.dispatch_event(event, safety_check=lambda: True)
+                self.assertEqual(len(retry_ids), 1)
+                jobs = service.snapshot()["jobs"]
+                self.assertEqual(sum(job["action_id"] == "first-action" for job in jobs), 1)
+                self.assertEqual(sum(job["action_id"] == "second-action" for job in jobs), 1)
+            finally:
+                service.shutdown()
+
     def test_offline_unsafe_action_does_not_consume_delivery_claim(self):
         from provider_contracts import NormalizedEvent
         with tempfile.TemporaryDirectory() as directory:

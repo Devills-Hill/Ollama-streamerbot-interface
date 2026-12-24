@@ -510,9 +510,11 @@ class NativeActionService:
                 job_ids.append(self._submit_definition(
                     action, safety_check=safety_check, context=context,
                 ))
-            except Exception:
-                # Keep claims for already-admitted jobs, but release this and
-                # all not-yet-attempted actions so the provider can retry them.
+            except BaseException:
+                # Queue admission and injected scheduler callbacks are extension
+                # boundaries. Even a fatal failure must release this and all
+                # not-yet-attempted claims so a provider retry is not suppressed.
+                # Claims for already-admitted jobs remain committed.
                 for pending_action_id, _ in matches[index:]:
                     self.trigger_router.release_claim(event, pending_action_id)
                 raise
