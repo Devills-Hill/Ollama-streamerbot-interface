@@ -55,7 +55,7 @@
 | `core/midi/control-change` | Control Change | No verified native mapping; unsupported for compatibility claims. |
 | `core/midi/generic-event` | Generic Event | No verified native mapping; unsupported for compatibility claims. |
 | `core/midi/note-on` | Note On | No verified native mapping; unsupported for compatibility claims. |
-| `core/misc/comment` | Comment | No verified native mapping; unsupported for compatibility claims. |
+| `core/misc/comment` | Comment | `comment` — editor-only annotation, stored with the action and recorded as a no-side-effect completed step; exact upstream serialization remains unverified. |
 | `core/misc/log` | Log | `log.write` — Native analogue; logging destinations and formatting semantics not parity-verified. |
 | `core/network/fetch-url` | Fetch URL | No verified native mapping; unsupported for compatibility claims. |
 | `core/network/udp-broadcast` | UDP Broadcast | No verified native mapping; unsupported for compatibility claims. |
@@ -99,7 +99,7 @@
 
 ## Initial findings
 
-Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md), [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md), [`CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`](CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md) and [`CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md`](CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md), plus [`CORE_MIDI_NETWORK_CONTRACT_GAPS.md`](CORE_MIDI_NETWORK_CONTRACT_GAPS.md), [`CORE_POINTS_REWARDS_CONTRACT_GAPS.md`](CORE_POINTS_REWARDS_CONTRACT_GAPS.md), [`CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md`](CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md) and [`CORE_VOICE_CONTROL_CONTRACT_GAPS.md`](CORE_VOICE_CONTROL_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the 15 control-plane entries and 13 file/global/custom-code entries have no exact native matches. The seven control-flow/input/annotation entries also have no exact or partial behavioral matches. Per-queue pause/resume is only a low-level partial capability. No source-compatible or behaviorally verified parity is claimed.
+Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md), [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md), [`CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`](CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md) and [`CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md`](CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md), plus [`CORE_MIDI_NETWORK_CONTRACT_GAPS.md`](CORE_MIDI_NETWORK_CONTRACT_GAPS.md), [`CORE_POINTS_REWARDS_CONTRACT_GAPS.md`](CORE_POINTS_REWARDS_CONTRACT_GAPS.md), [`CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md`](CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md) and [`CORE_VOICE_CONTROL_CONTRACT_GAPS.md`](CORE_VOICE_CONTROL_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the 15 control-plane entries and 13 file/global/custom-code entries have no exact native matches. The six control-flow/input entries still have no exact or partial behavioral matches; Comment now has a native editor-only annotation analogue. Per-queue pause/resume is only a low-level partial capability. No source-compatible or behaviorally verified parity is claimed.
 
 - Reference inventory: **82** Core sub-actions.
 - Broad native analogues identified for further contract review: **5**.
