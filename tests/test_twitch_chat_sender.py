@@ -1,0 +1,207 @@
+"""Offline tests for native Twitch Helix chat delivery."""
+import unittest
+import requests
+
+from provider_contracts import OutboundMessage
+from twitch_chat_sender import SEND_CHAT_URL, TwitchChatSender
+from twitch_user_oauth import TwitchUserOAuthError, TwitchUserOAuthTransientError
+
+
+class FakeStore:
+    def __init__(self, connected=True, scopes=None, user_id="bot-1"):
+        self.value = {"connected": connected, "user_id": user_id,
+                      "scopes": scopes if scopes is not None else ["user:write:chat"]}
+
+    def status(self):
+        return self.value
+
+
+class FakeTokens:
+    def __init__(self, token="user-token"):
+        self.store = FakeStore()
+        self.token = token
+        self.calls = 0
+
+    def get_valid_access_token(self):
+        self.calls += 1
+        return self.token
+
+
+class FakeResponse:
+    def __init__(self, status=200, payload=None, chunks=None):
+        self.status_code = status
+        self.payload = payload if payload is not None else {
+            "data": [{"is_sent": True, "message_id": "msg-1"}]
+        }
+        self.chunks = chunks
+        self.closed = False
+
+    def iter_content(self, chunk_size=4096):
+        if self.chunks is not None:
+            yield from self.chunks
+        else:
+            import json
+            yield json.dumps(self.payload).encode("utf-8")
+
+    def close(self):
+        self.closed = True
+
+
+class FakeSession:
+    def __init__(self, response=None, error=None):
+        self.response = response or FakeResponse()
+        self.error = error
+        self.calls = []
+
+    def post(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        if self.error:
+            raise self.error
+        return self.response
+
+
+class TwitchChatSenderTests(unittest.TestCase):
+    def make_sender(self, response=None, error=None, tokens=None):
+        tokens = tokens or FakeTokens()
+        session = FakeSession(response, error)
+        return TwitchChatSender("client-1", tokens, "channel-1", session=session), session, tokens
+
+    def test_sends_with_authorized_bot_identity_and_user_token(self):
+        sender, session, _ = self.make_sender()
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(result.delivery_id, "msg-1")
+        url, call = session.calls[0]
+        self.assertEqual(url, SEND_CHAT_URL)
+        self.assertEqual(call["headers"], {"Authorization": "Bearer user-token", "Client-Id": "client-1"})
+        self.assertEqual(call["json"], {
+            "broadcaster_id": "channel-1", "sender_id": "bot-1", "message": "hello"
+        })
+        self.assertEqual(call["timeout"], (5, 15))
+        self.assertTrue(call["stream"])
+        self.assertTrue(session.response.closed)
+
+    def test_sends_reply_parent_message_id_to_twitch(self):
+        sender, session, _ = self.make_sender()
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "reply text", reply_parent_message_id="parent-message-7",
+        ))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(session.calls[0][1]["json"], {
+            "broadcaster_id": "channel-1", "sender_id": "bot-1",
+            "message": "reply text", "reply_parent_message_id": "parent-message-7",
+        })
+
+
+    def test_non_utf8_acknowledgement_is_unknown_and_closed(self):
+        response = FakeResponse(chunks=['{"data": []}'.encode("utf-16")])
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(response.closed)
+
+    def test_oversized_acknowledgement_is_unknown_and_closed(self):
+        response = FakeResponse(chunks=[b"x" * (64 * 1024 + 1)])
+        sender, session, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertTrue(response.closed)
+        self.assertTrue(session.calls[0][1]["stream"])
+
+    def test_interrupted_acknowledgement_is_unknown_and_sanitized(self):
+        class BrokenResponse(FakeResponse):
+            def iter_content(self, chunk_size=4096):
+                yield b'{"data":'
+                raise requests.ConnectionError("private response detail")
+        response = BrokenResponse()
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("private response detail", result.detail)
+        self.assertTrue(response.closed)
+
+    def test_rejected_http_response_is_closed_without_reading_body(self):
+        response = FakeResponse(status=403, chunks=[b"must not parse"])
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "rejected")
+        self.assertTrue(response.closed)
+    def test_rejected_acknowledgement_is_not_reported_as_sent(self):
+        sender, _, _ = self.make_sender(FakeResponse(payload={"data": [{"is_sent": False}]}))
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "rejected")
+
+    def test_missing_scope_fails_before_network(self):
+        tokens = FakeTokens()
+        tokens.store.value["scopes"] = ["user:read:chat"]
+        sender, session, _ = self.make_sender(tokens=tokens)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertEqual(session.calls, [])
+
+    def test_transient_token_refresh_failure_is_retryable_before_send(self):
+        class TransientTokens(FakeTokens):
+            def get_valid_access_token(self):
+                self.calls += 1
+                raise TwitchUserOAuthTransientError("private refresh details")
+        tokens = TransientTokens()
+        sender, session, _ = self.make_sender(tokens=tokens)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "retryable_failure")
+        self.assertNotIn("private refresh details", result.detail)
+        self.assertEqual(session.calls, [])
+
+    def test_permanent_token_failure_is_not_retryable(self):
+        class RejectedTokens(FakeTokens):
+            def get_valid_access_token(self):
+                self.calls += 1
+                raise TwitchUserOAuthError("private authorization details")
+        tokens = RejectedTokens()
+        sender, session, _ = self.make_sender(tokens=tokens)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertNotIn("private authorization details", result.detail)
+        self.assertEqual(session.calls, [])
+
+    def test_connection_failure_after_send_begins_is_unknown(self):
+        sender, session, _ = self.make_sender(error=requests.ConnectionError("sensitive transport detail"))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("sensitive transport detail", result.detail)
+        self.assertEqual(len(session.calls), 1)
+    def test_timeout_is_unknown_to_prevent_unsafe_retry(self):
+        sender, _, _ = self.make_sender(error=requests.Timeout("sensitive"))
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("sensitive", result.detail)
+
+    def test_rate_limit_is_retryable(self):
+        sender, _, _ = self.make_sender(FakeResponse(status=429))
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status,
+                         "retryable_failure")
+
+    def test_non_twitch_platform_is_rejected(self):
+        sender, _, _ = self.make_sender()
+        result = sender.send_chat(OutboundMessage("kick", "hello"))
+        self.assertEqual(result.status, "permanent_failure")
+
+
+    def test_authentication_and_policy_failures_are_not_retryable(self):
+        for status, expected in ((401, "permanent_failure"), (403, "rejected"), (400, "rejected")):
+            with self.subTest(status=status):
+                sender, _, _ = self.make_sender(FakeResponse(status=status))
+                self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, expected)
+
+    def test_server_failure_is_retryable(self):
+        sender, _, _ = self.make_sender(FakeResponse(status=503))
+        self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status,
+                         "retryable_failure")
+
+    def test_ambiguous_or_malformed_acknowledgement_is_unknown(self):
+        for payload in ({}, {"data": []}, {"data": [{"is_sent": "true"}]}):
+            with self.subTest(payload=payload):
+                sender, _, _ = self.make_sender(FakeResponse(payload=payload))
+                self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "unknown")
+
+
+if __name__ == "__main__":
+    unittest.main()

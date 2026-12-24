@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import unittest
+
+from execution_variables import (
+    ExecutionArgumentStack, ExecutionVariableScope, interpolate_template,
+    resolve_value,
+)
+
+
+class ExecutionArgumentStackTests(unittest.TestCase):
+    def test_newest_argument_frame_wins_and_pop_restores_parent(self):
+        stack = ExecutionArgumentStack({"viewer": "alice", "count": 1})
+        stack.push({"viewer": "bob"})
+        self.assertEqual(stack.lookup("viewer").value, "bob")
+        stack.pop()
+        self.assertEqual(stack.lookup("viewer").value, "alice")
+
+    def test_missing_and_json_null_are_distinct(self):
+        stack = ExecutionArgumentStack({"explicit_null": None})
+        self.assertTrue(stack.lookup("explicit_null").found)
+        self.assertIsNone(stack.lookup("explicit_null").value)
+        self.assertFalse(stack.lookup("missing").found)
+
+    def test_argument_names_are_case_sensitive(self):
+        stack = ExecutionArgumentStack({"Viewer": "alice"})
+        self.assertTrue(stack.lookup("Viewer").found)
+        self.assertFalse(stack.lookup("viewer").found)
+
+    def test_argument_frames_are_bounded_and_json_only(self):
+        stack = ExecutionArgumentStack()
+        with self.assertRaises(ValueError):
+            stack.push({"bad": object()})
+        with self.assertRaises(ValueError):
+            ExecutionArgumentStack({"x" * 65: 1})
+
+    def test_argument_assignment_is_local_to_current_frame(self):
+        stack = ExecutionArgumentStack({"viewer": "alice", "count": 1})
+        stack.set("count", 2)
+        stack.push({"nested": True})
+        stack.set("count", 3)
+        stack.set("child_only", "yes")
+        self.assertEqual(stack.lookup("count").value, 3)
+        self.assertTrue(stack.lookup("child_only").found)
+        stack.pop()
+        self.assertEqual(stack.lookup("count").value, 2)
+        self.assertFalse(stack.lookup("child_only").found)
+
+    def test_argument_assignment_rejects_invalid_values_without_mutating_frame(self):
+        stack = ExecutionArgumentStack({"count": 1})
+        with self.assertRaises(ValueError):
+            stack.set("invalid", object())
+        with self.assertRaises(ValueError):
+            stack.set("x" * 65, 2)
+        self.assertEqual(stack.snapshot(), {"count": 1})
+
+
+class ExecutionVariableScopeTests(unittest.TestCase):
+    def test_local_values_shadow_parent_and_parent_is_read_only_from_child(self):
+        parent = ExecutionVariableScope({"score": 10, "shared": "parent"})
+        child = parent.child()
+        child.set("shared", "child")
+        child.set("new", True)
+        self.assertEqual(child.lookup("shared").value, "child")
+        self.assertEqual(parent.lookup("shared").value, "parent")
+        self.assertEqual(child.lookup("score").value, 10)
+        self.assertFalse(parent.lookup("new").found)
+
+    def test_explicit_null_is_present_and_case_sensitive(self):
+        scope = ExecutionVariableScope({"nullable": None, "Viewer": "alice"})
+        self.assertTrue(scope.lookup("nullable").found)
+        self.assertIsNone(scope.lookup("nullable").value)
+        self.assertFalse(scope.lookup("Nullable").found)
+        self.assertFalse(scope.lookup("viewer").found)
+
+    def test_increment_initializes_and_rejects_non_numeric_values(self):
+        scope = ExecutionVariableScope()
+        self.assertEqual(scope.increment("count", 2), 2)
+        self.assertEqual(scope.increment("count"), 3)
+        scope.set("label", "text")
+        with self.assertRaises(ValueError):
+            scope.increment("label")
+
+    def test_resolution_prefers_variables_then_arguments(self):
+        args = ExecutionArgumentStack({"name": "argument", "fallback": 4})
+        variables = ExecutionVariableScope({"name": "variable"})
+        self.assertEqual(resolve_value("name", args, variables).value, "variable")
+        self.assertEqual(resolve_value("fallback", args, variables).value, 4)
+
+    def test_snapshots_are_isolated_and_include_parent_by_default(self):
+        parent = ExecutionVariableScope({"a": 1})
+        child = parent.child()
+        child.set("b", 2)
+        self.assertEqual(child.snapshot(), {"a": 1, "b": 2})
+        self.assertEqual(child.snapshot(include_parent=False), {"b": 2})
+
+
+class ExecutionInterpolationTests(unittest.TestCase):
+    def test_interpolates_scalar_values(self):
+        args = ExecutionArgumentStack({"viewer": "alice", "count": 3, "active": True, "empty": None})
+        variables = ExecutionVariableScope({"viewer": "bob"})
+        self.assertEqual(
+            interpolate_template("Hi ${viewer} ${count} ${active} ${empty}", args, variables),
+            "Hi bob 3 true ",
+        )
+
+    def test_unknown_and_compound_values_fail_closed(self):
+        args = ExecutionArgumentStack({"object": {"nested": True}})
+        variables = ExecutionVariableScope()
+        with self.assertRaises(ValueError):
+            interpolate_template("Hello ${missing}", args, variables)
+        with self.assertRaises(ValueError):
+            interpolate_template("Value ${object}", args, variables)
+
+    def test_templates_without_tokens_are_unchanged(self):
+        self.assertEqual(interpolate_template("plain text", ExecutionArgumentStack(), ExecutionVariableScope()), "plain text")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,466 @@
+"""Fail-closed orchestration for provider-neutral native command/redeem dispatch.
+
+Provider adapters supply verified delivery identity and normalized context.
+The runtime owns output transport and final side-effect authorization; this
+service validates, queues, gates and prepares retry-stable event-scoped values.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+import threading
+import time
+from typing import Any, Callable
+
+from command_redeem_profiles import EventRollStore, validate_profile
+from command_redeem_catalog import resolve_discovered_command_profile
+from command_redeem_dispatch import build_command_context
+from command_redeem_queue import BoundedDispatchQueue, DispatchEnvelope
+from command_redeem_runtime import DispatchGate
+from command_redeem_history import CommandRedeemHistoryStore
+from command_redeem_dedupe import DurableDispatchDedupeStore
+
+
+def dispatch_persistence_warnings(diagnostics: Any) -> list[str]:
+    """Return stable, non-sensitive readiness warnings for dispatch persistence."""
+    if not isinstance(diagnostics, dict):
+        return ["dispatch_diagnostics_unavailable"]
+    warnings = []
+    history = diagnostics.get("history_status")
+    if history == "degraded":
+        warnings.append("dispatch_history_degraded")
+    elif history not in {"enabled", "disabled"}:
+        warnings.append("dispatch_history_unavailable")
+    dedupe = diagnostics.get("dedupe_status")
+    if dedupe == "degraded":
+        warnings.append("dispatch_dedupe_degraded")
+    elif dedupe != "healthy":
+        warnings.append("dispatch_dedupe_unavailable")
+    return warnings
+
+
+class NativeDispatchService:
+    def __init__(self, *, queue_size: int = 128, dedupe_entries: int = 5000,
+                 gate: DispatchGate | None = None,
+                 roll_store: EventRollStore | None = None,
+                 history_store: CommandRedeemHistoryStore | None = None,
+                 dedupe_store: DurableDispatchDedupeStore | None = None):
+        self.queue = BoundedDispatchQueue(maxsize=queue_size, dedupe_entries=dedupe_entries)
+        self.gate = gate or DispatchGate()
+        # RNG is opt-in and must use the persistent event-roll store. A profile
+        # with configured sources fails closed if the caller did not provide it.
+        self.roll_store = roll_store
+        self.history_store = history_store
+        self.dedupe_store = dedupe_store
+        self._history_error = False
+        self._dedupe_error = False
+        self._worker_lock = threading.RLock()
+        self._workers: list[threading.Thread] = []
+        self._worker_stop = threading.Event()
+        self._worker_handler: Callable[[DispatchEnvelope], Any] | None = None
+        self._worker_permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None
+        self._diagnostic_lock = threading.RLock()
+        self._profile_diagnostics: dict[str, dict[str, Any]] = {}
+
+    def _record_diagnostic(self, profile: Any, outcome: str) -> None:
+        """Keep bounded, privacy-safe per-profile operational counters in memory."""
+        if not isinstance(profile, dict):
+            return
+        kind, profile_id = profile.get("kind"), profile.get("id")
+        if kind not in {"command", "redeem"} or not isinstance(profile_id, str):
+            return
+        key = kind + ":" + profile_id
+        with self._diagnostic_lock:
+            item = self._profile_diagnostics.setdefault(key, {
+                "kind": kind, "profile_id": profile_id, "admitted": 0,
+                "dispatched": 0, "suppressed": 0, "failed": 0,
+                "last_outcome": "never", "last_seen_at": None,
+            })
+            if len(self._profile_diagnostics) > 2000:
+                oldest = min(self._profile_diagnostics,
+                             key=lambda candidate: self._profile_diagnostics[candidate]["last_seen_at"] or 0)
+                if oldest != key:
+                    self._profile_diagnostics.pop(oldest, None)
+            if outcome == "admitted":
+                item["admitted"] += 1
+            elif outcome == "dispatched_to_handler":
+                item["dispatched"] += 1
+            elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"}:
+                item["failed"] += 1
+            else:
+                item["suppressed"] += 1
+            item["last_outcome"] = outcome
+            item["last_seen_at"] = time.time()
+
+    def diagnostics_snapshot(self) -> dict[str, Any]:
+        """Return bounded counters and persistence health without event identities."""
+        dedupe_snapshot = None
+        dedupe_status = "disabled"
+        if self.dedupe_store is not None:
+            try:
+                dedupe_snapshot = self.dedupe_store.snapshot()
+                dedupe_status = "degraded" if self._dedupe_error else "healthy"
+            except BaseException:
+                self._dedupe_error = True
+                dedupe_status = "degraded"
+        with self._diagnostic_lock:
+            items = sorted(self._profile_diagnostics.values(),
+                           key=lambda item: (item["kind"], item["profile_id"]))
+            result = {"profiles": [dict(item) for item in items[:2000]],
+                      "tracked_profiles": len(items),
+                      "queue_depth": self.queue.size,
+                      "worker_count": self.worker_count,
+                      "history_status": "degraded" if self._history_error else ("enabled" if self.history_store else "disabled"),
+                      "dedupe_status": dedupe_status}
+            if isinstance(dedupe_snapshot, dict):
+                for key in ("revision", "retained", "retention_limit"):
+                    value = dedupe_snapshot.get(key)
+                    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                        result["dedupe_" + key] = value
+            return result
+
+    @property
+    def worker_count(self) -> int:
+        with self._worker_lock:
+            return sum(worker.is_alive() for worker in self._workers)
+
+    def start_workers(self, handler: Callable[[DispatchEnvelope], Any], *,
+                      workers: int = 1,
+                      permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None) -> int:
+        """Start bounded daemon consumers; event admission remains non-blocking."""
+        if not callable(handler):
+            raise ValueError("handler must be callable.")
+        if isinstance(workers, bool) or not isinstance(workers, int) or not 1 <= workers <= 16:
+            raise ValueError("workers must be between 1 and 16.")
+        with self._worker_lock:
+            if any(worker.is_alive() for worker in self._workers):
+                raise RuntimeError("Command/redeem workers are already running.")
+            self._worker_stop.clear()
+            self._worker_handler = handler
+            self._worker_permission_resolver = permission_resolver
+            self._workers = [
+                threading.Thread(
+                    target=self._worker_loop,
+                    name=f"command-redeem-dispatch-{index + 1}",
+                    daemon=True,
+                )
+                for index in range(workers)
+            ]
+            for worker in self._workers:
+                worker.start()
+            return len(self._workers)
+
+    def _worker_loop(self) -> None:
+        while True:
+            with self._worker_lock:
+                stopping = self._worker_stop.is_set()
+                handler = self._worker_handler
+                resolver = self._worker_permission_resolver
+            if stopping and self.queue.size == 0:
+                return
+            if handler is None:
+                return
+            try:
+                self.run_one(handler, permission_resolver=resolver, timeout=0.1)
+            except BaseException:
+                # A consumer must not take down its siblings. run_one contains
+                # normal dispatch failures; this is the final worker boundary.
+                continue
+
+    def stop_workers(self, *, timeout: float = 5.0) -> bool:
+        """Stop consumers after draining admitted work; False means timeout."""
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or timeout < 0 or (isinstance(timeout, float) and not math.isfinite(timeout))):
+            raise ValueError("timeout must be a finite non-negative number.")
+        # threading.join() rejects values above TIMEOUT_MAX on some platforms.
+        # Clamp very large finite integers/floats to the platform limit.
+        timeout = min(timeout, threading.TIMEOUT_MAX)
+        with self._worker_lock:
+            workers = list(self._workers)
+            if not workers:
+                return True
+            self._worker_stop.set()
+        deadline = time.monotonic() + float(timeout)
+        for worker in workers:
+            worker.join(max(0.0, deadline - time.monotonic()))
+        stopped = all(not worker.is_alive() for worker in workers)
+        with self._worker_lock:
+            self._workers = [worker for worker in workers if worker.is_alive()]
+            if stopped:
+                self._worker_handler = None
+                self._worker_permission_resolver = None
+        return stopped
+
+    def submit(self, provider_event_id: str, raw_profile: Any,
+               context: Any) -> tuple[bool, str]:
+        try:
+            profile = validate_profile(raw_profile)
+        except (TypeError, ValueError):
+            return False, "invalid_profile"
+        if not isinstance(context, dict) or context.get("kind") != profile["kind"]:
+            return False, "event_profile_kind_mismatch"
+        try:
+            encoded = json.dumps(context, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError):
+            return False, "invalid_context"
+        if len(encoded.encode("utf-8")) > 16 * 1024:
+            return False, "context_too_large"
+        # Persist the provider delivery claim before queue admission and,
+        # critically, before any worker can invoke a handler. If durable state
+        # is corrupt or unavailable, fail closed rather than risk replay.
+        claimed = False
+        if self.dedupe_store is not None:
+            try:
+                claimed = self.dedupe_store.claim(provider_event_id)
+            except BaseException:
+                self._dedupe_error = True
+                return False, "durable_dedupe_unavailable"
+            self._dedupe_error = False
+            if not claimed:
+                return False, "duplicate"
+        accepted, reason = self.queue.submit(provider_event_id, profile, context)
+        if not accepted and claimed:
+            try:
+                self.dedupe_store.release(provider_event_id)
+            except BaseException:
+                # A retained claim is safer than admitting a potentially
+                # duplicate delivery; report degraded persistence explicitly.
+                self._dedupe_error = True
+                return False, "durable_dedupe_release_failed"
+            self._dedupe_error = False
+        outcome = "admitted" if accepted else (reason if reason in {"queue_full", "duplicate", "invalid_profile"} else "suppressed")
+        self._record_diagnostic(profile, outcome)
+        if self.history_store is not None:
+            try:
+                self.history_store.append(profile, provider_event_id, outcome)
+            except BaseException:
+                self._history_error = True
+        return accepted, reason
+
+    def submit_command_event(self, provider_delivery_id: str, raw_event: Any,
+                            command_catalog: Any, profiles: Any) -> tuple[bool, str]:
+        """Resolve a validated command event and enqueue its native profile.
+
+        The delivery identity must come from the provider transport. The
+        Streamer.bot command resource ID is deliberately not substituted for
+        a delivery ID; callers without a documented delivery identity fail
+        closed rather than inventing deduplication semantics.
+        """
+        if (not isinstance(provider_delivery_id, str)
+                or not provider_delivery_id.strip()
+                or len(provider_delivery_id) > 256
+                or any(ord(char) < 32 for char in provider_delivery_id)):
+            return False, "delivery_identity_missing"
+        if not isinstance(profiles, list):
+            return False, "invalid_profiles"
+        try:
+            profile = resolve_discovered_command_profile(
+                raw_event, command_catalog, profiles
+            )
+            if profile is None:
+                return False, "unmatched_or_ambiguous"
+            context = build_command_context(raw_event)
+            context["provider_delivery_id"] = provider_delivery_id.strip()
+            context["profile_id"] = profile.get("id", "")
+        except (TypeError, ValueError):
+            return False, "malformed_event_or_catalog"
+        return self.submit(provider_delivery_id.strip(), profile, context)
+
+    def submit_twitch_chat_command_event(self, provider_delivery_id: str, message: Any,
+                                          context: Any, profiles: Any) -> tuple[bool, str]:
+        """Resolve a native Twitch chat command by exact saved command label.
+
+        Twitch EventSub message IDs are the delivery identity. Command resource
+        IDs and message text are never promoted to delivery identity.
+        """
+        if (not isinstance(provider_delivery_id, str) or not provider_delivery_id.strip()
+                or len(provider_delivery_id) > 256
+                or any(ord(char) < 32 for char in provider_delivery_id)):
+            return False, "delivery_identity_missing"
+        if not isinstance(message, str) or not message.strip() or len(message) > 500:
+            return False, "invalid_message"
+        if not isinstance(profiles, list):
+            return False, "invalid_profiles"
+        parts = message.strip().split(None, 1)
+        command = parts[0]
+        if not command.startswith("!") or len(command) > 160:
+            return False, "not_a_command"
+        channel_id = context.get("channel") if isinstance(context, dict) else None
+        if not isinstance(channel_id, str) or not channel_id.isdigit() or len(channel_id) > 64:
+            return False, "account_identity_missing"
+        command_key = command[1:].casefold()
+        if not re.fullmatch(r"[a-z0-9_-]{1,120}", command_key):
+            return False, "invalid_command_name"
+        canonical_id = f"twitch:{channel_id}:command:{command_key}"
+        matches = [
+            item for item in profiles
+            if isinstance(item, dict) and item.get("kind") == "command"
+            and item.get("id") == canonical_id
+            and isinstance(item.get("display_name"), str)
+            and item["display_name"].strip().casefold() == command.casefold()
+        ]
+        if len(matches) != 1:
+            return False, "unmatched_or_ambiguous"
+        if matches[0].get("mode") not in {"fixed_template", "ai_prompt", "built_in"}:
+            return False, "unsupported_mode"
+        event_context = dict(context) if isinstance(context, dict) else None
+        if event_context is None:
+            return False, "invalid_context"
+        event_context.update({
+            "kind": "command",
+            "command": command,
+            "input": parts[1] if len(parts) > 1 else "",
+            "provider_delivery_id": provider_delivery_id.strip(),
+        })
+        return self.submit(provider_delivery_id.strip(), matches[0], event_context)
+
+    def submit_twitch_reward_event(self, provider_delivery_id: str, reward: Any,
+                                   context: Any, profiles: Any) -> tuple[bool, str]:
+        """Resolve a reward using its stable Twitch reward-definition ID."""
+        if (not isinstance(provider_delivery_id, str) or not provider_delivery_id.strip()
+                or len(provider_delivery_id) > 256
+                or any(ord(char) < 32 for char in provider_delivery_id)):
+            return False, "delivery_identity_missing"
+        if not isinstance(reward, dict):
+            return False, "invalid_reward"
+        reward_id = reward.get("id")
+        if not isinstance(reward_id, str) or not reward_id.isdigit() or len(reward_id) > 64:
+            return False, "reward_identity_missing"
+        if not isinstance(profiles, list):
+            return False, "invalid_profiles"
+        channel_id = context.get("channel") if isinstance(context, dict) else None
+        if not isinstance(channel_id, str) or not channel_id.isdigit() or len(channel_id) > 64:
+            return False, "account_identity_missing"
+        canonical_id = f"twitch:{channel_id}:redeem:{reward_id}"
+        matches = [
+            item for item in profiles
+            if isinstance(item, dict) and item.get("kind") == "redeem"
+            and item.get("id") == canonical_id
+        ]
+        if len(matches) != 1:
+            return False, "unmatched_or_ambiguous"
+        if matches[0].get("mode") not in {"fixed_template", "ai_prompt", "built_in"}:
+            return False, "unsupported_mode"
+        event_context = dict(context) if isinstance(context, dict) else None
+        if event_context is None:
+            return False, "invalid_context"
+        redemption_id = event_context.get("provider_redemption_id")
+        if (not isinstance(redemption_id, str) or not redemption_id.strip()
+                or len(redemption_id) > 256
+                or any(ord(char) < 32 or ord(char) == 127 for char in redemption_id)):
+            return False, "redemption_identity_missing"
+        redeemer_id = event_context.get("redeemer_user_id", event_context.get("user_id"))
+        if (not isinstance(redeemer_id, str) or not redeemer_id.isdigit()
+                or len(redeemer_id) > 32):
+            return False, "redeemer_identity_missing"
+        redeemed_at = event_context.get("redeemed_at", "")
+        if (not isinstance(redeemed_at, str) or len(redeemed_at) > 64
+                or any(ord(char) < 32 or ord(char) == 127 for char in redeemed_at)):
+            return False, "invalid_redemption_timestamp"
+        redeemer_login = event_context.get("redeemer_login", "")
+        redeemer_name = event_context.get("redeemer_display_name", event_context.get("user", ""))
+        for value, maximum in ((redeemer_login, 64), (redeemer_name, 120)):
+            if (not isinstance(value, str) or len(value) > maximum
+                    or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+                return False, "invalid_redeemer_identity"
+        event_context.update({
+            "kind": "redeem",
+            "reward": reward.get("title", ""),
+            "reward_cost": reward.get("cost", 0),
+            "provider_delivery_id": provider_delivery_id.strip(),
+            "provider_redemption_id": redemption_id.strip(),
+            "redeemer_user_id": redeemer_id,
+            "redeemer_login": redeemer_login,
+            "redeemer_display_name": redeemer_name,
+            "redeemed_at": redeemed_at,
+        })
+        return self.submit(provider_delivery_id.strip(), matches[0], event_context)
+
+    def run_one(self, handler: Callable[[DispatchEnvelope], Any], *,
+                permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
+                timeout: float = 0.0) -> tuple[bool, str]:
+        """Consume one queued event; only eligible items reach the supplied handler."""
+        outcome = {"reason": "empty", "profile": None}
+        result_event_id = None
+
+        def process(envelope: DispatchEnvelope) -> str:
+            nonlocal result_event_id
+            result_event_id = envelope.provider_event_id
+            outcome["profile"] = {"kind": envelope.profile.get("kind"), "id": envelope.profile.get("id")}
+            accepted, reason, reservation = self.gate.reserve(
+                envelope.profile, envelope.context,
+                permission_resolver=permission_resolver,
+            )
+            if not accepted:
+                outcome["reason"] = reason
+                return reason
+            try:
+                if envelope.profile["random_values"]:
+                    if self.roll_store is None:
+                        outcome["reason"] = "rng_unavailable"
+                        return "rng_unavailable"
+                    try:
+                        # Ignore caller-supplied random_values: only this service
+                        # attaches authoritative, retry-stable rolls.
+                        envelope.context["random_values"] = self.roll_store.values_for_event(
+                            envelope.profile, envelope.provider_event_id
+                        )
+                    except BaseException:
+                        outcome["reason"] = "rng_failed"
+                        return "rng_failed"
+                else:
+                    envelope.context["random_values"] = {}
+                try:
+                    handler(envelope)
+                except BaseException:
+                    # A fatal handler failure must not escape the dispatch boundary
+                    # and terminate its consumer. The handler may already have caused
+                    # an external effect, so report only an ambiguous failure and let
+                    # the caller's delivery policy decide whether to retry.
+                    outcome["reason"] = "handler_failed"
+                    return "handler_failed"
+                if not self.gate.commit(reservation):
+                    outcome["reason"] = "reservation_lost"
+                    return "reservation_lost"
+                outcome["reason"] = "dispatched_to_handler"
+                return "dispatched_to_handler"
+            finally:
+                # A committed token has already been removed; release is then a
+                # harmless no-op. Every failure path restores its throttle budget.
+                self.gate.release(reservation)
+
+        consumed, result = self.queue.process_one(process, timeout=timeout)
+        if not consumed:
+            return False, "empty"
+        # Only failures before the handler boundary are safe to retry. Once a
+        # handler is invoked, it may have performed an external side effect even
+        # if it raises or the throttle reservation cannot be committed. Retain the
+        # delivery ID for those ambiguous outcomes to suppress duplicate effects.
+        retryable = {"rng_unavailable", "rng_failed"}
+        if result in retryable:
+            # These outcomes occur before the handler boundary, so the provider
+            # may safely retry the same delivery. Release the durable claim
+            # before the in-memory queue fingerprint; if persistence cannot
+            # confirm the release, retain both claims and fail closed.
+            durable_released = True
+            if self.dedupe_store is not None:
+                try:
+                    durable_released = self.dedupe_store.release(result_event_id) is True
+                except BaseException:
+                    durable_released = False
+                if not durable_released:
+                    self._dedupe_error = True
+                    result = "durable_dedupe_release_failed"
+            if durable_released:
+                self.queue.release_event_id(result_event_id)
+        processed_profile = outcome.get("profile")
+        if processed_profile is not None:
+            self._record_diagnostic(processed_profile, str(result))
+            if self.history_store is not None and result != "empty":
+                try:
+                    self.history_store.append(processed_profile, result_event_id or "", 
+                                              str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"} else "suppressed")
+                except BaseException:
+                    self._history_error = True
+        return result == "dispatched_to_handler", str(result)

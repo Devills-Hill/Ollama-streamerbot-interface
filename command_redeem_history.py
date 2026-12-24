@@ -1,0 +1,174 @@
+"""Durable, bounded and privacy-safe Commands & Redeems dispatch history."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+SCHEMA_VERSION = 1
+MAX_RECORDS = 2000
+MAX_BYTES = 2 * 1024 * 1024
+_ALLOWED_OUTCOMES = {"admitted", "dispatched_to_handler", "suppressed", "handler_failed",
+                     "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "queue_full",
+                     "duplicate", "invalid_profile", "unmatched_or_ambiguous"}
+
+
+class CommandRedeemHistoryStore:
+    """Persist status transitions only; never persist chat text, usernames or raw IDs."""
+
+    def __init__(self, path: str | Path, *, max_records: int = MAX_RECORDS) -> None:
+        if isinstance(max_records, bool) or not isinstance(max_records, int) or not 1 <= max_records <= MAX_RECORDS:
+            raise ValueError("History retention is outside the supported range.")
+        self.path = Path(path)
+        self.max_records = max_records
+        self._max_records_cap = max_records
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            raw = self.path.read_bytes()
+        except FileNotFoundError:
+            return {"schema_version": SCHEMA_VERSION, "revision": 0, "retention_limit": self.max_records, "records": []}
+        if len(raw) > MAX_BYTES:
+            raise ValueError("Command/redeem history exceeds the maximum size.")
+        value = json.loads(raw.decode("utf-8"))
+        retention_limit = value.get("retention_limit", self.max_records) if isinstance(value, dict) else None
+        if (not isinstance(value, dict) or value.get("schema_version") != SCHEMA_VERSION
+                or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
+                or value["revision"] < 0 or isinstance(retention_limit, bool)
+                or not isinstance(retention_limit, int) or not 1 <= retention_limit <= self._max_records_cap
+                or not isinstance(value.get("records"), list)
+                or len(value["records"]) > retention_limit):
+            raise ValueError("Command/redeem history is invalid.")
+        self.max_records = retention_limit
+        value["retention_limit"] = retention_limit
+        for item in value["records"]:
+            if (not isinstance(item, dict) or item.get("kind") not in {"command", "redeem"}
+                    or not isinstance(item.get("profile_id"), str)
+                    or item.get("outcome") not in _ALLOWED_OUTCOMES
+                    or not isinstance(item.get("event_fingerprint"), str)
+                    or not isinstance(item.get("occurred_at"), str)):
+                raise ValueError("Command/redeem history record is invalid.")
+        return value
+
+    def _write(self, value: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        if len(encoded) > MAX_BYTES:
+            raise ValueError("Command/redeem history would exceed the maximum size.")
+        fd, temporary = tempfile.mkstemp(prefix=".command-redeem-history-", suffix=".tmp", dir=str(self.path.parent))
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, self.path)
+            try:
+                directory_fd = os.open(self.path.parent, os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError:
+                pass
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+
+    def append(self, profile: Any, event_id: Any, outcome: str) -> dict[str, Any]:
+        if (not isinstance(profile, dict) or profile.get("kind") not in {"command", "redeem"}
+                or not isinstance(profile.get("id"), str) or not profile["id"]
+                or not isinstance(event_id, str) or not event_id
+                or outcome not in _ALLOWED_OUTCOMES):
+            raise ValueError("A valid profile, event identity and outcome are required.")
+        record = {
+            "kind": profile["kind"], "profile_id": profile["id"][:200],
+            "event_fingerprint": hashlib.sha256(event_id.encode("utf-8")).hexdigest()[:24],
+            "outcome": outcome,
+            "occurred_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        }
+        with self._lock:
+            document = self._read()
+            document["records"].append(record)
+            document["records"] = document["records"][-self.max_records:]
+            document["retention_limit"] = self.max_records
+            document["revision"] += 1
+            self._write(document)
+        return record
+
+    def snapshot(self, *, profile_id: str | None = None, limit: int = 100,
+                 offset: int = 0, outcome: str | None = None) -> dict[str, Any]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= self.max_records:
+            raise ValueError("History limit is outside the supported range.")
+        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= self.max_records:
+            raise ValueError("History offset is outside the supported range.")
+        if profile_id is not None and (not isinstance(profile_id, str) or len(profile_id) > 200):
+            raise ValueError("Profile identity is invalid.")
+        if outcome is not None and outcome not in _ALLOWED_OUTCOMES:
+            raise ValueError("History outcome is invalid.")
+        with self._lock:
+            document = self._read()
+            records = document["records"]
+            if profile_id is not None:
+                records = [item for item in records if item["profile_id"] == profile_id]
+            if outcome is not None:
+                records = [item for item in records if item["outcome"] == outcome]
+            newest_first = list(reversed(records))
+            page = newest_first[offset:offset + limit]
+            return {"revision": document["revision"], "records": page,
+                    "retained": len(document["records"]), "matching": len(records),
+                    "offset": offset, "limit": limit, "has_more": offset + len(page) < len(records),
+                    "retention_limit": self.max_records}
+
+    def set_retention(self, limit: int, *, expected_revision: int) -> dict[str, Any]:
+        if (isinstance(limit, bool) or not isinstance(limit, int)
+                or not 1 <= limit <= self._max_records_cap
+                or isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("History retention settings are invalid.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("History changed; refresh before changing retention.")
+            removed = max(0, len(document["records"]) - limit)
+            document["records"] = document["records"][-limit:]
+            document["retention_limit"] = limit
+            self.max_records = limit
+            document["revision"] += 1
+            self._write(document)
+            return {"revision": document["revision"], "retention_limit": limit,
+                    "removed": removed, "retained": len(document["records"])}
+
+    def delete(self, *, profile_id: str | None = None,
+               expected_revision: int | None = None) -> dict[str, Any]:
+        if profile_id is not None and (not isinstance(profile_id, str) or not profile_id or len(profile_id) > 200):
+            raise ValueError("Profile identity is invalid.")
+        if (expected_revision is not None and
+                (isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0)):
+            raise ValueError("History revision is invalid.")
+        with self._lock:
+            document = self._read()
+            if expected_revision is not None and document["revision"] != expected_revision:
+                raise RuntimeError("History changed; refresh before deleting records.")
+            before = len(document["records"])
+            if profile_id is None:
+                document["records"] = []
+            else:
+                document["records"] = [item for item in document["records"]
+                                       if item["profile_id"] != profile_id]
+            removed = before - len(document["records"])
+            if removed:
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "removed": removed,
+                    "retained": len(document["records"]), "retention_limit": self.max_records}

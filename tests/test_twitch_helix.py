@@ -1,0 +1,338 @@
+from __future__ import annotations
+
+import unittest
+
+from twitch_helix import (
+    TwitchHelixClient, TwitchHelixAuthenticationError, TwitchHelixRateLimitError,
+    TwitchHelixTransientError, TwitchHelixRequestError, USERS_URL,
+)
+
+
+class FakeTokenProvider:
+    def __init__(self, token="app-token"):
+        self.token = token
+        self.invalidated = 0
+
+    def get_access_token(self):
+        return self.token
+
+    def invalidate(self):
+        self.invalidated += 1
+
+
+class FakeResponse:
+    def __init__(self, status=200, payload=None, content=None, chunks=None):
+        self.status_code = status
+        self.payload = payload if payload is not None else {"data": []}
+        self.content = content
+        self.chunks = chunks
+        self.closed = False
+
+    def iter_content(self, chunk_size=4096):
+        if self.chunks is not None:
+            yield from self.chunks
+        elif self.content is not None:
+            yield self.content
+        else:
+            import json
+            yield json.dumps(self.payload).encode("utf-8")
+
+    def close(self):
+        self.closed = True
+
+
+class FakeSession:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+
+    def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        return self.response
+
+
+class TwitchHelixTests(unittest.TestCase):
+    def setUp(self):
+        self.tokens = FakeTokenProvider()
+        self.response = FakeResponse(payload={"data": [{
+            "id": "123", "login": "someuser", "display_name": "SomeUser",
+            "email": "must-not-be-retained@example.invalid",
+        }]})
+        self.session = FakeSession(self.response)
+        self.client = TwitchHelixClient("client-id", self.tokens, session=self.session)
+
+    def test_get_streams_returns_only_validated_current_stream_fields(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "stream-1", "user_id": "123", "started_at": "2026-12-23T12:00:00Z",
+            "user_login": "broadcaster", "title": "private extra fields are ignored",
+        }]})
+        streams = self.client.get_streams(user_ids=["123"])
+        self.assertEqual(streams, [{
+            "user_id": "123", "stream_id": "stream-1",
+            "started_at": "2026-12-23T12:00:00Z",
+        }])
+        url, call = self.session.calls[0]
+        self.assertEqual(url, "https://api.twitch.tv/helix/streams")
+        self.assertEqual(call["params"], [("user_id", "123")])
+        self.assertTrue(call["stream"])
+        self.assertTrue(self.session.response.closed)
+        self.assertEqual(call["headers"]["Authorization"], "Bearer app-token")
+        self.assertTrue(call["stream"])
+        self.assertTrue(self.session.response.closed)
+
+    def test_get_streams_empty_data_means_authoritative_offline(self):
+        self.session.response = FakeResponse(payload={"data": []})
+        self.assertEqual(self.client.get_streams(user_ids=["123"]), [])
+
+    def test_get_streams_rejects_mismatched_or_incomplete_records(self):
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "stream-1", "user_id": "other", "started_at": "2026-12-23T12:00:00Z",
+        }]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_streams(user_ids=["123"])
+
+    def test_get_streams_auth_failure_invalidates_app_token(self):
+        self.session.response = FakeResponse(status=401)
+        with self.assertRaises(TwitchHelixAuthenticationError):
+            self.client.get_streams(user_ids=["123"])
+        self.assertEqual(self.tokens.invalidated, 1)
+
+    def test_lookup_maps_identity_and_uses_required_headers(self):
+        user = self.client.resolve_viewer("SomeUser")
+        self.assertEqual((user.user_id, user.login, user.display_name), ("123", "someuser", "SomeUser"))
+        self.assertEqual(user.provider, "twitch")
+        url, call = self.session.calls[0]
+        self.assertEqual(url, USERS_URL)
+        self.assertEqual(call["headers"], {
+            "Authorization": "Bearer app-token", "Client-Id": "client-id"
+        })
+        self.assertEqual(call["params"], [("login", "SomeUser")])
+        self.assertTrue(call["stream"])
+        self.assertTrue(self.session.response.closed)
+        self.assertNotIn("email", user.__dict__)
+
+    def test_batch_ids_and_logins_are_encoded_as_repeated_params(self):
+        self.client.get_users(logins=["alpha", "beta"], user_ids=["1"])
+        self.assertEqual(self.session.calls[0][1]["params"], [
+            ("login", "alpha"), ("login", "beta"), ("id", "1")
+        ])
+
+    def test_empty_data_is_not_found(self):
+        self.session.response = FakeResponse(payload={"data": []})
+        self.assertIsNone(self.client.resolve_viewer("missing"))
+
+    def test_validates_lookup_count_and_empty_input(self):
+        with self.assertRaises(ValueError):
+            self.client.get_users()
+        with self.assertRaises(ValueError):
+            self.client.get_users(logins=[str(i) for i in range(101)])
+
+    def test_auth_failure_invalidates_token(self):
+        self.session.response = FakeResponse(status=401)
+        with self.assertRaises(TwitchHelixAuthenticationError):
+            self.client.resolve_viewer("viewer")
+        self.assertEqual(self.tokens.invalidated, 1)
+
+    def test_rate_limit_and_server_errors_are_distinguished(self):
+        self.session.response = FakeResponse(status=429)
+        with self.assertRaises(TwitchHelixRateLimitError):
+            self.client.resolve_viewer("viewer")
+        self.session.response = FakeResponse(status=503)
+        with self.assertRaises(TwitchHelixTransientError):
+            self.client.resolve_viewer("viewer")
+
+    def test_other_client_errors_are_rejected_without_body_leak(self):
+        self.session.response = FakeResponse(status=403, payload={"message": "secret material"})
+        with self.assertRaises(TwitchHelixRequestError) as caught:
+            self.client.resolve_viewer("viewer")
+        self.assertNotIn("secret material", str(caught.exception))
+
+    def test_malformed_and_oversized_responses_fail_closed(self):
+        self.session.response = FakeResponse(payload={"wrong": []})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.resolve_viewer("viewer")
+        self.session.response = FakeResponse(content=b"x" * 1_048_577)
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.resolve_viewer("viewer")
+        self.session.response = FakeResponse(payload={"data": [{"id": "1"}]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.resolve_viewer("viewer")
+
+
+    def test_streamed_oversized_and_interrupted_responses_are_rejected_and_closed(self):
+        self.session.response = FakeResponse(chunks=[b"x" * 1_048_577])
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.resolve_viewer("viewer")
+        self.assertTrue(self.session.response.closed)
+
+        class BrokenResponse(FakeResponse):
+            def iter_content(self, chunk_size=4096):
+                yield b'{"data":'
+                import requests
+                raise requests.RequestException("private transport detail")
+        self.session.response = BrokenResponse()
+        with self.assertRaises(TwitchHelixTransientError) as caught:
+            self.client.resolve_viewer("viewer")
+        self.assertNotIn("private transport detail", str(caught.exception))
+        self.assertTrue(self.session.response.closed)
+
+    def test_non_success_helix_response_is_closed(self):
+        self.session.response = FakeResponse(status=403)
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.resolve_viewer("viewer")
+        self.assertTrue(self.session.response.closed)
+    def test_requires_client_id(self):
+        with self.assertRaises(ValueError):
+            TwitchHelixClient("", self.tokens, session=self.session)
+
+    def test_rejects_control_and_unpaired_surrogate_lookup_values_before_request(self):
+        for value in ("viewer\nlogin", "viewer\x7flogin", "viewer\ud800"):
+            with self.subTest(value=repr(value)):
+                with self.assertRaises(ValueError):
+                    self.client.get_users(logins=[value])
+                with self.assertRaises(ValueError):
+                    self.client.get_streams(user_ids=[value])
+        self.assertEqual(self.session.calls, [])
+
+    def test_rejects_control_and_unpaired_surrogate_client_ids(self):
+        for value in ("client\nid", "client\x7f", "client\udfff"):
+            with self.subTest(value=repr(value)):
+                with self.assertRaises(ValueError):
+                    TwitchHelixClient(value, self.tokens, session=self.session)
+        self.assertEqual(self.session.calls, [])
+
+
+    def test_lookup_rejects_unbounded_iterable_before_consuming_it(self):
+        consumed = []
+
+        def values():
+            for index in range(10_000):
+                consumed.append(index)
+                yield str(index)
+
+        with self.assertRaises(ValueError):
+            self.client.get_users(logins=values())
+        self.assertEqual(len(consumed), 101)
+        self.assertEqual(self.session.calls, [])
+
+    def test_stream_lookup_rejects_unbounded_iterable_before_consuming_it(self):
+        consumed = []
+
+        def values():
+            for index in range(10_000):
+                consumed.append(index)
+                yield str(index)
+
+        with self.assertRaises(ValueError):
+            self.client.get_streams(user_ids=values())
+        self.assertEqual(len(consumed), 101)
+        self.assertEqual(self.session.calls, [])
+
+
+    def test_lookup_rejects_scalar_string_inputs(self):
+        with self.assertRaises(ValueError):
+            self.client.get_users(logins="someuser")
+        with self.assertRaises(ValueError):
+            self.client.get_users(user_ids="123")
+        self.assertEqual(self.session.calls, [])
+
+    def test_stream_lookup_rejects_scalar_string_inputs(self):
+        with self.assertRaises(ValueError):
+            self.client.get_streams(user_ids="123")
+        self.assertEqual(self.session.calls, [])
+
+    def test_lookup_rejects_non_iterable_and_mapping_inputs(self):
+        for value in (123, 12.5, {"login": "someuser"}):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.client.get_users(logins=value)
+        self.assertEqual(self.session.calls, [])
+
+    def test_stream_lookup_rejects_non_iterable_and_mapping_inputs(self):
+        for value in (123, 12.5, {"user_id": "123"}):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.client.get_streams(user_ids=value)
+        self.assertEqual(self.session.calls, [])
+
+    def test_stream_lookup_rejects_duplicate_broadcaster_records(self):
+        self.session.response = FakeResponse(payload={"data": [
+            {"id": "stream-1", "user_id": "123", "started_at": "2026-12-23T12:00:00Z"},
+            {"id": "stream-2", "user_id": "123", "started_at": "2026-12-23T12:01:00Z"},
+        ]})
+        with self.assertRaises(TwitchHelixRequestError):
+            self.client.get_streams(user_ids=["123"])
+        self.assertTrue(self.session.response.closed)
+
+    def test_stream_lookup_accepts_opaque_ids_with_zero_and_x_characters(self):
+        self.session.get.return_value = response(200, {
+            "data": [{
+                "id": "0123x4567890",
+                "user_id": "123",
+                "started_at": "2026-12-23T12:00:00Z",
+            }]
+        })
+        self.assertEqual(
+            self.client.get_streams(user_ids=["123"]),
+            [{
+                "user_id": "123",
+                "stream_id": "0123x4567890",
+                "started_at": "2026-12-23T12:00:00Z",
+            }],
+        )
+
+    def test_stream_lookup_rejects_unbounded_or_controlled_stream_ids(self):
+        for stream_id in ("", " ", "stream\n1", "x" * 257):
+            with self.subTest(stream_id=repr(stream_id)):
+                self.session.response = FakeResponse(payload={"data": [{
+                    "id": stream_id, "user_id": "123", "started_at": "2026-12-23T12:00:00Z",
+                }]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_streams(user_ids=["123"])
+                self.assertTrue(self.session.response.closed)
+
+    def test_stream_lookup_rejects_malformed_timestamps(self):
+        for timestamp in ("not-a-timestamp", "2026-99-99T12:00:00Z", "2026-12-23T12:00:00", "2026-12-23 12:00:00Z"):
+            with self.subTest(timestamp=timestamp):
+                self.session.response = FakeResponse(payload={"data": [{
+                    "id": "stream-1", "user_id": "123", "started_at": timestamp,
+                }]})
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_streams(user_ids=["123"])
+                self.assertTrue(self.session.response.closed)
+
+    def test_user_lookup_rejects_unrequested_duplicate_and_incomplete_records(self):
+        invalid_payloads = [
+            {"data": [{"id": "999", "login": "other", "display_name": "Other"}]},
+            {"data": [
+                {"id": "123", "login": "someuser", "display_name": "SomeUser"},
+                {"id": "123", "login": "someuser", "display_name": "SomeUser"},
+            ]},
+            {"data": [{"id": "123", "login": None, "display_name": "SomeUser"}]},
+            {"data": [
+                {"id": "123", "login": "someuser", "display_name": "SomeUser"},
+                {"id": "456", "login": "SOMEUSER", "display_name": "Some User"},
+            ]},
+        ]
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                self.session.response = FakeResponse(payload=payload)
+                with self.assertRaises(TwitchHelixRequestError):
+                    self.client.get_users(logins=["someuser"])
+                self.assertTrue(self.session.response.closed)
+
+    def test_lookup_rejects_duplicate_ids_and_case_insensitive_logins_before_request(self):
+        for kwargs in (
+            {"logins": ["someuser", "SOMEUSER"]},
+            {"user_ids": ["123", "123"]},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    self.client.get_users(**kwargs)
+        with self.assertRaises(ValueError):
+            self.client.get_streams(user_ids=["123", "123"])
+        self.assertEqual(self.session.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

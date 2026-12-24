@@ -1,0 +1,280 @@
+"""HTTP integration tests for the browser-bound Twitch OAuth lifecycle."""
+import json
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import _test_environment  # noqa: F401
+import webapp
+from twitch_oauth_browser import new_session_binding, session_cookie_header
+from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthError
+
+
+class TwitchOAuthWebHandlerTests(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), webapp.Handler)
+        self.worker = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.worker.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.worker.join, 2)
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+        self.redirect_uri = self.base + "/api/v1/twitch/oauth/callback"
+        self.auth = {"Authorization": "Bearer " + webapp.TOKEN}
+
+    def request(self, path, *, method="GET", body=None, headers=None):
+        request_headers = dict(self.auth)
+        request_headers.update(headers or {})
+        data = None if body is None else json.dumps(body).encode()
+        if data is not None:
+            request_headers.setdefault("Content-Type", "application/json")
+        request = urllib.request.Request(
+            self.base + path, data=data, headers=request_headers, method=method
+        )
+        try:
+            response = urllib.request.urlopen(request, timeout=3)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            return response.status, json.loads(response.read()), response.headers
+
+    def test_twitch_credential_status_is_authenticated_and_secret_free(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}):
+            status, payload, _ = self.request("/api/v1/twitch/credentials/status")
+            self.assertEqual(status, 200)
+            self.assertFalse(payload["configured"])
+            self.assertEqual(payload["source"], "none")
+            self.assertEqual(payload["credential_revision"], "none")
+            self.assertNotIn("client_secret", json.dumps(payload))
+            request = urllib.request.Request(self.base + "/api/v1/twitch/credentials/status")
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=3)
+            self.assertEqual(caught.exception.code, 401)
+
+    def test_twitch_credential_status_reads_consistent_snapshot_under_lock(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}):
+            read_credentials = webapp.read_twitch_credentials
+            read_revision = webapp.twitch_credentials_revision
+
+            def assert_settings_lock_held():
+                probe = {}
+
+                def try_acquire_from_another_thread():
+                    acquired = webapp.SETTINGS_LOCK.acquire(blocking=False)
+                    probe["acquired"] = acquired
+                    if acquired:
+                        webapp.SETTINGS_LOCK.release()
+
+                contender = threading.Thread(target=try_acquire_from_another_thread)
+                contender.start()
+                contender.join(1)
+                self.assertFalse(contender.is_alive())
+                self.assertFalse(probe.get("acquired", True))
+
+            def checked_read_credentials(*args, **kwargs):
+                assert_settings_lock_held()
+                return read_credentials(*args, **kwargs)
+
+            def checked_read_revision(*args, **kwargs):
+                assert_settings_lock_held()
+                return read_revision(*args, **kwargs)
+
+            with patch.object(webapp, "read_twitch_credentials", side_effect=checked_read_credentials), \
+                 patch.object(webapp, "twitch_credentials_revision", side_effect=checked_read_revision):
+                status, payload, _ = self.request("/api/v1/twitch/credentials/status")
+
+            self.assertEqual(status, 200)
+            self.assertFalse(payload["configured"])
+            self.assertEqual(payload["source"], "none")
+            self.assertEqual(payload["credential_revision"], "none")
+
+    def test_twitch_credential_save_rejects_stale_revision_and_clear_is_secret_free(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}), \
+             patch.object(webapp, "append_audit_event"):
+            _, initial, _ = self.request("/api/v1/twitch/credentials/status")
+            status, saved, _ = self.request(
+                "/api/v1/twitch/credentials", method="POST",
+                body={"client_id": "client-id", "client_secret": "private-secret",
+                      "expected_revision": initial["credential_revision"]},
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(saved["saved"])
+            self.assertTrue(saved["configured"])
+            self.assertEqual(saved["source"], "dashboard")
+            self.assertNotIn("private-secret", json.dumps(saved))
+
+            status, stale, _ = self.request(
+                "/api/v1/twitch/credentials", method="POST",
+                body={"client_id": "replacement", "client_secret": "replacement-secret",
+                      "expected_revision": initial["credential_revision"]},
+            )
+            self.assertEqual(status, 409)
+            self.assertNotIn("replacement-secret", json.dumps(stale))
+            self.assertEqual(
+                webapp.read_twitch_credentials(Path(directory), environ={})["client_secret"],
+                "private-secret",
+            )
+
+            _, current, _ = self.request("/api/v1/twitch/credentials/status")
+            status, cleared, _ = self.request(
+                "/api/v1/twitch/credentials", method="POST",
+                body={"clear": True, "expected_revision": current["credential_revision"]},
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(cleared["saved"])
+            self.assertFalse(cleared["configured"])
+            self.assertEqual(cleared["source"], "none")
+            self.assertNotIn("private-secret", json.dumps(cleared))
+
+    def test_twitch_credential_save_rejects_malformed_payloads_without_writing(self):
+        invalid_payloads = [
+            {"client_id": "id", "client_secret": "secret"},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": "none", "extra": True},
+            {"client_id": "id", "expected_revision": "none"},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": None},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": 1},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": True},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": ""},
+            {"clear": "true", "expected_revision": "none"},
+            {"clear": True, "client_secret": "secret", "expected_revision": "none"},
+        ]
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(webapp, "DATA_DIR", Path(directory)), \
+             patch.dict("os.environ", {"TWITCH_CLIENT_ID": "", "TWITCH_CLIENT_SECRET": ""}), \
+             patch.object(webapp, "append_audit_event"):
+            for payload in invalid_payloads:
+                with self.subTest(payload=payload):
+                    status, response, _ = self.request(
+                        "/api/v1/twitch/credentials", method="POST", body=payload,
+                    )
+                    self.assertEqual(status, 400)
+                    self.assertNotIn("secret", json.dumps(response))
+            self.assertFalse((Path(directory) / "twitch-app-credentials.json").exists())
+            self.assertIsNone(webapp.read_twitch_credentials(Path(directory), environ={}))
+
+    def test_oauth_status_is_authenticated_and_never_exposes_tokens(self):
+        with patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+             patch.object(webapp, "read_twitch_credentials", return_value={"client_id": "id", "client_secret": "secret"}):
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "123", "login": "bot",
+                "scopes": ["user:read:chat", "user:write:chat"],
+                "missing_chat_scopes": [],
+            }
+            status, payload, _ = self.request("/api/v1/twitch/oauth/status")
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["connected"])
+            self.assertTrue(payload["configured"])
+            self.assertNotIn("access_token", json.dumps(payload))
+            self.assertNotIn("refresh_token", json.dumps(payload))
+
+    def test_broadcaster_oauth_status_is_separate_and_token_free(self):
+        with patch.object(webapp, "TWITCH_BROADCASTER_OAUTH") as oauth, \
+             patch.object(webapp, "read_twitch_credentials", return_value={"client_id": "id", "client_secret": "secret"}):
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "123", "login": "channel",
+                "scopes": ["channel:read:subscriptions"], "missing_required_scopes": [],
+            }
+            status, payload, _ = self.request("/api/v1/twitch/oauth/broadcaster/status")
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["connected"])
+            self.assertEqual(payload["required_scopes"], ["channel:read:subscriptions", "channel:read:redemptions"])
+            self.assertNotIn("access_token", json.dumps(payload))
+            self.assertNotIn("refresh_token", json.dumps(payload))
+
+    def test_oauth_status_rejects_unauthenticated_request(self):
+        request = urllib.request.Request(self.base + "/api/v1/twitch/oauth/status")
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 401)
+
+    def test_disconnect_requires_authentication_and_revokes_through_client(self):
+        with patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+             patch.object(webapp, "append_audit_event"):
+            status, payload, _ = self.request(
+                "/api/v1/twitch/oauth/disconnect", method="POST", body={}
+            )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["disconnected"])
+        oauth.revoke_and_clear.assert_called_once_with()
+
+    def test_callback_consumes_browser_bound_state_and_exchanges_fixed_redirect(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchOAuthTransactionStore(Path(directory))
+            binding = new_session_binding()
+            transaction = store.create(session_binding=binding)
+            record_path = next(Path(directory).glob("twitch-oauth-pending-*.json"))
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", self.redirect_uri), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", store), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+                 patch.object(webapp, "append_audit_event"):
+                oauth.exchange_code.return_value = {
+                    "user_id": "123", "login": "bot",
+                    "scopes": ["user:read:chat", "user:write:chat"],
+                }
+                status, payload, headers = self.request(
+                    "/api/v1/twitch/oauth/callback?code=one-time-code&state=" + transaction["state"],
+                    headers={"Cookie": session_cookie_header(binding)},
+                )
+            self.assertEqual(status, 200)
+            self.assertTrue(payload["connected"])
+            self.assertEqual(payload["account"]["login"], "bot")
+            self.assertIn("Max-Age=0", headers.get("Set-Cookie", ""))
+            oauth.exchange_code.assert_called_once_with(
+                code="one-time-code", redirect_uri=self.redirect_uri,
+                verifier=record["verifier"],
+            )
+            with self.assertRaises(TwitchUserOAuthError):
+                store.consume(state=transaction["state"], session_binding=binding)
+
+    def test_provider_denial_consumes_state_without_exchanging_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchOAuthTransactionStore(Path(directory))
+            binding = new_session_binding()
+            transaction = store.create(session_binding=binding)
+            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", self.redirect_uri), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", store), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+                 patch.object(webapp, "append_audit_event"):
+                status, payload, headers = self.request(
+                    "/api/v1/twitch/oauth/callback?error=access_denied&error_description=private&state=" + transaction["state"],
+                    headers={"Cookie": session_cookie_header(binding)},
+                )
+            self.assertEqual(status, 400)
+            self.assertNotIn("private", json.dumps(payload))
+            self.assertIn("Max-Age=0", headers.get("Set-Cookie", ""))
+            oauth.exchange_code.assert_not_called()
+            with self.assertRaises(TwitchUserOAuthError):
+                store.consume(state=transaction["state"], session_binding=binding)
+
+    def test_callback_rejects_wrong_browser_binding_without_exchange(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchOAuthTransactionStore(Path(directory))
+            binding = new_session_binding()
+            transaction = store.create(session_binding=binding)
+            with patch.object(webapp, "TWITCH_OAUTH_REDIRECT_URI", self.redirect_uri), \
+                 patch.object(webapp, "TWITCH_OAUTH_TRANSACTIONS", store), \
+                 patch.object(webapp, "TWITCH_USER_OAUTH") as oauth, \
+                 patch.object(webapp, "append_audit_event"):
+                status, payload, _ = self.request(
+                    "/api/v1/twitch/oauth/callback?code=one-time-code&state=" + transaction["state"],
+                    headers={"Cookie": session_cookie_header(new_session_binding())},
+                )
+            self.assertEqual(status, 400)
+            self.assertNotIn("one-time-code", json.dumps(payload))
+            oauth.exchange_code.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

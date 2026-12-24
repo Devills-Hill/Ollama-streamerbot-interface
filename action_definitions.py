@@ -1,0 +1,1202 @@
+"""Versioned, validated native action definitions with atomic persistence.
+
+Definitions describe workflows only. This module never executes actions or grants
+permissions; execution is owned by a separate runtime service.
+"""
+from __future__ import annotations
+
+import json
+import hashlib
+import hmac
+import math
+import os
+import re
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+ACTION_STORE_SCHEMA_VERSION = 1
+MAX_ACTIONS = 2000
+MAX_ACTION_STORE_BACKUP_BYTES = 40 * 1024 * 1024
+MAX_TRIGGERS_PER_ACTION = 64
+MAX_SUBACTIONS_PER_ACTION = 500
+MAX_NESTING_DEPTH = 12
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
+_NAME_MAX = 160
+_ALLOWED_TRIGGER_TYPES = {
+    "chat.message", "chat.command", "stream.online", "stream.offline",
+    "channel.follow", "channel.subscription", "channel.raid",
+    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "timer.interval", "manual",
+}
+_ALLOWED_SUBACTION_TYPES = {
+    "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight",
+}
+_ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
+_ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
+_ALLOWED_STEP_FIELDS = {"id", "type", "enabled", "name", "config", "children", "else_children", "weight"}
+
+
+def _bounded_text(value: Any, label: str, maximum: int, *, allow_empty: bool = False) -> str:
+    if not isinstance(value, str) or len(value) > maximum or (not allow_empty and not value.strip()):
+        raise ValueError(f"{label} must be {'empty or ' if allow_empty else ''}text no longer than {maximum} characters.")
+    return value.strip()
+
+
+def _validate_id(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not _ID_RE.fullmatch(value):
+        raise ValueError(f"{label} must be a stable identifier of 1-128 safe characters.")
+    return value
+
+
+def _validate_json_object(value: Any, label: str, *, max_bytes: int = 16_384) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be an object.")
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must contain JSON-compatible values.") from exc
+    if len(encoded.encode("utf-8")) > max_bytes:
+        raise ValueError(f"{label} exceeds the supported size.")
+    return json.loads(encoded)
+
+
+def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = None, parent_kind: str | None = None) -> list[dict[str, Any]]:
+    if depth > MAX_NESTING_DEPTH:
+        raise ValueError("Sub-action nesting exceeds the supported depth.")
+    if count is None:
+        count = [0]
+    if not isinstance(value, list):
+        raise ValueError("Sub-actions must be an ordered list.")
+    result: list[dict[str, Any]] = []
+    for raw in value:
+        count[0] += 1
+        if count[0] > MAX_SUBACTIONS_PER_ACTION:
+            raise ValueError("An action cannot contain more than 500 sub-actions.")
+        if not isinstance(raw, dict) or set(raw) - _ALLOWED_STEP_FIELDS:
+            raise ValueError("A sub-action contains unsupported fields.")
+        step_id = _validate_id(raw.get("id"), "Sub-action id")
+        kind = raw.get("type")
+        if kind not in _ALLOWED_SUBACTION_TYPES:
+            raise ValueError("Unsupported sub-action type.")
+        if kind in {"logic.case", "logic.default"} and parent_kind != "logic.switch":
+            raise ValueError("Switch branches are only valid directly inside a Switch.")
+        enabled = raw.get("enabled", True)
+        if not isinstance(enabled, bool):
+            raise ValueError("Sub-action enabled must be a boolean.")
+        config = _validate_json_object(raw.get("config", {}), "Sub-action config")
+        weight = raw.get("weight", 1)
+        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+            raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
+        step = {"id": step_id, "type": kind, "enabled": enabled,
+                "name": _bounded_text(raw.get("name", kind), "Sub-action name", _NAME_MAX),
+                "config": config, "weight": weight}
+        if kind == "input.get":
+            prompt = _bounded_text(config.get("prompt"), "Get Input prompt", 500)
+            input_type = config.get("input_type")
+            variable_name = _bounded_text(config.get("variable_name"), "Get Input output variable", 64)
+            success_variable = _bounded_text(config.get("success_variable", "inputSuccess"), "Get Input success variable", 64)
+            timeout_seconds = config.get("timeout_seconds", 30)
+            required = config.get("required", True)
+            placeholder = config.get("placeholder", "")
+            if not isinstance(input_type, str) or input_type not in {"text", "number", "boolean", "choice"}:
+                raise ValueError("Get Input type must be text, number, boolean or choice.")
+            if variable_name == success_variable:
+                raise ValueError("Get Input value and success variables must be different.")
+            if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or not 1 <= timeout_seconds <= 60:
+                raise ValueError("Get Input timeout must be from 1 to 60 seconds.")
+            if not isinstance(required, bool):
+                raise ValueError("Get Input required must be boolean.")
+            placeholder = _bounded_text(placeholder, "Get Input placeholder", 120, allow_empty=True)
+            choices = config.get("choices", [])
+            if input_type == "choice":
+                if (not isinstance(choices, list) or not 1 <= len(choices) <= 20
+                        or any(not isinstance(choice, str) or not choice.strip() or len(choice) > 100 for choice in choices)
+                        or len(set(choices)) != len(choices)):
+                    raise ValueError("Choice input requires 1 to 20 unique options of at most 100 characters.")
+                config["choices"] = [choice.strip() for choice in choices]
+            elif choices:
+                raise ValueError("Choices are only supported for choice input.")
+            if set(config) - {"prompt", "input_type", "variable_name", "success_variable", "timeout_seconds", "required", "placeholder", "choices"}:
+                raise ValueError("Get Input contains unsupported configuration fields.")
+            config.update({"prompt": prompt, "variable_name": variable_name,
+                           "success_variable": success_variable, "timeout_seconds": timeout_seconds,
+                           "required": required, "placeholder": placeholder})
+            if input_type != "choice":
+                config.pop("choices", None)
+        if kind == "logic.switch":
+            source, name = config.get("source"), config.get("name")
+            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
+                raise ValueError("Switch requires a variable or argument name.")
+            if set(config) != {"source", "name"}:
+                raise ValueError("Switch contains unsupported configuration fields.")
+        if kind == "logic.case":
+            if set(config) != {"value"} or isinstance(config.get("value"), (dict, list)):
+                raise ValueError("Switch case requires one JSON scalar value.")
+            _validate_json_object({"value": config["value"]}, "Switch case value")
+        if kind == "logic.default" and config:
+            raise ValueError("Switch default branch does not accept configuration fields.")
+        if kind == "logic.while":
+            source, name, operator = config.get("source"), config.get("name"), config.get("operator")
+            if source not in {"variable", "argument"} or not isinstance(name, str) or not name.strip() or len(name) > 64:
+                raise ValueError("While requires a variable or argument name.")
+            if operator not in {"equals", "not_equals", "less_than", "greater_than"} or "value" not in config:
+                raise ValueError("While comparison is unsupported or missing a value.")
+            maximum = config.get("max_iterations", 100)
+            if isinstance(maximum, bool) or not isinstance(maximum, int) or not 1 <= maximum <= 1000:
+                raise ValueError("While maximum iterations must be from 1 to 1000.")
+            if not isinstance(config.get("ignore_case", False), bool):
+                raise ValueError("While ignore_case must be boolean.")
+            if set(config) - {"source", "name", "operator", "value", "max_iterations", "ignore_case"}:
+                raise ValueError("While contains unsupported configuration fields.")
+        if kind in {"flow.stop", "logic.break", "logic.loop-break", "logic.loop-continue"} and config:
+            raise ValueError("Stop-flow does not accept configuration fields.")
+        if kind == "comment":
+            text = config.get("text")
+            if not isinstance(text, str) or len(text) > 2000:
+                raise ValueError("Comment requires text of at most 2000 characters.")
+            if set(config) != {"text"}:
+                raise ValueError("Comment contains unsupported configuration fields.")
+        if kind == "log.write":
+            message = config.get("message")
+            level = config.get("level", "info")
+            if not isinstance(message, str) or not message.strip() or len(message) > 2000:
+                raise ValueError("Log write requires a non-empty message of at most 2000 characters.")
+            if not isinstance(level, str) or level not in {"debug", "info", "warning", "error"}:
+                raise ValueError("Log level must be debug, info, warning or error.")
+            if set(config) - {"message", "level"}:
+                raise ValueError("Log write contains unsupported configuration fields.")
+        if kind == "chat.reply":
+            message = config.get("message")
+            if not isinstance(message, str) or not message.strip() or len(message) > 500:
+                raise ValueError("Chat reply requires a non-empty message of at most 500 characters.")
+            if set(config) - {"message"}:
+                raise ValueError("Chat reply contains unsupported configuration fields.")
+        if kind == "moderation.ban":
+            reason = config.get("reason", "")
+            if not isinstance(reason, str) or len(reason) > 500:
+                raise ValueError("Ban reason must be text no longer than 500 characters.")
+            if config.get("operator_confirmed") is not True:
+                raise ValueError("Permanent ban requires explicit operator confirmation in the action definition.")
+            if set(config) - {"reason", "operator_confirmed"}:
+                raise ValueError("Ban contains unsupported configuration fields.")
+        if kind == "moderation.unban" and config:
+            raise ValueError("Unban does not accept configuration fields; its target comes from the triggering event.")
+        if kind == "moderation.timeout":
+            duration = config.get("duration_seconds")
+            if isinstance(duration, bool) or not isinstance(duration, int) or not 1 <= duration <= 1_209_600:
+                raise ValueError("Moderation timeout duration must be between 1 second and 14 days.")
+            reason = config.get("reason", "")
+            if not isinstance(reason, str) or len(reason) > 500:
+                raise ValueError("Moderation timeout reason must be text no longer than 500 characters.")
+            if set(config) - {"duration_seconds", "reason"}:
+                raise ValueError("Moderation timeout contains unsupported configuration fields.")
+        if kind == "chat.send":
+            message = config.get("message")
+            if not isinstance(message, str) or not message.strip() or len(message) > 1000:
+                raise ValueError("Chat send requires a non-empty message of at most 1000 characters.")
+            platform = config.get("platform", "twitch")
+            if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
+                raise ValueError("Chat send platform is unsupported.")
+            if platform.casefold() == "twitch" and len(message) > 500:
+                raise ValueError("Twitch chat messages cannot exceed 500 characters.")
+            if set(config) - {"message", "platform"}:
+                raise ValueError("Chat send contains unsupported configuration fields.")
+        if kind in {"queue.pause", "queue.resume", "queue.clear"}:
+            queue_id = config.get("queue_id", "default")
+            if not isinstance(queue_id, str) or not re.fullmatch(r"(?:all|[A-Za-z0-9._-]{1,64})", queue_id):
+                raise ValueError("Queue control requires a valid queue ID or all.")
+            config["queue_id"] = queue_id
+            if kind == "queue.pause":
+                clear_pending = config.get("clear_pending", False)
+                if not isinstance(clear_pending, bool):
+                    raise ValueError("Queue pause clear_pending must be a boolean.")
+                config["clear_pending"] = clear_pending
+                allowed_queue_fields = {"queue_id", "clear_pending"}
+            else:
+                allowed_queue_fields = {"queue_id"}
+            if set(config) - allowed_queue_fields:
+                raise ValueError("Queue control contains unsupported configuration fields.")
+        if kind in {"file.exists", "folder.exists"}:
+            path = config.get("path")
+            if (not isinstance(path, str) or not path.strip() or len(path) > 512
+                    or any(ord(char) < 32 or ord(char) == 127 for char in path)):
+                raise ValueError("File and folder checks require a bounded relative path.")
+            normalized_path = path.strip().replace("\\", "/")
+            if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
+                    or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
+                raise ValueError("File and folder paths must stay inside the action-files directory.")
+            variable_name = config.get("variable_name", "fileExists" if kind == "file.exists" else "folderExists")
+            variable_name = _bounded_text(variable_name, "File result variable name", 64)
+            if set(config) - {"path", "variable_name"}:
+                raise ValueError("File and folder checks contain unsupported configuration fields.")
+            config["path"] = normalized_path
+            config["variable_name"] = variable_name
+        if kind in {"file.read_lines", "file.read_random_line", "file.read_line", "file.write"}:
+            path = config.get("path")
+            if (not isinstance(path, str) or not path.strip() or len(path) > 512
+                    or any(ord(char) < 32 or ord(char) == 127 for char in path)):
+                raise ValueError("File operations require a bounded relative path.")
+            normalized_path = path.strip().replace("\\", "/")
+            if (normalized_path.startswith("/") or re.match(r"^[A-Za-z]:", normalized_path)
+                    or any(part in {"", ".", ".."} for part in normalized_path.split("/"))):
+                raise ValueError("File paths must stay inside the action-files directory.")
+            allowed = {"path"}
+            if kind in {"file.read_lines", "file.read_random_line", "file.read_line"}:
+                variable = _bounded_text(config.get("variable_name", "fileLines" if kind == "file.read_lines" else "line" if kind == "file.read_line" else "fileLine"), "File result variable name", 64)
+                suffix_budget = 4 if kind == "file.read_lines" else 8 if kind == "file.read_random_line" else 0
+                if len(variable) > 64 - suffix_budget:
+                    raise ValueError("File result variable name is too long for indexed outputs.")
+                config["variable_name"] = variable
+                allowed.add("variable_name")
+                parse_variables = config.get("parse_variables", False)
+                auto_type = config.get("auto_type", False)
+                if not isinstance(parse_variables, bool) or not isinstance(auto_type, bool):
+                    raise ValueError("File parsing and auto-typing options must be boolean.")
+                config["parse_variables"] = parse_variables
+                config["auto_type"] = auto_type
+                allowed.update({"parse_variables", "auto_type"})
+                if kind == "file.read_line":
+                    line_number = config.get("line_number", 1)
+                    if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000:
+                        raise ValueError("File line number must be from 1 to 100000.")
+                    found_variable = _bounded_text(
+                        config.get("file_found_variable", "fileFound"),
+                        "File found result variable", 64,
+                    )
+                    if found_variable == variable:
+                        raise ValueError("File result and file-found variables must be distinct.")
+                    config["line_number"] = line_number
+                    config["file_found_variable"] = found_variable
+                    allowed.update({"line_number", "file_found_variable"})
+                if kind == "file.read_lines":
+                    found_variable = _bounded_text(
+                        config.get("file_found_variable", "fileFound"),
+                        "File found result variable", 64,
+                    )
+                    count_variable = _bounded_text(
+                        config.get("line_count_variable", "lineCount"),
+                        "File line-count result variable", 64,
+                    )
+                    if found_variable == count_variable or found_variable == variable or count_variable == variable:
+                        raise ValueError("File result metadata variables must be distinct.")
+                    config["file_found_variable"] = found_variable
+                    config["line_count_variable"] = count_variable
+                    allowed.update({"file_found_variable", "line_count_variable"})
+                if kind == "file.read_random_line":
+                    count = config.get("count", 1)
+                    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100:
+                        raise ValueError("Random line count must be from 1 to 100.")
+                    indices_variable = _bounded_text(config.get("indices_variable", "fileLineIndices"), "Random line indices variable", 64)
+                    found_variable = _bounded_text(config.get("file_found_variable", "fileFound"), "File found result variable", 64)
+                    if len({variable, indices_variable, found_variable}) != 3:
+                        raise ValueError("Random-line result variables must be distinct.")
+                    config.update({"count": count, "indices_variable": indices_variable, "file_found_variable": found_variable})
+                    allowed.update({"count", "indices_variable", "file_found_variable"})
+            else:
+                content = config.get("content")
+                append = config.get("append", False)
+                interpolate = config.get("interpolate", True)
+                if (not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000
+                        or not isinstance(append, bool) or not isinstance(interpolate, bool)):
+                    raise ValueError("File write content must be bounded UTF-8 text; append and interpolate must be boolean.")
+                config["interpolate"] = interpolate
+                allowed.update({"content", "append", "interpolate"})
+            if set(config) - allowed:
+                raise ValueError("File operation contains unsupported configuration fields.")
+            config["path"] = normalized_path
+        if kind == "delay":
+            ms = config.get("milliseconds")
+            random_delay = config.get("random", False)
+            if isinstance(ms, bool) or not isinstance(ms, int) or not 0 <= ms <= 3_600_000:
+                raise ValueError("Delay milliseconds must be an integer from 0 to 3600000.")
+            if not isinstance(random_delay, bool):
+                raise ValueError("Random delay must be a boolean.")
+            if random_delay:
+                upper = config.get("to_milliseconds")
+                if isinstance(upper, bool) or not isinstance(upper, int) or not ms <= upper <= 3_600_000:
+                    raise ValueError("Random delay upper bound must be an integer between the delay and 3600000 milliseconds.")
+            elif "to_milliseconds" in config:
+                raise ValueError("Random delay upper bound requires random=true.")
+            if set(config) - {"milliseconds", "random", "to_milliseconds"}:
+                raise ValueError("Delay contains unsupported configuration fields.")
+        if kind == "random.number":
+            mode = config.get("mode", "between")
+            if not isinstance(mode, str) or mode not in {"between", "float"}:
+                raise ValueError("Random number mode must be between or float.")
+            if mode == "between":
+                low, high = config.get("minimum"), config.get("maximum")
+                if (any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high))
+                        or low > high or low < -1_000_000_000 or high > 1_000_000_000):
+                    raise ValueError("Random number bounds must be ordered integers within the supported range.")
+            elif set(config) & {"minimum", "maximum"}:
+                raise ValueError("Float random mode does not accept integer bounds.")
+            if set(config) - {"mode", "minimum", "maximum", "variable"}:
+                raise ValueError("Random number contains unsupported configuration fields.")
+        if kind == "variable.set":
+            _bounded_text(config.get("name"), "Variable name", 64)
+            if "value" not in config:
+                raise ValueError("Variable set requires a value.")
+            if set(config) != {"name", "value"}:
+                raise ValueError("Variable set contains unsupported configuration fields.")
+        if kind == "variable.increment":
+            _bounded_text(config.get("name"), "Variable name", 64)
+            amount = config.get("amount", 1)
+            if (isinstance(amount, bool) or not isinstance(amount, (int, float))
+                    or (isinstance(amount, float) and not math.isfinite(amount))):
+                raise ValueError("Variable increment amount must be a finite number.")
+            if set(config) - {"name", "amount"}:
+                raise ValueError("Variable increment contains unsupported configuration fields.")
+        if kind == "global.get":
+            _bounded_text(config.get("name"), "Global variable name", 64)
+            _bounded_text(config.get("variable_name"), "Global result variable", 64)
+            scope, persisted, create = config.get("scope", "global"), config.get("persisted", True), config.get("create_if_missing", False)
+            if not isinstance(scope, str) or scope not in {"global", "user"} or not isinstance(persisted, bool) or not isinstance(create, bool):
+                raise ValueError("Global get scope or flags are invalid.")
+            if "found_variable" in config:
+                _bounded_text(config["found_variable"], "Global found variable", 64)
+            if create and "default_value" not in config:
+                raise ValueError("Global get default creation requires default_value.")
+            if not create and "default_value" in config:
+                raise ValueError("Global get default_value requires create_if_missing.")
+            if set(config) - {"name", "variable_name", "found_variable", "scope", "persisted", "create_if_missing", "default_value"}:
+                raise ValueError("Global get contains unsupported configuration fields.")
+            if "default_value" in config:
+                _validate_json_object({"value": config["default_value"]}, "Global default value")
+        if kind == "global.set":
+            _bounded_text(config.get("name"), "Global variable name", 64)
+            scope, persisted, mode = config.get("scope", "global"), config.get("persisted", True), config.get("mode", "set")
+            if (not isinstance(scope, str) or scope not in {"global", "user"}
+                    or not isinstance(persisted, bool) or not isinstance(mode, str)
+                    or mode not in {"set", "increment", "decrement"}):
+                raise ValueError("Global set scope, persistence or mode is invalid.")
+            if mode == "set":
+                if "value" not in config:
+                    raise ValueError("Global set mode requires a value.")
+                _validate_json_object({"value": config["value"]}, "Global value")
+            elif "value" in config:
+                amount = config["value"]
+                if isinstance(amount, bool) or not isinstance(amount, (int, float)) or (isinstance(amount, float) and not math.isfinite(amount)):
+                    raise ValueError("Global increment/decrement amount must be finite numeric data.")
+            if set(config) - {"name", "scope", "persisted", "mode", "value"}:
+                raise ValueError("Global set contains unsupported configuration fields.")
+        if kind in {"global.clear_non_persisted", "global.clear_non_persisted_user"} and config:
+            raise ValueError("Global clear operations do not accept configuration.")
+        if kind == "argument.set":
+            _bounded_text(config.get("name"), "Argument name", 64)
+            if "value" not in config:
+                raise ValueError("Argument assignment requires a value.")
+            _validate_json_object({"value": config["value"]}, "Argument assignment value")
+            if set(config) != {"name", "value"}:
+                raise ValueError("Argument assignment contains unsupported configuration fields.")
+        if kind == "random.number" and "variable" in config:
+            _bounded_text(config["variable"], "Random result variable", 64)
+        if kind in {"action.set_subaction_state", "action.set_subaction_weight"}:
+            _validate_id(config.get("action_id"), "Parent action id")
+            _validate_id(config.get("subaction_id"), "Target sub-action id")
+            if kind == "action.set_subaction_state":
+                state = config.get("state", "Enabled")
+                if state not in {"Enabled", "Disabled", "Toggle"}:
+                    raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
+                config["state"] = state
+                expected = {"action_id", "subaction_id", "state"}
+            else:
+                weight = config.get("weight")
+                if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+                    raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
+                expected = {"action_id", "subaction_id", "weight"}
+            if set(config) != expected:
+                raise ValueError("Sub-action control contains unsupported configuration fields.")
+        if kind in {"action.get_state", "action.set_state"}:
+            _validate_id(config.get("action_id"), "Target action id")
+            if kind == "action.get_state":
+                config["variable_name"] = _bounded_text(config.get("variable_name", "actionState"), "Action state variable", 64)
+                expected = {"action_id", "variable_name"}
+            else:
+                state = config.get("state")
+                if state not in {"Enabled", "Disabled", "Toggle"}:
+                    raise ValueError("Action state must be Enabled, Disabled or Toggle.")
+                expected = {"action_id", "state"}
+            if set(config) != expected:
+                raise ValueError("Action state operation contains unsupported configuration fields.")
+        if kind in {"action.get_group_state", "action.set_group_state"}:
+            config["group"] = _bounded_text(config.get("group"), "Action group", 80)
+            if kind == "action.get_group_state":
+                names = {
+                    "state_variable": _bounded_text(config.get("state_variable", "actionGroupState"), "Action group state variable", 64),
+                    "enabled_variable": _bounded_text(config.get("enabled_variable", "actionsEnabled"), "Enabled actions variable", 64),
+                    "disabled_variable": _bounded_text(config.get("disabled_variable", "actionsDisabled"), "Disabled actions variable", 64),
+                }
+                if len(set(names.values())) != 3:
+                    raise ValueError("Action group result variables must be distinct.")
+                config.update(names)
+                expected = {"group", *names}
+            else:
+                state = config.get("state")
+                if state not in {"Enabled", "Disabled", "Toggle"}:
+                    raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
+                expected = {"group", "state"}
+            if set(config) != expected:
+                raise ValueError("Action group state operation contains unsupported configuration fields.")
+        if kind == "action.run":
+            _validate_id(config.get("action_id"), "Nested action id")
+            if "arguments" in config:
+                _validate_json_object(config["arguments"], "Nested action arguments", max_bytes=8_192)
+            run_immediately = config.get("run_immediately", True)
+            if not isinstance(run_immediately, bool):
+                raise ValueError("Run Action Immediately must be a boolean.")
+            config["run_immediately"] = run_immediately
+            if set(config) - {"action_id", "arguments", "run_immediately"}:
+                raise ValueError("Nested action contains unsupported configuration fields.")
+        if kind == "chat.send" or kind == "chat.reply":
+            _bounded_text(config.get("message"), "Chat message", 4000)
+        if kind == "group":
+            random_selection = config.get("random", False)
+            if not isinstance(random_selection, bool):
+                raise ValueError("Group random selection must be a boolean.")
+            config["random"] = random_selection
+            if "children" not in raw:
+                raise ValueError("Group sub-actions require an ordered children list.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+            if "else_children" in raw:
+                raise ValueError("Only condition steps may define an else branch.")
+        elif kind == "condition":
+            source = config.get("source")
+            operator = config.get("operator")
+            operators = {"equals", "not_equals", "equals_ignore_case", "not_equals_ignore_case", "contains", "regex_match", "greater_than",
+                         "greater_or_equal", "less_than", "less_or_equal", "starts_with", "ends_with", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists", "one_of", "not_one_of", "truthy", "falsy"}
+            if source == "membership_group":
+                if operator not in {"is_member", "is_not_member"}:
+                    raise ValueError("Membership group conditions require a membership operator.")
+                config["group_id"] = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+                expected_fields = {"source", "group_id", "operator"}
+            else:
+                name = _bounded_text(config.get("name"), "Condition value name", 64)
+                if (not isinstance(source, str) or source not in {"variable", "argument"}
+                        or not isinstance(operator, str) or operator not in operators):
+                    raise ValueError("Condition source or operator is unsupported.")
+                config["auto_type"] = config.get("auto_type", True)
+                if type(config["auto_type"]) is not bool:
+                    raise ValueError("Condition auto_type must be a boolean.")
+                expected_fields = {"source", "name", "operator", "auto_type"} | (set() if operator in {"truthy", "falsy", "is_empty", "null_or_empty", "is_not_empty", "exists", "not_exists"} else {"value"})
+            if set(config) != expected_fields:
+                raise ValueError("Condition contains unsupported or missing configuration fields.")
+            if "value" in config:
+                _validate_json_object({"value": config["value"]}, "Condition comparison value")
+                comparison = config["value"]
+                if operator in {"one_of", "not_one_of"}:
+                    if not isinstance(comparison, list) or len(comparison) > 100:
+                        raise ValueError("Membership conditions require a list of at most 100 JSON scalar values.")
+                    if any(isinstance(item, (dict, list)) for item in comparison):
+                        raise ValueError("Membership condition values must be JSON scalars.")
+                elif isinstance(comparison, (dict, list)):
+                    raise ValueError("Condition comparison value must be a JSON scalar.")
+                if operator == "regex_match" and (not isinstance(comparison, str) or not comparison or len(comparison) > 256):
+                    raise ValueError("Regex Match requires a non-empty pattern of at most 256 characters.")
+            if "children" not in raw:
+                raise ValueError("Condition sub-actions require an ordered children list.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+        elif kind == "logic.switch":
+            if "children" not in raw or "else_children" in raw:
+                raise ValueError("Switch requires an ordered children list of case/default branches.")
+            branches = _validate_steps(raw["children"], depth=depth + 1, count=count, parent_kind="logic.switch")
+            if not branches or any(branch["type"] not in {"logic.case", "logic.default"} for branch in branches):
+                raise ValueError("Switch children must be case or default branches.")
+            defaults = [index for index, branch in enumerate(branches) if branch["type"] == "logic.default"]
+            if len(defaults) > 1 or (defaults and defaults[0] != len(branches) - 1):
+                raise ValueError("Switch may contain one default branch, and it must be last.")
+            seen_values = []
+            for branch in branches:
+                if branch["type"] == "logic.case":
+                    value = branch["config"]["value"]
+                    if any(type(value) is type(previous) and value == previous for previous in seen_values):
+                        raise ValueError("Switch case values must be unique.")
+                    seen_values.append(value)
+            step["children"] = branches
+        elif kind in {"logic.case", "logic.default"}:
+            if "children" not in raw or "else_children" in raw:
+                raise ValueError("Switch branches require children and do not accept an else branch.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count, parent_kind=kind)
+        elif kind == "logic.while":
+            if "children" not in raw or "else_children" in raw:
+                raise ValueError("While requires children and does not accept an else branch.")
+            step["children"] = _validate_steps(raw["children"], depth=depth + 1, count=count)
+        elif "children" in raw:
+            raise ValueError("Only group, condition, while, switch and switch branches may contain children.")
+        if kind == "condition" and "else_children" in raw:
+            step["else_children"] = _validate_steps(raw["else_children"], depth=depth + 1, count=count)
+        elif kind != "condition" and "else_children" in raw:
+            raise ValueError("Only condition steps may contain an else branch.")
+        result.append(step)
+    return result
+
+
+def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
+    config = _validate_json_object(value, "Trigger config")
+    common = {"platform", "channel_id", "account_id", "actor_id"}
+    if trigger_type == "chat.message":
+        # Accept the earlier draft key and normalize it to the canonical field.
+        if "contains" in config:
+            if "message_contains" in config:
+                raise ValueError("Chat message trigger cannot define both contains and message_contains.")
+            config["message_contains"] = config.pop("contains")
+        allowed = common | {"message_contains"}
+        if set(config) - allowed:
+            raise ValueError("Chat message trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
+                             ("message_contains", 500)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type == "chat.command":
+        allowed = common | {"command", "case_sensitive"}
+        if set(config) - allowed:
+            raise ValueError("Chat command trigger contains unsupported fields.")
+        config["command"] = _bounded_text(config.get("command"), "Trigger command", 64)
+        if not config["command"].startswith("!") or any(ch.isspace() for ch in config["command"]):
+            raise ValueError("Chat command must be a single command token beginning with !.")
+        if "case_sensitive" in config and not isinstance(config["case_sensitive"], bool):
+            raise ValueError("Chat command case_sensitive must be a boolean.")
+        config.setdefault("case_sensitive", False)
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type in {"stream.online", "stream.offline"}:
+        if set(config) - common:
+            raise ValueError("Stream lifecycle trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type == "timer.interval":
+        if set(config) != {"interval_seconds"}:
+            raise ValueError("Timer trigger requires only interval_seconds.")
+        interval = config.get("interval_seconds")
+        if isinstance(interval, bool) or not isinstance(interval, int) or not 5 <= interval <= 86400:
+            raise ValueError("Timer interval must be an integer from 5 to 86400 seconds.")
+        return config
+    if trigger_type == "channel.follow":
+        allowed = common
+        if set(config) - allowed:
+            raise ValueError("Follow trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type == "channel.raid":
+        allowed = common | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        if set(config) - allowed:
+            raise ValueError("Raid trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
+                             ("source_channel_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("minimum_viewers", "maximum_viewers"):
+            if key in config:
+                number = config[key]
+                if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
+                    raise ValueError(f"Raid {key} must be an integer from 0 to 10000000.")
+        if ("minimum_viewers" in config and "maximum_viewers" in config
+                and config["minimum_viewers"] > config["maximum_viewers"]):
+            raise ValueError("Raid minimum viewers cannot exceed maximum viewers.")
+        return config
+    if trigger_type == "channel.subscription":
+        allowed = common | {"tier", "is_gift", "event_types"}
+        if set(config) - allowed:
+            raise ValueError("Subscription trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("tier", 4)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
+            raise ValueError("Subscription tier must be 1000, 2000 or 3000.")
+        if "is_gift" in config and not isinstance(config["is_gift"], bool):
+            raise ValueError("Subscription is_gift must be a boolean.")
+        if "event_types" in config:
+            event_types = config["event_types"]
+            supported_types = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+            }
+            if (not isinstance(event_types, list) or not event_types
+                    or len(event_types) > len(supported_types)
+                    or any(not isinstance(item, str) or item not in supported_types
+                           for item in event_types)
+                    or len(set(event_types)) != len(event_types)):
+                raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
+            config["event_types"] = list(event_types)
+        return config
+    if trigger_type == "channel.ad_break.begin":
+        if set(config) - common:
+            raise ValueError("Ad-break trigger config contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        return config
+    if trigger_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+        return config
+    allowed = common | {
+        "reward_id", "reward_title", "status", "minimum_cost",
+        "maximum_cost", "user_input_contains",
+    }
+    if set(config) - allowed:
+        raise ValueError("Reward redemption trigger config contains unsupported fields.")
+    for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
+                         ("reward_id", 256), ("reward_title", 256),
+                         ("user_input_contains", 500)):
+        if key in config:
+            config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+    if "status" in config and (not isinstance(config["status"], str)
+                               or config["status"] not in {"unfulfilled", "fulfilled", "canceled"}):
+        raise ValueError("Reward redemption status filter is unsupported.")
+    for key in ("minimum_cost", "maximum_cost"):
+        if key in config:
+            number = config[key]
+            if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 10_000_000:
+                raise ValueError(f"Reward redemption {key} must be an integer from 0 to 10000000.")
+    if ("minimum_cost" in config and "maximum_cost" in config
+            and config["minimum_cost"] > config["maximum_cost"]):
+        raise ValueError("Reward redemption minimum cost cannot exceed maximum cost.")
+    return config
+
+
+def validate_action_definition(value: Any) -> dict[str, Any]:
+    """Normalize one action definition and reject unknown or unsafe structure."""
+    if not isinstance(value, dict):
+        raise ValueError("An action definition must be an object.")
+    allowed = {"schema_version", "id", "name", "group", "description", "enabled",
+               "options", "triggers", "subactions"}
+    if set(value) - allowed:
+        raise ValueError("Action definition contains unsupported fields.")
+    if value.get("schema_version", 1) != 1:
+        raise ValueError("Unsupported action definition schema version.")
+    action_id = _validate_id(value.get("id"), "Action id")
+    name = _bounded_text(value.get("name"), "Action name", _NAME_MAX)
+    group = _bounded_text(value.get("group", "Default"), "Action group", 80)
+    description = _bounded_text(value.get("description", ""), "Description", 2000, allow_empty=True)
+    enabled = value.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ValueError("Action enabled must be a boolean.")
+    options = value.get("options", {})
+    if not isinstance(options, dict) or set(options) - _ALLOWED_ACTION_OPTIONS:
+        raise ValueError("Action options contain unsupported fields.")
+    normalized_options = {
+        "enabled": options.get("enabled", enabled),
+        "concurrent": options.get("concurrent", False),
+        "always_run": options.get("always_run", False),
+        "exclude_from_history": options.get("exclude_from_history", False),
+        "offline_safe": options.get("offline_safe", False),
+        "random_weight": options.get("random_weight", 1),
+        "queue": options.get("queue", "default"),
+    }
+    for key in ("enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe"):
+        if not isinstance(normalized_options[key], bool):
+            raise ValueError(f"Action option {key} must be a boolean.")
+    weight = normalized_options["random_weight"]
+    if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+        raise ValueError("Random action weight must be an integer from 1 to 1000000.")
+    normalized_options["queue"] = _bounded_text(normalized_options["queue"], "Queue name", 80)
+    triggers = value.get("triggers", [])
+    if not isinstance(triggers, list) or len(triggers) > MAX_TRIGGERS_PER_ACTION:
+        raise ValueError("Triggers must be a list of at most 64 entries.")
+    normalized_triggers: list[dict[str, Any]] = []
+    seen_trigger_ids: set[str] = set()
+    for trigger in triggers:
+        if not isinstance(trigger, dict) or set(trigger) - _ALLOWED_TRIGGER_FIELDS:
+            raise ValueError("A trigger contains unsupported fields.")
+        trigger_id = _validate_id(trigger.get("id"), "Trigger id")
+        trigger_type = trigger.get("type")
+        if trigger_type not in _ALLOWED_TRIGGER_TYPES:
+            raise ValueError("Unsupported trigger type.")
+        if trigger_id.casefold() in seen_trigger_ids:
+            raise ValueError("Trigger ids must be unique within an action.")
+        seen_trigger_ids.add(trigger_id.casefold())
+        trigger_enabled = trigger.get("enabled", True)
+        if not isinstance(trigger_enabled, bool):
+            raise ValueError("Trigger enabled must be a boolean.")
+        normalized_triggers.append({"id": trigger_id, "type": trigger_type,
+                                    "enabled": trigger_enabled,
+                                    "config": _validate_trigger_config(trigger_type, trigger.get("config", {}))})
+    steps = _validate_steps(value.get("subactions", []))
+    def contains_permanent_ban(items: list[dict[str, Any]]) -> bool:
+        for item in items:
+            if item["type"] == "moderation.ban":
+                return True
+            for branch in ("children", "else_children"):
+                nested = item.get(branch)
+                if isinstance(nested, list) and contains_permanent_ban(nested):
+                    return True
+        return False
+    if contains_permanent_ban(steps):
+        active_triggers = [trigger for trigger in normalized_triggers if trigger["enabled"]]
+        if (not active_triggers or any(trigger["type"] != "chat.command" for trigger in active_triggers)):
+            raise ValueError("Permanent ban actions require explicit chat-command triggers only; broad event triggers are not allowed.")
+    all_ids: list[str] = []
+    def collect(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            all_ids.append(item["id"])
+            for branch in ("children", "else_children"):
+                nested = item.get(branch)
+                if isinstance(nested, list):
+                    collect(nested)
+    collect(steps)
+    if len({item.casefold() for item in all_ids}) != len(all_ids):
+        raise ValueError("Sub-action ids must be unique within an action.")
+    return {"schema_version": 1, "id": action_id, "name": name, "group": group,
+            "description": description, "enabled": enabled, "options": normalized_options,
+            "triggers": normalized_triggers, "subactions": steps}
+
+
+def _canonical_package_digest(payload: dict[str, Any]) -> str:
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _validated_group_package(bundle: Any) -> tuple[str, list[dict[str, Any]], bool]:
+    base_fields = {"format", "schema_version", "group", "actions"}
+    if not isinstance(bundle, dict) or set(bundle) not in (base_fields, base_fields | {"integrity"}):
+        raise ValueError("Action group package has an invalid structure.")
+    if (bundle.get("format") != "native-action-group"
+            or isinstance(bundle.get("schema_version"), bool)
+            or bundle.get("schema_version") != 1):
+        raise ValueError("Unsupported action group package format or schema version.")
+    verified = False
+    if "integrity" in bundle:
+        integrity = bundle["integrity"]
+        if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
+                or integrity.get("algorithm") != "sha256"
+                or not isinstance(integrity.get("digest"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
+            raise ValueError("Action group package integrity metadata is invalid.")
+        payload = {key: value for key, value in bundle.items() if key != "integrity"}
+        try:
+            expected = _canonical_package_digest(payload)
+        except (TypeError, ValueError, UnicodeError) as exc:
+            raise ValueError("Action group package cannot be canonicalized.") from exc
+        if not hmac.compare_digest(expected, integrity["digest"]):
+            raise ValueError("Action group package integrity check failed.")
+        verified = True
+    source_group = _bounded_text(bundle.get("group"), "Package group", 80)
+    incoming_raw = bundle.get("actions")
+    if not isinstance(incoming_raw, list) or not incoming_raw or len(incoming_raw) > MAX_ACTIONS:
+        raise ValueError("Action group package must contain 1–2000 actions.")
+    incoming = [validate_action_definition(item) for item in incoming_raw]
+    if any(item["group"] != source_group for item in incoming):
+        raise ValueError("Every packaged action must belong to the declared group.")
+    ids = [item["id"].casefold() for item in incoming]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Action group package contains duplicate action IDs.")
+    return source_group, incoming, verified
+
+
+def _validated_action_store_backup(bundle: Any) -> tuple[int, list[dict[str, Any]]]:
+    fields = {"format", "schema_version", "revision", "actions", "integrity"}
+    if not isinstance(bundle, dict) or set(bundle) != fields:
+        raise ValueError("Action store backup has an invalid structure.")
+    if (bundle.get("format") != "native-action-store-backup"
+            or isinstance(bundle.get("schema_version"), bool)
+            or bundle.get("schema_version") != 1
+            or isinstance(bundle.get("revision"), bool)
+            or not isinstance(bundle.get("revision"), int) or bundle["revision"] < 0):
+        raise ValueError("Unsupported action store backup format or revision.")
+    integrity = bundle["integrity"]
+    if (not isinstance(integrity, dict) or set(integrity) != {"algorithm", "digest"}
+            or integrity.get("algorithm") != "sha256"
+            or not isinstance(integrity.get("digest"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
+        raise ValueError("Action store backup integrity metadata is invalid.")
+    payload = {key: value for key, value in bundle.items() if key != "integrity"}
+    try:
+        encoded_size = len(json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
+        if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+            raise ValueError("Action store backup exceeds the supported size.")
+        expected_digest = _canonical_package_digest(payload)
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Action store backup cannot be canonicalized.") from exc
+    if not hmac.compare_digest(expected_digest, integrity["digest"]):
+        raise ValueError("Action store backup integrity check failed.")
+    raw_actions = bundle["actions"]
+    if not isinstance(raw_actions, list) or len(raw_actions) > MAX_ACTIONS:
+        raise ValueError("Action store backup action list is invalid.")
+    actions = [validate_action_definition(item) for item in raw_actions]
+    ids = [item["id"].casefold() for item in actions]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Action store backup contains duplicate action IDs.")
+    return bundle["revision"], actions
+
+
+class ActionDefinitionStore:
+    """Atomic versioned action store with revision-checked CRUD operations."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": 0, "actions": []}
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Stored action definitions are unreadable.") from exc
+        if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
+                or isinstance(raw.get("revision"), bool) or not isinstance(raw.get("revision"), int)
+                or raw["revision"] < 0 or not isinstance(raw.get("actions"), list)
+                or len(raw["actions"]) > MAX_ACTIONS):
+            raise ValueError("Stored action definition document is invalid.")
+        actions = [validate_action_definition(item) for item in raw["actions"]]
+        ids = [item["id"].casefold() for item in actions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Stored action definitions contain duplicate IDs.")
+        return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": raw["revision"], "actions": actions}
+
+    def _write(self, document: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".native-actions-", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(document, handle, ensure_ascii=False, indent=2, allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.path)
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def export_group(self, group: Any) -> dict[str, Any]:
+        group_name = _bounded_text(group, "Action group", 80)
+        with self._lock:
+            document = self._read()
+            actions = [item for item in document["actions"] if item["group"] == group_name]
+            if not actions:
+                raise KeyError("group_not_found")
+            package = {"format": "native-action-group", "schema_version": 1,
+                       "group": group_name, "actions": actions}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
+            return package
+
+    def export_backup(self) -> dict[str, Any]:
+        with self._lock:
+            document = self._read()
+            package = {"format": "native-action-store-backup", "schema_version": 1,
+                       "revision": document["revision"], "actions": document["actions"]}
+            encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
+                                          separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+                raise ValueError("Action store backup exceeds the supported export size.")
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
+            return package
+
+    def preview_backup_restore(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
+        backup_revision, actions = _validated_action_store_backup(bundle)
+        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("expected_revision must be a non-negative integer.")
+        groups = {}
+        for item in actions:
+            group = item["group"]
+            groups[group] = groups.get(group, 0) + 1
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+        return {
+            "valid": True,
+            "integrity_verified": True,
+            "backup_revision": backup_revision,
+            "current_revision": expected_revision,
+            "action_count": len(actions),
+            "enabled_count": sum(1 for item in actions if item.get("enabled", True)),
+            "disabled_count": sum(1 for item in actions if not item.get("enabled", True)),
+            "groups": [{"name": name, "count": count} for name, count in sorted(groups.items(), key=lambda pair: pair[0].casefold())],
+            "warning": "Restoration replaces the complete saved action collection. No actions are executed."
+        }
+
+    def restore_backup(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
+        _, actions = _validated_action_store_backup(bundle)
+        if (isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
+                or expected_revision < 0):
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            restored = {"schema_version": ACTION_STORE_SCHEMA_VERSION,
+                        "revision": document["revision"] + 1, "actions": actions}
+            self._write(restored)
+            return restored
+
+    def preview_group_import(self, bundle: Any, *, conflict: str = "skip",
+                              target_group: Any = None) -> dict[str, Any]:
+        source_group, incoming, integrity_verified = _validated_group_package(bundle)
+        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
+            raise ValueError("Conflict policy must be skip or replace.")
+        destination = _bounded_text(target_group if target_group is not None else source_group,
+                                    "Target group", 80)
+        with self._lock:
+            document = self._read()
+            existing = {item["id"].casefold(): item for item in document["actions"]}
+            added = replaced = skipped = 0
+            summaries = []
+            for item in incoming:
+                current = existing.get(item["id"].casefold())
+                outcome = "add" if current is None else ("replace" if conflict == "replace" else "skip")
+                if outcome == "add":
+                    added += 1
+                elif outcome == "replace":
+                    replaced += 1
+                else:
+                    skipped += 1
+                summaries.append({
+                    "id": item["id"], "name": item["name"], "outcome": outcome,
+                    "trigger_count": len(item["triggers"]),
+                    "subaction_count": len(item["subactions"]),
+                    "enabled": item["enabled"],
+                })
+            if len(document["actions"]) + added > MAX_ACTIONS:
+                raise ValueError("Import would exceed the maximum number of action definitions.")
+            return {"valid": True, "revision": document["revision"], "source_group": source_group,
+                    "target_group": destination, "conflict": conflict,
+                    "action_count": len(incoming), "integrity_verified": integrity_verified,
+                    "integrity_status": "verified" if integrity_verified else "legacy_unverified",
+                    "imported": added, "replaced": replaced,
+                    "skipped": skipped, "actions": summaries}
+
+    def import_group(self, bundle: Any, expected_revision: Any, *,
+                     conflict: str = "skip", target_group: Any = None) -> dict[str, Any]:
+        source_group, incoming, integrity_verified = _validated_group_package(bundle)
+        if not isinstance(conflict, str) or conflict not in {"skip", "replace"}:
+            raise ValueError("Conflict policy must be skip or replace.")
+        destination = _bounded_text(target_group if target_group is not None else source_group,
+                                    "Target group", 80)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            existing = {item["id"].casefold(): index for index, item in enumerate(document["actions"])}
+            added = replaced = skipped = 0
+            result = list(document["actions"])
+            for item in incoming:
+                candidate = dict(item)
+                candidate["group"] = destination
+                index = existing.get(candidate["id"].casefold())
+                if index is None:
+                    if len(result) >= MAX_ACTIONS:
+                        raise ValueError("Import would exceed the maximum number of action definitions.")
+                    result.append(candidate)
+                    existing[candidate["id"].casefold()] = len(result) - 1
+                    added += 1
+                elif conflict == "replace":
+                    result[index] = candidate
+                    replaced += 1
+                else:
+                    skipped += 1
+            if added or replaced:
+                document["actions"] = result
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "actions": document["actions"],
+                    "imported": added, "replaced": replaced, "skipped": skipped,
+                    "group": destination, "integrity_verified": integrity_verified}
+
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return self._read()
+
+    def set_subaction_state(self, action_id: Any, subaction_id: Any, state: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Parent action id")
+        _validate_id(subaction_id, "Target sub-action id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Sub-action state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = []
+            def visit(steps):
+                for step in steps:
+                    if step["id"].casefold() == subaction_id.casefold():
+                        matches.append(step)
+                    visit(step.get("children", []))
+                    visit(step.get("else_children", []))
+            visit(action["subactions"])
+            if not matches:
+                raise KeyError("subaction_not_found")
+            if len(matches) != 1:
+                raise ValueError("Sub-action ID is ambiguous within the selected action.")
+            target = matches[0]
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "subaction_id": target["id"], "enabled": enabled}
+
+    def set_subaction_weight(self, action_id: Any, subaction_id: Any, weight: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Parent action id")
+        _validate_id(subaction_id, "Target sub-action id")
+        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 1_000_000:
+            raise ValueError("Sub-action weight must be an integer from 1 to 1000000.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"] if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = []
+            def visit(steps):
+                for step in steps:
+                    if step["id"].casefold() == subaction_id.casefold():
+                        matches.append(step)
+                    visit(step.get("children", []))
+                    visit(step.get("else_children", []))
+            visit(action["subactions"])
+            if not matches:
+                raise KeyError("subaction_not_found")
+            if len(matches) != 1:
+                raise ValueError("Sub-action ID is ambiguous within the selected action.")
+            target = matches[0]
+            if target["weight"] != weight:
+                target["weight"] = weight
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "subaction_id": target["id"], "weight": weight}
+
+    def get_action_state(self, action_id: Any) -> bool:
+        _validate_id(action_id, "Target action id")
+        with self._lock:
+            action = next((item for item in self._read()["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            return bool(action["enabled"] and action["options"]["enabled"])
+
+    def set_action_state(self, action_id: Any, state: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Target action id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Action state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            enabled = not bool(action["enabled"] and action["options"]["enabled"]) if state == "Toggle" else state == "Enabled"
+            if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
+                action["enabled"] = enabled
+                action["options"]["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"], "enabled": enabled}
+
+    def get_action_group_state(self, group: Any) -> dict[str, Any]:
+        name = _bounded_text(group, "Action group", 80)
+        with self._lock:
+            actions = [item for item in self._read()["actions"] if item["group"] == name]
+            if not actions:
+                raise KeyError("group_not_found")
+            enabled = [item["id"] for item in actions if item["enabled"] and item["options"]["enabled"]]
+            disabled = [item["id"] for item in actions if item["id"] not in enabled]
+            state = 0 if not enabled else 1 if not disabled else 2
+            return {"state": state, "enabled": enabled, "disabled": disabled}
+
+    def set_action_group_state(self, group: Any, state: Any) -> dict[str, Any]:
+        name = _bounded_text(group, "Action group", 80)
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Action group state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            actions = [item for item in document["actions"] if item["group"] == name]
+            if not actions:
+                raise KeyError("group_not_found")
+            changed = False
+            for action in actions:
+                current = bool(action["enabled"] and action["options"]["enabled"])
+                enabled = not current if state == "Toggle" else state == "Enabled"
+                if action["enabled"] != enabled or action["options"]["enabled"] != enabled:
+                    action["enabled"] = enabled
+                    action["options"]["enabled"] = enabled
+                    changed = True
+            if changed:
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "group": name, "state": state,
+                    "changed": changed, "action_count": len(actions)}
+
+    def save(self, definition: Any, expected_revision: Any) -> dict[str, Any]:
+        normalized = validate_action_definition(definition)
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            actions = document["actions"]
+            index = next((i for i, item in enumerate(actions) if item["id"].casefold() == normalized["id"].casefold()), None)
+            if index is None and len(actions) >= MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            if index is None:
+                actions.append(normalized)
+            else:
+                actions[index] = normalized
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+
+    def duplicate(self, action_id: Any, new_id: Any, expected_revision: Any) -> dict[str, Any]:
+        """Create a disabled copy with a fresh stable ID in one revision-checked write."""
+        _validate_id(action_id, "Action id")
+        _validate_id(new_id, "New action id")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            source = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if source is None:
+                raise KeyError("action_not_found")
+            if any(item["id"].casefold() == new_id.casefold() for item in document["actions"]):
+                raise ValueError("The new action ID is already in use.")
+            if len(document["actions"]) >= MAX_ACTIONS:
+                raise ValueError("The maximum number of action definitions has been reached.")
+            duplicate = json.loads(json.dumps(source, ensure_ascii=False, allow_nan=False))
+            duplicate["id"] = new_id
+            duplicate["name"] = _bounded_text(source["name"][:_NAME_MAX - 7] + " (Copy)",
+                                               "Action name", _NAME_MAX)
+            duplicate["enabled"] = False
+            duplicate["options"]["enabled"] = False
+            document["actions"].append(validate_action_definition(duplicate))
+            document["revision"] += 1
+            self._write(document)
+            return document
+
+    def delete(self, action_id: Any, expected_revision: Any) -> dict[str, Any]:
+        _validate_id(action_id, "Action id")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._lock:
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            remaining = [item for item in document["actions"] if item["id"].casefold() != action_id.casefold()]
+            if len(remaining) == len(document["actions"]):
+                raise KeyError("action_not_found")
+            document["actions"] = remaining
+            document["revision"] += 1
+            self._write(document)
+            return document
