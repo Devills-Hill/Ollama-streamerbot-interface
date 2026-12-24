@@ -47,7 +47,7 @@ function initNativeRewardEditor(){
  const addField=(id,label,type,value)=>{
   const wrap=document.createElement("div"),caption=document.createElement("label"),input=document.createElement("input");
   caption.htmlFor=id;caption.textContent=label;input.id=id;input.type=type;input.value=value??"";
-  if(type==="checkbox"){input.checked=Boolean(value);input.style.width="auto";caption.prepend(input);}
+  if(type==="checkbox"){input.checked=Boolean(value);input.style.width="auto";caption.prepend(input);wrap.append(caption);}
   else wrap.append(caption,input);
   grid.append(wrap);return input;
  };
@@ -95,7 +95,7 @@ function initNativeRewardEditor(){
    const body={action,fields};if(action==="update")body.reward_id=nativeRewardId;
    const result=await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify(body)});
    const reward=result.reward;state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";
-   setFields(reward);await load();
+   await load();setFields(reward);
   }catch(error){state.textContent="Twitch did not confirm the reward change. Refresh discovery before retrying. "+error.message;}
   finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;}
  };
