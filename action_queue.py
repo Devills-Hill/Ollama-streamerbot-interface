@@ -387,8 +387,11 @@ class ActionQueueScheduler:
             job = self._jobs.get(job_id)
             if job is None or job.status != "running" or bounded["action_id"] != job.action_id:
                 return False
+            now = time.monotonic()
+            if step_started_at > now:
+                return False
             job.progress = bounded
-            job.progress_updated_at = time.monotonic()
+            job.progress_updated_at = now
             self._condition.notify_all()
             return True
 
