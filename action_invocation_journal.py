@@ -103,8 +103,14 @@ def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
     """Report orphaned restore temp files without opening, deleting or promoting them."""
     found = []
     truncated = False
+    directory_fd = None
     try:
-        with os.scandir(directory) as entries:
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(directory, flags)
+        directory_info = os.fstat(directory_fd)
+        if not stat.S_ISDIR(directory_info.st_mode):
+            raise PermissionError("Invocation journal directory is not a regular directory.")
+        with os.scandir(directory_fd) as entries:
             for entry in entries:
                 if not (entry.name.startswith(".action-invocations-restore-")
                         and entry.name.endswith(".tmp")):
@@ -128,6 +134,9 @@ def inspect_interrupted_restore_temps(directory: str | Path) -> dict[str, Any]:
                 found.append({"filename": entry.name, "size_bytes": size, "category": category})
     except OSError:
         return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
+    finally:
+        if directory_fd is not None:
+            os.close(directory_fd)
     return {
         "status": "detected" if found else "clear",
         "count": len(found),
