@@ -4892,3 +4892,12 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Fall back to a fresh EventSub session URL with bounded exponential backoff when a handoff fails; stop cleanly when shutdown is already requested.
 - [x] Add a worker-loop regression proving failed handoff attempts fall back to a fresh session and the worker remains operational.
 - [ ] Execute EventSub protocol/worker tests and exercise reconnect handoff failure against controlled socket fixtures. Recovery is transport-only and does not imply replay of notifications already received. No GitHub Actions.
+
+
+## Native Twitch EventSub — truthful shutdown timeout state — December 24, 2026
+
+- [x] Do not report the EventSub worker as stopped merely because the bounded join timeout elapsed.
+- [x] Report the stopping state while the worker remains alive; allow the worker's exit path to publish the final stopped state.
+- [x] Add regression coverage for a blocked worker, bounded Stop wait, and eventual worker exit.
+- [x] Update worker-thread Stop expectations to distinguish a stop request from completed shutdown.
+- [ ] Execute EventSub shutdown, reconnect and repeated start/stop lifecycle tests; verify adapter/runtime diagnostics handle the stopping state accurately. No GitHub Actions.
