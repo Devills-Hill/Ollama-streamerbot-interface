@@ -49,7 +49,7 @@ class NativeActionTriggerRouter:
         if not isinstance(trigger_type, str) or trigger_type not in accepted:
             return False
         config = trigger.get("config", {})
-        common_keys = {"platform", "channel_id", "actor_id"}
+        common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains"}
         elif trigger.get("type") == "chat.command":
