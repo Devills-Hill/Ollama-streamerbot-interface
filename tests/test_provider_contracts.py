@@ -224,5 +224,27 @@ class ProviderContractTests(unittest.TestCase):
             ProviderDeliveryIdentity("native", "twitch", "account-a", "")
 
 
+    def test_normalized_event_deduplication_uses_account_scoped_delivery_contract(self):
+        from provider_contracts import ProviderDeliveryIdentity
+
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="broadcaster-123", actor_id="viewer-1", occurred_at=None,
+            delivery_id="delivery-9", data={},
+        )
+        expected = ProviderDeliveryIdentity(
+            "native", "twitch", "broadcaster-123", "delivery-9"
+        ).key
+        self.assertEqual(event.deduplication_key, expected)
+
+    def test_normalized_event_without_account_scope_has_no_delivery_key(self):
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id=None, actor_id="viewer-1", occurred_at=None,
+            delivery_id="delivery-9", data={},
+        )
+        self.assertIsNone(event.deduplication_key)
+
+
 if __name__ == "__main__":
     unittest.main()
