@@ -6,6 +6,23 @@ from provider_contracts import (
 
 
 class ProviderContractTests(unittest.TestCase):
+    def test_shared_text_contracts_reject_delete_control_character(self):
+        # DEL is a control character too; reject it consistently for every
+        # identity/diagnostic field that passes through _bounded_text.
+        with self.assertRaises(ValueError):
+            ProviderIdentity("native\\x7f", "twitch", "account-1")
+        with self.assertRaises(ValueError):
+            NormalizedEvent(
+                provider="native", platform="twitch\\x7f", event_type="chat.message",
+                channel_id=None, actor_id=None, occurred_at=None, delivery_id=None, data={},
+            )
+        with self.assertRaises(ValueError):
+            ProviderError("native", "twitch", "internal", "failure", "safe", False, "req\\x7fid")
+        with self.assertRaises(ValueError):
+            DeliveryResult("native", "twitch", "unknown", delivery_id="delivery\\x7fid")
+        with self.assertRaises(ValueError):
+            ViewerIdentity("native", "twitch", "user-1", login="bad\\x7fname")
+
     def test_identity_requires_all_stable_dimensions(self):
         identity = ProviderIdentity("native", "twitch", "broadcaster-1")
         self.assertEqual(identity.platform, "twitch")

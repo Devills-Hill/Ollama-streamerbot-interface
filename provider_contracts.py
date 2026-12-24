@@ -22,7 +22,7 @@ def _bounded_text(value: Any, label: str, maximum: int = MAX_ID, *, optional: bo
         return None
     if not isinstance(value, str) or not value.strip() or len(value) > maximum:
         raise ValueError(f"{label} must be a non-empty string of at most {maximum} characters.")
-    if any(ord(char) < 32 for char in value):
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
         raise ValueError(f"{label} contains control characters.")
     return value.strip()
 
