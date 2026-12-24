@@ -4945,7 +4945,7 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Execute the offline replay and trigger-router tests on current `develop`.
 - [ ] Extend the harness through `HeadlessRuntime` normalized-event admission and the final output authorization boundary. Current coverage exercises `NativeActionService` queue admission and execution with a fake output sink; it does not yet prove the complete runtime's offline mode.
 
-**Scope boundary:** this is a safe trigger-matching replay foundation, not yet full event-to-execution replay or proof of the complete runtime's offline mode.
+**Scope boundary:** matching-only replay remains available for pure routing checks. The execution path now covers `NativeActionService` queueing, execution/history and fake chat delivery; `HeadlessRuntime` admission and its final output authorization boundary are still not replayed.
 
 ## V2.0 Phase 1 — native action queue/execution replay extension — December 24, 2026
 
