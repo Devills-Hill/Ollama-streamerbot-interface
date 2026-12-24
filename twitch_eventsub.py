@@ -78,7 +78,7 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
         raise TwitchEventSubError("EventSub follow identity or timestamp is invalid.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=FOLLOW_EVENT_TYPE,
-        channel_id=broadcaster_user_id, actor_id=user_id, occurred_at=followed_at,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=user_id, occurred_at=followed_at,
         delivery_id=delivery_id,
         data={"broadcaster_user_id": broadcaster_user_id, "user_id": user_id,
               "user_login": login, "user_name": display, "followed_at": followed_at},
@@ -149,7 +149,7 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     occurred_at = metadata.get("message_timestamp")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=event_type,
-        channel_id=broadcaster_user_id, actor_id=actor_id if isinstance(actor_id, str) else None,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id if isinstance(actor_id, str) else None,
         occurred_at=occurred_at if isinstance(occurred_at, str) else None,
         delivery_id=delivery_id, data=data,
     )
