@@ -174,6 +174,9 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **2026-12-24 regression expansion — malformed runner arguments:** extended `tests/test_run_tests_runner.py` with isolated subprocess cases for focus-path traversal, extra CLI arguments and a pattern supplied to `--smoke`. Each asserts exit code 2, the expected usage/validation message and rejection before report-directory creation. This supplements the existing empty-selection and smoke/UI preflight tests. Commit: `10e994743303fa3ce9720eb9e669c29af011fb09`. Status: committed, not executed; exact-HEAD validation remains open.
 
+
+**2026-12-24 validator CLI failure-path coverage:** added three focused cases for wrong argument count, unreadable log paths and unsupported runner modes. These exercise the helper's command-line boundary in addition to the eight existing pure log-validation cases. Test commit: `2ee0e7f0566d45c06e69af19c4accdaab609bbe2`. Tests have **not** been executed against a complete exact-HEAD checkout; this is regression coverage added, not a passing test result. Next gate remains `python -m unittest tests.test_validate_test_run tests.test_run_tests_runner -v`, followed by `bash run-tests.sh --focus test_run_tests_runner.py`, smoke and full regression when a current checkout is available.
+
 ### P1 — Finish the shared native runtime and provider foundation
 
 **Outcome:** a reliable application-owned event-to-action runtime works without Streamer.bot.
