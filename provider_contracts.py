@@ -24,6 +24,8 @@ def _bounded_text(value: Any, label: str, maximum: int = MAX_ID, *, optional: bo
         raise ValueError(f"{label} must be a non-empty string of at most {maximum} characters.")
     if any(ord(char) < 32 or ord(char) == 127 for char in value):
         raise ValueError(f"{label} contains control characters.")
+    if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+        raise ValueError(f"{label} contains invalid Unicode surrogate code points.")
     return value.strip()
 
 
@@ -124,9 +126,10 @@ class NormalizedEvent:
         import json
         try:
             encoded = json.dumps(self.data, ensure_ascii=False, allow_nan=False)
+            encoded_size = len(encoded.encode("utf-8"))
         except (TypeError, ValueError, RecursionError) as exc:
-            raise ValueError("data must contain finite JSON-compatible values within the supported nesting depth.") from exc
-        if len(encoded.encode("utf-8")) > MAX_TEXT * 4:
+            raise ValueError("data must contain finite UTF-8 JSON-compatible values within the supported nesting depth.") from exc
+        if encoded_size > MAX_TEXT * 4:
             raise ValueError("data exceeds the normalized event size limit.")
         # Keep only canonical serialized state. Each read returns a detached
         # mapping so callers cannot mutate the event through nested containers.
