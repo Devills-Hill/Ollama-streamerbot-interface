@@ -69,6 +69,10 @@ class OfflineEventReplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_event_fixture(json.dumps({"schema_version": 2, "events": []}))
 
+    def test_fixture_rejects_invalid_unicode_text(self):
+        with self.assertRaises(ValueError):
+            parse_event_fixture("\\ud800")
+
     def test_fixture_rejects_oversized_and_invalid_event_payloads(self):
         with self.assertRaises(ValueError):
             parse_event_fixture(" " * (1024 * 1024 + 1))
