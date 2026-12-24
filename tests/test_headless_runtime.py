@@ -55,6 +55,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 consumer.join(timeout=1)
             runtime.native_action_service.shutdown()
 
+    def test_event_consumer_survives_fatal_handler_exception(self):
+        runtime = self.make_runtime()
+        consumer = None
+        try:
+            generation = runtime.session_generation
+            runtime.event_queue.put(({"event": "first"}, generation))
+            runtime.event_queue.put(({"event": "second"}, generation))
+            with patch.object(
+                runtime, "_handle_event",
+                side_effect=[SystemExit("fatal event failure"), None],
+            ) as handler:
+                consumer = threading.Thread(target=runtime._consume_events, daemon=True)
+                consumer.start()
+                deadline = time.monotonic() + 2
+                while runtime.event_queue.unfinished_tasks and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertEqual(runtime.event_queue.unfinished_tasks, 0)
+                self.assertEqual(handler.call_count, 2)
+
+            self.assertTrue(consumer.is_alive())
+            self.assertEqual(runtime._event_consumer_error_count, 1)
+            self.assertEqual(runtime.snapshot()["last_error"], "SystemExit: fatal event failure")
+        finally:
+            runtime.stop_event.set()
+            if consumer is not None:
+                consumer.join(timeout=1)
+            runtime.native_action_service.shutdown()
+
     def test_stop_invalidates_runtime_interlocks_before_scheduler_shutdown(self):
         import inspect
         source = inspect.getsource(HeadlessChatbotRuntime._stop_locked)
