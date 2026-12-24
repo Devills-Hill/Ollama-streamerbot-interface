@@ -6053,3 +6053,8 @@ A close failure on the caller-owned pinned recovery-directory descriptor after t
 ## Owned recovery-directory close after forensic backup publication — 2026-12-24
 
 A final backup-helper boundary remained: when `_preserve_active_journal_snapshot()` opened its own recovery-directory descriptor, a close failure after the backup file and directory sync could escape as a plain `OSError`, losing the identity of the complete forensic backup. The helper now raises `JournalRestoreBackupDurabilityUncertain` with filename, size and digest in this case, and preserves an earlier backup-uncertainty exception if directory cleanup also fails. Added a regression that injects the owned-directory close failure and verifies the backup bytes/digest and unchanged active journal. Source and test committed; execution remains pending. Phase 0 exact-HEAD validation remains open.
+
+
+## Forensic backup sync failure identity — 2026-12-24
+
+Review found that a complete pre-restore backup could be retained after `fsync()` failed while the caller received only a generic `OSError`, losing the artifact identity needed for diagnosis. The backup writer now raises `JournalRestoreBackupDurabilityUncertain` with filename, size and SHA-256 for both backup-file sync and recovery-directory sync failures after complete publication. It retains the evidence and aborts restore before active-journal replacement. Added separate regressions for file-sync and directory-sync failures, asserting exact backup bytes/digest and unchanged active journal. Source and tests committed; not executed. Phase 0 validation remains open.
