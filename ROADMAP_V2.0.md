@@ -5503,3 +5503,8 @@ The native application-token boundary now rejects non-ASCII and DEL characters i
 ### Bearer-token DEL regression fixture correction — 2026-12-24
 
 Reviewing the newly added token-character regression revealed its DEL case had been written as a literal backslash sequence rather than an actual DEL character. Corrected the fixture to use the DEL escape interpreted by Python, so the test now exercises the intended boundary. This is a test-fixture correction only; execution remains pending.
+
+
+### Twitch application bearer-token grammar validation — 2026-12-24
+
+The native application-token boundary now validates access tokens against the RFC 6750 bearer `b64token` character grammar rather than accepting every visible ASCII character. This rejects separators and misplaced padding that are not valid bearer-token syntax while preserving legal trailing padding. Regression cases cover comma, misplaced padding and valid trailing padding. Tests are committed but not executed; compilation, full regression, clean-container and live OAuth acceptance remain open.
