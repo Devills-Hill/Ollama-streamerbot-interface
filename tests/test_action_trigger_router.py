@@ -38,6 +38,16 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(context.lookup("event_type").value, "channel.chat.message")
         self.assertEqual(context.lookup("platform").value, "twitch")
         self.assertEqual(context.lookup("event").value, {"text": "hello there"})
+        self.assertEqual(context.lookup("account_id").value, "channel-1")
+
+    def test_explicit_account_identity_is_available_to_action_context(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="account-1", actor_id="actor-1",
+            occurred_at=None, delivery_id="delivery-account", data={"text": "hello"},
+        )
+        matches = NativeActionTriggerRouter().route(event, [action("account", "chat.message")])
+        self.assertEqual(matches[0][1].lookup("account_id").value, "account-1")
 
     def test_unmatched_delivery_does_not_consume_deduplication_identity(self):
         router = NativeActionTriggerRouter()
