@@ -2198,3 +2198,50 @@ class ActiveBackupSourceClosePrecedenceTests(unittest.TestCase):
             recovery = root / "journal-recovery"
             self.assertFalse(any(p.name.startswith("native_action_invocations-pre-restore-")
                                  for p in recovery.iterdir()))
+
+
+class RestoreActiveConfirmationReadPrecedenceTests(unittest.TestCase):
+    def test_active_read_error_is_not_masked_by_descriptor_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            active_before = active.read_bytes()
+            real_open, real_read, real_close = os.open, os.read, os.close
+            active_fd = None
+            close_attempts = 0
+
+            def capture_active(path, flags, *args, **kwargs):
+                nonlocal active_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if Path(path) == active:
+                    active_fd = fd
+                return fd
+
+            def fail_active_read(fd, size):
+                if active_fd is not None and fd == active_fd:
+                    raise OSError("injected active confirmation read failure")
+                return real_read(fd, size)
+
+            def close_active_then_raise(fd):
+                nonlocal close_attempts
+                if active_fd is not None and fd == active_fd:
+                    close_attempts += 1
+                    real_close(fd)
+                    raise OSError("injected active confirmation close failure")
+                return real_close(fd)
+
+            with patch.object(journal_module.os, "open", side_effect=capture_active):
+                with patch.object(journal_module.os, "read", side_effect=fail_active_read):
+                    with patch.object(journal_module.os, "close", side_effect=close_active_then_raise):
+                        with self.assertRaisesRegex(OSError, "active confirmation read failure"):
+                            restore_journal_evidence(
+                                root, active, candidate["filename"],
+                                preview["sha256"], preview["active_sha256"],
+                            )
+
+            self.assertEqual(close_attempts, 1)
+            self.assertEqual(active.read_bytes(), active_before)
+            self.assertFalse(any(p.name.startswith(".action-invocations-restore-")
+                                 for p in root.iterdir()))
