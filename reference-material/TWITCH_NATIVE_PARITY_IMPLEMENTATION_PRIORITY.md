@@ -229,3 +229,8 @@ Finite progress timestamps that lie in the future relative to the scheduler's mo
 The invocation journal active-read and recovery evidence preview/restore paths now use strict JSON object-key and numeric-constant handling. Duplicate keys and NaN/Infinity are rejected instead of being normalized silently by Python's default decoder. Regression tests are present for active journal and evidence-preview inputs. These tests are not executed yet; this does not close the P0 exact-HEAD verification gate.
 
 A follow-up parser-boundary review found that deeply nested but byte-bounded JSON could escape as RecursionError. Active journal and recovery evidence parsing now normalize that condition to a bounded validation failure; 1,500-level nesting fixtures cover both paths. Tests remain unexecuted and the P0 exact-HEAD gate remains open.
+
+
+## P1 follow-up — runtime replay must account for every admitted event
+
+The HeadlessRuntime replay harness previously could return success when an admitted event was silently ignored without raising. It now distinguishes intentional duplicate suppression from handled events and rejects any fixture where those outcomes do not account for every admitted event. A no-op-handler regression is committed. Focused and full test execution remain outstanding under P0; this is not live Twitch acceptance.
