@@ -413,6 +413,36 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 self.assertEqual(len(router._seen), 0)
 
 
+    def test_unknown_generic_subscription_subtype_fails_closed_without_claiming_delivery(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription", channel_id="channel-1",
+            actor_id="viewer-1", occurred_at="2026-12-24T05:00:00Z",
+            delivery_id="unknown-generic-subtype",
+            data={"tier": "1000", "event_type": "channel.subscription.gifted",
+                  "is_gift": False},
+        )
+        non_gift_action = action(
+            "non-gift", "channel.subscription", config={"is_gift": False}
+        )
+        self.assertEqual(router.route(event, [non_gift_action]), [])
+        self.assertEqual(len(router._seen), 0)
+
+        # With no subtype metadata, the explicit boolean remains a valid
+        # classification for a legacy generic envelope.
+        valid_legacy_event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription", channel_id="channel-1",
+            actor_id="viewer-1", occurred_at="2026-12-24T05:00:00Z",
+            delivery_id="unknown-generic-subtype",
+            data={"tier": "1000", "is_gift": False},
+        )
+        self.assertEqual(
+            [item[0] for item in router.route(valid_legacy_event, [non_gift_action])],
+            ["non-gift"],
+        )
+
     def test_raid_trigger_matches_source_and_viewer_range(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.raid",
             channel_id="channel-1", actor_id="raider-1", occurred_at="2026-12-23T12:40:00Z",
