@@ -576,7 +576,7 @@ class NativeActionServiceTests(unittest.TestCase):
             child.update({"id": "slow-child", "name": "Slow child"})
             child["subactions"] = [{
                 "id": "delay", "type": "delay", "enabled": True,
-                "name": "Wait", "config": {"milliseconds": 1000},
+                "name": "Wait", "config": {"milliseconds": 80},
             }]
             store.save(parent, 0)
             store.save(child, 1)
