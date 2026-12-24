@@ -154,6 +154,12 @@ class ActionQueueSchedulerTests(unittest.TestCase):
             release.set()
             scheduler.shutdown(wait=True, timeout=2)
 
+    def test_retry_failed_rejects_invalid_job_identifiers(self):
+        for invalid_job_id in (None, "", [], {}, 123, "x" * 65):
+            with self.subTest(job_id=repr(invalid_job_id)):
+                with self.assertRaisesRegex(ValueError, "Job id must contain"):
+                    self.scheduler.retry_failed(invalid_job_id, confirmed=True)
+
     def test_cancel_rejects_invalid_job_identifiers(self):
         for invalid_job_id in (None, "", [], {}, 123, "x" * 65):
             with self.subTest(job_id=repr(invalid_job_id)):
