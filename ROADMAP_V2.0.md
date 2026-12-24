@@ -19872,3 +19872,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 2026-12-24 membership identity compatibility follow-up: Twitch normalized events may carry the broadcaster scope in channel_id while the newer explicit account_id field is absent. The trigger router now maps channel_id to account_id only for Twitch, matching the existing provider delivery identity contract; it does not infer account identity for other providers. Added an unexecuted regression for the legacy Twitch envelope shape. No tests or runtime checks were run.
+
+
+**2026-12-24 Native viewer membership-group workspace — implemented, untested:** added an Actions workspace for creating, renaming and deleting durable membership groups, adding/removing viewers by provider + platform + broadcaster account ID + immutable provider user ID, and inspecting member counts/labels. Mutations use the store's optimistic revision and refresh on conflicts; login/display names are optional labels and never form identity. Existing authenticated APIs and durable store are reused. No tests, build, browser or runtime checks were run per owner direction. Import/export UI and legacy identity resolution remain open; P3 acceptance remains open.
