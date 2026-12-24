@@ -5865,15 +5865,16 @@ void initialiseDashboardAccess();
        row.append(make("label","UTF-8 content (maximum 1 MB; supports ${variable} interpolation)"),content,make("label","Append instead of replacing"),append,make("label","Interpolate execution variables before writing"),interpolate);
        readStepConfig=()=>({path:path.value,content:content.value,append:append.checked,interpolate:interpolate.checked});
       }else{
-       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.variable_name||(step.type==="file.read_lines"?"fileLines":"fileLine");variableName.setAttribute("aria-label","File result variable");
+       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.variable_name||(step.type==="file.read_lines"?"fileLines":step.type==="file.read_line"?"line":"fileLine");variableName.setAttribute("aria-label","File result variable");
        row.append(make("label","Store result in variable"),variableName);
        const parse=make("input");parse.type="checkbox";parse.checked=step.config.parse_variables===true;
        const autoType=make("input");autoType.type="checkbox";autoType.checked=step.config.auto_type===true;
        row.append(make("label","Parse %variables% in file contents"),parse,make("label","Attempt line-by-line auto-typing"),autoType);
        if(step.type==="file.read_line"){
-        const lineNumber=make("input");lineNumber.type="number";lineNumber.min="1";lineNumber.max="100000";lineNumber.step="1";lineNumber.value=String(step.config.line_number||1);
-        row.append(make("label","Line number (1-based)"),lineNumber);
-        readStepConfig=()=>({path:path.value,variable_name:variableName.value,line_number:Number(lineNumber.value),parse_variables:parse.checked,auto_type:autoType.checked});
+        const lineNumber=make("input");lineNumber.type="number";lineNumber.min="1";lineNumber.max="100000";lineNumber.step="1";lineNumber.value=String(step.config.line_number??1);
+        const foundVariable=make("input");foundVariable.maxLength=64;foundVariable.value=step.config.file_found_variable||"fileFound";
+        row.append(make("label","Line number (1-based)"),lineNumber,make("label","Store file-found flag in"),foundVariable);
+        readStepConfig=()=>({path:path.value,variable_name:variableName.value,line_number:Number(lineNumber.value),file_found_variable:foundVariable.value,parse_variables:parse.checked,auto_type:autoType.checked});
        }else if(step.type==="file.read_random_line"){
         const count=make("input");count.type="number";count.min="1";count.max="100";count.step="1";count.value=String(step.config.count??1);
         const indicesVariable=make("input");indicesVariable.maxLength=64;indicesVariable.value=step.config.indices_variable||"fileLineIndices";

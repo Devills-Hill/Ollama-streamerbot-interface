@@ -327,11 +327,16 @@ class NativeActionService:
                                 except OSError:
                                     pass
                     return None
-                variable = config.get("variable_name", "fileLines" if kind == "file.read_lines" else "fileLine")
+                variable = config.get("variable_name", "fileLines" if kind == "file.read_lines" else "line" if kind == "file.read_line" else "fileLine")
                 suffix_budget = 4 if kind == "file.read_lines" else 8 if kind == "file.read_random_line" else 0
                 if not isinstance(variable, str) or not variable.strip() or len(variable) > 64 - suffix_budget:
                     return StepExecutionOutcome("File result variable name is invalid or too long for indexed outputs.")
                 found_variable = count_variable = indices_variable = None
+                if kind == "file.read_line":
+                    found_variable = config.get("file_found_variable", "fileFound")
+                    if (not isinstance(found_variable, str) or not found_variable.strip()
+                            or len(found_variable) > 64 or found_variable == variable):
+                        return StepExecutionOutcome("File-found result variable name is invalid.")
                 parse_variables = config.get("parse_variables", False)
                 auto_type = config.get("auto_type", False)
                 if not isinstance(parse_variables, bool) or not isinstance(auto_type, bool):
@@ -362,7 +367,7 @@ class NativeActionService:
                         context.variables.set(variable, [])
                         context.variables.set(indices_variable, [])
                     elif kind == "file.read_line":
-                        context.variables.set("fileFound", False)
+                        context.variables.set(found_variable, False)
                     return StepExecutionOutcome("Requested action file does not exist.")
                 if target.stat().st_size > 1_000_000:
                     return StepExecutionOutcome("Action file exceeds the 1 MB read limit.")
@@ -403,11 +408,11 @@ class NativeActionService:
                     value = selected_lines[0] if random_count == 1 else selected_lines
                     context.variables.set(indices_variable, selected_indices)
                 else:
-                    line_number = config.get("line_number")
+                    line_number = config.get("line_number", 1)
+                    context.variables.set(found_variable, True)
                     if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000 or line_number > len(lines):
                         return StepExecutionOutcome("Requested file line does not exist.")
                     value = normalize_line(lines[line_number - 1])
-                    context.variables.set("fileFound", True)
                 context.variables.set(variable, value)
                 # Preserve the aggregate result while also exposing Core-style per-line variables.
                 if kind == "file.read_lines":

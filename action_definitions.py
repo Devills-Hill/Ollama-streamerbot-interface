@@ -244,7 +244,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("File paths must stay inside the action-files directory.")
             allowed = {"path"}
             if kind in {"file.read_lines", "file.read_random_line", "file.read_line"}:
-                variable = _bounded_text(config.get("variable_name", "fileLines" if kind == "file.read_lines" else "fileLine"), "File result variable name", 64)
+                variable = _bounded_text(config.get("variable_name", "fileLines" if kind == "file.read_lines" else "line" if kind == "file.read_line" else "fileLine"), "File result variable name", 64)
                 suffix_budget = 4 if kind == "file.read_lines" else 8 if kind == "file.read_random_line" else 0
                 if len(variable) > 64 - suffix_budget:
                     raise ValueError("File result variable name is too long for indexed outputs.")
@@ -258,10 +258,18 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 config["auto_type"] = auto_type
                 allowed.update({"parse_variables", "auto_type"})
                 if kind == "file.read_line":
-                    line_number = config.get("line_number")
+                    line_number = config.get("line_number", 1)
                     if isinstance(line_number, bool) or not isinstance(line_number, int) or not 1 <= line_number <= 100000:
                         raise ValueError("File line number must be from 1 to 100000.")
-                    allowed.add("line_number")
+                    found_variable = _bounded_text(
+                        config.get("file_found_variable", "fileFound"),
+                        "File found result variable", 64,
+                    )
+                    if found_variable == variable:
+                        raise ValueError("File result and file-found variables must be distinct.")
+                    config["line_number"] = line_number
+                    config["file_found_variable"] = found_variable
+                    allowed.update({"line_number", "file_found_variable"})
                 if kind == "file.read_lines":
                     found_variable = _bounded_text(
                         config.get("file_found_variable", "fileFound"),

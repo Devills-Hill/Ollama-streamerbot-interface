@@ -415,7 +415,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 
 
-**2026-12-24 Run Action variable return — implemented, untested:** successful inline `action.run` now merges variables written by the nested action's local variable scope into the calling action. Inherited caller variables are not redundantly copied; nested argument frames remain isolated. Failed, cancelled or safety-interlock-rejected nested runs do not publish partial results. The documented Run Action Immediately/independent-queue mode and exact imported source selector mapping remain open. No tests/builds/browser checks were run per owner direction.
+**2026-12-24 Run Action execution modes — implemented, untested:** `action.run` exposes Run Action Immediately (default true). Inline mode returns child-local variables after successful completion; independent mode submits the nested definition snapshot to its configured queue and returns after admission using an isolated context. Exact imported source-selector/queue serialization and upstream variable-collision semantics remain open. No tests/builds/browser checks were run per owner direction.
+
+**2026-12-24 Native Actions Read Specific Line contract completion — implemented, untested:** `file.read_line` now uses the documented `line` output and line 1 defaults, exposes configurable `fileFound`, and sets it false for a missing file versus true for an existing file even when the requested line is out of range. The editor and parity/gap documentation reflect this behavior. Arbitrary host paths remain intentionally unsupported. No tests, builds, compilation, browser or runtime checks were run per owner direction.
 
 **Outcome:** users can build and run the agreed core automation workflows natively.
 
