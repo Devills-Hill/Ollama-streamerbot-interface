@@ -20,9 +20,9 @@ A future implementation would need transactional ID allocation, durable storage,
 - Send Local Signal
 - Wait for Local Signal
 
-The reference describes named in-process signals, optional argument transfer, optional queued delivery before a waiter exists, overwrite-variable behavior and a bounded wait timeout (documented maximum/default 30 seconds). The native execution context and queue provide invocation-local arguments and scheduling primitives, but the inspected code exposes no named signal broker, waiter registry, queued signal retention or signal result/timeout outcome.
+Native `signal.send` and `signal.wait` now share `LocalSignalBroker`. Names and JSON payloads are bounded; queued messages are FIFO, capped globally and per signal, expire after 30 seconds, and are cleared on service shutdown. `queue_if_unmatched=false` performs a best-effort rendezvous only when a waiter is already registered. Waits are cancellation-aware, timeout is bounded to 30 seconds, and payload keys become execution-local variables with configurable overwrite protection. The editor exposes both operations. This is process-local (not durable across restart); exact upstream argument transfer, timeout outputs and collision semantics remain open.
 
-A future broker must define signal-name normalization, sender/waiter matching, FIFO or other delivery ordering, queued-message capacity/TTL, waiter cancellation, timeout races, payload size limits, argument collision policy and shutdown cleanup. Signal delivery must not be conflated with action queue submission or event delivery deduplication.
+Remaining design/acceptance: verify concurrent waiters and sender ordering, decide whether Core's argument stack must also receive payload values, and confirm timeout/cancel result semantics against the source reference. Signal delivery remains distinct from action queue submission and provider event deduplication.
 
 ### Audio (4)
 - Play Sound
