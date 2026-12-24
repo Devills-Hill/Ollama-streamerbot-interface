@@ -450,7 +450,7 @@ class NativeDispatchService:
                 except BaseException:
                     durable_released = False
                 if not durable_released:
-                    self._history_error = True
+                    self._dedupe_error = True
                     result = "durable_dedupe_release_failed"
             if durable_released:
                 self.queue.release_event_id(result_event_id)
