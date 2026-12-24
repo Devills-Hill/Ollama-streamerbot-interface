@@ -361,6 +361,104 @@ class NativeTwitchProviderAdapter:
             self._reward_catalog_cached_at = time.monotonic()
             return [dict(item) for item in rewards]
 
+    def list_custom_reward_redemptions(self, reward_id: str, *, status: str = "UNFULFILLED",
+                                       first: int = 50) -> list[dict]:
+        """List bounded redemptions for one reward using the broadcaster grant."""
+        if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50):
+            raise ValueError("Reward redemption query is invalid.")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else {}
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+                or "channel:read:redemptions" not in scopes):
+            raise PermissionError("The broadcaster redemption-read grant is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+        response = requests.get(
+            "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
+            params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
+                    "status": status, "first": first},
+            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                     "Client-Id": credentials["client_id"]},
+            timeout=(5, 15), stream=True,
+        )
+        try:
+            if response.status_code != 200:
+                raise ConnectionError("Twitch redemption lookup is unavailable.")
+            payload = read_bounded_json(response, max_bytes=512 * 1024)
+        except (ValueError, TypeError):
+            raise ConnectionError("Twitch redemption lookup returned invalid data.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list) or len(records) > first:
+            raise ConnectionError("Twitch redemption lookup returned an invalid result set.")
+        result = []
+        seen = set()
+        for item in records:
+            if not isinstance(item, dict):
+                raise ConnectionError("Twitch redemption record is malformed.")
+            redemption_id = item.get("id")
+            reward = item.get("reward")
+            user = item.get("user")
+            if (not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+                    or redemption_id in seen or not isinstance(reward, dict)
+                    or reward.get("id") != reward_id or not isinstance(user, dict)):
+                raise ConnectionError("Twitch redemption record failed validation.")
+            seen.add(redemption_id)
+            result.append({
+                "id": redemption_id, "reward_id": reward_id,
+                "user_name": str(user.get("display_name", ""))[:80],
+                "user_login": str(user.get("login", ""))[:80],
+                "user_input": str(item.get("user_input", ""))[:500],
+                "status": str(item.get("status", ""))[:24],
+                "redeemed_at": str(item.get("redeemed_at", ""))[:64],
+            })
+        return result
+
+    def update_custom_reward_redemption(self, reward_id: str, redemption_id: str,
+                                        status: str) -> dict:
+        """Fulfil or cancel one redemption; never retries an ambiguous mutation."""
+        if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+                or status not in {"FULFILLED", "CANCELED"}):
+            raise ValueError("Reward redemption update is invalid.")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else {}
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+                or "channel:manage:redemptions" not in scopes):
+            raise PermissionError("The broadcaster redemption-management grant is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+        response = requests.patch(
+            "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
+            params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
+                    "id": redemption_id},
+            json={"status": status},
+            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                     "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+            timeout=(5, 15), stream=True,
+        )
+        try:
+            if response.status_code != 200:
+                raise ConnectionError("Twitch redemption status update was not confirmed.")
+            payload = read_bounded_json(response, max_bytes=128 * 1024)
+        except (ValueError, TypeError):
+            raise ConnectionError("Twitch redemption update returned an invalid acknowledgement.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if (not isinstance(records, list) or len(records) != 1
+                or not isinstance(records[0], dict) or records[0].get("id") != redemption_id
+                or records[0].get("status") != status):
+            raise ConnectionError("Twitch redemption status update could not be confirmed.")
+        return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status}
+
     def resolve_reward_permission(self, permission: str, user_id: str) -> bool:
         """Resolve redemption roles against Twitch's authenticated Helix role APIs.
 
