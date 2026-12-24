@@ -35,6 +35,42 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True)
 
+    def test_one_percent_worker_share_limits_action_to_one_worker(self):
+        scheduler = ActionQueueScheduler(default_capacity=16, default_workers=8)
+        release = threading.Event()
+        noisy_started = threading.Event()
+        second_noisy_started = threading.Event()
+        other_started = threading.Event()
+        calls = []
+        lock = threading.Lock()
+
+        def noisy(cancel):
+            with lock:
+                calls.append("noisy")
+                if len([item for item in calls if item == "noisy"]) == 1:
+                    noisy_started.set()
+                else:
+                    second_noisy_started.set()
+            release.wait(2)
+
+        def other(cancel):
+            other_started.set()
+            release.wait(2)
+
+        try:
+            scheduler.configure("restricted", capacity=16, workers=8, action_capacity_percent=100, action_worker_percent=1)
+            scheduler.pause("restricted")
+            scheduler.submit("noisy", noisy, queue_id="restricted", allow_concurrent=True)
+            scheduler.submit("noisy", noisy, queue_id="restricted", allow_concurrent=True)
+            scheduler.submit("healthy", other, queue_id="restricted", allow_concurrent=True)
+            scheduler.resume("restricted")
+            self.assertTrue(noisy_started.wait(1))
+            self.assertTrue(other_started.wait(1), "restricted action share consumed every worker")
+            self.assertFalse(second_noisy_started.wait(0.1), "1% worker share incorrectly allowed two concurrent workers")
+        finally:
+            release.set()
+            scheduler.shutdown(cancel_pending=True, wait=True, timeout=3)
+
     def test_worker_limit_error_reports_configured_maximum(self):
         with self.assertRaisesRegex(ValueError, "between 1 and 8"):
             ActionQueueScheduler._validate_limits(1, 9)
