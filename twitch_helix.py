@@ -1,6 +1,7 @@
 """Native Twitch Helix user lookup using application access tokens."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Iterable
 
 import requests
@@ -48,10 +49,14 @@ class TwitchHelixClient:
     def _values(values: Iterable[str] | None, label: str) -> list[str]:
         if values is None:
             return []
-        if isinstance(values, (str, bytes, bytearray)):
-            raise ValueError(f"{label} values must be supplied as an iterable of strings, not a scalar string.")
+        if isinstance(values, (str, bytes, bytearray, Mapping)):
+            raise ValueError(f"{label} values must be supplied as a non-mapping iterable of strings.")
+        try:
+            iterator = iter(values)
+        except TypeError:
+            raise ValueError(f"{label} values must be supplied as an iterable of strings.") from None
         result = []
-        for value in values:
+        for value in iterator:
             if not isinstance(value, str) or not value.strip() or len(value) > 256:
                 raise ValueError(f"{label} values must be non-empty bounded strings.")
             result.append(value.strip())
