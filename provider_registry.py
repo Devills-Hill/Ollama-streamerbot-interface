@@ -14,6 +14,9 @@ class ProviderRegistry:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._adapters: dict[tuple[str, str, str], ProviderAdapter] = {}
+        # Preserve the registration identity even if an adapter exposes a
+        # mutable or dynamically refreshed identity property.
+        self._identities: dict[tuple[str, str, str], ProviderIdentity] = {}
         # Serialize lifecycle operations per account without blocking unrelated
         # providers while a network-backed adapter connects or disconnects.
         self._lifecycle_locks: dict[tuple[str, str, str], threading.RLock] = {}
@@ -31,6 +34,7 @@ class ProviderRegistry:
             if key in self._adapters:
                 raise ValueError("A provider adapter is already registered for this account.")
             self._adapters[key] = adapter
+            self._identities[key] = identity
             self._lifecycle_locks[key] = threading.RLock()
         return identity
 
@@ -67,6 +71,7 @@ class ProviderRegistry:
                     return False
                 # Remove only after in-flight lifecycle work has completed.
                 self._adapters.pop(key, None)
+                self._identities.pop(key, None)
                 self._lifecycle_locks.pop(key, None)
             if disconnect:
                 adapter.disconnect()
@@ -78,8 +83,9 @@ class ProviderRegistry:
 
     def snapshot(self) -> tuple[ProviderIdentity, ...]:
         with self._lock:
-            adapters = tuple(self._adapters.values())
-        return tuple(adapter.identity for adapter in adapters)
+            # Registry keys and lifecycle operations use the identity captured
+            # at registration, not a mutable adapter property read later.
+            return tuple(self._identities.values())
 
     def connect_all(self) -> dict[ProviderIdentity, str]:
         identities = self.snapshot()
