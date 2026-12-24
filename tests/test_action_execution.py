@@ -676,6 +676,22 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(calls, ["second"])
 
 
+    def test_core_break_stops_action_and_records_remaining_steps_as_skipped(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("before", "test", {"value": "before"}),
+            step("break", "logic.break"),
+            step("after", "test", {"value": "after"}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["before"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["break"], StepExecutionStatus.COMPLETED)
+        self.assertEqual(statuses["after"], StepExecutionStatus.SKIPPED)
+
+
 class RandomGroupSkippedHistoryTests(unittest.TestCase):
     def test_random_group_records_all_descendants_of_unselected_branch(self):
         registry = SubActionExecutorRegistry()
