@@ -467,6 +467,8 @@ The report's Python compile diagnostics identified malformed test source in five
 **2026-12-24 Get Random Number editor parity — implemented, untested:** the existing `random.number` runtime already supported inclusive integer Between and Next Float modes, including the `randomFloat` / `randomPercent` outputs, but the Actions editor exposed only integer bounds. The editor now exposes both modes, hides bounds for float mode, and documents the built-in outputs and optional destination variable. Canonical parity and contract-gap references now reflect the implemented native behavior; imported source serialization/defaults and exact percentage rounding remain unverified. No tests/builds/browser/runtime checks were run per owner direction.
 
 **2026-12-24 Core Delay random-range support — implemented, untested:** extended the existing cancellation-aware `delay` action with optional inclusive random integer milliseconds between `milliseconds` and `to_milliseconds`. Schema/runtime validation bounds both endpoints to 0–3,600,000 ms and requires the upper bound when random mode is enabled. The editor exposes the toggle and upper bound; existing fixed-delay definitions remain compatible. Updated the canonical parity matrix and detailed contract-gap review. No tests/builds/browser/runtime checks were run per owner direction; fractional timing and exact imported source-field mapping remain open.
+**2026-12-25 Native Actions local signal workflow — implemented, untested:** added `signal.send` and `signal.wait` backed by a bounded process-local FIFO broker. Names/payloads are validated, queued signals have global/per-name capacity and 30-second TTL, non-queued sends require a registered waiter, waits are cancellation-aware and limited to 30 seconds, and payload keys become execution variables with configurable overwrite protection. The service clears retained signals during shutdown. Schema validation, editor palette/configuration, canonical parity and detailed contract-gap records were updated. Files: `action_local_signals.py`, `action_definitions.py`, `action_service.py`, `web/index.html`, `web/assets/js/app.js`, `reference-material/CORE_SUBACTION_PARITY.md`, `reference-material/CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md`, `docs/V2.0_FEATURE_STATUS.md`. Commits: broker `abbff1b`, schema `98b9694`, executor `175f214`, rendezvous correction `109cedc`, shutdown cleanup `ddcd59a`, editor `be77d72`, palette `e887837`, cache `9980384`, parity `7d0bfdb`, contract review `d5860a1`, status `e40518e`. No tests, compilation, build, browser or runtime checks were run, per owner direction. Exact upstream argument transfer, collision semantics, timeout/cancel outputs and multi-waiter acceptance remain open.
+
 ### P4 — Complete native Commands & Redeems
 
 **Outcome:** command and reward workflows are native, safe and use the shared runtime.
@@ -552,7 +554,9 @@ Implemented both documented Run Action modes. `run_immediately` defaults to true
 
 ## 5. Immediate next work package
 
-**P0.1 — Fast reproducible baseline, followed by full-suite characterization.**
+**P0.1 — Fast reproducible baseline, followed by full-suite characterization (deferred by owner until functionality-first implementation is complete).**
+
+Owner direction for the current implementation cycle: prioritize remaining product functionality and defer test/build/browser/runtime execution. Keep all verification statuses untested; do not mark implementation accepted. Resume this baseline before release acceptance.
 
 Establish a fast feedback loop first; do not freeze all product work for a lengthy full-suite run. It must:
 
@@ -624,7 +628,7 @@ Maintain one current status row per capability in `docs/V2.0_FEATURE_STATUS.md`,
 |---|---|---|---|---|---|---|
 | Shared runtime | Unverified until P0 audit | Unverified | Unverified | Unverified | N/A until P1 | P0.1 exact-HEAD audit |
 | Native Twitch | Foundations recorded; reconcile source | Unverified | Unverified | Unverified | Open | P0.1 then P2 |
-| Native Actions | Foundations recorded; reconcile parity | Unverified | Unverified | Unverified | Open | P0.1 then P3 |
+| Native Actions | Partial — local signal send/wait added; reconcile remaining trigger/sub-action/argument parity | Unverified — deferred by owner | Unverified — deferred by owner | Unverified | Open | Continue P3 with next safe, documented Core parity slice |
 | Commands & Redeems | Foundations recorded; dispatch remains gated | Unverified | Unverified | Unverified | Open | P0.1 then P4 |
 | Migration/release | Open | Unverified | Unverified | Unverified | Open | P6 |
 
