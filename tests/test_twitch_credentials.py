@@ -72,6 +72,12 @@ class TwitchCredentialStorageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             save_twitch_credentials(self.data_dir, None, clear=True)
 
+    def test_rejects_duplicate_json_fields(self):
+        path = self.data_dir / "twitch-app-credentials.json"
+        path.write_text('{"client_id":"first","client_id":"second","client_secret":"secret"}')
+        with self.assertRaisesRegex(ValueError, "duplicate fields"):
+            read_twitch_credentials(self.data_dir, environ={})
+
     def test_rejects_malformed_file_without_exposing_contents(self):
         (self.data_dir / "twitch-app-credentials.json").write_text("not-json")
         with self.assertRaisesRegex(ValueError, "unreadable"):
