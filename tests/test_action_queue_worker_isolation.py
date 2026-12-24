@@ -84,3 +84,54 @@ class QueueWorkerIsolationTests(unittest.TestCase):
             self.assertFalse(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
         finally:
             scheduler.shutdown(wait=True, timeout=2)
+
+    def test_fatal_terminal_journal_error_does_not_strand_worker(self):
+        class FatalTerminalJournal:
+            unavailable = False
+
+            def __init__(self):
+                self.states = []
+
+            def record(self, job_id, action_id, queue_id, state):
+                self.states.append(state)
+                if state == "failed":
+                    raise SystemExit("journal backend terminated during terminal write")
+
+        journal = FatalTerminalJournal()
+        scheduler = ActionQueueScheduler(
+            default_capacity=3,
+            default_workers=1,
+            invocation_journal=journal,
+        )
+        completed = threading.Event()
+        try:
+            failed_id = scheduler.submit(
+                "journal-fatal-terminal",
+                lambda _cancel: (_ for _ in ()).throw(RuntimeError("controlled failure")),
+            )
+            deadline = time.monotonic() + 2
+            failed = None
+            while time.monotonic() < deadline:
+                failed = next(
+                    (item for item in scheduler.snapshot(include_completed=True)["jobs"]
+                     if item["id"] == failed_id),
+                    None,
+                )
+                if failed is not None and failed["status"] == "failed":
+                    break
+                time.sleep(0.01)
+
+            self.assertIsNotNone(failed)
+            self.assertEqual(failed["status"], "failed")
+            self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+            self.assertEqual(scheduler.lifecycle_snapshot()["workers_alive"], 8)
+
+            next_id = scheduler.submit("after-journal-fatal", lambda _cancel: completed.set())
+            self.assertTrue(completed.wait(2))
+            next_job = next(
+                item for item in scheduler.snapshot(include_completed=True)["jobs"]
+                if item["id"] == next_id
+            )
+            self.assertEqual(next_job["status"], "completed")
+        finally:
+            scheduler.shutdown(wait=True, timeout=2)
