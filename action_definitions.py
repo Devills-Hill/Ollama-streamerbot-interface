@@ -100,7 +100,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             timeout_seconds = config.get("timeout_seconds", 30)
             required = config.get("required", True)
             placeholder = config.get("placeholder", "")
-            if input_type not in {"text", "number", "boolean", "choice"}:
+            if not isinstance(input_type, str) or input_type not in {"text", "number", "boolean", "choice"}:
                 raise ValueError("Get Input type must be text, number, boolean or choice.")
             if variable_name == success_variable:
                 raise ValueError("Get Input value and success variables must be different.")
