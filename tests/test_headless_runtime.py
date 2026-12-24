@@ -316,6 +316,35 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.delivery_id, "redeem-1")
         runtime.native_action_service.shutdown()
 
+    def test_native_reward_redemption_update_dispatches_to_action_triggers(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        event = {
+            "timestamp": "2026-12-24T12:15:00Z", "source": "Twitch",
+            "type": "RewardRedemptionUpdate", "delivery_id": "update-1",
+            "data": {
+                "redemption": {"broadcaster_user_id": "channel-1", "redemption_id": "redemption-1",
+                               "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+                               "user_input": "hello", "status": "fulfilled",
+                               "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
+                "meta": {"provider": "twitch", "channel_id": "channel-1", "delivery_id": "update-1"},
+            },
+        }
+        runtime._handle_event(event, generation)
+        runtime.native_action_service.dispatch_event.assert_called_once()
+        normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+        self.assertIsInstance(normalized, NormalizedEvent)
+        self.assertEqual(normalized.event_type, "channel.reward_redemption_update")
+        self.assertEqual(normalized.data["status"], "fulfilled")
+        self.assertEqual(normalized.delivery_id, "update-1")
+        runtime.native_action_service.shutdown()
+
     def test_native_subscription_event_dispatches_to_shared_action_trigger(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
