@@ -186,7 +186,7 @@ class TwitchHelixTests(unittest.TestCase):
             TwitchHelixClient("", self.tokens, session=self.session)
 
     def test_rejects_control_and_unpaired_surrogate_lookup_values_before_request(self):
-        for value in ("viewer\\nlogin", "viewer\x7flogin", "viewer\ud800"):
+        for value in ("viewer\nlogin", "viewer\x7flogin", "viewer\ud800"):
             with self.subTest(value=repr(value)):
                 with self.assertRaises(ValueError):
                     self.client.get_users(logins=[value])
@@ -195,7 +195,7 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertEqual(self.session.calls, [])
 
     def test_rejects_control_and_unpaired_surrogate_client_ids(self):
-        for value in ("client\\nid", "client\x7f", "client\udfff"):
+        for value in ("client\nid", "client\x7f", "client\udfff"):
             with self.subTest(value=repr(value)):
                 with self.assertRaises(ValueError):
                     TwitchHelixClient(value, self.tokens, session=self.session)
@@ -282,7 +282,7 @@ class TwitchHelixTests(unittest.TestCase):
         )
 
     def test_stream_lookup_rejects_unbounded_or_controlled_stream_ids(self):
-        for stream_id in ("", " ", "stream\\n1", "x" * 257):
+        for stream_id in ("", " ", "stream\n1", "x" * 257):
             with self.subTest(stream_id=repr(stream_id)):
                 self.session.response = FakeResponse(payload={"data": [{
                     "id": stream_id, "user_id": "123", "started_at": "2026-12-23T12:00:00Z",
