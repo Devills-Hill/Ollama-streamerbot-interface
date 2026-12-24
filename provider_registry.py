@@ -78,7 +78,7 @@ class ProviderRegistry:
                     raise KeyError("Provider adapter is not registered.")
                 self._health[key].update({
                     "state": "connecting" if operation == "connect" else "disconnecting",
-                    "last_operation": operation, "last_error": "",
+                    "last_operation": operation, "last_error": "", "last_error_detail": None,
                     "updated_at_monotonic": time.monotonic(),
                 })
             try:
@@ -88,6 +88,7 @@ class ProviderRegistry:
                     if self._adapters.get(key) is adapter:
                         self._health[key].update({
                             "state": "error", "last_error": type(exc).__name__,
+                            "last_error_detail": self._safe_error_detail(identity, exc),
                             "updated_at_monotonic": time.monotonic(),
                         })
                 raise
@@ -95,7 +96,7 @@ class ProviderRegistry:
                 if self._adapters.get(key) is adapter:
                     self._health[key].update({
                         "state": "connected" if operation == "connect" else "registered",
-                        "last_error": "", "updated_at_monotonic": time.monotonic(),
+                        "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic(),
                     })
 
     def connect(self, identity: ProviderIdentity) -> None:
@@ -133,6 +134,7 @@ class ProviderRegistry:
                         if self._adapters.get(key) is adapter:
                             self._health[key].update({
                                 "state": "error", "last_error": type(exc).__name__,
+                                "last_error_detail": self._safe_error_detail(identity, exc),
                                 "updated_at_monotonic": time.monotonic(),
                             })
                     raise
