@@ -278,3 +278,34 @@ class NativeTwitchModerationAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeTwitchSubscriptionCapabilityTests(unittest.TestCase):
+    def test_event_capabilities_reflect_latest_subscription_attempts(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            adapter._websocket.optional_subscription_status = {
+                "stream_lifecycle": {"status": "unavailable", "reason": "PermissionError"},
+                "follows": {"status": "enabled", "reason": ""},
+                "raids": {"status": "unavailable", "reason": "TwitchEventSubError"},
+            }
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["stream.lifecycle"], "unsupported")
+            self.assertEqual(states["channel.follow"], "supported")
+            self.assertEqual(states["channel.raid"], "unsupported")
+
+    def test_event_capabilities_are_unknown_before_subscription_attempt(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["stream.lifecycle"], "unknown")
+            self.assertEqual(states["channel.follow"], "unknown")
+            self.assertEqual(states["channel.raid"], "unknown")
