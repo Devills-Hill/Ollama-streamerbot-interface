@@ -43,6 +43,7 @@ from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
 from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile, streamerbot_command_profile_id
 from command_redeem_migration import build_migration_preview, apply_migration, rollback_migration
+from membership_groups import MembershipGroupStore, MembershipConflict
 from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import MAX_BUNDLE_BYTES, ReusableSubactionSetStore
@@ -90,6 +91,7 @@ from obs_connection_config import (obs_connection_config, obs_password_revision,
 LOG = logging.getLogger("localcast-ai-web")
 DATA_DIR = Path(os.environ.get("APP_DATA_DIR", "/data"))
 COMMAND_REDEEM_PROFILE_STORE = ProfileStore(DATA_DIR / "command_redeem_profiles.json")
+MEMBERSHIP_GROUP_STORE = MembershipGroupStore(DATA_DIR / "membership_groups.json")
 ACTION_DEFINITION_STORE = ActionDefinitionStore(DATA_DIR / "action_definitions.json")
 REUSABLE_SUBACTION_SET_STORE = ReusableSubactionSetStore(DATA_DIR / "reusable_subaction_sets.json")
 ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execution_history.json")
@@ -3274,6 +3276,11 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError) as exc:
                 self.send_json(503, {"error": str(exc)[:240]})
+        elif self.path == "/api/v1/membership-groups":
+            try:
+                self.send_json(200, MEMBERSHIP_GROUP_STORE.snapshot())
+            except (OSError, ValueError):
+                self.send_json(503, {"error": "Membership groups are invalid or unavailable."})
         elif urlparse(self.path).path == "/api/v1/commands-redeems/profile":
             try:
                 query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
@@ -3423,7 +3430,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/membership-groups/create", "/api/v1/membership-groups/rename", "/api/v1/membership-groups/delete", "/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove", "/api/v1/membership-groups/import/preview", "/api/v1/membership-groups/import", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -4490,6 +4497,57 @@ class Handler(BaseHTTPRequestHandler):
                         runtime.emergency_stop_activated()
                 append_audit_event("emergency_stop_enabled" if enabled else "emergency_stop_cleared")
                 self.send_json(200, {"emergency_stop": result})
+                return
+            if self.path.startswith("/api/v1/membership-groups/"):
+                try:
+                    if not isinstance(payload, dict):
+                        raise ValueError("Membership request must be an object.")
+                    if self.path == "/api/v1/membership-groups/create":
+                        if set(payload) != {"name", "expected_revision"}:
+                            raise ValueError("Group creation requires a name and expected revision.")
+                        group = MEMBERSHIP_GROUP_STORE.create_group(payload["name"], expected_revision=payload["expected_revision"])
+                        append_audit_event("membership_group_created", {"group_id": group["id"]})
+                        self.send_json(201, {"group": group, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
+                    elif self.path == "/api/v1/membership-groups/rename":
+                        if set(payload) != {"group_id", "name", "expected_revision"}:
+                            raise ValueError("Group rename fields are invalid.")
+                        group = MEMBERSHIP_GROUP_STORE.rename_group(payload["group_id"], payload["name"], payload["expected_revision"])
+                        append_audit_event("membership_group_renamed", {"group_id": group["id"]})
+                        self.send_json(200, {"group": group, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
+                    elif self.path == "/api/v1/membership-groups/delete":
+                        if set(payload) != {"group_id", "expected_revision"}:
+                            raise ValueError("Group deletion fields are invalid.")
+                        deleted = MEMBERSHIP_GROUP_STORE.delete_group(payload["group_id"], payload["expected_revision"])
+                        if deleted:
+                            append_audit_event("membership_group_deleted", {"group_id": payload["group_id"]})
+                        self.send_json(200, {"deleted": deleted, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
+                    elif self.path in {"/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove"}:
+                        if set(payload) != {"group_id", "member", "expected_revision"}:
+                            raise ValueError("Membership update fields are invalid.")
+                        operation = "add" if self.path.endswith("/add") else "remove"
+                        changed = (MEMBERSHIP_GROUP_STORE.add_member if operation == "add" else MEMBERSHIP_GROUP_STORE.remove_member)(
+                            payload["group_id"], payload["member"], payload["expected_revision"])
+                        if changed:
+                            append_audit_event("membership_member_" + operation, {"group_id": payload["group_id"]})
+                        self.send_json(200, {"changed": changed, "revision": MEMBERSHIP_GROUP_STORE.snapshot()["revision"]})
+                    elif self.path == "/api/v1/membership-groups/import/preview":
+                        if set(payload) != {"document"}:
+                            raise ValueError("Import preview requires a membership document.")
+                        self.send_json(200, MEMBERSHIP_GROUP_STORE.preview_import(payload["document"]))
+                    elif self.path == "/api/v1/membership-groups/import":
+                        if set(payload) != {"document", "expected_revision", "confirmation"} or payload["confirmation"] != "REPLACE MEMBERSHIP GROUPS":
+                            raise ValueError("Import requires the explicit replacement confirmation.")
+                        imported = MEMBERSHIP_GROUP_STORE.import_document(payload["document"], payload["expected_revision"])
+                        append_audit_event("membership_groups_imported", {"group_count": len(imported["groups"])})
+                        self.send_json(200, {"imported": True, "revision": imported["revision"], "group_count": len(imported["groups"])})
+                    else:
+                        self.send_json(404, {"error": "Unknown membership group operation."})
+                except MembershipConflict as exc:
+                    self.send_json(409, {"error": str(exc)})
+                except KeyError:
+                    self.send_json(404, {"error": "Membership group was not found."})
+                except (OSError, ValueError, TypeError) as exc:
+                    self.send_json(400, {"error": str(exc)[:220]})
                 return
             if self.path == "/api/v1/backups/schedule":
                 if (not isinstance(payload, dict)
