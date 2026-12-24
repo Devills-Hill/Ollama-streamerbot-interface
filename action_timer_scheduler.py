@@ -164,14 +164,21 @@ class NativeActionTimerScheduler:
                         if not current:
                             return False
                         try:
-                            return base() is True
+                            allowed = base() is True
                         except Exception as exc:
                             # Safety callbacks are evaluated again by the
                             # execution worker. An exception there must deny
                             # the action rather than escape the guard.
                             with self._lock:
-                                self._last_error = type(exc).__name__
+                                if expected_generation == self._generation and not self._stop.is_set():
+                                    self._last_error = type(exc).__name__
                             return False
+                        # The callback may block while shutdown or a restart
+                        # occurs. Revalidate the generation after it returns;
+                        # the pre-callback check alone is not a shutdown fence.
+                        with self._lock:
+                            still_current = expected_generation == self._generation and not self._stop.is_set()
+                        return still_current and allowed
                     try:
                         if not self._stop.is_set():
                             self.submit(action_id, safety_check=timer_safety_check, context=context)
