@@ -77,6 +77,9 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or not config["tier"]):
             return False
+        if trigger.get("type") == "channel.subscription" and "is_gift" in config and (
+                not isinstance(config["is_gift"], bool)):
+            return False
         if trigger.get("type") == "channel.raid" and "source_channel_id" in config and (
                 not isinstance(config["source_channel_id"], str) or not config["source_channel_id"]):
             return False
