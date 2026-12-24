@@ -33,6 +33,43 @@ class NativeDispatchService:
         self._worker_stop = threading.Event()
         self._worker_handler: Callable[[DispatchEnvelope], Any] | None = None
         self._worker_permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None
+        self._diagnostic_lock = threading.RLock()
+        self._profile_diagnostics: dict[str, dict[str, Any]] = {}
+
+    def _record_diagnostic(self, profile: Any, outcome: str) -> None:
+        """Keep bounded, privacy-safe per-profile operational counters in memory."""
+        if not isinstance(profile, dict):
+            return
+        kind, profile_id = profile.get("kind"), profile.get("id")
+        if kind not in {"command", "redeem"} or not isinstance(profile_id, str):
+            return
+        key = kind + ":" + profile_id
+        with self._diagnostic_lock:
+            item = self._profile_diagnostics.setdefault(key, {
+                "kind": kind, "profile_id": profile_id, "admitted": 0,
+                "dispatched": 0, "suppressed": 0, "failed": 0,
+                "last_outcome": "never", "last_seen_at": None,
+            })
+            if outcome == "admitted":
+                item["admitted"] += 1
+            elif outcome == "dispatched_to_handler":
+                item["dispatched"] += 1
+            elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost"}:
+                item["failed"] += 1
+            else:
+                item["suppressed"] += 1
+            item["last_outcome"] = outcome
+            item["last_seen_at"] = time.time()
+
+    def diagnostics_snapshot(self) -> dict[str, Any]:
+        """Return bounded counters without event payloads, user IDs or delivery IDs."""
+        with self._diagnostic_lock:
+            items = sorted(self._profile_diagnostics.values(),
+                           key=lambda item: (item["kind"], item["profile_id"]))
+            return {"profiles": [dict(item) for item in items[:2000]],
+                    "tracked_profiles": len(items),
+                    "queue_depth": self.queue.size,
+                    "worker_count": self.worker_count}
 
     @property
     def worker_count(self) -> int:
@@ -116,7 +153,9 @@ class NativeDispatchService:
             return False, "invalid_context"
         if len(encoded.encode("utf-8")) > 16 * 1024:
             return False, "context_too_large"
-        return self.queue.submit(provider_event_id, profile, context)
+        accepted, reason = self.queue.submit(provider_event_id, profile, context)
+        self._record_diagnostic(profile, "admitted" if accepted else reason)
+        return accepted, reason
 
     def submit_command_event(self, provider_delivery_id: str, raw_event: Any,
                             command_catalog: Any, profiles: Any) -> tuple[bool, str]:
@@ -237,12 +276,13 @@ class NativeDispatchService:
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                 timeout: float = 0.0) -> tuple[bool, str]:
         """Consume one queued event; only eligible items reach the supplied handler."""
-        outcome = {"reason": "empty"}
+        outcome = {"reason": "empty", "profile": None}
         result_event_id = None
 
         def process(envelope: DispatchEnvelope) -> str:
             nonlocal result_event_id
             result_event_id = envelope.provider_event_id
+            outcome["profile"] = {"kind": envelope.profile.get("kind"), "id": envelope.profile.get("id")}
             accepted, reason, reservation = self.gate.reserve(
                 envelope.profile, envelope.context,
                 permission_resolver=permission_resolver,
@@ -294,4 +334,7 @@ class NativeDispatchService:
                      "reservation_lost", None}
         if result in retryable:
             self.queue.release_event_id(result_event_id)
+        processed_profile = outcome.get("profile")
+        if processed_profile is not None:
+            self._record_diagnostic(processed_profile, str(result))
         return result == "dispatched_to_handler", str(result)
