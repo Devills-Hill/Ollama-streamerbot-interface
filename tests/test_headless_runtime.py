@@ -2558,6 +2558,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime.native_action_service.shutdown()
 
 
+    def test_stale_connection_event_rejection_is_counted_in_runtime_snapshot(self):
+        runtime = self.make_runtime()
+        try:
+            self.assertFalse(runtime._queue_event(
+                {"source": "Twitch", "type": "Follow", "data": {}},
+                connection_generation=runtime._connection_generation + 1,
+            ))
+            snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["stale_connection_events"], 1)
+            self.assertEqual(snapshot["dropped_events"], 0)
+            self.assertEqual(snapshot["event_queue_depth"], 0)
+        finally:
+            runtime.native_action_service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
 
