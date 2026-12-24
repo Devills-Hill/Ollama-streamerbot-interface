@@ -591,7 +591,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         invalidate_session = normalized in {"reconnecting", "handoff", "failed", "stopped"}
         with self._lock:
             if generation is not None and generation != self._connection_generation:
-                return
+                # Runtime Stop deliberately advances the generation before the
+                # adapter worker has necessarily exited. Accept only that old
+                # worker's terminal notification while no replacement is active.
+                if not (normalized == "stopped" and self.stop_event.is_set()
+                        and self.native_twitch_adapter is None
+                        and self.native_twitch_state == "stopping"):
+                    return
             self.native_twitch_state = normalized
             if normalized == "connected":
                 self.connected.set()
