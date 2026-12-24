@@ -27,6 +27,26 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_membership_group_condition_schema_requires_group_id_and_membership_operator(self):
+        valid = sample_action()
+        valid["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Regular viewer",
+            "config": {"source": "membership_group", "group_id": "regulars", "operator": "is_member"},
+            "children": [],
+        }]
+        validated = validate_action_definition(valid)
+        self.assertEqual(validated["subactions"][0]["config"]["group_id"], "regulars")
+        invalid = sample_action()
+        invalid["subactions"] = [{
+            "id": "condition", "type": "condition", "enabled": True,
+            "name": "Invalid membership",
+            "config": {"source": "membership_group", "group_id": "regulars", "operator": "equals", "value": True},
+            "children": [],
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
     def test_normalizes_defaults_and_preserves_order(self):
         action = validate_action_definition(sample_action())
         self.assertEqual(action["id"], "welcome")
