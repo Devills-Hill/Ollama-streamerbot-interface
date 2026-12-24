@@ -6285,7 +6285,10 @@ void initialiseDashboardAccess();
   "folder.exists":{purpose:"Checks whether a folder exists in the native action-files sandbox.",settings:"Relative path under data/action-files and the variable name for the boolean result (default folderExists).",requirements:"Absolute paths, parent traversal and resolved paths outside the sandbox are rejected; no file contents are read."},
   "action.run":{purpose:"Runs another saved native action inline as a nested action.",settings:"Select the target action ID and optional validated argument object.",requirements:"Target must exist and be enabled; cycles, nesting depth, shared step budget and deadline are enforced."},
   "group":{purpose:"Organizes steps into a nested sequential or weighted-random group.",settings:"Group name and optional random selection mode; child weights control selection probability.",requirements:"Nested depth and shared execution budgets are bounded; empty or all-disabled random groups have no side effects."},
-  "condition":{purpose:"Runs nested steps only when a typed variable or event argument satisfies a condition.",settings:"Choose variable or argument source, exact name, comparison operator and an optional scalar value.",requirements:"Missing values and incompatible comparisons fail closed; nested steps share execution limits and cancellation."}
+  "condition":{purpose:"Runs nested steps only when a typed variable or event argument satisfies a condition.",settings:"Choose variable or argument source, exact name, comparison operator and an optional scalar value.",requirements:"Missing values and incompatible comparisons fail closed; nested steps share execution limits and cancellation."},
+  "logic.while":{purpose:"Repeats child steps while a live variable or argument comparison remains true.",settings:"Configure source, name, operator, typed comparison value and a maximum iteration count (1–1,000).",requirements:"The condition is re-evaluated every iteration; cancellation, deadline and shared step budgets apply."},
+  "logic.loop-break":{purpose:"Exits the nearest enclosing While loop and continues the parent action.",settings:"No configuration.",requirements:"Must execute inside a While loop; nested loops are isolated."},
+  "logic.loop-continue":{purpose:"Skips the rest of the current iteration and re-evaluates the nearest While condition.",settings:"No configuration.",requirements:"Must execute inside a While loop; nested loops are isolated."}
  };
  const renderSubactionHelp=type=>{
   const node=byId("actions-step-help"),help=subactionHelp[type];
@@ -6305,6 +6308,8 @@ void initialiseDashboardAccess();
   else if(type==="variable.set")config={name:value||"value",value:""};
   else if(type==="action.run")config={action_id:value};
   else if(type==="condition")config={source:"variable",name:value||"value",operator:"equals",value:""};
+  else if(type==="logic.while")config={source:"variable",name:value||"value",operator:"equals",value:true,max_iterations:100,ignore_case:false};
+  else if(type==="logic.loop-break"||type==="logic.loop-continue"||type==="flow.stop"||type==="logic.break")config={};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
