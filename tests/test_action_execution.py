@@ -266,7 +266,11 @@ class LiveProgressObserverTests(unittest.TestCase):
         registry = SubActionExecutorRegistry()
         gate = threading.Event()
         started = threading.Event()
-        registry.register("slow", lambda config, context, cancel: (started.set(), gate.wait(2)))
+        def slow_executor(config, context, cancel):
+            started.set()
+            gate.wait(2)
+
+        registry.register("slow", slow_executor)
         updates = []
         context = ExecutionContext(metadata={"_native_action_progress": updates.append})
         worker = threading.Thread(target=lambda: ActionExecutionEngine(registry).execute(
