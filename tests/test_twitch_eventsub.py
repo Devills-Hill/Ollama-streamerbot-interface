@@ -1215,6 +1215,70 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
         self.assertEqual(calls, [url])
 
 
+class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
+    def test_optional_bot_families_reconcile_independently_for_current_session(self):
+        class Reconciler:
+            def __init__(self): self.calls = []
+            def reconcile_subscriptions(self, desired, *, session_id):
+                self.calls.append((desired, session_id))
+                return {"matched": [{"subscription_id": "existing", "status": "enabled"}],
+                        "created": [], "missing": []}
+            def subscribe_stream_lifecycle(self, **kwargs):
+                raise AssertionError("Reconciliation should replace direct creation")
+            def subscribe_follows(self, **kwargs):
+                raise AssertionError("Reconciliation should replace direct creation")
+            def subscribe_raids(self, **kwargs):
+                raise AssertionError("Reconciliation should replace direct creation")
+        bot = Reconciler()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=bot, on_event=lambda event: True,
+        )
+        result = client._subscribe("current-session")
+        self.assertEqual(len(bot.calls), 4)
+        self.assertTrue(all(session == "current-session" for _, session in bot.calls))
+        self.assertEqual([specs[0]["type"] for specs, _ in bot.calls[1:]],
+                         ["stream.online", "stream.offline", "channel.follow", "channel.raid"])
+        self.assertEqual(client.optional_subscription_status["stream_lifecycle"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["follows"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["raids"]["status"], "enabled")
+        self.assertIn("stream_lifecycle", result)
+
+    def test_broadcaster_families_reconcile_with_broadcaster_client_and_isolate_types(self):
+        from twitch_eventsub import TwitchEventSubError
+        class Bot:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                return {"matched": [{"subscription_id": "bot-match"}], "created": [], "missing": []}
+        class Broadcaster:
+            def __init__(self): self.calls = []
+            def reconcile_subscriptions(self, desired, *, session_id):
+                self.calls.append((desired, session_id))
+                if desired[0]["type"] == "channel.subscription.gift":
+                    raise TwitchEventSubError("per-type permanent failure")
+                return {"matched": [{"subscription_id": "broadcaster-match"}],
+                        "created": [], "missing": []}
+            def subscribe_reward_redemptions(self, **kwargs):
+                raise AssertionError("Broadcaster reconciliation should be used")
+            def subscribe_channel_subscriptions(self, **kwargs):
+                raise AssertionError("Broadcaster reconciliation should be used")
+        broadcaster = Broadcaster()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Bot(), broadcaster_subscription_client=broadcaster,
+            on_event=lambda event: True,
+        )
+        result = client._subscribe("current-session")
+        self.assertEqual(len(broadcaster.calls), 5)
+        self.assertTrue(all(session == "current-session" for _, session in broadcaster.calls))
+        self.assertEqual(broadcaster.calls[0][0][0]["type"],
+                         "channel.channel_points_custom_reward_redemption.add")
+        self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "partial")
+        self.assertEqual(result["channel_subscriptions"]["channel.subscription.gift"]["status"],
+                         "unavailable")
+        self.assertEqual(result["broadcaster_subscriptions"]["status"], "partial")
+
+
 class TwitchEventSubOptionalSubscriptionIsolationTests(unittest.TestCase):
     def test_one_optional_subscription_failure_does_not_skip_siblings(self):
         calls = []
