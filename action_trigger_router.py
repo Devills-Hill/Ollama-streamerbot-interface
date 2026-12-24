@@ -137,19 +137,6 @@ class NativeActionTriggerRouter:
             raise ValueError("Only normalized provider events can be routed.")
         if not isinstance(definitions, list):
             raise ValueError("Action definitions must be a list.")
-        key = event.deduplication_key
-        if key is not None:
-            # Delivery callbacks may arrive from multiple provider worker
-            # threads. Claim and prune under one lock so a duplicate cannot
-            # pass the membership check concurrently with the first insert.
-            with self._seen_lock:
-                if key in self._seen:
-                    return []
-                self._seen[key] = None
-                self._seen.move_to_end(key)
-                while len(self._seen) > self.max_seen_deliveries:
-                    self._seen.popitem(last=False)
-
         arguments = {
             "event": dict(event.data),
             "event_type": event.event_type,
@@ -180,4 +167,18 @@ class NativeActionTriggerRouter:
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
                 matches.append((action_id, ExecutionContext(arguments=action_arguments)))
+
+        # Only claim a delivery after it has at least one valid destination.
+        # Unmatched or malformed snapshots must not poison the bounded cache
+        # and suppress a later retry after definitions become available.
+        key = event.deduplication_key
+        if matches and key is not None:
+            # Claim and prune atomically across provider callback threads.
+            with self._seen_lock:
+                if key in self._seen:
+                    return []
+                self._seen[key] = None
+                self._seen.move_to_end(key)
+                while len(self._seen) > self.max_seen_deliveries:
+                    self._seen.popitem(last=False)
         return matches
