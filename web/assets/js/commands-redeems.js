@@ -11,7 +11,8 @@ function renderList(){
  const query=($("commands-redeems-search")?.value||"").trim().toLowerCase();
  const rows=[
   ...commands.map(item=>({kind:"command",id:profileId(item),name:item.name,discovered:true})),
-  ...profiles.filter(p=>p.kind==="redeem").map(p=>({kind:"redeem",id:p.id,name:p.display_name,profile:p,observed:true})),
+  ...redeems.map(item=>({kind:"redeem",id:item.profile_id,name:item.title,discovered:true,reward:item})),
+  ...profiles.filter(p=>p.kind==="redeem"&&!redeems.some(r=>r.profile_id.toLowerCase()===p.id.toLowerCase())).map(p=>({kind:"redeem",id:p.id,name:p.display_name,profile:p,observed:true})),
   ...profiles.filter(p=>p.kind==="command"&&!commands.some(c=>profileId(c).toLowerCase()===p.id.toLowerCase())).map(p=>({kind:"command",id:p.id,name:p.display_name,profile:p}))
  ];
  const filtered=rows.filter(x=>(x.kind+" "+x.name+" "+x.id).toLowerCase().includes(query));
@@ -30,7 +31,8 @@ function selectItem(item,existing){
  $("commands-redeems-delete").hidden=!existing;
  $("commands-redeems-id").value=profile.id;$("commands-redeems-kind").value=profile.kind;$("commands-redeems-name").value=profile.display_name;
  $("commands-redeems-enabled").checked=profile.enabled;$("commands-redeems-mode").value=profile.mode;
- $("commands-redeems-prompt").value=profile.prompt;$("commands-redeems-template").value=profile.template;\n $("commands-redeems-handler").value=profile.handler||"greet_user";\n $("commands-redeems-handler-wrap").hidden=profile.mode!=="built_in";
+ $("commands-redeems-prompt").value=profile.prompt;$("commands-redeems-template").value=profile.template;
+ $("commands-redeems-handler").value=profile.handler||"greet_user";\n $("commands-redeems-handler-wrap").hidden=profile.mode!=="built_in";
  renderRandomSources(profile.random_values||[]);
  $("commands-redeems-cooldown").value=profile.cooldown_seconds;
  $("commands-redeems-permission").value=profile.permission;
@@ -39,8 +41,8 @@ function selectItem(item,existing){
 }
 async function load(){
  try{
-  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];
-  $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · rewards: observed only";
+  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
+  $("commands-redeems-discovery-status").textContent="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   renderList();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){status("Could not load profiles: "+error.message)}
 }
@@ -97,7 +99,7 @@ function currentProfile(){
  return {schema_version:1,id:$("commands-redeems-id").value,kind:$("commands-redeems-kind").value,
   display_name:$("commands-redeems-name").value,enabled:$("commands-redeems-enabled").checked,
   mode:$("commands-redeems-mode").value,prompt:$("commands-redeems-prompt").value,
-  template:$("commands-redeems-template").value,handler:"",cooldown_seconds:Number($("commands-redeems-cooldown").value),
+  template:$("commands-redeems-template").value,handler:$("commands-redeems-mode").value==="built_in"?$("commands-redeems-handler").value:"",cooldown_seconds:Number($("commands-redeems-cooldown").value),
   per_user_cooldown_seconds:0,rate_limit_per_minute:1,permission:$("commands-redeems-permission").value,
   output_destination:"default",random_values};
 }
@@ -128,7 +130,8 @@ async function preview(){
 function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
- $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;\n $("commands-redeems-mode").addEventListener("change",()=>{$("commands-redeems-handler-wrap").hidden=$("commands-redeems-mode").value!=="built_in";});$("commands-redeems-delete").onclick=removeProfile;
+ $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
+ $("commands-redeems-mode").addEventListener("change",()=>{$("commands-redeems-handler-wrap").hidden=$("commands-redeems-mode").value!=="built_in";});$("commands-redeems-delete").onclick=removeProfile;
  $("commands-redeems-rng-add").onclick=()=>addRandomSourceRow({name:"result",minimum:1,maximum:30,type:"integer"});
  $("commands-redeems-new-command").onclick=()=>{let name=prompt(nativeBroadcasterId?"Enter a native Twitch chat command (for example !hello):":"Enter the exact Streamer.bot command name/trigger:");if(!name?.trim())return;name=name.trim();if(nativeBroadcasterId){if(!name.startsWith("!"))name="!"+name;const slug=name.slice(1).toLowerCase();if(!/^[a-z0-9_-]{1,120}$/.test(slug)){status("Twitch command names may contain letters, numbers, underscores and hyphens.");return;}selectItem({kind:"command",id:"twitch:"+nativeBroadcasterId+":command:"+slug,name});}else selectItem({kind:"command",id:"streamerbot:command-name:"+name,name});};
  load();
