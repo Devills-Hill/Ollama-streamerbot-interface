@@ -582,8 +582,13 @@ class TwitchEventSubWebSocketClient:
             factory = websocket.create_connection
         else:
             factory = self._factory
-        parts = urlsplit(url)
+        try:
+            parts = urlsplit(url)
+            port = parts.port
+        except (TypeError, ValueError):
+            raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.") from None
         if (parts.scheme != "wss" or parts.hostname != "eventsub.wss.twitch.tv"
+                or port not in (None, 443) or parts.path != "/ws"
                 or parts.username is not None or parts.password is not None
                 or parts.fragment):
             raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.")
