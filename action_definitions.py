@@ -294,7 +294,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Raid minimum viewers cannot exceed maximum viewers.")
         return config
     if trigger_type == "channel.subscription":
-        allowed = common | {"tier", "is_gift"}
+        allowed = common | {"tier", "is_gift", "event_types"}
         if set(config) - allowed:
             raise ValueError("Subscription trigger config contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256), ("tier", 4)):
@@ -304,6 +304,19 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Subscription tier must be 1000, 2000 or 3000.")
         if "is_gift" in config and not isinstance(config["is_gift"], bool):
             raise ValueError("Subscription is_gift must be a boolean.")
+        if "event_types" in config:
+            event_types = config["event_types"]
+            supported_types = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+            }
+            if (not isinstance(event_types, list) or not event_types
+                    or len(event_types) > len(supported_types)
+                    or any(not isinstance(item, str) or item not in supported_types
+                           for item in event_types)
+                    or len(set(event_types)) != len(event_types)):
+                raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
+            config["event_types"] = list(event_types)
         return config
     if trigger_type == "channel.ad_break.begin":
         if set(config) - common:
