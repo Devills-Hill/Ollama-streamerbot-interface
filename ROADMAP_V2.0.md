@@ -5831,3 +5831,8 @@ The runtime regression now verifies that `last_error_at` is explicitly UTC-aware
 ## Capability-discovery diagnostic lock correction — 2026-12-24
 
 A follow-up review of the last-error timestamp paths found the capability-discovery exception handler assigned `_last_error_at` one indentation level outside `self._lock`, while updating the error text and capability status inside it. The timestamp assignment now shares the same lock scope, keeping the health snapshot's error text and timestamp coherent. Added a focused regression that drives a failed capability discovery and checks the snapshot timestamp is UTC-aware. Source and test are committed but unexecuted; Phase 0 remains open.
+
+
+## Capability refresh after stop guard — 2026-12-24
+
+A lifecycle review found that an in-flight or newly requested capability refresh could still publish a success/failure result while the runtime was stopping, because the discovery result path checked adapter identity and transport connectivity but not the runtime stop signal. `refresh_capabilities` now refuses to start after Stop, and both success and failure publication paths require the runtime to remain active. Added a regression proving a refresh requested after Stop does not launch discovery or overwrite the disconnected status. Tests remain unexecuted; Phase 0 remains open.
