@@ -278,5 +278,18 @@ class TwitchHelixTests(unittest.TestCase):
                     self.client.get_users(logins=["someuser"])
                 self.assertTrue(self.session.response.closed)
 
+    def test_lookup_rejects_duplicate_ids_and_case_insensitive_logins_before_request(self):
+        for kwargs in (
+            {"logins": ["someuser", "SOMEUSER"]},
+            {"user_ids": ["123", "123"]},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    self.client.get_users(**kwargs)
+        with self.assertRaises(ValueError):
+            self.client.get_streams(user_ids=["123", "123"])
+        self.assertEqual(self.session.calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()
