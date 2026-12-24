@@ -75,7 +75,11 @@ class NativeDispatchService:
                     envelope.context["random_values"] = {}
                 try:
                     handler(envelope)
-                except Exception:
+                except BaseException:
+                    # A fatal handler failure must not escape the dispatch boundary
+                    # and terminate its consumer. The handler may already have caused
+                    # an external effect, so report only an ambiguous failure and let
+                    # the caller's delivery policy decide whether to retry.
                     outcome["reason"] = "handler_failed"
                     return "handler_failed"
                 if not self.gate.commit(reservation):
