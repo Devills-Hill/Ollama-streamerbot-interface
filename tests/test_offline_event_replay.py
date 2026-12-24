@@ -301,8 +301,8 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(result["events_admitted"], 1)
         self.assertEqual(result["events_handled"], 1)
         self.assertEqual(result["fake_outputs"], [])
-        self.assertEqual(len(result["jobs"]), 1)
-        self.assertEqual(result["jobs"][0]["status"], "failed")
+        # The emergency stop rejects dispatch before queue admission.
+        self.assertEqual(result["jobs"], [])
 
     def test_runtime_replay_fails_when_event_consumer_raises(self):
         with patch(
@@ -401,7 +401,7 @@ class OfflineEventReplayTests(unittest.TestCase):
             observed.append(timer_safety_check() if callable(timer_safety_check) else None)
             return original_start(service, timer_safety_check=timer_safety_check)
 
-        definition = runtime_action_for_trigger("channel.chat.message")
+        definition = runtime_action_for_trigger("chat.message")
         definition["triggers"].append({
             "id": "timer-trigger", "type": "timer.interval", "enabled": True,
             "config": {"interval_seconds": 5},
