@@ -328,8 +328,10 @@ class PointsStore:
         target_key = self._balance_key(definition_id, target_platform, target_id)
         def op(d):
             if definition_id not in d["definitions"]: raise KeyError("Points definition not found.")
-            if op_id and op_id in d["operation_ids"]:
-                return (d["balances"].get(source_key, 0), d["balances"].get(target_key, 0)), False
+            if op_id and (op_id + ":source" in d["operation_ids"] or op_id + ":target" in d["operation_ids"]):
+                definition = d["definitions"][definition_id]
+                return (d["balances"].get(source_key, definition["starting_balance"]),
+                        d["balances"].get(target_key, definition["starting_balance"])), False
             definition = d["definitions"][definition_id]
             source = d["balances"].get(source_key, definition["starting_balance"])
             target = d["balances"].get(target_key, definition["starting_balance"])
