@@ -3387,6 +3387,71 @@ class Handler(BaseHTTPRequestHandler):
                     if runtime and getattr(runtime, "command_redeem_history", None)
                     else {"revision": 0, "records": [], "retained": 0, "matching": 0, "retention_limit": 2000}
                 )
+                # Build a read-only readiness explanation for every saved profile.
+                # This is deliberately separate from dispatch admission: it never
+                # reserves cooldowns, performs provider role lookups or sends output.
+                native_broadcaster_id = (
+                    getattr(getattr(native_adapter, "identity", None), "account_id", "")
+                    if native_adapter else ""
+                )
+                runtime_snapshot = runtime.snapshot() if runtime else {}
+                readiness_by_profile = []
+                discovered_ids = {
+                    "command": {item["identity"].casefold() for item in discovered_commands
+                                if isinstance(item.get("identity"), str)},
+                    "redeem": {item["profile_id"].casefold() for item in discovered_redeems
+                               if isinstance(item, dict) and isinstance(item.get("profile_id"), str)},
+                }
+                activity_by_profile = {
+                    (item.get("kind"), item.get("profile_id")): item
+                    for item in dispatch_diagnostics.get("profiles", [])
+                    if isinstance(item, dict)
+                }
+                for profile in stored["profiles"]:
+                    blockers, warnings = [], []
+                    identity_scope = profile.get("identity_scope", "legacy_unscoped")
+                    provider = profile.get("identity_provider", "legacy")
+                    account_id = profile.get("account_id", "")
+                    if identity_scope == "legacy_unscoped":
+                        blockers.append("legacy_identity_requires_migration")
+                    elif provider == "twitch" and account_id != native_broadcaster_id:
+                        blockers.append("twitch_broadcaster_not_connected")
+                    elif provider == "streamerbot" and capability_snapshot.get("status") != "connected":
+                        warnings.append("streamerbot_discovery_unavailable")
+                    if profile["id"].casefold() not in discovered_ids.get(profile["kind"], set()):
+                        warnings.append("resource_not_currently_discovered")
+                    if not profile.get("enabled"):
+                        warnings.append("profile_disabled")
+                    if profile.get("mode") == "observe_only":
+                        warnings.append("observe_only_mode")
+                    if profile.get("output_destination") not in {"default", "twitch"}:
+                        warnings.append("output_provider_not_verified")
+                    if not runtime_snapshot.get("running"):
+                        warnings.append("runtime_not_running")
+                    if dispatch_diagnostics.get("worker_count", 0) < 1:
+                        warnings.append("dispatch_workers_not_running")
+                    if dispatch_diagnostics.get("history_status") == "degraded":
+                        warnings.append("dispatch_history_degraded")
+                    if blockers:
+                        readiness = "blocked"
+                    elif not profile.get("enabled") or profile.get("mode") == "observe_only":
+                        readiness = "disabled"
+                    elif warnings:
+                        readiness = "attention"
+                    else:
+                        readiness = "ready"
+                    activity = activity_by_profile.get((profile["kind"], profile["id"]), {})
+                    readiness_by_profile.append({
+                        "kind": profile["kind"], "profile_id": profile["id"],
+                        "status": readiness, "blockers": blockers, "warnings": warnings,
+                        "provider": provider, "account_id": account_id,
+                        "identity_scope": identity_scope, "mode": profile.get("mode"),
+                        "enabled": profile.get("enabled") is True,
+                        "permission": profile.get("permission", "everyone"),
+                        "output_destination": profile.get("output_destination", "default"),
+                        "last_outcome": activity.get("last_outcome", "never"),
+                        "last_seen_at": activity.get("last_seen_at"),
+                    })
                 self.send_json(200, {
                     "revision": stored["revision"],
                     "profiles": stored["profiles"],
