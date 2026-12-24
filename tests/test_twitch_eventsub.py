@@ -507,6 +507,34 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["message_id"], "chat-message-1")
         self.assertEqual(event.data["user"], "viewer")
 
+    def test_chat_notification_normalizes_only_documented_role_badges(self):
+        frame = self.frame()
+        frame["payload"]["event"]["badges"] = [
+            {"set_id": "subscriber", "id": "12", "info": ""},
+            {"set_id": "moderator", "id": "1", "info": ""},
+            {"set_id": "unknown-custom", "id": "1", "info": ""},
+        ]
+        event = normalize_chat_notification(
+            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+        )
+        self.assertEqual(event.data["roles"], ["moderator", "subscriber"])
+
+    def test_chat_notification_derives_broadcaster_role_from_verified_identity(self):
+        frame = self.frame()
+        frame["payload"]["event"]["chatter_user_id"] = "channel-1"
+        event = normalize_chat_notification(
+            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+        )
+        self.assertEqual(event.data["roles"], ["broadcaster"])
+
+    def test_chat_notification_rejects_malformed_role_badges(self):
+        frame = self.frame()
+        frame["payload"]["event"]["badges"] = [{"set_id": ["moderator"]}]
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_notification(
+                frame, broadcaster_user_id="channel-1", bot_user_id="bot-1"
+            )
+
     def test_chat_notification_requires_real_message_id_separate_from_delivery_id(self):
         frame = self.frame()
         frame["payload"]["event"].pop("message_id")
