@@ -185,6 +185,22 @@ class TwitchHelixTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             TwitchHelixClient("", self.tokens, session=self.session)
 
+    def test_rejects_control_and_unpaired_surrogate_lookup_values_before_request(self):
+        for value in ("viewer\\nlogin", "viewer\x7flogin", "viewer\ud800"):
+            with self.subTest(value=repr(value)):
+                with self.assertRaises(ValueError):
+                    self.client.get_users(logins=[value])
+                with self.assertRaises(ValueError):
+                    self.client.get_streams(user_ids=[value])
+        self.assertEqual(self.session.calls, [])
+
+    def test_rejects_control_and_unpaired_surrogate_client_ids(self):
+        for value in ("client\\nid", "client\x7f", "client\udfff"):
+            with self.subTest(value=repr(value)):
+                with self.assertRaises(ValueError):
+                    TwitchHelixClient(value, self.tokens, session=self.session)
+        self.assertEqual(self.session.calls, [])
+
 
     def test_lookup_rejects_unbounded_iterable_before_consuming_it(self):
         consumed = []
