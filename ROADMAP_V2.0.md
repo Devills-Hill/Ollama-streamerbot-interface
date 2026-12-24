@@ -5548,3 +5548,8 @@ The credential update endpoint now has explicit HTTP regression coverage for mal
 ### Native Twitch credential revision type regressions — 2026-12-24
 
 The credential update endpoint requires a non-empty string revision token before entering its compare-and-save critical section. Expanded the malformed-payload integration matrix to cover null, integer, boolean and empty-string revisions in addition to the previously covered missing revision. Every case must return HTTP 400 without creating credential storage or exposing secret material. Tests are committed but not executed; focused suite execution, full regression, clean-container and live OAuth acceptance remain outstanding.
+
+
+### Native Twitch credential status snapshot synchronization — 2026-12-24
+
+The authenticated credential-status handler previously read the configured credential pair and its non-secret revision without the lock used by credential updates. A concurrent save or clear could interleave those two reads and return a contradictory dashboard snapshot (for example, configured=false with a dashboard revision, or configured=true with no stored revision). The handler now holds SETTINGS_LOCK across both reads and source derivation, matching the write-side synchronization. Added an HTTP integration regression asserting both reads occur while that lock is owned. Tests are committed but not executed; focused suite execution, full regression, clean-container and live OAuth acceptance remain outstanding.
