@@ -424,19 +424,66 @@ class ActionQueueScheduler:
 
     def pause(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
         with self._condition:
-            queue = self._queues.get(self._validate_queue_id(queue_id))
-            if queue is None:
-                raise ValueError("Unknown queue.")
-            queue.paused = True
+            validated = self._validate_queue_id(queue_id)
+            if validated == "all":
+                targets = tuple(self._queues.values())
+            else:
+                queue = self._queues.get(validated)
+                if queue is None:
+                    raise ValueError("Unknown queue.")
+                targets = (queue,)
+            for queue in targets:
+                queue.paused = True
             self._condition.notify_all()
 
     def resume(self, queue_id: str = DEFAULT_QUEUE_ID) -> None:
         with self._condition:
-            queue = self._queues.get(self._validate_queue_id(queue_id))
-            if queue is None:
-                raise ValueError("Unknown queue.")
-            queue.paused = False
+            validated = self._validate_queue_id(queue_id)
+            if validated == "all":
+                targets = tuple(self._queues.values())
+            else:
+                queue = self._queues.get(validated)
+                if queue is None:
+                    raise ValueError("Unknown queue.")
+                targets = (queue,)
+            for queue in targets:
+                queue.paused = False
             self._condition.notify_all()
+
+    def clear_pending(self, queue_id: str = DEFAULT_QUEUE_ID) -> int:
+        """Cancel pending jobs in one queue or every queue; running jobs are untouched."""
+        with self._condition:
+            validated = self._validate_queue_id(queue_id)
+            if validated == "all":
+                targets = tuple(self._queues.values())
+            else:
+                queue = self._queues.get(validated)
+                if queue is None:
+                    raise ValueError("Unknown queue.")
+                targets = (queue,)
+            cancelled = 0
+            now = time.monotonic()
+            for queue in targets:
+                while queue.pending:
+                    job_id = queue.pending.popleft()
+                    job = self._jobs.get(job_id)
+                    if job is None or job.status != "pending":
+                        continue
+                    job.cancellation.set()
+                    job.status = "cancelled"
+                    job.finished_at = now
+                    cancelled += 1
+                    if self._invocation_journal is not None:
+                        try:
+                            self._invocation_journal.record(
+                                job.job_id, job.action_id, job.queue_id, "cancelled",
+                            )
+                        except BaseException:
+                            # In-memory cancellation is authoritative for this
+                            # process; durable recovery is now uncertain.
+                            self._journal_degraded = True
+            self._condition.notify_all()
+            return cancelled
 
     def retry_failed(self, job_id: str, *, confirmed: bool = False) -> str:
         """Create a fresh job from a failed/timed-out invocation after explicit operator confirmation.
