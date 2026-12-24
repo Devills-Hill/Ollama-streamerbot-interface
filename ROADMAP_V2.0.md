@@ -5323,3 +5323,11 @@ Reconnect regression coverage now exercises the real worker reconciliation path.
 - [x] Add a sender-boundary regression for a UTF-16 encoded provider acknowledgement.
 - [x] Assert the transport reports an ambiguous `unknown` delivery outcome and closes the streamed response, rather than claiming success or retrying.
 - [ ] Execute the dependent chat-sender test module and broader Twitch transport tests; committed integration coverage is not yet a passing test result.
+
+
+### Twitch EventSub strict JSON frame parsing — 2026-12-24
+
+- [x] Reject non-standard JSON numeric constants (`NaN`, `Infinity`, `-Infinity`) in inbound WebSocket frames.
+- [x] Reject duplicate object keys at every nesting level before protocol metadata or event payload interpretation.
+- [x] Add regressions for root metadata duplicates, nested payload duplicates and each non-standard constant.
+- [ ] Execute the focused EventSub parser and lifecycle suites from a clean checkout; live-provider and full Phase 0 acceptance remain open.
