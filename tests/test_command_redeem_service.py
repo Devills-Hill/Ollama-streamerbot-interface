@@ -159,14 +159,26 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["reward_cost"], 100)
         self.assertEqual(received[0].context["input"], "blue")
 
-    def test_native_twitch_admission_rejects_unimplemented_profile_modes(self):
+    def test_native_twitch_admission_accepts_ai_and_allowlisted_builtin_profiles(self):
         service = NativeDispatchService()
-        for mode in ("ai_prompt", "built_in"):
-            profile = valid_profile(display_name="!hello", mode=mode,
-                                    prompt="Respond", handler="greet")
-            self.assertEqual(service.submit_twitch_chat_command_event(
-                "delivery-" + mode, "!hello", {"user_id": "viewer"}, [profile]),
-                (False, "unsupported_mode"))
+        ai_profile = valid_profile(display_name="!hello", mode="ai_prompt",
+                                   prompt="Respond")
+        builtin_profile = valid_profile(display_name="!greet", mode="built_in",
+                                        handler="greet_user")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-ai", "!hello", {"user_id": "viewer", "channel": "12345"},
+            [ai_profile]), (True, "queued"))
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-built-in", "!greet", {"user_id": "viewer", "channel": "12345"},
+            [builtin_profile]), (True, "queued"))
+        self.assertEqual(service.queue.size, 2)
+
+    def test_native_twitch_admission_rejects_observe_only_profiles(self):
+        service = NativeDispatchService()
+        profile = valid_profile(display_name="!hello", mode="observe_only")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-observe", "!hello", {"user_id": "viewer", "channel": "12345"},
+            [profile]), (False, "unsupported_mode"))
         self.assertEqual(service.queue.size, 0)
 
     def test_native_twitch_reward_never_falls_back_to_display_name(self):
