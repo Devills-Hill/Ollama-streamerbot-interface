@@ -5978,3 +5978,8 @@ A review of the HeadlessRuntime replay harness found that it treated queue drain
 ## Forensic evidence preservation failure classification — 2026-12-24
 
 A recovery-boundary review found that a permission failure while creating the private evidence directory was classified as `source_unsafe`, even though the source journal itself was a valid regular file and the failure occurred while preparing the destination. Evidence-preservation diagnostics now reserve `source_unsafe` for source validation failures and classify destination/storage permission failures as `preservation_failed`. Added a regression that injects recovery-directory permission denial and verifies the original corrupt journal remains byte-for-byte unchanged, no evidence directory is falsely reported as created, and preservation is explicitly reported as unsuccessful. Test committed but not executed; Phase 0 exact-HEAD validation remains open.
+
+
+## Startup inventory for unverified forensic evidence remnants — 2026-12-24
+
+A recovery review found that a failed forensic evidence write followed by failed cleanup could leave a partial `.evidence` file that was not represented in startup recovery diagnostics. Added a bounded, read-only inventory for ordinary evidence filenames in the private recovery directory. Startup reports filename, size and an explicitly `unverified`/unsafe category without opening, hashing, modifying or promoting these files; pre-restore backups retain their separate checksum-verification inventory. Added a regression proving a partial evidence remnant is surfaced while its bytes and metadata remain unchanged. Tests committed but not executed; Phase 0 exact-HEAD validation remains open.
