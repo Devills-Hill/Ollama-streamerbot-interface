@@ -322,6 +322,7 @@ def build_diagnostics(
             "state": capabilities.get("status") if isinstance(capabilities.get("status"), str) and capabilities.get("status") in {"ok", "ready", "degraded", "failed", "unknown"} else "unknown",
             "endpoints": capability_states,
         },
+        "native_actions": {"state": "unknown", "scheduler": {}, "history": {}, "timers": {}},
     }
     # Runtime snapshots are treated as untrusted diagnostic input. Publish only
     # validated counters and fixed status labels; never echo provider detail text.
@@ -346,6 +347,74 @@ def build_diagnostics(
     components["chatbot_runtime"]["output_delivery"] = output_counts
     components["chatbot_runtime"]["event_queue"]["utilization_percent"] = round(queue_ratio * 100, 1)
     components["chatbot_runtime"]["event_queue"]["saturated"] = bool(queue_capacity and queue_ratio >= 0.8)
+    action_health = runtime.get("native_actions", {})
+    if not isinstance(action_health, dict):
+        action_health = {}
+    action_scheduler = action_health.get("scheduler", {})
+    action_scheduler = action_scheduler if isinstance(action_scheduler, dict) else {}
+    action_history = action_health.get("history", {})
+    action_history = action_history if isinstance(action_history, dict) else {}
+    action_timers = action_health.get("timers", {})
+    action_timers = action_timers if isinstance(action_timers, dict) else {}
+    action_queues = action_scheduler.get("queues", [])
+    if not isinstance(action_queues, list):
+        action_queues = []
+    safe_action_queues = []
+    for item in action_queues[:64]:
+        if not isinstance(item, dict):
+            continue
+        queue_id = item.get("id")
+        queue_status = item.get("status")
+        if not isinstance(queue_id, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", queue_id):
+            continue
+        if not isinstance(queue_status, str) or queue_status not in {"idle", "pending", "busy", "paused", "full"}:
+            queue_status = "unknown"
+        def safe_seconds(value: Any) -> float:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return 0.0
+            try:
+                number = float(value)
+            except (OverflowError, TypeError, ValueError):
+                return 0.0
+            return round(number, 2) if math.isfinite(number) and number >= 0 else 0.0
+        safe_action_queues.append({
+            "id": queue_id, "status": queue_status,
+            "capacity": _safe_nonnegative_int(item.get("capacity")),
+            "pending": _safe_nonnegative_int(item.get("pending")),
+            "running": _safe_nonnegative_int(item.get("running")),
+            "workers": _safe_nonnegative_int(item.get("workers")),
+            "pending_capacity_percent": min(100.0, safe_seconds(item.get("pending_capacity_percent"))),
+            "oldest_pending_age_seconds": safe_seconds(item.get("oldest_pending_age_seconds")),
+            "oldest_running_age_seconds": safe_seconds(item.get("oldest_running_age_seconds")),
+        })
+    scheduler_status = action_scheduler.get("status")
+    if not isinstance(scheduler_status, str) or scheduler_status not in {"running", "stopped", "stopping", "degraded", "unavailable"}:
+        scheduler_status = "unavailable"
+    action_summary = {
+        "state": scheduler_status,
+        "pending_jobs": _safe_nonnegative_int(action_scheduler.get("pending_jobs")),
+        "running_jobs": _safe_nonnegative_int(action_scheduler.get("running_jobs")),
+        "paused_queues": _safe_nonnegative_int(action_scheduler.get("paused_queues")),
+        "worker_threads_alive": _safe_nonnegative_int(action_scheduler.get("worker_threads_alive")),
+        "worker_threads_expected": _safe_nonnegative_int(action_scheduler.get("worker_threads_expected")),
+        "shutdown_incomplete": action_scheduler.get("shutdown_incomplete") is True,
+        "journal_degraded": action_scheduler.get("invocation_journal_degraded") is True,
+        "journal_recovery_requires_restart": action_scheduler.get("invocation_journal_recovery_requires_restart") is True,
+        "oldest_pending_age_seconds": safe_seconds(action_scheduler.get("oldest_pending_age_seconds")),
+        "oldest_running_age_seconds": safe_seconds(action_scheduler.get("oldest_running_age_seconds")),
+        "queues": safe_action_queues,
+        "history_status": action_history.get("status") if isinstance(action_history.get("status"), str) else "unknown",
+        "timer_status": action_timers.get("status") if isinstance(action_timers.get("status"), str) else "unknown",
+    }
+    components["native_actions"] = action_summary
+    action_degraded = (
+        scheduler_status in {"degraded", "stopping", "unavailable"}
+        or action_summary["shutdown_incomplete"] or action_summary["journal_degraded"]
+        or action_summary["journal_recovery_requires_restart"]
+        or action_summary["worker_threads_alive"] < action_summary["worker_threads_expected"]
+        or any(item["status"] == "full" or item["oldest_pending_age_seconds"] >= 120
+               or item["oldest_running_age_seconds"] >= 300 for item in safe_action_queues)
+    )
     warnings = []
     if not llama_ready:
         warnings.append("llama.cpp is not reporting a loaded model. Check model selection and inference-container readiness.")
@@ -359,6 +428,12 @@ def build_diagnostics(
         warnings.append("The chatbot runtime is stopped. Start it only when you are ready for normal event handling.")
     if runtime.get("last_error"):
         warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
+    if action_degraded:
+        add_issue("Native Actions", "warning", "Native Actions scheduler is degraded",
+                  "The scheduler reports a worker, queue, shutdown or invocation-journal health problem.",
+                  "Inspect queue pressure and worker availability; resolve journal persistence/recovery problems before relying on durable invocation guarantees.")
+    elif action_summary["pending_jobs"] or action_summary["running_jobs"]:
+        warnings.append("Native Actions has queued or running work; inspect per-queue pressure and oldest-job age if execution appears delayed.")
     if queue_capacity and queue_ratio >= 0.8:
         warnings.append("The normalized event queue is at least 80% full. Reduce event workload or inspect slow consumers before capacity is exhausted.")
     if overflow_dropped:
@@ -551,7 +626,7 @@ def build_diagnostics(
                   "Backend container memory use is above 90% of its visible limit.",
                   "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.",
                   possible_cause="The active workload, model/context settings or queued requests may be consuming most of the backend container's memory limit.")
-    overall = "healthy" if (llama_ready and provider_connected and runtime_running and not (queue_capacity and queue_ratio >= 0.8) and not overflow_dropped and not consumer_errors and not delivery_failures) else "degraded"
+    overall = "healthy" if (llama_ready and provider_connected and runtime_running and not (queue_capacity and queue_ratio >= 0.8) and not overflow_dropped and not consumer_errors and not delivery_failures and not action_degraded) else "degraded"
     return {
         "generated_at": generated_at,
         "overall": overall,
