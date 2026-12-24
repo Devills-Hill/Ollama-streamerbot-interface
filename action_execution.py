@@ -310,7 +310,24 @@ class ActionExecutionEngine:
             return ActionExecutionStatus.FAILED, "Maximum nested group depth exceeded."
         if not isinstance(steps, list):
             return ActionExecutionStatus.FAILED, "Sub-actions must be an ordered list."
-        for step in steps:
+        def record_skipped(items: list[Any]) -> None:
+            for item in items:
+                if not isinstance(item, Mapping):
+                    continue
+                skipped_at = time.monotonic()
+                records.append(StepExecutionRecord(
+                    str(item.get("id", "")), str(item.get("type", "")),
+                    StepExecutionStatus.SKIPPED, skipped_at, skipped_at,
+                ))
+                for branch_name in ("children", "else_children"):
+                    nested = item.get(branch_name)
+                    if isinstance(nested, list):
+                        record_skipped(nested)
+
+        for step_index, step in enumerate(steps):
+            if context.metadata.get("_native_action_stop_requested") is True:
+                record_skipped(steps[step_index:])
+                return ActionExecutionStatus.COMPLETED, None
             if cancellation.is_set():
                 return ActionExecutionStatus.CANCELLED, "Execution was cancelled."
             if time.monotonic() >= deadline:
@@ -338,7 +355,13 @@ class ActionExecutionEngine:
                     progress_callback(progress)
                 except Exception:
                     logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
-            if step_type in {"group", "condition"}:
+            if step_type == "flow.stop":
+                if step.get("config", {}) != {}:
+                    outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Stop-flow step configuration is invalid."
+                else:
+                    context.metadata["_native_action_stop_requested"] = True
+                    outcome_status, outcome_error = ActionExecutionStatus.COMPLETED, None
+            elif step_type in {"group", "condition"}:
                 config = step.get("config", {})
                 children = step.get("children", [])
                 if not isinstance(config, Mapping) or not isinstance(children, list):
