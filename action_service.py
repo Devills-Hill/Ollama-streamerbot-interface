@@ -135,7 +135,6 @@ class NativeActionService:
         self.quote_store = QuoteStore(Path(definition_path).parent / "action-quotes" / "quotes.json")
         if global_variable_store is not None and not isinstance(global_variable_store, GlobalVariableStore):
             raise ValueError("Global variable store must be a GlobalVariableStore.")
-        definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
         self.global_variable_store = global_variable_store or GlobalVariableStore(Path(definition_path).parent / "action-global-variables" / "globals.json")
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
