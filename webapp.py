@@ -3303,9 +3303,16 @@ class Handler(BaseHTTPRequestHandler):
                     "display_name": item["display_name"], "mode": item["mode"],
                     "was_enabled": item["enabled"],
                 } for item in stored["profiles"] if item["identity_scope"] == "legacy_unscoped"]
+                backup_root = DATA_DIR / "backups"
+                checkpoints = []
+                if backup_root.is_dir() and not backup_root.is_symlink():
+                    for entry in backup_root.iterdir():
+                        if entry.is_file() and not entry.is_symlink() and re.fullmatch(r"commands-redeems-pre-migration-[a-f0-9]{16}\\.json", entry.name):
+                            checkpoints.append({"filename": entry.name, "size_bytes": entry.stat().st_size})
                 self.send_json(200, {
                     "revision": stored["revision"], "legacy_profiles": legacy,
                     "targets": target_rows, "migratable_target_count": len(targets),
+                    "checkpoints": sorted(checkpoints, key=lambda item: item["filename"], reverse=True)[:20],
                 })
             except (OSError, ValueError):
                 self.send_json(503, {"error": "Legacy profile migration inventory is unavailable."})
@@ -3349,7 +3356,7 @@ class Handler(BaseHTTPRequestHandler):
                             discovered_commands.append({
                                 "name": name[:160],
                                 "id": provider_id[:256] if isinstance(provider_id, str) else "",
-                                "identity": ("streamerbot:command:" + provider_id[:160]) if isinstance(provider_id, str) and provider_id else ("streamerbot:command-name:" + name[:140]),
+                                "identity": streamerbot_command_profile_id(provider_id, name),
                             })
                 discovered_redeems = []
                 redeem_discovery = "unavailable"
