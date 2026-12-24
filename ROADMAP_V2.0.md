@@ -19333,3 +19333,8 @@ The queue worker now treats any `BaseException` from the durable `running` journ
 ### Fatal durable-admission journal exception containment — 2026-12-24
 
 `submit()` now marks journal health degraded for any `BaseException` from the durable `pending` transition before re-raising. This handles ambiguous/partial admission writes consistently with fatal `running` and terminal journal failures; later submissions fail closed. Added a regression injecting `SystemExit` during pending persistence and checking propagated failure, degraded health, worker survival, no runner side effect and rejected subsequent admission. Test committed but not executed; exact-HEAD validation remains open.
+
+
+### Fatal cancellation journal exception containment — 2026-12-24
+
+Pending-job cancellation and shutdown cancellation now catch `BaseException` from durable terminal-state writes, mark journal health degraded while holding the scheduler condition lock, and continue in-memory cancellation/worker cleanup. This matches the fail-closed policy used by pending admission, running transition and worker terminal writes. Added regressions for direct pending cancellation and shutdown cancellation with `SystemExit` journal failures; tests are committed but not executed. Exact-HEAD compile, focused/full regression, container build/startup and release acceptance remain open.
