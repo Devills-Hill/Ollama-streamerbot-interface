@@ -173,6 +173,8 @@ class NativeDispatchService:
         ]
         if len(matches) != 1:
             return False, "unmatched_or_ambiguous"
+        if matches[0].get("mode") != "fixed_template":
+            return False, "unsupported_mode"
         event_context = dict(context) if isinstance(context, dict) else None
         if event_context is None:
             return False, "invalid_context"
@@ -206,6 +208,8 @@ class NativeDispatchService:
         ]
         if len(matches) != 1:
             return False, "unmatched_or_ambiguous"
+        if matches[0].get("mode") != "fixed_template":
+            return False, "unsupported_mode"
         event_context = dict(context) if isinstance(context, dict) else None
         if event_context is None:
             return False, "invalid_context"
