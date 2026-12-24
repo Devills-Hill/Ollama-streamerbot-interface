@@ -149,6 +149,10 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 - [ ] Reconcile `docs/V2.0_FEATURE_STATUS.md` and the parity/gap documents with actual source and executed tests.
 - [ ] Produce a ranked blocker list: security/data-loss/runtime blockers first, then core feature gaps, then usability gaps.
 
+
+
+**2026-12-24 startup blocker — duplicate `global` declaration:** local Docker logs at `develop` HEAD `0371c683` showed the backend could not start because `webapp.py` declared `global RECOVERY_COORDINATED_TRANSACTION` again after assigning it earlier in `do_POST`. Removed the two redundant declarations, retaining the first declaration in that method. Fix committed to `develop` as `3093eec58e018af155b2aca376bf1aecacdba16b`. Implementation committed; syntax compilation, focused recovery tests, container rebuild and startup verification remain pending on the user's updated checkout. Do not mark P0 startup accepted until those checks pass.
+
 **Exit gate:** exact-HEAD compile, regression, build and startup results are recorded; all failures have owners/next actions; no unverified item is described as passed.
 
 ### P0.2 — Fast local test feedback and actionable reports
