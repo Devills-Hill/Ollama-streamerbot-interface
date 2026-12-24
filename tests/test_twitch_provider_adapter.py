@@ -258,6 +258,24 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
         self.assertEqual(mapped["delivery_id"], "redeem-1")
 
+    def test_reward_redemption_update_maps_to_native_action_event(self):
+        from provider_contracts import NormalizedEvent
+        from twitch_provider_adapter import normalized_twitch_event_to_runtime
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption_update",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-24T12:15:00Z", delivery_id="update-1",
+            data={"broadcaster_user_id": "channel-1", "redemption_id": "redemption-1",
+                  "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+                  "user_input": "hello", "status": "fulfilled",
+                  "reward": {"id": "reward-1", "title": "Say hello", "prompt": "", "cost": 100}},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["type"], "RewardRedemptionUpdate")
+        self.assertEqual(mapped["data"]["redemption"]["status"], "fulfilled")
+        self.assertEqual(mapped["delivery_id"], "update-1")
+
     def test_normalized_event_mapper_rejects_unreviewed_event_types(self):
         from provider_contracts import NormalizedEvent
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
