@@ -5177,3 +5177,8 @@ Transport boundary: the parser retains no more than 64 KiB plus one overflow byt
 - [ ] Verify broadcaster OAuth revocation and reauthorization with controlled Twitch accounts. No GitHub Actions.
 
 **Safety boundary:** bot chat/follow/raid authorization remains independently validated. This change only refreshes the optional broadcaster-owned subscription path; it does not claim delivery replay or live authorization acceptance.
+
+
+## Native Twitch EventSub reconnect URL validation — 2026-12-24
+
+A lifecycle/security review found that reconnect URLs were restricted to Twitch's EventSub hostname and secure WebSocket scheme, but could still specify a nonstandard port or a different path on that host. The connection boundary now accepts only the EventSub `/ws` endpoint on the default secure port (or explicit 443), rejects malformed ports, and continues to allow Twitch reconnect query parameters. Added regressions for unexpected ports, paths, malformed ports and the documented reconnect endpoint. Tests are committed but **not executed**; live reconnect acceptance and full regression remain open.
