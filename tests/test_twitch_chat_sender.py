@@ -4,6 +4,7 @@ import requests
 
 from provider_contracts import OutboundMessage
 from twitch_chat_sender import SEND_CHAT_URL, TwitchChatSender
+from twitch_user_oauth import TwitchUserOAuthError, TwitchUserOAuthTransientError
 
 
 class FakeStore:
@@ -135,6 +136,30 @@ class TwitchChatSenderTests(unittest.TestCase):
         sender, session, _ = self.make_sender(tokens=tokens)
         result = sender.send_chat(OutboundMessage("twitch", "hello"))
         self.assertEqual(result.status, "permanent_failure")
+        self.assertEqual(session.calls, [])
+
+    def test_transient_token_refresh_failure_is_retryable_before_send(self):
+        class TransientTokens(FakeTokens):
+            def get_valid_access_token(self):
+                self.calls += 1
+                raise TwitchUserOAuthTransientError("private refresh details")
+        tokens = TransientTokens()
+        sender, session, _ = self.make_sender(tokens=tokens)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "retryable_failure")
+        self.assertNotIn("private refresh details", result.detail)
+        self.assertEqual(session.calls, [])
+
+    def test_permanent_token_failure_is_not_retryable(self):
+        class RejectedTokens(FakeTokens):
+            def get_valid_access_token(self):
+                self.calls += 1
+                raise TwitchUserOAuthError("private authorization details")
+        tokens = RejectedTokens()
+        sender, session, _ = self.make_sender(tokens=tokens)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertNotIn("private authorization details", result.detail)
         self.assertEqual(session.calls, [])
 
     def test_timeout_is_unknown_to_prevent_unsafe_retry(self):
