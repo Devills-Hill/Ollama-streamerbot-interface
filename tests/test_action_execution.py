@@ -623,3 +623,54 @@ class ConditionalElseBranchExecutionTests(unittest.TestCase):
 
     def test_false_condition_runs_else_branch_and_records_true_as_skipped(self):
         self._run_case(False, ["no"], {"yes"})
+
+
+class NativeActionFlowControlTests(unittest.TestCase):
+    def test_stop_flow_skips_remaining_siblings_and_nested_descendants(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("before", "test", {"value": "before"}),
+            step("stop", "flow.stop"),
+            step("after", "test", {"value": "after"}),
+            step("after-group", "group", {"random": False}, children=[
+                step("nested-after", "test", {"value": "nested"})
+            ]),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["before"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["stop"], StepExecutionStatus.COMPLETED)
+        self.assertEqual(statuses["after"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["after-group"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["nested-after"], StepExecutionStatus.SKIPPED)
+
+    def test_stop_flow_inside_nested_group_stops_parent_sequence(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("group", "group", {"random": False}, children=[
+                step("stop", "flow.stop"),
+                step("nested-after", "test", {"value": "nested"}),
+            ]),
+            step("parent-after", "test", {"value": "parent"}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, [])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["nested-after"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["parent-after"], StepExecutionStatus.SKIPPED)
+
+    def test_stop_flow_flag_does_not_leak_between_reused_contexts(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        engine = ActionExecutionEngine(registry)
+        context = ExecutionContext()
+        first = engine.execute(action([step("stop", "flow.stop")]), context=context)
+        second = engine.execute(action([step("after", "test", {"value": "second"})]), context=context)
+        self.assertEqual(first.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(second.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["second"])
