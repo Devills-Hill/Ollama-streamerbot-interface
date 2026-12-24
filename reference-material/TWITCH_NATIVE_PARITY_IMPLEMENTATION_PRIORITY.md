@@ -370,3 +370,8 @@ Restore-time candidate read/validation errors remain primary when descriptor clo
 ## P0 active-journal preview error precedence — 2026-12-24
 
 Preview read/validation errors for the active journal remain primary if descriptor close also fails; the close error is chained and the descriptor is closed once. Regression committed, not executed; exact-HEAD validation remains open.
+
+
+## P0 pre-restore backup source-read error precedence — 2026-12-24
+
+Pre-restore backup source read/validation errors remain primary when descriptor close also fails; close failure is chained and close is attempted once. Regression committed, not executed; exact-HEAD validation remains open.
