@@ -2573,3 +2573,43 @@ class JournalBoundedReadRaceTests(unittest.TestCase):
                 self.assertEqual(journal._read()["records"], [])
 
             self.assertEqual(requested, [journal_module.MAX_BYTES + 1])
+
+
+class JournalWriteRawDescriptorCleanupTests(unittest.TestCase):
+    def _exercise_setup_failure(self, failure_patch):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = ActionInvocationJournal(Path(directory) / "invocations.json")
+            real_mkstemp = tempfile.mkstemp
+            real_close = os.close
+            captured = []
+            close_attempts = []
+
+            def capture_mkstemp(*args, **kwargs):
+                fd, name = real_mkstemp(*args, **kwargs)
+                captured.append((fd, name))
+                return fd, name
+
+            def tracked_close(fd):
+                if captured and fd == captured[0][0]:
+                    close_attempts.append(fd)
+                return real_close(fd)
+
+            with patch.object(journal_module.tempfile, "mkstemp", side_effect=capture_mkstemp):
+                with patch.object(journal_module.os, "close", side_effect=tracked_close):
+                    with failure_patch:
+                        with self.assertRaises(OSError):
+                            journal._write(journal_module.ActionInvocationJournal._empty())
+
+            self.assertEqual(len(captured), 1)
+            self.assertEqual(close_attempts, [captured[0][0]])
+            self.assertFalse(Path(captured[0][1]).exists())
+            with self.assertRaises(OSError):
+                os.fstat(captured[0][0])
+
+    def test_fchmod_failure_closes_raw_temp_descriptor(self):
+        with patch.object(journal_module.os, "fchmod", side_effect=OSError("injected fchmod failure")) as failure:
+            self._exercise_setup_failure(failure)
+
+    def test_fdopen_failure_closes_raw_temp_descriptor(self):
+        with patch.object(journal_module.os, "fdopen", side_effect=OSError("injected fdopen failure")) as failure:
+            self._exercise_setup_failure(failure)
