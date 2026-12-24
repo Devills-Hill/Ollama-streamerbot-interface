@@ -413,6 +413,10 @@ The report's Python compile diagnostics identified malformed test source in five
 
 **2026-12-24 Native Actions indexed file-read outputs — implemented, untested:** closed the documented Core file-read indexed-output gap without removing the existing native aggregate results. `file.read_lines` now writes each parsed/typed line to `<variable_name>0...` while retaining the array, `fileFound` and `lineCount`. `file.read_random_line` now writes the selected values to zero-based numbered suffixes, and emits matching `<variable_name>Number...` variables with zero-based source indices; its existing aggregate and indices arrays remain. Both parity references now record the native mapping. No tests, compilation, build, browser or runtime checks were run per owner direction. Exact upstream defaults, random selection and coercion edge cases remain open. Implementation commits: `cadd1ebd1370bbe03b4c4d7f7cc8027c65ce2809` (runtime and parity/status documentation), `2e859b432b940e67c809ef6e6b56f8584f52b83e` (preserve multi-line random aggregate output while adding indexed aliases), `6f58c781f3a633683ca57d67066402b85620a87c` (bound indexed variable-name lengths). Files: `action_service.py`, `action_definitions.py`, `reference-material/CORE_SUBACTION_PARITY.md`, `reference-material/CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`, `docs/V2.0_FEATURE_STATUS.md`, `ROADMAP_V2.0.md`.
 
+
+
+**2026-12-24 Run Action variable return — implemented, untested:** successful inline `action.run` now merges variables written by the nested action's local variable scope into the calling action. Inherited caller variables are not redundantly copied; nested argument frames remain isolated. Failed, cancelled or safety-interlock-rejected nested runs do not publish partial results. The documented Run Action Immediately/independent-queue mode and exact imported source selector mapping remain open. No tests/builds/browser checks were run per owner direction.
+
 **Outcome:** users can build and run the agreed core automation workflows natively.
 
 - [ ] Audit the supplied reference archive and current source into one canonical trigger/sub-action/argument parity matrix.

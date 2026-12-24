@@ -19,7 +19,7 @@
 | `core/action-queues/set-action-queue-pause-state` | Set Action Queue Pause State | `queue.pause` / `queue.resume` — pause or resume admission to worker execution for a named queue (or all queues); already-running jobs continue. Native analogue only; exact upstream state semantics remain unverified. |
 | `core/actions/get-action-group-state` | Get Action Group State | No verified native mapping; unsupported for compatibility claims. |
 | `core/actions/get-action-state` | Get Action State | No verified native mapping; unsupported for compatibility claims. |
-| `core/actions/run-action` | Run Action | `action.run` — Native analogue; serialized config and behavioral parity unverified. |
+| `core/actions/run-action` | Run Action | `action.run` — inline nested execution now returns child-local variables to the caller after successful completion; child arguments remain isolated. Immediate-vs-independent-queue mode and source selector/import mapping remain open. |
 | `core/actions/set-action-group-state` | Set Action Group State | No verified native mapping; unsupported for compatibility claims. |
 | `core/actions/set-action-state` | Set Action State | No verified native mapping; unsupported for compatibility claims. |
 | `core/actions/set-sub-action-state` | Set Sub-Action State | No verified native mapping; unsupported for compatibility claims. |

@@ -672,6 +672,16 @@ class NativeActionService:
                 return StepExecutionOutcome("Nested action context is invalid.")
             if result.status is not ActionExecutionStatus.COMPLETED:
                 return StepExecutionOutcome("Nested action did not complete.")
+            if cancellation.is_set() or not _safety_check_allows(safety_check):
+                return StepExecutionOutcome("Nested action results were not returned because execution was cancelled or safety interlocks changed.")
+            # Streamer.bot Run Action exposes variables created by the invoked
+            # action to its caller. Merge only the child's local writes: inherited
+            # caller values are already visible and must not be copied back.
+            try:
+                for variable_name, variable_value in child_context.variables.snapshot(include_parent=False).items():
+                    context.variables.set(variable_name, variable_value)
+            except (TypeError, ValueError):
+                return StepExecutionOutcome("Nested action variables could not be returned to the calling action.")
             return None
 
         def send_chat(config: Mapping[str, Any], context: ExecutionContext,

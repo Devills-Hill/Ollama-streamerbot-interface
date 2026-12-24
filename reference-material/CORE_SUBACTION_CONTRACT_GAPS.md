@@ -113,3 +113,10 @@ All five prior mappings remain **partial conceptual analogues only**. In particu
 5. Controlled acceptance against the reference application's observable behavior where documentation is insufficient.
 
 No implementation behavior was changed by this audit. No tests were run. The ZIP is a historical reference snapshot, not the current repository checkout.
+
+
+## Run Action — caller-visible variable return (2026-12-24)
+
+The native executor now implements the documented variable-return behavior for successful inline nested execution. After the child action completes, only values written into its local variable scope are merged into the caller's variable scope. Inherited caller values are not redundantly copied, and child argument frames remain isolated. Failed, cancelled or safety-interlock-rejected child executions do not publish partial variable results.
+
+The documented `Run Action Immediately` switch and independent queued invocation mode are still not mapped. Source selector/import serialization and exact collision behavior for returned variables remain open. This increment closes the explicit successful-child-variable visibility gap only; it does not claim full Run Action parity.
