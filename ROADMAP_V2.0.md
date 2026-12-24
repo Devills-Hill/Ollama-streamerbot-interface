@@ -6068,3 +6068,8 @@ The candidate-copy path already reported directory `fsync()` failure after atomi
 ## Candidate publication tracking correction — 2026-12-24
 
 A follow-up exact-source review caught an ordering defect in the newly added late-close reporting path: the candidate digest was referenced before assignment, and the post-rename publication flag was not set. Both are corrected: the digest is computed before publication metadata is recorded, and the durability-uncertain close path is enabled only after `os.rename()` succeeds. The existing injected-close regression exercises the resulting published-candidate identity path. Source correction committed; execution remains pending.
+
+
+## Candidate descriptor close must not be retried — 2026-12-24
+
+Review of the candidate writer found that a failed `os.close(destination_fd)` left its `descriptor_open` flag true, causing the exception handler to retry the same numeric descriptor. Close failure can leave descriptor ownership ambiguous; retrying may close an unrelated descriptor if the number has been reused. The writer now marks the descriptor as no longer retryable before making the close call. A failed close therefore triggers temporary-file cleanup without a second close attempt, and publication does not proceed. Added a regression that simulates close-after-release, asserts exactly one close attempt, and checks that no candidate or temporary file remains. Source/test committed; execution remains pending.
