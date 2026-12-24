@@ -490,6 +490,10 @@ Commits: service implementation `8f8111919274f39a441557b87707bd2d3b78b13c`, impo
 
 **2026-12-24 Commands & Redeems durable-dedupe diagnostics — implemented, untested:** `NativeDispatchService.diagnostics_snapshot()` now reports a distinct `dedupe_status` (`disabled`, `healthy` or `degraded`) plus validated revision, retained-fingerprint count and retention limit from the durable store. Dedupe claim/release failures no longer contaminate `history_status`; diagnostic output contains no provider delivery IDs, fingerprints, filesystem paths or exception text. Added regressions for healthy bounded metrics, fatal claim separation and snapshot failure redaction. Tests, compilation, build, browser and live-provider checks remain deferred by owner direction. Files: `command_redeem_service.py`, `tests/test_command_redeem_service.py`. Durable replay suppression remains bounded by the configured FIFO retention window, not exactly-once execution.
 
+
+
+**2026-12-24 Commands & Redeems persistence readiness integration — implemented, untested:** per-profile readiness now includes stable warnings when dispatch history or durable delivery deduplication is degraded/unavailable. A profile can no longer be shown as ready solely because workers and history are healthy while the durable replay-suppression store is disabled or degraded. The warning helper fails closed for missing/malformed diagnostics and exposes only fixed reason codes. Regression coverage added for healthy, degraded, disabled and unavailable states. Tests remain deferred; no browser/runtime checks performed.
+
 ## 6. Work-package definition of done
 
 A work package is complete only when all applicable items are satisfied:
