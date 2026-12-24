@@ -109,7 +109,6 @@ def save_twitch_credentials(data_dir: Path, payload: object, *, clear: bool = Fa
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
-        os.chmod(path, 0o600)
     except Exception:
         try:
             os.unlink(temporary)
