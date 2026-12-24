@@ -2729,7 +2729,8 @@ class NativeEventQueueShutdownContentionTests(unittest.TestCase):
             self.assertFalse(result["accepted"])
             snapshot = runtime.snapshot()
             self.assertEqual(snapshot["event_queue_depth"], 0)
-            self.assertEqual(snapshot["dropped_events"], 1)
+            self.assertEqual(snapshot["stale_connection_events"], 1)
+            self.assertEqual(snapshot["dropped_events"], 0)
         finally:
             runtime.native_action_service.shutdown()
 
