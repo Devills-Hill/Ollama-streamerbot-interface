@@ -375,3 +375,8 @@ Preview read/validation errors for the active journal remain primary if descript
 ## P0 pre-restore backup source-read error precedence — 2026-12-24
 
 Pre-restore backup source read/validation errors remain primary when descriptor close also fails; close failure is chained and close is attempted once. Regression committed, not executed; exact-HEAD validation remains open.
+
+
+### V2.0 P0 recovery follow-up — 2026-12-24
+
+The restore path's initial active-journal confirmation read now checks descriptor stability and preserves read-error precedence over a simultaneous close failure. Regression committed but not executed. This does not change Twitch native parity or live-provider acceptance; P0 validation remains outstanding.
