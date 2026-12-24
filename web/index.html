@@ -71,6 +71,7 @@
    <div class="workspace-subnav" data-workspace-subnav="actions"><div class="system-nav-group" role="group" aria-label="Actions and queues">
     <span>ACTIONS &amp; QUEUES</span>
     <button type="button" data-workspace-panel-link="actions-editor">Action editor</button>
+    <button type="button" data-workspace-panel-link="membership-groups-workspace">Viewer membership groups</button>
     <button type="button" data-workspace-panel-link="actions-queues">Queues</button>
     <button type="button" data-workspace-panel-link="actions-pending">Pending</button>
     <button type="button" data-workspace-panel-link="actions-history">History</button>
@@ -275,6 +276,17 @@
    <div id="actions-catalogue-results" class="muted" role="list" aria-live="polite">Loading reference catalogue…</div>
   </details></section>
  </div><p class="muted">Parity target: action groups and options, trigger assignment/testing, searchable categorized sub-actions, nested groups, ordering/drag-and-drop, random weights, concurrent execution, queues, pending work, execution history, variable inspection, import/export and undo/redo. All execution will use native services and existing safety controls.</p>
+</section>
+<section id="membership-groups-workspace" class="card" data-tab-section="actions" hidden role="tabpanel" aria-labelledby="tab-actions" data-workspace-panel>
+ <h2>Viewer membership groups</h2>
+ <p class="muted">Maintain provider-scoped viewer groups for Native Actions conditions. Membership is keyed by provider, platform, broadcaster account ID and immutable provider user ID; login and display name are labels only.</p>
+ <div class="row" style="gap:8px;flex-wrap:wrap"><button id="membership-groups-refresh" type="button" class="secondary">Refresh</button><span id="membership-groups-status" class="muted" role="status" aria-live="polite">Loading membership groups…</span></div>
+ <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><label for="membership-group-new-name">New group</label><input id="membership-group-new-name" maxlength="80" placeholder="Group name"><button id="membership-group-create" type="button">Create group</button></div>
+ <hr><div class="row" style="gap:8px;flex-wrap:wrap"><label for="membership-group-select">Selected group</label><select id="membership-group-select"><option value="">No groups</option></select><input id="membership-group-rename" maxlength="80" placeholder="Rename selected group"><button id="membership-group-rename-button" type="button" class="secondary">Rename</button><button id="membership-group-delete" type="button" class="secondary">Delete</button></div>
+ <p id="membership-group-summary" class="muted">Select a group to inspect its members.</p>
+ <h3>Add viewer by immutable identity</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
+ <label>Provider<input id="membership-member-provider" maxlength="48" value="twitch"></label><label>Platform<input id="membership-member-platform" maxlength="48" value="twitch"></label><label>Broadcaster account ID<input id="membership-member-account" maxlength="256"></label><label>Provider user ID<input id="membership-member-user" maxlength="256"></label><label>Login (optional)<input id="membership-member-login" maxlength="128"></label><label>Display name (optional)<input id="membership-member-display" maxlength="128"></label></div>
+ <button id="membership-member-add" type="button">Add viewer</button><h3>Members</h3><div id="membership-group-members" class="grid"><p class="muted">No group selected.</p></div>
 </section>
 <section id="actions-queues" class="card" data-tab-section="actions" hidden role="tabpanel" aria-labelledby="tab-actions" data-workspace-panel><h2>Action queues</h2><p class="muted">Named queues, blocking/sequential execution, pause/resume, queue status and runtime health.</p><div class="row" style="gap:8px;align-items:center;margin:12px 0"><button type="button" id="actions-queues-refresh">Refresh queues</button><span id="actions-queues-status" class="muted" role="status" aria-live="polite"></span></div><section class="card" aria-labelledby="actions-queue-policy-heading"><h3 id="actions-queue-policy-heading">Per-action fairness policy</h3><p class="muted">Set the maximum share of pending plus running slots and concurrent workers one action may consume in each queue. Changes require an idle queue and apply immediately; current policies reset when the runtime is recreated.</p><div id="actions-queue-policy-help" class="muted">Choose Configure on a queue below to edit its policy.</div>
 <div id="actions-queue-policy-recovery" class="muted" role="status" aria-live="polite">Queue policy recovery status will appear when the runtime initializes.</div>
