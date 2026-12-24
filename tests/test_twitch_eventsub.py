@@ -1660,6 +1660,59 @@ class TwitchEventSubReconnectReconciliationTests(unittest.TestCase):
         self.assertEqual(client._session_id, "handoff-session")
 
 
+class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
+    def test_fatal_old_socket_close_does_not_discard_successful_handoff(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        connected_urls = []
+        states = []
+
+        class Socket:
+            def __init__(self, *, fatal_close=False):
+                self.fatal_close = fatal_close
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+                if self.fatal_close:
+                    raise SystemExit("sensitive retired socket failure")
+
+        class Worker(TwitchEventSubWebSocketClient):
+            def __init__(self):
+                self.serve_count = 0
+                super().__init__(
+                    broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    subscription_client=FakeSubscriptionClient(),
+                    on_event=lambda event: True,
+                    on_status=lambda state, detail="": states.append(state),
+                    websocket_factory=lambda *args, **kwargs: Socket(),
+                    sleeper=lambda delay: None,
+                )
+
+            def _connect(self, url):
+                connected_urls.append(url)
+                return Socket(fatal_close=len(connected_urls) == 1)
+
+            def _welcome(self, sock, **kwargs):
+                return ("initial-session" if "old_socket" not in kwargs
+                        else "handoff-session", 10)
+
+            def _serve(self, sock):
+                self.serve_count += 1
+                if self.serve_count == 1:
+                    raise _ReconnectRequested(reconnect_url)
+                self._stop.set()
+
+        client = Worker()
+        client._run()
+
+        self.assertEqual(client.serve_count, 2)
+        self.assertEqual(connected_urls, [EVENTSUB_URL, reconnect_url])
+        self.assertEqual(client._session_id, "handoff-session")
+        self.assertIn("connected", states)
+        self.assertNotIn("reconnecting", states)
+        self.assertEqual(client.state, "stopped")
+
+
 class TwitchEventSubReconnectHandoffFailureTests(unittest.TestCase):
     def test_failed_reconnect_handoff_falls_back_to_fresh_session(self):
         reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
