@@ -1120,8 +1120,14 @@ class TwitchEventSubWebSocketClient:
                 getattr(reconciliation_client, "reconcile_subscriptions", None)):
             value = {}
             reconcile = reconciliation_client.reconcile_subscriptions
-            for desired in desired_specs:
+            for index, desired in enumerate(desired_specs):
                 event_type = desired["type"]
+                if self._stop.is_set():
+                    for pending in desired_specs[index:]:
+                        value[pending["type"]] = {
+                            "status": "unavailable", "reason": "ShutdownRequested",
+                        }
+                    break
                 try:
                     state = reconcile([desired], session_id=kwargs["session_id"])
                     if state.get("missing"):
