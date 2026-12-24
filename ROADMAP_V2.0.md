@@ -19302,3 +19302,6 @@ Pinned-directory cleanup follow-up: ownership is relinquished before closing the
 - Evidence preservation now retains the original destination write/fsync exception if closing the evidence-file descriptor also fails; the close error is chained and the descriptor is not retried.
 - Added a regression injecting a destination write failure and close-after-release failure, asserting one close attempt, bounded failure reporting, unchanged source bytes and removal of the incomplete evidence artifact.
 - Focused and exact-HEAD tests remain unexecuted; P0 validation remains open.
+### 2026-12-24 — Queue worker isolation durable-outcome regression
+
+Extended the fatal-runner regression with a recording invocation journal. It asserts the durable state sequence is exactly pending → running → failed and that journal health remains healthy after a caught SystemExit. This closes a coverage gap in the previous worker-isolation test, which proved thread survival but did not inspect persisted terminal state. Test remains unexecuted; P0.1 exact-HEAD validation remains open.
