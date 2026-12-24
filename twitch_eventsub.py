@@ -590,6 +590,8 @@ class TwitchEventSubSubscriptionClient:
                 status = record["status"]
                 kind = record["type"]
                 accepted_session = record["transport"]["session_id"]
+            except requests.RequestException:
+                raise TwitchEventSubTransientError("Twitch EventSub subscription response failed.") from None
             except (ValueError, TypeError, KeyError, IndexError, RecursionError):
                 raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
             if (not isinstance(subscription_id, str) or not subscription_id
@@ -681,6 +683,8 @@ class TwitchEventSubSubscriptionClient:
                         raise ValueError
                     seen_cursors.add(next_cursor)
                     cursor = next_cursor
+                except requests.RequestException:
+                    raise TwitchEventSubTransientError("Twitch EventSub inventory response failed.") from None
                 except (ValueError, TypeError, KeyError, RecursionError):
                     raise TwitchEventSubError("Twitch returned an invalid EventSub inventory.") from None
             finally:
