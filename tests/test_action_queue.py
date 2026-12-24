@@ -122,6 +122,34 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         finally:
             scheduler.shutdown(wait=True, timeout=1.0)
 
+    def test_worker_initiated_shutdown_still_reports_other_worker_timeout(self):
+        scheduler = ActionQueueScheduler(default_capacity=4, default_workers=2)
+        blocked_started = threading.Event()
+        release_blocked = threading.Event()
+        shutdown_completed = threading.Event()
+        observed_timeout = []
+
+        def blocked_runner(_cancel):
+            blocked_started.set()
+            release_blocked.wait(2)
+
+        def shutdown_runner(_cancel):
+            scheduler.shutdown(wait=True, timeout=0.05)
+            observed_timeout.append(scheduler.lifecycle_snapshot()["last_shutdown_wait_timed_out"])
+            shutdown_completed.set()
+
+        try:
+            scheduler.submit("blocked", blocked_runner)
+            self.assertTrue(blocked_started.wait(1))
+            scheduler.submit("self-shutdown", shutdown_runner)
+            self.assertTrue(shutdown_completed.wait(1))
+            self.assertEqual(observed_timeout, [True])
+        finally:
+            release_blocked.set()
+            scheduler.shutdown(wait=True, timeout=2)
+        self.assertFalse(scheduler.lifecycle_snapshot()["last_shutdown_wait_timed_out"])
+        self.assertTrue(scheduler.is_stopped)
+
     def test_configure_many_applies_all_policies_atomically(self):
         self.scheduler.configure("alerts", capacity=8, workers=2)
         self.scheduler.configure_many([
