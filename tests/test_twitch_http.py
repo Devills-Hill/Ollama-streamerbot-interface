@@ -28,7 +28,7 @@ class BoundedHTTPJSONTests(unittest.TestCase):
 
     def test_rejects_invalid_response_limits(self):
         response = FakeResponse([b"{}"])
-        for value in (True, False, 0, -1, 1.5, "10", None):
+        for value in (True, False, 0, -1, 1.5, "10", None, 65_537, 10 ** 1000):
             with self.subTest(max_bytes=value):
                 with self.assertRaisesRegex(ValueError, "response limit"):
                     read_bounded_json(response, value)
