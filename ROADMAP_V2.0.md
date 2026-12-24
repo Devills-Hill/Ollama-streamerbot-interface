@@ -5983,3 +5983,10 @@ A recovery-boundary review found that a permission failure while creating the pr
 ## Startup inventory for unverified forensic evidence remnants — 2026-12-24
 
 A recovery review found that a failed forensic evidence write followed by failed cleanup could leave a partial `.evidence` file that was not represented in startup recovery diagnostics. Added a bounded, read-only inventory for ordinary evidence filenames in the private recovery directory. Startup reports filename, size and an explicitly `unverified`/unsafe category without opening, hashing, modifying or promoting these files; pre-restore backups retain their separate checksum-verification inventory. Added a regression proving a partial evidence remnant is surfaced while its bytes and metadata remain unchanged. Tests committed but not executed; Phase 0 exact-HEAD validation remains open.
+
+
+### Startup evidence inventory fail-closed boundary — 2026-12-24
+
+- [x] Correct the unavailable-journal sentinel constructor so its unverified-evidence inventory parameter is defined and can be retained in recovery snapshots.
+- [x] Add regressions for symlinked evidence entries, symlinked recovery directories, the 16-entry inventory bound/truncation signal, and unavailable-sentinel snapshot propagation.
+- [ ] Execute focused journal tests and exact-HEAD full regression; no passing result is claimed.
