@@ -213,7 +213,7 @@ TWITCH_USER_OAUTH = TwitchUserOAuthClient(DATA_DIR)
 TWITCH_BROADCASTER_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR, prefix="twitch-broadcaster-oauth-pending-")
 TWITCH_BROADCASTER_OAUTH = TwitchUserOAuthClient(
     DATA_DIR, token_file="twitch-broadcaster-user-token.json",
-    required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips", "channel:manage:redemptions"}),
+    required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips", "channel:manage:redemptions", "channel:read:ads"}),
 )
 TWITCH_MODERATION_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(
     DATA_DIR, prefix="twitch-moderation-oauth-pending-"
@@ -3109,7 +3109,7 @@ class Handler(BaseHTTPRequestHandler):
                 if oauth_client is TWITCH_MODERATION_OAUTH:
                     status["required_scopes"] = ["moderator:manage:banned_users"]
                 if oauth_client is TWITCH_BROADCASTER_OAUTH:
-                    status["required_scopes"] = ["channel:read:subscriptions", "channel:read:redemptions"]
+                    status["required_scopes"] = ["channel:read:subscriptions", "channel:read:redemptions", "channel:read:ads"]
                 self.send_json(200, status)
             except (OSError, ValueError, TypeError):
                 self.send_json(500, {"error": "Twitch account status could not be read safely."})
