@@ -447,13 +447,22 @@ class ActionInvocationJournal:
             if os.name == "posix":
                 parent_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
                 parent_fd = os.open(self.path.parent, parent_flags)
+                directory_sync_error = None
                 try:
                     # Treat directory-entry durability as part of the commit.
                     # If this fails after replace, callers conservatively treat
                     # the write as uncertain and must not start new side effects.
                     os.fsync(parent_fd)
+                except BaseException as exc:
+                    directory_sync_error = exc
+                    raise
                 finally:
-                    os.close(parent_fd)
+                    try:
+                        os.close(parent_fd)
+                    except BaseException as close_exc:
+                        if directory_sync_error is not None:
+                            raise directory_sync_error from close_exc
+                        raise
         except BaseException as exc:
             write_error = exc
             try:
