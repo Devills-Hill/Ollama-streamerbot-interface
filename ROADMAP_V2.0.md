@@ -4746,3 +4746,4 @@ Operator workflow: create a separate candidate, repair it manually while retaini
 - [x] Count stale native callbacks separately from queue saturation.
 - [x] Add regression coverage proving a superseded native callback is rejected and leaves the queue unchanged.
 - [ ] Execute runtime lifecycle and EventSub reconnect tests, including stop/restart races. No GitHub Actions.
+- [x] Strengthen the stale-callback regression to exercise the actual runtime Stop lifecycle rather than manually changing the generation counter.
