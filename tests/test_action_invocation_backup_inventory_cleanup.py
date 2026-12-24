@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,7 +56,7 @@ class BackupInventoryCleanupTests(unittest.TestCase):
 
             def close_directory_then_report_error(fd):
                 nonlocal failed
-                is_directory = os.path.isdir(f"/proc/self/fd/{fd}") if os.path.exists("/proc/self/fd") else False
+                is_directory = stat.S_ISDIR(os.fstat(fd).st_mode)
                 real_close(fd)
                 if is_directory and not failed:
                     failed = True
