@@ -1511,3 +1511,51 @@ class TwitchEventSubOptionalSubscriptionIsolationTests(unittest.TestCase):
         self.assertEqual(client.optional_subscription_status, {})
         self.assertEqual(client.broadcaster_subscriptions_status, "unavailable")
         self.assertEqual(client.broadcaster_subscriptions_error, "")
+
+
+class TwitchEventSubReconnectStopOwnershipTests(unittest.TestCase):
+    def test_stop_closes_replacement_socket_while_welcome_is_pending(self):
+        welcome_entered = threading.Event()
+        release_welcome = threading.Event()
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
+        sockets = []
+
+        class Socket:
+            def __init__(self):
+                self.closed = threading.Event()
+            def close(self):
+                self.closed.set()
+
+        def connect(url):
+            sock = Socket()
+            sockets.append(sock)
+            return sock
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            websocket_factory=connect,
+        )
+        welcome_count = []
+        def welcome(sock, **kwargs):
+            welcome_count.append(sock)
+            if len(welcome_count) == 1:
+                return "initial-session", 10
+            welcome_entered.set()
+            release_welcome.wait(timeout=2)
+            return "replacement-session", 10
+        def serve(sock):
+            raise _ReconnectRequested(reconnect_url)
+        client._welcome = welcome
+        client._serve = serve
+        client.start()
+        self.assertTrue(welcome_entered.wait(timeout=1))
+        self.assertEqual(len(sockets), 2)
+        replacement = sockets[1]
+        client.stop(timeout=0.01)
+        self.assertTrue(replacement.closed.is_set())
+        release_welcome.set()
+        thread = client._thread
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        self.assertIsNone(client._socket)
