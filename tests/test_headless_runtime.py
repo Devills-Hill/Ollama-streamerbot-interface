@@ -3142,6 +3142,16 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(adapter.sent, [])
 
         set_emergency_stop(runtime.data_dir, False)
+        settings["chat_output_enabled"] = False
+        self.assertFalse(runtime._send_runtime_message(
+            "permission-blocked event", runtime.session_generation,
+            output_kind="event", event_source="Twitch", event_type="Follow",
+        ))
+        entry = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual((entry["kind"], entry["status"], entry["reason"]),
+                         ("event", "permanent_failure", "authorization_blocked"))
+
+        settings["chat_output_enabled"] = True
         runtime.native_twitch_adapter = FakeAdapter(False)
         self.assertFalse(runtime._send_runtime_message(
             "disconnected event", runtime.session_generation,
