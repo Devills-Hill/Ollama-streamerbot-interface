@@ -5843,3 +5843,11 @@ class ReusableSubactionSetSaveReconciliationTests(unittest.TestCase):
             block = source[source.index(start):source.index(end)]
             self.assertIn("data.audit_recorded===false", block)
             self.assertIn('handleReusableSetMutationError(error,"save")', block)
+
+    def test_revision_conflict_refreshes_library_before_retry_guidance(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        handler = source[source.index("const handleReusableSetMutationError="):source.index("const regenerateSubactionIds=")]
+        conflict = handler[handler.index("if(error.status===409)"):handler.index("if(!error.status||error.status>=500)")]
+        self.assertIn("loadSubactionSets({duringWrite:true})", conflict)
+        self.assertIn("latest library has been loaded", conflict)
+        self.assertIn("was rejected without applying your stale revision", conflict)
