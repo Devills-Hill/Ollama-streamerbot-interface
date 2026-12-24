@@ -256,3 +256,6 @@ A follow-up parser-boundary review found that deeply nested but byte-bounded JSO
 ## P1 follow-up — runtime replay must account for every admitted event
 
 The HeadlessRuntime replay harness previously could return success when an admitted event was silently ignored without raising. It now distinguishes intentional duplicate suppression from handled events and rejects any fixture where those outcomes do not account for every admitted event. A no-op-handler regression is committed. Focused and full test execution remain outstanding under P0; this is not live Twitch acceptance.
+
+
+**P1 forensic recovery diagnostics follow-up:** evidence preservation now reports destination permission/storage failures as `preservation_failed` rather than incorrectly labelling the source journal unsafe. A regression verifies failed destination preparation leaves the original bytes untouched and explicitly reports that evidence was not preserved. Source/test commits are present; tests remain unexecuted. This does not close the P0 exact-HEAD verification gate.
