@@ -33,8 +33,8 @@
 | `core/csharp/execute-csharp-code` | Execute C# Code | No verified native mapping; unsupported for compatibility claims. |
 | `core/csharp/execute-csharp-method` | Execute C# Method | No verified native mapping; unsupported for compatibility claims. |
 | `core/delay` | Delay | `delay` — Native analogue; timing/flow semantics not yet parity-verified. |
-| `core/file-io/file-exists` | File Exists | No verified native mapping; unsupported for compatibility claims. |
-| `core/file-io/folder-exists` | Folder Exists | No verified native mapping; unsupported for compatibility claims. |
+| `core/file-io/file-exists` | File Exists | file.exists — implemented sandboxed boolean check under data/action-files; variable defaults to fileExists. Not compatible with arbitrary host paths. |
+| `core/file-io/folder-exists` | Folder Exists | folder.exists — implemented sandboxed boolean check under data/action-files; variable defaults to folderExists. Not compatible with arbitrary host paths. |
 | `core/file-io/read-lines-from-file` | Read Lines From File | No verified native mapping; unsupported for compatibility claims. |
 | `core/file-io/read-random-line-from-file` | Read Random Lines From File | No verified native mapping; unsupported for compatibility claims. |
 | `core/file-io/read-specific-line-from-file` | Read Specific Line From File | No verified native mapping; unsupported for compatibility claims. |
@@ -440,3 +440,8 @@ Cross-cutting P0 scheduler reliability: fatal journal exceptions during direct p
 
 
 Cross-cutting P0 scheduler reliability: added regression coverage proving an invocation journal already unavailable at scheduler construction keeps admission fail-closed, exposes restart-required health, and receives no writes. Test committed, not executed; shared runtime reliability, not Core sub-action parity.
+
+
+## 2026-12-24 native file/folder existence slice
+
+Implemented the two read-only existence operations as native file.exists and folder.exists sub-actions. Both write a boolean into the execution-local variable scope and accept an optional result variable name. Paths are relative to the application-owned data/action-files directory; absolute paths, drive-qualified paths, empty/dot/parent segments and resolved targets outside the sandbox are rejected. No file contents are read and no arbitrary host path access is exposed. The Actions editor exposes both types and their sandbox requirements. Offline action replay receives its own temporary file sandbox. This is a deliberately narrower native contract than Streamer.bot's arbitrary file picker/path behavior; it does not claim full file-I/O parity. Read-line, random-line, specific-line and write operations remain unsupported.
