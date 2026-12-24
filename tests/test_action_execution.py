@@ -25,6 +25,12 @@ def step(step_id, step_type, config=None, *, enabled=True, children=None):
 
 
 class NativeActionExecutionContractTests(unittest.TestCase):
+    def test_execution_budget_rejects_non_finite_and_unrepresentable_values(self):
+        for value in (float("nan"), float("inf"), float("-inf"), 0, -1, 60.1, True, "1", 10 ** 10000):
+            with self.subTest(max_seconds=repr(value)[:40]):
+                with self.assertRaises(ValueError):
+                    ActionExecutionEngine(SubActionExecutorRegistry(), max_seconds=value)
+
     def test_engine_has_no_default_executors_and_fails_closed(self):
         registry = SubActionExecutorRegistry()
         self.assertEqual(registry.supported_types(), ())
