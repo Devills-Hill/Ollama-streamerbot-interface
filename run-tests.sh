@@ -278,6 +278,33 @@ case "$MODE" in
     fi ;;
 esac
 
+# unittest exits successfully when discovery finds zero tests. Treat that as a
+# failed selection rather than allowing an empty focused/smoke run to go green.
+if [[ "$PYTHON_STATUS" -eq 0 ]]; then
+  if ! "$PYTHON" - "$PYTHON_LOG" "$MODE" <<'PY'
+import pathlib
+import re
+import sys
+
+log = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+mode = sys.argv[2]
+counts = [int(value) for value in re.findall(r"(?m)^Ran (\d+) tests? in ", log)]
+expected_runs = 6 if mode == "--smoke" else 1
+if len(counts) != expected_runs or any(count == 0 for count in counts):
+    print(
+        f"ERROR: expected {expected_runs} non-empty unittest run(s), "
+        f"found {len(counts)} run(s) with counts {counts}.",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+PY
+  then
+    PYTHON_STATUS=1
+    printf 'Test selection completed without executing the expected test count.\n' >> "$FAILURES"
+    printf 'Zero-test or missing unittest run detected; see python-tests.txt.\n' >> "$PYTHON_LOG"
+  fi
+fi
+
 # First-run test environments may emit the generated dashboard bearer token
 # into captured application logs. Redact it before reports, failure extraction,
 # ZIP creation, or any other report artifact can expose it.
