@@ -2860,5 +2860,32 @@ class NativeEventAdmissionLockTests(unittest.TestCase):
             self.assertFalse(worker.is_alive())
             runtime.native_action_service.shutdown()
 
+class NativeTwitchShutdownStateTests(unittest.TestCase):
+    def test_terminal_worker_state_updates_after_runtime_generation_changes(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": True},
+            llama_url="http://llama:8080/v1", data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.stop_event.set()
+        runtime._connection_generation = 2
+        runtime.native_twitch_adapter = None
+        runtime.native_twitch_state = "stopping"
+        runtime._native_twitch_status("stopped", generation=1)
+        self.assertEqual(runtime.snapshot()["native_twitch_state"], "stopped")
+        runtime.native_action_service.shutdown()
+
+    def test_stale_nonterminal_worker_state_cannot_overwrite_runtime_state(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": True},
+            llama_url="http://llama:8080/v1", data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.stop_event.set()
+        runtime._connection_generation = 2
+        runtime.native_twitch_adapter = None
+        runtime.native_twitch_state = "stopping"
+        runtime._native_twitch_status("reconnecting", generation=1)
+        self.assertEqual(runtime.snapshot()["native_twitch_state"], "stopping")
+        runtime.native_action_service.shutdown()
+
 if __name__ == "__main__":
     unittest.main()
