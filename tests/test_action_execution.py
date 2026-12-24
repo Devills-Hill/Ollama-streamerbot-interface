@@ -313,6 +313,44 @@ class LiveProgressObserverTests(unittest.TestCase):
 
 
 class ConditionalActionExecutionTests(unittest.TestCase):
+    def test_membership_group_condition_uses_provider_account_and_immutable_user_identity(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config["value"]))
+        seen = []
+        def resolver(group_id, arguments):
+            seen.append((group_id, arguments))
+            return arguments.get("actor_id") == "viewer-7"
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "membership_group", "group_id": "regulars", "operator": "is_member"},
+            "children": [step("inside", "test", {"value": "member"})],
+        }])
+        context = ExecutionContext(arguments={
+            "provider": "twitch", "platform": "twitch", "account_id": "broadcaster-1",
+            "actor_id": "viewer-7", "login": "mutable-login",
+        }, metadata={"_native_action_membership_group_resolver": resolver})
+        result = ActionExecutionEngine(registry).execute(definition, context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["member"])
+        self.assertEqual(seen[0][0], "regulars")
+        self.assertEqual(seen[0][1]["account_id"], "broadcaster-1")
+        self.assertEqual(seen[0][1]["actor_id"], "viewer-7")
+
+    def test_membership_group_condition_fails_closed_without_resolver_or_identity(self):
+        registry = SubActionExecutorRegistry()
+        definition = action([{
+            "id": "condition", "type": "condition", "enabled": True,
+            "config": {"source": "membership_group", "group_id": "regulars", "operator": "is_member"},
+            "children": [],
+        }])
+        self.assertEqual(ActionExecutionEngine(registry).execute(definition).status, ActionExecutionStatus.FAILED)
+        context = ExecutionContext(
+            arguments={"provider": "twitch", "platform": "twitch", "actor_id": "viewer-7"},
+            metadata={"_native_action_membership_group_resolver": lambda *_: True},
+        )
+        self.assertEqual(ActionExecutionEngine(registry).execute(definition, context=context).status, ActionExecutionStatus.FAILED)
+
     def test_condition_executes_children_when_variable_matches(self):
         registry = SubActionExecutorRegistry()
         calls = []
