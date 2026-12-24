@@ -273,3 +273,29 @@ class NativeActionTriggerPreviewTests(unittest.TestCase):
         self.assertTrue(NativeActionTriggerRouter._matches(trigger, event))
         self.assertFalse(NativeActionTriggerRouter._matches(
             {**trigger, "config": {"command": "!other"}}, event))
+
+
+class DeliveryClaimRetentionTests(unittest.TestCase):
+    def test_duplicate_observation_refreshes_claim_retention(self):
+        router = NativeActionTriggerRouter(max_seen_deliveries=2)
+        definition = [action("a", "chat.message")]
+        first = self.event(delivery_id="active-delivery")
+        second = self.event(delivery_id="second-delivery")
+        third = self.event(delivery_id="third-delivery")
+
+        self.assertEqual(len(router.route(first, definition)), 1)
+        self.assertEqual(len(router.route(second, definition)), 1)
+        self.assertEqual(router.route(first, definition), [])
+        self.assertEqual(len(router.route(third, definition)), 1)
+
+        # The duplicate observation refreshed the first claim, so the
+        # second (least recently observed) delivery was evicted instead.
+        self.assertEqual(list(router._seen), [
+            __import__("json").dumps([
+                first.deduplication_key, "a"
+            ], ensure_ascii=False, separators=(",", ":")),
+            __import__("json").dumps([
+                third.deduplication_key, "a"
+            ], ensure_ascii=False, separators=(",", ":")),
+        ])
+        self.assertEqual(router.route(first, definition), [])
