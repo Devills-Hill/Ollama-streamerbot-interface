@@ -115,26 +115,31 @@ class TwitchHelixClient:
             response.close()
         if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
             raise TwitchHelixRequestError("Twitch user lookup returned an invalid response.")
-        if len(payload["data"]) > _MAX_LOOKUPS:
+        if len(payload["data"]) > min(_MAX_LOOKUPS, len(login_values) + len(id_values)):
             raise TwitchHelixRequestError("Twitch user lookup returned too many records.")
 
+        requested_logins = {value.casefold() for value in login_values}
+        requested_ids = set(id_values)
+        seen_user_ids = set()
         users = []
         for item in payload["data"]:
             if not isinstance(item, dict):
                 raise TwitchHelixRequestError("Twitch user lookup returned an invalid user record.")
             try:
-                user_id = item["id"]
-                login = item["login"]
-                display_name = item["display_name"]
-                users.append(ViewerIdentity(
+                user = ViewerIdentity(
                     provider="twitch",
                     platform="twitch",
-                    user_id=user_id,
-                    login=login,
-                    display_name=display_name,
-                ))
+                    user_id=item["id"],
+                    login=item["login"],
+                    display_name=item["display_name"],
+                )
             except (KeyError, TypeError, ValueError):
                 raise TwitchHelixRequestError("Twitch user lookup returned an invalid user record.") from None
+            if (user.user_id in seen_user_ids
+                    or (user.user_id not in requested_ids and user.login.casefold() not in requested_logins)):
+                raise TwitchHelixRequestError("Twitch user lookup returned an unexpected or duplicate user.")
+            seen_user_ids.add(user.user_id)
+            users.append(user)
         return users
 
     def get_streams(self, *, user_ids: Iterable[str]) -> list[dict[str, Any]]:
