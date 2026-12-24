@@ -5883,3 +5883,8 @@ A scheduler policy review found the configured per-action worker percentage was 
 ## Queue shutdown retry diagnostic reset — 2026-12-24
 
 A lifecycle review found `last_shutdown_wait_timed_out` remained true after a later successful blocking shutdown retry. The scheduler now clears that diagnostic at the start of each `wait=True` shutdown attempt, then sets it again only if that attempt still has live workers at its deadline. Non-blocking shutdown requests do not erase the result of the most recent wait attempt. Added a regression that forces an immediate timeout, releases the worker and verifies a successful retry clears the stale diagnostic. Source commit `327a5cfd4cf296c17702c29ea4d0db78d943c3f0`; test commit `38dc7869774ef91cb74e76cf3469bfd8ae2360c2`. Tests remain unexecuted; Phase 0 validation remains open.
+
+
+## Worker-initiated shutdown diagnostic correction — 2026-12-24
+
+A follow-up review found that shutdown correctly skipped joining the calling worker, but then included that same still-running thread in the post-join timeout check. A worker calling shutdown could therefore report a timeout even when every other worker had stopped. The timeout check now excludes the calling worker, which is expected to return naturally after its callback completes. The worker-initiated shutdown regression now asserts that this intentional self-exclusion is not reported as a timeout. Test execution and exact-HEAD validation remain pending.
