@@ -5197,3 +5197,8 @@ A follow-up to optional EventSub failure isolation found that provider capabilit
 ## Native Twitch broadcaster capability independence — 2026-12-24
 
 A capability audit found that Channel Points redemption and channel-subscription capabilities were both derived from one aggregate broadcaster status. If one optional subscription succeeded and the other failed, the aggregate was unavailable and incorrectly marked both capabilities unsupported. Each capability now derives from its own per-family EventSub result: supported on success, unsupported on a recorded failure, and unknown before an attempt. Added partial-success and pre-attempt regressions. Tests are committed but **not executed**; live provider acceptance remains open.
+
+
+## Native action delivery deduplication retention — 2026-12-24
+
+A bounded-LRU audit found that duplicate observations were suppressed but did not refresh the existing delivery/action claim's recency. Under sustained unrelated event traffic, a frequently redelivered event could therefore be evicted earlier than a less recently observed claim and later be admitted again. Duplicate observations now refresh claim recency without changing the claim or dispatching the action. Added a bounded-retention regression proving the active duplicate remains claimed while the least-recently-observed unrelated claim is evicted. Tests are committed but **not executed**; this does not provide durable or cross-process exactly-once delivery.
