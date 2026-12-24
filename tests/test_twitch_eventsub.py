@@ -55,6 +55,57 @@ class FakeSession:
         return self.response
 
 
+class TwitchEventSubReconciliationShutdownTests(unittest.TestCase):
+    def test_inventory_pagination_stops_before_requesting_next_page(self):
+        stop = {"value": False}
+        class PaginatedSession:
+            def __init__(self): self.calls = 0; self.responses = []
+            def get(self, url, **kwargs):
+                self.calls += 1
+                response = FakeResponse(status=200, payload={
+                    "data": [], "pagination": {"cursor": "next"} if self.calls == 1 else {},
+                })
+                self.responses.append(response)
+                stop["value"] = True
+                return response
+        session = PaginatedSession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client.list_subscriptions(should_stop=lambda: stop["value"])
+        self.assertEqual(session.calls, 1)
+        self.assertTrue(session.responses[0].closed)
+
+    def test_reconciliation_stops_before_next_create_after_shutdown(self):
+        stop = {"value": False}
+        class ReconcileSession:
+            def __init__(self): self.posts = 0
+            def get(self, url, **kwargs):
+                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+            def post(self, url, **kwargs):
+                self.posts += 1
+                stop["value"] = True
+                body = kwargs["json"]
+                return FakeResponse(status=202, payload={"data": [{
+                    "id": "created", "type": body["type"], "status": "enabled",
+                    "transport": {"session_id": "s"},
+                }]})
+        session = ReconcileSession()
+        client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
+        desired = [
+            {"type": "channel.raid", "version": "1",
+             "condition": {"to_broadcaster_user_id": "c"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+            {"type": "channel.follow", "version": "2",
+             "condition": {"broadcaster_user_id": "c", "moderator_user_id": "b"},
+             "transport": {"method": "websocket", "session_id": "s"}},
+        ]
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client.reconcile_subscriptions(
+                desired, session_id="s", should_stop=lambda: stop["value"],
+            )
+        self.assertEqual(session.posts, 1)
+
+
 class TwitchEventSubTokenRefreshFailureTests(unittest.TestCase):
     def test_subscription_refresh_failure_is_transient(self):
         client = TwitchEventSubSubscriptionClient(
