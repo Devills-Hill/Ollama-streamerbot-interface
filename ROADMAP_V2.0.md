@@ -5863,3 +5863,8 @@ A lifecycle review found that the deferred timer safety guard checked its genera
 - [x] Reject arbitrarily large integer shutdown timeouts before lifecycle mutation in both NativeActionService and ActionQueueScheduler. Float conversion overflow is normalized to ValueError; regressions verify the service remains running and a directly used queue scheduler still accepts and completes work. Execution remains pending.
 
 - [x] Make ActionQueueScheduler.shutdown safe when invoked by one of its own worker callbacks: skip joining the current worker while still joining other workers within the shared deadline. Added a regression proving self-initiated shutdown completes without `RuntimeError`; execution remains pending.
+
+
+## Queue pause declaration syntax repair — 2026-12-24
+
+A current-HEAD source inspection found a missing colon on `ActionQueueScheduler.pause`, which made `action_queue.py` fail Python parsing and blocked application import/compilation. Restored the method declaration syntax in commit `5b551d70774aa6dacf0cb0c8a935e16d87acd37e`. This is a source-level repair only: Python compilation and the queue regression suite have not been executed. Phase 0 compile, focused tests and full regression remain open.
