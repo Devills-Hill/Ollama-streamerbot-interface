@@ -337,6 +337,11 @@ class ProfileStore:
                 or len(value["profiles"]) > MAX_PROFILES):
             raise ValueError("Stored command/redeem profile document is invalid.")
         profiles = [validate_profile(item) for item in value["profiles"]]
+        # Legacy profiles without a stable account identity remain visible as drafts,
+        # but are never allowed to stay active after the identity contract is upgraded.
+        for profile in profiles:
+            if profile["identity_scope"] == "legacy_unscoped":
+                profile["enabled"] = False
         identities = {(item["kind"], item["id"].casefold()) for item in profiles}
         if len(identities) != len(profiles):
             raise ValueError("Stored command/redeem profiles contain duplicate identities.")
