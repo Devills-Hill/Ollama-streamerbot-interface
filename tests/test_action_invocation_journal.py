@@ -1293,6 +1293,50 @@ class JournalRestoreBackupBoundaryTests(unittest.TestCase):
             self.assertEqual(leftovers, [])
 
 
+    def test_candidate_descriptor_is_closed_if_directory_cleanup_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            active, evidence, _ = JournalRestoreBackupBoundaryTests()._fixture(root)
+            candidate = create_journal_restore_candidate(root, evidence["filename"])
+            candidate_path = root / "journal-recovery" / candidate["filename"]
+            preview = journal_restore_preview(root, active, candidate["filename"])
+            original_active = active.read_bytes()
+            original_candidate = candidate_path.read_bytes()
+
+            real_open = os.open
+            real_close = os.close
+            opened_candidate_fd = None
+            directory_closes = 0
+
+            def track_open(path, flags, *args, **kwargs):
+                nonlocal opened_candidate_fd
+                fd = real_open(path, flags, *args, **kwargs)
+                if path == candidate["filename"] and kwargs.get("dir_fd") is not None:
+                    opened_candidate_fd = fd
+                return fd
+
+            def close_second_recovery_directory_then_raise(fd):
+                nonlocal directory_closes
+                is_directory = stat.S_ISDIR(os.fstat(fd).st_mode)
+                if is_directory:
+                    directory_closes += 1
+                real_close(fd)
+                if is_directory and directory_closes == 2:
+                    raise OSError("injected restore recovery-directory close failure")
+
+            with patch.object(journal_module.os, "open", side_effect=track_open), \\
+                    patch.object(journal_module.os, "close", side_effect=close_second_recovery_directory_then_raise):
+                with self.assertRaises(OSError):
+                    restore_journal_evidence(root, active, candidate["filename"],
+                                             preview["sha256"], preview["active_sha256"])
+
+            self.assertIsNotNone(opened_candidate_fd)
+            with self.assertRaises(OSError):
+                os.fstat(opened_candidate_fd)
+            self.assertEqual(active.read_bytes(), original_active)
+            self.assertEqual(candidate_path.read_bytes(), original_candidate)
+
+
 class PreRestoreBackupInventoryTests(unittest.TestCase):
     def test_startup_reports_preserved_pre_restore_backups_without_opening_them(self):
         with tempfile.TemporaryDirectory() as directory:
