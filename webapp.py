@@ -41,7 +41,8 @@ from viewer_conversation_memory import (VIEWER_CONVERSATION_MEMORY_LOCK, ViewerD
 from character_continuity import read_curiosity_store_file, validate_curiosity_store
 from channel_conversation_memory import CHANNEL_CONVERSATION_MEMORY_LOCK
 from streamerbot_protocol import StreamerBotProtocol
-from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile
+from command_redeem_profiles import ProfileStore, EventRollStore, render_template, validate_profile, streamerbot_command_profile_id
+from command_redeem_migration import build_migration_preview, apply_migration, rollback_migration
 from action_definitions import ActionDefinitionStore
 from action_execution import ExecutionContext
 from reusable_subaction_sets import MAX_BUNDLE_BYTES, ReusableSubactionSetStore
@@ -96,6 +97,45 @@ MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
 QUEUE_POLICY_STORE = QueuePolicyStore(DATA_DIR / "native_action_queue_policies.json")
 QUEUE_POLICY_LOCK = threading.RLock()
 INVOCATION_JOURNAL_RESTORE_LOCK = threading.RLock()
+
+def _commands_redeems_migration_targets() -> tuple[set[tuple[str, str]], list[dict[str, str]]]:
+    """Return only currently discovered, provider-owned identities safe to migrate into."""
+    with RUNTIME_LOCK:
+        runtime = RUNTIME
+    targets: set[tuple[str, str]] = set()
+    rows: list[dict[str, str]] = []
+    if runtime is None:
+        return targets, rows
+    try:
+        snapshot = runtime.capability_snapshot()
+        capability = snapshot.get("capabilities", {}).get("GetCommands", {})
+        if isinstance(capability, dict) and capability.get("status") == "ok":
+            for item in capability.get("commands", []):
+                if not isinstance(item, dict):
+                    continue
+                name = item.get("name")
+                if not isinstance(name, str) or not name.strip():
+                    continue
+                identity = streamerbot_command_profile_id(item.get("id"), name)
+                targets.add(("command", identity.casefold()))
+                rows.append({"kind": "command", "id": identity, "name": name[:160], "provider": "streamerbot"})
+    except Exception:
+        LOG.warning("Could not enumerate Streamer.bot command identities for migration preview.")
+    adapter = getattr(runtime, "native_twitch_adapter", None)
+    loader = getattr(adapter, "list_custom_rewards", None)
+    if callable(loader):
+        try:
+            for item in loader():
+                if not isinstance(item, dict):
+                    continue
+                identity, title = item.get("profile_id"), item.get("title")
+                if isinstance(identity, str) and isinstance(title, str):
+                    targets.add(("redeem", identity.casefold()))
+                    rows.append({"kind": "redeem", "id": identity, "name": title[:45], "provider": "twitch"})
+        except Exception:
+            LOG.warning("Could not enumerate Twitch reward identities for migration preview.")
+    return targets, rows
+
 
 
 def _build_unavailable_action_invocation_journal(
@@ -3254,6 +3294,21 @@ class Handler(BaseHTTPRequestHandler):
                     })
             except ValueError:
                 self.send_json(400, {"error": "Profile kind or stable identity is invalid."})
+        elif self.path == "/api/v1/commands-redeems/migration":
+            try:
+                stored = COMMAND_REDEEM_PROFILE_STORE.snapshot()
+                targets, target_rows = _commands_redeems_migration_targets()
+                legacy = [{
+                    "kind": item["kind"], "id": item["id"],
+                    "display_name": item["display_name"], "mode": item["mode"],
+                    "was_enabled": item["enabled"],
+                } for item in stored["profiles"] if item["identity_scope"] == "legacy_unscoped"]
+                self.send_json(200, {
+                    "revision": stored["revision"], "legacy_profiles": legacy,
+                    "targets": target_rows, "migratable_target_count": len(targets),
+                })
+            except (OSError, ValueError):
+                self.send_json(503, {"error": "Legacy profile migration inventory is unavailable."})
         elif self.path.startswith("/api/v1/commands-redeems/history"):
             try:
                 query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
@@ -3362,7 +3417,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -5972,6 +6027,48 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 self.send_json(200, {"deleted": True, "revision": stored["revision"], "sets": stored["sets"],
                                      "audit_recorded": audit_recorded})
+                return
+            if self.path == "/api/v1/commands-redeems/migration/preview":
+                if not isinstance(payload, dict) or set(payload) != {"mappings", "expected_revision"}:
+                    raise ValueError("Migration preview request is invalid.")
+                stored = COMMAND_REDEEM_PROFILE_STORE.snapshot()
+                if payload["expected_revision"] != stored["revision"]:
+                    self.send_json(409, {"error": "Profiles changed. Refresh the migration inventory."})
+                    return
+                targets, _ = _commands_redeems_migration_targets()
+                plan = build_migration_preview(stored["profiles"], payload["mappings"], targets)
+                for item in plan["profiles"]:
+                    item.pop("_profile", None)
+                self.send_json(200, plan)
+                return
+            if self.path == "/api/v1/commands-redeems/migration/apply":
+                if not isinstance(payload, dict) or set(payload) != {"mappings", "expected_revision", "confirmation"} or payload.get("confirmation") != "IMPORT DISABLED PROFILES":
+                    raise ValueError("Type IMPORT DISABLED PROFILES to confirm this migration.")
+                targets, _ = _commands_redeems_migration_targets()
+                try:
+                    result = apply_migration(
+                        COMMAND_REDEEM_PROFILE_STORE, payload["mappings"], targets,
+                        payload["expected_revision"], DATA_DIR,
+                    )
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Profiles changed. Refresh the migration preview before importing."})
+                        return
+                    raise
+                append_audit_event("commands_redeems_legacy_migration_applied", {
+                    "imported": result["imported"], "checkpoint": result["checkpoint"],
+                    "application_backup": result["application_backup"],
+                })
+                self.send_json(200, result)
+                return
+            if self.path == "/api/v1/commands-redeems/migration/rollback":
+                if not isinstance(payload, dict) or set(payload) != {"checkpoint", "confirmation"} or payload.get("confirmation") != "ROLL BACK COMMANDS REDEEMS MIGRATION":
+                    raise ValueError("Type ROLL BACK COMMANDS REDEEMS MIGRATION to confirm rollback.")
+                result = rollback_migration(COMMAND_REDEEM_PROFILE_STORE, DATA_DIR, payload["checkpoint"])
+                append_audit_event("commands_redeems_legacy_migration_rolled_back", {
+                    "checkpoint": result["checkpoint"], "profile_count": result["profile_count"],
+                })
+                self.send_json(200, result)
                 return
             if self.path == "/api/v1/commands-redeems/history/retention":
                 if (not isinstance(payload, dict)
