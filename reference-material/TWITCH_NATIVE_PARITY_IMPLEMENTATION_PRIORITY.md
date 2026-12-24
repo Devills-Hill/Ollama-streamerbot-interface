@@ -405,3 +405,8 @@ Evidence preview now retains both recovery-directory and evidence-descriptor clo
 ## P0 active journal parser stream-close precedence — 2026-12-24
 
 The active journal reader preserves the primary JSON/parser exception if closing its owned text stream also fails; deep-nesting error translation remains intact. Combined-failure regression committed, not executed; no Twitch live-provider acceptance is implied and P0 validation remains open.
+
+
+## P0 active journal raw-descriptor cleanup precedence — 2026-12-24
+
+Active journal setup/validation failures remain primary if closing the raw descriptor before stream ownership transfer also fails. Regression committed, not executed; exact-HEAD validation remains pending and no Twitch live-provider acceptance is implied.
