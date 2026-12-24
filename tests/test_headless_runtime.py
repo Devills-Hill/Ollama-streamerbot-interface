@@ -3357,6 +3357,34 @@ class NativeEventQueueShutdownContentionTests(unittest.TestCase):
 
 
 class NativeTwitchStaleCallbackTests(unittest.TestCase):
+    def test_native_provider_event_admission_never_waits_for_full_queue(self):
+        from provider_contracts import NormalizedEvent
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        try:
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", channel_id="channel-1",
+                event_type="channel.follow", delivery_id="delivery-overflow",
+                data={"user_id": "viewer-1"},
+            )
+            for index in range(runtime.event_queue.maxsize):
+                runtime.event_queue.put_nowait(({"index": index}, runtime.session_generation))
+
+            def blocking_put(*args, **kwargs):
+                raise AssertionError("native provider callback must not perform a blocking queue put")
+
+            runtime.event_queue.put = blocking_put
+            self.assertFalse(runtime.queue_normalized_provider_event(event))
+            snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["dropped_events"], 1)
+            self.assertEqual(snapshot["event_queue_depth"], runtime.event_queue.maxsize)
+        finally:
+            runtime._discard_queued_events()
+            runtime.native_action_service.shutdown()
+
     def test_native_callback_is_rejected_after_stop_signal_before_generation_changes(self):
         from provider_contracts import NormalizedEvent
         runtime = HeadlessChatbotRuntime(
