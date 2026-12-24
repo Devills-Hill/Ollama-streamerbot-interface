@@ -56,6 +56,27 @@ class TestRunnerSelectionTests(unittest.TestCase):
             result, "required smoke test module is missing"
         )
 
+    def test_focus_rejects_path_traversal_pattern(self):
+        result = self.run_runner("--focus", "../test_module.py")
+
+        self.assert_rejected_before_reports(
+            result, "Focus pattern must be a test_*.py filename pattern"
+        )
+
+    def test_focus_rejects_extra_arguments(self):
+        result = self.run_runner("--focus", "test_example.py", "unexpected")
+
+        self.assert_rejected_before_reports(
+            result, "Usage: bash run-tests.sh"
+        )
+
+    def test_smoke_rejects_a_test_pattern_argument(self):
+        result = self.run_runner("--smoke", "test_example.py")
+
+        self.assert_rejected_before_reports(
+            result, "--smoke does not accept a test pattern"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
