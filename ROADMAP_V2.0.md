@@ -19416,3 +19416,8 @@ Runner regression subprocess timeout was increased from 5 to 20 seconds because 
 
 
 **Successful-redaction fixture correction:** source review caught over-escaped newline sequences in the newly added success-path fixture and ZIP text join. Corrected them to real newline escapes so the generated test module is valid and the archive text is assembled as intended. No tests run; execution remains deferred.
+
+
+### 2026-12-24 — Provider registry identity stability
+
+Source review found that `snapshot()` re-read `adapter.identity` on every call even though registry membership and lifecycle locks are keyed by the identity captured during `register()`. An adapter that refreshed or accidentally mutated its identity property could therefore make `snapshot()` return an identity that the registry could not resolve; bulk connect/disconnect would then report `NotRegistered` while the original adapter remained registered. The registry now retains the registration identity alongside the adapter and returns that stable identity from snapshots; unregister removes all three records together. Added a regression that mutates the adapter property and verifies the registered identity remains the canonical lookup/snapshot identity. Commits: implementation `8688493555503001e2f3b7569a15d41c44f3bdc7`; regression `c2284677ed5927e0c3216efce7d5ed1a416e3ccf`. **Implemented — untested** per owner instruction. Next P1 slice: inspect event-intake lifecycle and bounded-queue shutdown behavior.
