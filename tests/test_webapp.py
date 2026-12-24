@@ -2948,6 +2948,8 @@ class NativeCommandRedeemWorkspaceIntegrationTests(unittest.TestCase):
         self.assertIn('profile["handler"] == "random_roll"', source)
         self.assertIn("channel_points/custom_rewards", adapter)
         self.assertIn("redeems=data.discovery?.redeems||[]", script)
+        self.assertIn("...redeems.map(item=>", script)
+        self.assertIn('handler:$("#commands-redeems-mode").value==="built_in"', script)
         self.assertIn('commands-redeems-handler', html)
         self.assertIn('nativeBroadcasterId+":command:"+slug', script)
 
