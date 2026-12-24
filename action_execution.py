@@ -257,6 +257,7 @@ class ActionExecutionEngine:
         budget = context.metadata.get(budget_key)
         owns_budget = not isinstance(budget, ExecutionBudget)
         if owns_budget:
+            context.metadata.pop("_native_action_stop_requested", None)
             budget = ExecutionBudget(
                 deadline=started + self.max_seconds,
                 max_steps=self.max_steps,
@@ -291,6 +292,7 @@ class ActionExecutionEngine:
             finally:
                 budget.action_stack.pop()
         if owns_budget:
+            context.metadata.pop("_native_action_stop_requested", None)
             context.metadata.pop(budget_key, None)
         self._append_history_safely(result)
         return result
