@@ -108,6 +108,22 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual(service.run_one(lambda _: None),
                              (True, "dispatched_to_handler"))
 
+    def test_fatal_handler_failure_isolated_and_delivery_can_retry(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        service.submit("fatal-delivery", profile, {"kind": "command"})
+        reached = []
+        self.assertEqual(service.run_one(
+            lambda _: (_ for _ in ()).throw(SystemExit("sensitive payload token-456"))),
+            (False, "handler_failed"))
+        # Fatal exception details never become the dispatch result, and the
+        # failed delivery is released for a provider-controlled retry.
+        self.assertEqual(service.submit("fatal-delivery", profile,
+                                        {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(reached.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(len(reached), 1)
+
     def test_handler_failure_isolated(self):
         service = NativeDispatchService()
         service.submit("delivery-1", valid_profile(), {"kind": "command"})
