@@ -2615,3 +2615,44 @@ class JournalWriteRawDescriptorCleanupTests(unittest.TestCase):
         self._exercise_setup_failure(
             patch.object(journal_module.os, "fdopen", side_effect=OSError("injected fdopen failure"))
         )
+
+
+class JournalWriteStreamClosePrecedenceTests(unittest.TestCase):
+    def test_write_error_is_not_masked_by_stream_close_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "invocations.json"
+            journal = ActionInvocationJournal(target)
+            real_fdopen = os.fdopen
+            streams = []
+
+            class FailingStream:
+                def __init__(self, stream):
+                    self.stream = stream
+
+                def write(self, data):
+                    raise OSError("injected journal write failure")
+
+                def flush(self):
+                    return self.stream.flush()
+
+                def fileno(self):
+                    return self.stream.fileno()
+
+                def close(self):
+                    self.stream.close()
+                    raise OSError("injected journal stream close failure")
+
+            def wrapped_fdopen(*args, **kwargs):
+                stream = FailingStream(real_fdopen(*args, **kwargs))
+                streams.append(stream)
+                return stream
+
+            with patch.object(journal_module.os, "fdopen", side_effect=wrapped_fdopen):
+                with self.assertRaisesRegex(OSError, "journal write failure") as raised:
+                    journal._write(journal_module.ActionInvocationJournal._empty())
+
+            self.assertEqual(len(streams), 1)
+            self.assertIsInstance(raised.exception.__cause__, OSError)
+            self.assertRegex(str(raised.exception.__cause__), "stream close failure")
+            self.assertFalse(target.exists())
+            self.assertFalse(any(p.name.startswith(".action-invocations-") for p in Path(directory).iterdir()))
