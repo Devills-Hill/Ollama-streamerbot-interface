@@ -251,3 +251,133 @@ def execute_event_fixture(
             }
         finally:
             service.shutdown(cancel_pending=True, wait=True, timeout=2.0)
+
+def execute_runtime_event_fixture(
+    raw: str | bytes,
+    definitions: list[dict[str, Any]],
+    *,
+    runtime_settings: dict[str, Any] | None = None,
+    max_wait_seconds: float = 5.0,
+) -> dict[str, Any]:
+    """Replay through HeadlessRuntime's normalized intake, event worker and output gate.
+
+    The runtime's normal event mapper, bounded event queue, consumer, native
+    action service and final chat-output authorization are exercised. A fake
+    connected adapter is injected only as the final transport; no socket,
+    provider SDK, inference client or moderation callback is created.
+    """
+    from headless_runtime import HeadlessChatbotRuntime
+    from provider_contracts import DeliveryResult
+    from pathlib import Path
+    import tempfile
+    import threading
+
+    if not isinstance(definitions, list) or len(definitions) > 2000:
+        raise ValueError("Offline replay action definitions must be a bounded list.")
+    if (isinstance(max_wait_seconds, bool) or not isinstance(max_wait_seconds, (int, float))
+            or not 0.05 <= max_wait_seconds <= 30.0):
+        raise ValueError("Offline replay wait must be between 0.05 and 30 seconds.")
+    events = parse_event_fixture(raw)
+    settings = {
+        "bot_login": "",
+        "action_execution_enabled": True,
+        "offline_mode": False,
+        "deduplicate_events": True,
+        "send_platform": "twitch",
+        "chat_output_enabled": True,
+    }
+    if runtime_settings is not None:
+        if not isinstance(runtime_settings, dict):
+            raise ValueError("Runtime replay settings must be an object.")
+        settings.update(runtime_settings)
+
+    captured: list[dict[str, str]] = []
+
+    class FakeConnectedAdapter:
+        is_connected = True
+
+        def send_chat(self, message):
+            captured.append({"platform": message.platform, "message": message.message})
+            return DeliveryResult(
+                provider="offline-runtime", platform=message.platform, status="sent",
+                delivery_id=f"runtime-fake-{len(captured)}",
+                detail="Captured by the offline runtime replay sink.",
+            )
+
+    with tempfile.TemporaryDirectory(prefix="headless-runtime-replay-") as directory:
+        root = Path(directory)
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: dict(settings),
+            llama_url="http://llama:8080/v1",
+            data_dir=root,
+        )
+        revision = 0
+        for definition in definitions:
+            if not isinstance(definition, dict):
+                raise ValueError("Offline replay action definitions must be objects.")
+            saved = runtime.action_definition_store.save(definition, revision)
+            revision = saved["revision"]
+
+        runtime.native_twitch_adapter = FakeConnectedAdapter()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        generation = runtime.session_generation
+        runtime.native_action_service.start(
+            timer_safety_check=lambda: runtime._native_action_safety_check(generation)
+        )
+        consumer = threading.Thread(
+            target=runtime._consume_events, name="offline-runtime-replay-consumer", daemon=True,
+        )
+        runtime.worker = consumer
+        consumer.start()
+        admitted: list[bool] = []
+        job_ids: list[str] = []
+        try:
+            for event in events:
+                admitted.append(runtime.queue_normalized_provider_event(event))
+            if not all(admitted):
+                raise RuntimeError("One or more fixture events were rejected by the runtime event queue.")
+
+            runtime.event_queue.join()
+            deadline = time.monotonic() + float(max_wait_seconds)
+            terminal = {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}
+            jobs_by_id: dict[str, dict[str, Any]] = {}
+            while time.monotonic() < deadline:
+                snapshot = runtime.native_action_service.snapshot()
+                jobs_by_id = {
+                    item["id"]: item for item in snapshot.get("jobs", [])
+                    if isinstance(item, dict) and isinstance(item.get("id"), str)
+                }
+                job_ids = list(jobs_by_id)
+                if all(item.get("status") in terminal for item in jobs_by_id.values()):
+                    break
+                time.sleep(0.01)
+
+            unresolved = [
+                item for item in jobs_by_id.values()
+                if item.get("status") not in terminal
+            ]
+            if unresolved:
+                raise TimeoutError("Offline runtime replay did not finish within its bounded wait.")
+            return {
+                "events_admitted": len(admitted),
+                "events_handled": runtime._handled_events,
+                "jobs": [{
+                    "job_id": item["id"],
+                    "action_id": item.get("action_id"),
+                    "status": item.get("status"),
+                    "error": item.get("error", ""),
+                } for item in jobs_by_id.values()],
+                "fake_outputs": list(captured),
+                "runtime_connected": runtime.connected.is_set(),
+                "stream_live": runtime.stream_live.is_set(),
+                "provider_transports_used": False,
+                "inference_services_used": False,
+                "moderation_callbacks_configured": False,
+            }
+        finally:
+            runtime.stop_event.set()
+            consumer.join(timeout=1.0)
+            runtime.native_action_service.shutdown(cancel_pending=True, wait=True, timeout=2.0)
+
