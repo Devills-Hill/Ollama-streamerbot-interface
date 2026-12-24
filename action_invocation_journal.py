@@ -698,6 +698,7 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
         if not stat.S_ISDIR(directory_info.st_mode) or (os.name == "posix" and directory_info.st_mode & 0o077):
             raise PermissionError("Journal recovery directory is not private.")
         source_fd = os.open(evidence_filename, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=directory_fd)
+        source_error = None
         try:
             info = os.fstat(source_fd)
             if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
@@ -719,8 +720,16 @@ def create_journal_restore_candidate(directory: str | Path, evidence_filename: s
                     != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, stat.S_IMODE(info.st_mode))
                     or len(payload) != info.st_size):
                 raise OSError("Preserved evidence changed or exceeded its limit while copying.")
+        except Exception as exc:
+            source_error = exc
+            raise
         finally:
-            os.close(source_fd)
+            try:
+                os.close(source_fd)
+            except OSError as close_exc:
+                if source_error is not None:
+                    raise source_error from close_exc
+                raise
 
         # New pre-restore backups bind their expected digest into the immutable
         # filename. Never promote a backup whose bytes no longer match it.
