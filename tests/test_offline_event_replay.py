@@ -74,6 +74,33 @@ def runtime_native_event_fixtures():
             },
         },
         {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.subscription.gift",
+            "channel_id": "channel-1", "actor_id": "gifter-1", "delivery_id": "sub-gift-1",
+            "data": {
+                "broadcaster_user_id": "channel-1", "user_id": "gifter-1",
+                "user_login": "gifter", "user_name": "Gifter", "tier": "1000",
+                "total": 3, "is_anonymous": False,
+            },
+        },
+        {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.subscription.message",
+            "channel_id": "channel-1", "actor_id": "viewer-2", "delivery_id": "sub-message-1",
+            "data": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-2",
+                "user_login": "viewer2", "user_name": "Viewer Two", "tier": "1000",
+                "message": {"text": "Thanks for the stream"},
+            },
+        },
+        {
+            "provider": "twitch", "platform": "twitch", "event_type": "channel.subscription.end",
+            "channel_id": "channel-1", "actor_id": "viewer-3", "delivery_id": "sub-end-1",
+            "data": {
+                "broadcaster_user_id": "channel-1", "user_id": "viewer-3",
+                "user_login": "viewer3", "user_name": "Viewer Three", "tier": "1000",
+                "is_gift": False,
+            },
+        },
+        {
             "provider": "twitch", "platform": "twitch", "event_type": "channel.reward_redemption",
             "channel_id": "channel-1", "actor_id": "viewer-1", "delivery_id": "reward-1",
             "data": {
@@ -193,6 +220,16 @@ class OfflineEventReplayTests(unittest.TestCase):
         self.assertEqual(result["events_handled"], len(events))
         self.assertEqual(len(result["jobs"]), len(events))
         self.assertEqual({job["status"] for job in result["jobs"]}, {"completed"})
+        expected_action_ids = {
+            "runtime-chat-message", "runtime-channel-follow", "runtime-channel-raid",
+            "runtime-channel-subscription", "runtime-channel-reward_redemption",
+            "runtime-stream-online",
+        }
+        self.assertEqual({job["action_id"] for job in result["jobs"]}, expected_action_ids)
+        self.assertEqual(
+            sum(job["action_id"] == "runtime-channel-subscription" for job in result["jobs"]),
+            4,
+        )
         self.assertEqual(result["fake_outputs"], [])
         self.assertTrue(result["runtime_connected"])
         self.assertTrue(result["stream_live"])
