@@ -5,7 +5,7 @@ module intentionally imports no provider transport or SDK modules.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 import re
 
@@ -47,7 +47,6 @@ class NormalizedEvent:
     delivery_id: str | None
     data: dict[str, Any]
     version: int = CONTRACT_VERSION
-    _data_json: str = field(init=False, repr=False, compare=False)
 
     def __getattribute__(self, name: str) -> Any:
         if name == "data":
