@@ -28,6 +28,7 @@ MAX_ROLL_CACHE_ENTRIES = 5000
 _NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _PROFILE_ID_RE = re.compile(r"^[a-zA-Z0-9:_-]{1,200}$")
 _ALLOWED_MODES = {"ai_prompt", "fixed_template", "built_in", "observe_only"}
+_BUILTIN_HANDLERS = {"greet_user", "random_roll"}
 _ALLOWED_PLACEHOLDERS = {"user", "command", "reward", "reward_cost", "input", "channel"}
 
 
@@ -119,6 +120,10 @@ def validate_profile(value: Any) -> dict[str, Any]:
     handler = value.get("handler", "")
     if not isinstance(handler, str) or len(handler) > 80:
         raise ValueError("Built-in handler must be a bounded identifier.")
+    if mode == "built_in" and handler not in _BUILTIN_HANDLERS:
+        raise ValueError("Built-in profile requires a supported handler identifier.")
+    if mode != "built_in" and handler:
+        raise ValueError("A handler identifier is only valid for built-in profiles.")
     permission = value.get("permission", "everyone")
     if permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}:
         raise ValueError("Unsupported permission policy.")
