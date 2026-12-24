@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Callable
+import re
 import threading
 import time
 from urllib.parse import urlencode
