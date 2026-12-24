@@ -10,7 +10,7 @@ from unittest.mock import Mock
 from twitch_credentials import save_twitch_credentials
 from twitch_user_oauth import (
     REQUIRED_CHAT_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient,
-    TwitchUserOAuthError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,
+    TwitchUserOAuthError, TwitchUserOAuthTransientError, TwitchUserTokenStore, TOKEN_URL, VALIDATE_URL,
 )
 
 
@@ -50,6 +50,21 @@ class TwitchOAuthTransactionTests(unittest.TestCase):
             broadcaster_transactions.consume(state=bot["state"], session_binding="b" * 43)
         self.assertTrue(bot_transactions.consume(state=bot["state"], session_binding="b" * 43))
         self.assertTrue(broadcaster_transactions.consume(state=broadcaster["state"], session_binding="b" * 43))
+
+    def test_user_token_refresh_transport_failure_is_retryable(self):
+        class BrokenSession:
+            def post(self, *args, **kwargs):
+                import requests
+                raise requests.Timeout("simulated refresh timeout")
+        client = TwitchUserOAuthClient(self.root, session=BrokenSession(), clock=self.clock)
+        client.store.save({
+            "access_token": "old-access", "refresh_token": "old-refresh",
+            "expires_at": 1000, "scopes": sorted(REQUIRED_CHAT_SCOPES),
+            "user_id": "user-1", "login": "viewer",
+        })
+        save_twitch_credentials(self.root, {"client_id": "client", "client_secret": "secret"})
+        with self.assertRaises(TwitchUserOAuthTransientError):
+            client.get_valid_access_token()
 
     def test_follow_scope_is_included_in_authorization_request(self):
         from urllib.parse import parse_qs, urlsplit
