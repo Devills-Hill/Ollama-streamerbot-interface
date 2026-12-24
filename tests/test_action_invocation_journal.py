@@ -16,6 +16,39 @@ from pathlib import Path
 from action_invocation_journal import (ActionInvocationJournal, preserve_corrupt_journal_evidence, journal_restore_preview, restore_journal_evidence, create_journal_restore_candidate)
 
 
+class CorruptJournalEvidenceDirectoryPinningTests(unittest.TestCase):
+    def test_replaced_recovery_path_cannot_redirect_evidence_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "corrupt-journal.json"
+            source.write_bytes(b'{"schema_version":1,"revision":0,"records":[]}')
+            recovery = root / "journal-recovery"
+            recovery.mkdir(mode=0o700)
+            pinned_location = root / "journal-recovery-pinned"
+            outside = root / "outside"
+            outside.mkdir(mode=0o700)
+            real_open = os.open
+            swapped = False
+
+            def swap_recovery_path_after_pinning(path, flags, *args, **kwargs):
+                nonlocal swapped
+                if Path(path) == source and not swapped:
+                    recovery.rename(pinned_location)
+                    recovery.symlink_to(outside, target_is_directory=True)
+                    swapped = True
+                return real_open(path, flags, *args, **kwargs)
+
+            with patch.object(journal_module.os, "open", side_effect=swap_recovery_path_after_pinning):
+                result = preserve_corrupt_journal_evidence(source)
+
+            self.assertTrue(swapped)
+            self.assertEqual(result["status"], "preserved")
+            copied = pinned_location / result["filename"]
+            self.assertTrue(copied.is_file())
+            self.assertEqual(copied.read_bytes(), source.read_bytes())
+            self.assertEqual(list(outside.iterdir()), [])
+
+
 class CorruptJournalEvidenceSourceStabilityTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix" and hasattr(os, "fchmod"),
                          "POSIX descriptor metadata checks required")
