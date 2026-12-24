@@ -428,10 +428,21 @@ class ActionInvocationJournal:
                 os.fchmod(fd, 0o600)
             stream = os.fdopen(fd, "wb")
             fd = -1
-            with stream:
+            stream_error = None
+            try:
                 stream.write(encoded)
                 stream.flush()
                 os.fsync(stream.fileno())
+            except BaseException as exc:
+                stream_error = exc
+                raise
+            finally:
+                try:
+                    stream.close()
+                except BaseException as close_exc:
+                    if stream_error is not None:
+                        raise stream_error from close_exc
+                    raise
             os.replace(temp, self.path)
             if os.name == "posix":
                 parent_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
