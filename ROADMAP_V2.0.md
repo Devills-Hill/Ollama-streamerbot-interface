@@ -315,6 +315,13 @@ Source review found that `allow_concurrent` invocations were not mutually exclus
 
 Commits: implementation `161f08dc1c325eedfb785e4de40c53c9a4667562`; tests `8cdd8716bba9f0b504f9b2aefb480548fce579cc`; work log `f316df6d25a408389c3529d052bd9c5f38653872`. **Status: implemented — untested.** The current local attachment is an older `main` snapshot, and the connected GitHub source interface cannot execute tests. Do not mark the new tests passed. P0.1 remains open for exact-`develop` compile, focused queue/journal tests, full regression, clean container build and startup.
 
+
+### 2026-12-24 — Managed Commands & Redeems consumers
+
+Added an owned worker lifecycle to `NativeDispatchService`: bounded worker count (1–16), duplicate-start protection, non-blocking producer admission, cooperative shutdown and draining of already-admitted events. The consumer boundary retains the existing permission/cooldown/RNG/handler path, and fatal handler failures remain isolated by `run_one()`. Added regressions for dispatch through managed workers, graceful drain on shutdown, invalid worker counts and duplicate starts.
+
+Commits: service implementation `8f8111919274f39a441557b87707bd2d3b78b13c`, import correction `c097afb46f49e823108b2f179a02a52290a05ae3`; regression `52aa65722a746672cf7264c203e8b0673e89eef9`, test import correction `55729d5619cb485c7e7d0255de4627065fb12a7f`. Tests intentionally not run per owner instruction. This closes the missing owned-consumer lifecycle only; it does not supply a native output handler, wire provider callbacks, or complete Commands & Redeems acceptance. Next product slice: connect supported normalized Twitch command/reward events to a safe shared execution/output handler without inventing delivery identity.
+
 ## 6. Work-package definition of done
 
 A work package is complete only when all applicable items are satisfied:
