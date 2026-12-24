@@ -155,6 +155,9 @@ class NativeActionTriggerRouter:
                     if not isinstance(candidate_type, str) or candidate_type not in subscription_types:
                         return False
                     subscription_event_type = candidate_type
+            configured_event_types = config.get("event_types")
+            if configured_event_types is not None and subscription_event_type not in configured_event_types:
+                return False
             is_gift = subscription_event_type == "channel.subscription.gift"
             if "is_gift" in event.data:
                 supplied_is_gift = event.data["is_gift"]
