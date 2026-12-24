@@ -103,6 +103,10 @@ class TwitchOAuthWebHandlerTests(unittest.TestCase):
             {"client_id": "id", "client_secret": "secret"},
             {"client_id": "id", "client_secret": "secret", "expected_revision": "none", "extra": True},
             {"client_id": "id", "expected_revision": "none"},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": None},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": 1},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": True},
+            {"client_id": "id", "client_secret": "secret", "expected_revision": ""},
             {"clear": "true", "expected_revision": "none"},
             {"clear": True, "client_secret": "secret", "expected_revision": "none"},
         ]
