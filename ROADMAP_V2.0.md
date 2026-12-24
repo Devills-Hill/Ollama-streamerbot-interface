@@ -140,6 +140,10 @@ The previous roadmap records substantial foundations in these areas:
 
 **2026-12-24 Twitch resource identity adoption — implemented, untested:** native Twitch reward discovery/create/update and redemption list/status results now expose canonical `ProviderResourceIdentity` keys scoped by provider, platform, broadcaster account, resource type and provider-issued resource ID. Reward and redemption namespaces remain distinct, and the legacy `profile_id` field is preserved for existing workspace compatibility. Regression assertions cover reward and redemption identity mapping. Cross-provider adoption and runtime acceptance remain open.
 
+
+
+**2026-12-24 explicit normalized event account identity — implemented, untested:** NormalizedEvent now has a separately validated optional account_id dimension. Provider delivery deduplication prefers this account identity and retains channel_id only as a backwards-compatible fallback. Offline fixture parsing accepts the explicit field, the native action execution context exposes it, and Twitch event mapping rejects an explicit account/broadcaster mismatch while preserving the field across reward-redemption normalization. Regression assertions cover account-vs-channel separation, missing identity fail-closed behavior, fixture round-trip and action-context exposure. Existing adapters/fixtures remain compatible; full adapter population and runtime acceptance remain open.
+
 ## 4. Prioritized delivery plan
 
 Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
