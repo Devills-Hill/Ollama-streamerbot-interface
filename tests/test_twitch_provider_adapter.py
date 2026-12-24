@@ -145,6 +145,62 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     adapter.list_custom_reward_redemptions("reward-1", status=["UNFULFILLED"])
                 request.assert_not_called()
 
+    def test_custom_reward_create_and_update_use_broadcaster_manage_grant(self):
+        import json
+        from unittest.mock import patch
+        class Response:
+            status_code = 200
+            def __init__(self, record): self.record = record; self.closed = False
+            def iter_content(self, chunk_size=4096):
+                yield json.dumps({"data": [self.record]}).encode()
+            def close(self): self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            created = {"id": "reward-1", "title": "Hello", "cost": 100,
+                       "is_enabled": False, "is_user_input_required": False,
+                       "is_paused": False, "is_in_stock": True}
+            updated = dict(created, title="Hello again")
+            with patch("twitch_provider_adapter.requests.request", side_effect=[
+                Response(created), Response(updated),
+            ]) as request:
+                result = adapter.create_custom_reward({
+                    "title": "Hello", "cost": 100, "is_enabled": False,
+                    "is_user_input_required": False,
+                })
+                self.assertEqual(result["profile_id"], "twitch:channel-1:redeem:reward-1")
+                changed = adapter.update_custom_reward("reward-1", {"title": "Hello again"})
+                self.assertEqual(changed["title"], "Hello again")
+            self.assertEqual(request.call_count, 2)
+            self.assertEqual(request.call_args_list[0].args[0], "POST")
+            self.assertEqual(request.call_args_list[1].args[0], "PATCH")
+            self.assertEqual(request.call_args_list[0].kwargs["params"], {"broadcaster_id": "channel-1"})
+            self.assertEqual(request.call_args_list[1].kwargs["params"],
+                             {"broadcaster_id": "channel-1", "id": "reward-1"})
+
+    def test_custom_reward_mutation_rejects_invalid_fields_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.request") as request:
+                with self.assertRaises(ValueError):
+                    adapter.create_custom_reward({"title": "x" * 46, "cost": 10})
+                with self.assertRaises(ValueError):
+                    adapter.update_custom_reward("reward-1", {"unsupported": True})
+                request.assert_not_called()
+
+    def test_custom_reward_mutation_requires_matching_broadcaster_manage_scope(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = FakeOAuth("other-channel")
+            with self.assertRaises(PermissionError):
+                adapter.create_custom_reward({"title": "Hello", "cost": 100})
+
     def test_send_chat_delegates_to_native_sender(self):
         with tempfile.TemporaryDirectory() as root:
             sender = Mock()
