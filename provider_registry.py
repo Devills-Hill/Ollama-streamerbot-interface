@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 import time
 
-from provider_contracts import ProviderAdapter, ProviderIdentity
+from provider_contracts import ProviderAdapter, ProviderError, ProviderIdentity
 
 
 class ProviderRegistry:
@@ -38,8 +38,31 @@ class ProviderRegistry:
             self._adapters[key] = adapter
             self._identities[key] = identity
             self._lifecycle_locks[key] = threading.RLock()
-            self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "updated_at_monotonic": time.monotonic()}
+            self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic()}
         return identity
+
+    @staticmethod
+    def _safe_error_detail(identity: ProviderIdentity, exc: BaseException) -> dict[str, object]:
+        """Convert an adapter failure to a bounded, provider-neutral diagnostic."""
+        unavailable = isinstance(exc, (OSError, TimeoutError, ConnectionError))
+        error = ProviderError(
+            provider=identity.provider,
+            platform=identity.platform,
+            category="unavailable" if unavailable else "internal",
+            code=type(exc).__name__,
+            message=("Provider transport is temporarily unavailable." if unavailable
+                     else "Provider lifecycle operation failed."),
+            retryable=unavailable,
+        )
+        return {
+            "provider": error.provider,
+            "platform": error.platform,
+            "category": error.category,
+            "code": error.code,
+            "message": error.message,
+            "retryable": error.retryable,
+            "request_id": error.request_id,
+        }
 
     def _lifecycle_operation(self, identity: ProviderIdentity, operation: str) -> None:
         key = self._key(identity)
