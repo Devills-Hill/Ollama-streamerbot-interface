@@ -102,7 +102,12 @@ class NativeActionTriggerRouter:
                 return False
         if trigger.get("type") == "channel.subscription":
             tier = event.data.get("tier")
-            is_gift = event.data.get("is_gift", event.event_type == "channel.subscription.gift")
+            subscription_event_type = event.data.get("event_type")
+            if not isinstance(subscription_event_type, str):
+                subscription_event_type = event.event_type
+            is_gift = event.data.get(
+                "is_gift", subscription_event_type == "channel.subscription.gift"
+            )
             if config.get("tier") is not None and tier != config["tier"]:
                 return False
             if "is_gift" in config and (not isinstance(is_gift, bool) or is_gift is not config["is_gift"]):
