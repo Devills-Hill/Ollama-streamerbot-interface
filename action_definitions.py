@@ -321,23 +321,27 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if any(ord(char) < 32 or ord(char) == 127 for char in name):
                 raise ValueError("Local signal name contains unsupported characters.")
             if kind == "signal.send":
-                payload = config.get("payload", {})
-                _validate_json_object(payload, "Local signal payload", max_bytes=8_192)
-                queue_if_unmatched = config.get("queue_if_unmatched", True)
-                if not isinstance(queue_if_unmatched, bool):
-                    raise ValueError("Queue unmatched signal must be boolean.")
-                if set(config) - {"name", "payload", "queue_if_unmatched"}:
+                include_arguments = config.get("include_arguments", False)
+                arguments = config.get("arguments", {})
+                payload = _validate_json_object(arguments, "Local signal arguments", max_bytes=8_192)
+                queue_signal = config.get("queue_signal", True)
+                if not isinstance(include_arguments, bool) or not isinstance(queue_signal, bool):
+                    raise ValueError("Signal argument and queue options must be boolean.")
+                if set(config) - {"name", "include_arguments", "arguments", "queue_signal"}:
                     raise ValueError("Send Local Signal contains unsupported configuration fields.")
-                config.update({"name": name, "payload": payload, "queue_if_unmatched": queue_if_unmatched})
+                config.update({"name": name, "include_arguments": include_arguments,
+                               "arguments": payload, "queue_signal": queue_signal})
             else:
-                timeout = config.get("timeout_seconds", 30)
+                timeout = config.get("timeout_ms", 30_000)
                 overwrite = config.get("overwrite_variables", True)
-                if (isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 30
-                        or not isinstance(overwrite, bool)):
-                    raise ValueError("Signal wait timeout must be 1-30 seconds and overwrite_variables must be boolean.")
-                if set(config) - {"name", "timeout_seconds", "overwrite_variables"}:
+                if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1:
+                    raise ValueError("Signal timeout must be a positive number of milliseconds.")
+                timeout = min(timeout, 30_000)
+                if not isinstance(overwrite, bool):
+                    raise ValueError("Signal overwrite option must be boolean.")
+                if set(config) - {"name", "timeout_ms", "overwrite_variables"}:
                     raise ValueError("Wait for Local Signal contains unsupported configuration fields.")
-                config.update({"name": name, "timeout_seconds": timeout, "overwrite_variables": overwrite})
+                config.update({"name": name, "timeout_ms": timeout, "overwrite_variables": overwrite})
         if kind == "delay":
             ms = config.get("milliseconds")
             random_delay = config.get("random", False)
