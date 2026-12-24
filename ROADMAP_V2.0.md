@@ -155,6 +155,8 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 
 
+**2026-12-24 third startup blocker — recovery evidence scanner structure:** after the loop indentation correction, the next local import exposed a second structural defect in the same scanner: its directory descriptor cleanup `finally` was attached to the inner scan handler, leaving the outer `try` without its required handler and the following function accidentally indented inside it. Moved descriptor cleanup to the outer `try/finally` and restored `inspect_interrupted_restore_temps` to module scope. Commit: `2da5675d00a8401c109de18aa7ed876bfa4b07cc`. Source structure re-fetched for review; Python compilation, focused tests, Docker rebuild and startup are still pending. P0 remains blocked; do not treat this as verified until the exact commit imports and the backend health check passes.
+
 **2026-12-24 second startup blocker — recovery evidence scan indentation:** after the first `webapp.py` syntax fix, the user's backend log exposed an `IndentationError` in `recovery_checkpoint_outbox.py` at the `for entry in entries` loop. Corrected the loop indentation (nested under `with entries`) in commit `f7a6346e0300e0f104e0af472c46035e14dd1ab5`. This is an implementation fix only; no compile/test/build/startup verification has yet been run on the resulting exact HEAD. Next action: update local `develop`, rebuild backend, inspect logs and health, then run focused recovery-outbox tests and the P0 baseline commands.
 
 **Exit gate:** exact-HEAD compile, regression, build and startup results are recorded; all failures have owners/next actions; no unverified item is described as passed.
