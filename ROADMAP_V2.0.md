@@ -4984,3 +4984,13 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Verify equivalent final-boundary tests for any future provider side-effect family before exposing it as executable.
 
 **Scope boundary:** these tests exercise the final native moderation boundary with a fake adapter. They do not prove live Twitch moderation scopes, provider acceptance, browser behaviour or full-suite success.
+
+
+## V2.0 Phase 1 — queued-action authorization revocation regression — December 24, 2026
+
+- [x] Add deterministic queue-paused tests that admit native chat and moderation actions while authorization is true, revoke authorization before worker execution, then resume the queue.
+- [x] Verify the worker-side authorization recheck fails the queued invocation before either fake chat or moderation transport is called.
+- [ ] Execute the focused queued-authorization tests and the complete action-service/runtime suites on current `develop`.
+- [ ] Add equivalent coverage for future side-effect executors and verify authorization is re-evaluated at each final provider boundary.
+
+**Scope boundary:** this covers revocation before a queued job begins. It does not cancel a provider request already in flight; the shared outbound-effect lock serializes emergency-stop state changes with final transport calls, but cannot retract an external request after it has started.
