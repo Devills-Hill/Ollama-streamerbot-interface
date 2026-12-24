@@ -357,7 +357,7 @@ class ActionExecutionEngine:
                     progress_callback(progress)
                 except Exception:
                     logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
-            if step_type == "flow.stop":
+            if step_type in {"flow.stop", "logic.break"}:
                 if step.get("config", {}) != {}:
                     outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Stop-flow step configuration is invalid."
                 else:
