@@ -90,7 +90,7 @@
 | `core/system/keyboard-press` | Keyboard Press | No verified native mapping; unsupported for compatibility claims. |
 | `core/system/run-a-program` | Run a Program | No verified native mapping; unsupported for compatibility claims. |
 | `core/system/toast-notification` | Toast Notification | No verified native mapping; unsupported for compatibility claims. |
-| `core/timers/set-timer-state` | Set Timer State | No verified native mapping; unsupported for compatibility claims. |
+| `core/timers/set-timer-state` | Set Timer State | `action.set_timer_state` — Enabled/Disabled/Toggle for one `timer.interval` trigger by stable parent action ID + trigger ID. Definition-store revision updates are observed by the timer scheduler; disabling drops the timer, re-enabling starts a fresh full interval. Native analogue; exact upstream selection/serialization and live scheduling acceptance remain open. |
 | `core/triggers/custom-event-trigger` | Trigger Custom Event | No verified native mapping; unsupported for compatibility claims. |
 | `core/triggers/set-trigger-state` | Set Trigger State | `action.set_trigger_state` — enable/disable/toggle a trigger by stable parent action ID + trigger ID; revisioned definition-store write and editor selector. Native analogue; exact upstream serialized contract and live scheduler acceptance remain unverified. |
 | `core/users/clear-users-from-group` | Clear Users From Group | No verified native mapping; unsupported for compatibility claims. |

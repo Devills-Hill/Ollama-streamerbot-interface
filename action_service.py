@@ -439,6 +439,19 @@ class NativeActionService:
         def file_write(config, context, cancellation):
             return file_operation("file.write", config, context, cancellation)
 
+        def timer_state_operation(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                self.definitions.set_timer_state(
+                    config["action_id"], config["trigger_id"], config["state"],
+                )
+            except KeyError:
+                return StepExecutionOutcome("Target action or timer trigger was not found.")
+            except (OSError, RuntimeError, TypeError, ValueError):
+                return StepExecutionOutcome("Target timer could not be updated safely.")
+            return None
+
         def trigger_state_operation(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -882,6 +895,7 @@ class NativeActionService:
             ("random.number", random_number),
             ("delay", delay),
             ("action.run", run_nested_action),
+            ("action.set_timer_state", timer_state_operation),
             ("action.set_trigger_state", trigger_state_operation),
             ("action.set_subaction_state", lambda config, context, cancellation: subaction_control_operation({**config, "_operation": "state"}, context, cancellation)),
             ("action.set_subaction_weight", lambda config, context, cancellation: subaction_control_operation({**config, "_operation": "weight"}, context, cancellation)),

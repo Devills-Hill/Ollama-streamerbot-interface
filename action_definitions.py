@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -418,6 +418,15 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 expected = {"action_id", "subaction_id", "weight"}
             if set(config) != expected:
                 raise ValueError("Sub-action control contains unsupported configuration fields.")
+        if kind == "action.set_timer_state":
+            _validate_id(config.get("action_id"), "Parent action id")
+            _validate_id(config.get("trigger_id"), "Target timer trigger id")
+            state = config.get("state", "Enabled")
+            if state not in {"Enabled", "Disabled", "Toggle"}:
+                raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
+            config["state"] = state
+            if set(config) != {"action_id", "trigger_id", "state"}:
+                raise ValueError("Timer state operation contains unsupported configuration fields.")
         if kind == "action.set_trigger_state":
             _validate_id(config.get("action_id"), "Parent action id")
             _validate_id(config.get("trigger_id"), "Target trigger id")
@@ -1031,6 +1040,35 @@ class ActionDefinitionStore:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return self._read()
+
+    def set_timer_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
+        """Enable, disable or toggle one timer.interval trigger atomically."""
+        _validate_id(action_id, "Parent action id")
+        _validate_id(trigger_id, "Target timer trigger id")
+        if state not in {"Enabled", "Disabled", "Toggle"}:
+            raise ValueError("Timer state must be Enabled, Disabled or Toggle.")
+        with self._lock:
+            document = self._read()
+            action = next((item for item in document["actions"]
+                           if item["id"].casefold() == action_id.casefold()), None)
+            if action is None:
+                raise KeyError("action_not_found")
+            matches = [trigger for trigger in action["triggers"]
+                       if trigger["id"].casefold() == trigger_id.casefold()]
+            if not matches:
+                raise KeyError("trigger_not_found")
+            if len(matches) != 1:
+                raise ValueError("Timer trigger ID is ambiguous within the selected action.")
+            target = matches[0]
+            if target["type"] != "timer.interval":
+                raise ValueError("Selected trigger is not a native interval timer.")
+            enabled = not target["enabled"] if state == "Toggle" else state == "Enabled"
+            if target["enabled"] != enabled:
+                target["enabled"] = enabled
+                document["revision"] += 1
+                self._write(document)
+            return {"revision": document["revision"], "action_id": action["id"],
+                    "trigger_id": target["id"], "enabled": enabled}
 
     def set_trigger_state(self, action_id: Any, trigger_id: Any, state: Any) -> dict[str, Any]:
         """Enable, disable or toggle one uniquely identified trigger atomically."""
