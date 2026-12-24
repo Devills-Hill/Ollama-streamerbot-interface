@@ -6148,3 +6148,6 @@ Corrected the concurrent-growth regression's expected message to match the reade
 ## Journal write temporary-descriptor setup cleanup — 2026-12-24
 
 Review of the atomic journal writer found that failures from fchmod or fdopen occurred before stream ownership transfer and could leave the mkstemp descriptor open. The writer now explicitly transfers ownership only after fdopen succeeds and closes the still-owned raw descriptor in a finally path. If setup/write fails and raw close also fails, the original failure remains primary with the close failure chained. Added regressions for both fchmod and fdopen setup failures, asserting one close attempt, a closed descriptor and removal of the temporary file. Tests are committed but not executed; Phase 0 validation remains open.
+
+
+- [x] Preserve the primary journal write/flush/fsync exception when temporary-stream close also fails. The writer now closes explicitly and chains the close failure beneath the original error; a regression verifies the target is not published and the temporary file is removed. Test committed; execution remains pending.
