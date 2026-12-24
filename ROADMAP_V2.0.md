@@ -5080,3 +5080,14 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Execute the focused delay/nested-action tests and complete action-service suite on current `develop`.
 
 **Scope boundary:** this makes the built-in delay executor cooperative with the root deadline. It does not preempt arbitrary synchronous executors or provider calls; those require their own bounded timeouts and final-boundary safety checks.
+
+
+## V2.0 Native Actions — root-deadline final side-effect guard — December 24, 2026
+
+- [x] Wrap the runtime authorization callback passed to native chat and moderation transports with a final check for cancellation and the shared root execution deadline.
+- [x] Recheck the combined guard after template interpolation and immediately before invoking the injected transport callback, so local preparation that crosses the deadline cannot initiate a new side effect.
+- [x] Add a deterministic regression invoking the registered chat and timeout executors with an already-expired root budget; neither fake transport may be called.
+- [ ] Execute the focused regression and complete action-service/runtime suites on current `develop`.
+- [ ] Continue auditing provider callbacks and other synchronous work for bounded transport timeouts and final-boundary checks.
+
+**Scope boundary:** this prevents a not-yet-started native chat/moderation effect when the root budget has expired at the final callback check. It cannot preempt a transport already in progress, and transport implementations must retain finite network timeouts. The check is cooperative; a deadline may naturally expire immediately after the final check.
