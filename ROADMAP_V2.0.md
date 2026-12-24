@@ -5528,3 +5528,8 @@ Credential validation previously rejected C0 controls but accepted DEL and C1 co
 ### Twitch credential atomic-save path race removal — 2026-12-24
 
 The credential writer already sets mode 0600 on the newly created temporary file descriptor before atomically replacing the destination. A subsequent path-based chmod was redundant and could follow a destination swapped by another local actor between replace and chmod. Removed that path-based operation; the atomically installed inode retains its pre-set permissions. Added a regression proving no path-based chmod occurs while the saved file remains mode 0600. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
+
+
+### Twitch credential reads reject permissive file modes — 2026-12-24
+
+Credential reads previously changed an existing file's mode through its open descriptor before parsing. If that inode had another hard link, this could unexpectedly change permissions on the linked path too. Reads now fail closed when group or other permission bits are present, without mutating the existing inode. Credential creation continues to set mode 0600 before atomic replacement. Added a regression proving a 0644 file is rejected and its permissions remain unchanged. Test execution, compilation, full regression, clean-container and live OAuth acceptance remain outstanding.
