@@ -5820,6 +5820,10 @@ void initialiseDashboardAccess();
        row.append(make("p","Replies use the verified message ID from the triggering Twitch chat event."));
        readStepConfig=()=>({message:message.value});
       }
+     }else if(step.type==="comment"){
+      const text=make("textarea");text.rows=3;text.maxLength=2000;text.value=step.config.text||"";text.setAttribute("aria-label","Editor-only comment annotation");
+      row.append(make("label","Comment annotation (not executed)"),text);
+      readStepConfig=()=>({text:text.value});
      }else if(step.type==="log.write"){
       const message=make("textarea");message.rows=3;message.maxLength=2000;message.value=step.config.message||"";message.setAttribute("aria-label","Log message template");
       const level=make("select");[["debug","Debug"],["info","Information"],["warning","Warning"],["error","Error"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;level.append(option)});level.value=step.config.level||"info";
