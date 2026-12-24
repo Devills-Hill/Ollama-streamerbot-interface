@@ -787,15 +787,21 @@ class NativeActionService:
             if timer_safety_check is not None:
                 try:
                     self.timer_scheduler.start(timer_safety_check)
-                except Exception:
+                except BaseException:
                     # Timer startup is part of the service lifecycle. Do not
                     # leave a freshly recreated execution scheduler running
-                    # after the timer component rejected the restart.
+                    # after the timer component rejected the restart, even
+                    # when a thread/extension boundary raises a fatal error.
                     if self._owns_scheduler and recreated_scheduler:
                         with self._scheduler_lock:
                             self._scheduler_stopped = True
                             scheduler = self.scheduler
-                        scheduler.shutdown(cancel_pending=True, wait=True, timeout=2.0)
+                        try:
+                            scheduler.shutdown(cancel_pending=True, wait=True, timeout=2.0)
+                        except BaseException:
+                            # Preserve the original startup failure; the
+                            # scheduler remains marked stopped for later cleanup.
+                            pass
                     # An injected scheduler belongs to its caller. A timer
                     # startup failure must not shut down that external owner.
                     raise
