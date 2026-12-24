@@ -26,7 +26,7 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
-    def test_expired_root_budget_blocks_chat_and_moderation_side_effects(self):
+    def test_expired_root_budget_blocks_all_native_provider_side_effects(self):
         from action_execution import ExecutionBudget, ExecutionContext
         from provider_contracts import DeliveryResult
         with tempfile.TemporaryDirectory() as directory:
@@ -38,12 +38,19 @@ class NativeActionServiceTests(unittest.TestCase):
                     calls.append(("chat", safety())), DeliveryResult("twitch", "twitch", "sent")
                 )[1],
                 moderation_timeout=lambda user, duration, reason, safety: (
-                    calls.append(("moderation", safety())), DeliveryResult("twitch", "twitch", "sent")
+                    calls.append(("timeout", safety())), DeliveryResult("twitch", "twitch", "sent")
+                )[1],
+                moderation_action=lambda operation, user, reason, safety: (
+                    calls.append((operation, safety())), DeliveryResult("twitch", "twitch", "sent")
                 )[1],
             )
             try:
                 context = ExecutionContext(
-                    arguments={"actor_id": "viewer-1"},
+                    arguments={
+                        "actor_id": "viewer-1",
+                        "event_type": "channel.chat.message",
+                        "matched_trigger_types": ["chat.command"],
+                    },
                     metadata={
                         "_native_action_safety_check": lambda: True,
                         "_native_action_execution_budget": ExecutionBudget(
@@ -52,14 +59,21 @@ class NativeActionServiceTests(unittest.TestCase):
                     },
                 )
                 cancellation = threading.Event()
-                chat = service.executors.get("chat.send")(
-                    {"message": "Hello"}, context, cancellation,
-                )
-                moderation = service.executors.get("moderation.timeout")(
-                    {"duration_seconds": 30, "reason": "Test"}, context, cancellation,
-                )
-                self.assertIsNotNone(chat)
-                self.assertIsNotNone(moderation)
+                outcomes = [
+                    service.executors.get("chat.send")(
+                        {"message": "Hello"}, context, cancellation,
+                    ),
+                    service.executors.get("moderation.timeout")(
+                        {"duration_seconds": 30, "reason": "Test"}, context, cancellation,
+                    ),
+                    service.executors.get("moderation.ban")(
+                        {"reason": "Test"}, context, cancellation,
+                    ),
+                    service.executors.get("moderation.unban")(
+                        {}, context, cancellation,
+                    ),
+                ]
+                self.assertTrue(all(outcome is not None for outcome in outcomes))
                 self.assertEqual(calls, [])
             finally:
                 service.shutdown()
