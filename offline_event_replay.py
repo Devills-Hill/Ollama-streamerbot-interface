@@ -259,12 +259,13 @@ def execute_runtime_event_fixture(
     runtime_settings: dict[str, Any] | None = None,
     max_wait_seconds: float = 5.0,
 ) -> dict[str, Any]:
-    """Replay through HeadlessRuntime's normalized intake, event worker and output gate.
+    """Replay supported native Twitch events through HeadlessRuntime and its output gate.
 
-    The runtime's normal event mapper, bounded event queue, consumer, native
-    action service and final chat-output authorization are exercised. A fake
-    connected adapter is injected only as the final transport; no socket,
-    provider SDK, inference client or moderation callback is created.
+    Chat, follow, raid, subscription, reward-redemption and stream-lifecycle
+    fixtures pass through the normal event mapper, bounded queue, consumer and
+    native action service. A fake connected adapter is injected only as the
+    final transport; no socket, provider SDK, inference client or moderation
+    callback is created.
     """
     from headless_runtime import HeadlessChatbotRuntime
     from provider_contracts import DeliveryResult
@@ -273,9 +274,9 @@ def execute_runtime_event_fixture(
     if (isinstance(max_wait_seconds, bool) or not isinstance(max_wait_seconds, (int, float))
             or not 0.05 <= max_wait_seconds <= 30.0):
         raise ValueError("Offline replay wait must be between 0.05 and 30 seconds.")
+    # Let the production Twitch event mapper define the supported event
+    # boundary. Unsupported event types fail closed during queue admission.
     events = parse_event_fixture(raw)
-    if any(event.event_type != "channel.chat.message" for event in events):
-        raise ValueError("Headless runtime execution replay currently accepts chat-message fixtures only.")
     settings = {
         "bot_login": "",
         "action_execution_enabled": True,
