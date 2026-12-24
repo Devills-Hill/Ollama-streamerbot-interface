@@ -127,6 +127,9 @@ The previous roadmap records substantial foundations in these areas:
 - Streamer.bot event catalogue and compatibility connection/discovery/subscription handling.
 - Commands & Redeems profile, editor, RNG, template and observation-only command-event foundations.
 - Provider-neutral contracts/registry and native Twitch OAuth, EventSub, chat, viewer lookup and moderation foundations.
+
+**2026-12-24 provider-neutral error contract — implemented, untested:** `provider_contracts.py` now defines `ProviderError`, a bounded immutable failure contract carrying provider/platform identity, a closed error category, stable code, safe message, explicit retryability and optional provider request ID. It deliberately contains no exception object, traceback or arbitrary provider payload, keeping adapter failures portable and preventing raw exception/secret propagation across domain boundaries. Added contract regressions for valid classification and invalid category, missing/oversized/control-character text and non-boolean retryability. Tests remain unexecuted by owner direction; provider integration and acceptance remain open.
+
 - Native Actions editor, triggers, sub-actions, variables, nested execution, history, queues, timers, import/export and recovery.
 - Deterministic offline event replay and several final-boundary safety interlocks.
 - Extensive persistence, lifecycle, concurrency, parsing and recovery regression tests.
