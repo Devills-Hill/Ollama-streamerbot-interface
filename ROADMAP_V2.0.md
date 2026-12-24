@@ -232,7 +232,7 @@ A committed test is not a passing test. A source implementation is not live-prov
 - [ ] Complete normalized event bus, bounded queues, deduplication, backpressure, reconnect and shutdown.
 - [ ] Finalize shared identity, variables, permissions, cooldown, rate-limit, RNG, safety, audit and output services.
 - [ ] Ensure Actions and Commands & Redeems use the same validated event model and safety/output boundaries.
-- [ ] Provide deterministic offline fixtures/replay with no provider side effects.
+- [x] Provide deterministic offline fixtures/replay with no provider side effects. The harness now covers validated fixture parsing, normalized trigger routing, NativeActionService queue admission, native execution/history and a fake in-memory chat sink; it constructs no provider transport, inference client or moderation callback. `HeadlessRuntime` admission and its final output authorization boundary remain open.
 - [ ] Enforce global emergency stop and final-output authorization at the side-effect boundary.
 - [ ] Expose provider, event, queue, execution and output diagnostics.
 - [ ] Prove core runtime works with no Streamer.bot configured.
@@ -4943,7 +4943,19 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Keep replay matching-only: it has no provider adapters, queue, executor, inference client or outbound sink, and returns only event/match metadata.
 - [x] Add regression coverage for deterministic output, duplicate delivery suppression, missing delivery IDs, strict fixture validation and the no-execution result contract.
 - [ ] Execute the offline replay and trigger-router tests on current `develop`.
-- [ ] Extend the harness to exercise runtime queue admission and action execution with injected fake sinks, while proving that real provider transports and public side effects remain unreachable.
+- [ ] Extend the harness through `HeadlessRuntime` normalized-event admission and the final output authorization boundary. Current coverage exercises `NativeActionService` queue admission and execution with a fake output sink; it does not yet prove the complete runtime's offline mode.
 
 **Scope boundary:** this is a safe trigger-matching replay foundation, not yet full event-to-execution replay or proof of the complete runtime's offline mode.
+
+## V2.0 Phase 1 — native action queue/execution replay extension — December 24, 2026
+
+- [x] Add an opt-in execution replay path that validates and persists fixture action definitions in temporary storage, then dispatches normalized fixture events through `NativeActionService`.
+- [x] Exercise the real bounded native action queue, execution engine, history writer and action-level delivery handling.
+- [x] Inject an in-memory chat sink that records outbound messages and returns synthetic acknowledgements; no provider adapter, network transport or inference client is constructed.
+- [x] Leave moderation callbacks absent and verify moderation sub-actions fail closed; verify offline-unsafe chat output is filtered before queue admission.
+- [x] Cover duplicate delivery suppression and missing delivery IDs through the actual action-service dispatch path.
+- [ ] Execute `tests/test_offline_event_replay.py`, `tests/test_action_service.py`, `tests/test_action_queue.py` and the complete offline suite on current `develop`.
+- [ ] Extend replay through `HeadlessRuntime` normalized-event admission and the final runtime output authorization boundary.
+
+**Scope boundary:** the harness now reaches the native action-service queue and execution engine. It does not yet replay the complete `HeadlessRuntime` pipeline, model/inference path, provider transports or real moderation.
 
