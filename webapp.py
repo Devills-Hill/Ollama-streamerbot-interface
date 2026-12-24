@@ -3234,7 +3234,7 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except (OSError, ValueError) as exc:
                 self.send_json(503, {"error": str(exc)[:240]})
-        elif self.path == "/api/v1/commands-redeems/profile":
+        elif urlparse(self.path).path == "/api/v1/commands-redeems/profile":
             try:
                 query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
                 if set(query) != {"kind", "id"} or any(len(values) != 1 for values in query.values()):
