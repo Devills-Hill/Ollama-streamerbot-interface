@@ -301,7 +301,7 @@ path = pathlib.Path(sys.argv[1])
 temporary = path.with_name(path.name + ".redacted.tmp")
 content = path.read_text(encoding="utf-8", errors="replace")
 content = re.sub(
-    r"(?m)^First-run web UI token \\(shown once\\):\\s*\\S+\\s*$",
+    r"(?m)^First-run web UI token \(shown once\):\s*\S+\s*$",
     "[REDACTED: first-run dashboard access token]",
     content,
 )
@@ -311,8 +311,8 @@ PY
 then
   REDACTION_STATUS=1
   # Fail closed: never package the original log if token redaction fails.
-  printf 'Report log withheld because dashboard-token redaction failed.\\n' > "$PYTHON_LOG"
-  printf 'Dashboard-token redaction failed; original Python log was withheld.\\n' >> "$FAILURES"
+  printf 'Report log withheld because dashboard-token redaction failed.\n' > "$PYTHON_LOG"
+  printf 'Dashboard-token redaction failed; original Python log was withheld.\n' >> "$FAILURES"
 fi
 
 if [[ "$PYTHON_STATUS" -ne 0 ]]; then
