@@ -3301,7 +3301,6 @@ class Handler(BaseHTTPRequestHandler):
                 legacy = [{
                     "kind": item["kind"], "id": item["id"],
                     "display_name": item["display_name"], "mode": item["mode"],
-                    "was_enabled": item["enabled"],
                 } for item in stored["profiles"] if item["identity_scope"] == "legacy_unscoped"]
                 backup_root = DATA_DIR / "backups"
                 checkpoints = []
