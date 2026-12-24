@@ -709,6 +709,20 @@ class NativeActionFlowControlTests(unittest.TestCase):
 
 
 
+
+    def test_comment_annotations_do_not_consume_execution_budget_or_history(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        engine = ActionExecutionEngine(registry, max_steps=1)
+        result = engine.execute(action([
+            step("annotation", "comment", {"text": "explain this section"}),
+            step("real-step", "record", {"value": "ran"}),
+        ]))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["ran"])
+        self.assertEqual([record.step_id for record in result.steps], ["real-step"])
+
     def test_switch_executes_only_first_exact_typed_matching_case_and_skips_others(self):
         registry = SubActionExecutorRegistry()
         calls = []
