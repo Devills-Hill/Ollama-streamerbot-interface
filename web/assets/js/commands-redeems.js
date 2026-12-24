@@ -395,8 +395,22 @@ async function removeProfile(){
  finally{busy=false}
 }
 async function preview(){
- try{const data=await api("/api/v1/commands-redeems/preview",{method:"POST",body:JSON.stringify({profile:currentProfile(),context:{user:"preview_viewer",command:selected?.name||"",reward:selected?.kind==="redeem"?selected.name:"",channel:"preview"}})});
- $("commands-redeems-preview-result").textContent=JSON.stringify(data.result,null,2)+"\n\nSimulated random values: "+JSON.stringify(data.simulated_random_values)+"\nNothing was sent.";
+ try{
+  const roles=Array.from($("commands-redeems-preview-roles").selectedOptions).map(option=>option.value);
+  const context={
+   user:$("commands-redeems-preview-user").value.trim(),
+   user_id:$("commands-redeems-preview-user-id").value.trim(),
+   input:$("commands-redeems-preview-input").value,
+   roles,command:selected?.kind==="command"?(selected?.name||""):"",
+   reward:selected?.kind==="redeem"?(selected?.name||""):"",
+   reward_cost:0,channel:"preview"
+  };
+  const data=await api("/api/v1/commands-redeems/preview",{method:"POST",body:JSON.stringify({profile:currentProfile(),context})});
+  $("commands-redeems-preview-result").textContent=
+   "Eligibility (read-only): "+JSON.stringify(data.eligibility,null,2)+
+   "\n\nGenerated response: "+JSON.stringify(data.result,null,2)+
+   "\n\nSimulated random values: "+JSON.stringify(data.simulated_random_values)+
+   "\nNothing was sent; preview does not reserve cooldown or rate-limit capacity.";
  }catch(error){$("commands-redeems-preview-result").textContent="Preview failed: "+error.message}
 }
 function init(){
