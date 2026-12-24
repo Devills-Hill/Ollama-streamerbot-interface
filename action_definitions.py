@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "quote.add", "quote.delete", "quote.get", "quote.count", "points.get", "points.award", "points.spend", "points.set", "points.transfer",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "quote.add", "quote.delete", "quote.get", "quote.count", "points.definition.create", "points.get", "points.award", "points.spend", "points.set", "points.transfer",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -343,6 +343,16 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["mode"] = mode
         if kind == "quote.count" and config:
             raise ValueError("Get Quote Count does not accept configuration fields.")
+        if kind == "points.definition.create":
+            definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            name = _bounded_text(config.get("name"), "Points definition name", 128)
+            currency = _bounded_text(config.get("currency"), "Points currency", 64)
+            starting = config.get("starting_balance", 0)
+            if type(starting) is not int or not 0 <= starting <= 2**53 - 1:
+                raise ValueError("Points starting balance must be a non-negative integer.")
+            if set(config) - {"definition_id", "name", "currency", "starting_balance"}:
+                raise ValueError("Points definition contains unsupported fields.")
+            config.update({"definition_id": definition_id, "name": name, "currency": currency, "starting_balance": starting})
         if kind in {"points.get", "points.award", "points.spend", "points.set", "points.transfer"}:
             definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
             if kind == "points.transfer":
