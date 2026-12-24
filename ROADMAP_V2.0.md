@@ -19410,3 +19410,6 @@ Runner regression subprocess timeout was increased from 5 to 20 seconds because 
 
 
 **Report-archive assertion strengthening:** the redaction-failure regression now opens the generated ZIP and scans all packaged text files, not just the standalone Python log, proving the sentinel token is absent from the shareable artifact too. Test remains unexecuted pending an exact local checkout.
+
+
+**2026-12-24 successful-redaction regression:** added the complementary success-path test for dashboard-token redaction. A focused test emits a sentinel token; the regression checks the normal redaction path replaces it with the redaction marker in both the standalone Python log and the generated ZIP, while the run remains successful. This complements the existing fail-closed regression. Added but not executed, as requested; P0.2 acceptance remains open.
