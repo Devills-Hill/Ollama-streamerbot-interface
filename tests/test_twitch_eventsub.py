@@ -372,17 +372,20 @@ class TwitchEventSubTests(unittest.TestCase):
 
     def test_list_subscriptions_returns_validated_metadata_and_paginates(self):
         class InventorySession:
-            def __init__(self): self.calls = []
+            def __init__(self): self.calls, self.responses = [], []
             def get(self, url, **kwargs):
                 self.calls.append((url, kwargs))
                 if len(self.calls) == 1:
-                    return FakeResponse(status=200, payload={"data": [{
+                    response = FakeResponse(status=200, payload={"data": [{
                         "id": "sub-1", "type": "channel.chat.message",
                         "version": "1", "status": "enabled",
                         "condition": {"broadcaster_user_id": "channel-1"},
                         "transport": {"method": "websocket", "session_id": "session-1"},
                     }], "pagination": {"cursor": "next-page"}})
-                return FakeResponse(status=200, payload={"data": [], "pagination": {}})
+                else:
+                    response = FakeResponse(status=200, payload={"data": [], "pagination": {}})
+                self.responses.append(response)
+                return response
         session = InventorySession()
         client = TwitchEventSubSubscriptionClient("client-id", FakeTokenProvider(), session=session)
         result = client.list_subscriptions(status="enabled")
@@ -393,7 +396,8 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(session.calls[1][1]["params"], {
             "first": "100", "status": "enabled", "after": "next-page",
         })
-        self.assertTrue(all(call[0] and call[0] for call in session.calls))
+        self.assertEqual(len(session.responses), 2)
+        self.assertTrue(all(response.closed for response in session.responses))
 
 
     def test_list_subscriptions_rejects_repeated_cursor_and_page_overrun(self):
