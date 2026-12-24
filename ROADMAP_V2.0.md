@@ -353,6 +353,8 @@ The report's Python compile diagnostics identified malformed test source in five
 
 **Exit gate:** documented Twitch workflows pass automated, browser and controlled live acceptance with Streamer.bot disconnected and absent.
 
+**2026-12-24 Twitch Helix stream-ID validation correction — implemented, untested:** source audit found the stream ID control-character regex was over-escaped, so it treated ordinary opaque ID characters such as `x` and `0` as invalid instead of excluding actual ASCII control characters. Corrected the validator to reject U+0000–U+0020 and DEL while accepting normal bounded opaque IDs; added an unexecuted regression with an ID containing both `0` and `x`. This restores valid stream lookup parsing without weakening control-character rejection. No tests, compilation, build, browser or live checks were run per owner direction. Twitch Helix and P2 acceptance remain open.
+
 ### P3 — Complete Native Actions parity
 
 **Outcome:** users can build and run the agreed core automation workflows natively.
