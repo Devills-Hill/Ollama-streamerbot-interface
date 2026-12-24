@@ -27,6 +27,7 @@ STREAM_EVENT_TYPES = {STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE}
 FOLLOW_EVENT_TYPE = "channel.follow"
 FOLLOW_EVENT_VERSION = "2"
 REWARD_REDEMPTION_TYPE = "channel.channel_points_custom_reward_redemption.add"
+REWARD_REDEMPTION_UPDATE_TYPE = "channel.channel_points_custom_reward_redemption.update"
 RAID_EVENT_TYPE = "channel.raid"
 RAID_EVENT_VERSION = "1"
 
@@ -151,6 +152,28 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
         channel_id=broadcaster_user_id, actor_id=actor_id if isinstance(actor_id, str) else None,
         occurred_at=occurred_at if isinstance(occurred_at, str) else None,
         delivery_id=delivery_id, data=data,
+    )
+
+
+def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    """Normalize Twitch redemption status updates using the same bounded identity contract."""
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("subscription_type") != REWARD_REDEMPTION_UPDATE_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a custom reward redemption update.")
+    normalized_frame = dict(frame)
+    normalized_metadata = dict(metadata)
+    normalized_metadata["subscription_type"] = REWARD_REDEMPTION_TYPE
+    normalized_frame["metadata"] = normalized_metadata
+    event = normalize_reward_redemption_notification(
+        normalized_frame, broadcaster_user_id=broadcaster_user_id,
+    )
+    return NormalizedEvent(
+        provider=event.provider, platform=event.platform,
+        event_type="channel.reward_redemption_update",
+        channel_id=event.channel_id, actor_id=event.actor_id,
+        occurred_at=event.occurred_at, delivery_id=event.delivery_id,
+        data=dict(event.data),
     )
 
 
@@ -872,12 +895,18 @@ class TwitchEventSubSubscriptionClient:
         return self._create_subscription(body, expected_type=RAID_EVENT_TYPE, session_id=session_id)
 
     def subscribe_reward_redemptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, str]:
-        body = {
-            "type": REWARD_REDEMPTION_TYPE, "version": "1",
-            "condition": {"broadcaster_user_id": broadcaster_user_id},
-            "transport": {"method": "websocket", "session_id": session_id},
-        }
-        return self._create_subscription(body, expected_type=REWARD_REDEMPTION_TYPE, session_id=session_id)
+        """Subscribe to both new redemptions and subsequent status updates."""
+        result = {}
+        for event_type in (REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE):
+            body = {
+                "type": event_type, "version": "1",
+                "condition": {"broadcaster_user_id": broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id},
+            }
+            result[event_type] = self._create_subscription(
+                body, expected_type=event_type, session_id=session_id,
+            )
+        return result
 
     def subscribe_channel_subscriptions(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         """Create broadcaster-authorized subscription notifications on this WebSocket."""
@@ -1142,6 +1171,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == REWARD_REDEMPTION_TYPE:
                 event = normalize_reward_redemption_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type == REWARD_REDEMPTION_UPDATE_TYPE:
+                event = normalize_reward_redemption_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             else:
                 return
             try:
@@ -1162,7 +1193,7 @@ class TwitchEventSubWebSocketClient:
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
             revoked_type = subscription.get("type")
-            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
+            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
@@ -1170,7 +1201,7 @@ class TwitchEventSubWebSocketClient:
                     "follows" if revoked_type == FOLLOW_EVENT_TYPE else
                     "raids" if revoked_type == RAID_EVENT_TYPE else
                     "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
-                    "reward_redemptions" if revoked_type == REWARD_REDEMPTION_TYPE else
+                    "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
                     "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
                     None
                 )
@@ -1357,6 +1388,11 @@ class TwitchEventSubWebSocketClient:
                 "condition": {"broadcaster_user_id": self.broadcaster_user_id},
                 "transport": {"method": "websocket", "session_id": session_id},
             }
+            reward_update_spec = {
+                "type": REWARD_REDEMPTION_UPDATE_TYPE, "version": "1",
+                "condition": {"broadcaster_user_id": self.broadcaster_user_id},
+                "transport": {"method": "websocket", "session_id": session_id},
+            }
             subscription_specs = [
                 {
                     "type": event_type, "version": "1",
@@ -1369,7 +1405,7 @@ class TwitchEventSubWebSocketClient:
                 "reward_redemptions",
                 self.broadcaster_subscription_client.subscribe_reward_redemptions,
                 result, reconciliation_client=self.broadcaster_subscription_client,
-                desired_specs=[reward_spec], **common,
+                desired_specs=[reward_spec, reward_update_spec], **common,
             )
             if self._stop.is_set():
                 return result
