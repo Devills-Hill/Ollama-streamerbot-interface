@@ -1650,6 +1650,11 @@ class TwitchEventSubWebSocketClient:
                         old.close()
                     except Exception:
                         pass
+                    finally:
+                        # Retire the old handoff socket immediately; retaining
+                        # closed sockets would grow the shutdown registry on
+                        # every successful reconnect.
+                        self._clear_socket(old)
                     self._set_state("connected")
                     backoff = 1.0
                     next_url = EVENTSUB_URL
