@@ -520,6 +520,34 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual([item["outcome"] for item in reversed(records)],
                              ["admitted", "dispatched_to_handler"])
 
+    def test_dedupe_release_failure_marks_dedupe_not_history_degraded(self):
+        class ReleaseFailureStore:
+            def claim(self, _event_id):
+                return True
+
+            def release(self, _event_id):
+                return False
+
+            def snapshot(self):
+                return {"revision": 1, "retained": 1, "retention_limit": 10}
+
+        with tempfile.TemporaryDirectory() as directory:
+            history = CommandRedeemHistoryStore(Path(directory) / "history.json")
+            service = NativeDispatchService(
+                dedupe_store=ReleaseFailureStore(), history_store=history)
+            profile = valid_profile(random_values=[
+                {"name": "roll", "minimum": 1, "maximum": 10},
+            ])
+            self.assertEqual(service.submit(
+                "release-failure", profile, {"kind": "command"}),
+                (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: self.fail("handler must not run")),
+                             (False, "durable_dedupe_release_failed"))
+            diagnostics = service.diagnostics_snapshot()
+            self.assertEqual(diagnostics["history_status"], "enabled")
+            self.assertEqual(diagnostics["dedupe_status"], "degraded")
+            self.assertEqual(service.queue.size, 0)
+
     def test_fatal_dedupe_claim_failure_fails_closed(self):
         class FatalStore:
             def claim(self, _):
