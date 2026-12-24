@@ -286,6 +286,16 @@ class OfflineEventReplayTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "event consumer reported an error"):
                 execute_runtime_event_fixture(fixture([runtime_chat_event()]), [])
 
+    def test_runtime_replay_fails_when_admitted_event_is_silently_ignored(self):
+        with patch(
+            "headless_runtime.HeadlessChatbotRuntime._handle_event",
+            return_value=None,
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError, "did not handle every admitted fixture event"
+            ):
+                execute_runtime_event_fixture(fixture([runtime_chat_event()]), [])
+
     def test_runtime_replay_ignores_preexisting_general_runtime_error(self):
         from headless_runtime import HeadlessChatbotRuntime
 
