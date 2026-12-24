@@ -708,6 +708,44 @@ class NativeActionFlowControlTests(unittest.TestCase):
         self.assertEqual(statuses["after"], StepExecutionStatus.SKIPPED)
 
 
+
+    def test_switch_executes_only_first_exact_typed_matching_case_and_skips_others(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        switch = step("switch", "logic.switch", {"source": "variable", "name": "choice"}, children=[
+            step("case-string", "logic.case", {"value": "1"}, children=[step("string-child", "record", {"value": "string"})]),
+            step("case-number", "logic.case", {"value": 1}, children=[step("number-child", "record", {"value": "number"})]),
+            step("case-other", "logic.case", {"value": 2}, children=[step("other-child", "record", {"value": "other"})]),
+            step("default", "logic.default", children=[step("default-child", "record", {"value": "default"})]),
+        ])
+        result = ActionExecutionEngine(registry).execute(
+            action([switch]), context=ExecutionContext(variables={"choice": 1}),
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["number"])
+        statuses = {record.step_id: record.status for record in result.steps}
+        self.assertEqual(statuses["case-number"], StepExecutionStatus.COMPLETED)
+        self.assertEqual(statuses["case-string"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["string-child"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["case-other"], StepExecutionStatus.SKIPPED)
+        self.assertEqual(statuses["default-child"], StepExecutionStatus.SKIPPED)
+
+    def test_switch_runs_default_when_no_case_matches_and_fails_for_missing_value(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("record", lambda config, context, cancel: calls.append(config["value"]))
+        switch = step("switch", "logic.switch", {"source": "argument", "name": "mode"}, children=[
+            step("case-a", "logic.case", {"value": "a"}, children=[step("a-child", "record", {"value": "a"})]),
+            step("default", "logic.default", children=[step("fallback", "record", {"value": "fallback"})]),
+        ])
+        engine = ActionExecutionEngine(registry)
+        result = engine.execute(action([switch]), context=ExecutionContext(arguments={"mode": "unknown"}))
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["fallback"])
+        missing = engine.execute(action([switch]), context=ExecutionContext())
+        self.assertEqual(missing.status, ActionExecutionStatus.FAILED)
+
     def test_while_rechecks_live_variable_until_condition_is_false(self):
         registry = SubActionExecutorRegistry()
         registry.register("increment", lambda config, context, cancel: context.variables.set("count", context.variables.lookup("count").value + 1))
