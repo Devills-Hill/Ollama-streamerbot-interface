@@ -550,7 +550,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.data_dir, token_file="twitch-moderation-user-token.json",
                 required_scopes=frozenset({"moderator:manage:banned_users"}),
             ),
-            on_event=self.queue_normalized_provider_event,
+            on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
             on_status=lambda state, detail="": self._native_twitch_status(
                 state, detail, generation,
             ),
@@ -2191,14 +2191,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Runtime event queue full; one incoming event was rejected.")
             return False
 
-    def queue_normalized_provider_event(self, event: NormalizedEvent) -> bool:
+    def queue_normalized_provider_event(
+        self, event: NormalizedEvent, *, connection_generation: int | None = None,
+    ) -> bool:
         """Translate a supported native event and report bounded-queue admission."""
         if not isinstance(event, NormalizedEvent):
             raise ValueError("A normalized provider event is required.")
         if event.provider != "twitch" or event.platform != "twitch":
             raise ValueError("No native runtime event mapper is registered for this provider.")
         runtime_event = normalized_twitch_event_to_runtime(event)
-        return self._queue_event(runtime_event, admission_timeout=0.5)
+        return self._queue_event(runtime_event, connection_generation=connection_generation, admission_timeout=0.5)
 
     def _is_current_runtime_event(self, generation: int) -> bool:
         """Accept events for the active runtime session, independent of provider transport state."""
