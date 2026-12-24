@@ -14,7 +14,7 @@ import time
 from typing import Any, Callable, Mapping
 
 from action_definitions import ActionDefinitionStore
-from action_execution import ActionExecutionEngine, ActionExecutionStatus, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome
+from action_execution import ActionExecutionEngine, ActionExecutionStatus, ExecutionBudget, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome
 from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError
 from action_trigger_router import NativeActionTriggerRouter
@@ -169,11 +169,16 @@ class NativeActionService:
             if isinstance(milliseconds, bool) or not isinstance(milliseconds, int) or not 0 <= milliseconds <= 3_600_000:
                 return StepExecutionOutcome("Delay configuration is invalid.")
             deadline = time.monotonic() + milliseconds / 1000
+            budget = context.metadata.get("_native_action_execution_budget")
+            if isinstance(budget, ExecutionBudget):
+                deadline = min(deadline, budget.deadline)
             while True:
                 if cancellation.is_set():
                     return StepExecutionOutcome("Execution cancelled.")
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
+                    if isinstance(budget, ExecutionBudget) and time.monotonic() >= budget.deadline:
+                        return StepExecutionOutcome("Execution time limit exceeded.")
                     return None
                 cancellation.wait(min(remaining, 0.05))
 
