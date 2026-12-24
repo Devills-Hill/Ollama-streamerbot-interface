@@ -620,6 +620,47 @@ class NativeActionService:
         now = time.monotonic()
         pending_ages = [max(0.0, now - job["submitted_at_monotonic"]) for job in jobs if job.get("status") == "pending"]
         running_ages = [max(0.0, now - job["started_at_monotonic"]) for job in jobs if job.get("status") == "running" and isinstance(job.get("started_at_monotonic"), (int, float))]
+        queue_health = []
+        for queue in queues:
+            queue_id = queue.get("id")
+            queue_jobs = [job for job in jobs if job.get("queue_id") == queue_id]
+            queue_pending_ages = [
+                max(0.0, now - job["submitted_at_monotonic"])
+                for job in queue_jobs
+                if job.get("status") == "pending"
+                and isinstance(job.get("submitted_at_monotonic"), (int, float))
+            ]
+            queue_running_ages = [
+                max(0.0, now - job["started_at_monotonic"])
+                for job in queue_jobs
+                if job.get("status") == "running"
+                and isinstance(job.get("started_at_monotonic"), (int, float))
+            ]
+            capacity = queue.get("capacity", 0)
+            pending = queue.get("pending", 0)
+            utilization = round((pending / capacity) * 100, 1) if isinstance(capacity, int) and capacity > 0 else 0.0
+            if queue.get("paused") is True:
+                queue_status = "paused"
+            elif capacity > 0 and pending >= capacity:
+                queue_status = "full"
+            elif queue.get("running", 0):
+                queue_status = "busy"
+            elif pending:
+                queue_status = "pending"
+            else:
+                queue_status = "idle"
+            queue_health.append({
+                "id": queue_id,
+                "status": queue_status,
+                "capacity": capacity,
+                "pending": pending,
+                "running": queue.get("running", 0),
+                "workers": queue.get("workers", 0),
+                "paused": queue.get("paused") is True,
+                "pending_capacity_percent": utilization,
+                "oldest_pending_age_seconds": round(max(queue_pending_ages, default=0.0), 3),
+                "oldest_running_age_seconds": round(max(queue_running_ages, default=0.0), 3),
+            })
         pending_total = sum(item.get("pending", 0) for item in queues)
         running_total = sum(item.get("running", 0) for item in queues)
         lifecycle = self.scheduler.lifecycle_snapshot()
@@ -661,6 +702,7 @@ class NativeActionService:
                 "retained_job_records": retained,
                 "retention_capacity": 2000,
                 "retained_job_counts": counts,
+                "queues": queue_health,
             },
             "history": self.engine.history_health(),
             "timers": self.timer_scheduler.snapshot(),
