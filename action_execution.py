@@ -6,6 +6,7 @@ an explicitly reviewed executor is supplied by the application runtime.
 from __future__ import annotations
 
 import logging
+import math
 import random
 import threading
 from datetime import datetime, timezone
@@ -164,12 +165,18 @@ class ActionExecutionEngine:
             raise ValueError("max_steps is outside the supported bound.")
         if isinstance(max_depth, bool) or not isinstance(max_depth, int) or not 1 <= max_depth <= MAX_EXECUTION_DEPTH:
             raise ValueError("max_depth is outside the supported bound.")
-        if isinstance(max_seconds, bool) or not isinstance(max_seconds, (int, float)) or not 0 < max_seconds <= MAX_EXECUTION_SECONDS:
+        if isinstance(max_seconds, bool) or not isinstance(max_seconds, (int, float)):
+            raise ValueError("max_seconds is outside the supported bound.")
+        try:
+            numeric_max_seconds = float(max_seconds)
+        except (OverflowError, TypeError, ValueError):
+            raise ValueError("max_seconds is outside the supported bound.") from None
+        if not math.isfinite(numeric_max_seconds) or not 0 < numeric_max_seconds <= MAX_EXECUTION_SECONDS:
             raise ValueError("max_seconds is outside the supported bound.")
         self.registry = registry
         self.max_steps = max_steps
         self.max_depth = max_depth
-        self.max_seconds = float(max_seconds)
+        self.max_seconds = numeric_max_seconds
         if history_store is not None and not callable(getattr(history_store, "append", None)):
             raise ValueError("history_store must provide an append(result) method.")
         self.history_store = history_store
