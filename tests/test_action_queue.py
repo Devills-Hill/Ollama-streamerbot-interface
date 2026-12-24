@@ -104,6 +104,8 @@ class ActionQueueSchedulerTests(unittest.TestCase):
         def shutdown_from_worker(_cancel):
             try:
                 scheduler.shutdown(wait=True, timeout=0.1)
+                if scheduler.lifecycle_snapshot()["last_shutdown_wait_timed_out"]:
+                    errors.append(AssertionError("worker-initiated shutdown was incorrectly reported as timed out"))
             except Exception as exc:
                 errors.append(exc)
             finally:
