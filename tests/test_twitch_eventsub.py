@@ -255,6 +255,13 @@ class TwitchEventSubTests(unittest.TestCase):
                 with self.assertRaises(TwitchEventSubError):
                     parse_eventsub_frame(raw)
 
+    def test_parse_rejects_excessively_nested_json_without_leaking_recursion_error(self):
+        nested = "[" * 2000 + "0" + "]" * 2000
+        raw = '{"metadata":{"message_type":"ping"},"payload":{"nested":' + nested + '}}'
+        self.assertLess(len(raw.encode("utf-8")), 256 * 1024)
+        with self.assertRaises(TwitchEventSubError):
+            parse_eventsub_frame(raw)
+
     def test_parse_rejects_non_standard_json_constants(self):
         for value in ("NaN", "Infinity", "-Infinity"):
             with self.subTest(value=value):
