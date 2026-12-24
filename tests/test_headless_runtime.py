@@ -3564,6 +3564,35 @@ class NativeOutboundEffectSerializationTests(unittest.TestCase):
 
 
 
+class NativeRewardRedemptionReconciliationTests(unittest.TestCase):
+    def test_eventsub_redemption_updates_increment_sync_revision_without_user_data(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="reward-redemption-sync-")),
+        )
+        try:
+            created = runtime.record_twitch_reward_redemption_event(
+                "channel.reward_redemption",
+                {"id": "redemption-1", "status": "UNFULFILLED",
+                 "redeemed_at": "2026-12-24T10:00:00Z",
+                 "reward": {"id": "12345"}, "user_name": "not-retained"},
+            )
+            updated = runtime.record_twitch_reward_redemption_event(
+                "channel.reward_redemption_update",
+                {"id": "redemption-1", "status": "FULFILLED",
+                 "redeemed_at": "2026-12-24T10:00:00Z",
+                 "reward": {"id": "12345"}, "user_name": "not-retained"},
+            )
+            self.assertEqual(created["revision"], 1)
+            self.assertEqual(updated["revision"], 2)
+            self.assertEqual(updated["last_event"]["event_type"], "channel.reward_redemption_update")
+            self.assertEqual(updated["last_event"]["status"], "FULFILLED")
+            self.assertNotIn("user_name", updated["last_event"])
+        finally:
+            runtime.native_action_service.shutdown()
+            runtime.command_redeem_dispatch.stop_workers(timeout=0)
+
 class NativeCommandRedeemPreviewEligibilityTests(unittest.TestCase):
     def test_reward_preview_uses_trusted_helix_role_resolver(self):
         from command_redeem_runtime import DispatchGate
