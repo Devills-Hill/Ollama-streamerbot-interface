@@ -88,6 +88,30 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         self.assertGreaterEqual(snapshot["next_fires"][0]["next_fire_in_seconds"], 0)
         self.assertFalse(snapshot["next_fires_truncated"])
 
+    def test_deferred_timer_safety_callback_fails_closed_on_exception(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+
+        submitted = []
+        def broken_safety():
+            raise RuntimeError("safety backend unavailable")
+
+        scheduler = NativeActionTimerScheduler(
+            Store(), lambda *args, **kwargs: submitted.append(kwargs) or "job",
+        )
+        scheduler._safety_check = lambda: True
+        scheduler._tick()
+        key = ("timer-action", "timer-trigger")
+        scheduler._deadlines[key] = time.monotonic() - 1
+        scheduler._safety_check = broken_safety
+        scheduler._tick()
+
+        self.assertEqual(len(submitted), 1)
+        guard = submitted[0]["safety_check"]
+        self.assertIs(guard(), False)
+        self.assertEqual(scheduler.snapshot()["last_error"], "RuntimeError")
+
     def test_active_action_skips_due_timer_and_counts_overlap(self):
         class Store:
             def snapshot(self):
