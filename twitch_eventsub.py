@@ -1022,7 +1022,9 @@ class TwitchEventSubWebSocketClient:
                 self._state = state
             try:
                 self.on_status(state, detail[:160] if isinstance(detail, str) else "")
-            except Exception:
+            except BaseException:
+                # Status observers are optional integrations and must never
+                # terminate the transport worker or corrupt lifecycle cleanup.
                 pass
 
     def _request_stop(self):
@@ -1550,6 +1552,15 @@ class TwitchEventSubWebSocketClient:
                         next_url = EVENTSUB_URL
                         self._wait(min(30.0, backoff) + random.random() * 0.25)
                         backoff = min(30.0, backoff * 2)
+                except BaseException:
+                    # Fatal failures from injected socket/session integrations
+                    # are still isolated to this attempt. Never expose their
+                    # text in status diagnostics or strand the worker.
+                    if not self._stop.is_set():
+                        self._set_state("reconnecting", "EventSub handoff integration failed.")
+                        next_url = EVENTSUB_URL
+                        self._wait(min(30.0, backoff) + random.random() * 0.25)
+                        backoff = min(30.0, backoff * 2)
                 finally:
                     if replacement is not None:
                         try:
@@ -1563,6 +1574,14 @@ class TwitchEventSubWebSocketClient:
             except Exception:
                 if not self._stop.is_set():
                     self._set_state("reconnecting")
+                    self._wait(min(30.0, backoff) + random.random() * 0.25)
+                    backoff = min(30.0, backoff * 2)
+            except BaseException:
+                # Socket factories and provider integrations may raise fatal
+                # exceptions. Contain them at the worker boundary, report only
+                # a fixed safe diagnostic and retry through normal backoff.
+                if not self._stop.is_set():
+                    self._set_state("reconnecting", "EventSub transport integration failed.")
                     self._wait(min(30.0, backoff) + random.random() * 0.25)
                     backoff = min(30.0, backoff * 2)
             finally:

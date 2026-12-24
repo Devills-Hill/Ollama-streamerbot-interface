@@ -2247,3 +2247,53 @@ class TwitchEventSubIncompleteShutdownTests(unittest.TestCase):
             with self.subTest(timeout=timeout):
                 with self.assertRaises(ValueError):
                     client.stop(timeout=timeout)
+
+
+class TwitchEventSubFatalIntegrationIsolationTests(unittest.TestCase):
+    def test_fatal_socket_factory_failure_retries_without_terminating_worker(self):
+        attempted = []
+        served = []
+
+        class Socket(FakeSocket):
+            pass
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            sleeper=lambda delay: None,
+        )
+
+        def connect(url):
+            attempted.append(url)
+            if len(attempted) == 1:
+                raise SystemExit("sensitive socket factory failure")
+            return Socket()
+
+        client._connect = connect
+        client._welcome = lambda _sock, **_kwargs: ("session-1", 10)
+        client._subscribe = lambda _session_id: None
+
+        def serve(_sock):
+            served.append(True)
+            client._request_stop()
+
+        client._serve = serve
+        self.assertTrue(client.start())
+        client._thread.join(timeout=2)
+
+        self.assertFalse(client._thread.is_alive())
+        self.assertEqual(attempted, [EVENTSUB_URL, EVENTSUB_URL])
+        self.assertEqual(served, [True])
+        self.assertEqual(client.state, "stopped")
+
+    def test_fatal_status_observer_does_not_break_state_publication(self):
+        def broken_status(_state, _detail):
+            raise SystemExit("sensitive observer failure")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            on_status=broken_status,
+        )
+        client._set_state("connected")
+        self.assertEqual(client.state, "connected")
