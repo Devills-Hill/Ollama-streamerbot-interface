@@ -1,0 +1,109 @@
+# Twitch native parity implementation priority plan
+
+**Date:** 2026-12-24  
+**Branch:** `develop`  
+**Parent plan:** `ROADMAP_V2.0.md` — Phase 0 baseline consolidation, then Phases 1–3 implementation and Phase 7 acceptance.  
+**Evidence rule:** this is a sequencing plan based on the historical reference audits and current source inspection. It does not claim API support, completed implementation, passing tests or live acceptance.
+
+## 1. Decisions that shape the order
+
+1. **Finish the Phase 0 verification gate before broad feature expansion.** The current repository has substantial test coverage recorded, but tests are marked present/not executed; clean compilation, full regression, clean container build/startup and live-provider acceptance remain open.
+2. **Prove the existing runtime vertical slice first.** Current source does more than define action schemas: `NativeActionService` registers chat send/reply and timeout/ban/unban executors; `HeadlessChatbotRuntime` injects provider callbacks; native Twitch adapter exposes chat and moderation transports; normalized native chat/follow/raid/subscription/reward/lifecycle events are dispatched through runtime paths. The actual supported event/action combinations and edge cases still need exact-HEAD regression and controlled acceptance.
+3. **Implement application-owned features independently of Twitch APIs.** User membership groups and sub-counter policy/state are application-domain concerns. They should not be blocked on speculative provider endpoints, nor confused with action-definition groups.
+4. **Prefer read-only, well-specified operations before side effects.** Resolve current official API contract, authorization and identity first; then add typed query models and finally mutations with explicit unknown outcomes/reconciliation.
+5. **Do not implement every historical operation just to reach a count.** Historical WIP, deprecated, unsupported, duplicate or unsafe contracts must be marked not applicable/unsupported with evidence. Compatibility is not permission to invent semantics.
+6. **Capability means executable and authorized.** A schema, helper transport or EventSub subscription alone is not full feature support. A capability is supported only when its required runtime path, grant/role, tests and documented failure behavior are in place.
+
+## 2. Ranked work packages
+
+| Rank | Work package | Classification | Why this order | Exit evidence |
+|---|---|---|---|---|
+| P0 | Baseline verification and audit correction | Cross-cutting Phase 0 gate | Avoid adding features on an unverified branch; correct source-backed inventory first | Exact-HEAD compile/focused/full tests, container build/startup, corrected runtime wiring map, recorded SHA and command |
+| P1 | Native event-to-action vertical slice | Shared runtime / provider integration | Existing paths already span EventSub, normalized events, trigger router, action service, queue and provider transports | Deterministic replay and tests for chat, follow, raid, subscription, redemption and stream lifecycle; dedupe, cancellation, safety and forbidden-side-effect assertions; controlled Twitch acceptance |
+| P2 | Application-owned user membership groups | Provider-neutral domain feature | No Twitch API dependency; useful reusable domain primitive; distinct from action groups | Versioned durable group/member model, stable provider-qualified identity, atomic/revision-checked mutations, query API, migration/import/export, action integration and restart/concurrency tests |
+| P3 | Twitch read-only identity and audience queries | Provider-dependent read feature | Reuses existing Helix identity/token foundations; lower side-effect risk than writes | Official contract/scope review; bounded pagination/cache/freshness; typed outputs; privacy tests; actions for verified user/profile, follower and subscriber queries only where supported |
+| P4 | Subscription/follow/reward event semantics | Provider-dependent event feature | Existing EventSub ingestion exists but legacy classification/aggregation and full event semantics are incomplete | Exact event type/version and scope mapping, normalized event model, delivery dedupe, gift/upgrade/pay-it-forward semantics where documented, subscriber/reward trigger fixtures and live acceptance |
+| P5 | Application-owned sub-counter and reward organization | Provider-neutral domain feature | Counter rollover and reward groups/counters must not be inferred from Twitch event totals or imagined provider endpoints | Explicit ownership/migration policy, durable atomic counters, rollover rules, reset semantics, reward grouping/metadata model and deterministic persistence/recovery tests |
+| P6 | Verified Twitch channel and community read/write APIs | Provider-dependent mixed feature | Viewer count, channel metadata/tags, clips, markers and moderator/VIP queries require current endpoint/scope/role verification | Official endpoint contract matrix; least-privilege scopes; typed actions; bounded requests; mutation reconciliation; capability states and live acceptance |
+| P7 | Polls, predictions, outgoing raids and advertising | Provider-dependent side effects | Broad side-effect surface, lifecycle complexity, account permissions and ambiguous mutation outcomes | Verified API support; typed create/update/terminate/resolve contracts; EventSub lifecycle normalization; unknown-outcome reconciliation; per-operation acceptance |
+| P8 | Charity and Guest Star | Provider-dependent / contract-gated | Guest Star reference read schemas are partly WIP; endpoint/scope details need current verification; high integration surface | Complete current provider contract and reference schema before implementation; otherwise explicitly unsupported, not approximated |
+
+## 3. Application-owned work: implementation detail
+
+### User membership groups (P2)
+
+Historical Add User To Group, Remove User From Group and User In Group are Streamer.bot-managed membership operations. They are not Twitch platform user groups. Native action-definition groups organize automation definitions; nested `group` steps control execution. Neither is a viewer membership store.
+
+Implement a provider-neutral membership service with:
+- Stable group IDs and normalized display names.
+- Member keys based on provider + platform + immutable account/user ID; login/display name are mutable labels.
+- Optional unresolved/imported legacy member records that cannot trigger provider actions until identity is verified.
+- Atomic add/remove/check semantics and explicit not-found/duplicate behavior.
+- Revision-checked updates, bounded member/group counts and safe concurrent writes.
+- Versioned persistence, backup/restore and migration preview.
+- No collection of email or unrelated profile data.
+
+### Subscriber counter (P5)
+
+Do not derive an authoritative legacy counter by merely summing observed EventSub notifications. Define:
+- Whether count is application-owned or imported from a trusted baseline.
+- How subscriptions, gift bundles, resubs, upgrades and pay-it-forward are counted.
+- Rollover threshold, rollover count and reset behavior.
+- Idempotency key and replay policy per provider delivery.
+- Atomic persistence and recovery across restart.
+- Exact legacy output mapping.
+
+### Reward groups/counters (P5)
+
+Treat grouping, pause state, counters and user counters as application-owned metadata unless a current documented provider operation proves otherwise. Keep provider reward ID separate from local grouping/counter IDs.
+
+## 4. Provider-dependent implementation gates
+
+Before any provider-dependent package is promoted into implementation, add an official-contract record with:
+- Current endpoint/event type and version.
+- Required scopes and account roles.
+- Request/response schema and provider limits.
+- Pagination, freshness and rate-limit behavior.
+- Error taxonomy and retryability.
+- Whether a mutation is idempotent or requires reconciliation after timeout.
+- Test fixture provenance and live-acceptance procedure.
+
+Specific guardrails:
+- Do not infer present viewers from recent chatters.
+- Do not infer current concurrent viewer count from raid viewer count.
+- Do not infer team membership from deprecated endpoints.
+- Do not treat subscription event counts as authoritative subscriber totals.
+- Do not assume historical channel-tag limits/enums are current.
+- Do not expose private subscription/moderator/VIP fields without the correct authorization.
+- Do not automatically retry uncertain side effects such as raids, commercials, poll/prediction changes, reward mutations or Guest Star session/slot changes.
+- Preserve integer minor-unit values for charity amounts.
+
+## 5. Existing runtime slice: verify, do not overstate
+
+Current source inspection confirms these wiring points:
+- `NativeActionService` registers `chat.send`, `chat.reply`, `moderation.timeout`, `moderation.ban` and `moderation.unban` executors.
+- `HeadlessChatbotRuntime` injects chat and moderation callbacks into the service.
+- Runtime callbacks select the active provider adapter, enforce shared safety/emergency-stop boundaries and map unconfirmed provider results to failure/unknown outcomes.
+- The Twitch adapter exposes chat send/reply capability and dedicated timeout/ban/unban transport when the separate moderator grant is connected.
+- Native Twitch chat, follow, raid, subscription, reward-redemption and stream lifecycle events have normalized dispatch paths in the runtime.
+
+This is meaningful implementation, not release acceptance. The offline replay harness currently covers a bounded chat-message fixture path; it does not cover every event family, real provider transport, moderation callbacks or inference. Exact-head test execution, browser checks and controlled live acceptance remain outstanding. The action execution engine is a generic executor runner; runtime wiring is supplied by the service and HeadlessRuntime layers, so assessments must inspect all three rather than infer from `action_execution.py` alone.
+
+## 6. Required implementation loop for each package
+
+1. Read the current V2.0 roadmap and feature inventory.
+2. Verify current source and official provider contract (where applicable).
+3. Define typed models and explicit unsupported/error states before editor controls.
+4. Implement one vertical slice through validation → service → executor → runtime/provider → capability/diagnostics.
+5. Add deterministic tests for valid, invalid, unauthorized, duplicate, timeout, cancellation, stale identity and restart/recovery paths.
+6. Run focused tests and relevant regression locally; record exact commit SHA and command. No GitHub Actions.
+7. Perform browser and controlled live-provider acceptance where applicable.
+8. Update `ROADMAP_V2.0.md`, `docs/V2.0_FEATURE_STATUS.md` and the relevant parity audit with evidence. Never convert “tests present” into “tests passed” without execution.
+
+## 7. Immediate next steps
+
+1. Execute the current `develop` compile and test suite locally; if the development environment cannot run them, record the blocker and keep acceptance open.
+2. Run clean container build/startup and record reproducible commands.
+3. Correct the earlier Twitch chat/moderation audit wording to reflect the service/runtime provider wiring now confirmed in source.
+4. Add exact-HEAD tests/replay coverage for the existing native event-to-action paths, beginning with chat send/reply and incoming follow/raid/subscription/reward events.
+5. Start P2 user membership groups only after the baseline and runtime safety tests are green.
