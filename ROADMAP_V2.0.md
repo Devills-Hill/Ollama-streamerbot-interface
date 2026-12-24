@@ -19748,3 +19748,10 @@ Implemented in source: `command_redeem_dedupe.py` now maintains a separate bound
 - [ ] Execute focused Helix tests and the broader Twitch provider/OAuth suites on current `develop`; controlled live-provider acceptance remains separate.
 
 **Boundary:** this validates the stream identifier consumed by runtime state; it does not change Helix lookup semantics or claim live API acceptance.
+
+
+## P2 — provider-neutral durable user membership groups — 2026-12-24
+
+Implemented the application-owned membership domain foundation in `membership_groups.py`: bounded versioned persistence; provider/platform/account/immutable-user identity keys with mutable login/display labels; unique group names; bounded groups/members; revision-checked CRUD and membership queries; atomic replacement with file and directory fsync; private file/lock validation and cross-process advisory locking; strict duplicate-key/document validation; export and validated replacement-import preview/import. Regression coverage added but not executed.
+
+Still open: unresolved legacy member representation and verification workflow; backup/migration integration; web/API workspace and native action-executor integration; concurrency/restart execution and operator acceptance. This is not Twitch platform user groups and does not claim complete Streamer.bot parity.
