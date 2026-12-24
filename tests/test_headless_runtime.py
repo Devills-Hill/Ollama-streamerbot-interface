@@ -2603,3 +2603,49 @@ class NativeModerationAuditRuntimeWiringTests(unittest.TestCase):
         self.assertIn('self._record_moderation_audit("timeout", user_id, result)', source)
         self.assertIn("self._record_moderation_audit(operation, user_id, result)", source)
         self.assertIn("target_fingerprint", Path("moderation_audit.py").read_text(encoding="utf-8"))
+
+class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
+    def test_native_provider_event_uses_bounded_queue_admission_wait(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        try:
+            from provider_contracts import NormalizedEvent
+            captured = {}
+            original_put = runtime.event_queue.put
+            def recording_put(item, block=True, timeout=None):
+                captured["block"] = block
+                captured["timeout"] = timeout
+                return original_put(item, block=block, timeout=timeout)
+            with patch.object(runtime.event_queue, "put", side_effect=recording_put):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", channel_id="channel-1",
+                    event_type="channel.follow", delivery_id="delivery-1",
+                    data={"user_id": "viewer-1"},
+                )
+                self.assertTrue(runtime.queue_normalized_provider_event(event))
+            self.assertTrue(captured["block"])
+            self.assertEqual(captured["timeout"], 0.5)
+            self.assertEqual(runtime.snapshot()["event_queue_depth"], 1)
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_compatibility_event_admission_remains_non_blocking(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        try:
+            captured = {}
+            original_put_nowait = runtime.event_queue.put_nowait
+            def recording_put_nowait(item):
+                captured["called"] = True
+                return original_put_nowait(item)
+            with patch.object(runtime.event_queue, "put_nowait", side_effect=recording_put_nowait):
+                self.assertTrue(runtime._queue_event({"type": "compatibility"}))
+            self.assertTrue(captured["called"])
+        finally:
+            runtime.native_action_service.shutdown()
