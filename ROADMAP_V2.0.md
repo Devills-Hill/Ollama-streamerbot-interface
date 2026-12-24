@@ -5553,3 +5553,8 @@ The credential update endpoint requires a non-empty string revision token before
 ### Native Twitch credential status snapshot synchronization — 2026-12-24
 
 The authenticated credential-status handler previously read the configured credential pair and its non-secret revision without the lock used by credential updates. A concurrent save or clear could interleave those two reads and return a contradictory dashboard snapshot (for example, configured=false with a dashboard revision, or configured=true with no stored revision). The handler now holds SETTINGS_LOCK across both reads and source derivation, matching the write-side synchronization. Added an HTTP integration regression asserting both reads occur while that lock is owned. Tests are committed but not executed; focused suite execution, full regression, clean-container and live OAuth acceptance remain outstanding.
+
+
+### Twitch credential status lock regression portability — 2026-12-24
+
+The credential status synchronization regression initially inspected the private CPython RLock ownership method. Replaced that implementation-specific assertion with a public-behavior probe: a separate thread attempts a non-blocking acquisition while each status read is in progress and must fail to acquire the lock. This preserves the concurrency assertion without relying on a private runtime API. Test is committed but not executed; focused suite, full regression, clean-container and live OAuth acceptance remain outstanding.
