@@ -576,3 +576,33 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdBreakTriggerRoutingTests(unittest.TestCase):
+    def test_routes_native_twitch_ad_break_started_event(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
+            channel_id="broadcaster-1", account_id="broadcaster-1", actor_id="requester-1",
+            occurred_at="2026-12-24T12:00:00Z", delivery_id="ad-break-delivery",
+            data={"broadcaster_user_id":"broadcaster-1","duration_seconds":30,
+                  "started_at":"2026-12-24T12:00:00Z","is_automatic":True,
+                  "requester_user_id":"requester-1"},
+        )
+        definition = [action("ad-break-action","channel.ad_break.begin",config={
+            "platform":"twitch","channel_id":"broadcaster-1","actor_id":"requester-1"})]
+        matches = NativeActionTriggerRouter().route(event, definition)
+        self.assertEqual([item[0] for item in matches], ["ad-break-action"])
+        self.assertEqual(matches[0][1].lookup("event_type").value, "channel.ad_break.begin")
+
+    def test_ad_break_trigger_does_not_match_other_channels_or_event_families(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.ad_break.begin",
+            channel_id="other-broadcaster", account_id="other-broadcaster",
+            occurred_at=None, delivery_id="other-ad-break",
+            data={"broadcaster_user_id":"other-broadcaster","duration_seconds":30,
+                  "started_at":"2026-12-24T12:00:00Z","is_automatic":False},
+        )
+        definition = [action("ad-break-action","channel.ad_break.begin",config={"channel_id":"broadcaster-1"})]
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+        follow = self.event(event_type="channel.follow",delivery_id="follow-not-ad-break")
+        self.assertEqual(NativeActionTriggerRouter().route(follow, definition), [])
