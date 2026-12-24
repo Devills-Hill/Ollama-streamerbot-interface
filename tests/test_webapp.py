@@ -5807,3 +5807,22 @@ class ReusableSubactionSetAuditWarningDashboardTests(unittest.TestCase):
         self.assertLess(import_pos, import_warning)
         self.assertLess(update_pos, update_warning)
         self.assertLess(delete_pos, delete_warning)
+
+class ReusableSubactionSetAmbiguousResponseTests(unittest.TestCase):
+    def test_ambiguous_mutation_responses_refresh_library_before_retry_guidance(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        helper = source[source.index("const handleReusableSetMutationError="):
+                        source.index("const regenerateSubactionIds=")]
+        self.assertIn("const refreshed=await loadSubactionSets()", helper)
+        self.assertIn("inspect it before deciding whether to retry", helper)
+        self.assertIn("reload the Actions tab before retrying", helper)
+        self.assertIn("if(error.status===409)", helper)
+        self.assertIn("if(!error.status||error.status>=500)", helper)
+        self.assertIn("return true", source[source.index("const loadSubactionSets="):source.index("const handleReusableSetMutationError=")])
+        self.assertIn("return false", source[source.index("const loadSubactionSets="):source.index("const handleReusableSetMutationError=")])
+
+    def test_import_update_and_delete_share_ambiguous_response_reconciliation(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        for operation in ("import", "update", "delete"):
+            with self.subTest(operation=operation):
+                self.assertIn('handleReusableSetMutationError(error,"'+operation+'")', source)
