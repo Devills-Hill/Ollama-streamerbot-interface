@@ -304,3 +304,8 @@ The forensic backup helper now preserves backup identity when closing its intern
 ## Cross-cutting recovery safety — forensic backup sync uncertainty
 
 Complete pre-restore backup file-sync and recovery-directory-sync failures now preserve explicit backup identity through `JournalRestoreBackupDurabilityUncertain`; the artifact is retained and restore is aborted before active-journal replacement. Two regressions verify bytes, digest and unchanged active journal. Committed, not executed; this is recovery hardening, not parity acceptance.
+
+
+## Cross-cutting recovery safety — candidate publication close
+
+A late pinned recovery-directory descriptor close failure after candidate rename now retains candidate identity through `JournalCandidateDurabilityUncertain`. The uncertainty path is gated on successful publication; a regression verifies candidate bytes/digest and unchanged evidence. Committed, not executed; this is recovery hardening, not parity acceptance.
