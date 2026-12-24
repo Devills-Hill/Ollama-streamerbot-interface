@@ -826,3 +826,53 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
         url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
         client._connect(url)
         self.assertEqual(calls, [url])
+
+
+class TwitchEventSubOptionalSubscriptionIsolationTests(unittest.TestCase):
+    def test_one_optional_subscription_failure_does_not_skip_siblings(self):
+        calls = []
+        class BotSubscriptions:
+            def subscribe_chat_messages(self, **kwargs):
+                calls.append("chat")
+                return {"chat": {"status": "enabled"}}
+            def subscribe_stream_lifecycle(self, **kwargs):
+                calls.append("lifecycle")
+                raise PermissionError("scope missing")
+            def subscribe_follows(self, **kwargs):
+                calls.append("follows")
+                return {"status": "enabled"}
+            def subscribe_raids(self, **kwargs):
+                calls.append("raids")
+                return {"status": "enabled"}
+        class BroadcasterSubscriptions:
+            def subscribe_reward_redemptions(self, **kwargs):
+                calls.append("rewards")
+                raise RuntimeError("not authorized")
+            def subscribe_channel_subscriptions(self, **kwargs):
+                calls.append("subscriptions")
+                return {"status": "enabled"}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=BotSubscriptions(),
+            broadcaster_subscription_client=BroadcasterSubscriptions(),
+            on_event=lambda event: True,
+        )
+        result = client._subscribe("session-1")
+        self.assertEqual(calls, ["chat", "lifecycle", "follows", "raids", "rewards", "subscriptions"])
+        self.assertEqual(result["stream_lifecycle"]["status"], "unavailable")
+        self.assertEqual(result["follows"]["status"], "enabled")
+        self.assertEqual(result["raids"]["status"], "enabled")
+        self.assertEqual(result["broadcaster_subscriptions"]["status"], "partial")
+        self.assertEqual(client.broadcaster_subscriptions_status, "unavailable")
+        self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "enabled")
+
+    def test_required_chat_subscription_failure_still_propagates(self):
+        class BrokenChat:
+            def subscribe_chat_messages(self, **kwargs):
+                raise PermissionError("chat grant missing")
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=BrokenChat(), on_event=lambda event: True,
+        )
+        with self.assertRaises(PermissionError):
+            client._subscribe("session-1")
