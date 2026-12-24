@@ -590,6 +590,39 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(adapter.attempts, 2)
         self.assertEqual(runtime.native_twitch_state, "stopped")
 
+    def test_stop_reports_pending_command_worker_and_blocks_restart(self):
+        class LiveWorker:
+            def is_alive(self):
+                return True
+
+        runtime = self.make_runtime()
+        runtime.command_redeem_dispatch._workers = [LiveWorker()]
+        statuses = []
+        runtime.on_status = statuses.append
+        with patch.object(runtime.command_redeem_dispatch, "stop_workers", return_value=False):
+            runtime.stop()
+        self.assertIn("Stopping", statuses)
+        self.assertEqual(runtime.command_redeem_dispatch.worker_count, 1)
+        with self.assertRaisesRegex(RuntimeError, "command/redeem workers"):
+            runtime.start()
+
+    def test_stop_reports_event_consumer_that_exceeds_shutdown_timeout(self):
+        class LiveWorker:
+            def is_alive(self):
+                return True
+
+            def join(self, timeout=None):
+                return None
+
+        runtime = self.make_runtime()
+        runtime.worker = LiveWorker()
+        statuses = []
+        runtime.on_status = statuses.append
+        runtime.stop()
+        self.assertIn("Stopping", statuses)
+        with self.assertRaisesRegex(RuntimeError, "still shutting down"):
+            runtime.start()
+
     def test_native_provider_mode_requires_broadcaster_identity(self):
         settings = {"provider_mode": "native_twitch", "twitch_broadcaster_user_id": ""}
         runtime = HeadlessChatbotRuntime(
