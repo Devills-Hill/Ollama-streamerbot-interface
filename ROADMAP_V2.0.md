@@ -5091,3 +5091,12 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [ ] Continue auditing provider callbacks and other synchronous work for bounded transport timeouts and final-boundary checks.
 
 **Scope boundary:** this prevents a not-yet-started native chat/moderation effect when the root budget has expired at the final callback check. It cannot preempt a transport already in progress, and transport implementations must retain finite network timeouts. The check is cooperative; a deadline may naturally expire immediately after the final check.
+
+
+### Final side-effect deadline regression matrix expansion — 2026-12-24
+
+- [x] Expand the expired-root-budget regression from chat and timeout to all four registered provider-effect families: chat send, timeout, ban and unban.
+- [x] Assert all four executors reject the operation without entering any injected fake transport.
+- [ ] Execute this matrix and the complete focused action-service/runtime suites on current `develop`.
+
+**Verification boundary:** this regression covers an already-expired budget at executor entry. Existing final callback checks still cover the interval after local interpolation and after waiting to enter the runtime's serialized outbound-effect boundary. It does not claim preemption of an in-flight provider request.
