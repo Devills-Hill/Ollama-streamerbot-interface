@@ -225,7 +225,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
 
 def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     config = _validate_json_object(value, "Trigger config")
-    common = {"platform", "channel_id", "actor_id"}
+    common = {"platform", "channel_id", "account_id", "actor_id"}
     if trigger_type == "chat.message":
         # Accept the earlier draft key and normalize it to the canonical field.
         if "contains" in config:
@@ -235,7 +235,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         allowed = common | {"message_contains"}
         if set(config) - allowed:
             raise ValueError("Chat message trigger contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256),
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
                              ("message_contains", 500)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
@@ -250,14 +250,14 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if "case_sensitive" in config and not isinstance(config["case_sensitive"], bool):
             raise ValueError("Chat command case_sensitive must be a boolean.")
         config.setdefault("case_sensitive", False)
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256)):
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
     if trigger_type in {"stream.online", "stream.offline"}:
         if set(config) - common:
             raise ValueError("Stream lifecycle trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256)):
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
@@ -272,7 +272,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         allowed = common
         if set(config) - allowed:
             raise ValueError("Follow trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256)):
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
@@ -280,7 +280,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         allowed = common | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
         if set(config) - allowed:
             raise ValueError("Raid trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256),
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
                              ("source_channel_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
@@ -297,7 +297,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         allowed = common | {"tier", "is_gift", "event_types"}
         if set(config) - allowed:
             raise ValueError("Subscription trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256), ("tier", 4)):
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("tier", 4)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         if "tier" in config and config["tier"] not in {"1000", "2000", "3000"}:
@@ -321,7 +321,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     if trigger_type == "channel.ad_break.begin":
         if set(config) - common:
             raise ValueError("Ad-break trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256)):
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
@@ -333,7 +333,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
     }
     if set(config) - allowed:
         raise ValueError("Reward redemption trigger config contains unsupported fields.")
-    for key, maximum in (("platform", 40), ("channel_id", 256), ("actor_id", 256),
+    for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
                          ("reward_id", 256), ("reward_title", 256),
                          ("user_input_contains", 500)):
         if key in config:
