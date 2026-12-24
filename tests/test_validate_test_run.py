@@ -54,6 +54,45 @@ class ValidateTestRunTests(unittest.TestCase):
         log = "Ran 2 tests in 0.1s\nRan 3 tests in 0.1s\n"
         self.assertIsNotNone(validate_test_log(log, "--focus"))
 
+    def test_cli_rejects_wrong_argument_count(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from tools.validate_test_run import main
+
+        stderr = StringIO()
+        with redirect_stderr(stderr):
+            result = main([])
+        self.assertEqual(result, 2)
+        self.assertIn("Usage: validate_test_run.py LOG_PATH MODE", stderr.getvalue())
+
+    def test_cli_reports_unreadable_log(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from tools.validate_test_run import main
+
+        stderr = StringIO()
+        with redirect_stderr(stderr):
+            result = main(["/path/that/does/not/exist/test-run.log", "--focus"])
+        self.assertEqual(result, 2)
+        self.assertIn("could not read test log", stderr.getvalue())
+
+    def test_cli_rejects_unsupported_mode(self):
+        import pathlib
+        import tempfile
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from tools.validate_test_run import main
+
+        with tempfile.TemporaryDirectory() as directory:
+            log_path = pathlib.Path(directory) / "run.log"
+            log_path.write_text("Ran 1 test in 0.001s\\n", encoding="utf-8")
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                result = main([str(log_path), "--unknown"])
+        self.assertEqual(result, 1)
+        self.assertIn("unsupported test-runner mode: --unknown", stderr.getvalue())
+
+
 
 if __name__ == "__main__":
     unittest.main()
