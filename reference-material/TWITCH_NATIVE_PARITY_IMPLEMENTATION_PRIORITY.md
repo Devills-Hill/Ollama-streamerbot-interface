@@ -330,3 +330,8 @@ Restore now classifies a late close failure on the pinned recovery-directory des
 ## P0 owned recovery-directory close after backup publication — 2026-12-24
 
 The backup helper now reports `JournalRestoreBackupDurabilityUncertain` with backup identity when its internally owned recovery-directory descriptor fails to close after publication. Earlier uncertainty is preserved; active-journal replacement is not part of this helper. Regression committed, not executed. Exact-HEAD validation remains open.
+
+
+## P0 forensic backup sync uncertainty — 2026-12-24
+
+File `fsync()` and post-publication recovery-directory `fsync()` failures now report `JournalRestoreBackupDurabilityUncertain` with preserved backup identity after complete payload publication. Restore is aborted before active-journal replacement. Separate regressions committed, not executed; exact-HEAD validation remains open.
