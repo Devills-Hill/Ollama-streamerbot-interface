@@ -156,3 +156,8 @@ The shared queue scheduler now reports its actual maximum worker count (8) in in
 ## Per-action worker-share minimum correction — 2026-12-24
 
 Corrected a shared scheduler policy edge case: per-action concurrency now has a minimum of one worker rather than an unconditional minimum of two, so low configured percentages are respected. Added a regression for a 1% share on an eight-worker queue. Tests remain unexecuted; this does not change the P0 exact-HEAD validation requirement.
+
+
+## Queue shutdown retry diagnostic reset — 2026-12-24
+
+Corrected stale lifecycle telemetry after a timed-out shutdown: a subsequent successful blocking shutdown retry now clears the timeout flag, while non-blocking calls preserve the last blocking-wait result. Regression coverage is committed but unexecuted. P0 exact-HEAD validation remains outstanding.
