@@ -1040,6 +1040,8 @@ class TwitchEventSubWebSocketClient:
     def start(self):
         with self._lifecycle_lock:
             if self._thread and self._thread.is_alive():
+                if self._stop.is_set():
+                    raise RuntimeError("The previous Twitch EventSub worker is still shutting down.")
                 return False
             with self._state_lock:
                 self._stop.clear()
@@ -1049,6 +1051,10 @@ class TwitchEventSubWebSocketClient:
             return True
 
     def stop(self, timeout=5):
+        import math
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout) or timeout < 0):
+            raise ValueError("EventSub shutdown timeout must be a finite non-negative number.")
         with self._lifecycle_lock:
             with self._socket_lock:
                 self._request_stop()
@@ -1061,10 +1067,12 @@ class TwitchEventSubWebSocketClient:
             thread = self._thread
             if thread and thread is not threading.current_thread():
                 thread.join(max(0.1, min(float(timeout), 10.0)))
-            if thread is not None and thread.is_alive():
+            stopped = thread is None or not thread.is_alive()
+            if not stopped:
                 self._set_state("stopping", "EventSub worker has not exited within the shutdown wait.")
             elif self.state not in {"authorization_revoked", "authorization_error"}:
                 self._set_state("stopped")
+            return stopped
 
     def _connect(self, url):
         if (not isinstance(url, str) or not url or len(url) > 4096
