@@ -173,3 +173,8 @@ See `reference-material/TWITCH_USER_SUBACTION_CONTRACT_GAPS.md` for the five-ope
 ## Twitch charity and Guest Star
 
 See [`TWITCH_CHARITY_GUEST_STAR_SUBACTION_CONTRACT_GAPS.md`](TWITCH_CHARITY_GUEST_STAR_SUBACTION_CONTRACT_GAPS.md) for the charity campaign lookup and twelve Guest Star operation audit. No native action/executor/transport/capability mapping was identified. The historical Guest Star read contracts are partly WIP; no current API scope or endpoint assumptions are made. No parity or live acceptance is claimed.
+
+
+## Twitch raid, sub-counter, channel tags and user groups
+
+See [`TWITCH_RAID_SUB_COUNTER_TAGS_USER_GROUPS_CONTRACT_GAPS.md`](TWITCH_RAID_SUB_COUNTER_TAGS_USER_GROUPS_CONTRACT_GAPS.md) for eleven historical operations. Incoming raid EventSub is partial infrastructure only; outgoing raid controls are not implemented. Sub-counter and channel-tag actions are absent. Historical user groups are application-owned membership lists, not Twitch API groups and not native action groups. No parity or live acceptance is claimed.
