@@ -5806,9 +5806,14 @@ void initialiseDashboardAccess();
  };
  const withSubactionSetWrite=async operation=>{
   if(state.setsWriteInFlight){status("A reusable-set change is already in progress.");return}
-  state.setsWriteInFlight=true;state.setsLoadGeneration++;recoveryInspectionGeneration++;renderSubactionSets();
-  try{return await operation()}
-  finally{state.setsWriteInFlight=false;state.setsLoadGeneration++;renderSubactionSets()}
+  state.setsWriteInFlight=true;state.setsLoadGeneration++;recoveryInspectionGeneration++;
+  try{
+   try{renderSubactionSets()}catch(error){console.error("Could not render reusable-set write state.",error)}
+   return await operation()
+  }finally{
+   state.setsWriteInFlight=false;state.setsLoadGeneration++;
+   try{renderSubactionSets()}catch(error){console.error("Could not render reusable-set completion state.",error)}
+  }
  };
  const renderSubactionSets=()=>{
   const picker=byId("actions-subaction-set-picker");if(!picker)return;
