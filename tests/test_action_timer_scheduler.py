@@ -263,6 +263,44 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
         finally:
             scheduler.stop()
 
+    def test_deferred_safety_callback_rechecks_shutdown_after_callback_returns(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+
+        entered = threading.Event()
+        release = threading.Event()
+        captured = []
+        def blocking_safety():
+            entered.set()
+            self.assertTrue(release.wait(1.0))
+            return True
+
+        scheduler = NativeActionTimerScheduler(
+            Store(), lambda *args, **kwargs: captured.append(kwargs["safety_check"]),
+        )
+        scheduler.start(lambda: True)
+        try:
+            scheduler._tick()
+            key = ("timer-action", "timer-trigger")
+            scheduler._deadlines[key] = time.monotonic() - 1
+            scheduler._tick()
+            self.assertEqual(len(captured), 1)
+            scheduler._safety_check = blocking_safety
+
+            result = []
+            worker = threading.Thread(target=lambda: result.append(captured[0]()))
+            worker.start()
+            self.assertTrue(entered.wait(1.0))
+            scheduler.stop()
+            release.set()
+            worker.join(1.0)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(result, [False])
+        finally:
+            release.set()
+            scheduler.stop()
+
     def test_stop_joins_scheduler_thread(self):
         class Store:
             def snapshot(self):
