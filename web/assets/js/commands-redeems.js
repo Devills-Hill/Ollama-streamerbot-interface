@@ -118,6 +118,10 @@ function initNativeRewardEditor(){
  section._setReward=setFields;
 }
 async function selectItem(item,existing){
+ if(item.kind!=="redeem"){
+  redemptionRewardId="";redemptionLoadToken++;
+  if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}
+ }
  selected={kind:item.kind,id:item.id,name:item.name};
  if($("commands-redeems-reward-manager"))$("commands-redeems-reward-manager")._setReward(item.kind==="redeem"?item.reward||null:null);
  if(existing){
