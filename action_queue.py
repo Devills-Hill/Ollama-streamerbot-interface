@@ -341,8 +341,11 @@ class ActionQueueScheduler:
                         else:
                             job.status = "completed"
             except Exception:
-                job.status = "cancelled" if job.cancellation.is_set() else "failed"
-                job.error = "Action execution failed."
+                # Exception outcomes are terminal too: serialize their
+                # cancellation check with cancel() just like normal returns.
+                with self._condition:
+                    job.status = "cancelled" if job.cancellation.is_set() else "failed"
+                    job.error = "Action execution failed."
             finally:
                 if self._invocation_journal is not None:
                     try:
