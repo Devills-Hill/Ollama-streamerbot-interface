@@ -588,7 +588,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _native_twitch_status(self, state: str, detail: str = "", generation: int | None = None) -> None:
         normalized = state.casefold() if isinstance(state, str) else "unknown"
-        invalidate_session = normalized in {"reconnecting", "handoff", "failed", "stopped"}
+        invalidate_session = normalized in {"reconnecting", "handoff", "failed", "stopping", "stopped"}
         with self._lock:
             if generation is not None and generation != self._connection_generation:
                 # Runtime Stop deliberately advances the generation before the
