@@ -103,8 +103,14 @@ class NativeActionService:
                 if not final_safety_check():
                     return StepExecutionOutcome("Runtime safety interlocks no longer permit moderation.")
                 result = self.moderation_timeout(actor_id, duration, rendered_reason, final_safety_check)
-            except Exception:
-                return StepExecutionOutcome("Twitch moderation operation failed safely.")
+            except BaseException as exc:
+                # The provider may have applied the operation before a fatal
+                # transport interruption. Preserve ambiguity and never retry
+                # a potentially duplicated moderation side effect.
+                return StepExecutionOutcome(
+                    "Moderation outcome is unknown "
+                    f"({type(exc).__name__}); do not retry automatically."
+                )
             if not isinstance(result, DeliveryResult) or result.status != "sent":
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the timeout.")
@@ -134,8 +140,14 @@ class NativeActionService:
                 if not final_safety_check():
                     return StepExecutionOutcome("Runtime safety interlocks no longer permit moderation.")
                 result = self.moderation_action(operation, actor_id, rendered_reason, final_safety_check)
-            except Exception:
-                return StepExecutionOutcome("Twitch moderation operation failed safely.")
+            except BaseException as exc:
+                # The provider may have applied the operation before a fatal
+                # transport interruption. Preserve ambiguity and never retry
+                # a potentially duplicated moderation side effect.
+                return StepExecutionOutcome(
+                    "Moderation outcome is unknown "
+                    f"({type(exc).__name__}); do not retry automatically."
+                )
             if not isinstance(result, DeliveryResult) or result.status != "sent":
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the moderation operation.")
