@@ -903,6 +903,70 @@ class JournalRepairCandidateTests(unittest.TestCase):
 
 
 class JournalRestartProcessIntegrationTests(unittest.TestCase):
+    def test_batch_shutdown_write_failures_reconcile_every_unresolved_invocation(self):
+        from action_queue import ActionQueueScheduler
+
+        with tempfile.TemporaryDirectory() as directory:
+            active = Path(directory) / "native_action_invocations.json"
+            durable = ActionInvocationJournal(active)
+
+            class TerminalWriteFailingJournal:
+                unavailable = False
+
+                def record(self, job_id, action_id, queue_id, status):
+                    if status in {"cancelled", "completed", "failed", "timed_out", "unsupported", "not_enabled"}:
+                        raise OSError("simulated terminal persistence failure")
+                    return durable.record(job_id, action_id, queue_id, status)
+
+            scheduler = ActionQueueScheduler(
+                default_capacity=5, default_workers=1,
+                invocation_journal=TerminalWriteFailingJournal(),
+            )
+            running_started = threading.Event()
+            release_running = threading.Event()
+            pending_ids = []
+            try:
+                running_id = scheduler.submit(
+                    "recovery-blocker",
+                    lambda _cancel: (running_started.set(), release_running.wait(2)),
+                )
+                self.assertTrue(running_started.wait(1))
+                for index in range(3):
+                    pending_ids.append(scheduler.submit(
+                        f"recovery-pending-{index}",
+                        lambda _cancel: self.fail("A shutdown-cancelled invocation ran."),
+                    ))
+
+                scheduler.shutdown(cancel_pending=True, wait=False)
+                release_running.set()
+                scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+                self.assertTrue(scheduler.is_stopped)
+                before_restart = durable.snapshot()
+                records = {item["job_id"]: item for item in before_restart["records"]}
+                self.assertEqual(records[running_id]["status"], "running")
+                self.assertEqual(
+                    [records[job_id]["status"] for job_id in pending_ids],
+                    ["pending", "pending", "pending"],
+                )
+                self.assertTrue(scheduler.lifecycle_snapshot()["invocation_journal_degraded"])
+
+                restarted = ActionInvocationJournal(active)
+                recovery = restarted.reconcile_startup()
+                self.assertEqual(recovery["status"], "recovered")
+                self.assertEqual(recovery["interrupted_count"], 4)
+                after_restart = {
+                    item["job_id"]: item for item in restarted.snapshot()["records"]
+                }
+                self.assertEqual(
+                    {after_restart[job_id]["status"] for job_id in [running_id, *pending_ids]},
+                    {"interrupted"},
+                )
+            finally:
+                release_running.set()
+                scheduler.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+
     def test_fresh_application_process_reconciles_then_uses_recovered_journal(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
