@@ -347,6 +347,33 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "tier": "2000", "event_type": "channel.subscription.gift", "is_gift": False})
         self.assertEqual(NativeActionTriggerRouter().route(explicit_non_gift, matching), [])
 
+    def test_explicit_subscription_subtype_cannot_be_overridden_by_payload_metadata(self):
+        gift_event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="channel-1",
+            actor_id="gifter-1", occurred_at="2026-12-23T12:33:00Z",
+            delivery_id="authoritative-gift-type",
+            data={"tier": "2000", "event_type": "channel.subscription.message",
+                  "is_gift": True},
+        )
+        gift_action = action("gift-only", "channel.subscription",
+                             config={"is_gift": True})
+        self.assertEqual(
+            [item[0] for item in NativeActionTriggerRouter().route(gift_event, [gift_action])],
+            ["gift-only"],
+        )
+
+        contradictory_event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.subscription.gift", channel_id="channel-1",
+            actor_id="gifter-1", occurred_at="2026-12-23T12:34:00Z",
+            delivery_id="contradictory-gift-metadata",
+            data={"tier": "2000", "is_gift": False},
+        )
+        self.assertEqual(
+            NativeActionTriggerRouter().route(contradictory_event, [gift_action]), []
+        )
+
 
     def test_raid_trigger_matches_source_and_viewer_range(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.raid",
