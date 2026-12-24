@@ -360,3 +360,8 @@ Candidate temporary cleanup diagnostics now survive a subsequent recovery-direct
 ## P0 candidate source-read error precedence — 2026-12-24
 
 Candidate source read/validation errors are no longer masked by a subsequent source descriptor close failure. The original exception remains primary, with close failure chained; regression checks single close attempt and no candidate/temp publication. Committed, not executed; exact-HEAD validation remains open.
+
+
+## P0 restore candidate source-read error precedence — 2026-12-24
+
+Restore-time candidate read/validation errors remain primary when descriptor close also fails; close failure is chained and not retried. Regression checks candidate and active journal preservation and no restore temp artifact. Committed, not executed; exact-HEAD validation remains open.
