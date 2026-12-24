@@ -177,3 +177,8 @@ Added complementary coverage for the shutdown telemetry fix: while the calling w
 ## Queue cancellation completion linearization — 2026-12-24
 
 Terminal job status is now committed under the same condition lock as cancel(), closing a race where cancellation could be accepted after the worker's cancellation check but before its terminal status write. A deterministic regression blocks result-status extraction while a cancellation request is accepted, then verifies the worker observes that request at the terminal-state boundary and records the job as cancelled. This is scheduler correctness hardening; P0 executable validation remains outstanding.
+
+
+## Queue cancellation on exceptional runner exit — 2026-12-24
+
+The worker exception handler now selects cancelled versus failed under the same scheduler condition lock used by cancel(), closing the exceptional-exit counterpart to the normal-return cancellation race. Regression coverage accepts cancellation while a runner is held, then releases a controlled exception and checks that the terminal state is cancelled. P0 executable validation remains outstanding.
