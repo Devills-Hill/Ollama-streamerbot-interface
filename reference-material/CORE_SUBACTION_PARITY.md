@@ -431,3 +431,6 @@ Cross-cutting P0 scheduler reliability: fatal exceptions from terminal invocatio
 
 
 Cross-cutting P0 scheduler reliability: fatal exceptions from the durable `running` journal transition now mark journal health degraded before invocation is aborted, preventing side effects and blocking new admission. Regression committed, not executed; this is runtime reliability, not Core sub-action parity.
+
+
+Cross-cutting P0 scheduler reliability: fatal exceptions during durable pending-state admission now mark journal health degraded before propagation, preventing subsequent submissions after an ambiguous write. Regression committed, not executed; this is shared runtime reliability, not Core sub-action parity.
