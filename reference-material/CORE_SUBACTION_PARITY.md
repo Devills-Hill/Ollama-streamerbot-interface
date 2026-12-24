@@ -67,15 +67,15 @@
 | `core/points/groups/remove-group-multiplier` | Remove Group Multiplier | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/groups/set-group-multiplier` | Set Group Multiplier | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/leaderboards/get-points-leaderboard` | Get Points Leaderboard | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/user/award-points` | Award Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/award-points` | Award Points | `points.award` — durable integer balance credit scoped by definition/platform/immutable user ID; optional variable interpolation; final safety interlock and bounded ledger. Native analogue only; multipliers, source metadata and exact output semantics remain open. |
 | `core/points/user/check-points` | Check Points | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/user/delete-points` | Delete Points | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/user/get-points` | Get Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/get-points` | Get Points | `points.get` — reads durable balance by definition/platform/immutable user ID and writes a configurable output variable (default `userPoints`). Native analogue only; missing-user/default and exact output semantics remain open. |
 | `core/points/user/get-user-multiplier` | Get User Multiplier | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/user/reset-user-points` | Reset User Points | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/user/set-points` | Set Points | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/user/spend-points` | Spend Points | No verified native mapping; unsupported for compatibility claims. |
-| `core/points/user/transfer-points` | Transfer Points | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/user/set-points` | Set Points | `points.set` — atomically sets a non-negative integer balance and records the balance delta in the durable ledger. Native analogue only; exact output/authorization semantics remain open. |
+| `core/points/user/spend-points` | Spend Points | `points.spend` — atomically debits a non-negative integer amount; insufficient balances fail without mutation. Native analogue only; break-action checkbox and exact output semantics remain open. |
+| `core/points/user/transfer-points` | Transfer Points | `points.transfer` — atomically debits and credits two platform-qualified immutable user IDs in one persisted transaction; rejects self-transfer and insufficient funds. Native analogue only; exact output naming and authorization semantics remain open. |
 | `core/points/user/update-points` | Update Points | No verified native mapping; unsupported for compatibility claims. |
 | `core/quotes/add-quote` | Add Quote | `quote.add` — durable bounded quote creation with monotonic stable IDs and caller metadata from execution arguments; outputs `success`, `quoteTime`, `quoteId`, `quoteUserId`, `quoteUser`, `quotePlatform`, `quoteGame` and `quote`. Native analogue; exact provider attribution fields and locale date formatting remain open. |
 | `core/quotes/delete-quote` | Delete Quote | `quote.delete` — deletes one existing positive numeric ID without reindexing; outputs `success`, `quoteId` and `error`. Native analogue; destructive-operation UI authorization/confirmation acceptance remains open. |
