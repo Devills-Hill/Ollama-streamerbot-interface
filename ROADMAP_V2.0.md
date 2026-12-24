@@ -5261,3 +5261,11 @@ Optional Twitch EventSub setup now uses bounded inventory reconciliation indepen
 #### EventSub reconnect reconciliation acceptance coverage — 2026-12-24
 
 Reconnect regression coverage now exercises the real worker reconciliation path. When a Twitch reconnect handoff fails, the worker falls back to a fresh WebSocket session and reconciles required chat plus every optional bot- and broadcaster-authorized event type against the replacement session ID. A successful Twitch handoff retains the carried subscriptions and does not issue duplicate reconciliation/create calls. A related status audit corrected the broadcaster aggregate to remain partial when one family itself is partial and the other is unavailable. Focused tests cover both handoff branches, per-role client calls, session identity and partial aggregate state. Tests are committed but **not executed**; live Twitch reconnect, OAuth scope and full-suite acceptance remain open.
+
+
+### EventSub inventory response lifecycle — 2026-12-24
+
+- [x] Close every HTTP inventory response after status handling and JSON/schema validation, including successful pagination, provider errors and malformed payloads. This releases pooled HTTP connections deterministically rather than relying on garbage collection.
+- [x] Add a pagination regression that records both response objects and asserts each is closed after the inventory read.
+- [ ] Execute the focused EventSub suite and full regression locally; live Twitch connection-pool and inventory behavior remain unverified.
+
