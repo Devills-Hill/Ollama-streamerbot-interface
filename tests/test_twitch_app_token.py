@@ -137,8 +137,13 @@ class TwitchAppTokenTests(unittest.TestCase):
         self.assertNotIn("secret leak", str(caught.exception))
 
     def test_rejects_malformed_or_unsafe_token_response(self):
-        for payload in ({}, {"access_token": "x", "expires_in": 100, "token_type": "bearer"},
-                        {"access_token": "x", "expires_in": 3600, "token_type": "mac"}):
+        for payload in (
+            {},
+            {"access_token": "x", "expires_in": 100, "token_type": "bearer"},
+            {"access_token": "x", "expires_in": 3600, "token_type": "mac"},
+            {"access_token": "bad\\x7f", "expires_in": 3600, "token_type": "bearer"},
+            {"access_token": "tökén", "expires_in": 3600, "token_type": "bearer"},
+        ):
             provider = TwitchAppTokenProvider(
                 self.data, session=FakeSession([FakeResponse(payload=payload)]), clock=self.clock
             )
