@@ -1652,3 +1652,35 @@ class TwitchEventSubShutdownStateReportingTests(unittest.TestCase):
         client._set_state("authorization_revoked", "revoked")
         self.assertEqual(client.state, "authorization_revoked")
         self.assertEqual(reported, ["authorization_revoked"])
+
+
+class TwitchEventSubInterruptibleWaitTests(unittest.TestCase):
+    def test_shutdown_interrupts_default_retry_wait(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        entered = threading.Event()
+        result = []
+
+        def wait_for_retry():
+            entered.set()
+            result.append(client._wait(30.0))
+
+        worker = threading.Thread(target=wait_for_retry, daemon=True)
+        worker.start()
+        self.assertTrue(entered.wait(timeout=1))
+        client._request_stop()
+        worker.join(timeout=1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(result, [True])
+
+    def test_injected_sleeper_remains_available_for_deterministic_tests(self):
+        delays = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            sleeper=delays.append,
+        )
+        self.assertFalse(client._wait(0.125))
+        self.assertEqual(delays, [0.125])
