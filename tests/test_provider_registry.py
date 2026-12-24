@@ -70,13 +70,20 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.connect.side_effect = blocked_connect
         connect_thread = threading.Thread(target=registry.connect, args=(identity,))
         unregister_result = []
-        unregister_thread = threading.Thread(
-            target=lambda: unregister_result.append(registry.unregister(identity))
-        )
+        unregister_started = threading.Event()
+        unregister_finished = threading.Event()
+
+        def unregister():
+            unregister_started.set()
+            unregister_result.append(registry.unregister(identity))
+            unregister_finished.set()
+
+        unregister_thread = threading.Thread(target=unregister)
         connect_thread.start()
         self.assertTrue(entered.wait(2))
         unregister_thread.start()
-        self.assertTrue(unregister_thread.is_alive())
+        self.assertTrue(unregister_started.wait(2))
+        self.assertFalse(unregister_finished.wait(0.05))
         release.set()
         connect_thread.join(2)
         unregister_thread.join(2)
