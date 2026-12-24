@@ -22,7 +22,7 @@ from provider_contracts import DeliveryResult, NormalizedEvent
 MAX_FIXTURE_BYTES = 1024 * 1024
 MAX_FIXTURE_EVENTS = 500
 _FIXTURE_FIELDS = {
-    "provider", "platform", "event_type", "channel_id", "actor_id",
+    "provider", "platform", "event_type", "account_id", "channel_id", "actor_id",
     "occurred_at", "delivery_id", "data", "version",
 }
 _REQUIRED_FIELDS = {"provider", "platform", "event_type", "data"}
@@ -86,6 +86,7 @@ def parse_event_fixture(raw: str | bytes) -> list[NormalizedEvent]:
                 delivery_id=item.get("delivery_id"),
                 data=item["data"],
                 version=item.get("version", 1),
+                account_id=item.get("account_id"),
             ))
         except (TypeError, ValueError, RecursionError) as exc:
             raise ValueError(f"Offline event fixture entry {index} is invalid.") from exc
