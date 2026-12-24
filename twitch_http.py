@@ -4,6 +4,19 @@ from __future__ import annotations
 import json
 
 
+def _reject_json_constant(value: str):
+    raise ValueError("Invalid JSON constant.")
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key.")
+        result[key] = value
+    return result
+
+
 def read_bounded_json(response, max_bytes: int, *, chunk_size: int = 4096):
     """Decode JSON while retaining at most max_bytes plus one overflow byte."""
     if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
@@ -20,4 +33,4 @@ def read_bounded_json(response, max_bytes: int, *, chunk_size: int = 4096):
         body.extend(chunk[:remaining])
         if len(body) > max_bytes:
             raise ValueError("Response exceeds its size limit.")
-    return json.loads(bytes(body))
+    return json.loads(bytes(body), parse_constant=_reject_json_constant,\n                      object_pairs_hook=_unique_json_object)
