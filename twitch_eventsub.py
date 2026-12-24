@@ -1339,7 +1339,7 @@ class TwitchEventSubWebSocketClient:
                     self.optional_subscription_status[family] = {
                         "status": "unavailable", "reason": "subscription_revoked",
                     }
-                if family in {"reward_redemptions", "channel_subscriptions"}:
+                if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
                         for name in ("reward_redemptions", "channel_subscriptions", "ad_breaks")
