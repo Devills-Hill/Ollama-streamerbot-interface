@@ -5121,3 +5121,13 @@ Treat unexpected or malformed chat responses as a tracked reliability workstream
 - [x] Regression coverage added for split oversized chunks, interrupted streams, valid streamed ban acknowledgements, streaming request flags and response closure.
 - [ ] Execute the focused moderation tests and full regression suite; source/test commits alone are not test execution.
 - [ ] Validate against a controlled Twitch account and record real transport behavior. Requests streaming bounds application-consumed bytes; it does not prove a strict socket-level byte cap or interrupt an already-running read beyond the configured finite timeout.
+
+
+### Native Twitch application-token response bounds — 2026-12-24
+
+- [x] Add a shared bounded JSON stream reader for native Twitch HTTP responses; it retains at most the configured limit plus one overflow byte before JSON decoding.
+- [x] Apply streaming and a 32 KiB response bound to the Twitch application client-credentials token exchange.
+- [x] Close token responses on both accepted and rejected status paths, including oversized, malformed and interrupted bodies.
+- [x] Add focused regressions for oversized and interrupted token streams, sanitized failures, response closure and streaming request configuration.
+- [ ] Apply the same bounded-stream policy to remaining native Twitch OAuth token exchange, validation, refresh and revocation paths and Helix lookups.
+- [ ] Execute focused token/Helix/OAuth tests and the full suite; live provider acceptance remains separate.
