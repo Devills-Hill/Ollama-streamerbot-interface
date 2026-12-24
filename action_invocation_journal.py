@@ -224,7 +224,11 @@ def inspect_pre_restore_backups(directory: str | Path) -> dict[str, Any]:
         return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
     finally:
         if directory_fd is not None:
-            os.close(directory_fd)
+            try:
+                os.close(directory_fd)
+            except OSError:
+                # A diagnostic cleanup failure must not escape startup recovery.
+                pass
     return {"status": "detected" if found else "clear", "count": len(found),
             "items": found, "truncated": truncated}
 
@@ -266,7 +270,11 @@ def inspect_unverified_evidence_files(directory: str | Path) -> dict[str, Any]:
         return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
     finally:
         if directory_fd is not None:
-            os.close(directory_fd)
+            try:
+                os.close(directory_fd)
+            except OSError:
+                # A diagnostic cleanup failure must not escape startup recovery.
+                pass
     return {"status": "detected" if found else "clear", "count": len(found),
             "items": found, "truncated": truncated}
 
@@ -308,7 +316,11 @@ def inspect_interrupted_candidate_temps(directory: str | Path) -> dict[str, Any]
         return {"status": "unavailable", "count": 0, "items": [], "truncated": False}
     finally:
         if directory_fd is not None:
-            os.close(directory_fd)
+            try:
+                os.close(directory_fd)
+            except OSError:
+                # A diagnostic cleanup failure must not escape startup recovery.
+                pass
     return {"status": "detected" if found else "clear", "count": len(found),
             "items": found, "truncated": truncated}
 
