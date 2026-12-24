@@ -299,6 +299,20 @@ def build_diagnostics(
             "stream_memory_topics": _safe_nonnegative_int(runtime.get("stream_memory_topics")),
             "transcript_bytes": _safe_nonnegative_int(runtime.get("transcript_bytes")),
             "last_error_type": _safe_component_error(runtime.get("last_error")),
+            "event_queue": {
+                "depth": _safe_nonnegative_int(runtime.get("event_queue_depth")),
+                "capacity": _safe_nonnegative_int(runtime.get("event_queue_capacity")),
+                "primary_depth": _safe_nonnegative_int(runtime.get("event_queue_primary_depth")),
+                "primary_capacity": _safe_nonnegative_int(runtime.get("event_queue_primary_capacity")),
+                "overflow_depth": _safe_nonnegative_int(runtime.get("event_queue_overflow_depth")),
+                "overflow_capacity": _safe_nonnegative_int(runtime.get("event_queue_overflow_capacity")),
+            },
+            "overflow_admitted_events": _safe_nonnegative_int(runtime.get("overflow_admitted_events")),
+            "overflow_dropped_events": _safe_nonnegative_int(runtime.get("overflow_dropped_events")),
+            "stale_connection_events": _safe_nonnegative_int(runtime.get("stale_connection_events")),
+            "event_consumer_errors": _safe_nonnegative_int(runtime.get("event_consumer_errors")),
+            "output_delivery": {"observed": 0, "sent": 0, "retryable_failure": 0,
+                                "permanent_failure": 0, "unknown": 0, "rejected": 0},
         },
         "native_providers": {
             "state": "connected" if native_provider_connected else ("degraded" if native_provider_states else "unavailable"),
@@ -309,6 +323,29 @@ def build_diagnostics(
             "endpoints": capability_states,
         },
     }
+    # Runtime snapshots are treated as untrusted diagnostic input. Publish only
+    # validated counters and fixed status labels; never echo provider detail text.
+    queue_depth = _safe_nonnegative_int(runtime.get("event_queue_depth"))
+    queue_capacity = _safe_nonnegative_int(runtime.get("event_queue_capacity"))
+    queue_ratio = (queue_depth / queue_capacity) if queue_capacity else 0.0
+    consumer_errors = _safe_nonnegative_int(runtime.get("event_consumer_errors"))
+    overflow_dropped = _safe_nonnegative_int(runtime.get("overflow_dropped_events"))
+    output_rows = runtime.get("output_diagnostics", [])
+    if not isinstance(output_rows, list):
+        output_rows = []
+    output_counts = {"observed": 0, "sent": 0, "retryable_failure": 0,
+                     "permanent_failure": 0, "unknown": 0, "rejected": 0}
+    for row in output_rows[-50:]:
+        if not isinstance(row, dict):
+            continue
+        state = row.get("status")
+        if state not in {"sent", "retryable_failure", "permanent_failure", "unknown", "rejected"}:
+            continue
+        output_counts["observed"] += 1
+        output_counts[state] += 1
+    components["chatbot_runtime"]["output_delivery"] = output_counts
+    components["chatbot_runtime"]["event_queue"]["utilization_percent"] = round(queue_ratio * 100, 1)
+    components["chatbot_runtime"]["event_queue"]["saturated"] = bool(queue_capacity and queue_ratio >= 0.8)
     warnings = []
     if not llama_ready:
         warnings.append("llama.cpp is not reporting a loaded model. Check model selection and inference-container readiness.")
@@ -322,6 +359,14 @@ def build_diagnostics(
         warnings.append("The chatbot runtime is stopped. Start it only when you are ready for normal event handling.")
     if runtime.get("last_error"):
         warnings.append("The runtime has recorded an error. The error type is shown without exposing private message contents.")
+    if queue_capacity and queue_ratio >= 0.8:
+        warnings.append("The normalized event queue is at least 80% full. Reduce event workload or inspect slow consumers before capacity is exhausted.")
+    if overflow_dropped:
+        warnings.append("The event overflow buffer has dropped events. Review event bursts, consumer throughput and provider backpressure.")
+    if consumer_errors:
+        warnings.append("The event consumer has recorded handler failures. Review safe runtime diagnostics and affected automation definitions.")
+    if output_counts["permanent_failure"] or output_counts["retryable_failure"] or output_counts["unknown"] or output_counts["rejected"]:
+        warnings.append("Recent outbound delivery attempts include failures or blocked/unknown outcomes. Review output delivery diagnostics and provider authorization/capabilities.")
     hardware_data = hardware.get("hardware", {}) if isinstance(hardware, dict) else {}
     if not isinstance(hardware_data, dict):
         hardware_data = {}
@@ -460,6 +505,23 @@ def build_diagnostics(
                   "No event processing is currently active.",
                   "Start the runtime only when ready to receive live events; use Offline Test Mode for safe previews.")
     recent_errors = []
+    if queue_capacity and queue_ratio >= 0.8:
+        add_issue("Event intake", "warning", "Event queue nearing capacity",
+                  "The bounded normalized-event queue is at least 80% full.",
+                  "Inspect slow event consumers and expensive automation work; reduce burst load before the queue reaches capacity.")
+    if overflow_dropped:
+        add_issue("Event intake", "error", "Events dropped under backpressure",
+                  "The event overflow buffer reports one or more dropped events.",
+                  "Inspect consumer throughput, queue sizing and provider burst behavior. Events already dropped cannot be recovered from this counter.")
+    if consumer_errors:
+        add_issue("Event execution", "warning", "Event consumer handler failures observed",
+                  "The runtime has recorded event-consumer failures; raw exception text is withheld.",
+                  "Review affected automation definitions and safe runtime logs, then correct the failing handler.")
+    delivery_failures = output_counts["retryable_failure"] + output_counts["permanent_failure"] + output_counts["unknown"] + output_counts["rejected"]
+    if delivery_failures:
+        add_issue("Output delivery", "warning", "Outbound delivery failures observed",
+                  f"{delivery_failures} of the retained {output_counts['observed']} output outcomes were not confirmed as sent.",
+                  "Review provider connectivity, output permissions, capability availability and the fixed delivery reason codes.")
     if runtime.get("last_error"):
         error_type = _safe_component_error(runtime.get("last_error")) or "RuntimeError"
         error_timestamp = runtime.get("last_error_at")
@@ -489,7 +551,7 @@ def build_diagnostics(
                   "Backend container memory use is above 90% of its visible limit.",
                   "Review model/context settings and recent workload. Avoid increasing context or parallel inference until memory headroom is restored.",
                   possible_cause="The active workload, model/context settings or queued requests may be consuming most of the backend container's memory limit.")
-    overall = "healthy" if llama_ready and provider_connected and runtime_running else "degraded"
+    overall = "healthy" if (llama_ready and provider_connected and runtime_running and not (queue_capacity and queue_ratio >= 0.8) and not overflow_dropped and not consumer_errors and not delivery_failures) else "degraded"
     return {
         "generated_at": generated_at,
         "overall": overall,
