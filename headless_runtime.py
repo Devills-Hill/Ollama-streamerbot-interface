@@ -392,6 +392,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "current_viewer": self._current_viewer,
                 "capability_status": self.capability_status,
                 "native_twitch_state": self.native_twitch_state,
+                "provider_registry": list(self.provider_registry.health_snapshot()),
                 "conversation_context_messages": len(self.conversation_history),
                 "conversation_context_characters": sum(len(item.get("content", "")) for item in self.conversation_history),
                 "transcript_bytes": transcript_bytes,
