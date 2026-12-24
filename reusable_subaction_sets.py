@@ -291,7 +291,7 @@ class ReusableSubactionSetStore:
                     backup, backup_status = None, "oversized"
                 else:
                     try:
-                        backup = ReusableSubactionSetStore(self.backup_path).snapshot()
+                        backup = ReusableSubactionSetStore(self.backup_path)._read()
                         backup_status = "healthy"
                     except OSError:
                         backup, backup_status = None, "unreadable"
@@ -343,7 +343,7 @@ class ReusableSubactionSetStore:
                     pass
                 else:
                     raise ValueError("Active reusable-set storage is healthy; recovery is not permitted.")
-            backup = ReusableSubactionSetStore(self.backup_path).snapshot()
+            backup = ReusableSubactionSetStore(self.backup_path)._read()
             encoded = json.dumps(backup, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             evidence_path = None
             if before is not None:
