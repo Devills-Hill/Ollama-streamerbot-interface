@@ -5416,3 +5416,6 @@ The reconnect replacement socket was held only in a worker-local variable until 
 
 
 - [x] Make multi-spec optional EventSub reconciliation shutdown-aware: check the stop signal before each desired event type, skip all remaining specifications once shutdown is requested, and report the incomplete family as partial/unavailable rather than falsely enabled. Added a deterministic two-event stream-lifecycle regression; execution remains pending.
+
+
+- [x] Propagate EventSub shutdown checks into native paginated inventory and multi-create conflict reconciliation. The client now checks before each inventory page, after streamed page consumption, between desired creates and before conflict-triggered refreshes. The currently active HTTP request is still allowed to finish and its response is closed; subsequent provider operations are abandoned. Added pagination and multi-create shutdown regressions; execution remains pending.
