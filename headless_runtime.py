@@ -690,11 +690,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self.native_twitch_state = normalized
             if normalized == "connected":
                 self.connected.set()
-                self.capability_status = "loaded"
-                self.capabilities = {
-                    item.name: {"status": item.state, "detail": item.reason}
-                    for item in self.native_twitch_adapter.capabilities()
-                } if self.native_twitch_adapter else {}
+                # Capability discovery is an adapter extension boundary. Defer
+                # it until after releasing the runtime lock and let the registry
+                # validate/isolate failures just like dashboard snapshots.
+                self.capability_status = "loading"
+                self.capabilities = {}
                 self._streamerbot_connected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
             elif invalidate_session:
                 self.connected.clear()
@@ -707,6 +707,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.session_generation += 1
                 self.capability_status = "not_loaded"
                 self.capabilities = {}
+        if normalized == "connected":
+            capability_rows = self.provider_registry.capability_snapshot()
+            with self._lock:
+                if (generation is None or generation == self._connection_generation) and (
+                    self.native_twitch_adapter is not None
+                    and self.native_twitch_state == "connected"
+                ):
+                    identity = self.native_twitch_adapter.identity
+                    matching = next((
+                        row for row in capability_rows
+                        if row.get("provider") == identity.provider
+                        and row.get("platform") == identity.platform
+                        and row.get("account_id") == identity.account_id
+                    ), None)
+                    if matching is not None and matching.get("status") == "available":
+                        self.capabilities = {
+                            item["name"]: {"status": item["state"], "detail": item["reason"]}
+                            for item in matching.get("capabilities", [])
+                        }
+                        self.capability_status = "loaded"
+                    else:
+                        self.capabilities = {}
+                        self.capability_status = "failed"
+                        self._log("Native Twitch capability discovery failed; provider remains connected with capabilities unavailable.")
         # Never acquire the admission lock while holding the runtime state lock:
         # producers use admission-lock -> state-lock ordering.
         if invalidate_session:

@@ -529,6 +529,34 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         runtime.native_action_service.shutdown()
 
+    def test_native_capability_discovery_failure_does_not_abort_connected_state(self):
+        from provider_contracts import ProviderIdentity
+        from unittest.mock import patch
+
+        class BrokenCapabilityAdapter:
+            identity = ProviderIdentity("twitch", "twitch", "123456789")
+            def capabilities(self):
+                raise SystemExit("sensitive adapter detail")
+
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False},
+            llama_url="http://llama:8080/v1", data_dir=Path(tempfile.mkdtemp()),
+        )
+        adapter = BrokenCapabilityAdapter()
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.register(adapter)
+        runtime._connection_generation = 4
+        runtime._native_twitch_status("connected", generation=4)
+        snapshot = runtime.snapshot()
+        self.assertTrue(snapshot["connected"])
+        self.assertEqual(snapshot["native_twitch_state"], "connected")
+        self.assertEqual(snapshot["capability_status"], "failed")
+        self.assertEqual(snapshot["capabilities"], {})
+        self.assertEqual(snapshot["provider_capabilities"][0]["status"], "failed")
+        self.assertEqual(snapshot["provider_capabilities"][0]["error"], "SystemExit")
+        self.assertNotIn("sensitive adapter detail", str(snapshot))
+        runtime.native_action_service.shutdown()
+
     def test_native_provider_mode_starts_without_compatibility_transport(self):
         from provider_contracts import Capability, DeliveryResult, ProviderIdentity
         from unittest.mock import patch
