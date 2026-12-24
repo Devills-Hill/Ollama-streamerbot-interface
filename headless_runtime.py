@@ -3635,7 +3635,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         if platform not in {"twitch", "youtube", "kick"}:
                             self._record_usage(record_delivery_failure, len(chunks) - index)
                             raise ValueError("Unsupported chat output platform.")
-                        adapter = self._provider_adapter_for_output()
+                        adapter = self._active_provider_adapter()
                         if adapter is None:
                             self._record_usage(record_delivery_failure)
                             return ""
