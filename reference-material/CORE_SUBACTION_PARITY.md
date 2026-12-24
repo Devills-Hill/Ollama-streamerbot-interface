@@ -220,3 +220,8 @@ Source review found reward-redemption filter keys were accepted by the generic t
 ## Strict event schema version validation
 
 The provider-neutral NormalizedEvent contract and offline replay fixture parser now require schema versions to be actual integers. Python's numeric equality previously allowed 1.0 to compare equal to version 1; floats, strings and booleans are now rejected. Focused regression cases were added. Tests remain unexecuted; no legacy sub-action parity or live acceptance is implied.
+
+
+## Native trigger string-filter validation
+
+The trigger router now rejects present null, empty or non-string values for common identity filters and the applicable chat, subscription, raid and reward string filters. This prevents malformed persisted configuration from being treated as an omitted filter and silently broadening a trigger. Regression coverage verifies fail-closed routing and delivery-claim preservation. This is native trigger hardening, not additional legacy sub-action parity; tests remain unexecuted.
