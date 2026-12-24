@@ -1441,6 +1441,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
         timestamp = datetime.fromisoformat(snapshot["last_error_at"])
         self.assertEqual(timestamp.utcoffset(), timezone.utc.utcoffset(timestamp))
 
+    def test_capability_refresh_is_ignored_after_runtime_stop(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.is_connected = True
+        runtime.provider_adapter = adapter
+        runtime.capability_status = "disconnected"
+        runtime.stop_event.set()
+
+        runtime.refresh_capabilities()
+
+        self.assertIsNone(runtime.capability_thread)
+        self.assertEqual(runtime.capability_status, "disconnected")
+        adapter.discover_capabilities.assert_not_called()
+
     def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
         runtime = self.make_runtime()
         runtime.connection = Mock()
