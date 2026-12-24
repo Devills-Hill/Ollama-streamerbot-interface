@@ -1576,3 +1576,30 @@ class TwitchEventSubSocketPublicationTests(unittest.TestCase):
         self.assertIs(captured, original)
         self.assertFalse(client._publish_socket(late))
         self.assertIs(client._socket, original)
+
+
+class TwitchEventSubShutdownStateReportingTests(unittest.TestCase):
+    def test_late_active_state_is_ignored_after_shutdown_request(self):
+        reported = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            on_status=lambda state, detail="": reported.append(state),
+        )
+        client._set_state("stopping")
+        client._stop.set()
+        client._set_state("connected")
+        self.assertEqual(client.state, "stopping")
+        self.assertEqual(reported, ["stopping"])
+
+    def test_terminal_authorization_state_remains_reportable_during_shutdown(self):
+        reported = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            on_status=lambda state, detail="": reported.append(state),
+        )
+        client._stop.set()
+        client._set_state("authorization_revoked", "revoked")
+        self.assertEqual(client.state, "authorization_revoked")
+        self.assertEqual(reported, ["authorization_revoked"])
