@@ -20,6 +20,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
             settings_provider=lambda: {
                 "bot_login": "localcastbot",
                 "stream_url": "ws://host.docker.internal:8080/",
+                "action_execution_enabled": True,
+                "chat_output_enabled": True,
+                "offline_mode": False,
             },
             llama_url="http://llama:8080/v1",
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
@@ -244,8 +247,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         from provider_contracts import OutboundMessage
 
         for blocked_settings in (
-            {"chat_output_enabled": False, "offline_mode": False},
-            {"chat_output_enabled": True, "offline_mode": True},
+            {"action_execution_enabled": True, "chat_output_enabled": False, "offline_mode": False},
+            {"action_execution_enabled": True, "chat_output_enabled": True, "offline_mode": True},
+            {"action_execution_enabled": False, "chat_output_enabled": True, "offline_mode": False},
         ):
             with self.subTest(settings=blocked_settings):
                 runtime = self.make_runtime()
@@ -267,9 +271,39 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     lambda: True,
                 )
                 self.assertEqual(result.status, "permanent_failure")
-                self.assertIn("chat-output permissions", result.detail)
+                self.assertIn("permissions block", result.detail)
                 self.assertEqual(adapter.sent, [])
                 runtime.native_action_service.shutdown()
+
+    def test_native_action_chat_rechecks_global_action_execution_permission(self):
+        from provider_contracts import OutboundMessage
+
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "action_execution_enabled": False,
+            "chat_output_enabled": True,
+            "offline_mode": False,
+        }
+
+        class FakeAdapter:
+            is_connected = True
+            def __init__(self):
+                self.sent = []
+            def send_chat(self, message):
+                self.sent.append(message)
+                from provider_contracts import DeliveryResult
+                return DeliveryResult("twitch", message.platform, "sent")
+
+        adapter = FakeAdapter()
+        runtime.native_twitch_adapter = adapter
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="must remain blocked"),
+            lambda: True,
+        )
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertIn("action-execution", result.detail)
+        self.assertEqual(adapter.sent, [])
+        runtime.native_action_service.shutdown()
 
     def test_native_action_chat_fails_closed_when_output_settings_cannot_be_read(self):
         from provider_contracts import OutboundMessage
