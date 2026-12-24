@@ -23,6 +23,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.subscription": {"channel.subscription"},
     "channel.raid": {"channel.raid"},
     "channel.reward_redemption": {"channel.reward_redemption"},
+    "channel.reward_redemption_update": {"channel.reward_redemption_update"},
     "channel.ad_break.begin": {"channel.ad_break.begin"},
     "stream.online": {"stream.online"},
     "stream.offline": {"stream.offline"},
@@ -59,7 +60,7 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
             allowed = common_keys
-        elif trigger.get("type") == "channel.reward_redemption":
+        elif trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
                            "maximum_cost", "user_input_contains"}
             allowed = common_keys | reward_keys
@@ -168,7 +169,7 @@ class NativeActionTriggerRouter:
                 return False
             if "is_gift" in config and is_gift is not config["is_gift"]:
                 return False
-        if event.event_type == "channel.reward_redemption":
+        if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             reward = event.data.get("reward")
             if not isinstance(reward, Mapping):
                 return False
