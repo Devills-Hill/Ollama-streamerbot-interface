@@ -606,6 +606,21 @@ class ReusableSubactionSetLastGoodRecoveryTests(unittest.TestCase):
 
 
     @unittest.skipUnless(os.name == "posix", "POSIX advisory locking only")
+    def test_process_lock_rejects_hard_link_without_changing_target_permissions(self):
+        if not hasattr(os, "link") or os.name != "posix":
+            self.skipTest("POSIX hard links unavailable")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = ReusableSubactionSetStore(root / "sets.json")
+            target = root / "unrelated"
+            target.write_text("protected", encoding="utf-8")
+            target.chmod(0o644)
+            os.link(target, root / "sets.json.lock")
+            with self.assertRaisesRegex(ValueError, "link count"):
+                store.snapshot()
+            self.assertEqual(target.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(target.read_text(encoding="utf-8"), "protected")
+
     def test_process_lock_wait_is_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ReusableSubactionSetStore(Path(directory) / "sets.json")
