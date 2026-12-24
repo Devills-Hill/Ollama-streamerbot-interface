@@ -180,6 +180,9 @@ Use the dependency lanes and work-in-progress limit above. Keep each active pack
 
 **2026-12-24 fixture review correction:** source review caught and corrected an over-escaped newline in the unsupported-mode CLI test's temporary log fixture. Correction commit: `143173e0e5eb4f5991fffd96a57281168aa3673a`. The test remains unexecuted; no pass is inferred from this source correction.
 
+
+**2026-12-24 smoke-validator edge-case coverage:** added regressions proving a smoke group containing multiple unittest summaries is rejected and an unexpected seventh group is rejected. This tightens coverage of the validator's per-group cardinality and exact-group-set contract. Test commit: `38a6fe0fb277ebc75464fc17dc7186920a3c2067`. Tests remain **not executed** against an exact current checkout; this is test coverage, not a passing gate. Next action remains to run validator and runner focused suites locally, then smoke/full integration modes.
+
 ### P1 — Finish the shared native runtime and provider foundation
 
 **Outcome:** a reliable application-owned event-to-action runtime works without Streamer.bot.
