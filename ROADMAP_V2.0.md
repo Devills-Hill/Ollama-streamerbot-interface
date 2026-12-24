@@ -5385,3 +5385,12 @@ The reconnect replacement socket was held only in a worker-local variable until 
 - _set_state now ignores non-terminal active-state updates after shutdown is requested while still allowing stopping, stopped and terminal authorization outcomes to be reported.
 - Added regressions for suppressing a late connected update and preserving authorization-revoked diagnostics during shutdown.
 - Source and tests are committed; tests remain unexecuted in this remote-only workflow. Full-suite, clean-container and live-provider acceptance remain open.
+
+
+### EventSub shutdown state publication atomicity — 2026-12-24
+
+- Follow-up review found the previous shutdown guard still had a check-before-lock race: a worker could observe the stop event as clear, pause, and publish an active state after shutdown began.
+- State publication now checks the stop event while holding the state lock; stop() sets the event under that same lock, making the decision atomic.
+- Status callbacks are serialized with state publication so a delayed older notification cannot be delivered after the shutdown notification.
+- Added a concurrency regression that blocks the connected callback while shutdown overlaps it, then verifies notifications remain ordered and the final state is stopped.
+- Source, regression and this roadmap update are committed. Execution remains pending; full-suite, clean-container and live-provider acceptance remain open.
