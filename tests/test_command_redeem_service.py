@@ -117,10 +117,10 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_native_twitch_chat_command_uses_eventsub_delivery_identity(self):
         service = NativeDispatchService()
-        profile = valid_profile(display_name="!hello")
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
         self.assertEqual(service.submit_twitch_chat_command_event(
             "eventsub-message-1", "!HELLO there viewer",
-            {"user_id": "viewer-1", "user": "Viewer", "channel": "channel-1"},
+            {"user_id": "viewer-1", "user": "Viewer", "channel": "12345"},
             [profile],
         ), (True, "queued"))
         received = []
@@ -131,30 +131,30 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
     def test_native_twitch_command_rejects_missing_identity_and_ambiguous_profiles(self):
         service = NativeDispatchService()
-        profile = valid_profile(display_name="!hello")
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
         self.assertEqual(service.submit_twitch_chat_command_event(
-            "", "!hello", {"user_id": "viewer"}, [profile]),
+            "", "!hello", {"user_id": "viewer", "channel": "12345"}, [profile]),
             (False, "delivery_identity_missing"))
         self.assertEqual(service.submit_twitch_chat_command_event(
-            "delivery-1", "!hello", {"user_id": "viewer"},
-            [profile, valid_profile(id="command:hello2", display_name="!hello")]),
+            "delivery-1", "!hello", {"user_id": "viewer", "channel": "12345"},
+            [profile, valid_profile(id="twitch:12345:command:hello2", display_name="!hello")]),
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
     def test_native_twitch_reward_uses_canonical_reward_identity(self):
         service = NativeDispatchService()
         profile = valid_profile(
-            id="twitch:redeem:reward-42", kind="redeem",
+            id="twitch:12345:redeem:42000", kind="redeem",
             display_name="Hydrate", template="Hydrate {user}!",
         )
         self.assertEqual(service.submit_twitch_reward_event(
-            "eventsub-message-2", {"id": "reward-42", "title": "Hydrate", "cost": 100},
-            {"user_id": "viewer-2", "user": "Viewer", "input": "blue"},
+            "eventsub-message-2", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {"user_id": "viewer-2", "user": "Viewer", "input": "blue", "channel": "12345"},
             [profile],
         ), (True, "queued"))
         received = []
         self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
-        self.assertEqual(received[0].profile["id"], "twitch:redeem:reward-42")
+        self.assertEqual(received[0].profile["id"], "twitch:12345:redeem:42000")
         self.assertEqual(received[0].context["reward"], "Hydrate")
         self.assertEqual(received[0].context["reward_cost"], 100)
         self.assertEqual(received[0].context["input"], "blue")
@@ -173,8 +173,8 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService()
         profile = valid_profile(kind="redeem", display_name="Hydrate")
         self.assertEqual(service.submit_twitch_reward_event(
-            "delivery-1", {"id": "reward-42", "title": "Hydrate", "cost": 100},
-            {"user_id": "viewer"}, [profile]),
+            "delivery-1", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {"user_id": "viewer", "channel": "12345"}, [profile]),
             (False, "unmatched_or_ambiguous"))
         self.assertEqual(service.queue.size, 0)
 
