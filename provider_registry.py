@@ -40,7 +40,7 @@ class ProviderRegistry:
             self._adapters[key] = adapter
             self._identities[key] = identity
             self._lifecycle_locks[key] = threading.RLock()
-            self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic()}
+            self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic(), "state_revision": 0}
         return identity
 
     @staticmethod
@@ -75,6 +75,7 @@ class ProviderRegistry:
                     "last_operation": operation, "last_error": "", "last_error_detail": None,
                     "updated_at_monotonic": time.monotonic(),
                 })
+                operation_revision = self._health[key].get("state_revision", 0)
             try:
                 getattr(adapter, operation)()
             except BaseException as exc:
@@ -88,10 +89,51 @@ class ProviderRegistry:
                 raise
             with self._lock:
                 if self._adapters.get(key) is adapter:
-                    self._health[key].update({
-                        "state": "connected" if operation == "connect" else "registered",
-                        "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic(),
-                    })
+                    health = self._health[key]
+                    # Some adapters start an asynchronous transport and report
+                    # connection transitions through report_lifecycle_state().
+                    # Preserve a callback that arrived while connect() returned.
+                    if health.get("state_revision", 0) == operation_revision:
+                        health.update({
+                            "state": "connected" if operation == "connect" else "registered",
+                            "last_error": "", "last_error_detail": None,
+                            "updated_at_monotonic": time.monotonic(),
+                        })
+
+    def report_lifecycle_state(
+        self, identity: ProviderIdentity, state: ProviderLifecycleState,
+    ) -> bool:
+        """Publish an adapter-observed asynchronous lifecycle transition."""
+        key = self._key(identity)
+        if not isinstance(state, ProviderLifecycleState):
+            raise TypeError("Provider lifecycle reports require ProviderLifecycleState.")
+        with self._lock:
+            if key not in self._adapters:
+                return False
+            health = self._health[key]
+            health.update({
+                "state": state.value,
+                "updated_at_monotonic": time.monotonic(),
+                "state_revision": health.get("state_revision", 0) + 1,
+            })
+            if state is ProviderLifecycleState.ERROR:
+                health["last_error"] = "ProviderReportedError"
+                health["last_error_detail"] = ProviderError(
+                    provider=identity.provider,
+                    platform=identity.platform,
+                    category="internal",
+                    code="ProviderReportedError",
+                    message="The provider reported a lifecycle failure.",
+                    retryable=False,
+                )
+            else:
+                health["last_error"] = ""
+                health["last_error_detail"] = None
+                if state is ProviderLifecycleState.CONNECTED:
+                    health["last_operation"] = "connect"
+                elif state is ProviderLifecycleState.REGISTERED:
+                    health["last_operation"] = "disconnect"
+            return True
 
     def connect(self, identity: ProviderIdentity) -> None:
         self._lifecycle_operation(identity, "connect")

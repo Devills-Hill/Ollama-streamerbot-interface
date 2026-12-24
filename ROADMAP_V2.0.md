@@ -293,6 +293,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-24 asynchronous provider lifecycle health — implemented, untested:** ProviderRegistry now accepts validated provider-neutral lifecycle reports from asynchronous adapters and preserves callback-observed transitions when the initiating connect() call returns. This prevents a WebSocket worker that immediately reports reconnecting, stopping or failure from being overwritten as healthy merely because its thread-start call returned. Native Twitch status callbacks now publish connected/connecting/reconnecting/handoff/disconnecting/registered/error transitions to registry health using closed enum values and fixed sanitized failure details. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD lifecycle acceptance remains open.
+
+
 **2026-12-24 deterministic runtime replay result accounting — implemented, untested:** the native runtime replay fake chat transport now serializes concurrent output capture and fake delivery-ID allocation under a lock, and the result snapshot is copied under that same lock. Replay results now report the handled-event delta for this replay (rather than the runtime's cumulative counter), verified duplicate suppressions, and an explicit fake-output count. This makes the offline event → dedupe → action → fake-output evidence internally consistent when multiple action workers deliver concurrently. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD replay acceptance remains open.
 
 

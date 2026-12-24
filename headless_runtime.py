@@ -25,7 +25,7 @@ from streamerbot_connection import StreamerBotConnection
 from streamerbot_provider_adapter import StreamerBotProviderAdapter
 from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
 from provider_registry import ProviderRegistry
-from provider_contracts import NormalizedEvent, OutboundMessage
+from provider_contracts import NormalizedEvent, OutboundMessage, ProviderLifecycleState
 from twitch_credentials import read_twitch_credentials
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_app_token import TwitchAppTokenProvider
@@ -782,7 +782,32 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         and self.native_twitch_state == "stopping"):
                     return
             self.native_twitch_state = normalized
-            if normalized == "connected":
+            # Native EventSub is asynchronous: mirror observed transport state
+        # rather than treating a successful worker start as a confirmed link.
+        if self.native_twitch_adapter is not None:
+            lifecycle_state = {
+                "connected": ProviderLifecycleState.CONNECTED,
+                "connecting": ProviderLifecycleState.CONNECTING,
+                "reconnecting": ProviderLifecycleState.CONNECTING,
+                "handoff": ProviderLifecycleState.CONNECTING,
+                "stopping": ProviderLifecycleState.DISCONNECTING,
+                "stopped": ProviderLifecycleState.REGISTERED,
+                "failed": ProviderLifecycleState.ERROR,
+                "authorization_revoked": ProviderLifecycleState.ERROR,
+                "authorization_error": ProviderLifecycleState.ERROR,
+                "error": ProviderLifecycleState.ERROR,
+            }.get(normalized)
+            if lifecycle_state is not None:
+                try:
+                    self.provider_registry.report_lifecycle_state(
+                        self.native_twitch_adapter.identity, lifecycle_state,
+                    )
+                except BaseException as exc:
+                    self._log(
+                        "Native Twitch lifecycle diagnostics update failed "
+                        f"({type(exc).__name__})."
+                    )
+        if normalized == "connected":
                 self.connected.set()
                 # Capability discovery is an adapter extension boundary. Defer
                 # it until after releasing the runtime lock and let the registry
