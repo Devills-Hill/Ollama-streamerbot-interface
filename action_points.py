@@ -241,13 +241,48 @@ class PointsStore:
             value = self._read()["definitions"].get(definition_id)
             return dict(value) if value else None
 
-    def reset_definition(self, definition_id: Any) -> bool:
+    def reset_definition(self, definition_id: Any) -> int:
+        """Reset a definition and all materialized user balances to zero atomically.
+
+        Historical ledger rows are retained. The mutation is rejected before
+        publication if the audit ledger cannot record every affected balance.
+        """
         definition_id = self._text(definition_id, "Definition ID", 64)
         def op(d):
-            if definition_id not in d["definitions"]:
-                return False, False
-            d["definitions"][definition_id]["starting_balance"] = 0
-            return True, True
+            definition = d["definitions"].get(definition_id)
+            if definition is None:
+                raise KeyError("Points definition not found.")
+            affected = []
+            for key, balance in d["balances"].items():
+                try:
+                    row_definition, platform, user_id = json.loads(key)
+                except (TypeError, ValueError):
+                    continue
+                if row_definition == definition_id and balance:
+                    affected.append((key, platform, user_id, balance))
+            if len(d["ledger"]) + len(affected) > MAX_LEDGER or len(d["operation_ids"]) + len(affected) > MAX_LEDGER:
+                raise ValueError("Points ledger capacity cannot record a definition reset.")
+            changed = bool(affected) or definition["starting_balance"] != 0
+            if not changed:
+                return 0, False
+            definition["starting_balance"] = 0
+            for key, platform, user_id, balance in affected:
+                d["balances"][key] = 0
+                operation_id = f"definition-reset-{len(d['ledger']) + 1}"
+                while operation_id in d["operation_ids"]:
+                    operation_id = f"definition-reset-{len(d['ledger']) + len(d['operation_ids']) + 1}"
+                d["ledger"].append({
+                    "operation_id": operation_id,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "definition_id": definition_id,
+                    "platform": platform,
+                    "user_id": user_id,
+                    "delta": -balance,
+                    "balance": 0,
+                    "reason": "native points definition reset",
+                })
+                d["operation_ids"].append(operation_id)
+            return len(affected), True
         return self._mutate(op)
 
     def get_balance(self, definition_id: Any, platform: Any, user_id: Any) -> int:
