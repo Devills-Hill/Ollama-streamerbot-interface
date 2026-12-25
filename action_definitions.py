@@ -359,7 +359,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["definition_id"] = definition_id
         if kind == "points.definition.reset":
             definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
-            if set(config) != {"definition_id"}: raise ValueError("Reset Points Definition contains unsupported fields.")
+            if config.get("confirm_reset") is not True:
+                raise ValueError("Reset Points Definition requires explicit confirmation.")
+            if set(config) != {"definition_id", "confirm_reset"}: raise ValueError("Reset Points Definition contains unsupported fields.")
             config["definition_id"] = definition_id
         if kind == "points.user_multiplier.get":
             definition_id = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
