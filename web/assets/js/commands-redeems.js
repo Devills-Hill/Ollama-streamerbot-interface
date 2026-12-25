@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0;
+let selectionToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0;
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -139,6 +139,7 @@ function initNativeRewardEditor(){
  section._setReward=setFields;
 }
 async function selectItem(item,existing){
+ const currentSelection=++selectionToken;
  if(item.kind!=="redeem"){
   redemptionRewardId="";redemptionLoadToken++;
   if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}
@@ -148,8 +149,10 @@ async function selectItem(item,existing){
  if(existing){
   try{
    const detail=await api("/api/v1/commands-redeems/profile?"+new URLSearchParams({kind:item.kind,id:item.id}).toString());
+   if(currentSelection!==selectionToken)return;
    existing=detail.profile||existing;
-  }catch(error){status("Could not load the selected profile details: "+error.message);return;}
+  }catch(error){if(currentSelection===selectionToken)status("Could not load the selected profile details: "+error.message);return;}
+  if(currentSelection!==selectionToken)return;
  }
  const profile=existing||{schema_version:1,id:item.id,kind:item.kind,display_name:item.name,enabled:false,mode:"observe_only",prompt:"",template:"",handler:"",cooldown_seconds:0,per_user_cooldown_seconds:0,rate_limit_per_minute:1,permission:"everyone",output_destination:"default",random_values:[]};
  $("commands-redeems-editor").hidden=false;
@@ -239,6 +242,7 @@ async function loadRedemptions(rewardId, requestedCursor){
  }catch(error){if(loadToken===redemptionLoadToken)panel.textContent="Could not load redemptions: "+error.message;}
 }
 async function loadHistory(profileId,offset=0){
+ const currentLoad=++historyLoadToken;
  const anchor=$("commands-redeems-preview-result");if(!anchor)return;
  historyOffset=offset;
  let panel=$("commands-redeems-history");
@@ -266,6 +270,7 @@ async function loadHistory(profileId,offset=0){
  try{
   const query=new URLSearchParams({profile_id:profileId,limit:"20",offset:String(offset)});if(historyOutcome)query.set("outcome",historyOutcome);
   const data=await api("/api/v1/commands-redeems/history?"+query.toString());
+  if(currentLoad!==historyLoadToken)return;
   historyRevision=data.revision;
   const retentionWrap=document.createElement("label");retentionWrap.textContent="Retain most recent ";
   const retention=document.createElement("select");
@@ -284,7 +289,7 @@ async function loadHistory(profileId,offset=0){
   const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next";next.disabled=!data.has_more;next.onclick=()=>loadHistory(profileId,offset+20);
   const page=document.createElement("span");page.textContent=" Page "+(Math.floor(offset/20)+1)+" of "+Math.max(1,Math.ceil(data.matching/20))+" · "+data.matching+" matching / "+data.retained+" retained ";
   paging.append(previous,page,next);panel.append(paging);
- }catch(error){const failure=document.createElement("p");failure.textContent="History unavailable: "+error.message;panel.append(failure);}
+ }catch(error){if(currentLoad!==historyLoadToken)return;const failure=document.createElement("p");failure.textContent="History unavailable: "+error.message;panel.append(failure);}
 }
 async function refreshRedemptionStatus(){
  const node=$("commands-redeems-discovery-status");if(!node)return;
