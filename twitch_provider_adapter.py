@@ -369,6 +369,7 @@ class NativeTwitchProviderAdapter:
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
             Capability("chat.reply", "supported", "Helix Send Chat Message replies to the verified triggering chat message ID."),
+            Capability("chat.notifications", subscription_capability("chat_notifications"), "Structured Twitch chat notices are subscribed separately; Shared Chat raid notices become raid events, not AI chat input."),
             Capability("stream.lifecycle", subscription_capability("stream_lifecycle"), "Availability reflects the latest EventSub stream lifecycle subscription attempt."),
             Capability("channel.follow", subscription_capability("follows"), "Availability reflects the latest EventSub follow subscription attempt."),
             Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
