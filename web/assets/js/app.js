@@ -5982,6 +5982,23 @@ void initialiseDashboardAccess();
       readStepConfig=()=>({definition_id:definition.value,group:group.value,
        ...(step.type==="points.group_multiplier.set"?{multiplier:/^\\d+(?:\\.\\d+)?$/.test(multiplier.value.trim())?Number(multiplier.value):multiplier.value}:{}),
        ...(step.type==="points.group_multiplier.get"?{variable_name:variable.value}:{})});
+     }else if(step.type==="points.award_group"){
+      const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"points";
+      const group=make("select");group.setAttribute("aria-label","Points award membership group");
+      const configuredGroupId=typeof step.config.group_id==="string"?step.config.group_id:"";
+      const placeholder=make("option","Loading membership groups…");placeholder.value="";group.append(placeholder);
+      void api("/api/v1/membership-groups",{feedback:false}).then(inventory=>{
+       if(!inventory||!Array.isArray(inventory.groups))throw new Error("Invalid membership group inventory.");
+       group.replaceChildren();const empty=make("option","Select a membership group…");empty.value="";group.append(empty);
+       inventory.groups.forEach(item=>{if(!item||typeof item.id!=="string"||typeof item.name!=="string")return;const option=make("option",item.name+" ("+item.members.length+")");option.value=item.id;group.append(option)});
+       if(configuredGroupId&&!inventory.groups.some(item=>item.id===configuredGroupId)){const missing=make("option","Unavailable group · "+configuredGroupId);missing.value=configuredGroupId;group.append(missing)}
+       group.value=configuredGroupId;
+      }).catch(()=>{group.replaceChildren();const unavailable=make("option","Could not load groups — refresh editor");unavailable.value="";group.append(unavailable);if(configuredGroupId){const saved=make("option","Saved group · "+configuredGroupId);saved.value=configuredGroupId;group.append(saved);group.value=configuredGroupId}});
+      const amount=make("input");amount.type="text";amount.maxLength=128;amount.value=String(step.config.amount??0);
+      const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"pointsAwardedUsers";
+      row.append(make("label","Points definition ID"),definition,make("label","Application membership group (current provider account only; maximum 1000 members)"),group,
+       make("label","Amount (integer or %variable%)"),amount,make("label","Output variable (number of recipients)"),variable);
+      readStepConfig=()=>({definition_id:definition.value,group_id:group.value,amount:/^\\d+$/.test(amount.value.trim())?Number(amount.value):amount.value,variable_name:variable.value});
      }else if(["points.get","points.user_multiplier.get","points.check","points.award","points.spend","points.set","points.update","points.reset","points.delete"].includes(step.type)){
       const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
       const platform=make("input");platform.maxLength=48;platform.value=step.config.platform||"";
