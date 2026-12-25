@@ -365,7 +365,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             broadcaster_id = config.get("broadcaster_id")
             if broadcaster_id is not None:
                 broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
-                if not broadcaster_id.isdigit():
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
                     raise ValueError("Twitch broadcaster ID must be numeric.")
             variable_name = _bounded_text(config.get("variable_name", "twitchChannel"), "Twitch channel output variable", 48)
             if set(config) - {"broadcaster_id", "variable_name"}:
