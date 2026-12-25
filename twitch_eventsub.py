@@ -21,6 +21,8 @@ EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
 SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/eventsub/subscriptions"
 CHAT_MESSAGE_TYPE = "channel.chat.message"
 CHAT_MESSAGE_VERSION = "1"
+CHAT_NOTIFICATION_TYPE = "channel.chat.notification"
+CHAT_NOTIFICATION_VERSION = "1"
 STREAM_ONLINE_TYPE = "stream.online"
 STREAM_OFFLINE_TYPE = "stream.offline"
 STREAM_EVENT_TYPES = {STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE}
@@ -514,6 +516,52 @@ def build_chat_message_subscription(*, broadcaster_user_id: str, bot_user_id: st
         "transport": {"method": "websocket", "session_id": session_id.strip()},
     }
 
+
+def build_chat_notification_subscription(*, broadcaster_user_id: str, bot_user_id: str,
+                                         session_id: str) -> dict[str, Any]:
+    """Subscribe to structured system notices, including Shared Chat raid notices."""
+    values = (broadcaster_user_id, bot_user_id, session_id)
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+           or any(ord(char) < 32 for char in value) for value in values):
+        raise ValueError("Verified Twitch broadcaster, bot and session IDs are required.")
+    return {"type": CHAT_NOTIFICATION_TYPE, "version": CHAT_NOTIFICATION_VERSION,
+            "condition": {"broadcaster_user_id": broadcaster_user_id.strip(), "user_id": bot_user_id.strip()},
+            "transport": {"method": "websocket", "session_id": session_id.strip()}}
+
+def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
+                                            broadcaster_user_id: str) -> NormalizedEvent | None:
+    """Normalize structured Shared Chat raids; never turn system text into chat input."""
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != CHAT_NOTIFICATION_TYPE:
+        raise TwitchEventSubError("EventSub notification is not a chat notification.")
+    delivery_id = metadata.get("message_id")
+    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
+        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    payload = _object(frame.get("payload"), "payload")
+    event = _object(payload.get("event"), "chat notification event")
+    if event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub chat notification is for a different broadcaster.")
+    if event.get("notice_type") != "shared_chat_raid":
+        return None
+    raid = _object(event.get("shared_chat_raid"), "shared chat raid")
+    source_id, source_login, source_name = raid.get("user_id"), raid.get("user_login"), raid.get("user_name")
+    viewers = raid.get("viewer_count")
+    if (not all(isinstance(value, str) and value.strip() and len(value) <= 256 for value in (source_id, source_login, source_name))
+            or isinstance(viewers, bool) or not isinstance(viewers, int) or not 0 <= viewers <= 10000000):
+        raise TwitchEventSubError("EventSub shared chat raid details are invalid.")
+    timestamp = metadata.get("message_timestamp")
+    if timestamp is not None and (not isinstance(timestamp, str) or len(timestamp) > 80):
+        raise TwitchEventSubError("EventSub timestamp is invalid.")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=source_id,
+        occurred_at=timestamp, delivery_id=delivery_id, data={
+            "from_broadcaster_user_id": source_id, "from_broadcaster_user_login": source_login,
+            "from_broadcaster_user_name": source_name, "to_broadcaster_user_id": broadcaster_user_id,
+            "to_broadcaster_user_login": event.get("broadcaster_user_login"),
+            "to_broadcaster_user_name": event.get("broadcaster_user_name"),
+            "viewers": viewers, "shared_chat": True,
+            "source_broadcaster_user_id": event.get("source_broadcaster_user_id")})
 
 def normalize_chat_notification(frame: dict[str, Any], *,
                                 broadcaster_user_id: str,
@@ -1290,6 +1338,10 @@ class TwitchEventSubWebSocketClient:
                     frame, broadcaster_user_id=self.broadcaster_user_id,
                     bot_user_id=self.bot_user_id,
                 )
+            elif subscription_type == CHAT_NOTIFICATION_TYPE:
+                event = normalize_shared_chat_raid_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+                if event is None:
+                    return
             elif isinstance(subscription_type, str) and subscription_type in STREAM_EVENT_TYPES:
                 event = normalize_stream_lifecycle_notification(
                     frame, broadcaster_user_id=self.broadcaster_user_id,
@@ -1335,11 +1387,12 @@ class TwitchEventSubWebSocketClient:
         if kind == "revocation":
             subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
             revoked_type = subscription.get("type")
-            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, AD_BREAK_BEGIN_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
+            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, AD_BREAK_BEGIN_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
                 status = subscription.get("status", "revoked")
                 if not isinstance(status, str) or len(status) > 80:
                     status = "revoked"
                 family = (
+                    "chat_notifications" if revoked_type == CHAT_NOTIFICATION_TYPE else
                     "follows" if revoked_type == FOLLOW_EVENT_TYPE else
                     "raids" if revoked_type == RAID_EVENT_TYPE else
                     "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
@@ -1489,6 +1542,15 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id,
                 bot_user_id=self.bot_user_id, session_id=session_id,
             )
+        if self._stop.is_set():
+            return result
+        self._subscribe_optional(
+            "chat_notifications", None, result,
+            reconciliation_client=self.subscription_client,
+            desired_specs=[build_chat_notification_subscription(
+                broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
+            )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
+        )
         if self._stop.is_set():
             return result
         common = {"broadcaster_user_id": self.broadcaster_user_id, "session_id": session_id}
