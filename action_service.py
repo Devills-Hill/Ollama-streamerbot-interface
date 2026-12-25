@@ -166,6 +166,8 @@ class NativeActionService:
         if twitch_subscriber_count_lookup is not None and not callable(twitch_subscriber_count_lookup):
             raise ValueError("Twitch subscriber-count lookup must be callable.")
         self.twitch_subscriber_count_lookup = twitch_subscriber_count_lookup
+        if twitch_follower_count_lookup is not None and not callable(twitch_follower_count_lookup):
+            raise ValueError("Twitch follower-count lookup must be callable.")
         self.twitch_follower_count_lookup = twitch_follower_count_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
