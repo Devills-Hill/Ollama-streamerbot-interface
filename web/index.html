@@ -181,6 +181,7 @@
 <h2>Commands &amp; Redeems</h2>
 <p class="muted">Configure separate response profiles for Streamer.bot commands, native Twitch commands and discovered channel-point rewards. Discovery never enables a response. Live native Twitch dispatch uses the shared runtime; keep any legacy passthrough until migration and acceptance are complete.</p>
 <div class="row"><button type="button" id="commands-redeems-refresh">Refresh discovery &amp; profiles</button><button type="button" class="secondary" id="commands-redeems-new-command">Add command profile</button><span id="commands-redeems-discovery-status" class="muted">Not loaded</span></div>
+<p id="commands-redeems-dispatch-health" class="muted" role="status" aria-live="polite">Dispatch health not loaded.</p>
 <section id="commands-redeems-migration" class="card" style="margin-top:14px" hidden>
 <h3>Legacy profile migration</h3>
 <p class="muted">Map each unscoped legacy profile to a currently discovered Streamer.bot command or Twitch reward. Preview validates the mapping without changing data. Import creates a full application backup and a profile-only rollback checkpoint. Every migrated profile remains disabled for manual review; no provider commands or rewards are changed.</p>
