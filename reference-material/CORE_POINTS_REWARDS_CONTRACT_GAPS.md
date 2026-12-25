@@ -80,3 +80,8 @@ Remaining points contract work: Check/Delete/Reset/Update user points; effective
 
 
 **2026-12-25 Award Points to Group — native analogue implemented, untested:** added `points.award_group` through schema validation, runtime executor, editor group selector and palette. The executor reads the application-owned MembershipGroupStore (never caller-supplied member lists), requires every member to belong to the exact verified provider/platform/account of the current invocation, and rejects empty, mixed-account or over-1000-member groups. `PointsStore.award_many` preflights all recipient balances and ledger capacity then publishes all balance and audit changes in one atomic replacement; any overflow/capacity failure awards nobody. The operation reports the number of recipients. Applying multipliers is intentionally not exposed until Core precedence/rounding semantics are verified. Points native analogues are now 17/18; Award Points to All remains open because the runtime has no authoritative all-user/active-user inventory contract.
+
+
+## 2026-12-25 ledger-chain integrity hardening — implemented, untested
+
+`PointsStore._validate()` now checks per-user append-only balance transitions, canonical materialized balance keys, inferred opening-balance bounds, and agreement between every materialized balance and its latest ledger entry. Orphaned balances, missing ledger chains and contradictory historical deltas fail closed before the store is exposed. Definition reset entries continue existing balance chains and are retained as audit history. This does not replace backup/restore or migration acceptance. No tests, compilation, build, browser or runtime checks were run by owner direction.
