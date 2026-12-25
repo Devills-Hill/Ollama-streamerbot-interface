@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let selectionToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0;
+let selectionToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0, activeView="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 const api=window.api;
 function profileId(item){
@@ -26,8 +26,14 @@ function renderList(){
   ...profiles.filter(p=>p.kind==="redeem"&&!redeems.some(r=>r.profile_id.toLowerCase()===p.id.toLowerCase())).map(p=>({kind:"redeem",id:p.id,name:p.display_name,profile:p,observed:true})),
   ...profiles.filter(p=>p.kind==="command"&&!commands.some(c=>profileId(c).toLowerCase()===p.id.toLowerCase())).map(p=>({kind:"command",id:p.id,name:p.display_name,profile:p}))
  ];
- const filtered=rows.filter(x=>(x.kind+" "+x.name+" "+x.id).toLowerCase().includes(query));
- if(!filtered.length){const p=document.createElement("p");p.className="muted";p.textContent="No matching commands, discovered rewards or saved profiles. Connect Streamer.bot or authorize the native Twitch broadcaster account, then refresh discovery.";root.append(p);return}
+ const scoped=rows.filter(x=>activeView==="all"||x.kind===activeView);
+ const filtered=scoped.filter(x=>(x.kind+" "+x.name+" "+x.id).toLowerCase().includes(query));
+ const scopeLabel=$("commands-redeems-search-scope");
+ if(scopeLabel)scopeLabel.textContent=activeView==="all"?"commands and redeems":activeView==="command"?"commands":"redeems";
+ for(const [view,id] of [["all","commands-redeems-view-all"],["command","commands-redeems-view-commands"],["redeem","commands-redeems-view-redeems"]]){
+  const button=$(id);if(button){button.setAttribute("aria-pressed",String(activeView===view));button.classList.toggle("secondary",activeView!==view);}
+ }
+ if(!filtered.length){const p=document.createElement("p");p.className="muted";p.textContent=query?"No matching items in this view.":"No "+(activeView==="all"?"commands or redeems":activeView==="command"?"commands":"redeems")+" found. Refresh discovery or create a local profile.";root.append(p);return}
  for(const item of filtered){
   const button=document.createElement("button");button.type="button";button.className="secondary";button.style.cssText="display:block;width:100%;text-align:left;margin:4px 0";
   const profile=profiles.find(p=>p.kind===item.kind&&p.id.toLowerCase()===item.id.toLowerCase());
@@ -501,6 +507,9 @@ async function preview(){
 }
 function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;
+ for(const [view,id] of [["all","commands-redeems-view-all"],["command","commands-redeems-view-commands"],["redeem","commands-redeems-view-redeems"]]){
+  const button=$(id);if(button)button.addEventListener("click",()=>{activeView=view;renderList();});
+ }
  initNativeRewardEditor();
  $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
  $("commands-redeems-migration-refresh").onclick=loadMigrationInventory;$("commands-redeems-migration-preview").onclick=previewMigration;
