@@ -21,6 +21,7 @@ from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
 from twitch_http import read_bounded_json
 
 SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/subscriptions"
+FOLLOWERS_URL = "https://api.twitch.tv/helix/channels/followers"
 
 
 def _twitch_resource_key(account_id: str, resource_type: str, resource_id: str) -> str:
@@ -414,6 +415,58 @@ class NativeTwitchProviderAdapter:
                 or not 0 <= payload["total"] <= 100_000_000
                 or payload["total"] < len(payload["data"])):
             raise RuntimeError("Twitch subscriber lookup returned an invalid response.")
+        return payload["total"]
+
+    def get_follower_count(self, broadcaster_id: str) -> int:
+        """Read only Twitch's aggregate follower total using the broadcaster's own grant."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or broadcaster_id != self.broadcaster_user_id):
+            raise ValueError("A matching numeric Twitch broadcaster ID is required.")
+        oauth = self.broadcaster_oauth
+        if oauth is None:
+            raise PermissionError("The native Twitch broadcaster account is not connected.")
+        status = oauth.store.status()
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or "moderator:read:followers" not in scopes):
+            raise PermissionError("The broadcaster grant lacks follower-read authorization.")
+        try:
+            token = oauth.get_valid_access_token()
+            response = requests.get(
+                FOLLOWERS_URL, params={"broadcaster_id": broadcaster_id, "first": 1},
+                headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise RuntimeError("Twitch follower lookup timed out.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch follower lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster follower authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to follower information.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch follower lookup is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch follower service is temporarily unavailable.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the follower lookup.")
+            try:
+                payload = read_bounded_json(response, max_bytes=1_048_576)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch follower lookup returned invalid or oversized data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch follower lookup response was interrupted.") from None
+        finally:
+            response.close()
+        if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
+                or len(payload["data"]) > 1 or type(payload.get("total")) is not int
+                or not 0 <= payload["total"] <= 100_000_000
+                or payload["total"] < len(payload["data"])):
+            raise RuntimeError("Twitch follower lookup returned an invalid response.")
         return payload["total"]
 
     def capabilities(self) -> list[Capability]:
