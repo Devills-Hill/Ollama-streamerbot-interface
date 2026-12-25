@@ -20,11 +20,11 @@ USER_STRINGS = {"display": 120, "id": 256, "name": 120, "type": 80}
 def _safe_text(value: Any, label: str, maximum: int) -> str | None:
     if value is None:
         return None
-    if not isinstance(value, str) or len(value) > maximum:
+    if type(value) is not str or len(value) > maximum:
         raise ValueError(label + " must be null or a bounded string.")
     value = " ".join(value.strip().split())
-    if any(ord(char) < 32 for char in value):
-        raise ValueError(label + " contains control characters.")
+    if any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
+        raise ValueError(label + " contains invalid text characters.")
     value = re.sub(r"https?://\S+|www\.\S+", "[link]", value, flags=re.IGNORECASE)
     value = re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email]", value)
     return value or None
@@ -32,8 +32,10 @@ def _safe_text(value: Any, label: str, maximum: int) -> str | None:
 
 def validate_command_triggered(data: Any) -> dict[str, Any]:
     """Validate only fields declared by the official CommandEvent schema."""
-    if not isinstance(data, dict):
+    if type(data) is not dict:
         raise ValueError("Command.Triggered data must be an object.")
+    if any(type(key) is not str for key in data):
+        raise ValueError("Command.Triggered property names must be strings.")
     allowed = set(ROOT_STRINGS) | ROOT_INTEGERS | ROOT_BOOLEANS | {"user"}
     if set(data) - allowed:
         raise ValueError("Command.Triggered contains undeclared properties.")
@@ -44,22 +46,24 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
     for field in ROOT_INTEGERS:
         if field in data:
             value = data[field]
-            if isinstance(value, bool) or not isinstance(value, int):
+            if type(value) is not int:
                 raise ValueError(field + " must be an integer.")
             result[field] = value
     for field in ROOT_BOOLEANS:
         if field in data:
             value = data[field]
-            if not isinstance(value, bool):
+            if type(value) is not bool:
                 raise ValueError(field + " must be a boolean.")
             result[field] = value
     if "user" in data:
         user = data["user"]
         if user is None:
             result["user"] = None
-        elif not isinstance(user, dict):
+        elif type(user) is not dict:
             raise ValueError("user must be null or a BaseViewer object.")
         else:
+            if any(type(key) is not str for key in user):
+                raise ValueError("Command.Triggered user property names must be strings.")
             allowed_user = set(USER_STRINGS) | {"role", "subscribed"}
             if set(user) - allowed_user:
                 raise ValueError("Command.Triggered user contains undeclared properties.")
@@ -69,12 +73,12 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
                     normalized_user[field] = _safe_text(user[field], "user." + field, maximum)
             if "role" in user:
                 role = user["role"]
-                if isinstance(role, bool) or not isinstance(role, int) or role not in range(5):
+                if type(role) is not int or role not in range(5):
                     raise ValueError("user.role must be an integer from 0 to 4.")
                 normalized_user["role"] = role
             if "subscribed" in user:
                 subscribed = user["subscribed"]
-                if not isinstance(subscribed, bool):
+                if type(subscribed) is not bool:
                     raise ValueError("user.subscribed must be a boolean.")
                 normalized_user["subscribed"] = subscribed
             result["user"] = normalized_user
@@ -93,10 +97,10 @@ def resolve_command_profile(data: dict[str, Any], profiles: list[dict[str, Any]]
     label = command_label.casefold()
     matches = []
     for raw in profiles:
-        if not isinstance(raw, dict) or raw.get("kind") != "command":
+        if type(raw) is not dict or raw.get("kind") != "command":
             continue
         display = raw.get("display_name")
-        if isinstance(display, str) and display.strip().casefold() == label:
+        if type(display) is str and display.strip().casefold() == label:
             matches.append(raw)
     if len(matches) != 1:
         return None
