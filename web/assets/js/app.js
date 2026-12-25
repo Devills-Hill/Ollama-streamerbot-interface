@@ -7911,7 +7911,8 @@ async function refreshTwitchBroadcasterOAuthStatus(){
    ?(result.matches_configured_broadcaster===false
      ?"Connected as "+result.login+" (ID "+result.user_id+"), but this does not match the configured channel ID "+(result.configured_broadcaster_user_id||"(not configured)")+". Update the channel ID or connect the correct streamer account. "
      :"Connected as "+result.login+" (ID "+result.user_id+"). ")
-     +(result.missing_required_scopes?.length?"Missing permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"All broadcaster permissions granted.")
+     +(result.missing_required_scopes?.length?"Missing required permissions: "+result.missing_required_scopes.join(", ")+". Reauthorize to add them.":"Required broadcaster permissions granted.")
+     +(result.missing_optional_scopes?.length?" Optional capabilities unavailable until reauthorized: "+result.missing_optional_scopes.join(", ")+".":"")
    :(result.configured?"Application credentials ready; broadcaster authorization required.":"Configure Twitch application credentials first.");
   $("twitch-broadcaster-oauth-connect").disabled=!result.configured||(result.connected&&!(result.missing_required_scopes?.length));
   $("twitch-broadcaster-oauth-disconnect").disabled=!result.connected;
