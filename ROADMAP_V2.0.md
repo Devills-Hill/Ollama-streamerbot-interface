@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 provider event queue ownership isolation — implemented, untested:** the headless runtime now snapshots each incoming event dictionary before queue admission instead of retaining the provider callback's mutable object. This prevents adapters or callback owners from mutating an already-admitted event while it waits in the primary/overflow queues, which could otherwise change the payload observed by deduplication, routing or action execution. Invalid envelopes and snapshot failures are rejected and counted without entering the queue; logs expose only the failure class. Queue ordering, bounded capacities and generation checks are unchanged. No tests, compilation, build, browser or runtime checks were run per owner direction; mutation-after-admission and callback-failure acceptance remain open.
+
+
 
 **2026-12-25 Native Actions timer callback ambiguity containment — implemented, untested:** timer safety callbacks, active-job inspection and queue submission now contain fatal `BaseException` failures at their individual integration boundaries. A failed safety/overlap callback receives a bounded retry delay instead of leaving a due trigger to invoke the failing integration on every poll. Queue submission failures are treated as ambiguous because the job may already have been admitted before the callback raised; the scheduler records only the exception class and advances the normal interval deadline, preventing an immediate duplicate submission. The worker remains alive and later triggers in the same tick can continue. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD callback-failure, duplicate-admission and timer shutdown acceptance remain open.
 
