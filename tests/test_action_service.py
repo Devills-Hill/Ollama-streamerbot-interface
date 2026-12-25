@@ -159,6 +159,31 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_file_write_does_not_create_directories_if_safety_changes_before_lock(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "action-files"
+            checks = {"count": 0}
+            def safety_check():
+                checks["count"] += 1
+                return checks["count"] < 2
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                file_root=root,
+            )
+            try:
+                context = ExecutionContext(metadata={"_native_action_safety_check": safety_check})
+                outcome = service.executors.get("file.write")(
+                    {"path": "nested/result.txt", "content": "must not persist"},
+                    context, threading.Event(),
+                )
+                self.assertIsNotNone(outcome)
+                self.assertEqual(checks["count"], 2)
+                self.assertFalse(root.exists())
+            finally:
+                service.shutdown()
+
     def test_file_write_rechecks_safety_before_atomic_publication(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
