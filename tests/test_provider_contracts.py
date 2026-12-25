@@ -37,6 +37,35 @@ class ProviderContractTests(unittest.TestCase):
         )
         self.assertEqual(event.deduplication_key, '["native","twitch","channel-1","event-123"]')
 
+    def test_normalized_event_exposes_account_scoped_actor_identity(self):
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="channel-display-scope", account_id="broadcaster-account",
+            actor_id="viewer-1", occurred_at=None, delivery_id="delivery-1", data={},
+        )
+        actor = event.actor_identity
+        self.assertIsInstance(actor, ViewerIdentity)
+        self.assertEqual(actor.account_id, "broadcaster-account")
+        self.assertEqual(actor.user_id, "viewer-1")
+        self.assertEqual(actor.key,
+                         '["native","twitch","broadcaster-account","viewer-1"]')
+
+    def test_normalized_event_does_not_infer_actor_identity_from_channel_id(self):
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="channel-1", account_id=None, actor_id="viewer-1",
+            occurred_at=None, delivery_id=None, data={},
+        )
+        self.assertIsNone(event.actor_identity)
+
+    def test_normalized_event_without_actor_has_no_actor_identity(self):
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="channel-1", account_id="account-1", actor_id=None,
+            occurred_at=None, delivery_id=None, data={},
+        )
+        self.assertIsNone(event.actor_identity)
+
     def test_explicit_account_identity_scopes_delivery_independently_of_channel(self):
         event = NormalizedEvent(
             provider="native", platform="twitch", event_type="chat.message",
