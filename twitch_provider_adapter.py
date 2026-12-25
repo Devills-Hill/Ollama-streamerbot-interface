@@ -119,7 +119,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "timestamp": event.occurred_at, "source": "Twitch", "type": "Raid",
             "delivery_id": event.delivery_id,
             "data": {
-                "from_broadcaster": {"userId": source_id, "userLogin": source_login, "userName": source_name},
+                "from_broadcaster": {"userId": source_id, "userLogin": source_login, "userName": source_name, **({"identity": _runtime_actor_identity(event, source_id)} if _runtime_actor_identity(event, source_id) is not None else {})},
                 "to_broadcaster": {
                     "userId": event.channel_id,
                     "userLogin": data.get("to_broadcaster_user_login"),
