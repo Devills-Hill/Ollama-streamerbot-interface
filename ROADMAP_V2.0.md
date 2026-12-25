@@ -168,6 +168,9 @@ Twitch / future providers / Streamer.bot (optional)
 
 ## 3. Current implementation baseline — not release acceptance
 
+**2026-12-25 native Twitch dual-account OAuth alignment — implemented, untested:** source inspection confirmed that the dashboard already had independent bot and broadcaster OAuth flows, isolated PKCE transaction namespaces, separate token files, status/connect/disconnect endpoints and separate UI controls. The remaining integration gaps were inconsistent broadcaster scope policy and insufficient visibility when the authorized broadcaster differed from the configured native channel. Added one canonical required broadcaster-scope set shared by dashboard and runtime, while keeping `channel:read:ads` requested and reported as optional so an account without the ad-break grant can continue existing broadcaster subscriptions. The broadcaster status API now reports whether its authenticated user ID matches the configured channel ID; the dashboard calls out a mismatch and distinguishes missing required permissions from optional capabilities. The bot and broadcaster grants remain independently stored/revoked and may intentionally belong to the same or different Twitch users. No tests, builds, compilation, browser or live Twitch authorization checks were run by owner direction; exact-HEAD OAuth, callback, identity-mismatch and EventSub acceptance remain open.
+
+
 The previous roadmap records substantial foundations in these areas:
 
 - Streamer.bot event catalogue and compatibility connection/discovery/subscription handling.
