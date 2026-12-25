@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import stat
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 import action_invocation_journal as journal_module
@@ -206,6 +207,28 @@ class CorruptJournalEvidenceDestinationCloseTests(unittest.TestCase):
 
 
 class ActionInvocationJournalTests(unittest.TestCase):
+    def test_independent_journal_instances_serialize_concurrent_transitions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "invocations.json"
+            stores = [ActionInvocationJournal(path) for _ in range(8)]
+
+            def record_batch(index):
+                store = stores[index]
+                for offset in range(20):
+                    job_id = f"worker-{index}-job-{offset}"
+                    store.record(job_id, f"action-{index}", "default", "pending")
+                    store.record(job_id, f"action-{index}", "default", "running")
+                    store.record(job_id, f"action-{index}", "default", "completed")
+
+            with ThreadPoolExecutor(max_workers=len(stores)) as executor:
+                list(executor.map(record_batch, range(len(stores))))
+
+            snapshot = ActionInvocationJournal(path).snapshot()
+            self.assertEqual(snapshot["status"], "healthy")
+            self.assertEqual(snapshot["retained"], 160)
+            self.assertEqual({item["status"] for item in snapshot["records"]}, {"completed"})
+            self.assertEqual(len({item["job_id"] for item in snapshot["records"]}), 160)
+
     def test_records_lifecycle_without_arguments_or_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "invocations.json"
