@@ -729,6 +729,30 @@ def build_diagnostics(
         add_issue("Native Actions", "warning", "Native Actions scheduler is degraded",
                   "The scheduler reports a worker, queue, shutdown or invocation-journal health problem.",
                   "Inspect queue pressure and worker availability; resolve journal persistence/recovery problems before relying on durable invocation guarantees.")
+
+    stalled_action_queues = [
+        item for item in safe_action_queues
+        if (item["pending"] > 0 and item["oldest_pending_age_seconds"] >= 120)
+        or (item["running"] > 0 and item["oldest_running_age_seconds"] >= 300)
+    ]
+    if stalled_action_queues:
+        queue_details = []
+        for item in stalled_action_queues[:8]:
+            parts = [
+                f'{item["id"]}: {item["pending"]} pending, {item["running"]} running'
+            ]
+            if item["pending"] > 0 and item["oldest_pending_age_seconds"] >= 120:
+                parts.append(f'oldest pending {item["oldest_pending_age_seconds"]:.2f}s')
+            if item["running"] > 0 and item["oldest_running_age_seconds"] >= 300:
+                parts.append(f'oldest running {item["oldest_running_age_seconds"]:.2f}s')
+            queue_details.append("; ".join(parts))
+        add_issue(
+            "Native Actions queues", "warning", "Native Actions queue work is stalled",
+            "One or more queues have pending work waiting at least 120 seconds or running work lasting at least 300 seconds. "
+            + " ".join(queue_details),
+            "Inspect the named queue's worker allocation, blocking/paused state and action execution history. "
+            "Resolve the slow or blocked action before increasing concurrency; verify that external side effects are not being repeated.",
+        )
     if history_status == "degraded" or history_storage_status == "degraded":
         category = history_storage_category or "history_persistence"
         add_issue("Native Actions history", "warning", "Native Actions execution history is degraded",
