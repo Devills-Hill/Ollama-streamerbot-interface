@@ -91,6 +91,7 @@ class NativeActionService:
         file_root: Path | None = None,
         input_prompt_broker: InputPromptBroker | None = None,
         global_variable_store: GlobalVariableStore | None = None,
+        random_source_factory: Callable[[], Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -141,6 +142,9 @@ class NativeActionService:
         if global_variable_store is not None and not isinstance(global_variable_store, GlobalVariableStore):
             raise ValueError("Global variable store must be a GlobalVariableStore.")
         self.global_variable_store = global_variable_store or GlobalVariableStore(Path(definition_path).parent / "action-global-variables" / "globals.json")
+        if random_source_factory is not None and not callable(random_source_factory):
+            raise ValueError("Native action random source factory must be callable.")
+        self.random_source_factory = random_source_factory or random.SystemRandom
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
 
@@ -416,7 +420,10 @@ class NativeActionService:
                     context.variables.set(found_variable, True)
                     if random_count > len(lines):
                         return StepExecutionOutcome("Random line count exceeds the number of available lines.")
-                    selected_indices = random.SystemRandom().sample(range(len(lines)), random_count)
+                    source = context.metadata.get("_native_action_random")
+                    if not callable(getattr(source, "sample", None)):
+                        return StepExecutionOutcome("Random line selection source is unavailable.")
+                    selected_indices = source.sample(range(len(lines)), random_count)
                     selected_lines = [normalize_line(lines[index]) for index in selected_indices]
                     value = selected_lines[0] if random_count == 1 else selected_lines
                     context.variables.set(indices_variable, selected_indices)
@@ -685,7 +692,9 @@ class NativeActionService:
             if target is not None and (
                     not isinstance(target, str) or not target.strip() or len(target) > 64):
                 return StepExecutionOutcome("Random number output variable is invalid.")
-            source = random.SystemRandom()
+            source = context.metadata.get("_native_action_random")
+            if not all(callable(getattr(source, method, None)) for method in ("random", "randint", "sample")):
+                return StepExecutionOutcome("Random number source is unavailable.")
             if mode == "float":
                 if set(config) - {"mode", "variable"}:
                     return StepExecutionOutcome("Float random number configuration is invalid.")
@@ -717,7 +726,10 @@ class NativeActionService:
                 upper = config.get("to_milliseconds")
                 if isinstance(upper, bool) or not isinstance(upper, int) or not milliseconds <= upper <= 3_600_000:
                     return StepExecutionOutcome("Random delay configuration is invalid.")
-                milliseconds = random.SystemRandom().randint(milliseconds, upper)
+                source = context.metadata.get("_native_action_random")
+                if not callable(getattr(source, "randint", None)):
+                    return StepExecutionOutcome("Random delay source is unavailable.")
+                milliseconds = source.randint(milliseconds, upper)
             elif "to_milliseconds" in config:
                 return StepExecutionOutcome("Random delay upper bound requires random=true.")
             deadline = time.monotonic() + milliseconds / 1000
@@ -1459,6 +1471,12 @@ class NativeActionService:
             raise ValueError("A valid execution context is required.")
 
         frozen_context.metadata["_native_action_safety_check"] = safety_check
+        if "_native_action_random" not in frozen_context.metadata:
+            source = self.random_source_factory()
+            if not all(callable(getattr(source, method, None)) for method in ("random", "randint", "sample")):
+                raise ValueError("Native action random source is invalid.")
+            frozen_context.metadata["_native_action_random"] = source
+
         def resolve_persisted_global(name: str) -> VariableLookup:
             try:
                 found, value = self.global_variable_store.get(name, scope="global", persisted=True)
