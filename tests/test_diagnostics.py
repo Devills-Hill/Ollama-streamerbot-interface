@@ -477,6 +477,10 @@ if __name__ == "__main__":
                          "reason": "provider_disconnected"},
                         {"status": "rejected", "kind": "moderation",
                          "reason": "authorization_blocked"},
+                        {"status": "retryable_failure", "kind": "chat",
+                         "reason": "provider_changed_before_delivery"},
+                        {"status": "retryable_failure", "kind": "moderation",
+                         "reason": "provider_changed_before_moderation"},
                         {"status": "permanent_failure", "kind": "chat",
                          "reason": "token=private-value"},
                         {"status": "unknown", "kind": "private-kind",
@@ -489,9 +493,9 @@ if __name__ == "__main__":
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
             delivery = result["components"]["chatbot_runtime"]["output_delivery"]
-            self.assertEqual(delivery["observed"], 5)
+            self.assertEqual(delivery["observed"], 7)
             self.assertEqual(delivery["sent"], 1)
-            self.assertEqual(delivery["retryable_failure"], 1)
+            self.assertEqual(delivery["retryable_failure"], 3)
             self.assertEqual(delivery["permanent_failure"], 1)
             self.assertEqual(delivery["unknown"], 1)
             self.assertEqual(delivery["rejected"], 1)
@@ -499,8 +503,12 @@ if __name__ == "__main__":
                 "provider_confirmed": 1,
                 "provider_disconnected": 1,
                 "authorization_blocked": 1,
+                "provider_changed_before_delivery": 1,
+                "provider_changed_before_moderation": 1,
             })
             self.assertEqual(delivery["by_kind"]["chat"]["permanent_failure"], 1)
+            self.assertEqual(delivery["by_kind"]["chat"]["retryable_failure"], 1)
+            self.assertEqual(delivery["by_kind"]["moderation"]["retryable_failure"], 1)
             self.assertEqual(delivery["by_kind"]["action_chat"]["retryable_failure"], 1)
             self.assertEqual(delivery["by_kind"]["moderation"]["rejected"], 1)
             encoded = json.dumps(delivery)
