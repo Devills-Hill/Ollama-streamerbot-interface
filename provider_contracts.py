@@ -134,7 +134,9 @@ class NormalizedEvent:
             if nodes > 20_000 or depth > 32:
                 raise ValueError("data exceeds the normalized event structure limit.")
             if value is None or type(value) is bool:
-                if type(value) is str and any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+                continue
+            if type(value) is str:
+                if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
                     raise ValueError("data contains invalid Unicode surrogate code points.")
                 continue
             if type(value) is int:
