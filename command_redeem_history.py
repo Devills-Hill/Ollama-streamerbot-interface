@@ -162,7 +162,7 @@ class CommandRedeemHistoryStore:
             "outcome": outcome,
             "occurred_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         }
-        with self._lock:
+        with self._guard():
             document = self._read()
             document["records"].append(record)
             document["records"] = document["records"][-self.max_records:]
@@ -181,7 +181,7 @@ class CommandRedeemHistoryStore:
             raise ValueError("Profile identity is invalid.")
         if outcome is not None and outcome not in _ALLOWED_OUTCOMES:
             raise ValueError("History outcome is invalid.")
-        with self._lock:
+        with self._guard():
             document = self._read()
             records = document["records"]
             if profile_id is not None:
@@ -201,7 +201,7 @@ class CommandRedeemHistoryStore:
                 or isinstance(expected_revision, bool) or not isinstance(expected_revision, int)
                 or expected_revision < 0):
             raise ValueError("History retention settings are invalid.")
-        with self._lock:
+        with self._guard():
             document = self._read()
             if document["revision"] != expected_revision:
                 raise RuntimeError("History changed; refresh before changing retention.")
@@ -221,7 +221,7 @@ class CommandRedeemHistoryStore:
         if (expected_revision is not None and
                 (isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0)):
             raise ValueError("History revision is invalid.")
-        with self._lock:
+        with self._guard():
             document = self._read()
             if expected_revision is not None and document["revision"] != expected_revision:
                 raise RuntimeError("History changed; refresh before deleting records.")
