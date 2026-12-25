@@ -976,8 +976,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             lifecycle_state = {
                 "connected": ProviderLifecycleState.CONNECTED,
                 "connecting": ProviderLifecycleState.CONNECTING,
-                "reconnecting": ProviderLifecycleState.CONNECTING,
-                "handoff": ProviderLifecycleState.CONNECTING,
+                "reconnecting": ProviderLifecycleState.RECONNECTING,
+                "handoff": ProviderLifecycleState.HANDOFF,
                 "stopping": ProviderLifecycleState.DISCONNECTING,
                 "stopped": ProviderLifecycleState.REGISTERED,
                 "failed": ProviderLifecycleState.ERROR,
