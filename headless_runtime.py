@@ -118,6 +118,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             moderation_timeout=self._timeout_native_action_user,
             moderation_action=self._moderate_native_action_user,
             membership_group_resolver=self._native_action_membership_group_contains,
+            membership_group_members=self._native_action_membership_group_members,
             file_root=self.action_files_root,
             global_variable_store=self.action_global_variable_store,
         )
@@ -1578,6 +1579,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     )
                 return
         self._log("Native command/redeem response delivered.")
+
+    def _native_action_membership_group_members(self, group_id: str) -> list[dict[str, Any]]:
+        """Return a defensive copy of one application-owned membership group."""
+        snapshot = self.membership_group_store.snapshot()
+        for group in snapshot.get("groups", []):
+            if isinstance(group, dict) and group.get("id") == group_id:
+                members = group.get("members")
+                if isinstance(members, list):
+                    return [dict(member) for member in members if isinstance(member, dict)]
+                break
+        raise KeyError("Membership group not found.")
 
     def _native_action_membership_group_contains(
         self, group_id: str, arguments: Mapping[str, Any],
