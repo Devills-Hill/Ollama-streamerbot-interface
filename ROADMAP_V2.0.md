@@ -1,3 +1,5 @@
+**2026-12-25 offline runtime replay pressure/loss reporting — implemented, untested:** `execute_runtime_event_fixture()` now returns a bounded `diagnostics` object captured at the completed replay boundary. It includes the coherent primary/overflow queue depths, capacities, aggregate utilization and pressure state, plus per-replay deltas for dropped events, overflow drops, stale-generation events and event-consumer errors. The result deliberately avoids returning the full runtime snapshot, which contains unrelated operator/account state. Existing replay result fields and fake-output behavior remain unchanged. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD replay diagnostic acceptance remains open.
+
 # V2.0 Master Roadmap — Replace Streamer.bot
 
 > **Canonical plan:** this is the only active roadmap for `Devills-Hill/Ollama-streamerbot-interface`. Work only in this repository and on `develop` unless the owner explicitly requests another branch. Never use GitHub Actions.
