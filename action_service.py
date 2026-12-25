@@ -16,6 +16,7 @@ import threading
 from pathlib import Path
 from contextlib import contextmanager
 import time
+from datetime import datetime
 from typing import Any, Callable, Mapping
 
 from action_definitions import ActionDefinitionStore
@@ -993,7 +994,12 @@ class NativeActionService:
 
         def quote_outputs(context, quote):
             context.variables.set("quoteTimestamp", quote["timestamp"])
-            context.variables.set("quoteTime", quote["timestamp"][:10])
+            try:
+                quote_date = datetime.fromisoformat(quote["timestamp"].replace("Z", "+00:00")).astimezone()
+                quote_time = quote_date.strftime("%x")
+            except (TypeError, ValueError, OverflowError):
+                quote_time = quote["timestamp"][:10]
+            context.variables.set("quoteTime", quote_time)
             context.variables.set("quoteId", str(quote["id"]))
             context.variables.set("quoteUserId", quote["author_id"])
             context.variables.set("quoteUser", quote["author"])
