@@ -53,7 +53,7 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
                 self.assertEqual(scheduler.snapshot()["lines_rejected"], 1)
 
                 with target.open("ab") as stream:
-                    stream.write(b"\\nvalid event\\n")
+                    stream.write(b"\nvalid event\n")
                 scheduler._tick()
 
                 self.assertEqual(submitted, ["valid event"])
