@@ -593,3 +593,18 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         result = read_coordinated_recovery_transaction(marker)
         self.assertEqual(result["status"], "unavailable")
         self.assertEqual(result["category"], "unsafe_or_oversized_marker")
+
+
+    def test_coordinated_recovery_uses_private_process_lock_file(self):
+        import stat
+        import coordinated_recovery as recovery_module
+        marker = self.root / "coordinated-recovery-transaction.json"
+        with recovery_module._transaction_guard(marker):
+            lock_path = marker.with_name(marker.name + ".lock")
+            self.assertTrue(lock_path.exists())
+            info = lock_path.lstat()
+            self.assertTrue(stat.S_ISREG(info.st_mode))
+            self.assertEqual(info.st_nlink, 1)
+            if os.name == "posix":
+                self.assertEqual(stat.S_IMODE(info.st_mode), 0o600)
+                self.assertEqual(info.st_uid, os.geteuid())
