@@ -757,18 +757,36 @@ def build_diagnostics(
                   "No event processing is currently active.",
                   "Start the runtime only when ready to receive live events; use Offline Test Mode for safe previews.")
     recent_errors = []
-    if queue_capacity and queue_ratio >= 0.8:
-        add_issue("Event intake", "warning", "Event queue nearing capacity",
-                  "The bounded normalized-event queue is at least 80% full.",
-                  "Inspect slow event consumers and expensive automation work; reduce burst load before the queue reaches capacity.")
+    if queue_capacity and (queue_pressure in {"primary_full", "overflowing", "saturated"} or queue_ratio >= 0.8):
+        primary_depth = _safe_nonnegative_int(runtime.get("event_queue_primary_depth"))
+        primary_capacity = _safe_nonnegative_int(runtime.get("event_queue_primary_capacity"))
+        overflow_depth = _safe_nonnegative_int(runtime.get("event_queue_overflow_depth"))
+        overflow_capacity = _safe_nonnegative_int(runtime.get("event_queue_overflow_capacity"))
+        queue_detail = (
+            f"Normalized-event queue pressure is {queue_pressure}: "
+            f"{queue_depth}/{queue_capacity} total slots occupied "
+            f"({primary_depth}/{primary_capacity} primary; "
+            f"{overflow_depth}/{overflow_capacity} overflow)."
+        )
+        queue_remediation = (
+            "The queue is saturated; new events may be dropped. Restore consumer throughput and reduce event bursts before increasing capacity."
+            if queue_pressure == "saturated" else
+            "The overflow buffer is active. Inspect slow event consumers and expensive automation work before the queue saturates."
+            if queue_pressure == "overflowing" else
+            "The primary queue is full. Inspect consumer throughput and event-processing latency before overflow capacity is consumed."
+            if queue_pressure == "primary_full" else
+            "Inspect slow event consumers and expensive automation work; reduce burst load before capacity is exhausted."
+        )
+        add_issue("Event intake", "error" if queue_pressure == "saturated" else "warning",
+                  "Normalized-event queue under pressure", queue_detail, queue_remediation)
     if overflow_dropped:
         add_issue("Event intake", "error", "Events dropped under backpressure",
-                  "The event overflow buffer reports one or more dropped events.",
-                  "Inspect consumer throughput, queue sizing and provider burst behavior. Events already dropped cannot be recovered from this counter.")
+                  f"The event overflow buffer has dropped {overflow_dropped} event(s). Dropped events cannot be recovered from this counter.",
+                  "Inspect consumer throughput, queue sizing and provider burst behavior; reduce event bursts and restore processing capacity.")
     if consumer_errors:
         add_issue("Event execution", "warning", "Event consumer handler failures observed",
-                  "The runtime has recorded event-consumer failures; raw exception text is withheld.",
-                  "Review affected automation definitions and safe runtime logs, then correct the failing handler.")
+                  f"The runtime recorded {consumer_errors} event-consumer handler failure(s); raw exception text is withheld.",
+                  "Review affected automation definitions and safe runtime logs, then correct the failing handler. Check whether failures are recurring after remediation.")
     delivery_failures = output_counts["retryable_failure"] + output_counts["permanent_failure"] + output_counts["unknown"] + output_counts["rejected"]
     if delivery_failures:
         reason_summary = ", ".join(
