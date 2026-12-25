@@ -56,7 +56,7 @@
 | `core/midi/generic-event` | Generic Event | No verified native mapping; unsupported for compatibility claims. |
 | `core/midi/note-on` | Note On | No verified native mapping; unsupported for compatibility claims. |
 | `core/misc/comment` | Comment | `comment` — persisted editor-only annotation excluded from execution budgets, progress and execution history; optional upstream Color and exact serialization remain unmapped. |
-| `core/misc/log` | Log | `log.write` — Native analogue; logging destinations and formatting semantics not parity-verified. |
+| `core/misc/log` | Log | `log.write` — supports Verbose (custom level 5), Debug, Information, Warning and Error through the application `native_actions` logger. Native analogue only; log destination/configuration behavior remains different from Streamer.bot files. |
 | `core/network/fetch-url` | Fetch URL | No verified native mapping; unsupported for compatibility claims. |
 | `core/network/udp-broadcast` | UDP Broadcast | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/admin/get-points-definition` | Get Points Definition | `points.definition.get` — returns the selected durable definition as `pointsDefinition` plus name, currency and starting-balance variables. Native analogue only; selector inventory and exact output naming remain open. |
