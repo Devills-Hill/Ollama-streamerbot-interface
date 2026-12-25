@@ -345,6 +345,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 actionable event-intake and execution issue details — implemented, untested:** the diagnostics issue list previously reported event-queue pressure and event-consumer failures with generic messages, despite the runtime exposing coherent queue-tier metrics and failure counters. Event-intake issues now identify the pressure state and total/primary/overflow occupancy, distinguish primary saturation from active overflow and full saturation, and report the bounded dropped-event count. Event-execution issues include the handler-failure count while continuing to withhold raw exception text. Added unexecuted regressions for saturated queue/tier reporting, dropped-event counts and privacy-safe execution failures. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD dashboard presentation and concurrent pressure acceptance remain open.
+
+
 **2026-12-25 native provider lifecycle failure diagnostics — implemented, untested:** the privacy-safe diagnostics aggregator now consumes the structured `ProviderError` detail already emitted by the provider registry and exposes only the closed error category, bounded machine-readable error code and explicit retryability alongside provider/platform/lifecycle state. It aggregates retryable, non-retryable and unclassified provider failures, marks the native-provider component degraded when any provider is in an error state, and emits an actionable warning. Free-form provider messages, request IDs, account IDs and credentials are not copied into this dashboard summary. No tests, compilation, build, browser or runtime checks were run by owner direction; dashboard/API consumer integration and provider-failure recovery acceptance remain open.
 
 
