@@ -143,6 +143,7 @@ def _seeded_random_source_factory(seed: int):
 
 
 def _reject_nondeterministic_steps(steps: Any) -> None:
+    """Reject random operations whose selection is not wired to replay's seeded RNG."""
     if not isinstance(steps, list):
         return
     for step in steps:
@@ -153,10 +154,17 @@ def _reject_nondeterministic_steps(steps: Any) -> None:
         if not isinstance(config, dict):
             config = {}
 
-        # Replay injects one deterministic RNG stream per admitted action
-        # invocation. Random number, delay, weighted-group, random file-line
-        # and random quote selection all consume that invocation-scoped source.
-        # The recursive walk remains in place for nested branches.
+        # Numeric random, randomized delays and weighted groups use the
+        # invocation-scoped seeded RNG. These two legacy selectors still use
+        # their own selection paths, so accepting them would make replay
+        # nondeterministic even when random_seed is fixed.
+        if kind == "file.read_random_line" or (
+            kind == "quote.get" and config.get("mode") == "random"
+        ):
+            raise ValueError(
+                "Offline replay does not support nondeterministic random selection."
+            )
+
         _reject_nondeterministic_steps(step.get("children", []))
         _reject_nondeterministic_steps(step.get("else_children", []))
 
