@@ -25,9 +25,14 @@ def _integer(value: Any, label: str, *, minimum: int = 0) -> int:
 
 
 def _scope(value: Any) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > 128 or any(ord(c) < 32 for c in value):
-        raise ValueError("Counter scope must be non-empty bounded text.")
-    return value.strip()
+    """Validate a canonical provider/channel scope without aliasing identities."""
+    if (type(value) is not str or not value or value != value.strip()
+            or len(value) > 128
+            or any(ord(character) < 32 or ord(character) == 127
+                   or 0xD800 <= ord(character) <= 0xDFFF
+                   for character in value)):
+        raise ValueError("Counter scope must be canonical, non-empty bounded text.")
+    return value
 
 
 class SubCounterStore:
@@ -105,7 +110,11 @@ class SubCounterStore:
         if len(doc["channels"]) > 10000:
             raise ValueError("Sub-counter data exceeds the supported channel count.")
         for key, row in doc["channels"].items():
-            if not isinstance(key, str) or not isinstance(row, dict) or set(row) != {"count", "rollover", "rollover_count"}:
+            try:
+                canonical_key = _scope(key)
+            except ValueError as exc:
+                raise ValueError("Sub-counter channel identity is invalid.") from exc
+            if canonical_key != key or type(row) is not dict or set(row) != {"count", "rollover", "rollover_count"}:
                 raise ValueError("Sub-counter record is invalid.")
             _integer(row["count"], "Counter count")
             _integer(row["rollover"], "Counter rollover")
