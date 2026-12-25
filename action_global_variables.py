@@ -159,7 +159,29 @@ class GlobalVariableStore:
         for identity_key, values in document["user_globals"].items():
             if not isinstance(identity_key, str) or len(identity_key) > 800 or not isinstance(values, dict) or len(values) > MAX_GLOBALS:
                 raise ValueError("User global store entry is invalid.")
-            normalized_users[identity_key] = {_name(key): _validate_value(value) for key, value in values.items()}
+            # User scopes are persisted as canonical JSON tuples. Validate the
+            # tuple itself rather than trusting an arbitrary map key: otherwise
+            # malformed/corrupt keys can create unreachable namespaces and
+            # consume the bounded scope inventory indefinitely.
+            try:
+                identity_parts = json.loads(identity_key)
+                if not isinstance(identity_parts, list) or len(identity_parts) != 3:
+                    raise ValueError
+                platform, account_id, actor_id = validate_user_identity({
+                    "platform": identity_parts[0],
+                    "account_id": identity_parts[1],
+                    "actor_id": identity_parts[2],
+                })
+                canonical_key = json.dumps(
+                    [platform, account_id, actor_id], ensure_ascii=False, separators=(",", ":")
+                )
+            except (TypeError, ValueError, json.JSONDecodeError, RecursionError):
+                raise ValueError("User global store identity is invalid.") from None
+            if canonical_key != identity_key or canonical_key in normalized_users:
+                raise ValueError("User global store identity is not canonical or is duplicated.")
+            normalized_users[canonical_key] = {
+                _name(key): _validate_value(value) for key, value in values.items()
+            }
         return {"schema_version": SCHEMA_VERSION, "revision": document["revision"],
                 "globals": normalized_globals, "user_globals": normalized_users}
 
