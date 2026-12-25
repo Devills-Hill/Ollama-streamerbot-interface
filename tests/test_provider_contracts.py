@@ -29,13 +29,14 @@ class ProviderContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ProviderIdentity("native", "twitch", "")
 
-    def test_normalized_event_preserves_optional_verified_delivery_id(self):
+    def test_normalized_event_does_not_infer_delivery_account_from_channel(self):
         event = NormalizedEvent(
             provider="native", platform="twitch", event_type="chat.message",
-            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
-            delivery_id="event-123", data={"text": "hello"},
+            channel_id="channel-1", account_id=None, actor_id="viewer-1",
+            occurred_at=None, delivery_id="event-123", data={"text": "hello"},
         )
-        self.assertEqual(event.deduplication_key, '["native","twitch","channel-1","event-123"]')
+        self.assertEqual(event.delivery_id, "event-123")
+        self.assertIsNone(event.deduplication_key)
 
     def test_normalized_event_exposes_account_scoped_actor_identity(self):
         event = NormalizedEvent(
