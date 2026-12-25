@@ -108,7 +108,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.raid" and "source_channel_id" in config and (
                 not isinstance(config["source_channel_id"], str) or not config["source_channel_id"]):
             return False
-        if trigger.get("type") == "channel.reward_redemption":
+        if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             for key in ("reward_id", "reward_title", "status", "user_input_contains"):
                 if key in config and (not isinstance(config[key], str) or not config[key]):
                     return False
