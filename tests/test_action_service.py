@@ -26,6 +26,55 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_file_write_obeys_emergency_stop_before_creating_target(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "action-files"
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                file_root=root,
+            )
+            try:
+                context = ExecutionContext(metadata={"_native_action_safety_check": lambda: False})
+                outcome = service.executors.get("file.write")(
+                    {"path": "nested/result.txt", "content": "must not persist"},
+                    context, threading.Event(),
+                )
+                self.assertIsNotNone(outcome)
+                self.assertFalse((root / "nested" / "result.txt").exists())
+                self.assertFalse(root.exists())
+            finally:
+                service.shutdown()
+
+    def test_file_write_rechecks_safety_before_atomic_publication(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "action-files"
+            root.mkdir()
+            target = root / "result.txt"
+            target.write_text("original", encoding="utf-8")
+            checks = {"count": 0}
+            def safety_check():
+                checks["count"] += 1
+                return checks["count"] < 4
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                file_root=root,
+            )
+            try:
+                context = ExecutionContext(metadata={"_native_action_safety_check": safety_check})
+                outcome = service.executors.get("file.write")(
+                    {"path": "result.txt", "content": "replacement"},
+                    context, threading.Event(),
+                )
+                self.assertIsNotNone(outcome)
+                self.assertEqual(target.read_text(encoding="utf-8"), "original")
+                self.assertEqual(list(root.glob(".native-action-*.tmp")), [])
+            finally:
+                service.shutdown()
+
     def test_expired_root_budget_blocks_all_native_provider_side_effects(self):
         from action_execution import ExecutionBudget, ExecutionContext
         from provider_contracts import DeliveryResult
