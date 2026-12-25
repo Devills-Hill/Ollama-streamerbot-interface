@@ -379,6 +379,10 @@ def build_diagnostics(
             "overflow_dropped_events": _safe_nonnegative_int(runtime.get("overflow_dropped_events")),
             "stale_connection_events": _safe_nonnegative_int(runtime.get("stale_connection_events")),
             "event_consumer_errors": _safe_nonnegative_int(runtime.get("event_consumer_errors")),
+            "event_execution": {
+                "failures": consumer_errors,
+                "failure_types": consumer_error_types,
+            },
             "output_delivery": {"observed": 0, "sent": 0, "retryable_failure": 0,
                                 "permanent_failure": 0, "unknown": 0, "rejected": 0},
         },
@@ -432,6 +436,15 @@ def build_diagnostics(
             else "normal" if queue_capacity else "unknown"
         )
     consumer_errors = _safe_nonnegative_int(runtime.get("event_consumer_errors"))
+    raw_consumer_types = runtime.get("event_consumer_error_types", {})
+    if not isinstance(raw_consumer_types, dict):
+        raw_consumer_types = {}
+    consumer_error_types: dict[str, int] = {}
+    for error_name, count in list(raw_consumer_types.items())[:12]:
+        if isinstance(error_name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", error_name):
+            safe_count = _safe_nonnegative_int(count)
+            if safe_count:
+                consumer_error_types[error_name] = safe_count
     overflow_dropped = _safe_nonnegative_int(runtime.get("overflow_dropped_events"))
     output_rows = runtime.get("output_diagnostics", [])
     if not isinstance(output_rows, list):
@@ -784,9 +797,17 @@ def build_diagnostics(
                   f"The event overflow buffer has dropped {overflow_dropped} event(s). Dropped events cannot be recovered from this counter.",
                   "Inspect consumer throughput, queue sizing and provider burst behavior; reduce event bursts and restore processing capacity.")
     if consumer_errors:
+        failure_type_summary = ", ".join(
+            f"{name}: {count}" for name, count in sorted(consumer_error_types.items())
+        )
+        failure_detail = (
+            f"The runtime recorded {consumer_errors} event-consumer handler failure(s); raw exception text is withheld."
+        )
+        if failure_type_summary:
+            failure_detail += " Exception classes: " + failure_type_summary + "."
         add_issue("Event execution", "warning", "Event consumer handler failures observed",
-                  f"The runtime recorded {consumer_errors} event-consumer handler failure(s); raw exception text is withheld.",
-                  "Review affected automation definitions and safe runtime logs, then correct the failing handler. Check whether failures are recurring after remediation.")
+                  failure_detail,
+                  "Review the named exception classes in the affected event handlers and safe runtime logs, then correct the failing automation. Check whether failures recur after remediation.")
     delivery_failures = output_counts["retryable_failure"] + output_counts["permanent_failure"] + output_counts["unknown"] + output_counts["rejected"]
     if delivery_failures:
         reason_summary = ", ".join(
