@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 ephemeral user-global read isolation — implemented, untested:** GlobalVariableStore.get() no longer creates an empty ephemeral user namespace when a read-only lookup misses. Previously, a stream of distinct viewers probing absent keys could consume the 10,000-scope in-memory limit without storing any values, eventually blocking legitimate user-global writes. The store now looks up an existing namespace without allocation and creates one only when create_if_missing=True; capacity is checked before that creation. Existing values and persisted behavior are unchanged. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD viewer-churn and capacity acceptance remain open.
+
+
 
 **2026-12-25 persisted user-global identity validation — implemented, untested:** the global-variable store now validates every persisted user-scope key as the canonical JSON tuple of a bounded platform, account ID and immutable actor ID before exposing any stored values. Malformed, non-canonical or duplicate identities fail closed during load instead of creating unreachable namespaces or consuming the bounded user-scope inventory. Existing keys written by the store's canonical serializer remain unchanged. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD corruption/recovery acceptance remains open.
 
