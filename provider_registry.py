@@ -293,12 +293,12 @@ class ProviderRegistry:
                         continue
                 try:
                     capabilities = adapter.capabilities()
-                    if not isinstance(capabilities, list) or len(capabilities) > 128:
+                    if type(capabilities) is not list or len(capabilities) > 128:
                         raise ValueError("Invalid capability inventory.")
                     normalized: list[dict[str, str]] = []
                     seen: set[str] = set()
                     for capability in capabilities:
-                        if not isinstance(capability, Capability):
+                        if type(capability) is not Capability:
                             raise ValueError("Invalid capability contract.")
                         if capability.name in seen:
                             raise ValueError("Duplicate capability name.")
