@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 persisted global-name integrity — implemented, untested:** GlobalVariableStore._read() now rejects persisted application- or user-global names that are not already in canonical trimmed form, and rejects duplicate names after normalization. The previous dictionary comprehensions silently collapsed corrupt entries such as `score` and ` score `, making the surviving value depend on JSON member order. The store writer always emits canonical names, so valid existing documents remain compatible. Invalid ambiguous documents now fail closed rather than silently selecting or overwriting a value. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD corruption/recovery acceptance remains open.
+
+
 **2026-12-25 ephemeral user-global read isolation — implemented, untested:** GlobalVariableStore.get() no longer creates an empty ephemeral user namespace when a read-only lookup misses. Previously, a stream of distinct viewers probing absent keys could consume the 10,000-scope in-memory limit without storing any values, eventually blocking legitimate user-global writes. The store now looks up an existing namespace without allocation and creates one only when create_if_missing=True; capacity is checked before that creation. Existing values and persisted behavior are unchanged. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD viewer-churn and capacity acceptance remain open.
 
 
