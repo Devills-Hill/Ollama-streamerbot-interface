@@ -8,7 +8,7 @@
 
 The historical reference contains 2 raid actions, 2 sub-counter actions, 4 channel-tag actions and 3 user-group actions.
 
-The current native implementation has a meaningful **incoming raid event** foundation: EventSub subscription construction, notification normalization, provider event mapping, trigger configuration and capability reporting exist. This does not implement outgoing raid initiation/cancellation. No native sub-counter, channel-tag or user-group domain service/action executor was identified.
+The current native implementation has a meaningful **incoming raid event** foundation: EventSub subscription construction, notification normalization, provider event mapping, trigger configuration and capability reporting exist. This does not implement outgoing raid initiation/cancellation. No native sub-counter or channel-tag domain service/action executor was identified. Provider-neutral viewer membership groups are implemented as application-owned data with stable provider/account/user identity, revision-checked CRUD, import/export and membership lookup; the authenticated API also supports explicitly confirmed clearing of all members from one group. This does not imply parity with every historical Streamer.bot user-group action.
 
 A key distinction: the historical `twitch/user-groups` path describes Streamer.bot-managed user groups, not Twitch's public platform user-group API. Native action groups are collections of automation definitions and are not equivalent to viewer membership groups.
 
@@ -53,7 +53,7 @@ Before implementation, verify current official Twitch support, endpoint availabi
 |---|---|---|
 | Add User To Group | User login and group name; boolean `addResult` | No native user-membership group service/action identified |
 | Remove User From Group | User login and group name; boolean `removeResult` | No native user-membership group service/action identified |
-| User In Group | User login and group name; membership boolean plus found-user display name/login/ID/type | No native membership query or executor identified |
+| User In Group | User login and group name; membership boolean plus found-user display name/login/ID/type | Native provider-neutral membership storage and query exist; no direct Core user-group sub-action executor is claimed |
 
 These are historical Streamer.bot user-group operations. They should be treated as application-owned membership lists if migrated, not as Twitch API operations. The existing native `group` action step is a nested/random execution construct; action-definition `group` fields organize automation definitions. Neither represents viewer membership.
 
@@ -93,3 +93,6 @@ The generic HTTP/OAuth foundation and basic identity lookup do not establish any
 ## Evidence limitations
 
 The comparison used the historical supplied reference archive and current source files on `develop`. It did not validate current public Twitch API documentation, make network calls to Twitch, inspect a live account, execute tests or establish browser behavior. The incoming raid path is partial infrastructure, not proof of complete trigger execution. All other listed operations remain unsupported for native parity claims until their implementation and acceptance gates pass.
+
+
+**2026-12-25 membership-group clear operation — implemented, untested:** `MembershipGroupStore.clear_members()` now clears one group membership list in a single cross-process-locked, revision-checked atomic commit and returns the removed count. The authenticated API exposes `POST /api/v1/membership-groups/members/clear`, requires the explicit confirmation string "CLEAR GROUP MEMBERS", and records a privacy-minimized audit event containing only group ID and removed count. Empty clears are idempotent and do not increment the revision. This is a safe membership-management API operation, not a claim that the historical Core "Clear Users From Group" action has complete imported-definition/editor parity. Added an unexecuted regression for atomic removal, revision behavior, idempotency and stale revisions.
