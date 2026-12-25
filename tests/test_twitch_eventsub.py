@@ -349,6 +349,28 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual((session_id, timeout), ("replacement-session", 30))
         self.assertEqual(client._last_activity, 250.0)
 
+    def test_malformed_old_session_frame_does_not_abort_replacement_welcome(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: 100.0, sleeper=lambda _delay: None,
+        )
+        reads = iter([
+            None,
+            {"metadata": {"message_type": "notification",
+                          "subscription_type": "unsupported.event"}},
+            {"metadata": {"message_type": "session_welcome"},
+             "payload": {"session": {
+                 "id": "replacement-session",
+                 "keepalive_timeout_seconds": 30,
+             }}},
+        ])
+        client._read_json = lambda _sock: next(reads)
+        self.assertEqual(
+            client._welcome(object(), old_socket=object()),
+            ("replacement-session", 30),
+        )
+
     def test_old_session_notification_does_not_refresh_replacement_keepalive(self):
         clock = {"now": 250.0}
         received = []
