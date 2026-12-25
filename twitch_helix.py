@@ -372,14 +372,19 @@ class TwitchHelixClient:
                     datetime.fromisoformat(started_at.replace("Z", "+00:00"))
                 except ValueError:
                     timestamp_valid = False
+            viewer_count = item.get("viewer_count")
             if (not isinstance(user_id, str) or user_id not in ids
                     or user_id in seen_user_ids
                     or not isinstance(stream_id, str)
-                    or re.fullmatch(r"[^\x00-\x20\x7f]{1,256}", stream_id) is None
-                    or not timestamp_valid):
+                    or re.fullmatch(r"[^\\x00-\\x20\\x7f]{1,256}", stream_id) is None
+                    or not timestamp_valid
+                    or type(viewer_count) is not int or not 0 <= viewer_count <= 100_000_000):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
             seen_user_ids.add(user_id)
-            streams.append({"user_id": user_id, "stream_id": stream_id, "started_at": started_at})
+            streams.append({
+                "user_id": user_id, "stream_id": stream_id,
+                "started_at": started_at, "viewer_count": viewer_count,
+            })
         return streams
 
     def resolve_viewer(self, login: str) -> ViewerIdentity | None:
