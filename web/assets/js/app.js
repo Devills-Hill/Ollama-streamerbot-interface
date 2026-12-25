@@ -6595,6 +6595,7 @@ void initialiseDashboardAccess();
  byId("actions-trigger-type").addEventListener("change",renderTriggerCatalogue);
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const subactionHelp={
+  "twitch.user.profile":{purpose:"Looks up one Twitch account using the public Helix Get Users endpoint.",settings:"Enter a Twitch login in Step value. The profile object and ID, login, display name, broadcaster type, description, profile/offline image URLs and creation timestamp are written under the twitchUser variable prefix.",requirements:"Requires Native Twitch viewer lookup to be enabled and valid application credentials. This is a read-only network lookup; it is not available in offline-safe actions. Email and deprecated view counts are never requested."},
   "comment":{purpose:"Adds an editor-only annotation to explain an action or section.",settings:"Free-form text up to 2,000 characters.",requirements:"Never writes to logs, chat or external systems; excluded from execution budgets, progress and execution history."},
   "input.get":{purpose:"Pauses this action for a bounded operator response in the dashboard.",settings:"Prompt, text/number/boolean/choice input, output variable, success variable, required flag and 1–60 second timeout.",requirements:"Requires an authenticated dashboard operator actively connected. Timeout, dismissal or operator disconnect sets the success variable false; responses are execution-local and never persisted."},
   "chat.send":{purpose:"Sends a public chat message through the active provider adapter.",settings:"Message template; supports the execution argument and variable interpolation.",requirements:"A connected provider with chat.send capability, outbound permission and all runtime safety gates."},
@@ -6649,6 +6650,7 @@ void initialiseDashboardAccess();
   else if(type==="comment")config={text:value||""};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
    else if(type==="argument.set")config={name:value||"argument",value:""};
+  else if(type==="twitch.user.profile")config={login:value||"",variable_name:"twitchUser"};
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
   else if(type==="folder.exists")config={path:value||"",variable_name:"folderExists"};
   else config={message:value};
