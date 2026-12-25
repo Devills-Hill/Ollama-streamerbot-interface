@@ -154,6 +154,8 @@ class NativeActionService:
         if twitch_user_profile_lookup is not None and not callable(twitch_user_profile_lookup):
             raise ValueError("Twitch user profile lookup must be callable.")
         self.twitch_user_profile_lookup = twitch_user_profile_lookup
+        if twitch_channel_info_lookup is not None and not callable(twitch_channel_info_lookup):
+            raise ValueError("Twitch channel information lookup must be callable.")
         self.twitch_channel_info_lookup = twitch_channel_info_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
@@ -1590,8 +1592,10 @@ class NativeActionService:
                 if broadcaster_id:
                     broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
                 else:
-                    broadcaster_id = context.arguments.lookup("broadcaster_id")
-                    broadcaster_id = broadcaster_id.value if broadcaster_id.found else context.arguments.lookup("channel_id").value
+                    broadcaster_lookup = context.arguments.lookup("broadcaster_id")
+                    channel_lookup = context.arguments.lookup("channel_id")
+                    broadcaster_id = (broadcaster_lookup.value if broadcaster_lookup.found
+                                      else channel_lookup.value if channel_lookup.found else None)
                 if not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit() or len(broadcaster_id) > 32:
                     raise ValueError("A configured Twitch broadcaster ID is required.")
                 info = self.twitch_channel_info_lookup(broadcaster_id)
