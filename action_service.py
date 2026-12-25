@@ -1619,7 +1619,7 @@ class NativeActionService:
             except PermissionError:
                 context.variables.set("twitchChannelFound", False)
                 return StepExecutionOutcome("Native Twitch viewer lookup is disabled or unauthorized.")
-            except (LookupError, TypeError, ValueError, OSError):
+            except (LookupError, TypeError, ValueError, OSError, RuntimeError):
                 context.variables.set("twitchChannelFound", False)
                 return StepExecutionOutcome("Twitch channel information could not be resolved.")
             return None
