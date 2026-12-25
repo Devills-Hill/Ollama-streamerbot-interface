@@ -98,6 +98,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 channel_id = _bounded_text(channel_id, "Sub-counter channel ID", 128)
             variable_name = config.get("variable_name", "subCounter")
             variable_name = _bounded_text(variable_name, "Sub-counter output variable", 64)
+            if kind == "sub_counter.get" and "count" in config:
+                raise ValueError("Sub-counter get does not accept a count.")
             if kind == "sub_counter.set":
                 count = config.get("count")
                 if isinstance(count, bool) or not isinstance(count, (int, str)):
