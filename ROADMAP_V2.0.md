@@ -2,6 +2,8 @@
 
 **2026-12-25 offline runtime replay pressure/loss reporting — implemented, untested:** `execute_runtime_event_fixture()` now returns a bounded `diagnostics` object captured at the completed replay boundary. It includes the coherent primary/overflow queue depths, capacities, aggregate utilization and pressure state, plus per-replay deltas for dropped events, overflow drops, stale-generation events and event-consumer errors. The result deliberately avoids returning the full runtime snapshot, which contains unrelated operator/account state. Existing replay result fields and fake-output behavior remain unchanged. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD replay diagnostic acceptance remains open.
 
+**2026-12-25 provider registry capacity bound — implemented, untested:** provider registrations are now capped at 128 active provider/account adapters. Registration beyond the cap fails before mutating adapter, identity, lifecycle-lock or health maps. This bounds registry-owned lifecycle state and the size of provider health/capability snapshots under account churn or misbehaving integration code. Duplicate-registration behavior and normal unregister/re-register lifecycle remain unchanged. The limit is a conservative process-wide account-registration ceiling, not a provider-specific quota. No tests, compilation, build, browser or runtime checks were run by owner direction; capacity-boundary and account-churn acceptance remain open.
+
 # V2.0 Master Roadmap — Replace Streamer.bot
 
 > **Canonical plan:** this is the only active roadmap for `Devills-Hill/Ollama-streamerbot-interface`. Work only in this repository and on `develop` unless the owner explicitly requests another branch. Never use GitHub Actions.
