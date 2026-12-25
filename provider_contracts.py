@@ -118,7 +118,7 @@ class NormalizedEvent:
         object.__setattr__(self, "actor_id", _bounded_text(self.actor_id, "actor_id", optional=True))
         object.__setattr__(self, "occurred_at", _bounded_text(self.occurred_at, "occurred_at", 80, optional=True))
         object.__setattr__(self, "delivery_id", _bounded_text(self.delivery_id, "delivery_id", optional=True))
-        if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version != CONTRACT_VERSION:
+        if type(self.version) is not int or self.version != CONTRACT_VERSION:
             raise ValueError("Unsupported normalized event contract version.")
         if type(self.data) is not dict:
             raise ValueError("data must be a plain JSON object.")
@@ -262,16 +262,16 @@ class ProviderHealth:
     def __post_init__(self) -> None:
         for field in ("provider", "platform", "account_id"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
-        if not isinstance(self.state, ProviderLifecycleState):
+        if type(self.state) is not ProviderLifecycleState:
             raise ValueError("Invalid provider lifecycle state.")
         if type(self.last_operation) is not str or self.last_operation not in {"register", "connect", "disconnect", "unregister"}:
             raise ValueError("Invalid provider lifecycle operation.")
-        if isinstance(self.updated_at_monotonic, bool) or not isinstance(self.updated_at_monotonic, (int, float)) or not math.isfinite(self.updated_at_monotonic) or self.updated_at_monotonic < 0:
+        if type(self.updated_at_monotonic) not in (int, float) or not math.isfinite(self.updated_at_monotonic) or self.updated_at_monotonic < 0:
             raise ValueError("Provider health timestamp must be finite and non-negative.")
         if self.last_error is not None:
             object.__setattr__(self, "last_error", _bounded_text(self.last_error, "last_error", 96))
         if self.last_error_detail is not None:
-            if not isinstance(self.last_error_detail, ProviderError):
+            if type(self.last_error_detail) is not ProviderError:
                 raise ValueError("Provider health error detail must use ProviderError.")
             if (self.last_error_detail.provider, self.last_error_detail.platform) != (self.provider, self.platform):
                 raise ValueError("Provider health error identity does not match its provider.")
