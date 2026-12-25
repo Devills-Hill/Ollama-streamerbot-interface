@@ -91,5 +91,30 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
                 store.snapshot()
 
 
+    def test_history_rejects_symlink_and_hardlink_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.json"
+            target.write_text("{}", encoding="utf-8")
+            target.chmod(0o600)
+            link = root / "history-link.json"
+            link.symlink_to(target)
+            with self.assertRaises(ValueError):
+                CommandRedeemHistoryStore(link).snapshot()
+            hardlink = root / "history-hardlink.json"
+            import os
+            os.link(target, hardlink)
+            with self.assertRaises(ValueError):
+                CommandRedeemHistoryStore(hardlink).snapshot()
+
+    def test_history_rejects_oversized_file_before_json_decode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_bytes(b" " * (2 * 1024 * 1024 + 1))
+            path.chmod(0o600)
+            with self.assertRaises(ValueError):
+                CommandRedeemHistoryStore(path).snapshot()
+
+
 if __name__ == "__main__":
     unittest.main()
