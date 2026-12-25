@@ -158,6 +158,39 @@ class PointsStore:
             raise ValueError("Points ledger and operation index are inconsistent.")
         if {entry["operation_id"] for entry in d["ledger"]} != set(d["operation_ids"]):
             raise ValueError("Points ledger operation index is inconsistent.")
+
+        # Validate the append-only per-user balance chain, not just each
+        # ledger row in isolation. This catches internally plausible but
+        # contradictory history/current-balance documents before they load.
+        last_ledger_balance: dict[str, int] = {}
+        for entry in d["ledger"]:
+            key = cls._balance_key(
+                entry["definition_id"], entry["platform"], entry["user_id"],
+            )
+            previous = last_ledger_balance.get(key)
+            if previous is None:
+                opening_balance = entry["balance"] - entry["delta"]
+                if not 0 <= opening_balance <= MAX_BALANCE:
+                    raise ValueError("Points ledger opening balance is inconsistent.")
+            elif previous + entry["delta"] != entry["balance"]:
+                raise ValueError("Points ledger balance history is inconsistent.")
+            last_ledger_balance[key] = entry["balance"]
+
+        for key, balance in d["balances"].items():
+            try:
+                identity = json.loads(key)
+            except (TypeError, ValueError, RecursionError):
+                raise ValueError("Points balance identity is invalid.") from None
+            if (not isinstance(identity, list) or len(identity) != 3
+                    or any(type(part) is not str for part in identity)
+                    or identity[0] not in d["definitions"]
+                    or key != json.dumps(identity, ensure_ascii=False, separators=(",", ":"))
+                    or identity[1] != identity[1].casefold()):
+                raise ValueError("Points balance identity is not canonical.")
+            if last_ledger_balance.get(key) != balance:
+                raise ValueError("Points balance does not match its transaction ledger.")
+        if set(last_ledger_balance) != set(d["balances"]):
+            raise ValueError("Points ledger and materialized balances are inconsistent.")
         return d
 
     def _read(self) -> dict[str, Any]:
