@@ -225,6 +225,7 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter = self.make_adapter()
         identity = registry.register(adapter)
         adapter.is_connected = None
+        adapter.disconnect.side_effect = lambda: None
 
         self.assertFalse(registry.unregister(identity))
         self.assertIs(registry.get(identity), adapter)
@@ -233,6 +234,7 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertTrue(registry.report_lifecycle_state(
             identity, ProviderLifecycleState.REGISTERED, adapter=adapter,
         ))
+        adapter.is_connected = False
         self.assertTrue(registry.unregister(identity))
         self.assertIsNone(registry.get(identity))
 
@@ -241,6 +243,7 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter = self.make_adapter()
         identity = registry.register(adapter)
         adapter.is_connected = "disconnected"
+        adapter.disconnect.side_effect = lambda: None
 
         self.assertFalse(registry.unregister(identity))
         self.assertIs(registry.get(identity), adapter)
