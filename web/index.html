@@ -72,6 +72,7 @@
     <span>ACTIONS &amp; QUEUES</span>
     <button type="button" data-workspace-panel-link="actions-editor">Action editor</button>
     <button type="button" data-workspace-panel-link="membership-groups-workspace">Viewer membership groups</button>
+    <button type="button" data-workspace-panel-link="sub-counter-workspace">Subscription counter</button>
     <button type="button" data-workspace-panel-link="actions-queues">Queues</button>
     <button type="button" data-workspace-panel-link="actions-pending">Pending</button>
     <button type="button" data-workspace-panel-link="actions-history">History</button>
@@ -276,6 +277,28 @@
    <div id="actions-catalogue-results" class="muted" role="list" aria-live="polite">Loading reference catalogue…</div>
   </details></section>
  </div><p class="muted">Parity target: action groups and options, trigger assignment/testing, searchable categorized sub-actions, nested groups, ordering/drag-and-drop, random weights, concurrent execution, queues, pending work, execution history, variable inspection, import/export and undo/redo. All execution will use native services and existing safety controls.</p>
+</section>
+<section id="sub-counter-workspace" class="card" data-tab-section="actions" hidden role="tabpanel" aria-labelledby="tab-actions" data-workspace-panel>
+ <h2>Application subscription counter</h2>
+ <p class="muted">This is a local, application-owned counter. It is not a Twitch subscriber total and is not automatically changed by EventSub. Choose the broadcaster/channel ID explicitly, set a reviewed baseline, and increment only for events or adjustments you have independently verified.</p>
+ <div class="grid">
+  <div><label for="sub-counter-channel-id">Broadcaster / channel ID</label><input id="sub-counter-channel-id" maxlength="128" autocomplete="off" placeholder="Twitch broadcaster ID" aria-describedby="sub-counter-channel-help"><small id="sub-counter-channel-help" class="muted">Use the immutable channel ID, not a display name. The value is kept in this browser only.</small></div>
+  <div><label for="sub-counter-rollover-at">Rollover threshold (optional)</label><input id="sub-counter-rollover-at" type="number" min="0" max="2147483647" step="1" value="0" aria-describedby="sub-counter-rollover-help"><small id="sub-counter-rollover-help" class="muted">0 disables rollover. A threshold of 100 resets the visible count to 0 after each 100 increments and increases the rollover total.</small></div>
+ </div>
+ <div class="row editor-action-row"><button type="button" id="sub-counter-refresh" class="secondary">Load counter</button><span id="sub-counter-status" class="muted" role="status" aria-live="polite">Enter a channel ID and load its saved counter.</span></div>
+ <div class="grid" id="sub-counter-summary" aria-live="polite">
+  <div class="card"><strong>Current count</strong><p id="sub-counter-count">—</p></div>
+  <div class="card"><strong>Rollover count</strong><p id="sub-counter-rollover-count">—</p></div>
+  <div class="card"><strong>Current rollover segment</strong><p id="sub-counter-rollover-value">—</p></div>
+ </div>
+ <hr>
+ <h3>Set baseline</h3>
+ <p class="muted">Use this to initialise or correct the local count from a source you have checked. Setting a baseline changes only the visible count; rollover history is preserved.</p>
+ <div class="row editor-action-row"><label for="sub-counter-baseline">Baseline count</label><input id="sub-counter-baseline" type="number" min="0" max="2147483647" step="1" value="0"><button type="button" id="sub-counter-set">Set baseline…</button></div>
+ <hr>
+ <h3>Manual increment</h3>
+ <div class="row editor-action-row"><label for="sub-counter-increment">Increment amount</label><input id="sub-counter-increment" type="number" min="1" max="2147483647" step="1" value="1"><button type="button" id="sub-counter-add">Add increment…</button></div>
+ <p class="muted">Increments are atomic and persisted immediately. If a rollover threshold is configured, crossing it updates the rollover count and starts the next segment.</p>
 </section>
 <section id="membership-groups-workspace" class="card" data-tab-section="actions" hidden role="tabpanel" aria-labelledby="tab-actions" data-workspace-panel>
  <h2>Viewer membership groups</h2>
