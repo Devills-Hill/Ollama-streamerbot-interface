@@ -4024,10 +4024,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("Native Twitch viewer lookup is disabled.")
         streams = self._get_native_twitch_helix_client().get_streams(user_ids=[broadcaster_id])
         if not streams:
-            return {"is_live": False, "viewer_count": 0}
+            return {
+                "is_live": False, "viewer_count": 0, "stream_id": "",
+                "started_at": "", "user_login": "", "user_name": "",
+                "game_id": "", "game_name": "", "title": "",
+                "language": "", "type": "", "tags": [], "is_mature": False,
+            }
         if len(streams) != 1 or streams[0].get("user_id") != broadcaster_id:
             raise RuntimeError("Twitch stream lookup returned an unexpected broadcaster.")
-        return {"is_live": True, "viewer_count": streams[0]["viewer_count"]}
+        stream = streams[0]
+        return {
+            "is_live": True, "viewer_count": stream["viewer_count"],
+            "stream_id": stream["stream_id"], "started_at": stream["started_at"],
+            "user_login": stream["user_login"], "user_name": stream["user_name"],
+            "game_id": stream["game_id"], "game_name": stream["game_name"],
+            "title": stream["title"], "language": stream["language"],
+            "type": stream["type"], "tags": list(stream["tags"]),
+            "is_mature": stream["is_mature"],
+        }
 
     def get_twitch_channel_subscriber_count(self, broadcaster_id: str) -> int:
         """Read the current Twitch subscriber total through the broadcaster's own grant."""

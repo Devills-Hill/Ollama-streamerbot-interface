@@ -380,10 +380,35 @@ class TwitchHelixClient:
                     or not timestamp_valid
                     or type(viewer_count) is not int or not 0 <= viewer_count <= 100_000_000):
                 raise TwitchHelixRequestError("Twitch stream lookup returned an invalid record.")
+            text_fields = {
+                "user_login": (64, True), "user_name": (120, True),
+                "game_id": (64, False), "game_name": (120, False),
+                "title": (500, False), "language": (32, True),
+                "type": (16, True),
+            }
+            normalized = {}
+            for field, (maximum, required) in text_fields.items():
+                value = item.get(field, "")
+                if (not isinstance(value, str) or len(value) > maximum
+                        or any(ord(char) < 32 or ord(char) == 127
+                               or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+                        or (required and not value)):
+                    raise TwitchHelixRequestError("Twitch stream lookup returned invalid metadata.")
+                normalized[field] = value
+            tags = item.get("tags", [])
+            is_mature = item.get("is_mature", False)
+            if (not isinstance(tags, list) or len(tags) > 100
+                    or any(not isinstance(tag, str) or len(tag) > 64
+                           or any(ord(char) < 32 or ord(char) == 127
+                                  or 0xD800 <= ord(char) <= 0xDFFF for char in tag)
+                           for tag in tags)
+                    or type(is_mature) is not bool):
+                raise TwitchHelixRequestError("Twitch stream lookup returned invalid metadata.")
             seen_user_ids.add(user_id)
             streams.append({
                 "user_id": user_id, "stream_id": stream_id,
                 "started_at": started_at, "viewer_count": viewer_count,
+                **normalized, "tags": list(tags), "is_mature": is_mature,
             })
         return streams
 

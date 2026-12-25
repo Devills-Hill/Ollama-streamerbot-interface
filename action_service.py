@@ -1607,18 +1607,53 @@ class NativeActionService:
                 if not isinstance(broadcaster_id, str) or not re.fullmatch(r"[0-9]{1,32}", broadcaster_id):
                     raise ValueError("A configured Twitch broadcaster ID is required.")
                 result = self.twitch_viewer_count_lookup(broadcaster_id)
+                text_fields = {
+                    "stream_id": 256, "started_at": 80, "user_login": 64,
+                    "user_name": 120, "game_id": 64, "game_name": 120,
+                    "title": 500, "language": 32, "type": 16,
+                }
                 if (not isinstance(result, Mapping) or type(result.get("is_live")) is not bool
                         or type(result.get("viewer_count")) is not int
                         or not 0 <= result["viewer_count"] <= 100_000_000
                         or (not result["is_live"] and result["viewer_count"] != 0)):
                     raise ValueError("Twitch viewer-count response is invalid.")
-                values = {"isLive": result["is_live"], "viewerCount": result["viewer_count"]}
+                stream_values = {}
+                for key, maximum in text_fields.items():
+                    value = result.get(key, "")
+                    if (not isinstance(value, str) or len(value) > maximum
+                            or any(ord(char) < 32 or ord(char) == 127
+                                   or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+                        raise ValueError("Twitch stream metadata is invalid.")
+                    stream_values[key] = value
+                tags = result.get("tags", [])
+                is_mature = result.get("is_mature", False)
+                if (not isinstance(tags, list) or len(tags) > 100
+                        or any(not isinstance(tag, str) or len(tag) > 64
+                               or any(ord(char) < 32 or ord(char) == 127
+                                      or 0xD800 <= ord(char) <= 0xDFFF for char in tag)
+                               for tag in tags)
+                        or type(is_mature) is not bool):
+                    raise ValueError("Twitch stream metadata is invalid.")
+                values = {
+                    "isLive": result["is_live"], "viewerCount": result["viewer_count"],
+                    "streamId": stream_values["stream_id"], "startedAt": stream_values["started_at"],
+                    "userLogin": stream_values["user_login"], "userName": stream_values["user_name"],
+                    "gameId": stream_values["game_id"], "gameName": stream_values["game_name"],
+                    "title": stream_values["title"], "language": stream_values["language"],
+                    "type": stream_values["type"], "tags": list(tags), "isMature": is_mature,
+                }
                 base = config.get("variable_name", "twitchViewer")
                 context.variables.set(base, values)
-                context.variables.set(base + "IsLive", values["isLive"])
-                context.variables.set(base + "ViewerCount", values["viewerCount"])
+                for key, value in values.items():
+                    context.variables.set(base + key[0].upper() + key[1:], value)
                 context.variables.set("twitchViewerCount", values["viewerCount"])
                 context.variables.set("twitchStreamLive", values["isLive"])
+                context.variables.set("twitchStreamTitle", values["title"])
+                context.variables.set("twitchStreamGame", values["gameName"])
+                context.variables.set("twitchStreamLanguage", values["language"])
+                context.variables.set("twitchStreamStartedAt", values["startedAt"])
+                context.variables.set("twitchStreamTags", values["tags"])
+                context.variables.set("twitchStreamMature", values["isMature"])
                 context.variables.set("twitchViewerCountFound", True)
             except PermissionError:
                 context.variables.set("twitchViewerCountFound", False)
