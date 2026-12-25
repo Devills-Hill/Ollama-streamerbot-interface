@@ -833,3 +833,40 @@ class RandomGroupSkippedHistoryTests(unittest.TestCase):
         self.assertEqual(statuses["nested-step"], StepExecutionStatus.SKIPPED)
         self.assertEqual(statuses["nested-condition"], StepExecutionStatus.SKIPPED)
         self.assertEqual(statuses["deep-step"], StepExecutionStatus.SKIPPED)
+
+
+class RandomGroupSelectionFailureTests(unittest.TestCase):
+    def test_random_group_contains_fatal_random_source_failure(self):
+        class FatalRandomSource:
+            def choices(self, population, *, weights, k):
+                raise SystemExit("sensitive random provider detail")
+
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config.get("value")))
+        context = ExecutionContext(metadata={"_native_action_random": FatalRandomSource()})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("random-group", "group", {"random": True}, children=[
+                step("candidate", "test", {"value": "must-not-run"}),
+            ])
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(calls, [])
+        self.assertNotIn("sensitive random provider detail", result.error or "")
+
+    def test_random_group_rejects_selection_outside_eligible_children(self):
+        class InvalidRandomSource:
+            def choices(self, population, *, weights, k):
+                return [{"id": "not-an-eligible-child"}]
+
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(True))
+        context = ExecutionContext(metadata={"_native_action_random": InvalidRandomSource()})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("random-group", "group", {"random": True}, children=[
+                step("candidate", "test"),
+            ])
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(calls, [])
