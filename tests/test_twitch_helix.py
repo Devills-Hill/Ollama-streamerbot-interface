@@ -4,7 +4,7 @@ import unittest
 
 from twitch_helix import (
     TwitchHelixClient, TwitchHelixAuthenticationError, TwitchHelixRateLimitError,
-    TwitchHelixTransientError, TwitchHelixRequestError, USERS_URL,
+    TwitchHelixTransientError, TwitchHelixRequestError, TwitchHelixAuthorizationError, USERS_URL,
 )
 
 
@@ -143,9 +143,10 @@ class TwitchHelixTests(unittest.TestCase):
 
     def test_other_client_errors_are_rejected_without_body_leak(self):
         self.session.response = FakeResponse(status=403, payload={"message": "secret material"})
-        with self.assertRaises(TwitchHelixRequestError) as caught:
+        with self.assertRaises(TwitchHelixAuthorizationError) as caught:
             self.client.resolve_viewer("viewer")
         self.assertNotIn("secret material", str(caught.exception))
+        self.assertEqual(self.tokens.invalidated, 0)
 
     def test_malformed_and_oversized_responses_fail_closed(self):
         self.session.response = FakeResponse(payload={"wrong": []})
@@ -178,7 +179,7 @@ class TwitchHelixTests(unittest.TestCase):
 
     def test_non_success_helix_response_is_closed(self):
         self.session.response = FakeResponse(status=403)
-        with self.assertRaises(TwitchHelixRequestError):
+        with self.assertRaises(TwitchHelixAuthorizationError):
             self.client.resolve_viewer("viewer")
         self.assertTrue(self.session.response.closed)
     def test_requires_client_id(self):
