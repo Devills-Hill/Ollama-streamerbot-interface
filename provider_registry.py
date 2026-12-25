@@ -11,6 +11,11 @@ import time
 from provider_contracts import (Capability, ProviderAdapter, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState)
 
 
+# Bound account registrations so lifecycle state, capability inventories and
+# health snapshots cannot grow without limit as adapters/accounts churn.
+MAX_REGISTERED_PROVIDERS = 128
+
+
 class ProviderRegistry:
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -37,6 +42,8 @@ class ProviderRegistry:
         with self._lock:
             if key in self._adapters:
                 raise ValueError("A provider adapter is already registered for this account.")
+            if len(self._adapters) >= MAX_REGISTERED_PROVIDERS:
+                raise ValueError("Provider registry capacity has been reached.")
             self._adapters[key] = adapter
             self._identities[key] = identity
             self._lifecycle_locks[key] = threading.RLock()
