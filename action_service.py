@@ -96,6 +96,7 @@ class NativeActionService:
         random_source_factory: Callable[[], Any] | None = None,
         twitch_user_profile_lookup: Callable[..., Any] | None = None,
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
+        twitch_viewer_count_lookup: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -157,6 +158,9 @@ class NativeActionService:
         if twitch_channel_info_lookup is not None and not callable(twitch_channel_info_lookup):
             raise ValueError("Twitch channel information lookup must be callable.")
         self.twitch_channel_info_lookup = twitch_channel_info_lookup
+        if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
+            raise ValueError("Twitch viewer-count lookup must be callable.")
+        self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
 
@@ -1580,6 +1584,46 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch user profile could not be resolved.")
             return None
 
+        def twitch_channel_viewer_count(config, context, cancellation):
+            """Read the current live viewer count; offline channels report zero and isLive=false."""
+            if cancellation.is_set() or not callable(self.twitch_viewer_count_lookup):
+                return StepExecutionOutcome("Native Twitch viewer-count lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch viewer-count lookup.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    broadcaster_lookup = context.arguments.lookup("broadcaster_id")
+                    channel_lookup = context.arguments.lookup("channel_id")
+                    broadcaster_id = (broadcaster_lookup.value if broadcaster_lookup.found
+                                      else channel_lookup.value if channel_lookup.found else None)
+                if not isinstance(broadcaster_id, str) or not re.fullmatch(r"[0-9]{1,32}", broadcaster_id):
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                result = self.twitch_viewer_count_lookup(broadcaster_id)
+                if (not isinstance(result, Mapping) or type(result.get("is_live")) is not bool
+                        or type(result.get("viewer_count")) is not int
+                        or not 0 <= result["viewer_count"] <= 100_000_000
+                        or (not result["is_live"] and result["viewer_count"] != 0)):
+                    raise ValueError("Twitch viewer-count response is invalid.")
+                values = {"isLive": result["is_live"], "viewerCount": result["viewer_count"]}
+                base = config.get("variable_name", "twitchViewer")
+                context.variables.set(base, values)
+                context.variables.set(base + "IsLive", values["isLive"])
+                context.variables.set(base + "ViewerCount", values["viewerCount"])
+                context.variables.set("twitchViewerCount", values["viewerCount"])
+                context.variables.set("twitchStreamLive", values["isLive"])
+                context.variables.set("twitchViewerCountFound", True)
+            except PermissionError:
+                context.variables.set("twitchViewerCountFound", False)
+                return StepExecutionOutcome("Native Twitch viewer lookup is disabled or unauthorized.")
+            except (LookupError, TypeError, ValueError, OSError, RuntimeError):
+                context.variables.set("twitchViewerCountFound", False)
+                return StepExecutionOutcome("Twitch viewer count could not be resolved.")
+            return None
+
         def twitch_channel_info(config, context, cancellation):
             """Fetch public broadcaster channel metadata and publish execution-local outputs."""
             if cancellation.is_set() or not callable(self.twitch_channel_info_lookup):
@@ -1679,6 +1723,7 @@ class NativeActionService:
             ("quote.count", quote_count),
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
+            ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
             ("points.definition.reset", points_definition_reset),
