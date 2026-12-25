@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.clear",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.clear",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -393,7 +393,19 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if user_id is not None: config["user_id"] = _bounded_text(user_id, "Points user ID", 256)
             if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
             config["variable_name"] = _bounded_text(config.get("variable_name", "userMultiplier"), "Multiplier output variable", 64)
-            if set(config) - {"definition_id", "user_id", "platform", "variable_name"}: raise ValueError("Get User Multiplier contains unsupported fields.")
+            if set(config) - {"definition_id", "user_id", "platform", "variable_name"}: raise ValueError("Get User Multiplier contains unsupported fields.")        if kind == "points.user_multiplier.set":
+            config["definition_id"] = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
+            user_id = config.get("user_id")
+            if user_id is not None: config["user_id"] = _bounded_text(user_id, "Points user ID", 256)
+            if "platform" in config: config["platform"] = _bounded_text(config["platform"], "Points platform", 48)
+            multiplier = config.get("multiplier")
+            if isinstance(multiplier, bool) or not isinstance(multiplier, (int, float, str)) or (isinstance(multiplier, str) and (not multiplier.strip() or len(multiplier) > 128)):
+                raise ValueError("User multiplier must be a finite number or variable expression.")
+            if isinstance(multiplier, (int, float)) and (not math.isfinite(multiplier) or not 0 <= multiplier <= 1000):
+                raise ValueError("User multiplier must be between 0 and 1000.")
+            config["multiplier"] = multiplier
+            if set(config) - {"definition_id", "user_id", "platform", "multiplier"}:
+                raise ValueError("Set User Multiplier contains unsupported fields.")
             config["definition_id"] = definition_id
         if kind in {"points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove"}:
             config["definition_id"] = _bounded_text(config.get("definition_id"), "Points definition ID", 64)
