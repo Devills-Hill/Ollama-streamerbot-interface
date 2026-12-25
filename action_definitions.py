@@ -94,6 +94,8 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 "config": config, "weight": weight}
         if kind == "membership.group.clear":
             group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
+                raise ValueError("Membership group ID must be a stable URL-safe identifier.")
             if config.get("confirmation") != "CLEAR GROUP MEMBERS":
                 raise ValueError("Clearing a membership group requires explicit confirmation.")
             if set(config) != {"group_id", "confirmation"}:
