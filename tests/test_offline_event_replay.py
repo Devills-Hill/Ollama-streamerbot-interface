@@ -543,5 +543,20 @@ class OfflineEventReplayTests(unittest.TestCase):
             parse_event_fixture(fixture([invalid]))
 
 
+    def test_runtime_replay_fails_instead_of_omitting_unretained_job_results(self):
+        from action_service import NativeActionService
+
+        definition = runtime_action_for_trigger("chat.message")
+        with patch.object(
+            NativeActionService, "dispatch_event", return_value=["job-no-longer-retained"]
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError, "exceeded retained job-result capacity"
+            ):
+                execute_runtime_event_fixture(
+                    fixture([runtime_chat_event()]), [definition], max_wait_seconds=1.0,
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
