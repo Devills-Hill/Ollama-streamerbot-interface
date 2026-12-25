@@ -102,15 +102,22 @@ class ProviderRegistry:
                             # transport look healthier than we can establish.
                             adapter_connected = False if operation == "connect" else True
                         if operation == "connect":
+                            # Only an explicit boolean connected signal proves
+                            # readiness. Adapters without this optional property
+                            # may still be starting asynchronously; do not report
+                            # them as connected merely because the value is None
+                            # (or another truthy, malformed value).
                             resulting_state = (
-                                "connecting" if adapter_connected is False
-                                else "connected"
+                                "connected" if adapter_connected is True
+                                else "connecting"
                             )
                         else:
                             # Asynchronous transports may return from
                             # disconnect() before their worker has stopped.
                             # Keep that lifecycle visible until a callback
-                            # confirms the final registered state.
+                            # confirms the final registered state. A missing
+                            # status property retains the synchronous-disconnect
+                            # contract; explicit True still means disconnecting.
                             resulting_state = (
                                 "disconnecting" if adapter_connected is True
                                 else "registered"
