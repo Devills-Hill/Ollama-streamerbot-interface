@@ -16,6 +16,31 @@ from command_redeem_profiles import MAX_PROFILE_DOCUMENT_BYTES, MAX_PROFILES, Pr
 _CHECKPOINT_RE = re.compile(r"^commands-redeems-pre-migration-[a-f0-9]{16}\.json$")
 
 
+def _read_private_bounded(path: Path, label: str) -> bytes:
+    """Read a private, single-link regular file without following symlinks."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    descriptor = os.open(path, flags)
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+            raise ValueError(f"{label} must be a single-link regular file.")
+        if metadata.st_size > MAX_PROFILE_DOCUMENT_BYTES:
+            raise ValueError(f"{label} exceeds the profile-store size limit.")
+        if os.name == "posix" and (
+            metadata.st_uid != os.geteuid() or stat.S_IMODE(metadata.st_mode) & 0o077
+        ):
+            raise ValueError(f"{label} ownership or permissions are unsafe.")
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = -1
+            raw = handle.read(MAX_PROFILE_DOCUMENT_BYTES + 1)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    if len(raw) > MAX_PROFILE_DOCUMENT_BYTES:
+        raise ValueError(f"{label} exceeds the profile-store size limit.")
+    return raw
+
+
 def build_migration_preview(
     profiles: list[dict[str, Any]], mappings: Any, discovered_targets: set[tuple[str, str]],
 ) -> dict[str, Any]:
@@ -121,20 +146,7 @@ def apply_migration(
     # profile-only rollback without reverting unrelated settings or history.
     application_backup = create_backup(Path(data_dir))
     source = store.path
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    descriptor = os.open(source, flags)
-    try:
-        metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_PROFILE_DOCUMENT_BYTES:
-            raise ValueError("The profile store is not a bounded regular file.")
-        with os.fdopen(descriptor, "rb") as handle:
-            descriptor = -1
-            original = handle.read(MAX_PROFILE_DOCUMENT_BYTES + 1)
-    finally:
-        if descriptor >= 0:
-            os.close(descriptor)
-    if len(original) > MAX_PROFILE_DOCUMENT_BYTES:
-        raise ValueError("The profile store exceeds its size limit.")
+    original = _read_private_bounded(source, "The profile store")
     checkpoint_name = "commands-redeems-pre-migration-" + secrets.token_hex(8) + ".json"
     checkpoint_path = Path(data_dir) / "backups" / checkpoint_name
     _write_private_atomic(checkpoint_path, original)
@@ -182,20 +194,7 @@ def rollback_migration(store: ProfileStore, data_dir: Path, checkpoint_name: Any
     if backup_root.is_symlink():
         raise ValueError("Migration backup directory must not be a symbolic link.")
     path = backup_root / checkpoint_name
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    descriptor = os.open(path, flags)
-    try:
-        metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_PROFILE_DOCUMENT_BYTES:
-            raise ValueError("Migration checkpoint is not a bounded regular file.")
-        with os.fdopen(descriptor, "rb") as handle:
-            descriptor = -1
-            raw = handle.read(MAX_PROFILE_DOCUMENT_BYTES + 1)
-    finally:
-        if descriptor >= 0:
-            os.close(descriptor)
-    if len(raw) > MAX_PROFILE_DOCUMENT_BYTES:
-        raise ValueError("Migration checkpoint exceeds the profile-store size limit.")
+    raw = _read_private_bounded(path, "Migration checkpoint")
     document = json.loads(raw.decode("utf-8"))
     current = store.snapshot()
     if isinstance(expected_revision, bool) or expected_revision != current["revision"]:
