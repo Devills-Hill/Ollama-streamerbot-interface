@@ -256,6 +256,8 @@ class ProviderLifecycleState(str, Enum):
     REGISTERED = "registered"
     CONNECTING = "connecting"
     CONNECTED = "connected"
+    RECONNECTING = "reconnecting"
+    HANDOFF = "handoff"
     DISCONNECTING = "disconnecting"
     ERROR = "error"
 

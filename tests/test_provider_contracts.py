@@ -6,6 +6,14 @@ from provider_contracts import (
 
 
 class ProviderContractTests(unittest.TestCase):
+    def test_provider_health_preserves_reconnecting_and_handoff_states(self):
+        for state in (ProviderLifecycleState.RECONNECTING, ProviderLifecycleState.HANDOFF):
+            health = ProviderHealth(
+                provider="native", platform="twitch", account_id="broadcaster-1",
+                state=state, last_operation="connect", updated_at_monotonic=1.0,
+            )
+            self.assertEqual(health.to_dict()["state"], state.value)
+
     def test_shared_text_contracts_reject_delete_control_character(self):
         # DEL is a control character too; reject it consistently for every
         # identity/diagnostic field that passes through _bounded_text.

@@ -20525,3 +20525,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-25 Native Actions Twitch public-profile lookup — editor integrated, untested:** added Get Twitch User Profile to the Actions editor. The step value supplies the login selector and the native action executor writes a structured `twitchUser` object plus documented public profile fields into execution-local variables. The help text explains the required setting/credentials, network requirement and excluded private/deprecated fields. The schema/runtime integration is recorded in the preceding implementation entry. No tests, builds, compilation, browser or live Twitch checks were run by owner direction.
+
+
+**2026-12-25 provider-neutral reconnect lifecycle states — implemented, untested:** expanded the shared `ProviderLifecycleState` contract with explicit `reconnecting` and `handoff` values. Native adapters can now publish transport recovery and EventSub session replacement transitions without collapsing them into `connecting` or `connected`; `ProviderHealth` serialization preserves the exact state. Added contract regressions for both values. No tests, compilation, build, browser or runtime checks were run by owner direction; adapter-to-registry transition mapping and live reconnect acceptance remain open.
