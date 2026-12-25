@@ -10,8 +10,13 @@ class ProviderRegistryTests(unittest.TestCase):
     def make_adapter(self, provider="native", platform="twitch", account="channel-1"):
         adapter = Mock()
         adapter.identity = ProviderIdentity(provider, platform, account)
-        adapter.connect.return_value = None
-        adapter.disconnect.return_value = None
+        adapter.is_connected = False
+        def connect():
+            adapter.is_connected = True
+        def disconnect():
+            adapter.is_connected = False
+        adapter.connect.side_effect = connect
+        adapter.disconnect.side_effect = disconnect
         adapter.capabilities.return_value = []
         return adapter
 
@@ -212,6 +217,34 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertTrue(registry.unregister(identity))
         self.assertIsNone(registry.get(identity))
         self.assertEqual(registry.snapshot(), ())
+
+    def test_unregister_retains_async_adapter_until_shutdown_confirmation(self):
+        from provider_contracts import ProviderLifecycleState
+
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.is_connected = None
+
+        self.assertFalse(registry.unregister(identity))
+        self.assertIs(registry.get(identity), adapter)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "disconnecting")
+
+        self.assertTrue(registry.report_lifecycle_state(
+            identity, ProviderLifecycleState.REGISTERED, adapter=adapter,
+        ))
+        self.assertTrue(registry.unregister(identity))
+        self.assertIsNone(registry.get(identity))
+
+    def test_unregister_retains_adapter_for_malformed_connection_status(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.is_connected = "disconnected"
+
+        self.assertFalse(registry.unregister(identity))
+        self.assertIs(registry.get(identity), adapter)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "disconnecting")
 
     def test_unregister_without_disconnect_removes_registration(self):
         registry = ProviderRegistry()
