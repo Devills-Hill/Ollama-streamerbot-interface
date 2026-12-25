@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 provider event structural validation — implemented, untested:** the 256 KiB intake boundary now also validates the complete event value tree before JSON encoding. It accepts only exact JSON-native value types, requires string object keys, rejects non-finite floats and invalid UTF-8/surrogate text, and enforces a maximum nesting depth of 32 and 20,000 visited values. This prevents JSON key coercion (for example integer keys becoming strings), custom object serialization, pathological nesting and high-node-count payloads from entering the event queue. Existing byte cap, queue ordering, overflow policy and generation checks remain unchanged. No tests/compile/build/runtime checks were run by owner direction; exact-boundary and adversarial payload acceptance remain open.
+
+
 **2026-12-25 bounded provider event payload intake — implemented, untested:** the headless runtime now validates and snapshots incoming event envelopes through a strict JSON round-trip before queue admission. Events must be JSON-compatible, finite-valued objects and are capped at 256 KiB encoded UTF-8. This rejects arbitrary Python objects, NaN/infinity, malformed/non-UTF-8 values and oversized payloads before they consume bounded queue capacity; accepted events are detached from callback-owned mutable objects. Rejections increment the existing dropped-event counter and emit bounded diagnostics. Existing primary/overflow queue ordering and generation checks are unchanged. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-limit, malformed-payload and burst-memory acceptance remain open.
 
 
