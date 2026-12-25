@@ -99,5 +99,25 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
                     os.close(scheduler._root_fd)
                     scheduler._root_fd = None
 
+
+    def test_root_open_rejects_replaced_intermediate_directory_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory) / "base"
+            root = base / "action-files"
+            root.mkdir(parents=True)
+            outside = Path(directory) / "outside"
+            outside.mkdir()
+            scheduler = NativeActionFileTailScheduler(_Definitions(), root, lambda *args, **kwargs: "job")
+
+            moved = Path(directory) / "moved"
+            base.rename(moved)
+            base.symlink_to(outside, target_is_directory=True)
+            try:
+                with self.assertRaises(OSError):
+                    scheduler.start(lambda: True)
+                self.assertIsNone(scheduler._root_fd)
+            finally:
+                scheduler.stop()
+
 if __name__ == "__main__":
     unittest.main()
