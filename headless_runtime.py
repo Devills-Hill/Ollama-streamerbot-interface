@@ -3910,7 +3910,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # Streamer.bot command invocations are handled by their own command actions/API path.
         # Never let a command message (especially !ppcheck) also trigger an LLM chat reply,
         # including when Twitch attaches reply metadata pointing at the bot.
-        is_command_invocation = bool(re.match(r"^\s*![a-z0-9_]+(?:\s|$)", text, re.IGNORECASE))
+        is_command_invocation = bool(re.match(r"^\s*![a-z0-9_-]+(?:\s|$)", text, re.IGNORECASE))
         is_pp_check_command_text = bool(re.search(
             r"\b(?:their|your)\s+pp\b.*\b(?:measures?\s+out\s+at|is)\s+\d{1,2}\s*cm\b",
             text,
