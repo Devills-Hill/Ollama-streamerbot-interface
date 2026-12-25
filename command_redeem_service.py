@@ -387,6 +387,18 @@ class NativeDispatchService:
         reward_id = reward.get("id")
         if not isinstance(reward_id, str) or not reward_id.isdigit() or len(reward_id) > 64:
             return False, "reward_identity_missing"
+        # This service is a domain boundary and must not rely solely on an
+        # upstream adapter having validated the reward. Keep the reward fields
+        # typed and bounded before they enter templates, AI context or history.
+        reward_title = reward.get("title")
+        reward_cost = reward.get("cost")
+        if (not isinstance(reward_title, str) or not reward_title.strip()
+                or len(reward_title) > 300
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in reward_title)):
+            return False, "invalid_reward_title"
+        if (type(reward_cost) is not int or not 1 <= reward_cost <= 2_147_483_647):
+            return False, "invalid_reward_cost"
         if not isinstance(profiles, list):
             return False, "invalid_profiles"
         channel_id = context.get("channel") if isinstance(context, dict) else None
@@ -426,8 +438,8 @@ class NativeDispatchService:
                 return False, "invalid_redeemer_identity"
         event_context.update({
             "kind": "redeem",
-            "reward": reward.get("title", ""),
-            "reward_cost": reward.get("cost", 0),
+            "reward": " ".join(reward_title.strip().split()),
+            "reward_cost": reward_cost,
             "provider_delivery_id": provider_delivery_id.strip(),
             "provider_redemption_id": redemption_id.strip(),
             "redeemer_user_id": redeemer_id,
