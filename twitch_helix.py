@@ -249,7 +249,7 @@ class TwitchHelixClient:
     def get_channel_info(self, broadcaster_id: str) -> TwitchChannelInfo | None:
         """Fetch public metadata for one Twitch channel using an app access token."""
         ids = self._values([broadcaster_id], "user ID")
-        if len(ids) != 1 or not ids[0].isdigit():
+        if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
         try:
             token = self._tokens.get_access_token()
