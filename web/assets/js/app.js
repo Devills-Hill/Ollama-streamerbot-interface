@@ -8024,6 +8024,52 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
    void mutate("increment",{amount,rollover_at,confirmation:"INCREMENT SUB COUNTER"},"Counter incremented.");
   }catch(error){say(error.message)}
  });
+ const importFile=byId("sub-counter-import-file"),preview=byId("sub-counter-backup-preview");
+ let pendingImport=null;
+ const validEnvelope=(value,id)=>{
+  if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).sort().join(",")!=="channel_id,counter,format,schema_version"||value.format!=="localcast.sub-counter"||value.schema_version!==1||value.channel_id!==id||!value.counter||typeof value.counter!=="object"||Array.isArray(value.counter))throw new Error("Backup format/version or channel ID does not match the selected channel.");
+  const counter=value.counter;
+  if(Object.keys(counter).sort().join(",")!=="count,rollover,rollover_count"||Object.values(counter).some(v=>!Number.isSafeInteger(v)||v<0||v>2147483647))throw new Error("Backup counter values are invalid.");
+  return counter;
+ };
+ byId("sub-counter-export")?.addEventListener("click",async()=>{
+  try{
+   const id=channelId();if(loadedChannel!==id)throw new Error("Load this channel's counter before exporting.");
+   const backup=await api("/api/v1/sub-counter/export?channel_id="+encodeURIComponent(id),{feedback:false});
+   validEnvelope(backup,id);
+   const blob=new Blob([JSON.stringify(backup,null,2)+"\\n"],{type:"application/json"});
+   const url=URL.createObjectURL(blob),link=document.createElement("a");
+   link.href=url;link.download="sub-counter-"+id+".json";document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+   say("Counter backup exported for channel "+id+".");
+  }catch(error){say("Export failed: "+error.message)}
+ });
+ importFile?.addEventListener("change",async()=>{
+  pendingImport=null;
+  try{
+   const file=importFile.files?.[0];if(!file){preview.textContent="No backup selected.";return}
+   if(file.size>32768)throw new Error("Backup file exceeds the 32 KiB limit.");
+   const id=channelId(),parsed=JSON.parse(await file.text()),counter=validEnvelope(parsed,id);
+   pendingImport=parsed;
+   preview.textContent="Ready to import channel "+id+": count "+counter.count+", rollover segment "+counter.rollover+", rollover total "+counter.rollover_count+". Import replaces this channel's entire saved counter state.";
+  }catch(error){preview.textContent="Backup rejected: "+error.message}
+ });
+ byId("sub-counter-import")?.addEventListener("click",()=>{
+  try{
+   const id=channelId();if(loadedChannel!==id)throw new Error("Load this channel's counter before importing.");
+   if(!pendingImport)throw new Error("Choose and validate a backup file first.");
+   const counter=validEnvelope(pendingImport,id);
+   if(!window.confirm("Replace the complete application counter for channel "+id+" with count "+counter.count+", rollover "+counter.rollover+" and rollover total "+counter.rollover_count+"? This cannot be undone."))return;
+   void mutate("import",{snapshot:pendingImport,confirmation:"IMPORT SUB COUNTER"},"Backup imported.");
+   pendingImport=null;if(importFile)importFile.value="";preview.textContent="No backup selected.";
+  }catch(error){say(error.message)}
+ });
+ byId("sub-counter-reset")?.addEventListener("click",()=>{
+  try{
+   const id=channelId();if(loadedChannel!==id)throw new Error("Load this channel's counter before resetting.");
+   if(!window.confirm("Permanently reset the application-owned counter and all rollover history for channel "+id+"? This cannot be undone."))return;
+   void mutate("reset",{confirmation:"RESET SUB COUNTER"},"Counter and rollover history reset.");
+  }catch(error){say(error.message)}
+ });
  const panel=byId("sub-counter-workspace");
  if(panel)new MutationObserver(()=>{if(!panel.hidden&&!loadedChannel)void refresh()}).observe(panel,{attributes:true,attributeFilter:["hidden"]});
 })();
