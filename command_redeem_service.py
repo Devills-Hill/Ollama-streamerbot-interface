@@ -62,6 +62,8 @@ class NativeDispatchService:
         self._worker_permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None
         self._diagnostic_lock = threading.RLock()
         self._profile_diagnostics: dict[str, dict[str, Any]] = {}
+        self._worker_error_count = 0
+        self._worker_last_error_type: str | None = None
 
     def _record_diagnostic(self, profile: Any, outcome: str) -> None:
         """Keep bounded, privacy-safe per-profile operational counters in memory."""
@@ -111,6 +113,10 @@ class NativeDispatchService:
                       "tracked_profiles": len(items),
                       "queue_depth": self.queue.size,
                       "worker_count": self.worker_count,
+                      "worker_status": ("stopping" if self._worker_stop.is_set() and self.worker_count else
+                                        "running" if self.worker_count else "stopped"),
+                      "worker_error_count": self._worker_error_count,
+                      "worker_last_error_type": self._worker_last_error_type,
                       "history_status": "degraded" if self._history_error else ("enabled" if self.history_store else "disabled"),
                       "dedupe_status": dedupe_status}
             if isinstance(dedupe_snapshot, dict):
@@ -184,9 +190,14 @@ class NativeDispatchService:
                 return
             try:
                 self.run_one(handler, permission_resolver=resolver, timeout=0.1)
-            except BaseException:
+            except BaseException as exc:
                 # A consumer must not take down its siblings. run_one contains
                 # normal dispatch failures; this is the final worker boundary.
+                # Keep only a bounded count and exception class so unexpected
+                # failures are visible without exposing provider/user payloads.
+                with self._diagnostic_lock:
+                    self._worker_error_count += 1
+                    self._worker_last_error_type = type(exc).__name__[:80]
                 continue
 
     def stop_workers(self, *, timeout: float = 5.0) -> bool:
