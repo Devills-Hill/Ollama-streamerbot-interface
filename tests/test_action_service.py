@@ -26,6 +26,34 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_inflight_delivery_claims_are_not_evicted_by_unrelated_traffic(self):
+        from provider_contracts import NormalizedEvent
+        from action_trigger_router import NativeActionTriggerRouter
+        router = NativeActionTriggerRouter(max_seen_deliveries=1)
+        def event(delivery_id):
+            return NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                account_id="account", channel_id="channel", actor_id="viewer",
+                delivery_id=delivery_id, data={},
+            )
+        definition = [{
+            "id": "follow-action", "enabled": True,
+            "options": {"enabled": True},
+            "triggers": [{"type": "channel.follow", "enabled": True, "config": {}}],
+        }]
+        first = event("delivery-one")
+        self.assertEqual(len(router.route(first, definition)), 1)
+        # A second distinct delivery cannot evict the first while its admission
+        # is pending; it fails closed without partially claiming its own key.
+        with self.assertRaises(RuntimeError):
+            router.route(event("delivery-two"), definition)
+        self.assertEqual(router.route(first, definition), [])
+        router.commit_claim(first, "follow-action")
+        second = event("delivery-two")
+        self.assertEqual(len(router.route(second, definition)), 1)
+        router.release_claim(second, "follow-action")
+        self.assertEqual(len(router.route(second, definition)), 1)
+
     def test_runtime_safety_blocks_native_configuration_and_queue_mutations(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
