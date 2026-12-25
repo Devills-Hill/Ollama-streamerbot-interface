@@ -445,6 +445,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 **2026-12-24 Native Actions Read Specific Line contract completion — implemented, untested:** `file.read_line` now uses the documented `line` output and line 1 defaults, exposes configurable `fileFound`, and sets it false for a missing file versus true for an existing file even when the requested line is out of range. The editor and parity/gap documentation reflect this behavior. Arbitrary host paths remain intentionally unsupported. No tests, builds, compilation, browser or runtime checks were run per owner direction.
 
+
+**2026-12-25 Native Custom Event workflow — implemented, untested:** added `event.custom` and `custom.event` trigger support. The action validates a bounded event name, optionally resolves `%name%` using execution variables before action arguments, and emits a normalized local event through the same safety-checked router and queue path as provider events. Exact-name trigger matching is bounded by an eight-level custom-event recursion guard. Schema, runtime executor, trigger catalogue, editor, palette/cache, parity matrix and feature status updated. Commits: schemas `d366af1963cc4aca73311cdc4c309a2349f003e5`, router `2bb35fad2d4e9eb0686307df136cd5e9dbd30dd7`, runtime `f8d6c3ac3430c39f0325eb253a6dc0a73a9c40dd`, catalogue `9c395fe736c1f5f646c04954f211dd1bd8cdfbca`, editor `26d9d8275328541d777a667668d4ed60c8f145d5`, palette/cache `fd3f3814ba0912cce632445f5fee0264ead108db`. Native mapping does not implement Streamer.bot C# custom-code integration. No tests, builds, compilation, browser or runtime checks were run per owner direction.
+
 **Outcome:** users can build and run the agreed core automation workflows natively.
 
 - [ ] Audit the supplied reference archive and current source into one canonical trigger/sub-action/argument parity matrix.
