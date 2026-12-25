@@ -548,6 +548,8 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
     if event.get("broadcaster_user_id") != broadcaster_user_id:
         raise TwitchEventSubError("EventSub chat notification is for a different broadcaster.")
     notice_type = event.get("notice_type")
+    if not isinstance(notice_type, str):
+        raise TwitchEventSubError("EventSub chat notice type is invalid.")
     if notice_type not in {"raid", "shared_chat_raid"}:
         return None
     raid_field = "shared_chat_raid" if notice_type == "shared_chat_raid" else "raid"
