@@ -61,7 +61,7 @@ from provider_contracts import NormalizedEvent
 from trigger_catalogue import get_trigger_catalogue
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
 from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
-from twitch_user_oauth import TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError
+from twitch_user_oauth import (REQUIRED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError)
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
@@ -213,7 +213,7 @@ TWITCH_USER_OAUTH = TwitchUserOAuthClient(DATA_DIR)
 TWITCH_BROADCASTER_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR, prefix="twitch-broadcaster-oauth-pending-")
 TWITCH_BROADCASTER_OAUTH = TwitchUserOAuthClient(
     DATA_DIR, token_file="twitch-broadcaster-user-token.json",
-    required_scopes=frozenset({"channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips", "channel:manage:redemptions", "channel:read:ads"}),
+    required_scopes=REQUIRED_BROADCASTER_SCOPES,
 )
 TWITCH_MODERATION_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(
     DATA_DIR, prefix="twitch-moderation-oauth-pending-"
@@ -3116,7 +3116,13 @@ class Handler(BaseHTTPRequestHandler):
                 if oauth_client is TWITCH_MODERATION_OAUTH:
                     status["required_scopes"] = ["moderator:manage:banned_users"]
                 if oauth_client is TWITCH_BROADCASTER_OAUTH:
-                    status["required_scopes"] = ["channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips", "channel:manage:redemptions", "channel:read:ads"]
+                    configured_broadcaster_id = safe_settings().get("twitch_broadcaster_user_id", "")
+                    status["required_scopes"] = sorted(REQUIRED_BROADCASTER_SCOPES)
+                    status["configured_broadcaster_user_id"] = configured_broadcaster_id
+                    status["matches_configured_broadcaster"] = bool(
+                        status.get("connected") and configured_broadcaster_id
+                        and status.get("user_id") == configured_broadcaster_id
+                    )
                 self.send_json(200, status)
             except (OSError, ValueError, TypeError):
                 self.send_json(500, {"error": "Twitch account status could not be read safely."})
