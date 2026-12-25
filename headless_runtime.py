@@ -193,6 +193,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             membership_group_members=self._native_action_membership_group_members,
             file_root=self.action_files_root,
             global_variable_store=self.action_global_variable_store,
+            twitch_user_profile_lookup=self.get_twitch_user_profile,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
