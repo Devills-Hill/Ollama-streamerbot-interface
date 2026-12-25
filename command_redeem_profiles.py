@@ -513,11 +513,18 @@ class ProfileStore:
             raise ValueError("Command/redeem profile document exceeds the size limit.")
         fd, temporary = tempfile.mkstemp(prefix=".command-redeem-profiles-", dir=self.path.parent)
         try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
             with os.fdopen(fd, "wb") as handle:
                 handle.write(encoded)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, self.path)
+            directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         finally:
             try:
                 os.unlink(temporary)
