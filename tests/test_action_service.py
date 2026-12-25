@@ -26,6 +26,31 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_runtime_safety_blocks_native_configuration_and_queue_mutations(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            definitions = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                definitions, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            mutations = []
+            definitions.set_action_state = lambda *args: mutations.append(("action", args))
+            service.scheduler.pause = lambda *args, **kwargs: mutations.append(("queue", args))
+            try:
+                context = ExecutionContext(metadata={"_native_action_safety_check": lambda: False})
+                cancellation = threading.Event()
+                action_result = service.executors.get("action.set_state")(
+                    {"action_id": "native-test", "state": "disabled"}, context, cancellation,
+                )
+                queue_result = service.executors.get("queue.pause")(
+                    {"queue_id": "default"}, context, cancellation,
+                )
+                self.assertIsNotNone(action_result)
+                self.assertIsNotNone(queue_result)
+                self.assertEqual(mutations, [])
+            finally:
+                service.shutdown()
+
     def test_points_transfer_rechecks_safety_immediately_before_ledger_mutation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
