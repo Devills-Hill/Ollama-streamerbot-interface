@@ -334,7 +334,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             quote_id = config.get("quote_id")
             if isinstance(quote_id, bool) or not isinstance(quote_id, int) or not 1 <= quote_id < 2**63 - 1:
                 raise ValueError("Delete Quote requires a positive numeric quote ID.")
-            if set(config) != {"quote_id"}:
+            if config.get("confirmation") != "DELETE QUOTE":
+                raise ValueError("Delete Quote requires the exact DELETE QUOTE confirmation.")
+            if set(config) != {"quote_id", "confirmation"}:
                 raise ValueError("Delete Quote contains unsupported configuration fields.")
         if kind == "quote.get":
             mode = config.get("mode", "random")
