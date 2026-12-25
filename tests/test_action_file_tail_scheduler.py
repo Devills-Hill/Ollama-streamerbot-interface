@@ -66,5 +66,38 @@ class NativeActionFileTailSchedulerTests(unittest.TestCase):
                     scheduler._root_fd = None
 
 
+
+    def test_file_rotation_clears_oversized_record_discard_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "events.log"
+            target.write_bytes(b"x" * (NativeActionFileTailScheduler.MAX_LINE_BYTES + 100))
+            submitted = []
+            scheduler = NativeActionFileTailScheduler(
+                _Definitions(), root,
+                lambda action_id, **kwargs: submitted.append(kwargs["context"].arguments["file_line"]) or "job",
+            )
+            scheduler._root_fd = os.open(
+                str(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            )
+            scheduler._safety_check = lambda: True
+            try:
+                scheduler._tick()
+                state = scheduler._states[("action-one", "tail-one")]
+                self.assertTrue(state["discarding_oversize"])
+
+                replacement = root / "replacement.log"
+                replacement.write_bytes(b"fresh event\\n")
+                os.replace(replacement, target)
+                scheduler._tick()
+
+                self.assertEqual(submitted, ["fresh event"])
+                self.assertFalse(state["discarding_oversize"])
+            finally:
+                scheduler.stop()
+                if scheduler._root_fd is not None:
+                    os.close(scheduler._root_fd)
+                    scheduler._root_fd = None
+
 if __name__ == "__main__":
     unittest.main()
