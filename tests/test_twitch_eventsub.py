@@ -11,6 +11,7 @@ from twitch_eventsub import (
     TwitchEventSubShutdownError,
     TwitchEventSubDeadlineError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
+    build_chat_notification_subscription, normalize_shared_chat_raid_notification,
     normalize_chat_notification, normalize_stream_lifecycle_notification,
     normalize_follow_notification, build_follow_subscription,
     build_ad_break_begin_subscription, normalize_ad_break_begin_notification,
@@ -682,6 +683,37 @@ class TwitchEventSubTests(unittest.TestCase):
             build_chat_message_subscription(
                 broadcaster_user_id="", bot_user_id="bot-1", session_id="session-1"
             )
+
+
+    def test_chat_notification_subscription_is_bot_and_broadcaster_scoped(self):
+        body = build_chat_notification_subscription(broadcaster_user_id="channel-1", bot_user_id="bot-1", session_id="session-1")
+        self.assertEqual(body["type"], "channel.chat.notification")
+        self.assertEqual(body["version"], "1")
+        self.assertEqual(body["condition"], {"broadcaster_user_id": "channel-1", "user_id": "bot-1"})
+
+    def test_shared_chat_raid_notice_normalizes_structured_raider_not_system_text(self):
+        frame = {"metadata": {"message_id": "shared-raid-delivery", "message_type": "notification",
+                             "subscription_type": "channel.chat.notification", "message_timestamp": "2026-12-25T12:00:00Z"},
+                 "payload": {"event": {"broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+                     "broadcaster_user_name": "Channel", "notice_type": "shared_chat_raid",
+                     "system_message": "Display-only text must not become chat input",
+                     "shared_chat_raid": {"user_id": "raider-1", "user_login": "raider", "user_name": "Raider", "viewer_count": 37}}}}
+        event = normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.raid")
+        self.assertEqual(event.actor_id, "raider-1")
+        self.assertEqual(event.delivery_id, "shared-raid-delivery")
+        self.assertEqual(event.data["from_broadcaster_user_id"], "raider-1")
+        self.assertEqual(event.data["viewers"], 37)
+        self.assertNotIn("system_message", event.data)
+
+    def test_chat_notification_ignores_non_shared_raid_notices_and_rejects_bad_raid(self):
+        frame = {"metadata": {"message_id": "notice-1", "message_type": "notification", "subscription_type": "channel.chat.notification"},
+                 "payload": {"event": {"broadcaster_user_id": "channel-1", "notice_type": "sub"}}}
+        self.assertIsNone(normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1"))
+        frame["payload"]["event"].update({"notice_type": "shared_chat_raid", "shared_chat_raid": {
+            "user_id": "raider-1", "user_login": "raider", "user_name": "Raider", "viewer_count": True}})
+        with self.assertRaises(TwitchEventSubError):
+            normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
 
     def test_notification_maps_provider_delivery_id_and_chat_identity(self):
         event = normalize_chat_notification(
