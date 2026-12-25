@@ -1347,22 +1347,28 @@ class NativeActionService:
                         return StepExecutionOutcome("User has insufficient points.")
                     return None
                 if operation in {"reset", "delete"}:
+                    if not allowed():
+                        raise PermissionError("Runtime safety policy changed.")
                     balance = self.points_store.set_balance(definition_id, platform, user_id, 0, reason="native action reset")
                 else:
                     amount_text = interpolate_template(str(config.get("amount", 0)), context.arguments, context.variables)
                     amount = int(amount_text)
                     if operation != "update" and amount < 0: raise ValueError("Points amount cannot be negative.")
                     if operation == "award":
+                        if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         balance = self.points_store.award(definition_id, platform, user_id, amount, reason="native action award")
                     elif operation == "spend":
+                        if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         balance = self.points_store.spend(definition_id, platform, user_id, amount, reason="native action spend")
                     elif operation == "update":
+                        if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         balance = self.points_store.update(definition_id, platform, user_id, amount, reason="native action update")
                     else:
+                        if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         balance = self.points_store.set_balance(definition_id, platform, user_id, amount, reason="native action set")
                 context.variables.set(config.get("variable_name", "userPoints"), balance)
                 context.variables.set("userPoints", balance)
-            except (KeyError, TypeError, ValueError, OSError):
+            except (KeyError, TypeError, ValueError, OSError, PermissionError):
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Points operation could not be completed.")
             context.variables.set("success", True)
