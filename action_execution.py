@@ -817,7 +817,9 @@ class ActionExecutionEngine:
             if callable(progress_callback):
                 try:
                     progress_callback({**progress, "state": status.value})
-                except Exception:
+                except BaseException:
+                    # Progress observers are non-authoritative; even fatal callback
+                    # failures must not escape and terminate the action worker.
                     logging.getLogger("native_actions.progress").debug("Progress observer unavailable.")
             if status is not ActionExecutionStatus.COMPLETED:
                 return status, message
