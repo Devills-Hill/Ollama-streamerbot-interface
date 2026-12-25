@@ -463,3 +463,46 @@ class DiagnosticsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_output_delivery_diagnostics_explain_safe_failure_reasons_by_kind(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={
+                    "running": True, "connected": True,
+                    "output_diagnostics": [
+                        {"status": "sent", "kind": "chat", "reason": "provider_confirmed"},
+                        {"status": "retryable_failure", "kind": "action_chat",
+                         "reason": "provider_disconnected"},
+                        {"status": "rejected", "kind": "moderation",
+                         "reason": "authorization_blocked"},
+                        {"status": "permanent_failure", "kind": "chat",
+                         "reason": "token=private-value"},
+                        {"status": "unknown", "kind": "private-kind",
+                         "reason": ["malformed"]},
+                    ],
+                },
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            delivery = result["components"]["chatbot_runtime"]["output_delivery"]
+            self.assertEqual(delivery["observed"], 5)
+            self.assertEqual(delivery["sent"], 1)
+            self.assertEqual(delivery["retryable_failure"], 1)
+            self.assertEqual(delivery["permanent_failure"], 1)
+            self.assertEqual(delivery["unknown"], 1)
+            self.assertEqual(delivery["rejected"], 1)
+            self.assertEqual(delivery["reason_counts"], {
+                "provider_confirmed": 1,
+                "provider_disconnected": 1,
+                "authorization_blocked": 1,
+            })
+            self.assertEqual(delivery["by_kind"]["chat"]["permanent_failure"], 1)
+            self.assertEqual(delivery["by_kind"]["action_chat"]["retryable_failure"], 1)
+            self.assertEqual(delivery["by_kind"]["moderation"]["rejected"], 1)
+            encoded = json.dumps(delivery)
+            self.assertNotIn("private-value", encoded)
+            self.assertNotIn("private-kind", encoded)
