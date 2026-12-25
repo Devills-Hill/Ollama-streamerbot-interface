@@ -269,6 +269,53 @@ def build_diagnostics(
             })
     native_provider_connected = any(item["state"] == "connected" for item in native_provider_states)
     provider_connected = native_provider_connected or streamerbot_reachable
+
+    # Capability discovery is provider-owned code. Publish only validated
+    # identifiers and closed state labels; omit free-form reasons entirely.
+    provider_capability_rows = runtime.get("provider_capabilities", [])
+    if not isinstance(provider_capability_rows, list):
+        provider_capability_rows = []
+    native_capability_providers = []
+    capability_totals = {"supported": 0, "unsupported": 0, "unknown": 0}
+    failed_capability_inventories = 0
+    for provider in provider_capability_rows[:64]:
+        if not isinstance(provider, dict):
+            continue
+        provider_name = provider.get("provider")
+        platform_name = provider.get("platform")
+        account_id = provider.get("account_id")
+        if (not isinstance(provider_name, str) or not provider_name or len(provider_name) > 64
+                or not isinstance(platform_name, str) or not platform_name or len(platform_name) > 48
+                or not isinstance(account_id, str) or not account_id or len(account_id) > 256):
+            continue
+        inventory_status = provider.get("status")
+        if inventory_status not in {"available", "failed"}:
+            inventory_status = "failed"
+        safe_capabilities = []
+        if inventory_status == "available":
+            raw_capabilities = provider.get("capabilities", [])
+            if not isinstance(raw_capabilities, list):
+                inventory_status = "failed"
+            else:
+                for capability in raw_capabilities[:128]:
+                    if not isinstance(capability, dict):
+                        continue
+                    name = capability.get("name")
+                    state = capability.get("state")
+                    if (not isinstance(name, str) or not name or len(name) > 80
+                            or state not in {"supported", "unsupported", "unknown"}):
+                        continue
+                    safe_capabilities.append({"name": name, "state": state})
+                    capability_totals[state] += 1
+        if inventory_status == "failed":
+            failed_capability_inventories += 1
+        native_capability_providers.append({
+            "provider": provider_name,
+            "platform": platform_name,
+            "account_id": account_id,
+            "status": inventory_status,
+            "capabilities": safe_capabilities,
+        })
     components = {
         "backend": {"state": "healthy", "detail": "Dashboard API is responding."},
         "llama_cpp": {
@@ -320,6 +367,15 @@ def build_diagnostics(
         "native_providers": {
             "state": "connected" if native_provider_connected else ("degraded" if native_provider_states else "unavailable"),
             "providers": native_provider_states,
+        },
+        "native_provider_capabilities": {
+            "state": "degraded" if failed_capability_inventories else (
+                "available" if native_capability_providers else "unavailable"
+            ),
+            "provider_count": len(native_capability_providers),
+            "failed_inventories": failed_capability_inventories,
+            "totals": capability_totals,
+            "providers": native_capability_providers,
         },
         "streamerbot_capabilities": {
             "state": capabilities.get("status") if isinstance(capabilities.get("status"), str) and capabilities.get("status") in {"ok", "ready", "degraded", "failed", "unknown"} else "unknown",
@@ -464,6 +520,8 @@ def build_diagnostics(
         warnings.append("llama.cpp is not reporting a loaded model. Check model selection and inference-container readiness.")
     if not streamerbot_reachable and not native_provider_connected:
         warnings.append("No native provider is connected and the Streamer.bot compatibility WebSocket is unreachable. Connect a supported provider or check the compatibility endpoint.")
+    if failed_capability_inventories:
+        warnings.append("One or more native provider capability inventories could not be collected. Treat affected capabilities as unknown until provider discovery recovers.")
     elif not streamerbot_reachable and native_provider_connected:
         warnings.append("Streamer.bot compatibility is disconnected; native provider connectivity is active, so Streamer.bot is not required for the current runtime.")
     if runtime_running and not (runtime_connected or native_provider_connected):
