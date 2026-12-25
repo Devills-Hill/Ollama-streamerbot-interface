@@ -448,3 +448,5 @@ Implemented the two read-only existence operations as native file.exists and fol
 
 
 **Queue pause with atomic pending clear — native analogue implemented, untested (2026-12-24):** `queue.pause` now accepts optional boolean `clear_pending` (default false). Scheduler pause and pending-job cancellation occur under one condition lock, so a worker cannot dequeue another pending job between the pause and clear operations. Running jobs are not interrupted. The option applies to one queue or `all`, matching the documented Pause State option without changing the separate `queue.clear` operation. Exact upstream serialization parity and runtime acceptance remain open.
+
+**Native Quote date formatting (2026-12-25):** `quoteTime` now uses the local OS locale's short-date format derived from the persisted UTC timestamp; `quoteTimestamp` retains the original ISO timestamp. This improves the documented Quote Add/Get output analogue. Locale-specific acceptance remains unverified.
