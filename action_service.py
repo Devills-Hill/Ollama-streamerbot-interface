@@ -315,13 +315,15 @@ class NativeActionService:
                     # the same final boundary as provider output.
                     if not final_safety_check():
                         return StepExecutionOutcome("Runtime safety interlocks no longer permit file writes.")
-                    target.parent.mkdir(parents=True, exist_ok=True)
                     # Serialize append read/modify/write and publish every
                     # write with an adjacent temporary file. A process
                     # interruption cannot leave a partially-written target.
                     with self._file_io_lock:
                         if not final_safety_check():
                             return StepExecutionOutcome("Runtime safety interlocks no longer permit file writes.")
+                        # Directory creation is itself a persistent filesystem
+                        # mutation; defer it until after the in-lock safety check.
+                        target.parent.mkdir(parents=True, exist_ok=True)
                         existing = b""
                         if append and target.exists():
                             if target.is_symlink() or not target.is_file():
