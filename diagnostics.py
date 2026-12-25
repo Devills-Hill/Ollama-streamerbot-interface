@@ -442,6 +442,7 @@ def build_diagnostics(
         "provider_confirmed", "provider_rejected", "provider_exception",
         "provider_capability_exception", "authorization_blocked",
         "provider_disconnected", "provider_unsupported",
+        "provider_changed_before_delivery", "provider_changed_before_moderation",
     }
     reason_counts: dict[str, int] = {}
     kind_counts: dict[str, dict[str, int]] = {}
