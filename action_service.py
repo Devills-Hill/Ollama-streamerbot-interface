@@ -34,6 +34,7 @@ from action_local_signals import LocalSignalBroker
 from action_quotes import QuoteStore
 from action_points import PointsStore
 from membership_groups import MembershipGroupStore
+from sub_counter import SubCounterStore
 
 
 def _resolve_action_file_path(root: Path, relative: str) -> Path:
@@ -112,6 +113,7 @@ class NativeActionService:
         definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
         self.points_store = PointsStore(Path(definition_path).parent / "action-points" / "points.json")
         self.membership_group_store = MembershipGroupStore(Path(definition_path).parent / "membership-groups" / "groups.json")
+        self.sub_counter_store = SubCounterStore(Path(definition_path).parent / "sub-counter" / "counters.json")
         self.executors = executors or SubActionExecutorRegistry()
         self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
@@ -1318,6 +1320,59 @@ class NativeActionService:
             context.variables.set("membershipGroupRemovedCount", removed)
             return None
 
+        def sub_counter_get(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                arguments = context.arguments.snapshot()
+                channel_id = interpolate_template(
+                    config.get("channel_id") or arguments.get("broadcaster_id") or arguments.get("channel_id") or "",
+                    context.arguments, context.variables)
+                if not isinstance(channel_id, str) or not channel_id.strip():
+                    return StepExecutionOutcome("Sub-counter requires an explicit broadcaster/channel ID.")
+                row = self.sub_counter_store.get(channel_id.strip())
+                variable = config.get("variable_name", "subCounter")
+                context.variables.set(variable, row["count"])
+                context.variables.set("subCounter.count", row["count"])
+                context.variables.set("subCounter.rollover", row["rollover"])
+                context.variables.set("subCounter.rolloverCount", row["rollover_count"])
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Sub-counter value is unavailable.")
+            return None
+
+        def sub_counter_set(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Sub-counter update was blocked by runtime safety policy.")
+            try:
+                arguments = context.arguments.snapshot()
+                channel_id = interpolate_template(
+                    config.get("channel_id") or arguments.get("broadcaster_id") or arguments.get("channel_id") or "",
+                    context.arguments, context.variables)
+                raw_count = interpolate_template(str(config["count"]), context.arguments, context.variables)
+                if not isinstance(channel_id, str) or not channel_id.strip():
+                    return StepExecutionOutcome("Sub-counter requires an explicit broadcaster/channel ID.")
+                if isinstance(raw_count, bool):
+                    return StepExecutionOutcome("Sub-counter count must be a non-negative integer.")
+                count = int(raw_count)
+                if str(count) != str(raw_count).strip() or count < 0 or count > 2_147_483_647:
+                    return StepExecutionOutcome("Sub-counter count must be a non-negative integer.")
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Sub-counter update was blocked by runtime safety policy.")
+                row = self.sub_counter_store.set_count(channel_id.strip(), count)
+            except (KeyError, TypeError, ValueError, OSError, OverflowError):
+                return StepExecutionOutcome("Sub-counter count could not be updated.")
+            if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Sub-counter was updated but its result could not be published because execution was cancelled or safety changed.")
+            context.variables.set("success", True)
+            context.variables.set(config.get("variable_name", "subCounter"), row["count"])
+            context.variables.set("subCounter.count", row["count"])
+            context.variables.set("subCounter.rollover", row["rollover"])
+            context.variables.set("subCounter.rolloverCount", row["rollover_count"])
+            return None
+
         def points_leaderboard(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
             try:
@@ -1585,6 +1640,8 @@ class NativeActionService:
             ("points.group_multiplier.remove", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "remove")),
             ("points.leaderboard", points_leaderboard),
             ("membership.group.clear", membership_group_clear),
+            ("sub_counter.get", sub_counter_get),
+            ("sub_counter.set", sub_counter_set),
             ("points.get", points_get),
             ("points.check", lambda config, context, cancellation: points_mutation(config, context, cancellation, "check")),
             ("points.award", lambda config, context, cancellation: points_mutation(config, context, cancellation, "award")),
