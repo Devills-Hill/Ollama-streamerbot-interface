@@ -194,6 +194,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             file_root=self.action_files_root,
             global_variable_store=self.action_global_variable_store,
             twitch_user_profile_lookup=self.get_twitch_user_profile,
+            twitch_channel_info_lookup=self.get_twitch_channel_info,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -4013,6 +4014,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._native_twitch_helix_client = TwitchHelixClient(client_id, token_provider)
             self._native_twitch_credential_id = client_id
         return self._native_twitch_helix_client
+
+    def get_twitch_channel_info(self, broadcaster_id: str):
+        """Return minimized public channel metadata when native viewer lookup is enabled."""
+        settings = self.settings_provider()
+        if settings.get("native_twitch_viewer_lookup_enabled") is not True:
+            raise PermissionError("Native Twitch viewer lookup is disabled.")
+        return self._get_native_twitch_helix_client().get_channel_info(broadcaster_id)
 
     def resolve_twitch_user_id(self, username: str) -> str:
         """Resolve a Twitch viewer through the explicitly selected identity source."""
