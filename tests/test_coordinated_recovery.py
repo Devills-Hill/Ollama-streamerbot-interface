@@ -1,4 +1,5 @@
 import hashlib
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -567,3 +568,28 @@ class CoordinatedRecoveryResolutionTests(CoordinatedRecoveryPreviewTests):
         )
         self.assertEqual(after_restart["status"], "already_complete")
         self.assertIsNone(after_restart["repair_component"])
+
+
+    def test_transaction_marker_rejects_hard_linked_file(self):
+        from coordinated_recovery import _write_transaction_marker, read_coordinated_recovery_transaction
+        marker = self.root / "coordinated-recovery-transaction.json"
+        now = datetime.now(timezone.utc).isoformat()
+        document = {
+            "schema_version": 2, "transaction_id": "a" * 32, "preview_id": "b" * 64,
+            "boot_id": "c" * 32, "status": "completed", "started_at": now, "updated_at": now,
+            "target": {
+                "archive_sha256": self.archive["archive_sha256"],
+                "checkpoint_id": self.checkpoint["checkpoint_id"],
+                "audit_action": "keep_existing", "audit_active_sha256": "d" * 64,
+                "input_outbox_document_sha256": "e" * 64,
+                "installed_outbox_document_sha256": "f" * 64,
+            },
+            "components": {"audit_chain": "kept", "checkpoint_outbox": "kept"},
+            "error_category": None,
+        }
+        _write_transaction_marker(marker, document)
+        alias = self.root / "marker-hard-link"
+        os.link(marker, alias)
+        result = read_coordinated_recovery_transaction(marker)
+        self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["category"], "unsafe_or_oversized_marker")
