@@ -1728,6 +1728,9 @@ class NativeActionService:
                 job_ids.append(self._submit_definition(
                     action, safety_check=safety_check, context=context,
                 ))
+                # A delivery becomes evictable only after queue admission has
+                # returned its durable job identity.
+                self.trigger_router.commit_claim(event, action_id)
             except BaseException:
                 # Queue admission and injected scheduler callbacks are extension
                 # boundaries. Even a fatal failure must release this and all
