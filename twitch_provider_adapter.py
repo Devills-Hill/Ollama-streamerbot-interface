@@ -29,6 +29,20 @@ def _twitch_resource_key(account_id: str, resource_type: str, resource_id: str) 
     ).key
 
 
+def _runtime_actor_identity(event: NormalizedEvent, expected_user_id: str) -> dict | None:
+    """Expose stable actor identity only when event and payload identities agree."""
+    identity = event.actor_identity
+    if identity is None or identity.user_id != expected_user_id:
+        return None
+    return {
+        "provider": identity.provider,
+        "platform": identity.platform,
+        "accountId": identity.account_id,
+        "userId": identity.user_id,
+        "key": identity.key,
+    }
+
+
 def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     """Map reviewed Twitch chat and lifecycle contracts into the runtime event envelope."""
     if not isinstance(event, NormalizedEvent):
@@ -80,7 +94,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "timestamp": event.occurred_at, "source": "Twitch", "type": "Follow",
             "delivery_id": event.delivery_id,
             "data": {
-                "user": {"userId": user_id, "userLogin": login, "userName": display},
+                "user": {"userId": user_id, "userLogin": login, "userName": display, **({"identity": _runtime_actor_identity(event, user_id)} if _runtime_actor_identity(event, user_id) is not None else {})},
                 "followed_at": data.get("followed_at"),
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                          "channel_id": event.channel_id},
@@ -194,6 +208,9 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles):
         raise ValueError("Normalized Twitch chat roles are invalid.")
     user["roles"] = list(roles)
+    actor_identity = _runtime_actor_identity(event, user_id)
+    if actor_identity is not None:
+        user["identity"] = actor_identity
     return {
         "timestamp": event.occurred_at,
         "source": "Twitch",
