@@ -4033,6 +4033,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ConnectionError("No provider is available to resolve the command viewer.")
         return adapter.resolve_viewer(name, "twitch").user_id
 
+    def get_twitch_user_profile(self, *, login: str | None = None,
+                                user_id: str | None = None):
+        """Return a minimized public Helix profile when native viewer lookup is enabled."""
+        settings = self.settings_provider()
+        if settings.get("native_twitch_viewer_lookup_enabled") is not True:
+            raise PermissionError("Native Twitch viewer lookup is disabled.")
+        return self._get_native_twitch_helix_client().get_user_profile(
+            login=login, user_id=user_id,
+        )
+
     @staticmethod
     def _pp_rng_joke_reply(measurement: int) -> str:
         """Create a deterministic, non-graphic joke for the fictional PP command result."""
