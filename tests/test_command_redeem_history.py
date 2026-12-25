@@ -139,6 +139,33 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
             with self.assertRaises((OSError, ValueError)):
                 CommandRedeemHistoryStore(path).snapshot()
 
+    def test_history_rejects_malformed_record_types_without_type_errors(self):
+        malformed_records = [
+            {"kind": [], "profile_id": "command:one", "outcome": "admitted",
+             "event_fingerprint": "a" * 24, "occurred_at": "2026-01-01T00:00:00Z"},
+            {"kind": "command", "profile_id": "command:one", "outcome": [],
+             "event_fingerprint": "a" * 24, "occurred_at": "2026-01-01T00:00:00Z"},
+            {"kind": "command", "profile_id": "command:one", "outcome": "admitted",
+             "event_fingerprint": "z" * 24, "occurred_at": "2026-01-01T00:00:00Z"},
+        ]
+        for record in malformed_records:
+            with self.subTest(record=record), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "history.json"
+                path.write_text(json.dumps({
+                    "schema_version": 1, "revision": 1,
+                    "retention_limit": 10, "records": [record],
+                }), encoding="utf-8")
+                path.chmod(0o600)
+                with self.assertRaises(ValueError):
+                    CommandRedeemHistoryStore(path).snapshot()
+
+    def test_history_append_rejects_surrogate_delivery_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = CommandRedeemHistoryStore(Path(directory) / "history.json")
+            with self.assertRaises(ValueError):
+                store.append({"kind": "command", "id": "command:one"},
+                             "bad-\\ud800-id", "admitted")
+
 
 if __name__ == "__main__":
     unittest.main()
