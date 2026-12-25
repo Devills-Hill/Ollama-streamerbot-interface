@@ -190,7 +190,7 @@
 <div class="row" id="commands-redeems-migration-rollback-row" hidden><label for="commands-redeems-migration-checkpoint">Rollback checkpoint</label><select id="commands-redeems-migration-checkpoint"></select><button type="button" class="secondary" id="commands-redeems-migration-rollback">Roll back imported profiles</button></div>
 </section>
 <div class="grid" style="grid-template-columns:minmax(220px,0.8fr) minmax(0,1.4fr);gap:14px;margin-top:14px">
-<div><label for="commands-redeems-search">Search commands and profiles</label><input id="commands-redeems-search" type="search" placeholder="Search name or identity"><div id="commands-redeems-list" class="grid" style="gap:6px" aria-label="Commands and redeem profiles"></div></div>
+<div><div class="row" role="group" aria-label="Command and redeem views" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="secondary" id="commands-redeems-view-all" aria-pressed="true">All</button><button type="button" class="secondary" id="commands-redeems-view-commands" aria-pressed="false">Commands</button><button type="button" class="secondary" id="commands-redeems-view-redeems" aria-pressed="false">Redeems</button></div><label for="commands-redeems-search">Search <span id="commands-redeems-search-scope">commands and redeems</span></label><input id="commands-redeems-search" type="search" placeholder="Search name or identity"><div id="commands-redeems-list" class="grid" style="gap:6px" aria-label="Commands and redeem profiles"></div></div>
 <div id="commands-redeems-editor" class="card" style="margin:0" hidden>
 <h3 id="commands-redeems-editor-title">Profile editor</h3>
 <input id="commands-redeems-id" type="hidden"><input id="commands-redeems-kind" type="hidden">
