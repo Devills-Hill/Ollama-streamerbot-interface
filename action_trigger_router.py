@@ -27,6 +27,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.ad_break.begin": {"channel.ad_break.begin"},
     "quote.added": {"quote.added"},
     "quote.shown": {"quote.shown"},
+    "custom.event": {"custom.event"},
     "stream.online": {"stream.online"},
     "stream.offline": {"stream.offline"},
 }
@@ -56,6 +57,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"message_contains"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "case_sensitive"}
+        elif trigger.get("type") == "custom.event":
+            allowed = {"event_name"}
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
@@ -77,6 +80,9 @@ class NativeActionTriggerRouter:
                 return False
         if "message_contains" in config and (
                 not isinstance(config["message_contains"], str) or not config["message_contains"]):
+            return False
+        if trigger.get("type") == "custom.event" and (
+                not isinstance(config.get("event_name"), str) or not config["event_name"]):
             return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or not config["tier"]):
@@ -119,6 +125,8 @@ class NativeActionTriggerRouter:
             expected = config.get(key)
             if expected is not None and expected != actual:
                 return False
+        if trigger.get("type") == "custom.event" and config.get("event_name") != event.data.get("event_name"):
+            return False
         if "message_contains" in config:
             text = event.data.get("text")
             needle = config["message_contains"]
