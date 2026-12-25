@@ -188,14 +188,30 @@ class NativeActionFileTailScheduler:
                             chunk = stream.read(self.MAX_READ_BYTES)
                             new_offset = stream.tell()
                         if chunk:
+                            state["offset"] = new_offset
+                            # Discard an oversized unterminated record through its
+                            # next newline so one malformed line cannot wedge a watcher.
+                            if state.get("discarding_oversize") is True:
+                                boundary = chunk.find(b"\\n")
+                                if boundary < 0:
+                                    chunk = b""
+                                else:
+                                    chunk = chunk[boundary + 1:]
+                                    state["discarding_oversize"] = False
                             combined = state["pending"] + chunk
                             if len(combined) > self.MAX_PENDING_BYTES:
                                 raise ValueError("File-tail pending buffer exceeded its limit.")
                             state["pending"] = combined
-                            state["offset"] = new_offset
+                            if (b"\\n" not in state["pending"]
+                                    and len(state["pending"]) > self.MAX_LINE_BYTES):
+                                state["pending"] = b""
+                                state["discarding_oversize"] = True
+                                state["line_number"] += 1
+                                with self._lock:
+                                    self._lines_rejected += 1
                         processed = 0
                         while (processed < self.MAX_LINES_PER_TICK
-                               and b"\n" in state["pending"]):
+                               and b"\\n" in state["pending"]):
                             raw_line, remainder = state["pending"].split(b"\n", 1)
                             if raw_line.endswith(b"\r"):
                                 raw_line = raw_line[:-1]
