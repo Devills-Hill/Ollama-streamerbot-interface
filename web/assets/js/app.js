@@ -7966,6 +7966,67 @@ $("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBro
 $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwitchBroadcasterOAuth);
 
 
+/* Application-owned subscription counter management workspace. */
+(()=>{
+ const byId=id=>document.getElementById(id);
+ const channel=byId("sub-counter-channel-id"),threshold=byId("sub-counter-rollover-at");
+ const status=byId("sub-counter-status");let loadedChannel="";
+ const say=value=>{if(status)status.textContent=value};
+ const integer=(id,min,max,label)=>{
+  const raw=byId(id)?.value??"";
+  if(!/^(0|[1-9][0-9]*)$/.test(raw))throw new Error(label+" must be a whole number.");
+  const value=Number(raw);if(!Number.isSafeInteger(value)||value<min||value>max)throw new Error(label+" must be between "+min+" and "+max+".");
+  return value;
+ };
+ const channelId=()=>{
+  const value=channel?.value.trim()||"";
+  if(!value||value.length>128||/[\\u0000-\\u001f\\u007f]/.test(value))throw new Error("Enter a valid broadcaster/channel ID.");
+  return value;
+ };
+ const render=counter=>{
+  byId("sub-counter-count").textContent=String(counter.count);
+  byId("sub-counter-rollover-count").textContent=String(counter.rollover_count);
+  byId("sub-counter-rollover-value").textContent=String(counter.rollover);
+  byId("sub-counter-baseline").value=String(counter.count);
+ };
+ const refresh=async()=>{
+  try{
+   const id=channelId();say("Loading saved counter…");
+   const result=await api("/api/v1/sub-counter?channel_id="+encodeURIComponent(id),{feedback:false});
+   if(result?.channel_id!==id||!result.counter||!Number.isInteger(result.counter.count)||!Number.isInteger(result.counter.rollover)||!Number.isInteger(result.counter.rollover_count))throw new Error("The server returned an invalid counter record.");
+   loadedChannel=id;localStorage.setItem("localcast.subCounter.channelId",id);render(result.counter);
+   say("Loaded counter for channel "+id+".");
+  }catch(error){loadedChannel="";say("Could not load counter: "+error.message)}
+ };
+ const mutate=async(path,payload,success)=>{
+  try{
+   const id=channelId();if(!loadedChannel||loadedChannel!==id)throw new Error("Load this channel's counter before changing it.");
+   const result=await api("/api/v1/sub-counter/"+path,{method:"POST",body:JSON.stringify({channel_id:id,...payload})});
+   if(result?.channel_id!==id||!result.counter)throw new Error("The server returned an invalid counter update.");
+   render(result.counter);say(success+" Saved count: "+result.counter.count+" · rollovers: "+result.counter.rollover_count+".");
+  }catch(error){say("Counter update failed: "+error.message)}
+ };
+ try{const saved=localStorage.getItem("localcast.subCounter.channelId");if(saved)channel.value=saved}catch(_){}
+ byId("sub-counter-refresh")?.addEventListener("click",refresh);
+ byId("sub-counter-set")?.addEventListener("click",()=>{
+  try{
+   const count=integer("sub-counter-baseline",0,2147483647,"Baseline count");
+   if(!window.confirm("Set the application-owned counter baseline to "+count+" for channel "+channelId()+"? This changes the local count only."))return;
+   void mutate("set",{count,confirmation:"SET SUB COUNTER"},"Baseline updated.");
+  }catch(error){say(error.message)}
+ });
+ byId("sub-counter-add")?.addEventListener("click",()=>{
+  try{
+   const amount=integer("sub-counter-increment",1,2147483647,"Increment amount");
+   const rollover_at=integer("sub-counter-rollover-at",0,2147483647,"Rollover threshold");
+   if(rollover_at===1)throw new Error("Rollover threshold must be 0 or at least 2.");
+   if(!window.confirm("Add "+amount+" to the application-owned counter for channel "+channelId()+"?"))return;
+   void mutate("increment",{amount,rollover_at,confirmation:"INCREMENT SUB COUNTER"},"Counter incremented.");
+  }catch(error){say(error.message)}
+ });
+ const panel=byId("sub-counter-workspace");
+ if(panel)new MutationObserver(()=>{if(!panel.hidden&&!loadedChannel)void refresh()}).observe(panel,{attributes:true,attributeFilter:["hidden"]});
+})();
 /* Native viewer membership-group workspace. */
 (()=>{
  const $m=id=>document.getElementById(id);let snapshot={schema_version:1,revision:0,groups:[]};let selected="";
