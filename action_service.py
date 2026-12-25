@@ -478,9 +478,12 @@ class NativeActionService:
             return file_operation("file.write", config, context, cancellation)
 
         def timer_state_operation(config, context, cancellation):
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Timer state change was blocked by runtime safety policy.")
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Timer state change was blocked by runtime safety policy.")
                 self.definitions.set_timer_state(
                     config["action_id"], config["trigger_id"], config["state"],
                 )
@@ -491,9 +494,12 @@ class NativeActionService:
             return None
 
         def file_tail_state_operation(config, context, cancellation):
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("File-tail state change was blocked by runtime safety policy.")
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("File-tail state change was blocked by runtime safety policy.")
                 self.definitions.set_file_tail_state(config["action_id"], config["trigger_id"], config["state"])
             except KeyError:
                 return StepExecutionOutcome("Target action or file-tail trigger was not found.")
@@ -502,9 +508,12 @@ class NativeActionService:
             return None
 
         def trigger_state_operation(config, context, cancellation):
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Trigger state change was blocked by runtime safety policy.")
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Trigger state change was blocked by runtime safety policy.")
                 self.definitions.set_trigger_state(
                     config["action_id"], config["trigger_id"], config["state"],
                 )
@@ -515,9 +524,12 @@ class NativeActionService:
             return None
 
         def subaction_control_operation(config, context, cancellation):
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Sub-action change was blocked by runtime safety policy.")
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Sub-action change was blocked by runtime safety policy.")
                 if config.get("_operation") == "state":
                     self.definitions.set_subaction_state(
                         config["action_id"], config["subaction_id"], config["state"],
@@ -540,6 +552,9 @@ class NativeActionService:
                     value = self.definitions.get_action_state(config["action_id"])
                     context.variables.set(config["variable_name"], value)
                 else:
+                    safety_check = context.metadata.get("_native_action_safety_check")
+                    if not execution_safety_check(context, cancellation, safety_check)():
+                        return StepExecutionOutcome("Action state change was blocked by runtime safety policy.")
                     self.definitions.set_action_state(config["action_id"], config["state"])
             except KeyError:
                 return StepExecutionOutcome("Target native action was not found.")
@@ -557,6 +572,9 @@ class NativeActionService:
                     context.variables.set(config["enabled_variable"], result["enabled"])
                     context.variables.set(config["disabled_variable"], result["disabled"])
                 else:
+                    safety_check = context.metadata.get("_native_action_safety_check")
+                    if not execution_safety_check(context, cancellation, safety_check)():
+                        return StepExecutionOutcome("Action group state change was blocked by runtime safety policy.")
                     self.definitions.set_action_group_state(config["group"], config["state"])
             except KeyError:
                 return StepExecutionOutcome("Target action group was not found.")
@@ -668,7 +686,12 @@ class NativeActionService:
         def global_set(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if config.get("persisted", True) and not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Persistent global update was blocked by runtime safety policy.")
             try:
+                if config.get("persisted", True) and not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Persistent global update was blocked by runtime safety policy.")
                 self.global_variable_store.set(
                     config["name"], config.get("value"), scope=config.get("scope", "global"),
                     persisted=config.get("persisted", True),
@@ -681,7 +704,12 @@ class NativeActionService:
         def global_clear(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event, *, user: bool = False):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Global clear was blocked by runtime safety policy.")
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Global clear was blocked by runtime safety policy.")
                 if user:
                     self.global_variable_store.clear_non_persisted_user_globals()
                 else:
@@ -998,11 +1026,16 @@ class NativeActionService:
         def send_local_signal(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Local signal dispatch was blocked by runtime safety policy.")
             try:
                 payload = dict(context.arguments.snapshot()) if config.get("include_arguments") is True else {}
                 # Explicitly selected arguments are always included, whether or
                 # not the complete invocation argument frame is requested.
                 payload.update(config.get("arguments", {}))
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Local signal dispatch was blocked by runtime safety policy.")
                 delivered = self.local_signal_broker.send(
                     config["name"], payload,
                     queue_if_unmatched=config.get("queue_signal", True),
@@ -1054,9 +1087,14 @@ class NativeActionService:
         def add_quote(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Quote creation was blocked by runtime safety policy.")
             try:
                 arguments = context.arguments.snapshot()
                 text = interpolate_template(config["quote"], context.arguments, context.variables)
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Quote creation was blocked by runtime safety policy.")
                 author_id = arguments.get("actor_id") or arguments.get("user_id") or ""
                 author = (arguments.get("display_name") or arguments.get("user_name")
                           or arguments.get("username") or arguments.get("user") or "")
