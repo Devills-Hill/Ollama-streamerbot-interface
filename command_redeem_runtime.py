@@ -30,10 +30,21 @@ class DispatchGate:
 
     @staticmethod
     def _key(profile: dict[str, Any]) -> str | None:
+        # This is a public policy boundary, not merely an internal helper:
+        # malformed values must be rejected before set membership or string
+        # operations can invoke hostile/unhashable objects.
+        if not isinstance(profile, dict):
+            return None
         kind, profile_id = profile.get("kind"), profile.get("id")
-        if (kind not in {"command", "redeem"} or not isinstance(profile_id, str)
-                or not profile_id.strip() or len(profile_id) > 200
-                or any(ord(char) < 32 or ord(char) == 127 for char in profile_id)):
+        if type(kind) is not str or kind not in {"command", "redeem"}:
+            return None
+        if type(profile_id) is not str:
+            return None
+        if (not profile_id or profile_id != profile_id.strip()
+                or len(profile_id) > 200
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in profile_id)):
             return None
         return kind + ":" + profile_id.casefold()
 
