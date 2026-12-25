@@ -417,6 +417,8 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P3 — Complete Native Actions parity
 
+**2026-12-25 Native Log Verbose level — implemented, untested:** `log.write` now accepts the documented Verbose level in addition to Debug, Information, Warning and Error. The runtime registers Verbose as Python logging level 5 (below DEBUG), the definition schema accepts it, and the editor exposes it. Updated the parity matrix and contract-gap review. The destination remains the application logger rather than Streamer.bot log files, so destination/configuration parity is not claimed. No tests, compilation, build, browser or runtime checks were run per owner direction.
+
 **2026-12-24 Native Actions Windows-style file path normalization — implemented, untested:** the sandboxed file read/write executor and definition validator now normalize a single Windows directory separator (`\\`) to `/` before splitting the relative path. Previously the file-operation path used a two-backslash match, so ordinary `folder\\file.txt` input was treated as one filename on Linux rather than a nested path; the presence-check path already handled the single separator correctly. This aligns file read/write behavior with the existing sandbox path contract without permitting absolute paths, drive prefixes or traversal. No tests or runtime checks were run per owner direction; exact-HEAD acceptance remains open.
 
 
