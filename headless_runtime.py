@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import hashlib
+import copy
 import os
 from collections import OrderedDict, deque
 import queue
@@ -3094,6 +3095,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or not isinstance(admission_timeout, (int, float))
                 or not 0.0 <= admission_timeout <= 1.0):
             raise ValueError("Event queue admission timeout must be between zero and one second.")
+        # Queue ownership must be independent of provider callback ownership.
+        # Adapters frequently reuse/mutate their decoded event dictionaries after
+        # invoking callbacks; retaining that object would let post-admission
+        # mutations change an event while it is waiting for a consumer.
+        if not isinstance(event, dict):
+            with self._lock:
+                self._dropped_events += 1
+            self._log("Runtime rejected an event with an invalid envelope.")
+            return False
+        try:
+            event_snapshot = copy.deepcopy(event)
+        except BaseException as exc:
+            with self._lock:
+                self._dropped_events += 1
+            self._log(f"Runtime could not snapshot an incoming event ({type(exc).__name__}).")
+            return False
+        if not isinstance(event_snapshot, dict):
+            with self._lock:
+                self._dropped_events += 1
+            self._log("Runtime rejected an event with an invalid snapshot.")
+            return False
+
         deadline = time.monotonic() + float(admission_timeout)
         with self._event_admission_lock:
             def generation_is_current() -> bool:
@@ -3111,7 +3134,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 return False
             with self._lock:
                 generation = self.session_generation
-            item = (event, generation)
+            item = (event_snapshot, generation)
 
             # A queued overflow item is older than every later arrival. Keep
             # all subsequent admissions behind it, even when the primary
