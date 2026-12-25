@@ -266,9 +266,12 @@ def read_coordinated_recovery_transaction(path: str | Path) -> dict:
         before = target.lstat()
     except FileNotFoundError:
         return {"status": "clear", "restart_required": False, "transaction_id": None}
-    if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode) or before.st_size > _TRANSACTION_MAX_BYTES:
+    if (stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode)
+            or before.st_nlink != 1 or before.st_size > _TRANSACTION_MAX_BYTES):
         return {"status": "unavailable", "restart_required": True, "category": "unsafe_or_oversized_marker"}
-    if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
+    if os.name == "posix" and (
+        before.st_uid != os.geteuid() or stat.S_IMODE(before.st_mode) & 0o077
+    ):
         return {"status": "unavailable", "restart_required": True, "category": "unsafe_marker_permissions"}
     try:
         fd = os.open(target, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
