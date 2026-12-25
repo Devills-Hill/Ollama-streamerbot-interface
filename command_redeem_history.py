@@ -30,12 +30,35 @@ class CommandRedeemHistoryStore:
         self._lock = threading.RLock()
 
     def _read(self) -> dict[str, Any]:
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         try:
-            raw = self.path.read_bytes()
+            fd = os.open(self.path, flags)
         except FileNotFoundError:
             return {"schema_version": SCHEMA_VERSION, "revision": 0, "retention_limit": self.max_records, "records": []}
-        if len(raw) > MAX_BYTES:
-            raise ValueError("Command/redeem history exceeds the maximum size.")
+        except OSError as exc:
+            raise ValueError("Command/redeem history cannot be opened safely.") from exc
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES:
+                raise ValueError("Command/redeem history file is unsafe or oversized.")
+            if os.name == "posix" and (
+                info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077
+            ):
+                raise ValueError("Command/redeem history file ownership or permissions are unsafe.")
+            chunks = []
+            remaining = MAX_BYTES + 1
+            while remaining:
+                chunk = os.read(fd, min(65536, remaining))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                remaining -= len(chunk)
+            raw = b"".join(chunks)
+            if len(raw) > MAX_BYTES:
+                raise ValueError("Command/redeem history exceeds the maximum size.")
+        finally:
+            os.close(fd)
         value = json.loads(raw.decode("utf-8"))
         retention_limit = value.get("retention_limit", self.max_records) if isinstance(value, dict) else None
         if (not isinstance(value, dict) or value.get("schema_version") != SCHEMA_VERSION
