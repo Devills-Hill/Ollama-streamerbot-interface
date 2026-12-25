@@ -209,12 +209,61 @@ import os
 import secrets
 import stat
 import threading
+from contextlib import contextmanager
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows
+    fcntl = None
+
+try:
+    import msvcrt
+except ImportError:  # pragma: no cover - POSIX
+    msvcrt = None
 
 _TRANSACTION_LOCK = threading.RLock()
 _TRANSACTION_MAX_BYTES = 16 * 1024
 _TRANSACTION_STATES = {"applying", "completed", "failed"}
 _PROCESS_BOOT_ID = secrets.token_hex(16)
+
+
+@contextmanager
+def _transaction_guard(marker_path: str | Path):
+    """Serialize coordinated recovery transactions across backend processes."""
+    target = Path(marker_path)
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    lock_path = target.with_name(target.name + ".lock")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(lock_path, flags, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise OSError("Coordinated recovery lock file is unsafe.")
+        if os.name == "posix" and (
+            info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077
+        ):
+            raise OSError("Coordinated recovery lock file ownership or permissions are unsafe.")
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        elif msvcrt is not None:  # pragma: no cover - Windows
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b"0")
+                os.fsync(fd)
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+        else:  # pragma: no cover - unsupported platform
+            raise OSError("No supported coordinated recovery process-lock primitive.")
+        try:
+            yield
+        finally:
+            if fcntl is not None:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            elif msvcrt is not None:  # pragma: no cover - Windows
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    finally:
+        os.close(fd)
 
 
 def _write_transaction_marker(path: str | Path, document: dict) -> None:
@@ -339,7 +388,7 @@ def apply_coordinated_recovery(
     """
     if confirmed is not True or not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
         raise ValueError("Exact coordinated recovery confirmation and preview identifier are required.")
-    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+    with _TRANSACTION_LOCK, _transaction_guard(marker_path), archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
         prior = read_coordinated_recovery_transaction(marker_path)
         if prior["status"] not in {"clear", "completed"} or prior.get("restart_required") is True:
             raise RecoveryAuditIntegrityError("An earlier coordinated recovery transaction is incomplete; manual recovery is required.")
@@ -514,7 +563,7 @@ def preview_coordinated_recovery_resolution(
     outbox,
 ) -> dict:
     """Preview finalization only when both durable components already match the recorded target."""
-    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+    with _TRANSACTION_LOCK, _transaction_guard(marker_path), archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
         transaction = read_coordinated_recovery_transaction(marker_path)
         if transaction.get("status") != "applying" or transaction.get("boot_id") == _PROCESS_BOOT_ID:
             raise RecoveryAuditIntegrityError("Only an interrupted transaction from an earlier process can be resolved.")
@@ -607,7 +656,7 @@ def finalize_coordinated_recovery_resolution(
 ) -> dict:
     if confirmed is not True or not isinstance(resolution_id, str) or not re.fullmatch(r"[0-9a-f]{64}", resolution_id):
         raise ValueError("Exact coordinated resolution confirmation and preview identifier are required.")
-    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+    with _TRANSACTION_LOCK, _transaction_guard(marker_path), archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
         preview = preview_coordinated_recovery_resolution(
             archive, checkpoint, outbox_backup, marker_path=marker_path,
             audit_store=audit_store, archive_recovery=archive_recovery,
@@ -645,7 +694,7 @@ def preview_coordinated_recovery_continuation(
     outbox,
 ) -> dict:
     """Preview repair of exactly one incomplete component; never retries a verified component."""
-    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+    with _TRANSACTION_LOCK, _transaction_guard(marker_path), archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
         transaction = read_coordinated_recovery_transaction(marker_path)
         if transaction.get("status") != "applying" or transaction.get("boot_id") == _PROCESS_BOOT_ID:
             raise RecoveryAuditIntegrityError("Continuation requires an interrupted transaction from an earlier process.")
@@ -779,7 +828,7 @@ def continue_coordinated_recovery(
 ) -> dict:
     if confirmed is not True or not isinstance(continuation_id, str) or not re.fullmatch(r"[0-9a-f]{64}", continuation_id):
         raise ValueError("Exact continuation confirmation and preview identifier are required.")
-    with _TRANSACTION_LOCK, archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
+    with _TRANSACTION_LOCK, _transaction_guard(marker_path), archive_recovery._lock, anchor_store._lock, outbox._lock, audit_store._lock:
         preview = preview_coordinated_recovery_continuation(
             archive, checkpoint, outbox_backup, marker_path=marker_path,
             audit_store=audit_store, archive_recovery=archive_recovery,
