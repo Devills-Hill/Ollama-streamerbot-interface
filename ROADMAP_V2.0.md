@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 Commands & Redeems per-profile diagnostic bound correction — implemented, untested:** source review found that inserting a new profile diagnostic above the 2,000-entry limit assigned the new entry a null timestamp before eviction. Because null timestamps sort as zero, the just-created entry was always selected as the oldest; the guard then declined to remove it, allowing the diagnostic map to grow without bound as new profile IDs arrived. Eviction now excludes the just-inserted key and always removes the least-recently-seen existing entry, preserving the 2,000-profile cap. No tests, compilation, build, browser or runtime checks were run per owner direction; bounded-churn acceptance remains open.
+
+
 **2026-12-25 Commands & Redeems worker health state — implemented, untested:** the dispatch diagnostics now expose an explicit `worker_health` value (`healthy` until an unexpected worker-boundary exception occurs, then `degraded`) and the Unix timestamp of the most recent contained worker failure. The cumulative error count and last exception class remain available, allowing operators to distinguish a running-but-degraded consumer pool from a healthy one and correlate the last failure without exposing exception messages or event data. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD diagnostic consumer compatibility and injected-failure acceptance remain open.
 
 
