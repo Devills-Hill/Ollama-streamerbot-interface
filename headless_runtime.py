@@ -196,6 +196,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_user_profile_lookup=self.get_twitch_user_profile,
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_viewer_count_lookup=self.get_twitch_channel_viewer_count,
+            twitch_subscriber_count_lookup=self.get_twitch_channel_subscriber_count,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -4027,6 +4028,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if len(streams) != 1 or streams[0].get("user_id") != broadcaster_id:
             raise RuntimeError("Twitch stream lookup returned an unexpected broadcaster.")
         return {"is_live": True, "viewer_count": streams[0]["viewer_count"]}
+
+    def get_twitch_channel_subscriber_count(self, broadcaster_id: str) -> int:
+        """Read the current Twitch subscriber total through the broadcaster's own grant."""
+        settings = self.settings_provider()
+        if settings.get("native_twitch_viewer_lookup_enabled") is not True:
+            raise PermissionError("Native Twitch viewer lookup is disabled.")
+        adapter = self.native_twitch_adapter
+        if adapter is None:
+            raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
+        return adapter.get_subscriber_count(broadcaster_id)
 
     def get_twitch_channel_info(self, broadcaster_id: str):
         """Return minimized public channel metadata when native viewer lookup is enabled."""

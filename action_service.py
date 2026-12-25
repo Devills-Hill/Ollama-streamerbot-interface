@@ -97,6 +97,7 @@ class NativeActionService:
         twitch_user_profile_lookup: Callable[..., Any] | None = None,
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
         twitch_viewer_count_lookup: Callable[..., Any] | None = None,
+        twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -161,6 +162,9 @@ class NativeActionService:
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
+        if twitch_subscriber_count_lookup is not None and not callable(twitch_subscriber_count_lookup):
+            raise ValueError("Twitch subscriber-count lookup must be callable.")
+        self.twitch_subscriber_count_lookup = twitch_subscriber_count_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
 
@@ -1624,6 +1628,40 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch viewer count could not be resolved.")
             return None
 
+        def twitch_channel_subscriber_count(config, context, cancellation):
+            """Read the broadcaster-authorized total subscriber count into local variables."""
+            if cancellation.is_set() or not callable(self.twitch_subscriber_count_lookup):
+                return StepExecutionOutcome("Native Twitch subscriber-count lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch subscriber lookup.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    broadcaster_lookup = context.arguments.lookup("broadcaster_id")
+                    channel_lookup = context.arguments.lookup("channel_id")
+                    broadcaster_id = (broadcaster_lookup.value if broadcaster_lookup.found
+                                      else channel_lookup.value if channel_lookup.found else None)
+                if not isinstance(broadcaster_id, str) or not re.fullmatch(r"[0-9]{1,32}", broadcaster_id):
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                count = self.twitch_subscriber_count_lookup(broadcaster_id)
+                if type(count) is not int or not 0 <= count <= 100_000_000:
+                    raise ValueError("Twitch subscriber-count response is invalid.")
+                base = config.get("variable_name", "twitchSubscribers")
+                context.variables.set(base, count)
+                context.variables.set(base + "Count", count)
+                context.variables.set("twitchSubscriberCount", count)
+                context.variables.set("twitchSubscriberCountFound", True)
+            except PermissionError:
+                context.variables.set("twitchSubscriberCountFound", False)
+                return StepExecutionOutcome("Native Twitch subscriber lookup is disabled or unauthorized.")
+            except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
+                context.variables.set("twitchSubscriberCountFound", False)
+                return StepExecutionOutcome("Twitch subscriber count could not be resolved.")
+            return None
+
         def twitch_channel_info(config, context, cancellation):
             """Fetch public broadcaster channel metadata and publish execution-local outputs."""
             if cancellation.is_set() or not callable(self.twitch_channel_info_lookup):
@@ -1724,6 +1762,7 @@ class NativeActionService:
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
+            ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
             ("points.definition.reset", points_definition_reset),

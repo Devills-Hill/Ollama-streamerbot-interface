@@ -738,6 +738,10 @@ The report's Python compile diagnostics identified malformed test source in five
 
 Implemented both documented Run Action modes. `run_immediately` defaults to true; inline mode retains shared-engine execution and returns child-local variables on successful completion. When false, the nested validated definition snapshot is admitted to its configured queue and the caller continues without waiting; child context is isolated and asynchronous variable writes are not merged back. Schema validation, editor toggle/help, Core parity and contract-gap records updated. Exact imported source selector/queue serialization and upstream collision semantics remain open. No tests, builds, browser or runtime checks were run per owner direction.
 
+### 2026-12-25 Native Twitch subscriber-count query — implemented, untested
+
+Added a read-only Native Actions workflow for the broadcaster's authoritative Twitch subscriber total. It uses the existing broadcaster OAuth grant and `channel:read:subscriptions`, requires the authenticated broadcaster ID to match the selected channel, requests only one record while reading the aggregate total, and discards individual subscriber records. The action is wired through the adapter, runtime, shared Native Actions executor, schema and editor. It is distinct from the application-owned sub-counter and does not infer totals from EventSub. Exact-HEAD, focused tests and live authorization remain unverified. Official contract: Twitch Helix Get Broadcaster Subscriptions; scope is already part of the required broadcaster grant.
+
 ## 5. Immediate next work package
 
 **P0.1 — Fast reproducible baseline, followed by full-suite characterization (deferred by owner until functionality-first implementation is complete).**

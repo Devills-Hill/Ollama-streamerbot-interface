@@ -20,6 +20,8 @@ from twitch_credentials import read_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
 from twitch_http import read_bounded_json
 
+SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/subscriptions"
+
 
 def _twitch_resource_key(account_id: str, resource_type: str, resource_id: str) -> str:
     """Return a canonical provider-neutral key for a Twitch-owned resource."""
@@ -361,6 +363,57 @@ class NativeTwitchProviderAdapter:
             # exited, so shutdown can be diagnosed and retried.
             raise RuntimeError("The Twitch EventSub worker did not stop cleanly.")
 
+    def get_subscriber_count(self, broadcaster_id: str) -> int:
+        """Read the authorized broadcaster's total subscriber count without retaining user records."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or broadcaster_id != self.broadcaster_user_id):
+            raise ValueError("A matching numeric Twitch broadcaster ID is required.")
+        oauth = self.broadcaster_oauth
+        if oauth is None:
+            raise PermissionError("The native Twitch broadcaster account is not connected.")
+        status = oauth.store.status()
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or "channel:read:subscriptions" not in scopes):
+            raise PermissionError("The broadcaster grant lacks subscriber-read authorization.")
+        try:
+            token = oauth.get_valid_access_token()
+            response = requests.get(
+                SUBSCRIPTIONS_URL,
+                params={"broadcaster_id": broadcaster_id, "first": 1},
+                headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise RuntimeError("Twitch subscriber lookup timed out.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch subscriber lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to subscriber information.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch subscriber lookup is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch subscriber service is temporarily unavailable.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the subscriber lookup.")
+            try:
+                payload = read_bounded_json(response, max_bytes=1_048_576)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch subscriber lookup returned invalid or oversized data.") from None
+        finally:
+            response.close()
+        if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
+                or len(payload["data"]) > 1 or type(payload.get("total")) is not int
+                or not 0 <= payload["total"] <= 100_000_000
+                or payload["total"] < len(payload["data"])):
+            raise RuntimeError("Twitch subscriber lookup returned an invalid response.")
+        return payload["total"]
+
     def capabilities(self) -> list[Capability]:
         connected = self.is_connected
         broadcaster_subscription_state = (
@@ -390,6 +443,7 @@ class NativeTwitchProviderAdapter:
             Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
             Capability("channel.ad_break.begin", subscription_capability("ad_breaks"), "Requires the broadcaster Twitch grant with channel:read:ads; availability reflects the latest EventSub ad-break subscription attempt. Reconnect the broadcaster grant if this scope is missing."),
             Capability("channel.subscription", subscription_capability("channel_subscriptions"), "Availability reflects the latest broadcaster channel-subscription EventSub attempt and matching broadcaster grant."),
+            Capability("channel.subscriber_count", "supported" if (self.broadcaster_oauth is not None and self.broadcaster_oauth.store.status().get("connected") is True and "channel:read:subscriptions" in self.broadcaster_oauth.store.status().get("scopes", [])) else "unsupported", "Reads only Twitch Helix total; requires the connected broadcaster grant with channel:read:subscriptions. Individual subscriber records are not retained."),
             Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
             Capability("chat.moderation",
                        "supported" if (self._moderation_client is not None
