@@ -64,6 +64,7 @@ class NativeDispatchService:
         self._profile_diagnostics: dict[str, dict[str, Any]] = {}
         self._worker_error_count = 0
         self._worker_last_error_type: str | None = None
+        self._worker_last_error_at: float | None = None
 
     def _record_diagnostic(self, profile: Any, outcome: str) -> None:
         """Keep bounded, privacy-safe per-profile operational counters in memory."""
@@ -116,7 +117,9 @@ class NativeDispatchService:
                       "worker_status": ("stopping" if self._worker_stop.is_set() and self.worker_count else
                                         "running" if self.worker_count else "stopped"),
                       "worker_error_count": self._worker_error_count,
+                      "worker_health": "degraded" if self._worker_error_count else "healthy",
                       "worker_last_error_type": self._worker_last_error_type,
+                      "worker_last_error_at": self._worker_last_error_at,
                       "history_status": "degraded" if self._history_error else ("enabled" if self.history_store else "disabled"),
                       "dedupe_status": dedupe_status}
             if isinstance(dedupe_snapshot, dict):
@@ -198,6 +201,7 @@ class NativeDispatchService:
                 with self._diagnostic_lock:
                     self._worker_error_count += 1
                     self._worker_last_error_type = type(exc).__name__[:80]
+                    self._worker_last_error_at = time.time()
                 continue
 
     def stop_workers(self, *, timeout: float = 5.0) -> bool:
