@@ -2061,3 +2061,37 @@ if __name__ == "__main__":
                 self.assertEqual(calls, [])
             finally:
                 service.shutdown()
+
+
+class NativeActionProviderScopedGlobalTests(unittest.TestCase):
+    def test_global_subactions_use_provider_platform_account_and_actor_identity(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            cancellation = threading.Event()
+            try:
+                first = {
+                    "provider": "provider-a", "platform": "twitch",
+                    "account_id": "broadcaster", "actor_id": "viewer",
+                }
+                second = {**first, "provider": "provider-b"}
+                for identity, value in ((first, 11), (second, 22)):
+                    context = ExecutionContext(arguments=identity)
+                    outcome = service.executors.get("global.set")(
+                        {"name": "score", "value": value, "scope": "user"},
+                        context, cancellation,
+                    )
+                    self.assertIsNone(outcome)
+                for identity, expected in ((first, 11), (second, 22)):
+                    context = ExecutionContext(arguments=identity)
+                    outcome = service.executors.get("global.get")(
+                        {"name": "score", "scope": "user", "variable_name": "loaded"},
+                        context, cancellation,
+                    )
+                    self.assertIsNone(outcome)
+                    self.assertEqual(context.variables.get("loaded"), expected)
+            finally:
+                service.shutdown()
