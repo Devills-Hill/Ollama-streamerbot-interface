@@ -6047,6 +6047,12 @@ void initialiseDashboardAccess();
      }else if(step.type==="quote.count"){
       row.append(make("p","Writes the number of currently stored quotes to quoteCount."));
       readStepConfig=()=>({});
+     }else if(step.type==="event.custom"){
+      const name=make("input");name.maxLength=128;name.value=step.config.event_name||"";
+      const useArgs=make("input");useArgs.type="checkbox";useArgs.checked=step.config.use_args===true;
+      row.append(make("label","Custom event name"),name,make("label","Replace %variables% in the event name"),useArgs,
+       make("p","Dispatches a local custom event to matching Custom Event triggers. Use Args resolves %name% from execution variables first, then action arguments. Custom-event chains are limited to eight dispatch levels."));
+      readStepConfig=()=>({event_name:name.value,use_args:useArgs.checked});
      }else if(step.type==="signal.send"){
       const name=make("input");name.maxLength=128;name.value=step.config.name||"";
       const include=make("input");include.type="checkbox";include.checked=step.config.include_arguments===true;
