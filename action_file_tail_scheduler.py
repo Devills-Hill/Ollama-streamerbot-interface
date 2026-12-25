@@ -175,13 +175,14 @@ class NativeActionFileTailScheduler:
                                 state = {
                                     "path": config.get("path"), "signature": signature,
                                     "offset": metadata.st_size, "pending": b"",
-                                    "line_number": 0,
+                                    "line_number": 0, "discarding_oversize": False,
                                 }
                                 self._states[key] = state
                             elif state["signature"] != signature or metadata.st_size < state["offset"]:
                                 state.update({
                                     "signature": signature, "offset": 0,
                                     "pending": b"", "line_number": 0,
+                                    "discarding_oversize": False,
                                 })
                         with os.fdopen(file_fd, "rb") as stream:
                             stream.seek(state["offset"])
