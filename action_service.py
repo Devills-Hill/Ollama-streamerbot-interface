@@ -932,9 +932,12 @@ class NativeActionService:
 
         def queue_set_blocking_state(config: Mapping[str, Any], context: ExecutionContext,
                                      cancellation: threading.Event):
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Queue state change was blocked by runtime safety policy.")
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Queue state change was blocked by runtime safety policy.")
                 self.scheduler.set_blocking_state(config.get("queue_id", "default"), config.get("state", "Enabled"))
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Action queue blocking state could not be changed; check the queue ID and state.")
@@ -942,11 +945,14 @@ class NativeActionService:
 
         def queue_pause(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event):
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Queue pause was blocked by runtime safety policy.")
             queue_id = config.get("queue_id", "default")
             clear_pending = config.get("clear_pending", False)
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Queue pause was blocked by runtime safety policy.")
                 self.scheduler.pause(queue_id, clear_pending=clear_pending)
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Action queue could not be paused; check the queue ID and clear-pending setting.")
@@ -954,10 +960,13 @@ class NativeActionService:
 
         def queue_resume(config: Mapping[str, Any], context: ExecutionContext,
                          cancellation: threading.Event):
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Queue resume was blocked by runtime safety policy.")
             queue_id = config.get("queue_id", "default")
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Queue resume was blocked by runtime safety policy.")
                 self.scheduler.resume(queue_id)
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Action queue could not be resumed; check the queue ID.")
@@ -965,10 +974,13 @@ class NativeActionService:
 
         def queue_clear(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event):
-            if cancellation.is_set():
-                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Queue clear was blocked by runtime safety policy.")
             queue_id = config.get("queue_id", "default")
             try:
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Queue clear was blocked by runtime safety policy.")
                 self.scheduler.clear_pending(queue_id)
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Pending actions could not be cleared; check the queue ID.")
