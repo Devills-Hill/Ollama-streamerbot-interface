@@ -9,7 +9,7 @@
 | Reference operation | Reference contract | Native disposition |
 | Get Channel Information (supporting read primitive) | Public broadcaster name, language, game/category, title, delay, tags, content-classification labels and branded-content flag. | Implemented as `twitch.channel.info` via Helix `GET /helix/channels`, with explicit broadcaster identity, app-token auth, bounded response validation and execution-local output variables. Untested; not one of the historical five write/count sub-actions. |
 |---|---|---|
-| Add Viewer Count | Populate integer `viewerCount` with current live viewer count. | No current-channel viewer-count query or action output identified. EventSub raid events carry a raid viewer count, which is not the channel's current concurrent viewer count. |
+| Add Viewer Count | Populate integer `viewerCount` with current live viewer count. | Implemented as `twitch.channel.viewer_count` using Helix `GET /helix/streams`, explicit broadcaster identity, validated current `viewer_count`, and explicit offline result (`isLive=false`, count 0). Untested; not release-accepted. |
 | Create Clip | Optional title; duration 5–60 seconds (default 30); success, clip ID, creation time and URL outputs. | No clip-creation action, Helix clips transport or equivalent output contract identified. |
 | Create Stream Marker | Optional description; success, marker ID, creation time, description and VOD position outputs. Requires VOD availability. | No stream-marker action or Helix marker transport identified. |
 | Set Channel Branded Content | Enabled/Disabled/Toggle state; success output. | No channel branded-content action or transport identified. |
@@ -53,4 +53,4 @@
   - `set-channel-title.md`
 - Current `action_definitions.py`, `action_execution.py`, `twitch_helix.py`, `twitch_eventsub.py` and `provider_contracts.py` on `develop`.
 
-The public channel metadata read path is now implemented in `twitch_helix.py`, wired through `HeadlessChatbotRuntime` and `NativeActionService`, validated as `twitch.channel.info`, and exposed in the Actions editor. It remains untested and does not close any of the historical mutation/count operations. Official endpoint contract: https://dev.twitch.tv/docs/api/reference/channels. No tests were executed.
+The public channel metadata read path is implemented as `twitch.channel.info`; current live viewer count is implemented as `twitch.channel.viewer_count`. Both are wired through `HeadlessChatbotRuntime` and `NativeActionService`, validated in action definitions, and exposed in the Actions editor. Both remain untested. Viewer count closes the Add Viewer Count read operation only; the remaining channel mutation/clip/marker operations are still outstanding. Official endpoint contract: https://dev.twitch.tv/docs/api/reference/channels. No tests were executed.
