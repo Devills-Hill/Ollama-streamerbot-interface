@@ -20232,3 +20232,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **2026-12-25 Native Actions timer tick failure backoff — implemented, untested:** failures that escape per-trigger isolation (for example, a definition-store snapshot failure) now use stop-aware exponential backoff, doubling from the configured poll interval to a 30-second ceiling. A successful tick resets the delay. This prevents a persistently failing runtime dependency from being hammered at the normal polling rate while keeping shutdown responsive and the timer worker recoverable. No tests, compilation, build, browser or runtime checks were run by owner direction; injected snapshot-failure, recovery and shutdown acceptance remain open.
+
+
+**2026-12-25 Native Actions timer diagnostic synchronization — implemented, untested:** the timer worker's outer tick-failure handler now publishes `last_error` while holding the scheduler state lock, matching the lock used by `snapshot()` and other timer diagnostic writers. This removes an unsynchronized worker-to-diagnostics state publication path while keeping logging outside the lock. No tests, compilation, build, browser or runtime checks were run by owner direction; concurrent snapshot/failure and shutdown acceptance remain open.
