@@ -108,6 +108,18 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.disconnect()
             self.assertEqual(socket.stopped, 1)
 
+    def test_reconnecting_and_handoff_are_not_reported_as_connected(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            adapter.connect()
+            for state in ("reconnecting", "handoff", "connecting"):
+                with self.subTest(state=state):
+                    socket.state = state
+                    self.assertFalse(adapter.is_connected)
+            socket.state = "connected"
+            self.assertTrue(adapter.is_connected)
+
     def test_missing_chat_scope_prevents_socket_start(self):
         with tempfile.TemporaryDirectory() as root:
             oauth = FakeOAuth()
