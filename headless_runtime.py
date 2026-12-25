@@ -3678,6 +3678,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             "to_broadcaster_user_login": data.get("to_broadcaster_login", ""),
                             "to_broadcaster_user_name": data.get("to_broadcaster_name", ""),
                             "viewers": data.get("viewers"),
+                            "shared_chat": data.get("shared_chat") is True,
+                            "raid_notice_type": data.get("raid_notice_type"),
+                            "source_broadcaster_user_id": (
+                                data.get("source_broadcaster", {}).get("userId")
+                                if isinstance(data.get("source_broadcaster"), dict) else None
+                            ),
+                            "source_broadcaster_user_login": (
+                                data.get("source_broadcaster", {}).get("userLogin")
+                                if isinstance(data.get("source_broadcaster"), dict) else None
+                            ),
+                            "source_broadcaster_user_name": (
+                                data.get("source_broadcaster", {}).get("userName")
+                                if isinstance(data.get("source_broadcaster"), dict) else None
+                            ),
                         },
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),

@@ -128,6 +128,17 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "to_broadcaster_login": data.get("to_broadcaster_user_login"),
                 "to_broadcaster_name": data.get("to_broadcaster_user_name"),
                 "viewers": viewers,
+                "shared_chat": data.get("shared_chat", False) is True,
+                "raid_notice_type": data.get("raid_notice_type"),
+                "source_broadcaster": (
+                    {"userId": data.get("source_broadcaster_user_id"),
+                     "userLogin": data.get("source_broadcaster_user_login"),
+                     "userName": data.get("source_broadcaster_user_name")}
+                    if isinstance(data.get("source_broadcaster_user_id"), str)
+                    and isinstance(data.get("source_broadcaster_user_login"), str)
+                    and isinstance(data.get("source_broadcaster_user_name"), str)
+                    else None
+                ),
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id},
             },
         }

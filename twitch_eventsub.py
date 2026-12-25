@@ -530,7 +530,12 @@ def build_chat_notification_subscription(*, broadcaster_user_id: str, bot_user_i
 
 def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
                                             broadcaster_user_id: str) -> NormalizedEvent | None:
-    """Normalize structured Shared Chat raids; never turn system text into chat input."""
+    """Normalize structured raid notices from channel.chat.notification.
+
+    Twitch uses raid for a notice in the subscribed channel and shared_chat_raid
+    when the notice belongs to another participant in the shared-chat session.
+    Both carry the same nested raid identity. Never infer a raider from text.
+    """
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != CHAT_NOTIFICATION_TYPE:
@@ -542,26 +547,62 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
     event = _object(payload.get("event"), "chat notification event")
     if event.get("broadcaster_user_id") != broadcaster_user_id:
         raise TwitchEventSubError("EventSub chat notification is for a different broadcaster.")
-    if event.get("notice_type") != "shared_chat_raid":
+    notice_type = event.get("notice_type")
+    if notice_type not in {"raid", "shared_chat_raid"}:
         return None
-    raid = _object(event.get("shared_chat_raid"), "shared chat raid")
-    source_id, source_login, source_name = raid.get("user_id"), raid.get("user_login"), raid.get("user_name")
+    raid_field = "shared_chat_raid" if notice_type == "shared_chat_raid" else "raid"
+    raid = _object(event.get(raid_field), raid_field)
+    raider_id, raider_login, raider_name = (
+        raid.get("user_id"), raid.get("user_login"), raid.get("user_name"),
+    )
     viewers = raid.get("viewer_count")
-    if (not all(isinstance(value, str) and value.strip() and len(value) <= 256 for value in (source_id, source_login, source_name))
-            or isinstance(viewers, bool) or not isinstance(viewers, int) or not 0 <= viewers <= 10000000):
-        raise TwitchEventSubError("EventSub shared chat raid details are invalid.")
+    if (not all(isinstance(value, str) and value.strip() and len(value) <= 256
+                for value in (raider_id, raider_login, raider_name))
+            or isinstance(viewers, bool) or not isinstance(viewers, int)
+            or not 0 <= viewers <= 10000000):
+        raise TwitchEventSubError("EventSub raid notice details are invalid.")
+
+    # These fields identify the channel whose chat originated the notice;
+    # they are not the broadcaster who performed the raid.
+    origin_values = (
+        event.get("source_broadcaster_user_id"),
+        event.get("source_broadcaster_user_login"),
+        event.get("source_broadcaster_user_name"),
+    )
+    if any(value is not None for value in origin_values) and not all(
+        isinstance(value, str) and value.strip() and len(value) <= 256
+        for value in origin_values
+    ):
+        raise TwitchEventSubError("EventSub shared-chat source broadcaster identity is incomplete.")
+    target_login = event.get("broadcaster_user_login")
+    target_name = event.get("broadcaster_user_name")
+    for value in (target_login, target_name):
+        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
+            raise TwitchEventSubError("EventSub raid target broadcaster identity is invalid.")
     timestamp = metadata.get("message_timestamp")
     if timestamp is not None and (not isinstance(timestamp, str) or len(timestamp) > 80):
         raise TwitchEventSubError("EventSub timestamp is invalid.")
-    return NormalizedEvent(provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
-        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=source_id,
-        occurred_at=timestamp, delivery_id=delivery_id, data={
-            "from_broadcaster_user_id": source_id, "from_broadcaster_user_login": source_login,
-            "from_broadcaster_user_name": source_name, "to_broadcaster_user_id": broadcaster_user_id,
-            "to_broadcaster_user_login": event.get("broadcaster_user_login"),
-            "to_broadcaster_user_name": event.get("broadcaster_user_name"),
-            "viewers": viewers, "shared_chat": True,
-            "source_broadcaster_user_id": event.get("source_broadcaster_user_id")})
+
+    shared_chat = notice_type == "shared_chat_raid" or origin_values[0] is not None
+    return NormalizedEvent(
+        provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=raider_id, occurred_at=timestamp, delivery_id=delivery_id,
+        data={
+            "from_broadcaster_user_id": raider_id,
+            "from_broadcaster_user_login": raider_login,
+            "from_broadcaster_user_name": raider_name,
+            "to_broadcaster_user_id": broadcaster_user_id,
+            "to_broadcaster_user_login": target_login,
+            "to_broadcaster_user_name": target_name,
+            "viewers": viewers,
+            "shared_chat": shared_chat,
+            "raid_notice_type": notice_type,
+            "source_broadcaster_user_id": origin_values[0],
+            "source_broadcaster_user_login": origin_values[1],
+            "source_broadcaster_user_name": origin_values[2],
+        },
+    )
 
 def normalize_chat_notification(frame: dict[str, Any], *,
                                 broadcaster_user_id: str,
