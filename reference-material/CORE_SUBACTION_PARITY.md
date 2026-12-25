@@ -91,7 +91,7 @@
 | `core/system/run-a-program` | Run a Program | No verified native mapping; unsupported for compatibility claims. |
 | `core/system/toast-notification` | Toast Notification | No verified native mapping; unsupported for compatibility claims. |
 | `core/timers/set-timer-state` | Set Timer State | `action.set_timer_state` — Enabled/Disabled/Toggle for one `timer.interval` trigger by stable parent action ID + trigger ID. Definition-store revision updates are observed by the timer scheduler; disabling drops the timer, re-enabling starts a fresh full interval. Native analogue; exact upstream selection/serialization and live scheduling acceptance remain open. |
-| `core/triggers/custom-event-trigger` | Trigger Custom Event | No verified native mapping; unsupported for compatibility claims. |
+| `core/triggers/custom-event-trigger` | Trigger Custom Event | `event.custom` plus `custom.event` trigger — dispatches bounded local named events through the normalized event router; optional `%name%` replacement resolves execution variables before action arguments; exact-name matching and eight-level recursion guard. Native analogue only; Streamer.bot custom-code integration and exact imported argument serialization remain unsupported/unverified. |
 | `core/triggers/set-trigger-state` | Set Trigger State | `action.set_trigger_state` — enable/disable/toggle a trigger by stable parent action ID + trigger ID; revisioned definition-store write and editor selector. Native analogue; exact upstream serialized contract and live scheduler acceptance remain unverified. |
 | `core/users/clear-users-from-group` | Clear Users From Group | No verified native mapping; unsupported for compatibility claims. |
 | `core/voice-control/set-voice-control-command-state` | Set Voice Control Command State | No verified native mapping; unsupported for compatibility claims. |
@@ -102,8 +102,8 @@
 Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md), [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md), [`CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`](CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md) and [`CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md`](CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md), plus [`CORE_MIDI_NETWORK_CONTRACT_GAPS.md`](CORE_MIDI_NETWORK_CONTRACT_GAPS.md), [`CORE_POINTS_REWARDS_CONTRACT_GAPS.md`](CORE_POINTS_REWARDS_CONTRACT_GAPS.md), [`CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md`](CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md) and [`CORE_VOICE_CONTROL_CONTRACT_GAPS.md`](CORE_VOICE_CONTROL_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the 15 control-plane entries and 13 file/global/custom-code entries have no exact native matches. Four control-flow/input entries still have no exact or partial behavioral matches; Break, Loop Break, Loop Continue, While, Switch, Comment and Get Input now have native analogues, with exact upstream behavior unverified. Per-queue pause/resume is only a low-level partial capability. No source-compatible or behaviorally verified parity is claimed.
 
 - Reference inventory: **82** Core sub-actions.
-- Entries with a broad native analogue in the current matrix: **58** (source/behavior compatibility remains unverified).
-- Entries with no verified direct native mapping: **24**.
+- Entries with a broad native analogue in the current matrix: **59** (source/behavior compatibility remains unverified).
+- Entries with no verified direct native mapping: **23**.
 - This matrix intentionally does not mark any entry “compatible” or “behaviorally verified”.
 - Core actions involving arbitrary C# execution, process launch, keyboard input, network/UDP, file writes, points/economy, timers, queues, audio, MIDI, globals and local signals require individual threat, permission, capability and contract review before native support is considered.
 
