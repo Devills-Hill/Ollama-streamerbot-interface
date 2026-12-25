@@ -7,6 +7,7 @@ it never constructs a provider adapter or network/inference client.
 from __future__ import annotations
 
 import json
+import random
 import tempfile
 import threading
 import time
@@ -120,6 +121,27 @@ def replay_event_fixture(
     return results
 
 
+def _validate_random_seed(seed: Any) -> int:
+    if isinstance(seed, bool) or not isinstance(seed, int) or not -(2 ** 63) <= seed < 2 ** 63:
+        raise ValueError("Offline replay random seed must be a signed 64-bit integer.")
+    return seed
+
+
+def _seeded_random_source_factory(seed: int):
+    """Create one reproducible, isolated RNG stream per admitted action invocation."""
+    counter = 0
+    lock = threading.Lock()
+
+    def create() -> random.Random:
+        nonlocal counter
+        with lock:
+            invocation = counter
+            counter += 1
+        return random.Random(seed + invocation)
+
+    return create
+
+
 def _reject_nondeterministic_steps(steps: Any) -> None:
     if not isinstance(steps, list):
         return
@@ -128,9 +150,11 @@ def _reject_nondeterministic_steps(steps: Any) -> None:
             continue
         kind = step.get("type")
         config = step.get("config", {})
-        if kind in {"random.number", "file.read_random_line"} or (kind == "group" and isinstance(config, dict)
-                                       and config.get("random") is True):
-            raise ValueError("Offline execution replay does not allow nondeterministic random sub-actions.")
+        # Random-number, random-delay and random-line primitives now use the
+        # invocation's seeded RNG in replay. Randomized group branch selection
+        # remains excluded until its separate selection contract is injectable.
+        if kind == "group" and isinstance(config, dict) and config.get("random") is True:
+            raise ValueError("Offline execution replay does not allow randomized group selection.")
         _reject_nondeterministic_steps(step.get("children", []))
         _reject_nondeterministic_steps(step.get("else_children", []))
 
@@ -140,6 +164,7 @@ def execute_event_fixture(
     definitions: list[dict[str, Any]],
     *,
     max_wait_seconds: float = 5.0,
+    random_seed: int = 0,
 ) -> dict[str, Any]:
     """Run fixture events through the native action queue with a local-only output sink.
 
@@ -154,6 +179,7 @@ def execute_event_fixture(
             or not 0.05 <= max_wait_seconds <= 30.0):
         raise ValueError("Offline replay wait must be between 0.05 and 30 seconds.")
 
+    seed = _validate_random_seed(random_seed)
     events = parse_event_fixture(raw)
     fake_outputs: list[dict[str, str]] = []
     output_lock = threading.Lock()
@@ -200,6 +226,7 @@ def execute_event_fixture(
             # No moderation callbacks are provided: moderation actions fail closed.
             moderation_timeout=None, moderation_action=None,
             file_root=action_files_root,
+            random_source_factory=_seeded_random_source_factory(seed),
         )
         event_results: list[dict[str, Any]] = []
         all_job_ids: list[str] = []
@@ -262,6 +289,7 @@ def execute_runtime_event_fixture(
     *,
     runtime_settings: dict[str, Any] | None = None,
     max_wait_seconds: float = 5.0,
+    random_seed: int = 0,
 ) -> dict[str, Any]:
     """Replay supported native Twitch events through HeadlessRuntime and its output gate.
 
@@ -278,6 +306,7 @@ def execute_runtime_event_fixture(
     if (isinstance(max_wait_seconds, bool) or not isinstance(max_wait_seconds, (int, float))
             or not 0.05 <= max_wait_seconds <= 30.0):
         raise ValueError("Offline replay wait must be between 0.05 and 30 seconds.")
+    seed = _validate_random_seed(random_seed)
     # Let the production Twitch event mapper define the supported event
     # boundary. Unsupported event types fail closed during queue admission.
     events = parse_event_fixture(raw)
@@ -336,6 +365,7 @@ def execute_runtime_event_fixture(
             _reject_nondeterministic_steps(saved_action.get("subactions", []))
 
         runtime.native_twitch_adapter = FakeConnectedAdapter()
+        runtime.native_action_service.random_source_factory = _seeded_random_source_factory(seed)
         consumer_error_count_before = runtime._event_consumer_error_count
         handled_event_count_before = runtime._handled_events
         duplicate_suppressions = {"count": 0}
