@@ -364,6 +364,9 @@ def execute_runtime_event_fixture(
         runtime.native_twitch_adapter = FakeConnectedAdapter()
         runtime.native_action_service.random_source_factory = _seeded_random_source_factory(seed)
         consumer_error_count_before = runtime._event_consumer_error_count
+        dropped_event_count_before = runtime._dropped_events
+        overflow_dropped_count_before = runtime._overflow_dropped_events
+        stale_event_count_before = runtime._stale_connection_events
         handled_event_count_before = runtime._handled_events
         duplicate_suppressions = {"count": 0}
         duplicate_count_lock = threading.Lock()
@@ -465,6 +468,24 @@ def execute_runtime_event_fixture(
                 raise TimeoutError("Offline runtime replay did not finish within its bounded wait.")
             with captured_lock:
                 output_snapshot = list(captured)
+            # Capture queue pressure and loss counters at the same completed
+            # replay boundary as the output snapshot. Keep this explicit and
+            # bounded rather than returning the full runtime snapshot, which
+            # also contains unrelated operator/account state.
+            queue_diagnostics = runtime._event_queue_diagnostics_snapshot()
+            replay_diagnostics = {
+                **queue_diagnostics,
+                "events_dropped": max(0, runtime._dropped_events - dropped_event_count_before),
+                "overflow_events_dropped": max(
+                    0, runtime._overflow_dropped_events - overflow_dropped_count_before
+                ),
+                "stale_connection_events": max(
+                    0, runtime._stale_connection_events - stale_event_count_before
+                ),
+                "event_consumer_errors": max(
+                    0, runtime._event_consumer_error_count - consumer_error_count_before
+                ),
+            }
             return {
                 "events_admitted": len(admitted),
                 # Report this replay's work, not the runtime's cumulative
@@ -479,6 +500,7 @@ def execute_runtime_event_fixture(
                 } for item in jobs_by_id.values()],
                 "fake_outputs": output_snapshot,
                 "fake_output_count": len(output_snapshot),
+                "diagnostics": replay_diagnostics,
                 "runtime_connected": runtime.connected.is_set(),
                 "stream_live": runtime.stream_live.is_set(),
                 "provider_transports_used": False,
