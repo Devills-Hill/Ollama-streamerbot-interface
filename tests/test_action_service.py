@@ -51,6 +51,35 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_points_award_rechecks_safety_immediately_before_ledger_mutation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            calls = []
+            checks = {"count": 0}
+            def safety_check():
+                checks["count"] += 1
+                return checks["count"] == 1
+            service.points_store.award = lambda *args, **kwargs: calls.append(args)
+            try:
+                context = ExecutionContext(
+                    arguments={"platform": "twitch", "actor_id": "viewer-a"},
+                    metadata={"_native_action_safety_check": safety_check},
+                )
+                outcome = service.executors.get("points.award")(
+                    {"definition_id": "credits", "amount": 10},
+                    context, threading.Event(),
+                )
+                self.assertIsNotNone(outcome)
+                self.assertEqual(checks["count"], 2)
+                self.assertEqual(calls, [])
+                self.assertIs(context.variables.lookup("success").value, False)
+            finally:
+                service.shutdown()
+
     def test_points_transfer_rechecks_safety_immediately_before_ledger_mutation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
