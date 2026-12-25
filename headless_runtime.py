@@ -195,6 +195,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             global_variable_store=self.action_global_variable_store,
             twitch_user_profile_lookup=self.get_twitch_user_profile,
             twitch_channel_info_lookup=self.get_twitch_channel_info,
+            twitch_viewer_count_lookup=self.get_twitch_channel_viewer_count,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -4014,6 +4015,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._native_twitch_helix_client = TwitchHelixClient(client_id, token_provider)
             self._native_twitch_credential_id = client_id
         return self._native_twitch_helix_client
+
+    def get_twitch_channel_viewer_count(self, broadcaster_id: str) -> dict[str, Any]:
+        """Return live viewer count from the current Helix stream result; offline is explicitly zero."""
+        settings = self.settings_provider()
+        if settings.get("native_twitch_viewer_lookup_enabled") is not True:
+            raise PermissionError("Native Twitch viewer lookup is disabled.")
+        streams = self._get_native_twitch_helix_client().get_streams(user_ids=[broadcaster_id])
+        if not streams:
+            return {"is_live": False, "viewer_count": 0}
+        if len(streams) != 1 or streams[0].get("user_id") != broadcaster_id:
+            raise RuntimeError("Twitch stream lookup returned an unexpected broadcaster.")
+        return {"is_live": True, "viewer_count": streams[0]["viewer_count"]}
 
     def get_twitch_channel_info(self, broadcaster_id: str):
         """Return minimized public channel metadata when native viewer lookup is enabled."""
