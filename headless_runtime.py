@@ -448,7 +448,37 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "provider_state": self.native_twitch_state,
             }
 
+    def _event_queue_diagnostics_snapshot(self) -> dict[str, Any]:
+        """Capture a coherent, lock-protected view of both FIFO admission tiers."""
+        with self._event_admission_lock:
+            primary_depth = self.event_queue.qsize()
+            overflow_depth = len(self._event_overflow)
+            primary_capacity = self.event_queue.maxsize
+            overflow_capacity = self._event_overflow_capacity
+            total_depth = primary_depth + overflow_depth
+            total_capacity = primary_capacity + overflow_capacity
+            utilization = total_depth / total_capacity if total_capacity else 1.0
+            if total_depth >= total_capacity:
+                pressure = "saturated"
+            elif overflow_depth:
+                pressure = "overflowing"
+            elif primary_depth >= primary_capacity:
+                pressure = "primary_full"
+            else:
+                pressure = "normal"
+            return {
+                "event_queue_depth": total_depth,
+                "event_queue_primary_depth": primary_depth,
+                "event_queue_overflow_depth": overflow_depth,
+                "event_queue_capacity": total_capacity,
+                "event_queue_primary_capacity": primary_capacity,
+                "event_queue_overflow_capacity": overflow_capacity,
+                "event_queue_utilization": round(utilization, 4),
+                "event_queue_pressure": pressure,
+            }
+
     def snapshot(self) -> dict[str, Any]:
+        event_queue_diagnostics = self._event_queue_diagnostics_snapshot()
         # Adapter capability discovery may execute provider-owned code and can
         # block on lifecycle locks. Never hold the runtime state lock while
         # querying the registry: dashboard polling must not stall event intake,
@@ -484,12 +514,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "overflow_dropped_events": self._overflow_dropped_events,
                     "stale_connection_events": self._stale_connection_events,
                     "event_consumer_errors": self._event_consumer_error_count,
-                    "event_queue_depth": self.event_queue.qsize() + len(self._event_overflow),
-                    "event_queue_primary_depth": self.event_queue.qsize(),
-                    "event_queue_overflow_depth": len(self._event_overflow),
-                    "event_queue_capacity": self.event_queue.maxsize + self._event_overflow_capacity,
-                    "event_queue_primary_capacity": self.event_queue.maxsize,
-                    "event_queue_overflow_capacity": self._event_overflow_capacity,
+                    **event_queue_diagnostics,
                     "chat_messages_seen": self._chat_messages_seen,
                     "generation_active": self._generation_active,
                     "current_viewer": self._current_viewer,
