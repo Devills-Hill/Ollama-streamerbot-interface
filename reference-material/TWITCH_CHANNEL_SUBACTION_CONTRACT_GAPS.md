@@ -7,20 +7,20 @@
 ## Reference inventory
 
 | Reference operation | Reference contract | Native disposition |
-| Get Channel Information (supporting read primitive) | Public broadcaster name, language, game/category, title, delay, tags, content-classification labels and branded-content flag. | Implemented as `twitch.channel.info` via Helix `GET /helix/channels`, with explicit broadcaster identity, app-token auth, bounded response validation and execution-local output variables. Untested; not one of the historical five write/count sub-actions. |
 |---|---|---|
+| Get Channel Information (supporting read primitive) | Public broadcaster name, language, game/category, title, delay, tags, content-classification labels and branded-content flag. | Implemented as `twitch.channel.info` via Helix `GET /helix/channels`, with explicit broadcaster identity, app-token auth, bounded response validation and execution-local output variables. Untested; not one of the historical five write/count sub-actions. |
 | Add Viewer Count | Populate integer `viewerCount` with current live viewer count. | Implemented as `twitch.channel.viewer_count` using Helix `GET /helix/streams`, explicit broadcaster identity, validated current `viewer_count`, and explicit offline result (`isLive=false`, count 0). Untested; not release-accepted. |
 | Create Clip | Optional title; duration 5–60 seconds (default 30); success, clip ID, creation time and URL outputs. | No clip-creation action, Helix clips transport or equivalent output contract identified. |
 | Create Stream Marker | Optional description; success, marker ID, creation time, description and VOD position outputs. Requires VOD availability. | No stream-marker action or Helix marker transport identified. |
 | Set Channel Branded Content | Enabled/Disabled/Toggle state; success output. | No channel branded-content action or transport identified. |
-| Set Channel Game | String or selected game source; resolve game name/ID/box art; success and game outputs. | Native Helix client currently resolves viewer identities; no game catalogue lookup or channel-category mutation identified. |
+| Set Channel Game | String or selected game source; resolve game name/ID/box art; success and game outputs. | Native Helix client currently resolves viewer identities and reads channel metadata; no game catalogue lookup or channel-category mutation identified. |
 | Set Channel Title | New title; success output. | No channel-information update action or transport identified. |
 
 ## Existing native capabilities and limits
 
 - `twitch_helix.py` provides bounded user/profile lookup, viewer identity resolution and read-only public channel metadata via `GET /helix/channels`. It does not establish support for channel information updates, game catalogue search, clip creation or stream markers.
 - `twitch_eventsub.py` normalizes provider events, including raid events with a raid-specific viewer count. That event field must not be reused as a live-channel concurrent viewer count.
-- `action_definitions.py` does not expose action types for viewer count, clip creation, stream markers, branded-content state, channel category or channel title.
+- `action_definitions.py` now exposes read-only `twitch.channel.viewer_count` and `twitch.channel.info` operations. It still does not expose clip creation, stream markers, branded-content mutation, channel category mutation or channel title mutation.
 - The inspected action engine remains a sequential allowlisted executor and explicitly is not wired to HTTP/provider events/queues/chat output. A transport or schema addition alone would not prove executable support.
 
 ## Contract and safety requirements
