@@ -1204,7 +1204,7 @@ class JournalRestoreBackupDurabilityUncertain(OSError):
         self.sha256 = sha256
 
 
-def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
+def _restore_journal_evidence_unlocked(directory: str | Path, active_path: str | Path, filename: str,
                              expected_evidence_sha256: str, expected_active_sha256: str) -> dict[str, Any]:
     """Install a validated evidence copy only after preview-bound operator confirmation.
 
@@ -1488,6 +1488,20 @@ def restore_journal_evidence(directory: str | Path, active_path: str | Path, fil
                 ) from exc
             raise
 
+
+
+def restore_journal_evidence(directory: str | Path, active_path: str | Path, filename: str,
+                             expected_evidence_sha256: str, expected_active_sha256: str) -> dict[str, Any]:
+    """Restore evidence while holding the same cross-process lock as journal writes."""
+    journal = ActionInvocationJournal.__new__(ActionInvocationJournal)
+    journal.path = Path(active_path)
+    journal.lock_path = journal.path.with_name(journal.path.name + ".lock")
+    journal._lock = threading.RLock()
+    with journal._guard():
+        return _restore_journal_evidence_unlocked(
+            directory, active_path, filename,
+            expected_evidence_sha256, expected_active_sha256,
+        )
 
 
 class UnavailableActionInvocationJournal:
