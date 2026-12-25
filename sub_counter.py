@@ -154,6 +154,48 @@ class SubCounterStore:
             self._write(doc)
             return dict(row)
 
+    def reset(self, channel_id: str) -> dict[str, int]:
+        """Explicitly reset one channel's counter and rollover history."""
+        key = _scope(channel_id)
+        with self._locked():
+            doc = self._read()
+            doc["channels"].pop(key, None)
+            self._write(doc)
+            return self._empty()
+
+    def export_channel(self, channel_id: str) -> dict[str, Any]:
+        """Return a versioned, portable single-channel backup envelope."""
+        key = _scope(channel_id)
+        with self._locked():
+            row = dict(self._read()["channels"].get(key, self._empty()))
+            return {"format": "localcast.sub-counter", "schema_version": SCHEMA_VERSION,
+                    "channel_id": key, "counter": row}
+
+    def import_channel(self, channel_id: str, snapshot: Any) -> dict[str, int]:
+        """Validate and atomically replace one channel from a portable envelope."""
+        key = _scope(channel_id)
+        if not isinstance(snapshot, dict) or set(snapshot) != {
+            "format", "schema_version", "channel_id", "counter"
+        }:
+            raise ValueError("Sub-counter import envelope is invalid.")
+        if snapshot["format"] != "localcast.sub-counter" or snapshot["schema_version"] != SCHEMA_VERSION:
+            raise ValueError("Sub-counter import format or version is unsupported.")
+        if _scope(snapshot["channel_id"]) != key:
+            raise ValueError("Imported channel_id must match the selected channel.")
+        row = snapshot["counter"]
+        if not isinstance(row, dict) or set(row) != {"count", "rollover", "rollover_count"}:
+            raise ValueError("Imported counter record is invalid.")
+        clean = {
+            "count": _integer(row["count"], "Counter count"),
+            "rollover": _integer(row["rollover"], "Counter rollover"),
+            "rollover_count": _integer(row["rollover_count"], "Counter rollover count"),
+        }
+        with self._locked():
+            doc = self._read()
+            doc["channels"][key] = clean
+            self._write(doc)
+            return dict(clean)
+
     def increment(self, channel_id: str, amount: int = 1, *, rollover_at: int = 0) -> dict[str, int]:
         key = _scope(channel_id)
         delta = _integer(amount, "Increment", minimum=1)
