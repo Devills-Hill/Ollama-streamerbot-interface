@@ -161,7 +161,6 @@ def _reject_nondeterministic_steps(steps: Any) -> None:
             kind == "random.number"
             or kind == "file.read_random_line"
             or (kind == "delay" and config.get("random") is True)
-            or (kind == "group" and config.get("random") is True)
             or (kind == "quote.get" and config.get("mode", "random") == "random")
         )
         if nondeterministic:
