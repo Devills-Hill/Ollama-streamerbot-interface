@@ -5998,7 +5998,7 @@ void initialiseDashboardAccess();
       const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"pointsAwardedUsers";
       row.append(make("label","Points definition ID"),definition,make("label","Application membership group (current provider account only; maximum 1000 members)"),group,
        make("label","Amount (integer or %variable%)"),amount,make("label","Output variable (number of recipients)"),variable);
-      readStepConfig=()=>({definition_id:definition.value,group_id:group.value,amount:/^\\d+$/.test(amount.value.trim())?Number(amount.value):amount.value,variable_name:variable.value});
+      readStepConfig=()=>({definition_id:definition.value,group_id:group.value,amount:/^\d+$/.test(amount.value.trim())?Number(amount.value):amount.value,variable_name:variable.value});
      }else if(["points.get","points.user_multiplier.get","points.check","points.award","points.spend","points.set","points.update","points.reset","points.delete"].includes(step.type)){
       const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
       const platform=make("input");platform.maxLength=48;platform.value=step.config.platform||"";
