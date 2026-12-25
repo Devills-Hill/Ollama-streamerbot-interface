@@ -2,8 +2,27 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let selectionToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0, activeView="all";
+let selectionToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0, activeView="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
+function renderDispatchHealth(snapshot){
+ const node=$("commands-redeems-dispatch-health");if(!node)return;
+ if(!snapshot||typeof snapshot!=="object"){node.textContent="Dispatch health unavailable; live dispatch readiness must be treated as unknown.";return;}
+ const allowed=(value,values)=>values.includes(value)?value:"unknown";
+ const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):"unknown";
+ const worker=allowed(snapshot.worker_status,["running","stopped","stopping"]);
+ const health=allowed(snapshot.worker_health,["healthy","degraded"]);
+ const history=allowed(snapshot.history_status,["enabled","disabled","degraded"]);
+ const dedupe=allowed(snapshot.dedupe_status,["healthy","degraded","disabled"]);
+ const errors=count(snapshot.worker_error_count),depth=count(snapshot.queue_depth);
+ const warnings=[];
+ if(worker!=="running")warnings.push("workers "+worker);
+ if(health!=="healthy")warnings.push("worker health "+health);
+ if(history!=="enabled")warnings.push("history "+history);
+ if(dedupe!=="healthy")warnings.push("dedupe "+dedupe);
+ if(errors!=="0"&&errors!=="unknown")warnings.push(errors+" worker error(s)");
+ node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+" pending · worker errors "+errors+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
+ node.dataset.health=warnings.length?"degraded":"healthy";
+}
 const api=window.api;
 function profileId(item){
  if(typeof item.identity==="string"&&item.identity)return item.identity;
@@ -315,14 +334,14 @@ function startRedemptionStatusPolling(){
 }
 async function load(){
  try{
-  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];diagnostics=data.dispatch_diagnostics?.profiles||[];profileReadiness=data.profile_readiness||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
+  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];dispatchHealth=data.dispatch_diagnostics||null;diagnostics=dispatchHealth?.profiles||[];profileReadiness=data.profile_readiness||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
   const discoveryText="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" app-manageable channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   $("commands-redeems-discovery-status").dataset.discoveryText=discoveryText;
   $("commands-redeems-discovery-status").textContent=discoveryText;
   startRedemptionStatusPolling();
   initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
-  renderList();await loadMigrationInventory();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
+  renderDispatchHealth(dispatchHealth);renderList();await loadMigrationInventory();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){status("Could not load profiles: "+error.message)}
 }
 async function loadMigrationInventory(){
