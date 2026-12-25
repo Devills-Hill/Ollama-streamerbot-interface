@@ -558,6 +558,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P4 — Complete native Commands & Redeems
 
+**2026-12-25 Commands & Redeems documented event boundary hardening — implemented, untested:** the Streamer.bot `Command.Triggered` adapter now accepts only exact built-in event/user dictionaries, exact string property names, exact built-in strings/integers/booleans and exact typed role/subscription values. Text validation rejects DEL and unpaired Unicode surrogates before normalization/redaction. Previously Python subclasses could execute overridden behavior at this provider boundary, and surrogate text could survive normalization into later UTF-8 serialization. The documented field allowlist, privacy redaction and provider command-label matching semantics are unchanged. Added regressions for surrogate/DEL/string subclasses, container subclasses, non-string keys and numeric/boolean impostors. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD provider event compatibility remains open.
+
+
 
 **2026-12-25 Commands & Redeems delivery-identity UTF-8 boundary — implemented, untested:** the native dispatch service now validates provider delivery IDs centrally as exact built-in strings, bounded to 256 characters, canonical (no surrounding whitespace), and free of controls, DEL and unpaired Unicode surrogates before deduplication or queue admission. Context serialization now catches strict UTF-8 encoding failures and returns the stable `invalid_context` result instead of allowing `UnicodeEncodeError` to escape a provider callback/worker boundary. Added regressions for surrogate delivery IDs being rejected before durable dedupe claims and malformed context being rejected without queue admission. No tests, compilation, build, browser or runtime checks were run by owner direction; provider callback and malformed-Unicode acceptance remain open.
 
