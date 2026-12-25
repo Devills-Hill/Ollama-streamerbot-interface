@@ -189,6 +189,18 @@ class NormalizedEvent:
             delivery_id=self.delivery_id,
         ).key
 
+    @property
+    def actor_identity(self) -> "ViewerIdentity | None":
+        """Return the account-scoped actor identity only when both IDs are authoritative."""
+        if self.account_id is None or self.actor_id is None:
+            return None
+        return ViewerIdentity(
+            provider=self.provider,
+            platform=self.platform,
+            account_id=self.account_id,
+            user_id=self.actor_id,
+        )
+
 
 @dataclass(frozen=True)
 class Capability:
