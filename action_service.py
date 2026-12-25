@@ -1380,11 +1380,17 @@ class NativeActionService:
                 source_id = interpolate_template(config["source_user_id"], context.arguments, context.variables)
                 target_id = interpolate_template(config["target_user_id"], context.arguments, context.variables)
                 amount = int(interpolate_template(str(config["amount"]), context.arguments, context.variables))
+                # Transfer is an atomic persistent mutation. Recheck after
+                # resolving every template and immediately before the ledger
+                # transaction so an emergency-stop/deadline change cannot
+                # slip through the initial admission check.
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    raise PermissionError("Runtime safety policy changed.")
                 source, target = self.points_store.transfer(config["definition_id"], source_platform, source_id, target_platform, target_id, amount)
                 base = config.get("variable_name", "userPoints")
                 context.variables.set(base + "Source", source)
                 context.variables.set(base + "Target", target)
-            except (KeyError, TypeError, ValueError, OSError):
+            except (KeyError, TypeError, ValueError, OSError, PermissionError):
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Points transfer could not be completed.")
             context.variables.set("success", True)
