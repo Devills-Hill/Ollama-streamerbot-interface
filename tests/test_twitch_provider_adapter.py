@@ -306,6 +306,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(mapped["data"]["meta"]["provider"], "twitch")
             self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
 
+    def test_account_scoped_actor_identity_flows_into_runtime_user(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            data={"message": "hello", "user_id": "viewer-1", "user_login": "viewer",
+                  "user_name": "Viewer", "roles": []},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        identity = mapped["data"]["user"]["identity"]
+        self.assertEqual(identity["provider"], "twitch")
+        self.assertEqual(identity["platform"], "twitch")
+        self.assertEqual(identity["accountId"], "channel-1")
+        self.assertEqual(identity["userId"], "viewer-1")
+        self.assertEqual(identity["key"], event.actor_identity.key)
+
+    def test_actor_identity_is_omitted_when_payload_actor_disagrees(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", account_id="channel-1", actor_id="trusted-viewer",
+            data={"message": "hello", "user_id": "different-viewer", "roles": []},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertNotIn("identity", mapped["data"]["user"])
+
     def test_follow_event_maps_to_native_runtime_event(self):
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
         event = NormalizedEvent(
