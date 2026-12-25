@@ -1194,7 +1194,7 @@ class NativeActionService:
                             platform=platform,
                             event_type="quote.shown",
                             channel_id=arguments.get("channel_id"),
-                            account_id=arguments.get("account_id") or arguments.get("channel_id") or "localcast",
+                            account_id=arguments.get("account_id") or None,
                             actor_id=author_id or None,
                             occurred_at=quote["timestamp"],
                             data={"quote": quote},
