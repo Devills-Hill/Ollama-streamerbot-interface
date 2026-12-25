@@ -93,6 +93,7 @@ class NativeActionService:
         input_prompt_broker: InputPromptBroker | None = None,
         global_variable_store: GlobalVariableStore | None = None,
         random_source_factory: Callable[[], Any] | None = None,
+        twitch_user_profile_lookup: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -147,6 +148,9 @@ class NativeActionService:
         if random_source_factory is not None and not callable(random_source_factory):
             raise ValueError("Native action random source factory must be callable.")
         self.random_source_factory = random_source_factory or random.SystemRandom
+        if twitch_user_profile_lookup is not None and not callable(twitch_user_profile_lookup):
+            raise ValueError("Twitch user profile lookup must be callable.")
+        self.twitch_user_profile_lookup = twitch_user_profile_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
 
@@ -1463,6 +1467,46 @@ class NativeActionService:
             context.variables.set("success", True)
             return None
 
+        def twitch_user_profile(config, context, cancellation):
+            """Resolve one public Twitch profile through the runtime's gated Helix adapter."""
+            if cancellation.is_set() or not callable(self.twitch_user_profile_lookup):
+                return StepExecutionOutcome("Native Twitch user profile lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch profile lookup.")
+            try:
+                selector = config.get("login") or config.get("user_id")
+                selector = interpolate_template(selector, context.arguments, context.variables)
+                if not isinstance(selector, str) or not selector.strip() or len(selector) > 256:
+                    raise ValueError("Invalid Twitch profile selector.")
+                if config.get("login"):
+                    profile = self.twitch_user_profile_lookup(login=selector.strip())
+                else:
+                    profile = self.twitch_user_profile_lookup(user_id=selector.strip())
+                if profile is None:
+                    raise LookupError("Twitch user was not found.")
+                values = {
+                    "id": profile.user_id, "login": profile.login,
+                    "displayName": profile.display_name,
+                    "broadcasterType": profile.broadcaster_type,
+                    "description": profile.description,
+                    "profileImageUrl": profile.profile_image_url,
+                    "offlineImageUrl": profile.offline_image_url,
+                    "createdAt": profile.created_at,
+                }
+                base = config.get("variable_name", "twitchUser")
+                context.variables.set(base, values)
+                for key, value in values.items():
+                    context.variables.set(base + key[0].upper() + key[1:], value)
+                context.variables.set("twitchUserFound", True)
+            except PermissionError:
+                context.variables.set("twitchUserFound", False)
+                return StepExecutionOutcome("Native Twitch viewer lookup is disabled or unauthorized.")
+            except (LookupError, TypeError, ValueError, OSError):
+                context.variables.set("twitchUserFound", False)
+                return StepExecutionOutcome("Twitch user profile could not be resolved.")
+            return None
+
         def quote_count(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -1516,6 +1560,7 @@ class NativeActionService:
             ("quote.delete", delete_quote),
             ("quote.get", get_quote),
             ("quote.count", quote_count),
+            ("twitch.user.profile", twitch_user_profile),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
             ("points.definition.reset", points_definition_reset),
