@@ -1067,6 +1067,9 @@ class NativeActionService:
         def delete_quote(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Quote deletion was blocked by runtime safety policy.")
             quote_id = config["quote_id"]
             try:
                 deleted = self.quote_store.delete(quote_id)
