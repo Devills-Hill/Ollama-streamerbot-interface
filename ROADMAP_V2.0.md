@@ -298,6 +298,9 @@ The report's Python compile diagnostics identified malformed test source in five
 ### P1 — Finish the shared native runtime and provider foundation
 
 
+**2026-12-25 Commands & Redeems worker failure diagnostics — implemented, untested:** `NativeDispatchService` now counts unexpected exceptions contained by the final worker-loop boundary and retains only the last exception class (bounded to 80 characters), never exception text or event payload. Its diagnostics snapshot reports `worker_status` (`running`, `stopping` or `stopped`), `worker_error_count` and `worker_last_error_type` alongside worker count. This distinguishes a healthy idle service from a consumer pool that has silently encountered repeated internal failures, while preserving sibling-worker isolation. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD injected-failure and shutdown acceptance remain open.
+
+
 **2026-12-25 unified Commands & Redeems runtime diagnostics — implemented, untested:** `HeadlessChatbotRuntime.snapshot()` now includes the dispatch service's bounded diagnostics (per-profile outcome counters, queue depth, worker count, history health and dedupe health) alongside provider health/capabilities. This makes the same operational state available through `/api/v1/runtime`, dashboard status, diagnostics and runtime event-stream consumers instead of requiring a separate feature-specific polling path. Diagnostic collection is isolated from runtime state locks and failures are represented by a sanitized degraded record; an absent dispatch service is explicitly unavailable. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD diagnostics acceptance remains open.
 
 
