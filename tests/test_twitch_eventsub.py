@@ -706,6 +706,16 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["viewers"], 37)
         self.assertNotIn("system_message", event.data)
 
+    def test_shared_chat_raid_rejects_non_string_notice_type_without_type_error(self):
+        for notice_type in (None, True, 1, [], {}):
+            with self.subTest(notice_type=notice_type):
+                frame = {"metadata": {"message_id": "delivery", "message_type": "notification",
+                                     "subscription_type": "channel.chat.notification"},
+                         "payload": {"event": {"broadcaster_user_id": "channel-1",
+                                     "notice_type": notice_type}}}
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+
     def test_chat_notification_ignores_non_shared_raid_notices_and_rejects_bad_raid(self):
         frame = {"metadata": {"message_id": "notice-1", "message_type": "notification", "subscription_type": "channel.chat.notification"},
                  "payload": {"event": {"broadcaster_user_id": "channel-1", "notice_type": "sub"}}}
