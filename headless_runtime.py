@@ -11,11 +11,47 @@ import re
 import stat
 import threading
 import time
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 MAX_RUNTIME_EVENT_BYTES = 256 * 1024
+MAX_RUNTIME_EVENT_NODES = 20_000
+MAX_RUNTIME_EVENT_DEPTH = 32
+
+
+def _validate_provider_event_tree(value: Any) -> None:
+    """Reject ambiguous or pathological Python values before JSON event snapshotting."""
+    pending = [(value, 0)]
+    visited = 0
+    while pending:
+        current, depth = pending.pop()
+        visited += 1
+        if visited > MAX_RUNTIME_EVENT_NODES:
+            raise ValueError("Provider event contains too many values.")
+        if depth > MAX_RUNTIME_EVENT_DEPTH:
+            raise ValueError("Provider event nesting is too deep.")
+        if current is None or type(current) in (bool, int):
+            continue
+        if type(current) is float:
+            if not math.isfinite(current):
+                raise ValueError("Provider event contains a non-finite number.")
+            continue
+        if type(current) is str:
+            current.encode("utf-8")
+            continue
+        if type(current) is list:
+            pending.extend((item, depth + 1) for item in current)
+            continue
+        if type(current) is dict:
+            for key, item in current.items():
+                if type(key) is not str:
+                    raise ValueError("Provider event object keys must be strings.")
+                key.encode("utf-8")
+                pending.append((item, depth + 1))
+            continue
+        raise ValueError("Provider event contains a non-JSON value.")
 
 import requests
 
@@ -3135,6 +3171,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # detaches ownership and rejects arbitrary Python objects/non-finite
             # numbers; the byte ceiling keeps a single event from consuming an
             # unbounded share of the bounded queue's memory budget.
+            _validate_provider_event_tree(event)
             encoded_event = json.dumps(
                 event, ensure_ascii=False, allow_nan=False, separators=(",", ":"),
             ).encode("utf-8")
