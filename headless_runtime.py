@@ -21,10 +21,35 @@ MAX_RUNTIME_EVENT_NODES = 20_000
 MAX_RUNTIME_EVENT_DEPTH = 32
 
 
+def _provider_event_json_string_size(value: str) -> int:
+    """Measure JSON UTF-8 string size without allocating an encoded copy."""
+    size = 2  # surrounding quotes
+    for char in value:
+        codepoint = ord(char)
+        if codepoint in (0x22, 0x5C):
+            size += 2
+        elif codepoint < 0x20:
+            size += 2 if codepoint in (0x08, 0x09, 0x0A, 0x0C, 0x0D) else 6
+        elif 0xD800 <= codepoint <= 0xDFFF:
+            raise ValueError("Provider event contains invalid UTF-8 text.")
+        elif codepoint < 0x80:
+            size += 1
+        elif codepoint < 0x800:
+            size += 2
+        elif codepoint < 0x10000:
+            size += 3
+        else:
+            size += 4
+        if size > MAX_RUNTIME_EVENT_BYTES:
+            raise ValueError("Provider event exceeds the payload limit.")
+    return size
+
+
 def _validate_provider_event_tree(value: Any) -> None:
-    """Reject ambiguous or pathological Python values before JSON event snapshotting."""
+    """Reject pathological values and oversized JSON before allocating the encoded payload."""
     pending = [(value, 0)]
     visited = 0
+    encoded_size = 0
     while pending:
         current, depth = pending.pop()
         visited += 1
@@ -32,26 +57,35 @@ def _validate_provider_event_tree(value: Any) -> None:
             raise ValueError("Provider event contains too many values.")
         if depth > MAX_RUNTIME_EVENT_DEPTH:
             raise ValueError("Provider event nesting is too deep.")
-        if current is None or type(current) in (bool, int):
-            continue
-        if type(current) is float:
+        if current is None:
+            encoded_size += 4
+        elif type(current) is bool:
+            encoded_size += 4 if current else 5
+        elif type(current) is int:
+            # Avoid converting arbitrarily large integers to decimal text.
+            if current.bit_length() > MAX_RUNTIME_EVENT_BYTES * 4:
+                raise ValueError("Provider event exceeds the payload limit.")
+            encoded_size += len(str(current))
+        elif type(current) is float:
             if not math.isfinite(current):
                 raise ValueError("Provider event contains a non-finite number.")
-            continue
-        if type(current) is str:
-            current.encode("utf-8")
-            continue
-        if type(current) is list:
+            encoded_size += len(repr(current))
+        elif type(current) is str:
+            encoded_size += _provider_event_json_string_size(current)
+        elif type(current) is list:
+            encoded_size += 2 + max(0, len(current) - 1)
             pending.extend((item, depth + 1) for item in current)
-            continue
-        if type(current) is dict:
+        elif type(current) is dict:
+            encoded_size += 2 + max(0, len(current) - 1) + len(current)
             for key, item in current.items():
                 if type(key) is not str:
                     raise ValueError("Provider event object keys must be strings.")
-                key.encode("utf-8")
+                encoded_size += _provider_event_json_string_size(key)
                 pending.append((item, depth + 1))
-            continue
-        raise ValueError("Provider event contains a non-JSON value.")
+        else:
+            raise ValueError("Provider event contains a non-JSON value.")
+        if encoded_size > MAX_RUNTIME_EVENT_BYTES:
+            raise ValueError("Provider event exceeds the payload limit.")
 
 import requests
 
