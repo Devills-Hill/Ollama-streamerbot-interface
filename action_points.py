@@ -11,6 +11,7 @@ import os
 import stat
 import tempfile
 import threading
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -268,9 +269,9 @@ class PointsStore:
             definition["starting_balance"] = 0
             for key, platform, user_id, balance in affected:
                 d["balances"][key] = 0
-                operation_id = f"definition-reset-{len(d['ledger']) + 1}"
+                operation_id = f"definition-reset:{uuid.uuid4().hex}:{len(d['ledger']) + 1}"
                 while operation_id in d["operation_ids"]:
-                    operation_id = f"definition-reset-{len(d['ledger']) + len(d['operation_ids']) + 1}"
+                    operation_id = f"definition-reset:{uuid.uuid4().hex}:{len(d['ledger']) + 1}"
                 d["ledger"].append({
                     "operation_id": operation_id,
                     "timestamp": datetime.now(timezone.utc).isoformat(),
