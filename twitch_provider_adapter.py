@@ -83,7 +83,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "createdAt": started_at, "requestor": requester,
                 "broadcaster": broadcaster,
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
-                         "channel_id": event.channel_id},
+                         "channel_id": event.channel_id, "account_id": event.account_id},
             },
         }
     if event.event_type == "channel.follow":
@@ -100,7 +100,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "user": {"userId": user_id, "userLogin": login, "userName": display, **({"identity": _runtime_actor_identity(event, user_id)} if _runtime_actor_identity(event, user_id) is not None else {})},
                 "followed_at": data.get("followed_at"),
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
-                         "channel_id": event.channel_id},
+                         "channel_id": event.channel_id, "account_id": event.account_id},
             },
         }
     if event.event_type == "channel.raid":
@@ -128,7 +128,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "to_broadcaster_login": data.get("to_broadcaster_user_login"),
                 "to_broadcaster_name": data.get("to_broadcaster_user_name"),
                 "viewers": viewers,
-                "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id},
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id},
             },
         }
     if event.event_type == "channel.reward_redemption_update":
@@ -159,7 +159,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "reward": dict(reward),
                 "user_input": data.get("user_input", ""),
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
-                         "channel_id": event.channel_id},
+                         "channel_id": event.channel_id, "account_id": event.account_id},
             },
         }
     if event.event_type in {
@@ -190,7 +190,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "timestamp": event.occurred_at, "source": "Twitch", "type": expected,
             "delivery_id": event.delivery_id,
             "data": {"meta": {"provider": "twitch", "delivery_id": event.delivery_id,
-                              "channel_id": event.channel_id},
+                              "channel_id": event.channel_id, "account_id": event.account_id},
                      "stream": dict(event.data)},
         }
     if event.event_type != "channel.chat.message":
@@ -227,7 +227,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "message": {"text": text},
             "user": user,
             "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
-                     "channel_id": event.channel_id},
+                     "channel_id": event.channel_id, "account_id": event.account_id},
         },
     }
 
