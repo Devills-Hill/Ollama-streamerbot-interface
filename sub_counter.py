@@ -215,7 +215,11 @@ class SubCounterStore:
             doc = self._read()
             row = dict(doc["channels"].get(key, self._empty()))
             total = row["count"] + delta
-            if total > MAX_COUNTER:
+            # The stored count is bounded, but a single increment may cross
+            # the rollover threshold and legitimately have an intermediate
+            # total above MAX_COUNTER. Only the post-rollover remainder and
+            # cumulative rollover count need to fit the persisted bounds.
+            if not threshold and total > MAX_COUNTER:
                 raise ValueError("Sub-counter would exceed the supported maximum.")
             if threshold:
                 crossed = total // threshold - row["count"] // threshold
