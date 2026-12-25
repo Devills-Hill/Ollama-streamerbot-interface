@@ -98,11 +98,11 @@ Documented behavior:
 - Writes to Streamer.bot log files; Verbose output depends on the configured log level.
 
 Native analogue:
-- `log.write` accepts a message and optional level in `debug`, `info`, `warning`, `error`.
-- It interpolates native arguments/variables and writes to the application's `native_actions` Python logger.
-- It does not write to Streamer.bot log files and has no distinct Verbose level.
+- `log.write` accepts a message and optional level in `verbose`, `debug`, `info`, `warning`, `error`.
+- It interpolates native arguments/variables and writes to the application's `native_actions` Python logger. Verbose is registered as Python logging level 5, below DEBUG, so it remains subject to the configured logger/handler thresholds.
+- It does not write to Streamer.bot log files; destination and host log-level configuration remain application-specific.
 
-**Disposition:** partial diagnostic-log analogue, not destination or level compatible.
+**Disposition:** all five documented level choices have a native analogue; destination/configuration parity is not claimed.
 
 ## Cross-cutting conclusion
 
