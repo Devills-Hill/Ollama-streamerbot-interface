@@ -1847,6 +1847,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # code. Re-read all owner controls after that work, at the actual
             # transport boundary, so a slow/faulty capability property cannot
             # leave a stale authorization decision in force.
+            if not self._active_provider_adapter_is_current(adapter):
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "retryable_failure", "provider_changed_before_delivery")
+                return DeliveryResult(
+                    "runtime", outbound.platform, "retryable_failure",
+                    detail="The active provider changed before chat delivery; no message was sent.",
+                )
             if not self._native_action_final_effect_interlocks_allow(
                     safety_check, chat_output=True, platform=outbound.platform,
             ):
@@ -1915,6 +1921,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support moderation.")
+            if not self._active_provider_adapter_is_current(adapter):
+                self._record_output_diagnostic("moderation", "twitch", "retryable_failure", "provider_changed_before_moderation")
+                return DeliveryResult(
+                    "runtime", "twitch", "retryable_failure",
+                    detail="The active provider changed before moderation; no operation was sent.",
+                )
             if not self._native_action_final_effect_interlocks_allow(safety_check):
                 self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
@@ -1978,6 +1990,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support this moderation operation.")
+            if not self._active_provider_adapter_is_current(adapter):
+                self._record_output_diagnostic("moderation", "twitch", "retryable_failure", "provider_changed_before_moderation")
+                return DeliveryResult(
+                    "runtime", "twitch", "retryable_failure",
+                    detail="The active provider changed before moderation; no operation was sent.",
+                )
             if not self._native_action_final_effect_interlocks_allow(safety_check):
                 self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
@@ -2670,6 +2688,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self.provider_adapter = existing
                     return existing
             return adapter
+
+    def _active_provider_adapter_is_current(self, expected: Any) -> bool:
+        """Fail closed if the selected provider changed during output authorization."""
+        if expected is None:
+            return False
+        try:
+            return self._active_provider_adapter() is expected
+        except BaseException:
+            return False
 
     def _runtime_chat_final_interlocks_allow(self, platform: str) -> bool:
         """Fail closed on current chat-output, destination and emergency-stop controls."""
