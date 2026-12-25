@@ -523,6 +523,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P3 — Complete Native Actions parity
 
+**2026-12-25 Native membership-group clear action — implemented, untested (editor integration pending):** added a bounded `membership.group.clear` native action over the provider-neutral membership store. The validated definition requires a stable group ID and exact `CLEAR GROUP MEMBERS` confirmation. Execution rechecks the final runtime safety interlock before clearing and before publishing `membershipGroupCleared` / `membershipGroupRemovedCount`. The parity matrix records it as a native analogue only; imported Streamer.bot group selector and editor parity remain open. No tests, compilation, build, browser or runtime checks were run by owner direction.
+
+
 **2026-12-25 membership-group clear API — implemented, untested:** added an atomic, revision-checked `MembershipGroupStore.clear_members()` operation and an authenticated `/api/v1/membership-groups/members/clear` endpoint. The endpoint requires explicit `CLEAR GROUP MEMBERS` confirmation, records a privacy-minimized audit event and returns the removed-member count; empty clears do not create a needless revision. Added an unexecuted regression for removal, idempotency and stale revisions. This improves the provider-neutral membership-group service, but does not claim imported Core sub-action/editor parity. No tests, compilation, build, browser or runtime checks were run by owner direction.
 
 
