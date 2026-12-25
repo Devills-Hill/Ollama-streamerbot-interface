@@ -6015,6 +6015,18 @@ void initialiseDashboardAccess();
       row.append(make("label","Application membership group"),group,warning,
        make("label","I understand this permanently clears all members from this group"),confirm);
       readStepConfig=()=>({group_id:group.value,confirmation:confirm.checked?"CLEAR GROUP MEMBERS":""});
+     }else if(step.type==="sub_counter.get"||step.type==="sub_counter.set"){
+      const channel=make("input");channel.maxLength=128;channel.value=step.config.channel_id||"";
+      const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"subCounter";
+      row.append(make("label","Broadcaster/channel ID (blank = explicit action argument)"),channel,
+       make("label","Output variable"),variable);
+      if(step.type==="sub_counter.set"){
+       const count=make("input");count.type="text";count.maxLength=128;count.value=String(step.config.count??0);
+       row.append(make("label","New counter count (integer or %variable%)"),count);
+       readStepConfig=()=>({channel_id:channel.value.trim()||undefined,variable_name:variable.value.trim()||"subCounter",count:/^\\d+$/.test(count.value.trim())?Number(count.value):count.value.trim()});
+      }else{
+       readStepConfig=()=>({channel_id:channel.value.trim()||undefined,variable_name:variable.value.trim()||"subCounter"});
+      }
      }else if(step.type==="points.user_multiplier.set"){
       const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
       const platform=make("input");platform.maxLength=48;platform.value=step.config.platform||"";
@@ -6605,6 +6617,8 @@ void initialiseDashboardAccess();
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const subactionHelp={
   "twitch.user.profile":{purpose:"Looks up one Twitch account using the public Helix Get Users endpoint.",settings:"Enter a Twitch login in Step value. The profile object and ID, login, display name, broadcaster type, description, profile/offline image URLs and creation timestamp are written under the twitchUser variable prefix.",requirements:"Requires Native Twitch viewer lookup to be enabled and valid application credentials. This is a read-only network lookup; it is not available in offline-safe actions. Email and deprecated view counts are never requested."},
+  "sub_counter.get":{purpose:"Reads the durable application-owned subscription counter for a broadcaster/channel.",settings:"Optionally enter a broadcaster/channel ID; otherwise the explicit broadcaster_id or channel_id action argument is used. Publishes subCounter.count, subCounter.rollover and subCounter.rolloverCount.",requirements:"This is a local application counter, not Twitch's current subscriber total. It is not incremented automatically from subscription events."},
+  "sub_counter.set":{purpose:"Sets the durable application-owned subscription counter count.",settings:"Enter an optional broadcaster/channel ID and a non-negative integer count or %variable% expression.",requirements:"Requires runtime side-effect authorization. Setting the count does not fabricate Twitch subscriber totals or reset rollover history."},
   "comment":{purpose:"Adds an editor-only annotation to explain an action or section.",settings:"Free-form text up to 2,000 characters.",requirements:"Never writes to logs, chat or external systems; excluded from execution budgets, progress and execution history."},
   "input.get":{purpose:"Pauses this action for a bounded operator response in the dashboard.",settings:"Prompt, text/number/boolean/choice input, output variable, success variable, required flag and 1–60 second timeout.",requirements:"Requires an authenticated dashboard operator actively connected. Timeout, dismissal or operator disconnect sets the success variable false; responses are execution-local and never persisted."},
   "chat.send":{purpose:"Sends a public chat message through the active provider adapter.",settings:"Message template; supports the execution argument and variable interpolation.",requirements:"A connected provider with chat.send capability, outbound permission and all runtime safety gates."},
