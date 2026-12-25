@@ -153,15 +153,14 @@ def _reject_nondeterministic_steps(steps: Any) -> None:
         if not isinstance(config, dict):
             config = {}
 
-        # Replay intentionally promises a deterministic, side-effect-limited
-        # subset. The seeded action RNG does not cover every random primitive
-        # (notably file selection and future executor implementations), so do
-        # not silently accept operations whose outcome is not fixture-stable.
+        # Replay injects one deterministic RNG stream per admitted action
+        # invocation. Random number, random delay, weighted-group and random
+        # file-line selection therefore remain reproducible without touching
+        # global randomness. QuoteStore's random selection has a separate RNG
+        # path, so keep that operation excluded until it accepts the injected
+        # invocation source too.
         nondeterministic = (
-            kind == "random.number"
-            or kind == "file.read_random_line"
-            or (kind == "delay" and config.get("random") is True)
-            or (kind == "quote.get" and config.get("mode", "random") == "random")
+            kind == "quote.get" and config.get("mode", "random") == "random"
         )
         if nondeterministic:
             raise ValueError(
