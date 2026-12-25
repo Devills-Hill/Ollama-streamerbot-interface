@@ -124,6 +124,15 @@ class MembershipGroupStore:
    d=self._read();self._check(d,expected_revision);g=self._group(d,gid);n=len(g["members"]);g["members"]=[x for x in g["members"] if member_key(x)!=k]
    if len(g["members"])==n:return False
    self._commit(d);return True
+ def clear_members(self,gid,expected_revision=None):
+  """Atomically remove every member from one group using optimistic revision control."""
+  with self._guard():
+   d=self._read();self._check(d,expected_revision);g=self._group(d,gid)
+   removed=len(g["members"])
+   if removed:
+    g["members"]=[]
+    self._commit(d)
+   return removed
  def contains(self,gid,member):
   k=member_key(member)
   with self._guard():return any(member_key(x)==k for x in self._group(self._read(),gid)["members"])
