@@ -197,7 +197,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_viewer_count_lookup=self.get_twitch_channel_viewer_count,
             twitch_subscriber_count_lookup=self.get_twitch_channel_subscriber_count,
-            twitch_follower_count_lookup=self.get_twitch_channel_follower_count,
+            twitch_follower_count_lookup=self.get_twitch_channel_follower_count,\n            twitch_latest_follower_lookup=self.get_twitch_latest_follower,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
@@ -4063,6 +4063,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if adapter is None:
             raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
         return adapter.get_follower_count(broadcaster_id)
+
+    def get_twitch_latest_follower(self, broadcaster_id: str):
+        """Read the newest follower through the matching broadcaster's authorized grant."""
+        settings = self.settings_provider()
+        if settings.get("native_twitch_viewer_lookup_enabled") is not True:
+            raise PermissionError("Native Twitch viewer lookup is disabled.")
+        adapter = self.native_twitch_adapter
+        if adapter is None:
+            raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
+        return adapter.get_latest_follower(broadcaster_id)
 
     def get_twitch_channel_info(self, broadcaster_id: str):
         """Return minimized public channel metadata when native viewer lookup is enabled."""

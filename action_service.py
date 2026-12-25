@@ -98,7 +98,7 @@ class NativeActionService:
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
         twitch_viewer_count_lookup: Callable[..., Any] | None = None,
         twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
-        twitch_follower_count_lookup: Callable[..., Any] | None = None,
+        twitch_follower_count_lookup: Callable[..., Any] | None = None,\n        twitch_latest_follower_lookup: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -169,6 +169,9 @@ class NativeActionService:
         if twitch_follower_count_lookup is not None and not callable(twitch_follower_count_lookup):
             raise ValueError("Twitch follower-count lookup must be callable.")
         self.twitch_follower_count_lookup = twitch_follower_count_lookup
+        if twitch_latest_follower_lookup is not None and not callable(twitch_latest_follower_lookup):
+            raise ValueError("Twitch latest-follower lookup must be callable.")
+        self.twitch_latest_follower_lookup = twitch_latest_follower_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
 
@@ -1746,6 +1749,45 @@ class NativeActionService:
             return None
 
 
+        def twitch_latest_follower(config, context, cancellation):
+            """Publish the latest follower's minimized public identity and timestamp."""
+            if cancellation.is_set() or not callable(self.twitch_latest_follower_lookup):
+                return StepExecutionOutcome("Native Twitch latest-follower lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch follower lookup.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    b = context.arguments.lookup("broadcaster_id")
+                    c = context.arguments.lookup("channel_id")
+                    broadcaster_id = b.value if b.found else c.value if c.found else None
+                if not isinstance(broadcaster_id, str) or not re.fullmatch(r"[0-9]{1,32}", broadcaster_id):
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                follower = self.twitch_latest_follower_lookup(broadcaster_id)
+                base = config.get("variable_name", "twitchLatestFollower")
+                if follower is None:
+                    context.variables.set(base, {})
+                    context.variables.set(base + "Found", False)
+                    context.variables.set("twitchLatestFollowerFound", False)
+                    return None
+                values = {"userId": follower["user_id"], "login": follower["login"],
+                          "name": follower["name"], "followedAt": follower["followed_at"]}
+                context.variables.set(base, values)
+                for key, value in values.items():
+                    context.variables.set(base + key[0].upper() + key[1:], value)
+                context.variables.set(base + "Found", True)
+                context.variables.set("twitchLatestFollowerFound", True)
+            except PermissionError:
+                context.variables.set("twitchLatestFollowerFound", False)
+                return StepExecutionOutcome("Native Twitch follower lookup is disabled or unauthorized.")
+            except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
+                context.variables.set("twitchLatestFollowerFound", False)
+                return StepExecutionOutcome("Twitch latest follower could not be resolved.")
+            return None
+
         def twitch_channel_info(config, context, cancellation):
             """Fetch public broadcaster channel metadata and publish execution-local outputs."""
             if cancellation.is_set() or not callable(self.twitch_channel_info_lookup):
@@ -1847,7 +1889,7 @@ class NativeActionService:
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
-            ("twitch.channel.follower_count", twitch_channel_follower_count),
+            ("twitch.channel.follower_count", twitch_channel_follower_count),\n            ("twitch.channel.latest_follower", twitch_latest_follower),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
             ("points.definition.reset", points_definition_reset),
