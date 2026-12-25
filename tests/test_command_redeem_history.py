@@ -116,5 +116,29 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
                 CommandRedeemHistoryStore(path).snapshot()
 
 
+    def test_history_uses_private_cross_process_lock_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            store = CommandRedeemHistoryStore(path)
+            store.append({"kind": "command", "id": "command:one"}, "event-1", "admitted")
+            lock_path = Path(str(path) + ".lock")
+            self.assertTrue(lock_path.is_file())
+            if hasattr(lock_path, "stat"):
+                import os
+                if os.name == "posix":
+                    self.assertEqual(lock_path.stat().st_mode & 0o077, 0)
+
+    def test_history_rejects_symlink_lock_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "history.json"
+            target = root / "lock-target"
+            target.write_bytes(b"")
+            target.chmod(0o600)
+            Path(str(path) + ".lock").symlink_to(target)
+            with self.assertRaises((OSError, ValueError)):
+                CommandRedeemHistoryStore(path).snapshot()
+
+
 if __name__ == "__main__":
     unittest.main()
