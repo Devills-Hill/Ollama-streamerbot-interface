@@ -506,3 +506,33 @@ if __name__ == "__main__":
             encoded = json.dumps(delivery)
             self.assertNotIn("private-value", encoded)
             self.assertNotIn("private-kind", encoded)
+
+
+    def test_output_delivery_issue_includes_safe_reason_and_kind_breakdown(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={
+                    "running": True, "connected": True,
+                    "output_diagnostics": [
+                        {"status": "retryable_failure", "kind": "chat",
+                         "reason": "provider_disconnected"},
+                        {"status": "permanent_failure", "kind": "moderation",
+                         "reason": "authorization_blocked"},
+                        {"status": "unknown", "kind": "chat",
+                         "reason": "private-token=secret"},
+                    ],
+                },
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            issue = next(item for item in result["issues"]
+                         if item["component"] == "Output delivery")
+            self.assertIn("provider_disconnected: 1", issue["detail"])
+            self.assertIn("authorization_blocked: 1", issue["detail"])
+            self.assertIn("chat: 2 failed", issue["detail"])
+            self.assertIn("moderation: 1 failed", issue["detail"])
+            self.assertNotIn("private-token", issue["detail"])
+            self.assertNotIn("secret", issue["detail"])
