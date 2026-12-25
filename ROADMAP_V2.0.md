@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 Commands & Redeems worker health state — implemented, untested:** the dispatch diagnostics now expose an explicit `worker_health` value (`healthy` until an unexpected worker-boundary exception occurs, then `degraded`) and the Unix timestamp of the most recent contained worker failure. The cumulative error count and last exception class remain available, allowing operators to distinguish a running-but-degraded consumer pool from a healthy one and correlate the last failure without exposing exception messages or event data. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD diagnostic consumer compatibility and injected-failure acceptance remain open.
+
+
 
 **2026-12-25 Commands & Redeems worker failure diagnostics — implemented, untested:** `NativeDispatchService` now counts unexpected exceptions contained by the final worker-loop boundary and retains only the last exception class (bounded to 80 characters), never exception text or event payload. Its diagnostics snapshot reports `worker_status` (`running`, `stopping` or `stopped`), `worker_error_count` and `worker_last_error_type` alongside worker count. This distinguishes a healthy idle service from a consumer pool that has silently encountered repeated internal failures, while preserving sibling-worker isolation. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD injected-failure and shutdown acceptance remain open.
 
