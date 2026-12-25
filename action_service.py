@@ -1259,6 +1259,20 @@ class NativeActionService:
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("User multiplier is unavailable.")
             return None
+        def points_user_multiplier_set(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("User multiplier change was blocked by runtime safety policy.")
+            try:
+                platform, user_id = point_identity(config, context)
+                multiplier = float(interpolate_template(str(config["multiplier"]), context.arguments, context.variables))
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("User multiplier change was blocked by runtime safety policy.")
+                self.points_store.set_user_multiplier(config["definition_id"], platform, user_id, multiplier)
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("User multiplier could not be updated.")
+            return None
 
         def points_group_multiplier(config, context, cancellation, operation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
@@ -1565,6 +1579,7 @@ class NativeActionService:
             ("points.definition.get", points_definition_get),
             ("points.definition.reset", points_definition_reset),
             ("points.user_multiplier.get", points_user_multiplier_get),
+            ("points.user_multiplier.set", points_user_multiplier_set),
             ("points.group_multiplier.get", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "get")),
             ("points.group_multiplier.set", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "set")),
             ("points.group_multiplier.remove", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "remove")),
