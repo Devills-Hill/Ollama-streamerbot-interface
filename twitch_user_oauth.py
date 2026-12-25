@@ -33,8 +33,10 @@ VALIDATE_URL = "https://id.twitch.tv/oauth2/validate"
 REQUIRED_CHAT_SCOPES = frozenset({"user:read:chat", "user:write:chat", "moderator:read:followers"})
 REQUIRED_BROADCASTER_SCOPES = frozenset({
     "channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips",
-    "channel:manage:redemptions", "channel:read:ads",
+    "channel:manage:redemptions",
 })
+OPTIONAL_BROADCASTER_SCOPES = frozenset({"channel:read:ads"})
+REQUESTED_BROADCASTER_SCOPES = REQUIRED_BROADCASTER_SCOPES | OPTIONAL_BROADCASTER_SCOPES
 _TIMEOUT = (5, 15)
 _MAX_TOKEN_BYTES = 32 * 1024
 _MAX_TRANSACTION_BYTES = 16 * 1024
@@ -272,11 +274,17 @@ class TwitchUserOAuthClient:
 
     def __init__(self, data_dir: Path, *, session=None, clock=time.time,
                  token_file: str = _TOKEN_FILE,
-                 required_scopes: frozenset[str] = REQUIRED_CHAT_SCOPES):
+                 required_scopes: frozenset[str] = REQUIRED_CHAT_SCOPES,
+                 authorization_scopes: frozenset[str] | None = None):
         self.data_dir = Path(data_dir)
         self.session = session or requests.Session()
         self.clock = clock
         self.required_scopes = required_scopes
+        self.authorization_scopes = authorization_scopes if authorization_scopes is not None else required_scopes
+        if (not isinstance(self.authorization_scopes, frozenset)
+                or not required_scopes.issubset(self.authorization_scopes)
+                or not all(isinstance(scope, str) for scope in self.authorization_scopes)):
+            raise ValueError("Twitch authorization scopes are invalid.")
         self.store = TwitchUserTokenStore(data_dir, token_file=token_file, required_scopes=required_scopes)
         self._refresh_lock = threading.Lock()
 
@@ -292,7 +300,7 @@ class TwitchUserOAuthClient:
             "client_id": credentials["client_id"],
             "redirect_uri": redirect_uri,
             "response_type": "code",
-            "scope": " ".join(sorted(self.required_scopes)),
+            "scope": " ".join(sorted(self.authorization_scopes)),
             "state": state,
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
