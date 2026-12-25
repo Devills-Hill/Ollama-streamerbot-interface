@@ -27,11 +27,11 @@ _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
     "channel.follow", "channel.subscription", "channel.raid",
-    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "quote.shown", "timer.interval", "file.tail", "manual",
+    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "quote.shown", "custom.event", "timer.interval", "file.tail", "manual",
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "quote.add", "quote.delete", "quote.get", "quote.count", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -447,6 +447,16 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     allowed.add("break_on_failure")
             if set(config) - allowed:
                 raise ValueError("Points operation contains unsupported configuration fields.")
+        if kind == "event.custom":
+            event_name = _bounded_text(config.get("event_name"), "Custom event name", 128)
+            if any(ord(char) < 32 or ord(char) == 127 for char in event_name):
+                raise ValueError("Custom event name contains unsupported characters.")
+            use_args = config.get("use_args", False)
+            if not isinstance(use_args, bool):
+                raise ValueError("Custom event Use Args must be a boolean.")
+            if set(config) - {"event_name", "use_args"}:
+                raise ValueError("Trigger Custom Event contains unsupported fields.")
+            config.update({"event_name": event_name, "use_args": use_args})
         if kind in {"signal.send", "signal.wait"}:
             name = _bounded_text(config.get("name"), "Local signal name", 128)
             if any(ord(char) < 32 or ord(char) == 127 for char in name):
@@ -821,6 +831,13 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
             config["event_types"] = list(event_types)
         return config
+    if trigger_type == "custom.event":
+        if set(config) != {"event_name"}:
+            raise ValueError("Custom event trigger requires only event_name.")
+        event_name = _bounded_text(config.get("event_name"), "Custom event name", 128)
+        if any(ord(char) < 32 or ord(char) == 127 for char in event_name):
+            raise ValueError("Custom event name contains unsupported characters.")
+        return {"event_name": event_name}
     if trigger_type in {"channel.ad_break.begin", "quote.added", "quote.shown"}:
         if set(config) - common:
             raise ValueError("Trigger config contains unsupported fields.")
