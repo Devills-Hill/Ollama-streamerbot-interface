@@ -306,6 +306,9 @@ def build_diagnostics(
                 "primary_capacity": _safe_nonnegative_int(runtime.get("event_queue_primary_capacity")),
                 "overflow_depth": _safe_nonnegative_int(runtime.get("event_queue_overflow_depth")),
                 "overflow_capacity": _safe_nonnegative_int(runtime.get("event_queue_overflow_capacity")),
+                "utilization_percent": 0.0,
+                "pressure": "unknown",
+                "saturated": False,
             },
             "overflow_admitted_events": _safe_nonnegative_int(runtime.get("overflow_admitted_events")),
             "overflow_dropped_events": _safe_nonnegative_int(runtime.get("overflow_dropped_events")),
@@ -329,6 +332,23 @@ def build_diagnostics(
     queue_depth = _safe_nonnegative_int(runtime.get("event_queue_depth"))
     queue_capacity = _safe_nonnegative_int(runtime.get("event_queue_capacity"))
     queue_ratio = (queue_depth / queue_capacity) if queue_capacity else 0.0
+    reported_utilization = runtime.get("event_queue_utilization")
+    if (isinstance(reported_utilization, (int, float))
+            and not isinstance(reported_utilization, bool)
+            and math.isfinite(reported_utilization)
+            and 0.0 <= reported_utilization <= 1.0):
+        queue_ratio = float(reported_utilization)
+    queue_pressure = runtime.get("event_queue_pressure")
+    if not isinstance(queue_pressure, str) or queue_pressure not in {
+        "normal", "primary_full", "overflowing", "saturated",
+    }:
+        queue_pressure = (
+            "saturated" if queue_capacity and queue_depth >= queue_capacity
+            else "overflowing" if _safe_nonnegative_int(runtime.get("event_queue_overflow_depth")) > 0
+            else "primary_full" if _safe_nonnegative_int(runtime.get("event_queue_primary_capacity")) > 0
+                and _safe_nonnegative_int(runtime.get("event_queue_primary_depth")) >= _safe_nonnegative_int(runtime.get("event_queue_primary_capacity"))
+            else "normal" if queue_capacity else "unknown"
+        )
     consumer_errors = _safe_nonnegative_int(runtime.get("event_consumer_errors"))
     overflow_dropped = _safe_nonnegative_int(runtime.get("overflow_dropped_events"))
     output_rows = runtime.get("output_diagnostics", [])
@@ -346,7 +366,8 @@ def build_diagnostics(
         output_counts[state] += 1
     components["chatbot_runtime"]["output_delivery"] = output_counts
     components["chatbot_runtime"]["event_queue"]["utilization_percent"] = round(queue_ratio * 100, 1)
-    components["chatbot_runtime"]["event_queue"]["saturated"] = bool(queue_capacity and queue_ratio >= 0.8)
+    components["chatbot_runtime"]["event_queue"]["pressure"] = queue_pressure
+    components["chatbot_runtime"]["event_queue"]["saturated"] = queue_pressure == "saturated"
     action_health = runtime.get("native_actions", {})
     if not isinstance(action_health, dict):
         action_health = {}
@@ -455,7 +476,13 @@ def build_diagnostics(
         warnings.append("Native Actions health is degraded; inspect scheduler workers/queues, invocation journal, execution-history storage and timer lifecycle.")
     elif action_summary["pending_jobs"] or action_summary["running_jobs"]:
         warnings.append("Native Actions has queued or running work; inspect per-queue pressure and oldest-job age if execution appears delayed.")
-    if queue_capacity and queue_ratio >= 0.8:
+    if queue_pressure in {"primary_full", "overflowing", "saturated"}:
+        warnings.append({
+            "primary_full": "The primary normalized event queue is full. Inspect consumer throughput and overflow-buffer use.",
+            "overflowing": "The normalized event queue is using its overflow buffer. Inspect slow consumers and event bursts.",
+            "saturated": "The normalized event queue is saturated. New provider events may be dropped; reduce event workload or restore consumer throughput.",
+        }[queue_pressure])
+    elif queue_capacity and queue_ratio >= 0.8:
         warnings.append("The normalized event queue is at least 80% full. Reduce event workload or inspect slow consumers before capacity is exhausted.")
     if overflow_dropped:
         warnings.append("The event overflow buffer has dropped events. Review event bursts, consumer throughput and provider backpressure.")
