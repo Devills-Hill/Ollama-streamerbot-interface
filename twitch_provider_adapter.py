@@ -405,6 +405,8 @@ class NativeTwitchProviderAdapter:
                 payload = read_bounded_json(response, max_bytes=1_048_576)
             except (ValueError, TypeError):
                 raise RuntimeError("Twitch subscriber lookup returned invalid or oversized data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch subscriber lookup response was interrupted.") from None
         finally:
             response.close()
         if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
@@ -443,7 +445,7 @@ class NativeTwitchProviderAdapter:
             Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
             Capability("channel.ad_break.begin", subscription_capability("ad_breaks"), "Requires the broadcaster Twitch grant with channel:read:ads; availability reflects the latest EventSub ad-break subscription attempt. Reconnect the broadcaster grant if this scope is missing."),
             Capability("channel.subscription", subscription_capability("channel_subscriptions"), "Availability reflects the latest broadcaster channel-subscription EventSub attempt and matching broadcaster grant."),
-            Capability("channel.subscriber_count", "supported" if (self.broadcaster_oauth is not None and self.broadcaster_oauth.store.status().get("connected") is True and "channel:read:subscriptions" in self.broadcaster_oauth.store.status().get("scopes", [])) else "unsupported", "Reads only Twitch Helix total; requires the connected broadcaster grant with channel:read:subscriptions. Individual subscriber records are not retained."),
+            Capability("channel.subscriber_count", "supported" if (self.broadcaster_oauth is not None and self.broadcaster_oauth.store.status().get("connected") is True and self.broadcaster_oauth.store.status().get("user_id") == self.broadcaster_user_id and "channel:read:subscriptions" in self.broadcaster_oauth.store.status().get("scopes", [])) else "unsupported", "Reads only Twitch Helix total; requires the connected broadcaster grant with channel:read:subscriptions. Individual subscriber records are not retained."),
             Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
             Capability("chat.moderation",
                        "supported" if (self._moderation_client is not None
