@@ -934,11 +934,18 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Custom event name contains unsupported characters.")
         return {"event_name": event_name}
     if trigger_type in {"channel.ad_break.begin", "quote.added", "quote.shown"}:
-        if set(config) - common:
+        quote_filters = {"quote_id", "quote_contains"} if trigger_type in {"quote.added", "quote.shown"} else set()
+        if set(config) - (common | quote_filters):
             raise ValueError("Trigger config contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "quote_id" in config:
+            quote_id = config["quote_id"]
+            if type(quote_id) is not int or not 1 <= quote_id <= 2**63 - 1:
+                raise ValueError("Quote ID filter must be a positive integer.")
+        if "quote_contains" in config:
+            config["quote_contains"] = _bounded_text(config["quote_contains"], "Quote text filter", 500)
         return config
     if trigger_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
         return config
