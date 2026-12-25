@@ -207,7 +207,8 @@ class TwitchUserTokenStore:
                     or not isinstance(record.get("expires_at"), int)
                     or isinstance(record.get("expires_at"), bool)
                     or not isinstance(record.get("scopes"), list)
-                    or not all(isinstance(scope, str) for scope in record["scopes"])):
+                    or _validated_scope_set(record["scopes"]) is None
+                    or record["scopes"] != sorted(set(record["scopes"]))):
                 raise ValueError("Twitch user token storage has an invalid format.")
             return record
 
@@ -224,7 +225,8 @@ class TwitchUserTokenStore:
         if (not isinstance(payload.get("expires_at"), int) or isinstance(payload["expires_at"], bool)
                 or not isinstance(payload.get("scopes"), list)
                 or len(payload["scopes"]) > 64
-                or not all(isinstance(scope, str) and 1 <= len(scope) <= 128 for scope in payload["scopes"])):
+                or _validated_scope_set(payload["scopes"]) is None
+                or payload["scopes"] != sorted(set(payload["scopes"]))):
             raise ValueError("Twitch user token metadata is invalid.")
         with self._lock:
             _atomic_private_json(self.path, payload, _MAX_TOKEN_BYTES)
