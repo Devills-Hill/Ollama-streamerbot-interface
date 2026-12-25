@@ -558,6 +558,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P4 — Complete native Commands & Redeems
 
+**2026-12-25 Commands & Redeems history-file read hardening — implemented, untested:** the durable dispatch-history reader now opens the history path with no-follow/non-blocking flags where supported, requires a regular single-link file, enforces the 2 MiB limit from file metadata and during bounded reads, and on POSIX requires current-user ownership with no group/other permission bits. This prevents symlink traversal, hard-link substitution, special-file blocking and oversized reads before JSON parsing. Added unexecuted regressions for symlink, hard-link and oversized history files. Existing history schema, retention and privacy-minimized records are unchanged. No tests, compilation, build, browser or runtime checks were run by owner direction; cross-process writer coordination and exact-HEAD filesystem acceptance remain open.
+
+
 **2026-12-25 Commands & Redeems documented event boundary hardening — implemented, untested:** the Streamer.bot `Command.Triggered` adapter now accepts only exact built-in event/user dictionaries, exact string property names, exact built-in strings/integers/booleans and exact typed role/subscription values. Text validation rejects DEL and unpaired Unicode surrogates before normalization/redaction. Previously Python subclasses could execute overridden behavior at this provider boundary, and surrogate text could survive normalization into later UTF-8 serialization. The documented field allowlist, privacy redaction and provider command-label matching semantics are unchanged. Added regressions for surrogate/DEL/string subclasses, container subclasses, non-string keys and numeric/boolean impostors. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD provider event compatibility remains open.
 
 
