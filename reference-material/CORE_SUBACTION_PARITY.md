@@ -60,7 +60,7 @@
 | `core/network/fetch-url` | Fetch URL | No verified native mapping; unsupported for compatibility claims. |
 | `core/network/udp-broadcast` | UDP Broadcast | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/admin/get-points-definition` | Get Points Definition | `points.definition.get` — returns the selected durable definition as `pointsDefinition` plus name, currency and starting-balance variables. Native analogue only; selector inventory and exact output naming remain open. |
-| `core/points/admin/reset-points-definition` | Reset Points Definition | No verified native mapping; unsupported for compatibility claims. |
+| `core/points/admin/reset-points-definition` | Reset Points Definition | `points.definition.reset` — explicitly confirmed atomic reset of the definition's starting balance and every materialized user balance to zero; retains historical ledger entries and reports affected user count. Native analogue only; exact upstream treatment of multipliers and unmaterialized users remains unverified. |
 | `core/points/bulk/award-points-to-all` | Award Points to All | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/groups/award-points-to-group` | Award Points to Group | No verified native mapping; unsupported for compatibility claims. |
 | `core/points/groups/get-group-multiplier` | Get Group Multiplier | `points.group_multiplier.get` — reads the definition/group multiplier into a configurable variable (default `groupMultiplier`). Native analogue only; multiplier application precedence remains open. |
