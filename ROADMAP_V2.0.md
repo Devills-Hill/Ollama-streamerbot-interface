@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 final provider-selection revalidation — implemented, untested:** native Action chat, timeout and ban/unban output paths now re-resolve the active provider adapter after capability discovery and immediately before the final authorization recheck/transport call. If the selected adapter instance changed during the authorization window, the operation is rejected as retryable with an explicit no-send diagnostic; the previously selected stale adapter is never called. This closes a provider-switch race in which an already-disconnected/replaced adapter reference could otherwise survive an earlier connected check. The helper fails closed if provider selection itself raises. This narrows the race window but is not a claim of transport-level atomicity or live-provider acceptance. No tests, compilation, build, browser or runtime checks were run by owner direction.
+
+
 **2026-12-25 pre-serialization provider event size enforcement — implemented, untested:** provider event validation now computes the exact compact JSON UTF-8 size incrementally while traversing the already-bounded JSON value tree, including JSON escaping, object keys, delimiters and scalar representations. It rejects payloads as soon as the 256 KiB budget is exceeded, before `json.dumps()` allocates the serialized copy. This closes a memory-amplification gap where a single enormous string/key could force a large temporary UTF-8 allocation before the existing post-serialization byte check rejected it. Surrogate code points are rejected during sizing. Existing node/depth caps and final serialized-size check remain as defense in depth. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-size/escaping equivalence and adversarial-memory acceptance remain open.
 
 
