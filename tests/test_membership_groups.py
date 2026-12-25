@@ -26,3 +26,16 @@ class MembershipGroupTests(unittest.TestCase):
   with self.assertRaises(ValueError):validate_member({**self.member,"user_id":"bad\n"})
   self.store.path.write_text('{"schema_version":1,"schema_version":1,"revision":0,"groups":[]}')
   with self.assertRaises(ValueError):self.store.snapshot()
+
+ def test_clear_members_is_atomic_revisioned_and_idempotent(self):
+  g=self.store.create_group("Regulars",expected_revision=0)
+  self.store.add_member(g["id"],self.member,expected_revision=1)
+  self.store.add_member(g["id"],{**self.member,"user_id":"viewer-2"},expected_revision=2)
+  self.assertEqual(self.store.clear_members(g["id"],expected_revision=3),2)
+  snapshot=self.store.snapshot()
+  self.assertEqual(snapshot["revision"],4)
+  self.assertEqual(next(row for row in snapshot["groups"] if row["id"]==g["id"])["members"],[])
+  self.assertEqual(self.store.clear_members(g["id"],expected_revision=4),0)
+  self.assertEqual(self.store.snapshot()["revision"],4)
+  with self.assertRaises(MembershipConflict):
+   self.store.clear_members(g["id"],expected_revision=3)
