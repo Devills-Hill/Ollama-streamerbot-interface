@@ -177,9 +177,11 @@ class NormalizedEvent:
         """Return provider-scoped identity only when the adapter supplied a real delivery ID."""
         if self.delivery_id is None:
             return None
-        # Prefer explicit provider account identity. channel_id is a
-        # compatibility fallback for existing channel-scoped adapters/events.
-        account_id = self.account_id or self.channel_id
+        # A channel identifies a broadcaster resource, not necessarily the
+        # authenticated provider account. Never synthesize account scope from it:
+        # without an explicit account identity, cross-account deduplication is
+        # not authoritative and must be left to the adapter/provider boundary.
+        account_id = self.account_id
         if account_id is None:
             return None
         return ProviderDeliveryIdentity(
