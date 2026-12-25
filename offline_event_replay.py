@@ -363,6 +363,21 @@ def execute_runtime_event_fixture(
 
         runtime.native_twitch_adapter = FakeConnectedAdapter()
         runtime.native_action_service.random_source_factory = _seeded_random_source_factory(seed)
+        # Keep an explicit ledger of every action job admitted by this replay.
+        # The scheduler intentionally bounds retained job records, so relying
+        # only on its final snapshot can silently omit early completed jobs
+        # when a fixture creates more jobs than the retention window.
+        dispatched_job_ids: list[str] = []
+        dispatched_job_ids_lock = threading.Lock()
+        original_dispatch_event = runtime.native_action_service.dispatch_event
+
+        def track_dispatched_jobs(*args, **kwargs):
+            job_ids = original_dispatch_event(*args, **kwargs)
+            with dispatched_job_ids_lock:
+                dispatched_job_ids.extend(job_ids)
+            return job_ids
+
+        runtime.native_action_service.dispatch_event = track_dispatched_jobs
         consumer_error_count_before = runtime._event_consumer_error_count
         dropped_event_count_before = runtime._dropped_events
         overflow_dropped_count_before = runtime._overflow_dropped_events
@@ -459,10 +474,23 @@ def execute_runtime_event_fixture(
                 and (queue.get("pending", 0) > 0 or queue.get("running", 0) > 0)
                 for queue in final_queues
             )
-            unresolved = [
-                item for item in jobs_by_id.values()
-                if item.get("status") not in terminal
+            with dispatched_job_ids_lock:
+                expected_job_ids = list(dispatched_job_ids)
+            missing_jobs = [
+                job_id for job_id in expected_job_ids if job_id not in jobs_by_id
             ]
+            unresolved = [
+                job_id for job_id in expected_job_ids
+                if job_id in jobs_by_id and jobs_by_id[job_id].get("status") not in terminal
+            ]
+            if missing_jobs:
+                # A missing ID means the scheduler's bounded retention window
+                # evicted a replay result before it could be reported. Never
+                # present an incomplete job list as a successful replay.
+                raise RuntimeError(
+                    "Offline runtime replay exceeded retained job-result capacity; "
+                    "one or more admitted jobs are no longer observable."
+                )
             if (handled_count + duplicate_count != len(admitted)
                     or queue_busy or unresolved):
                 raise TimeoutError("Offline runtime replay did not finish within its bounded wait.")
@@ -493,11 +521,11 @@ def execute_runtime_event_fixture(
                 "events_handled": handled_count,
                 "duplicate_events_suppressed": duplicate_count,
                 "jobs": [{
-                    "job_id": item["id"],
-                    "action_id": item.get("action_id"),
-                    "status": item.get("status"),
-                    "error": item.get("error", ""),
-                } for item in jobs_by_id.values()],
+                    "job_id": job_id,
+                    "action_id": jobs_by_id[job_id].get("action_id"),
+                    "status": jobs_by_id[job_id].get("status"),
+                    "error": jobs_by_id[job_id].get("error", ""),
+                } for job_id in expected_job_ids],
                 "fake_outputs": output_snapshot,
                 "fake_output_count": len(output_snapshot),
                 "diagnostics": replay_diagnostics,
