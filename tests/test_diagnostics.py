@@ -506,6 +506,34 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertNotIn("private-value", json.dumps(issue))
 
 
+    def test_event_execution_diagnostics_include_bounded_exception_class_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={
+                    "running": True, "connected": True,
+                    "event_consumer_errors": 5,
+                    "event_consumer_error_types": {
+                        "ValueError": 3, "TimeoutError": 2,
+                        "token=private": 99, "OtherError": "invalid",
+                    },
+                },
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            execution = result["components"]["chatbot_runtime"]["event_execution"]
+            self.assertEqual(execution, {
+                "failures": 5,
+                "failure_types": {"ValueError": 3, "TimeoutError": 2},
+            })
+            issue = next(item for item in result["issues"]
+                         if item["component"] == "Event execution")
+            self.assertIn("ValueError: 3", issue["detail"])
+            self.assertIn("TimeoutError: 2", issue["detail"])
+            self.assertNotIn("private", json.dumps(result))
+
 if __name__ == "__main__":
     unittest.main()
 
