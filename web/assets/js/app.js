@@ -6053,8 +6053,11 @@ void initialiseDashboardAccess();
       readStepConfig=()=>({quote:quote.value});
      }else if(step.type==="quote.delete"){
       const id=make("input");id.type="number";id.min="1";id.step="1";id.value=String(step.config.quote_id??1);
-      row.append(make("label","Quote ID to delete"),id);
-      readStepConfig=()=>({quote_id:Number(id.value)});
+      const confirmation=make("input");confirmation.type="checkbox";confirmation.checked=step.config.confirmation==="DELETE QUOTE";
+      row.append(make("label","Quote ID to delete"),id,
+       make("p","Destructive: permanently deletes the selected quote from the local quote store. This cannot be undone.","muted"),
+       make("label","I understand this permanently deletes the selected quote"),confirmation);
+      readStepConfig=()=>({quote_id:Number(id.value),confirmation:confirmation.checked?"DELETE QUOTE":""});
      }else if(step.type==="quote.get"){
       const mode=make("select");mode.innerHTML='<option value="random">Random</option><option value="specific">Specific ID</option>';mode.value=step.config.mode||"random";
       const id=make("input");id.type="number";id.min="1";id.step="1";id.value=String(step.config.quote_id??1);
