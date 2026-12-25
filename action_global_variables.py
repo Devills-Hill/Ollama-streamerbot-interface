@@ -2,7 +2,7 @@
 
 Persisted values are versioned and atomically published. Ephemeral values live
 only for the lifetime of this store instance and are never written to disk.
-User keys are isolated by platform, broadcaster account and immutable actor ID.
+User keys are isolated by provider, platform, broadcaster account and immutable actor ID. Legacy three-part Twitch scopes remain readable and are upgraded on write.
 """
 from __future__ import annotations
 
@@ -47,11 +47,11 @@ def _name(value: Any) -> str:
     return value.strip()
 
 
-def validate_user_identity(identity: Any) -> tuple[str, str, str]:
-    if not isinstance(identity, dict) or set(identity) != {"platform", "account_id", "actor_id"}:
-        raise ValueError("User globals require a verified platform, account ID and actor ID.")
+def validate_user_identity(identity: Any) -> tuple[str, str, str, str]:
+    if type(identity) is not dict or set(identity) != {"provider", "platform", "account_id", "actor_id"}:
+        raise ValueError("User globals require a verified provider, platform, account ID and actor ID.")
     values = []
-    for key, maximum in (("platform", 48), ("account_id", 256), ("actor_id", 256)):
+    for key, maximum in (("provider", 48), ("platform", 48), ("account_id", 256), ("actor_id", 256)):
         value = identity.get(key)
         if not isinstance(value, str) or not value.strip() or len(value) > maximum:
             raise ValueError("User global identity is incomplete.")
@@ -177,16 +177,33 @@ class GlobalVariableStore:
             # consume the bounded scope inventory indefinitely.
             try:
                 identity_parts = json.loads(identity_key)
-                if not isinstance(identity_parts, list) or len(identity_parts) != 3:
+                if not isinstance(identity_parts, list) or len(identity_parts) not in {3, 4}:
                     raise ValueError
-                platform, account_id, actor_id = validate_user_identity({
-                    "platform": identity_parts[0],
-                    "account_id": identity_parts[1],
-                    "actor_id": identity_parts[2],
-                })
-                canonical_key = json.dumps(
-                    [platform, account_id, actor_id], ensure_ascii=False, separators=(",", ":")
-                )
+                if len(identity_parts) == 3:
+                    # Legacy scopes have no provider dimension. Preserve their
+                    # exact key until a verified matching provider claims them.
+                    legacy_platform, legacy_account, legacy_actor = identity_parts
+                    validate_user_identity({
+                        "provider": legacy_platform,
+                        "platform": legacy_platform,
+                        "account_id": legacy_account,
+                        "actor_id": legacy_actor,
+                    })
+                    canonical_key = json.dumps(
+                        [legacy_platform, legacy_account, legacy_actor],
+                        ensure_ascii=False, separators=(",", ":"),
+                    )
+                else:
+                    provider, platform, account_id, actor_id = validate_user_identity({
+                        "provider": identity_parts[0],
+                        "platform": identity_parts[1],
+                        "account_id": identity_parts[2],
+                        "actor_id": identity_parts[3],
+                    })
+                    canonical_key = json.dumps(
+                        [provider, platform, account_id, actor_id],
+                        ensure_ascii=False, separators=(",", ":"),
+                    )
             except (TypeError, ValueError, json.JSONDecodeError, RecursionError):
                 raise ValueError("User global store identity is invalid.") from None
             if canonical_key != identity_key or canonical_key in normalized_users:
@@ -221,8 +238,26 @@ class GlobalVariableStore:
 
     @staticmethod
     def _user_key(identity: dict[str, Any] | None) -> str:
-        platform, account_id, actor_id = validate_user_identity(identity)
+        provider, platform, account_id, actor_id = validate_user_identity(identity)
+        return json.dumps([provider, platform, account_id, actor_id], ensure_ascii=False, separators=(",", ":"))
+
+    @staticmethod
+    def _legacy_user_key(identity: dict[str, Any] | None) -> str | None:
+        provider, platform, account_id, actor_id = validate_user_identity(identity)
+        # A legacy scope can be claimed only when provider and platform match.
+        if provider != platform:
+            return None
         return json.dumps([platform, account_id, actor_id], ensure_ascii=False, separators=(",", ":"))
+
+    @classmethod
+    def _migrate_legacy_scope(cls, document: dict[str, Any], identity: dict[str, Any] | None,
+                              user_key: str) -> None:
+        legacy_key = cls._legacy_user_key(identity)
+        if legacy_key is None or legacy_key not in document["user_globals"]:
+            return
+        if user_key in document["user_globals"]:
+            raise ValueError("Legacy user-global scope conflicts with its provider-scoped replacement.")
+        document["user_globals"][user_key] = document["user_globals"].pop(legacy_key)
 
     @staticmethod
     def _target(document: dict[str, Any], scope: str, user_key: str | None) -> dict[str, Any]:
@@ -266,6 +301,8 @@ class GlobalVariableStore:
                 return False, None
         with self._guard():
             document = self._read()
+            if scope == "user" and user_key is not None:
+                self._migrate_legacy_scope(document, user_identity, user_key)
             target = self._target(document, scope, user_key)
             if key in target:
                 return True, copy.deepcopy(target[key])
@@ -316,6 +353,8 @@ class GlobalVariableStore:
                 return copy.deepcopy(next_value)
         with self._guard():
             document = self._read()
+            if scope == "user" and user_key is not None:
+                self._migrate_legacy_scope(document, user_identity, user_key)
             if scope == "user" and user_key not in document["user_globals"] and len(document["user_globals"]) >= MAX_USER_SCOPES:
                 raise ValueError("Global variable capacity has been reached.")
             target = self._target(document, scope, user_key)
