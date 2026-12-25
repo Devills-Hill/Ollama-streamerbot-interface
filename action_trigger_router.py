@@ -43,6 +43,9 @@ class NativeActionTriggerRouter:
             raise ValueError("Delivery retention must be between 1 and 100000.")
         self.max_seen_deliveries = max_seen_deliveries
         self._seen: OrderedDict[str, None] = OrderedDict()
+        # Claims remain pinned until queue admission commits or explicitly fails.
+        # Committed delivery history is evictable; in-flight claims are not.
+        self._inflight: set[str] = set()
         self._seen_lock = threading.Lock()
 
     @staticmethod
@@ -306,33 +309,55 @@ class NativeActionTriggerRouter:
 
         key = event.deduplication_key
         if key is not None and matches:
-            # Track claims per action: one queue-admission failure can be
-            # released and retried without replaying actions already admitted.
+            # Reserve the complete set atomically. Evict only committed history;
+            # never evict a claim while its queue admission is still in flight.
             claimed: list[tuple[str, ExecutionContext]] = []
             with self._seen_lock:
-                for action_id, context in matches:
-                    claim_key = json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":"))
+                candidates = [
+                    (action_id, context,
+                     json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":")))
+                    for action_id, context in matches
+                ]
+                new_keys = [claim_key for _, _, claim_key in candidates if claim_key not in self._seen]
+                while len(self._seen) + len(new_keys) > self.max_seen_deliveries:
+                    evictable = next((item for item in self._seen if item not in self._inflight), None)
+                    if evictable is None:
+                        raise RuntimeError("Provider delivery claim capacity is temporarily exhausted.")
+                    del self._seen[evictable]
+                for action_id, context, claim_key in candidates:
                     if claim_key in self._seen:
-                        # A duplicate observation is still evidence that this
-                        # delivery remains active; keep its claim recent so
-                        # unrelated traffic does not evict a hot duplicate.
                         self._seen.move_to_end(claim_key)
                         continue
                     self._seen[claim_key] = None
-                    self._seen.move_to_end(claim_key)
+                    self._inflight.add(claim_key)
                     claimed.append((action_id, context))
-                while len(self._seen) > self.max_seen_deliveries:
-                    self._seen.popitem(last=False)
             matches = claimed
         return matches
 
-    def release_claim(self, event: NormalizedEvent, action_id: str) -> None:
-        """Release one delivery/action claim when queue admission did not succeed."""
-        if not isinstance(event, NormalizedEvent) or not isinstance(action_id, str) or not action_id:
+    def commit_claim(self, event: NormalizedEvent, action_id: str) -> None:
+        """Make a successful queue-admission claim eligible for bounded LRU eviction."""
+        claim_key = self._claim_key(event, action_id)
+        if claim_key is None:
             return
+        with self._seen_lock:
+            self._inflight.discard(claim_key)
+            if claim_key in self._seen:
+                self._seen.move_to_end(claim_key)
+
+    @staticmethod
+    def _claim_key(event: NormalizedEvent, action_id: str) -> str | None:
+        if not isinstance(event, NormalizedEvent) or not isinstance(action_id, str) or not action_id:
+            return None
         key = event.deduplication_key
         if key is None:
+            return None
+        return json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":"))
+
+    def release_claim(self, event: NormalizedEvent, action_id: str) -> None:
+        """Release one delivery/action claim when queue admission did not succeed."""
+        claim_key = self._claim_key(event, action_id)
+        if claim_key is None:
             return
-        claim_key = json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":"))
         with self._seen_lock:
+            self._inflight.discard(claim_key)
             self._seen.pop(claim_key, None)
