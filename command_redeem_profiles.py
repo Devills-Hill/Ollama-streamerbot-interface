@@ -431,7 +431,7 @@ class ProfileStore:
     def _guard(self):
         """Serialize profile read/modify/write transactions across processes."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._guard():
+        with self._lock:
             fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
             try:
                 info = os.fstat(fd)
