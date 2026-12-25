@@ -95,6 +95,7 @@ class NativeActionService:
         global_variable_store: GlobalVariableStore | None = None,
         random_source_factory: Callable[[], Any] | None = None,
         twitch_user_profile_lookup: Callable[..., Any] | None = None,
+        twitch_channel_info_lookup: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -153,6 +154,7 @@ class NativeActionService:
         if twitch_user_profile_lookup is not None and not callable(twitch_user_profile_lookup):
             raise ValueError("Twitch user profile lookup must be callable.")
         self.twitch_user_profile_lookup = twitch_user_profile_lookup
+        self.twitch_channel_info_lookup = twitch_channel_info_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
 
@@ -1576,6 +1578,48 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch user profile could not be resolved.")
             return None
 
+        def twitch_channel_info(config, context, cancellation):
+            """Fetch public broadcaster channel metadata and publish execution-local outputs."""
+            if cancellation.is_set() or not callable(self.twitch_channel_info_lookup):
+                return StepExecutionOutcome("Native Twitch channel information lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch channel lookup.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    broadcaster_id = context.arguments.lookup("broadcaster_id")
+                    broadcaster_id = broadcaster_id.value if broadcaster_id.found else context.arguments.lookup("channel_id").value
+                if not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit() or len(broadcaster_id) > 32:
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                info = self.twitch_channel_info_lookup(broadcaster_id)
+                if info is None:
+                    raise LookupError("Twitch channel was not found.")
+                values = {
+                    "broadcasterId": info.broadcaster_id,
+                    "broadcasterName": info.broadcaster_name,
+                    "language": info.broadcaster_language,
+                    "gameId": info.game_id, "gameName": info.game_name,
+                    "title": info.title, "delay": info.delay,
+                    "tags": list(info.tags),
+                    "contentClassificationLabels": list(info.content_classification_labels),
+                    "isBrandedContent": info.is_branded_content,
+                }
+                base = config.get("variable_name", "twitchChannel")
+                context.variables.set(base, values)
+                for key, value in values.items():
+                    context.variables.set(base + key[0].upper() + key[1:], value)
+                context.variables.set("twitchChannelFound", True)
+            except PermissionError:
+                context.variables.set("twitchChannelFound", False)
+                return StepExecutionOutcome("Native Twitch viewer lookup is disabled or unauthorized.")
+            except (LookupError, TypeError, ValueError, OSError):
+                context.variables.set("twitchChannelFound", False)
+                return StepExecutionOutcome("Twitch channel information could not be resolved.")
+            return None
+
         def quote_count(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -1630,6 +1674,7 @@ class NativeActionService:
             ("quote.get", get_quote),
             ("quote.count", quote_count),
             ("twitch.user.profile", twitch_user_profile),
+            ("twitch.channel.info", twitch_channel_info),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
             ("points.definition.reset", points_definition_reset),
