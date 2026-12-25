@@ -1701,9 +1701,12 @@ class TwitchEventSubWebSocketClient:
                     if replacement is not None:
                         try:
                             replacement.close()
-                        except Exception:
+                        except BaseException:
+                            # Socket teardown must not let a fatal integration
+                            # exception bypass registry cleanup or kill the worker.
                             pass
-                        self._clear_socket(replacement)
+                        finally:
+                            self._clear_socket(replacement)
             except TwitchEventSubAuthenticationError:
                 self._set_state("authorization_error")
                 self._request_stop()
@@ -1724,9 +1727,12 @@ class TwitchEventSubWebSocketClient:
                 if candidate is not None:
                     try:
                         candidate.close()
-                    except Exception:
+                    except BaseException:
+                        # A close failure is contained; always retire the socket
+                        # from the shutdown registry so later stop calls remain bounded.
                         pass
-                self._clear_socket(candidate)
+                    finally:
+                        self._clear_socket(candidate)
         # Preserve terminal authorization states for diagnostics. A plain
         # stopped state would hide why the worker exited and could make a
         # revoked connection look like an ordinary user shutdown.
