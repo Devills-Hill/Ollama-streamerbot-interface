@@ -61,7 +61,7 @@ from provider_contracts import NormalizedEvent
 from trigger_catalogue import get_trigger_catalogue
 from twitch_credentials import read_twitch_credentials, save_twitch_credentials, twitch_credentials_revision
 from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
-from twitch_user_oauth import (REQUIRED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError)
+from twitch_user_oauth import (OPTIONAL_BROADCASTER_SCOPES, REQUESTED_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError)
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
 from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
 from diagnostics import build_diagnostics
@@ -214,6 +214,7 @@ TWITCH_BROADCASTER_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(DATA_DIR, pr
 TWITCH_BROADCASTER_OAUTH = TwitchUserOAuthClient(
     DATA_DIR, token_file="twitch-broadcaster-user-token.json",
     required_scopes=REQUIRED_BROADCASTER_SCOPES,
+    authorization_scopes=REQUESTED_BROADCASTER_SCOPES,
 )
 TWITCH_MODERATION_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(
     DATA_DIR, prefix="twitch-moderation-oauth-pending-"
@@ -3118,6 +3119,10 @@ class Handler(BaseHTTPRequestHandler):
                 if oauth_client is TWITCH_BROADCASTER_OAUTH:
                     configured_broadcaster_id = safe_settings().get("twitch_broadcaster_user_id", "")
                     status["required_scopes"] = sorted(REQUIRED_BROADCASTER_SCOPES)
+                    status["optional_scopes"] = sorted(OPTIONAL_BROADCASTER_SCOPES)
+                    status["missing_optional_scopes"] = sorted(
+                        OPTIONAL_BROADCASTER_SCOPES - set(status.get("scopes", []))
+                    )
                     status["configured_broadcaster_user_id"] = configured_broadcaster_id
                     status["matches_configured_broadcaster"] = bool(
                         status.get("connected") and configured_broadcaster_id
