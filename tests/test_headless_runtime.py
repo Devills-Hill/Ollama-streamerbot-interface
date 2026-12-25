@@ -388,6 +388,26 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(adapter.sent, [])
         runtime.native_action_service.shutdown()
 
+    def test_native_action_final_interlock_rechecks_stop_after_settings_read(self):
+        from safety_controls import set_emergency_stop
+
+        runtime = self.make_runtime()
+        def settings_activating_stop():
+            set_emergency_stop(runtime.data_dir, True)
+            return {
+                "action_execution_enabled": True,
+                "chat_output_enabled": True,
+                "offline_mode": False,
+            }
+        runtime.settings_provider = settings_activating_stop
+        try:
+            self.assertFalse(runtime._native_action_final_effect_interlocks_allow(
+                lambda: True, chat_output=True, platform="twitch",
+            ))
+        finally:
+            set_emergency_stop(runtime.data_dir, False)
+            runtime.native_action_service.shutdown()
+
     def test_native_action_chat_fails_closed_when_output_settings_cannot_be_read(self):
         from provider_contracts import OutboundMessage
 
