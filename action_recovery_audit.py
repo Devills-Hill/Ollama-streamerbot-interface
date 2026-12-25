@@ -672,9 +672,53 @@ class RecoveryAuditStore:
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
         self._lock = threading.RLock()
         self._degraded_reason: str | None = None
         self._restore_restart_required = False
+
+    @contextmanager
+    def _guard(self):
+        """Serialize audit-chain reads and appends across threads and processes."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock:
+            fd = os.open(
+                self.lock_path,
+                os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
+                0o600,
+            )
+            locked = False
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise OSError("Recovery audit lock is unsafe.")
+                if os.name == "posix":
+                    if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
+                        raise OSError("Recovery audit lock ownership or permissions are unsafe.")
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                    locked = True
+                else:
+                    import msvcrt
+                    if info.st_size == 0:
+                        os.write(fd, b"0")
+                        os.fsync(fd)
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                    locked = True
+                yield
+            finally:
+                try:
+                    if locked:
+                        if os.name == "posix":
+                            import fcntl
+                            fcntl.flock(fd, fcntl.LOCK_UN)
+                        else:
+                            import msvcrt
+                            os.lseek(fd, 0, os.SEEK_SET)
+                            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                finally:
+                    os.close(fd)
 
     @staticmethod
     def _safe_metadata(metadata: dict | None) -> dict:
@@ -770,7 +814,7 @@ class RecoveryAuditStore:
         if not isinstance(event, str) or not event.startswith("native_action_invocation_") or len(event) > 64:
             raise ValueError("Unsupported recovery audit event.")
         safe = self._safe_metadata(metadata)
-        with self._lock:
+        with self._guard():
             if self._restore_restart_required:
                 raise RecoveryAuditIntegrityError("Recovery audit writes require a fresh process after archive restoration.")
             if self._degraded_reason is not None:
@@ -838,7 +882,7 @@ class RecoveryAuditStore:
 
     def export_archive(self, checkpoint: dict | None = None) -> dict:
         """Export a verified chain archive, optionally ending at a trusted checkpoint."""
-        with self._lock:
+        with self._guard():
             state = self._read_locked()
         records = state["records"]
         if checkpoint is not None:
@@ -860,7 +904,7 @@ class RecoveryAuditStore:
 
     def export_checkpoint(self) -> dict:
         """Return a portable external anchor for the current verified chain head."""
-        with self._lock:
+        with self._guard():
             state = self._read_locked()
         unsigned = {
             "schema_version": 1,
@@ -896,7 +940,7 @@ class RecoveryAuditStore:
         expected_id = hashlib.sha256(_canonical(unsigned)).hexdigest()
         if checkpoint["checkpoint_id"] != expected_id:
             raise ValueError("Checkpoint fingerprint does not match its contents.")
-        with self._lock:
+        with self._guard():
             state = self._read_locked()
         if sequence == 0:
             observed = GENESIS
@@ -920,7 +964,7 @@ class RecoveryAuditStore:
 
     def snapshot(self, limit: int = 100) -> dict:
         bounded = max(1, min(int(limit), 100))
-        with self._lock:
+        with self._guard():
             state = self._read_locked()
         records = state["records"][-bounded:]
         return {
