@@ -65,7 +65,7 @@ def validate_rng_sources(value: Any) -> list[dict[str, Any]]:
             raise ValueError(f"Random value name {name!r} is duplicated.")
         names.add(name.casefold())
         kind = item.get("type", "integer")
-        if kind not in {"integer", "decimal"}:
+        if type(kind) is not str or kind not in {"integer", "decimal"}:
             raise ValueError("Random value type must be integer or decimal.")
         minimum = item.get("minimum")
         maximum = item.get("maximum")
@@ -118,13 +118,14 @@ def validate_profile(value: Any) -> dict[str, Any]:
                "account_id", "resource_id", "identity_scope"}
     if set(value) - allowed:
         raise ValueError("Profile contains unsupported fields.")
-    if value.get("schema_version", PROFILE_SCHEMA_VERSION) != PROFILE_SCHEMA_VERSION:
+    schema_version = value.get("schema_version", PROFILE_SCHEMA_VERSION)
+    if type(schema_version) is not int or schema_version != PROFILE_SCHEMA_VERSION:
         raise ValueError("Unsupported command/redeem profile schema version.")
     profile_id = value.get("id")
     if not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
         raise ValueError("Profile id must be a stable, bounded provider identity.")
     kind = value.get("kind")
-    if kind not in {"command", "redeem"}:
+    if type(kind) is not str or kind not in {"command", "redeem"}:
         raise ValueError("Profile kind must be command or redeem.")
     scoped = _TWITCH_SCOPED_PROFILE_RE.fullmatch(profile_id)
     legacy_twitch = _TWITCH_LEGACY_PROFILE_RE.fullmatch(profile_id)
@@ -158,7 +159,7 @@ def validate_profile(value: Any) -> dict[str, Any]:
     if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 160:
         raise ValueError("Profile display_name must contain 1-160 characters.")
     mode = value.get("mode", "observe_only")
-    if mode not in _ALLOWED_MODES:
+    if type(mode) is not str or mode not in _ALLOWED_MODES:
         raise ValueError("Unsupported reaction mode.")
     prompt = value.get("prompt", "")
     template = value.get("template", "")
@@ -171,17 +172,17 @@ def validate_profile(value: Any) -> dict[str, Any]:
     if mode == "ai_prompt" and not prompt.strip():
         raise ValueError("An AI-prompt profile requires non-empty instructions.")
     handler = value.get("handler", "")
-    if not isinstance(handler, str) or len(handler) > 80:
+    if type(handler) is not str or len(handler) > 80:
         raise ValueError("Built-in handler must be a bounded identifier.")
     if mode == "built_in" and handler not in _BUILTIN_HANDLERS:
         raise ValueError("Built-in profile requires a supported handler identifier.")
     if mode != "built_in" and handler:
         raise ValueError("A handler identifier is only valid for built-in profiles.")
     permission = value.get("permission", "everyone")
-    if permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}:
+    if type(permission) is not str or permission not in {"everyone", "subscriber", "vip", "moderator", "broadcaster"}:
         raise ValueError("Unsupported permission policy.")
     destination = value.get("output_destination", "default")
-    if destination not in {"default", "twitch", "youtube", "kick"}:
+    if type(destination) is not str or destination not in {"default", "twitch", "youtube", "kick"}:
         raise ValueError("Unsupported output destination.")
     enabled = value.get("enabled", False)
     if not isinstance(enabled, bool):
