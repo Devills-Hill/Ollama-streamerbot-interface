@@ -439,6 +439,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             }
         snapshot["provider_registry"] = list(self.provider_registry.health_snapshot())
         snapshot["provider_capabilities"] = list(self.provider_registry.capability_snapshot())
+        dispatch_service = getattr(self, "command_redeem_dispatch", None)
+        if dispatch_service is not None:
+            try:
+                # Keep command/redeem operational health available through the
+                # same runtime snapshot consumed by dashboard, diagnostics and
+                # event-stream clients. The service returns bounded counters
+                # and profile outcomes, never raw event identities or payloads.
+                snapshot["command_redeem_dispatch"] = dispatch_service.diagnostics_snapshot()
+            except BaseException as exc:
+                snapshot["command_redeem_dispatch"] = {
+                    "status": "degraded",
+                    "diagnostics_error": type(exc).__name__[:80],
+                }
+        else:
+            snapshot["command_redeem_dispatch"] = {
+                "status": "unavailable",
+                "queue_depth": 0,
+                "worker_count": 0,
+                "profiles": [],
+            }
         return snapshot
 
     def _notify(callback: Callable[..., None], *args: Any) -> None:
