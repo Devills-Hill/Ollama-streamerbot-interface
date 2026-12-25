@@ -154,7 +154,19 @@ class GlobalVariableStore:
                 or not isinstance(document["globals"], dict) or not isinstance(document["user_globals"], dict)
                 or len(document["globals"]) > MAX_GLOBALS or len(document["user_globals"]) > MAX_USER_SCOPES):
             raise ValueError("Global-variable store schema is invalid.")
-        normalized_globals = {_name(key): _validate_value(value) for key, value in document["globals"].items()}
+        def normalize_values(values: dict[str, Any], label: str) -> dict[str, Any]:
+            normalized: dict[str, Any] = {}
+            for raw_name, raw_value in values.items():
+                name = _name(raw_name)
+                # The writer always persists canonical names. Do not silently
+                # collapse corrupt keys such as " score " and "score": that
+                # would make the surviving value depend on JSON member order.
+                if name != raw_name or name in normalized:
+                    raise ValueError(f"{label} contains a non-canonical or duplicate name.")
+                normalized[name] = _validate_value(raw_value)
+            return normalized
+
+        normalized_globals = normalize_values(document["globals"], "Global variables")
         normalized_users: dict[str, dict[str, Any]] = {}
         for identity_key, values in document["user_globals"].items():
             if not isinstance(identity_key, str) or len(identity_key) > 800 or not isinstance(values, dict) or len(values) > MAX_GLOBALS:
@@ -179,9 +191,7 @@ class GlobalVariableStore:
                 raise ValueError("User global store identity is invalid.") from None
             if canonical_key != identity_key or canonical_key in normalized_users:
                 raise ValueError("User global store identity is not canonical or is duplicated.")
-            normalized_users[canonical_key] = {
-                _name(key): _validate_value(value) for key, value in values.items()
-            }
+            normalized_users[canonical_key] = normalize_values(values, "User globals")
         return {"schema_version": SCHEMA_VERSION, "revision": document["revision"],
                 "globals": normalized_globals, "user_globals": normalized_users}
 
