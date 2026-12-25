@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -138,6 +139,32 @@ class RecoveryAuditStoreTests(unittest.TestCase):
         self.assertEqual(snapshot["write_state"], "degraded")
         with self.assertRaises(audit.RecoveryAuditIntegrityError):
             self.store.append("native_action_invocation_journal_restore_started", {})
+
+    def test_independent_store_instances_serialize_concurrent_appends(self):
+        stores = [
+            audit.RecoveryAuditStore(self.path)
+            for _ in range(8)
+        ]
+
+        def append_batch(index):
+            store = stores[index]
+            for offset in range(20):
+                store.append(
+                    "native_action_invocation_concurrent_append",
+                    {"outcome": f"worker-{index}-{offset}"},
+                )
+
+        with ThreadPoolExecutor(max_workers=len(stores)) as executor:
+            list(executor.map(append_batch, range(len(stores))))
+
+        snapshot = audit.RecoveryAuditStore(self.path).snapshot(limit=100)
+        self.assertEqual(snapshot["status"], "healthy")
+        self.assertEqual(snapshot["retained"], 160)
+        self.assertEqual(
+            [record["sequence"] for record in snapshot["records"]],
+            list(range(61, 161)),
+        )
+        self.assertEqual(snapshot["records"][-1]["hash"], snapshot["head"])
 
     def test_append_failure_does_not_mutate_existing_evidence(self):
         self.store.append("native_action_invocation_repair_candidate_created", {})
