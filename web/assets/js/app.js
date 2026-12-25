@@ -5955,10 +5955,14 @@ void initialiseDashboardAccess();
       row.append(make("label","Definition ID"),id,make("label","Display name"),name,
        make("label","Currency label"),currency,make("label","Starting balance for new users"),starting);
       readStepConfig=()=>({definition_id:id.value,name:name.value,currency:currency.value,starting_balance:Number(starting.value)});
-     }else if(step.type==="points.definition.get"){
+     }else if(step.type==="points.definition.get"||step.type==="points.definition.reset"){
       const id=make("input");id.maxLength=64;id.value=step.config.definition_id||"points";
       row.append(make("label","Points definition ID"),id);
-      readStepConfig=()=>({definition_id:id.value});
+      if(step.type==="points.definition.reset"){
+       const confirm=make("input");confirm.type="checkbox";confirm.checked=step.config.confirm_reset===true;
+       row.append(make("label","I understand this resets every stored balance in this definition to zero"),confirm);
+       readStepConfig=()=>({definition_id:id.value,confirm_reset:confirm.checked});
+      }else readStepConfig=()=>({definition_id:id.value});
      }else if(step.type==="points.leaderboard"){
       const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"points";
       const count=make("input");count.type="number";count.min="1";count.max="100";count.value=String(step.config.count??10);
