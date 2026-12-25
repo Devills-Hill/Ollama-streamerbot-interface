@@ -2,11 +2,12 @@
 
 **Review date:** 2026-12-24  
 **Scope:** All five Twitch channel sub-action pages in the supplied historical reference archive, compared with current native action definitions, Twitch Helix lookup and EventSub contracts on `develop`.  
-**Disposition:** No channel-management action is marked end-to-end supported by this review.
+**Disposition:** Public channel metadata lookup is now implemented as a read-only Native Actions operation; the remaining five channel-management operations are not implemented. This does not constitute channel mutation or full channel parity.
 
 ## Reference inventory
 
 | Reference operation | Reference contract | Native disposition |
+| Get Channel Information (supporting read primitive) | Public broadcaster name, language, game/category, title, delay, tags, content-classification labels and branded-content flag. | Implemented as `twitch.channel.info` via Helix `GET /helix/channels`, with explicit broadcaster identity, app-token auth, bounded response validation and execution-local output variables. Untested; not one of the historical five write/count sub-actions. |
 |---|---|---|
 | Add Viewer Count | Populate integer `viewerCount` with current live viewer count. | No current-channel viewer-count query or action output identified. EventSub raid events carry a raid viewer count, which is not the channel's current concurrent viewer count. |
 | Create Clip | Optional title; duration 5–60 seconds (default 30); success, clip ID, creation time and URL outputs. | No clip-creation action, Helix clips transport or equivalent output contract identified. |
@@ -17,7 +18,7 @@
 
 ## Existing native capabilities and limits
 
-- `twitch_helix.py` provides bounded user lookup and viewer identity resolution. It does not establish support for channel information updates, game catalogue search, clip creation or stream markers.
+- `twitch_helix.py` provides bounded user/profile lookup, viewer identity resolution and read-only public channel metadata via `GET /helix/channels`. It does not establish support for channel information updates, game catalogue search, clip creation or stream markers.
 - `twitch_eventsub.py` normalizes provider events, including raid events with a raid-specific viewer count. That event field must not be reused as a live-channel concurrent viewer count.
 - `action_definitions.py` does not expose action types for viewer count, clip creation, stream markers, branded-content state, channel category or channel title.
 - The inspected action engine remains a sequential allowlisted executor and explicitly is not wired to HTTP/provider events/queues/chat output. A transport or schema addition alone would not prove executable support.
@@ -52,4 +53,4 @@
   - `set-channel-title.md`
 - Current `action_definitions.py`, `action_execution.py`, `twitch_helix.py`, `twitch_eventsub.py` and `provider_contracts.py` on `develop`.
 
-No runtime source changed and no tests were executed.
+The public channel metadata read path is now implemented in `twitch_helix.py`, wired through `HeadlessChatbotRuntime` and `NativeActionService`, validated as `twitch.channel.info`, and exposed in the Actions editor. It remains untested and does not close any of the historical mutation/count operations. Official endpoint contract: https://dev.twitch.tv/docs/api/reference/channels. No tests were executed.
