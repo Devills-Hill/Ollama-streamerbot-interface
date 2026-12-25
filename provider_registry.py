@@ -244,7 +244,12 @@ class ProviderRegistry:
                             still_connected = getattr(adapter, "is_connected", None)
                         except BaseException:
                             still_connected = True
-                        if still_connected is True:
+                        if still_connected is not False:
+                            # A missing or malformed status is not proof that
+                            # an asynchronous adapter has stopped. Retain the
+                            # registration and lifecycle lock until an
+                            # authoritative REGISTERED callback (or an
+                            # explicit is_connected=False) confirms shutdown.
                             health.update({
                                 "state": "disconnecting",
                                 "last_operation": "unregister",
