@@ -43,6 +43,45 @@ class TwitchHelixRequestError(TwitchHelixError):
     pass
 
 
+
+
+@dataclass(frozen=True)
+class TwitchUserProfile:
+    """Minimized public profile returned by Helix Get Users (never includes email/view_count)."""
+
+    user_id: str
+    login: str
+    display_name: str
+    broadcaster_type: str
+    description: str
+    profile_image_url: str
+    offline_image_url: str
+    created_at: str
+
+    def __post_init__(self) -> None:
+        for field, maximum in (("user_id", 256), ("login", 64), ("display_name", 128),
+                               ("broadcaster_type", 32), ("description", 300),
+                               ("profile_image_url", 2048), ("offline_image_url", 2048),
+                               ("created_at", 80)):
+            value = getattr(self, field)
+            if not isinstance(value, str) or len(value) > maximum or any(
+                ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
+                for char in value
+            ):
+                raise ValueError("Twitch user profile contains an invalid field.")
+        if not self.user_id or not self.login or not self.display_name:
+            raise ValueError("Twitch user profile identity is incomplete.")
+        if self.broadcaster_type not in {"", "affiliate", "partner"}:
+            raise ValueError("Twitch user profile broadcaster type is invalid.")
+        if self.created_at:
+            try:
+                parsed = datetime.fromisoformat(self.created_at.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("Twitch user profile creation timestamp is invalid.") from None
+            if parsed.tzinfo is None:
+                raise ValueError("Twitch user profile creation timestamp must include a timezone.")
+
+
 class TwitchHelixClient:
     def __init__(self, client_id: str, token_provider: TwitchAppTokenProvider, *, session=None):
         if (not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256
@@ -243,3 +282,95 @@ class TwitchHelixClient:
         if len(users) != 1:
             raise TwitchHelixRequestError("Twitch returned an ambiguous user lookup.")
         return users[0]
+
+
+    def get_user_profiles(self, *, logins: Iterable[str] | None = None,
+                          user_ids: Iterable[str] | None = None) -> list[TwitchUserProfile]:
+        """Fetch public profile fields only; never request or retain email or deprecated view counts."""
+        login_values = self._values(logins, "login")
+        id_values = self._values(user_ids, "user ID")
+        if not login_values and not id_values:
+            raise ValueError("At least one login or user ID is required.")
+        if len(login_values) + len(id_values) > _MAX_LOOKUPS:
+            raise ValueError("A maximum of 100 Twitch users may be requested at once.")
+        try:
+            token = self._tokens.get_access_token()
+            params = [("login", value) for value in login_values]
+            params.extend(("id", value) for value in id_values)
+            response = self._session.get(
+                USERS_URL, params=params,
+                headers={"Authorization": f"Bearer {token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except TwitchTokenError:
+            raise
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch user profile lookup could not reach the API.") from None
+        try:
+            status = response.status_code
+            if status == 401:
+                self._tokens.invalidate(token)
+                raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up user profiles.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch user profile lookup is rate limited.")
+            if status >= 500:
+                raise TwitchHelixTransientError("Twitch user profile lookup is temporarily unavailable.")
+            if status != 200:
+                raise TwitchHelixRequestError("Twitch user profile lookup was rejected.")
+            try:
+                payload: Any = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch user profile lookup returned invalid or oversized JSON.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch user profile response was interrupted.") from None
+        finally:
+            response.close()
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise TwitchHelixRequestError("Twitch user profile lookup returned an invalid response.")
+        if len(payload["data"]) > len(login_values) + len(id_values):
+            raise TwitchHelixRequestError("Twitch user profile lookup returned too many records.")
+        requested_logins = {value.casefold() for value in login_values}
+        requested_ids = set(id_values)
+        seen_ids: set[str] = set()
+        seen_logins: set[str] = set()
+        profiles: list[TwitchUserProfile] = []
+        for item in payload["data"]:
+            if not isinstance(item, dict):
+                raise TwitchHelixRequestError("Twitch user profile lookup returned an invalid record.")
+            # Deliberately whitelist public fields; email and deprecated view_count are ignored.
+            try:
+                profile = TwitchUserProfile(
+                    user_id=item["id"], login=item["login"], display_name=item["display_name"],
+                    broadcaster_type=item.get("broadcaster_type", ""),
+                    description=item.get("description", ""),
+                    profile_image_url=item.get("profile_image_url", ""),
+                    offline_image_url=item.get("offline_image_url", ""),
+                    created_at=item.get("created_at", ""),
+                )
+            except (KeyError, TypeError, ValueError):
+                raise TwitchHelixRequestError("Twitch user profile lookup returned an invalid record.") from None
+            if (profile.user_id in seen_ids or profile.login.casefold() in seen_logins
+                    or (profile.user_id not in requested_ids
+                        and profile.login.casefold() not in requested_logins)):
+                raise TwitchHelixRequestError("Twitch user profile lookup returned an unexpected or duplicate record.")
+            seen_ids.add(profile.user_id)
+            seen_logins.add(profile.login.casefold())
+            profiles.append(profile)
+        return profiles
+
+    def get_user_profile(self, *, login: str | None = None,
+                         user_id: str | None = None) -> TwitchUserProfile | None:
+        """Return one public Twitch profile, or None when Twitch reports no matching user."""
+        if (login is None) == (user_id is None):
+            raise ValueError("Supply exactly one Twitch login or user ID.")
+        profiles = self.get_user_profiles(
+            logins=[login] if login is not None else None,
+            user_ids=[user_id] if user_id is not None else None,
+        )
+        if not profiles:
+            return None
+        if len(profiles) != 1:
+            raise TwitchHelixRequestError("Twitch returned an ambiguous user profile lookup.")
+        return profiles[0]
