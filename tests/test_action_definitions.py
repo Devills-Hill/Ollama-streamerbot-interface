@@ -27,6 +27,31 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_membership_group_clear_requires_stable_group_and_explicit_confirmation(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "clear-group", "type": "membership.group.clear", "enabled": True,
+            "name": "Clear group", "config": {
+                "group_id": "regulars", "confirmation": "CLEAR GROUP MEMBERS",
+            },
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(validated["subactions"][0]["config"]["group_id"], "regulars")
+
+        for config in (
+            {"group_id": "regulars"},
+            {"group_id": "regulars", "confirmation": "clear group members"},
+            {"group_id": "../regulars", "confirmation": "CLEAR GROUP MEMBERS"},
+            {"group_id": "regulars", "confirmation": "CLEAR GROUP MEMBERS", "extra": True},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "clear-group", "type": "membership.group.clear", "enabled": True,
+                "name": "Clear group", "config": config,
+            }]
+            with self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_membership_group_condition_schema_requires_group_id_and_membership_operator(self):
         valid = sample_action()
         valid["subactions"] = [{
