@@ -523,6 +523,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P3 — Complete Native Actions parity
 
+**2026-12-25 Native quote deletion confirmation and safety gate — implemented, untested:** `quote.delete` definitions now require the exact `DELETE QUOTE` confirmation token, the editor exposes an explicit destructive confirmation checkbox and warning, and execution rechecks the shared final runtime safety interlock immediately before mutating the quote store. Added an unexecuted schema regression for missing, incorrect and extra confirmation fields. No tests, compilation, build, browser or runtime checks were run.
+
+
 **2026-12-25 Native membership-group clear editor — implemented, untested:** the native Actions editor now exposes `membership.group.clear`, loads the provider-neutral membership-group inventory into a selector, preserves unavailable saved IDs, and requires a separate destructive confirmation checkbox before serializing the exact confirmation token. The editor warns that this clears only application-owned membership groups, not Streamer.bot-managed groups. No tests, builds, compilation, browser or runtime checks were run by owner direction.
 
 
