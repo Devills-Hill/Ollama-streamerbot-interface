@@ -740,6 +740,32 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
 
 
+    
+    def test_routed_context_carries_canonical_viewer_identity_only_with_explicit_account(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", account_id="account-1", actor_id="viewer-1",
+            occurred_at=None, delivery_id="viewer-identity-explicit", data={},
+        )
+        context = NativeActionTriggerRouter().route(event, [action("identity", "channel.follow")])[0][1]
+        self.assertEqual(context.lookup("actor_identity").value, {
+            "provider": "twitch", "platform": "twitch", "account_id": "account-1",
+            "actor_id": "viewer-1",
+            "key": '["twitch","twitch","account-1","viewer-1"]',
+        })
+
+        legacy = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
+            delivery_id="viewer-identity-legacy", data={},
+        )
+        legacy_context = NativeActionTriggerRouter().route(
+            legacy, [action("legacy", "channel.follow")]
+        )[0][1]
+        self.assertIsNone(legacy_context.lookup("actor_identity").value)
+        self.assertEqual(legacy_context.lookup("account_id").value, "channel-1")
+
+
     def test_non_twitch_channel_scope_is_not_inferred_as_account_identity(self):
         event = NormalizedEvent(
             provider="youtube", platform="youtube", event_type="channel.follow",
