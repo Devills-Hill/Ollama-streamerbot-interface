@@ -67,6 +67,9 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "login": data.get("requester_user_login"),
             "name": data.get("requester_user_name"),
         }
+        requester_identity = _runtime_actor_identity(event, requester.get("id"))
+        if requester_identity is not None:
+            requester["identity"] = requester_identity
         broadcaster = {
             "id": event.channel_id,
             "login": data.get("broadcaster_user_login"),
@@ -170,7 +173,11 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "timestamp": event.occurred_at, "source": "Twitch", "type": "Subscription",
             "delivery_id": event.delivery_id,
             "data": {
-                "subscription": data,
+                "subscription": {
+                    **data,
+                    **({"actor_identity": _runtime_actor_identity(event, data.get("user_id"))}
+                       if _runtime_actor_identity(event, data.get("user_id")) is not None else {}),
+                },
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                          "channel_id": event.channel_id, "event_type": event.event_type},
             },
