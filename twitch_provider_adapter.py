@@ -155,7 +155,11 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
             "delivery_id": event.delivery_id,
             "data": {
                 "redemption": data,
-                "user": {"userId": user_id, "userLogin": login, "userName": display},
+                "user": {
+                    "userId": user_id, "userLogin": login, "userName": display,
+                    **({"identity": _runtime_actor_identity(event, user_id)}
+                       if _runtime_actor_identity(event, user_id) is not None else {}),
+                },
                 "reward": dict(reward),
                 "user_input": data.get("user_input", ""),
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
