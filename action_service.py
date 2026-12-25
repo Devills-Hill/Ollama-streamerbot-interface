@@ -98,7 +98,8 @@ class NativeActionService:
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
         twitch_viewer_count_lookup: Callable[..., Any] | None = None,
         twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
-        twitch_follower_count_lookup: Callable[..., Any] | None = None,\n        twitch_latest_follower_lookup: Callable[..., Any] | None = None,
+        twitch_follower_count_lookup: Callable[..., Any] | None = None,
+        twitch_latest_follower_lookup: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -1889,7 +1890,8 @@ class NativeActionService:
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
-            ("twitch.channel.follower_count", twitch_channel_follower_count),\n            ("twitch.channel.latest_follower", twitch_latest_follower),
+            ("twitch.channel.follower_count", twitch_channel_follower_count),
+            ("twitch.channel.latest_follower", twitch_latest_follower),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
             ("points.definition.reset", points_definition_reset),

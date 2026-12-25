@@ -197,7 +197,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_channel_info_lookup=self.get_twitch_channel_info,
             twitch_viewer_count_lookup=self.get_twitch_channel_viewer_count,
             twitch_subscriber_count_lookup=self.get_twitch_channel_subscriber_count,
-            twitch_follower_count_lookup=self.get_twitch_channel_follower_count,\n            twitch_latest_follower_lookup=self.get_twitch_latest_follower,
+            twitch_follower_count_lookup=self.get_twitch_channel_follower_count,
+            twitch_latest_follower_lookup=self.get_twitch_latest_follower,
         )
         self.chat_history_file = self.data_dir / "chat_history.jsonl"
         self.on_status = on_status or (lambda value: None)
