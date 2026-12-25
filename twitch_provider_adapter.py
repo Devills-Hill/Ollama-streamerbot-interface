@@ -179,7 +179,7 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                        if _runtime_actor_identity(event, data.get("user_id")) is not None else {}),
                 },
                 "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
-                         "channel_id": event.channel_id, "event_type": event.event_type},
+                         "channel_id": event.channel_id, "account_id": event.account_id, "event_type": event.event_type},
             },
         }
     if event.event_type in STREAM_EVENT_TYPES:
