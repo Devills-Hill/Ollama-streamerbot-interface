@@ -233,9 +233,19 @@ class GlobalVariableStore:
             raise ValueError("Global variable scope is unsupported.")
         if not persisted:
             with self._thread_lock:
-                if scope == "user" and user_key not in self._ephemeral_users and len(self._ephemeral_users) >= MAX_USER_SCOPES:
-                    raise ValueError("Global variable capacity has been reached.")
-                target = self._ephemeral_globals if scope == "global" else self._ephemeral_users.setdefault(user_key, {})
+                if scope == "global":
+                    target = self._ephemeral_globals
+                else:
+                    # A read-only miss must not allocate a per-user namespace.
+                    # Otherwise arbitrary viewers probing absent keys can
+                    # exhaust MAX_USER_SCOPES without storing a single value.
+                    target = self._ephemeral_users.get(user_key)
+                    if target is None:
+                        if not create_if_missing:
+                            return False, None
+                        if len(self._ephemeral_users) >= MAX_USER_SCOPES:
+                            raise ValueError("Global variable capacity has been reached.")
+                        target = self._ephemeral_users.setdefault(user_key, {})
                 if key in target:
                     return True, copy.deepcopy(target[key])
                 if create_if_missing:
