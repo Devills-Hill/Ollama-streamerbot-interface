@@ -120,8 +120,8 @@ class NormalizedEvent:
         object.__setattr__(self, "delivery_id", _bounded_text(self.delivery_id, "delivery_id", optional=True))
         if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version != CONTRACT_VERSION:
             raise ValueError("Unsupported normalized event contract version.")
-        if not isinstance(self.data, dict):
-            raise ValueError("data must be an object.")
+        if type(self.data) is not dict:
+            raise ValueError("data must be a plain JSON object.")
         # Preflight the complete tree iteratively before JSON serialization.
         # NormalizedEvent is a shared boundary and must remain safe even when
         # constructed directly, outside the headless runtime's stricter intake.
@@ -133,25 +133,25 @@ class NormalizedEvent:
             nodes += 1
             if nodes > 20_000 or depth > 32:
                 raise ValueError("data exceeds the normalized event structure limit.")
-            if value is None or isinstance(value, (str, bool)):
-                if isinstance(value, str) and any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+            if value is None or type(value) is bool:
+                if type(value) is str and any(0xD800 <= ord(char) <= 0xDFFF for char in value):
                     raise ValueError("data contains invalid Unicode surrogate code points.")
                 continue
-            if isinstance(value, int) and not isinstance(value, bool):
+            if type(value) is int:
                 # Avoid converting arbitrarily large integers to decimal text.
                 if value.bit_length() > 54_000:
                     raise ValueError("data exceeds the normalized event size limit.")
                 continue
-            if isinstance(value, float):
+            if type(value) is float:
                 if not math.isfinite(value):
                     raise ValueError("data must contain finite JSON numbers.")
                 continue
-            if isinstance(value, list):
+            if type(value) is list:
                 pending.extend((item, depth + 1) for item in value)
                 continue
-            if isinstance(value, dict):
+            if type(value) is dict:
                 for key, item in value.items():
-                    if not isinstance(key, str):
+                    if type(key) is not str:
                         raise ValueError("data object keys must be strings.")
                     if any(0xD800 <= ord(char) <= 0xDFFF for char in key):
                         raise ValueError("data contains invalid Unicode surrogate code points.")
