@@ -54,17 +54,23 @@ class NativeActionTimerScheduler:
             self._thread.start()
 
     def _run(self) -> None:
+        failure_backoff = self.poll_seconds
+        maximum_failure_backoff = 30.0
         while not self._stop.wait(self.poll_seconds):
             try:
                 self._tick()
+                failure_backoff = self.poll_seconds
             except BaseException as exc:
-                # Definition stores, safety callbacks and queue submission
-                # are integration boundaries. A fatal failure in one tick
-                # must not silently kill the runtime-owned timer worker.
+                # Definition stores and other tick-level integrations can fail
+                # before per-trigger isolation is possible. Keep the worker
+                # alive, but avoid hammering a persistently failing dependency.
                 self._last_error = type(exc).__name__
                 logging.getLogger("native_actions.timers").warning(
                     "Timer scheduler iteration failed (%s).", type(exc).__name__
                 )
+                if self._stop.wait(failure_backoff):
+                    break
+                failure_backoff = min(maximum_failure_backoff, failure_backoff * 2.0)
 
     @staticmethod
     def _jitter_for_interval(interval: int) -> float:
