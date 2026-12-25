@@ -103,21 +103,35 @@ class CommandRedeemHistoryStore:
             os.close(fd)
         value = json.loads(raw.decode("utf-8"))
         retention_limit = value.get("retention_limit", self.max_records) if isinstance(value, dict) else None
-        if (not isinstance(value, dict) or value.get("schema_version") != SCHEMA_VERSION
-                or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
-                or value["revision"] < 0 or isinstance(retention_limit, bool)
-                or not isinstance(retention_limit, int) or not 1 <= retention_limit <= self._max_records_cap
-                or not isinstance(value.get("records"), list)
+        if (type(value) is not dict or type(value.get("schema_version")) is not int
+                or value.get("schema_version") != SCHEMA_VERSION
+                or type(value.get("revision")) is not int or value["revision"] < 0
+                or type(retention_limit) is not int
+                or not 1 <= retention_limit <= self._max_records_cap
+                or type(value.get("records")) is not list
                 or len(value["records"]) > retention_limit):
             raise ValueError("Command/redeem history is invalid.")
         self.max_records = retention_limit
         value["retention_limit"] = retention_limit
         for item in value["records"]:
-            if (not isinstance(item, dict) or item.get("kind") not in {"command", "redeem"}
-                    or not isinstance(item.get("profile_id"), str)
-                    or item.get("outcome") not in _ALLOWED_OUTCOMES
-                    or not isinstance(item.get("event_fingerprint"), str)
-                    or not isinstance(item.get("occurred_at"), str)):
+            if type(item) is not dict:
+                raise ValueError("Command/redeem history record is invalid.")
+            kind = item.get("kind")
+            profile_id = item.get("profile_id")
+            outcome = item.get("outcome")
+            fingerprint = item.get("event_fingerprint")
+            occurred_at = item.get("occurred_at")
+            if (type(kind) is not str or kind not in {"command", "redeem"}
+                    or type(profile_id) is not str or not profile_id or len(profile_id) > 200
+                    or profile_id != profile_id.strip()
+                    or any(ord(char) < 32 or ord(char) == 127
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in profile_id)
+                    or type(outcome) is not str or outcome not in _ALLOWED_OUTCOMES
+                    or type(fingerprint) is not str or len(fingerprint) != 24
+                    or any(char not in "0123456789abcdef" for char in fingerprint)
+                    or type(occurred_at) is not str or not occurred_at or len(occurred_at) > 64
+                    or any(ord(char) < 32 or ord(char) == 127
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in occurred_at)):
                 raise ValueError("Command/redeem history record is invalid.")
         return value
 
@@ -151,10 +165,16 @@ class CommandRedeemHistoryStore:
             raise
 
     def append(self, profile: Any, event_id: Any, outcome: str) -> dict[str, Any]:
-        if (not isinstance(profile, dict) or profile.get("kind") not in {"command", "redeem"}
-                or not isinstance(profile.get("id"), str) or not profile["id"]
-                or not isinstance(event_id, str) or not event_id
-                or outcome not in _ALLOWED_OUTCOMES):
+        if (type(profile) is not dict or type(profile.get("kind")) is not str
+                or profile.get("kind") not in {"command", "redeem"}
+                or type(profile.get("id")) is not str or not profile["id"]
+                or len(profile["id"]) > 200 or profile["id"] != profile["id"].strip()
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in profile["id"])
+                or type(event_id) is not str or not event_id or len(event_id) > 256
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in event_id)
+                or type(outcome) is not str or outcome not in _ALLOWED_OUTCOMES):
             raise ValueError("A valid profile, event identity and outcome are required.")
         record = {
             "kind": profile["kind"], "profile_id": profile["id"][:200],
@@ -177,9 +197,9 @@ class CommandRedeemHistoryStore:
             raise ValueError("History limit is outside the supported range.")
         if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= self.max_records:
             raise ValueError("History offset is outside the supported range.")
-        if profile_id is not None and (not isinstance(profile_id, str) or len(profile_id) > 200):
+        if profile_id is not None and (type(profile_id) is not str or len(profile_id) > 200):
             raise ValueError("Profile identity is invalid.")
-        if outcome is not None and outcome not in _ALLOWED_OUTCOMES:
+        if outcome is not None and (type(outcome) is not str or outcome not in _ALLOWED_OUTCOMES):
             raise ValueError("History outcome is invalid.")
         with self._guard():
             document = self._read()
@@ -216,7 +236,7 @@ class CommandRedeemHistoryStore:
 
     def delete(self, *, profile_id: str | None = None,
                expected_revision: int | None = None) -> dict[str, Any]:
-        if profile_id is not None and (not isinstance(profile_id, str) or not profile_id or len(profile_id) > 200):
+        if profile_id is not None and (type(profile_id) is not str or not profile_id or len(profile_id) > 200):
             raise ValueError("Profile identity is invalid.")
         if (expected_revision is not None and
                 (isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0)):
