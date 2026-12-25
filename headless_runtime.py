@@ -739,46 +739,60 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 state, detail, generation,
             ),
         )
-        self.native_action_service.start(timer_safety_check=lambda: self._native_action_safety_check(self.session_generation))
-        self.command_redeem_dispatch.start_workers(
-            lambda envelope: self._execute_native_command_redeem(
-                envelope, envelope.context.get("runtime_generation")
-            ),
-            workers=2,
-            permission_resolver=self._resolve_native_command_permission,
-        )
-        self.native_twitch_adapter = native_adapter
-        identity = self.provider_registry.register(native_adapter)
-        self.worker = threading.Thread(target=self._consume_events, name="localcast-headless-chat", daemon=True)
-        self.worker.start()
-        self._runtime_start_settings = {
-            "provider_mode": "native_twitch",
-            "twitch_broadcaster_user_id": broadcaster_id.strip(),
-        }
-        self._runtime_connection_url_source = "native Twitch EventSub"
-        self._runtime_started_monotonic = time.monotonic()
-        self._last_response_at = ""
-        self._last_response_latency_ms = None
-        self._reset_stream_context()
-        self._ensure_background_workers()
+        identity = native_adapter.identity
+        registered = False
         try:
+            self.native_action_service.start(
+                timer_safety_check=lambda: self._native_action_safety_check(self.session_generation)
+            )
+            self.command_redeem_dispatch.start_workers(
+                lambda envelope: self._execute_native_command_redeem(
+                    envelope, envelope.context.get("runtime_generation")
+                ),
+                workers=2,
+                permission_resolver=self._resolve_native_command_permission,
+            )
+            self.native_twitch_adapter = native_adapter
+            self.provider_registry.register(native_adapter)
+            registered = True
+            self.worker = threading.Thread(
+                target=self._consume_events, name="localcast-headless-chat", daemon=True
+            )
+            self.worker.start()
+            self._runtime_start_settings = {
+                "provider_mode": "native_twitch",
+                "twitch_broadcaster_user_id": broadcaster_id.strip(),
+            }
+            self._runtime_connection_url_source = "native Twitch EventSub"
+            self._runtime_started_monotonic = time.monotonic()
+            self._last_response_at = ""
+            self._last_response_latency_ms = None
+            self._reset_stream_context()
+            self._ensure_background_workers()
             self.provider_registry.connect(identity)
         except BaseException:
-            # Startup is not committed until the provider connection succeeds.
-            # A fatal adapter failure must not strand the dispatch workers or
-            # replace the original connection error with a cleanup failure.
+            # Treat every startup stage as one transaction, not just the final
+            # network connect. Any failure after workers/scheduler allocation
+            # must unwind those resources without unregistering a different
+            # adapter that happens to own the same provider identity.
             cleanup_failures: list[str] = []
             self.stop_event.set()
-            try:
-                self.provider_registry.unregister(identity)
-            except BaseException as cleanup_error:
-                cleanup_failures.append(type(cleanup_error).__name__)
-            else:
+            if registered and self.provider_registry.get(identity) is native_adapter:
+                try:
+                    removed = self.provider_registry.unregister(identity)
+                except BaseException as cleanup_error:
+                    cleanup_failures.append(type(cleanup_error).__name__)
+                else:
+                    if removed or self.provider_registry.get(identity) is None:
+                        if self.native_twitch_adapter is native_adapter:
+                            self.native_twitch_adapter = None
+            elif self.native_twitch_adapter is native_adapter:
                 self.native_twitch_adapter = None
-            try:
-                self._discard_queued_events()
-            except BaseException as cleanup_error:
-                cleanup_failures.append(type(cleanup_error).__name__)
+            for cleanup in (self._discard_queued_events, self._discard_queued_replies):
+                try:
+                    cleanup()
+                except BaseException as cleanup_error:
+                    cleanup_failures.append(type(cleanup_error).__name__)
             try:
                 self.command_redeem_dispatch.stop_workers(timeout=3.0)
             except BaseException as cleanup_error:
@@ -789,7 +803,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except BaseException as cleanup_error:
                 cleanup_failures.append(type(cleanup_error).__name__)
+            worker = self.worker
+            if worker is not None and worker is not threading.current_thread():
+                try:
+                    worker.join(timeout=3.0)
+                    if not worker.is_alive():
+                        self.worker = None
+                    else:
+                        cleanup_failures.append("EventConsumerStillRunning")
+                except BaseException as cleanup_error:
+                    cleanup_failures.append(type(cleanup_error).__name__)
             self.native_twitch_state = "error"
+            self.capability_status = "failed"
             if cleanup_failures:
                 self._last_error = (
                     "Native Twitch startup cleanup incomplete: "
