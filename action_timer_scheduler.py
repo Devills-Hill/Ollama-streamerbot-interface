@@ -64,7 +64,8 @@ class NativeActionTimerScheduler:
                 # Definition stores and other tick-level integrations can fail
                 # before per-trigger isolation is possible. Keep the worker
                 # alive, but avoid hammering a persistently failing dependency.
-                self._last_error = type(exc).__name__
+                with self._lock:
+                    self._last_error = type(exc).__name__
                 logging.getLogger("native_actions.timers").warning(
                     "Timer scheduler iteration failed (%s).", type(exc).__name__
                 )
