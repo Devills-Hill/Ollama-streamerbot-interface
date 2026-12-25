@@ -60,6 +60,7 @@ class NativeTwitchAdBreakMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["lengthSeconds"], 90)
         self.assertIs(mapped["data"]["isAutomatic"], False)
         self.assertEqual(mapped["data"]["requestor"]["login"], "moderator")
+        self.assertEqual(mapped["data"]["requestor"]["identity"]["userId"], "requester-1")
         self.assertEqual(mapped["data"]["broadcaster"]["id"], "channel-1")
 
     def test_ad_break_mapping_rejects_mismatched_broadcaster(self):
@@ -374,6 +375,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["type"], "Subscription")
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.subscription.message")
         self.assertEqual(mapped["data"]["subscription"]["message"]["text"], "Thanks!")
+        self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["accountId"], "channel-1")
+        self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["userId"], "viewer-1")
         self.assertEqual(mapped["delivery_id"], "sub-1")
 
     def test_reward_redemption_maps_to_native_action_event(self):
