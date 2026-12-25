@@ -283,6 +283,7 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(failed["last_error_detail"]["message"], "Provider lifecycle operation failed.")
         self.assertEqual(failed["last_operation"], "unregister")
         adapter.disconnect.side_effect = None
+        adapter.is_connected = False
         self.assertTrue(registry.unregister(identity))
         self.assertEqual(registry.health_snapshot(), ())
 
