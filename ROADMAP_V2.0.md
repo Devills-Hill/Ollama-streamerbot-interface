@@ -307,6 +307,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 native provider lifecycle failure diagnostics — implemented, untested:** the privacy-safe diagnostics aggregator now consumes the structured `ProviderError` detail already emitted by the provider registry and exposes only the closed error category, bounded machine-readable error code and explicit retryability alongside provider/platform/lifecycle state. It aggregates retryable, non-retryable and unclassified provider failures, marks the native-provider component degraded when any provider is in an error state, and emits an actionable warning. Free-form provider messages, request IDs, account IDs and credentials are not copied into this dashboard summary. No tests, compilation, build, browser or runtime checks were run by owner direction; dashboard/API consumer integration and provider-failure recovery acceptance remain open.
+
+
 **2026-12-25 coherent event-queue pressure diagnostics — implemented, untested:** runtime snapshots now capture primary and overflow FIFO depths under the same admission condition lock used by producers, consumers and lifecycle drains. The snapshot reports aggregate utilization and an explicit pressure state (`normal`, `primary_full`, `overflowing` or `saturated`) alongside the existing per-tier capacities/depths. This removes internally inconsistent queue metrics caused by reading the two tiers independently while admission or dequeue was mutating them, and gives operators an actionable signal before total saturation. Existing queue behavior and admission policy are unchanged. No tests, compilation, build, browser or runtime checks were run by owner direction; concurrent snapshot consistency and dashboard presentation acceptance remain open.
 
 
