@@ -150,8 +150,25 @@ def _reject_nondeterministic_steps(steps: Any) -> None:
             continue
         kind = step.get("type")
         config = step.get("config", {})
-        # Random-number, random-delay, random-line and randomized group
-        # selection all consume the invocation-scoped seeded RNG in replay.
+        if not isinstance(config, dict):
+            config = {}
+
+        # Replay intentionally promises a deterministic, side-effect-limited
+        # subset. The seeded action RNG does not cover every random primitive
+        # (notably file selection and future executor implementations), so do
+        # not silently accept operations whose outcome is not fixture-stable.
+        nondeterministic = (
+            kind == "random.number"
+            or kind == "file.read_random_line"
+            or (kind == "delay" and config.get("random") is True)
+            or (kind == "group" and config.get("random") is True)
+            or (kind == "quote.get" and config.get("mode", "random") == "random")
+        )
+        if nondeterministic:
+            raise ValueError(
+                "Offline replay does not support nondeterministic random sub-actions."
+            )
+
         _reject_nondeterministic_steps(step.get("children", []))
         _reject_nondeterministic_steps(step.get("else_children", []))
 
