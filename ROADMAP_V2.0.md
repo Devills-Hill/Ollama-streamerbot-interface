@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 bounded provider event payload intake — implemented, untested:** the headless runtime now validates and snapshots incoming event envelopes through a strict JSON round-trip before queue admission. Events must be JSON-compatible, finite-valued objects and are capped at 256 KiB encoded UTF-8. This rejects arbitrary Python objects, NaN/infinity, malformed/non-UTF-8 values and oversized payloads before they consume bounded queue capacity; accepted events are detached from callback-owned mutable objects. Rejections increment the existing dropped-event counter and emit bounded diagnostics. Existing primary/overflow queue ordering and generation checks are unchanged. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-limit, malformed-payload and burst-memory acceptance remain open.
+
+
 **2026-12-25 Native Twitch startup transaction boundary — implemented, untested:** `_start_native_twitch_locked()` now treats scheduler startup, Commands & Redeems worker startup, provider registration, event-consumer startup, background-worker initialization and provider connect as one startup transaction. Any failure in those stages initiates bounded cleanup of queued events/replies, dispatch workers, Native Actions workers and the event consumer. Cleanup unregisters only the exact adapter instance created by this attempt, so a duplicate-identity registration failure cannot accidentally disconnect or unregister an already-registered provider. Incomplete cleanup is retained in runtime diagnostics and the original startup exception is re-raised. No tests, compilation, build, browser or runtime checks were run per owner direction; injected failures at each startup stage and retry-after-cleanup acceptance remain open.
 
 
