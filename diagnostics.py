@@ -438,14 +438,38 @@ def build_diagnostics(
         output_rows = []
     output_counts = {"observed": 0, "sent": 0, "retryable_failure": 0,
                      "permanent_failure": 0, "unknown": 0, "rejected": 0}
+    allowed_output_reasons = {
+        "provider_confirmed", "provider_rejected", "provider_exception",
+        "provider_capability_exception", "authorization_blocked",
+        "provider_disconnected", "provider_unsupported",
+    }
+    reason_counts: dict[str, int] = {}
+    kind_counts: dict[str, dict[str, int]] = {}
     for row in output_rows[-50:]:
         if not isinstance(row, dict):
             continue
         state = row.get("status")
-        if state not in {"sent", "retryable_failure", "permanent_failure", "unknown", "rejected"}:
+        if not isinstance(state, str) or state not in {
+            "sent", "retryable_failure", "permanent_failure", "unknown", "rejected",
+        }:
             continue
         output_counts["observed"] += 1
         output_counts[state] += 1
+        reason = row.get("reason")
+        if isinstance(reason, str) and reason in allowed_output_reasons:
+            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+        kind = row.get("kind")
+        if isinstance(kind, str) and kind in {
+            "chat", "event", "proactive", "action_chat", "command_redeem", "moderation",
+        }:
+            counts = kind_counts.setdefault(kind, {
+                "observed": 0, "sent": 0, "retryable_failure": 0,
+                "permanent_failure": 0, "unknown": 0, "rejected": 0,
+            })
+            counts["observed"] += 1
+            counts[state] += 1
+    output_counts["reason_counts"] = reason_counts
+    output_counts["by_kind"] = kind_counts
     components["chatbot_runtime"]["output_delivery"] = output_counts
     components["chatbot_runtime"]["event_queue"]["utilization_percent"] = round(queue_ratio * 100, 1)
     components["chatbot_runtime"]["event_queue"]["pressure"] = queue_pressure
