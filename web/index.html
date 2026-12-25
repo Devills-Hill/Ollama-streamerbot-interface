@@ -299,6 +299,16 @@
  <h3>Manual increment</h3>
  <div class="row editor-action-row"><label for="sub-counter-increment">Increment amount</label><input id="sub-counter-increment" type="number" min="1" max="2147483647" step="1" value="1"><button type="button" id="sub-counter-add">Add increment…</button></div>
  <p class="muted">Increments are atomic and persisted immediately. If a rollover threshold is configured, crossing it updates the rollover count and starts the next segment.</p>
+ <hr>
+ <h3>Backup and recovery</h3>
+ <p class="muted">Export a portable JSON backup for this channel, or import a previously exported backup after reviewing its channel and values. Import replaces this channel's complete counter state, including rollover history. Reset removes this channel's counter and rollover history.</p>
+ <div class="row editor-action-row" style="flex-wrap:wrap">
+  <button type="button" id="sub-counter-export" class="secondary">Export backup</button>
+  <label for="sub-counter-import-file">Import backup file</label><input id="sub-counter-import-file" type="file" accept="application/json,.json">
+  <button type="button" id="sub-counter-import" class="secondary">Import selected backup…</button>
+  <button type="button" id="sub-counter-reset" class="danger">Reset this channel…</button>
+ </div>
+ <p id="sub-counter-backup-preview" class="muted" role="status" aria-live="polite">No backup selected.</p>
 </section>
 <section id="membership-groups-workspace" class="card" data-tab-section="actions" hidden role="tabpanel" aria-labelledby="tab-actions" data-workspace-panel>
  <h2>Viewer membership groups</h2>
@@ -414,7 +424,7 @@
 <script src="/assets/js/dashboard-live.js?v=20261220-88"></script>
 <script src="/assets/js/model-manager.js?v=20261220-149"></script>
 <script src="/assets/js/event-subscriptions.js?v=20261220-17"></script>
-<script src="/assets/js/app.js?v=v2.0-sub-counter-workspace-20261225"></script>
+<script src="/assets/js/app.js?v=v2.0-sub-counter-backup-20261225"></script>
 <script src="/assets/js/commands-redeems.js?v=20261224-190fa047"></script>
 </body>
 </html>
