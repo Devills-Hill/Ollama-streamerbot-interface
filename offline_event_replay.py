@@ -154,19 +154,9 @@ def _reject_nondeterministic_steps(steps: Any) -> None:
             config = {}
 
         # Replay injects one deterministic RNG stream per admitted action
-        # invocation. Random number, random delay, weighted-group and random
-        # file-line selection therefore remain reproducible without touching
-        # global randomness. QuoteStore's random selection has a separate RNG
-        # path, so keep that operation excluded until it accepts the injected
-        # invocation source too.
-        nondeterministic = (
-            kind == "quote.get" and config.get("mode", "random") == "random"
-        )
-        if nondeterministic:
-            raise ValueError(
-                "Offline replay does not support nondeterministic random sub-actions."
-            )
-
+        # invocation. Random number, delay, weighted-group, random file-line
+        # and random quote selection all consume that invocation-scoped source.
+        # The recursive walk remains in place for nested branches.
         _reject_nondeterministic_steps(step.get("children", []))
         _reject_nondeterministic_steps(step.get("else_children", []))
 

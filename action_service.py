@@ -1191,7 +1191,8 @@ class NativeActionService:
                 return StepExecutionOutcome("Execution cancelled.")
             try:
                 quote = self.quote_store.get(
-                    quote_id=config.get("quote_id") if config.get("mode") == "specific" else None
+                    quote_id=config.get("quote_id") if config.get("mode") == "specific" else None,
+                    random_source=context.metadata.get("_native_action_random"),
                 )
             except (TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Quote could not be retrieved.")

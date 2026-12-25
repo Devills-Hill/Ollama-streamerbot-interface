@@ -194,13 +194,28 @@ class QuoteStore:
             return False, False
         return self._mutate(operation)
 
-    def get(self, *, quote_id: Any = None) -> dict[str, Any] | None:
+    def get(self, *, quote_id: Any = None, random_source: Any = None) -> dict[str, Any] | None:
+        """Return a quote, using the invocation RNG when one is supplied.
+
+        The default remains cryptographically random for non-replay callers.
+        Native Actions inject their per-invocation source so offline replay can
+        reproduce random quote selection from its configured seed.
+        """
         with self._guard():
             quotes = self._read()["quotes"]
             if quote_id is None:
                 if not quotes:
                     return None
-                return dict(quotes[secrets.randbelow(len(quotes))])
+                if random_source is None:
+                    index = secrets.randbelow(len(quotes))
+                else:
+                    chooser = getattr(random_source, "randrange", None)
+                    if not callable(chooser):
+                        raise ValueError("Quote selection source is unavailable.")
+                    index = chooser(len(quotes))
+                    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(quotes):
+                        raise ValueError("Quote selection source returned an invalid index.")
+                return dict(quotes[index])
             if type(quote_id) is not int or not 1 <= quote_id < 2**63 - 1:
                 raise ValueError("Quote ID must be a positive integer.")
             quote = next((item for item in quotes if item["id"] == quote_id), None)
