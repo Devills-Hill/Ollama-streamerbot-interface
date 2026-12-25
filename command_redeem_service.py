@@ -151,13 +151,14 @@ class NativeDispatchService:
             try:
                 for worker in starting_workers:
                     worker.start()
-            except BaseException:
+            except BaseException as exc:
                 # A partial startup must not leave an orphan consumer running
                 # beside a runtime whose startup transaction is being rolled
                 # back. Publish stop while holding the lock, then join outside
                 # it because worker entry acquires the same lock.
                 self._worker_stop.set()
                 started_workers = [item for item in starting_workers if item.is_alive()]
+                startup_failure = exc
             else:
                 return len(starting_workers)
 
@@ -169,7 +170,7 @@ class NativeDispatchService:
             if not self._workers:
                 self._worker_handler = None
                 self._worker_permission_resolver = None
-        raise
+        raise startup_failure.with_traceback(startup_failure.__traceback__)
 
     def _worker_loop(self) -> None:
         while True:
