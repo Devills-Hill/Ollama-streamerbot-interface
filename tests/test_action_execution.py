@@ -870,3 +870,20 @@ class RandomGroupSelectionFailureTests(unittest.TestCase):
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(calls, [])
+
+
+class FatalProgressObserverIsolationTests(unittest.TestCase):
+    def test_fatal_progress_observer_failure_does_not_escape_execution(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        registry.register("test", lambda config, context, cancel: calls.append(config.get("value")))
+
+        def fatal_progress(_update):
+            raise SystemExit("observer failure must remain isolated")
+
+        result = ActionExecutionEngine(registry).execute(
+            action([step("one", "test", {"value": "executed"})]),
+            progress_callback=fatal_progress,
+        )
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(calls, ["executed"])
