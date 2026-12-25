@@ -5999,6 +5999,22 @@ void initialiseDashboardAccess();
       row.append(make("label","Points definition ID"),definition,make("label","Application membership group (current provider account only; maximum 1000 members)"),group,
        make("label","Amount (integer or %variable%)"),amount,make("label","Output variable (number of recipients)"),variable);
       readStepConfig=()=>({definition_id:definition.value,group_id:group.value,amount:/^\d+$/.test(amount.value.trim())?Number(amount.value):amount.value,variable_name:variable.value});
+     }else if(step.type==="membership.group.clear"){
+      const group=make("select");group.setAttribute("aria-label","Membership group to clear");
+      const configuredGroupId=typeof step.config.group_id==="string"?step.config.group_id:"";
+      const placeholder=make("option","Loading membership groups…");placeholder.value="";group.append(placeholder);
+      void api("/api/v1/membership-groups",{feedback:false}).then(inventory=>{
+       if(!inventory||!Array.isArray(inventory.groups))throw new Error("Invalid membership group inventory.");
+       group.replaceChildren();const empty=make("option","Select a membership group…");empty.value="";group.append(empty);
+       inventory.groups.forEach(item=>{if(!item||typeof item.id!=="string"||typeof item.name!=="string"||!Array.isArray(item.members))return;const option=make("option",item.name+" ("+item.members.length+" members)");option.value=item.id;group.append(option)});
+       if(configuredGroupId&&!inventory.groups.some(item=>item.id===configuredGroupId)){const missing=make("option","Unavailable group · "+configuredGroupId);missing.value=configuredGroupId;group.append(missing)}
+       group.value=configuredGroupId;
+      }).catch(()=>{group.replaceChildren();const unavailable=make("option","Could not load groups — refresh editor");unavailable.value="";group.append(unavailable);if(configuredGroupId){const saved=make("option","Saved group · "+configuredGroupId);saved.value=configuredGroupId;group.append(saved);group.value=configuredGroupId}});
+      const confirm=make("input");confirm.type="checkbox";confirm.checked=step.config.confirmed===true;
+      const warning=make("p","Destructive: removes every member from the selected application-owned group. This does not change Streamer.bot-managed groups.","muted");
+      row.append(make("label","Application membership group"),group,warning,
+       make("label","I understand this permanently clears all members from this group"),confirm);
+      readStepConfig=()=>({group_id:group.value,confirmation:confirm.checked?"CLEAR GROUP MEMBERS":""});
      }else if(["points.get","points.user_multiplier.get","points.check","points.award","points.spend","points.set","points.update","points.reset","points.delete"].includes(step.type)){
       const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
       const platform=make("input");platform.maxLength=48;platform.value=step.config.platform||"";
