@@ -150,11 +150,8 @@ def _reject_nondeterministic_steps(steps: Any) -> None:
             continue
         kind = step.get("type")
         config = step.get("config", {})
-        # Random-number, random-delay and random-line primitives now use the
-        # invocation's seeded RNG in replay. Randomized group branch selection
-        # remains excluded until its separate selection contract is injectable.
-        if kind == "group" and isinstance(config, dict) and config.get("random") is True:
-            raise ValueError("Offline execution replay does not allow randomized group selection.")
+        # Random-number, random-delay, random-line and randomized group
+        # selection all consume the invocation-scoped seeded RNG in replay.
         _reject_nondeterministic_steps(step.get("children", []))
         _reject_nondeterministic_steps(step.get("else_children", []))
 
