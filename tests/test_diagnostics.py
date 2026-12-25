@@ -461,6 +461,38 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["resources"]["container_memory_limit_bytes"], 8192)
 
 
+    def test_native_action_queue_latency_has_actionable_per_queue_issue(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True},
+                llama={"connected": True, "reachable": True, "state": "ready"},
+                streamerbot={"connected": True},
+                capabilities={},
+                data_dir=root, model_dir=root,
+                action_scheduler={
+                    "status": "running",
+                    "worker_threads_alive": 2,
+                    "worker_threads_expected": 2,
+                    "queues": [{
+                        "id": "priority",
+                        "status": "pending",
+                        "pending": 3,
+                        "running": 1,
+                        "workers": 2,
+                        "capacity": 20,
+                        "oldest_pending_age_seconds": 145.5,
+                        "oldest_running_age_seconds": 310.0,
+                    }],
+                },
+            )
+            issue = next(item for item in result["issues"]
+                         if item["title"] == "Native Actions queue work is stalled")
+            self.assertIn("priority", issue["detail"])
+            self.assertIn("145.50s", issue["detail"])
+            self.assertIn("310.00s", issue["detail"])
+            self.assertIn("worker allocation", issue["remediation"])
+
     def test_event_intake_issue_reports_queue_pressure_and_tier_utilization(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
