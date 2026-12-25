@@ -66,6 +66,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") in {"quote.added", "quote.shown"}:
+            allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
             allowed = common_keys
         elif trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
@@ -84,6 +86,22 @@ class NativeActionTriggerRouter:
         if "message_contains" in config and (
                 not isinstance(config["message_contains"], str) or not config["message_contains"]):
             return False
+        if trigger.get("type") in {"quote.added", "quote.shown"}:
+            if "quote_id" in config and (type(config["quote_id"]) is not int or config["quote_id"] <= 0):
+                return False
+            if "quote_contains" in config and (
+                    not isinstance(config["quote_contains"], str) or not config["quote_contains"]):
+                return False
+            quote = event.data.get("quote")
+            if not isinstance(quote, Mapping):
+                return False
+            if "quote_id" in config and quote.get("id") != config["quote_id"]:
+                return False
+            if "quote_contains" in config:
+                quote_text = quote.get("text")
+                if (not isinstance(quote_text, str)
+                        or config["quote_contains"].casefold() not in quote_text.casefold()):
+                    return False
         if trigger.get("type") == "custom.event" and (
                 not isinstance(config.get("event_name"), str) or not config["event_name"]):
             return False
