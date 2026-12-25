@@ -2092,6 +2092,6 @@ class NativeActionProviderScopedGlobalTests(unittest.TestCase):
                         context, cancellation,
                     )
                     self.assertIsNone(outcome)
-                    self.assertEqual(context.variables.get("loaded"), expected)
+                    self.assertEqual(context.variables.lookup("loaded").value, expected)
             finally:
                 service.shutdown()
