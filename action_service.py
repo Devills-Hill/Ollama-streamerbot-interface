@@ -1071,6 +1071,8 @@ class NativeActionService:
 
         def points_definition_reset(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            if config.get("confirm_reset") is not True:
+                return StepExecutionOutcome("Points definition reset requires explicit confirmation.")
             safety_check = context.metadata.get("_native_action_safety_check")
             if not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Points definition reset was blocked by runtime safety policy.")
