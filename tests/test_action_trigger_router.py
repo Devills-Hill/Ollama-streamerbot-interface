@@ -685,6 +685,17 @@ class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(event, [action("update","channel.reward_redemption_update")])
         self.assertEqual([item[0] for item in matches], ["update"])
 
+    def test_status_update_rejects_malformed_present_string_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption_update",
+            channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
+            occurred_at=None, delivery_id="malformed-update-filter",
+            data={"status":"fulfilled","reward":{"id":"r","title":"R","cost":1}},
+        )
+        for field in ("reward_id", "reward_title", "status", "user_input_contains"):
+            with self.subTest(field=field):
+                definition = [action("update", "channel.reward_redemption_update", config={field: None})]
+                self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
 
 
 class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
