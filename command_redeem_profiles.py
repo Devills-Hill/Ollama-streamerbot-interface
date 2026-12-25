@@ -187,6 +187,10 @@ def validate_profile(value: Any) -> dict[str, Any]:
     enabled = value.get("enabled", False)
     if not isinstance(enabled, bool):
         raise ValueError("enabled must be a boolean.")
+    random_sources = validate_rng_sources(value.get("random_values", []))
+    if mode == "built_in" and handler == "random_roll" and not random_sources:
+        raise ValueError("The random_roll built-in requires at least one configured random value.")
+
     normalized = {
         "schema_version": PROFILE_SCHEMA_VERSION, "id": profile_id, "kind": kind,
         "display_name": display_name.strip(), "enabled": enabled,
@@ -195,7 +199,7 @@ def validate_profile(value: Any) -> dict[str, Any]:
         "per_user_cooldown_seconds": _bounded_int(value.get("per_user_cooldown_seconds", 0), "per_user_cooldown_seconds", 0, 86400),
         "rate_limit_per_minute": _bounded_int(value.get("rate_limit_per_minute", 1), "rate_limit_per_minute", 1, 120),
         "permission": permission, "output_destination": destination,
-        "random_values": validate_rng_sources(value.get("random_values", [])),
+        "random_values": random_sources,
         "identity_provider": identity_provider,
         "account_id": account_id,
         "resource_id": resource_id,
