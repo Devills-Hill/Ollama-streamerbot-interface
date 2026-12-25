@@ -187,6 +187,10 @@ The previous roadmap records substantial foundations in these areas:
 
 **2026-12-24 Native Actions history and timer diagnostics — implemented, untested:** the diagnostics API now distinguishes execution-history write health from its storage preflight, exposes only bounded storage reason codes, and flags history persistence degradation. Timer diagnostics now expose bounded tracked-trigger/overlap counters and a boolean error indicator without forwarding raw timer exception text; a running runtime with configured timer triggers but no active timer worker is reported as degraded. Actionable warnings/issues identify history-storage and timer-lifecycle remediation. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD acceptance remains open.
 
+
+
+**2026-12-25 Commands & Redeems dispatch-history transaction locking — implemented, untested:** `CommandRedeemHistoryStore` now serializes append, snapshot, retention changes and deletion across processes using a persistent no-follow lock file, POSIX `flock` / Windows byte-range locking, and regular-file, single-link, owner and private-mode checks. This closes the multi-worker lost-update gap where atomic file replacement alone could still overwrite another process's newer history revision. The history reader also now imports the `stat` module required by its existing regular-file validation. Added unexecuted regressions for lock-file creation/mode and symlink-lock rejection. No tests, compilation, build, browser or runtime checks were run by owner direction; cross-process contention, Windows locking and existing-install permission acceptance remain open.
+
 ## 4. Prioritized delivery plan
 
 Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
