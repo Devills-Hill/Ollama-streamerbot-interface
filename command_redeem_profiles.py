@@ -10,8 +10,10 @@ import json
 import os
 import re
 import secrets
+import stat
 import tempfile
 import threading
+from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -221,34 +223,116 @@ def generate_random_values(sources: list[dict[str, Any]]) -> dict[str, int | flo
 
 
 class EventRollStore:
-    """Atomic, bounded event-id cache so retries reuse the first generated roll."""
+    """Atomic, bounded, cross-process event-roll cache.
+
+    Delivery retries must observe the same generated values even when multiple
+    dispatch workers or application processes race to handle the same event.
+    """
+
+    MAX_STORE_BYTES = 4 * 1024 * 1024
 
     def __init__(self, path: str | Path, max_entries: int = MAX_ROLL_CACHE_ENTRIES):
         self.path = Path(path)
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
         self.max_entries = _bounded_int(max_entries, "max_entries", 1, MAX_ROLL_CACHE_ENTRIES)
         self._lock = threading.RLock()
 
+    @contextmanager
+    def _guard(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        parent = self.path.parent.lstat()
+        if not stat.S_ISDIR(parent.st_mode) or __import__("stat").S_ISLNK(parent.st_mode):
+            raise OSError("Unsafe command/redeem random-roll directory.")
+        if os.name == "posix":
+            if parent.st_uid != os.geteuid():
+                raise OSError("Unsafe command/redeem random-roll directory owner.")
+            os.chmod(self.path.parent, 0o700)
+        with self._lock:
+            fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                info = os.fstat(fd)
+                if not __import__("stat").S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise OSError("Unsafe command/redeem random-roll lock.")
+                if os.name == "posix":
+                    if info.st_uid != os.geteuid() or __import__("stat").S_IMODE(info.st_mode) & 0o077:
+                        raise OSError("Unsafe command/redeem random-roll lock permissions.")
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                else:
+                    import msvcrt
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                yield
+            finally:
+                try:
+                    if os.name == "posix":
+                        import fcntl
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    else:
+                        import msvcrt
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                finally:
+                    os.close(fd)
+
     def _read(self) -> dict[str, Any]:
         try:
-            raw = self.path.read_text(encoding="utf-8")
-            value = json.loads(raw)
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
             return {}
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            raise ValueError("Stored command/redeem random-roll cache is unreadable.") from exc
+        try:
+            info = os.fstat(fd)
+            if (not __import__("stat").S_ISREG(info.st_mode)
+                    or info.st_nlink != 1 or info.st_size > self.MAX_STORE_BYTES):
+                raise OSError("Command/redeem random-roll cache is unsafe or oversized.")
+            if os.name == "posix" and (
+                info.st_uid != os.geteuid() or __import__("stat").S_IMODE(info.st_mode) & 0o077
+            ):
+                raise OSError("Command/redeem random-roll cache permissions are unsafe.")
+            with os.fdopen(fd, "rb") as handle:
+                fd = -1
+                raw = handle.read(self.MAX_STORE_BYTES + 1)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if len(raw) > self.MAX_STORE_BYTES:
+            raise ValueError("Stored command/redeem random-roll cache exceeds the size limit.")
+        try:
+            value = json.loads(raw.decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError, RecursionError):
+            raise ValueError("Stored command/redeem random-roll cache is corrupt.") from None
         if not isinstance(value, dict) or len(value) > self.max_entries:
             raise ValueError("Stored command/redeem random-roll cache is invalid or oversized.")
+        for key, rolls in value.items():
+            if (not isinstance(key, str) or not key or len(key) > 512
+                    or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in key)
+                    or not isinstance(rolls, dict) or len(rolls) > MAX_RNG_SOURCES):
+                raise ValueError("Stored command/redeem random-roll entry is invalid.")
+            for name, number in rolls.items():
+                if (not isinstance(name, str) or not _NAME_RE.fullmatch(name)
+                        or isinstance(number, bool) or not isinstance(number, (int, float))
+                        or not Decimal(str(number)).is_finite()
+                        or abs(Decimal(str(number))) > MAX_RANGE_ABS):
+                    raise ValueError("Stored command/redeem random-roll value is invalid.")
         return value
 
     def _write(self, value: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        if len(encoded) > self.MAX_STORE_BYTES:
+            raise ValueError("Command/redeem random-roll cache exceeds the size limit.")
         fd, temporary = tempfile.mkstemp(prefix=".event-rolls-", dir=self.path.parent)
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(value, handle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            os.fchmod(fd, 0o600) if hasattr(os, "fchmod") else None
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(encoded)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, self.path)
+            directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         finally:
             try:
                 os.unlink(temporary)
@@ -262,12 +346,10 @@ class EventRollStore:
         if preview:
             return generate_random_values(validated["random_values"])
         key = validated["kind"] + ":" + validated["id"] + ":" + event_id
-        with self._lock:
+        with self._guard():
             cache = self._read()
             if key in cache:
                 existing = cache[key]
-                if not isinstance(existing, dict):
-                    raise ValueError("Stored event random values are invalid.")
                 expected = {source["name"]: source for source in validated["random_values"]}
                 if set(existing) != set(expected):
                     raise ValueError("Stored event random values do not match the profile's configured sources.")
