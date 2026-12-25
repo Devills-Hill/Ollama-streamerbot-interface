@@ -57,6 +57,9 @@ Implemented native lifecycle: the watcher is a dedicated runtime-owned scheduler
 
 ## Global-variable state model and safety boundary
 
+**2026-12-25 persisted key canonicalization — implemented, untested:** persisted application and user-global maps are now loaded through a strict canonical-name validator. Whitespace-normalized aliases and duplicate canonical names are rejected rather than silently collapsed by a dictionary comprehension. The store's own writer already emits trimmed canonical names. No tests or runtime checks were run; malformed-document recovery acceptance remains open.
+
+
 **2026-12-25 ephemeral read allocation correction — implemented, untested:** a missing read of a non-persisted user global now returns (False, None) without creating an empty user namespace. Previously, distinct viewers could exhaust the 10,000 in-memory scope cap by probing absent names. A namespace is now allocated only when a read explicitly requests create_if_missing=True or a write occurs; the capacity check precedes allocation. No tests or runtime checks were run; viewer-churn acceptance remains open.
 
 
