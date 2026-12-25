@@ -82,5 +82,39 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertEqual(build_command_context(self.event(command=None, name="!hello"))["command"], "")
 
 
+    def test_rejects_surrogates_del_and_string_subclasses(self):
+        class TextSubclass(str):
+            pass
+        for value in ("bad\\ud800", "bad\\x7f", TextSubclass("!hello")):
+            with self.subTest(value=repr(value)):
+                with self.assertRaises(ValueError):
+                    validate_command_triggered(self.event(command=value))
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(message="bad\\udfff"))
+
+    def test_rejects_container_subclasses_and_non_string_keys(self):
+        class EventDict(dict):
+            pass
+        class UserDict(dict):
+            pass
+        with self.assertRaises(ValueError):
+            validate_command_triggered(EventDict(self.event()))
+        with self.assertRaises(ValueError):
+            validate_command_triggered({**self.event(), 1: "unexpected"})
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(user=UserDict({"id": "viewer"})))
+
+    def test_rejects_integer_and_boolean_subclasses(self):
+        class IntegerSubclass(int):
+            pass
+        class BooleanLike:
+            def __bool__(self):
+                return True
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(counter=IntegerSubclass(2)))
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(FirstMessage=BooleanLike()))
+
+
 if __name__ == "__main__":
     unittest.main()
