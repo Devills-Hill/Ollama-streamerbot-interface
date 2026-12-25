@@ -57,6 +57,9 @@ Implemented native lifecycle: the watcher is a dedicated runtime-owned scheduler
 
 ## Global-variable state model and safety boundary
 
+**2026-12-25 ephemeral read allocation correction — implemented, untested:** a missing read of a non-persisted user global now returns (False, None) without creating an empty user namespace. Previously, distinct viewers could exhaust the 10,000 in-memory scope cap by probing absent names. A namespace is now allocated only when a read explicitly requests create_if_missing=True or a write occurs; the capacity check precedes allocation. No tests or runtime checks were run; viewer-churn acceptance remains open.
+
+
 - Application globals and user globals are separate namespaces; user identity is the tuple `(platform, broadcaster account_id, immutable actor_id)`. Missing identity fails closed; login/display labels are never identity fallbacks.
 - Persisted and ephemeral storage are separate. Persisted values survive restart; ephemeral application/user values exist only for the lifetime of the runtime store. Clear operations affect only their named ephemeral namespace.
 - Values are JSON-compatible, finite and at most 32 KiB each; the persisted document is versioned and capped at 4 MiB. Names are case-sensitive and bounded to 64 characters.
