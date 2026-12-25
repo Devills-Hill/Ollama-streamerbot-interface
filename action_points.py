@@ -339,6 +339,51 @@ class PointsStore:
         return self._change(definition_id, platform, user_id, self._amount(delta, "Update amount"),
                             operation_id=operation_id, reason=reason)
 
+    def award_many(self, definition_id, members, amount, *, operation_id=None, reason="native bulk points award") -> int:
+        """Atomically award one bounded batch of distinct platform/user identities."""
+        definition_id = self._text(definition_id, "Definition ID", 64)
+        amount = self._amount(amount, "Award amount")
+        if amount < 0:
+            raise ValueError("Award amount cannot be negative.")
+        if not isinstance(members, list) or not 1 <= len(members) <= 1000:
+            raise ValueError("Bulk award requires between 1 and 1000 members.")
+        normalized = []
+        seen = set()
+        for member in members:
+            if not isinstance(member, (tuple, list)) or len(member) != 2:
+                raise ValueError("Bulk award member identity is invalid.")
+            platform = self._text(member[0], "Platform", 48)
+            user_id = self._text(member[1], "User ID", 256)
+            key = self._balance_key(definition_id, platform, user_id)
+            if key not in seen:
+                seen.add(key)
+                normalized.append((key, platform, user_id))
+        batch_id = self._text(operation_id, "Operation ID", 128) if operation_id is not None else f"bulk-award:{uuid.uuid4().hex}"
+        def op(d):
+            definition = d["definitions"].get(definition_id)
+            if definition is None:
+                raise KeyError("Points definition not found.")
+            if len(d["ledger"]) + len(normalized) > MAX_LEDGER or len(d["operation_ids"]) + len(normalized) > MAX_LEDGER:
+                raise ValueError("Points ledger capacity cannot record the entire bulk award.")
+            changes = []
+            for key, platform, user_id in normalized:
+                entry_id = f"{batch_id}:{len(changes)}"
+                if entry_id in d["operation_ids"]:
+                    continue
+                old = d["balances"].get(key, definition["starting_balance"])
+                new = old + amount
+                if new > MAX_BALANCE:
+                    raise ValueError("A recipient balance would exceed the supported range.")
+                changes.append((key, platform, user_id, entry_id, new))
+            for key, platform, user_id, entry_id, new in changes:
+                d["balances"][key] = new
+                d["ledger"].append({"operation_id": entry_id, "timestamp": datetime.now(timezone.utc).isoformat(),
+                                    "definition_id": definition_id, "platform": platform, "user_id": user_id,
+                                    "delta": amount, "balance": new, "reason": reason})
+                d["operation_ids"].append(entry_id)
+            return len(changes), bool(changes)
+        return self._mutate(op)
+
     def set_balance(self, definition_id, platform, user_id, amount, *, operation_id=None, reason="") -> int:
         definition_id = self._text(definition_id, "Definition ID", 64)
         platform = self._text(platform, "Platform", 48)
