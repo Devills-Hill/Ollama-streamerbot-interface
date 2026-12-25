@@ -164,6 +164,19 @@ class TwitchUserTokenStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.read()
 
+    def test_save_rejects_duplicate_and_malformed_scopes(self):
+        for scopes in (["user:read:chat", "user:read:chat"], ["Bad Scope"], ["scope\nadmin"]):
+            with self.subTest(scopes=scopes):
+                with self.assertRaises(ValueError):
+                    self.store.save(dict(self.record, scopes=scopes))
+
+    def test_read_rejects_duplicate_or_malformed_persisted_scopes(self):
+        for scopes in (["user:read:chat", "user:read:chat"], ["Bad Scope"], ["scope\nadmin"]):
+            with self.subTest(scopes=scopes):
+                self.store.path.write_text(json.dumps(dict(self.record, scopes=scopes)))
+                with self.assertRaises(ValueError):
+                    self.store.read()
+
     def test_refuses_symlink(self):
         target = self.root / "target"
         target.write_text("{}")
