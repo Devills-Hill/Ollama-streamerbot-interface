@@ -300,7 +300,7 @@ class OfflineEventReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nondeterministic random"):
             execute_runtime_event_fixture(fixture([runtime_chat_event()]), [definition])
     
-    def test_runtime_replay_rejects_nested_randomized_group_and_random_delay(self):
+    def test_runtime_replay_rejects_random_delay_inside_seeded_random_group(self):
         definition = executable_action()
         definition["triggers"] = [{
             "id": "chat-message-trigger", "type": "chat.message",
@@ -321,6 +321,32 @@ class OfflineEventReplayTests(unittest.TestCase):
         }]
         with self.assertRaisesRegex(ValueError, "nondeterministic random"):
             execute_runtime_event_fixture(fixture([runtime_chat_event()]), [definition])
+
+    def test_runtime_replay_accepts_seeded_random_group_selection(self):
+        definition = executable_action()
+        definition["triggers"] = [{
+            "id": "chat-message-trigger", "type": "chat.message",
+            "enabled": True, "config": {},
+        }]
+        definition["subactions"] = [{
+            "id": "random-group", "type": "group", "enabled": True,
+            "name": "Seeded choices", "config": {"random": True},
+            "children": [
+                {"id": "branch-a", "type": "chat.send", "enabled": True,
+                 "name": "A", "config": {"message": "branch A", "platform": "twitch"}, "weight": 1},
+                {"id": "branch-b", "type": "chat.send", "enabled": True,
+                 "name": "B", "config": {"message": "branch B", "platform": "twitch"}, "weight": 1},
+            ],
+        }]
+        first = execute_runtime_event_fixture(
+            fixture([runtime_chat_event()]), [definition], random_seed=42,
+        )
+        second = execute_runtime_event_fixture(
+            fixture([runtime_chat_event()]), [definition], random_seed=42,
+        )
+        self.assertEqual(first["outputs"], second["outputs"])
+        self.assertEqual(len(first["outputs"]), 1)
+        self.assertIn(first["outputs"][0]["message"], {"branch A", "branch B"})
 
     def test_execution_replay_rejects_random_file_selection_and_quote_mode(self):
         for kind, config in (
