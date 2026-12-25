@@ -297,6 +297,10 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+
+**2026-12-25 persisted user-global identity validation — implemented, untested:** the global-variable store now validates every persisted user-scope key as the canonical JSON tuple of a bounded platform, account ID and immutable actor ID before exposing any stored values. Malformed, non-canonical or duplicate identities fail closed during load instead of creating unreachable namespaces or consuming the bounded user-scope inventory. Existing keys written by the store's canonical serializer remain unchanged. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD corruption/recovery acceptance remains open.
+
+
 **2026-12-25 Commands & Redeems per-profile diagnostic bound correction — implemented, untested:** source review found that inserting a new profile diagnostic above the 2,000-entry limit assigned the new entry a null timestamp before eviction. Because null timestamps sort as zero, the just-created entry was always selected as the oldest; the guard then declined to remove it, allowing the diagnostic map to grow without bound as new profile IDs arrived. Eviction now excludes the just-inserted key and always removes the least-recently-seen existing entry, preserving the 2,000-profile cap. No tests, compilation, build, browser or runtime checks were run per owner direction; bounded-churn acceptance remains open.
 
 
