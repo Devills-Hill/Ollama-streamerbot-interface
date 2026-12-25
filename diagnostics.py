@@ -770,9 +770,25 @@ def build_diagnostics(
                   "Review affected automation definitions and safe runtime logs, then correct the failing handler.")
     delivery_failures = output_counts["retryable_failure"] + output_counts["permanent_failure"] + output_counts["unknown"] + output_counts["rejected"]
     if delivery_failures:
+        reason_summary = ", ".join(
+            f"{reason}: {count}" for reason, count in sorted(reason_counts.items())
+            if count > 0
+        )
+        kind_summary = ", ".join(
+            f"{kind}: {counts['retryable_failure'] + counts['permanent_failure'] + counts['unknown'] + counts['rejected']} failed"
+            for kind, counts in sorted(kind_counts.items())
+            if counts["retryable_failure"] + counts["permanent_failure"] + counts["unknown"] + counts["rejected"] > 0
+        )
+        delivery_detail = (
+            f"{delivery_failures} of the retained {output_counts['observed']} output outcomes were not confirmed as sent."
+        )
+        if reason_summary:
+            delivery_detail += " Safe failure reasons: " + reason_summary + "."
+        if kind_summary:
+            delivery_detail += " Affected output kinds: " + kind_summary + "."
         add_issue("Output delivery", "warning", "Outbound delivery failures observed",
-                  f"{delivery_failures} of the retained {output_counts['observed']} output outcomes were not confirmed as sent.",
-                  "Review provider connectivity, output permissions, capability availability and the fixed delivery reason codes.")
+                  delivery_detail,
+                  "Review the affected output kinds and fixed failure reasons. Restore provider connectivity, required capabilities or output authorization before retrying ambiguous deliveries.")
     if runtime.get("last_error"):
         error_type = _safe_component_error(runtime.get("last_error")) or "RuntimeError"
         error_timestamp = runtime.get("last_error_at")
