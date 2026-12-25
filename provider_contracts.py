@@ -20,7 +20,7 @@ MAX_TEXT = 4096
 def _bounded_text(value: Any, label: str, maximum: int = MAX_ID, *, optional: bool = False) -> str | None:
     if optional and value is None:
         return None
-    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+    if type(value) is not str or not value.strip() or len(value) > maximum:
         raise ValueError(f"{label} must be a non-empty string of at most {maximum} characters.")
     if any(ord(char) < 32 or ord(char) == 127 for char in value):
         raise ValueError(f"{label} contains control characters.")
@@ -198,9 +198,9 @@ class Capability:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", _bounded_text(self.name, "name", MAX_EVENT_TYPE))
-        if not isinstance(self.state, str) or self.state not in {"supported", "unsupported", "unknown"}:
+        if type(self.state) is not str or self.state not in {"supported", "unsupported", "unknown"}:
             raise ValueError("Capability state must be supported, unsupported or unknown.")
-        if not isinstance(self.reason, str) or len(self.reason) > 512:
+        if type(self.reason) is not str or len(self.reason) > 512:
             raise ValueError("Capability reason must be bounded text.")
         if any(ord(char) < 32 or ord(char) == 127 for char in self.reason):
             raise ValueError("Capability reason contains control characters.")
@@ -224,7 +224,7 @@ class ProviderError:
     def __post_init__(self) -> None:
         for field in ("provider", "platform"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
-        if not isinstance(self.category, str) or self.category not in {
+        if type(self.category) is not str or self.category not in {
             "authentication", "authorization", "rate_limit", "unavailable",
             "invalid_request", "conflict", "internal",
         }:
@@ -264,7 +264,7 @@ class ProviderHealth:
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
         if not isinstance(self.state, ProviderLifecycleState):
             raise ValueError("Invalid provider lifecycle state.")
-        if not isinstance(self.last_operation, str) or self.last_operation not in {"register", "connect", "disconnect", "unregister"}:
+        if type(self.last_operation) is not str or self.last_operation not in {"register", "connect", "disconnect", "unregister"}:
             raise ValueError("Invalid provider lifecycle operation.")
         if isinstance(self.updated_at_monotonic, bool) or not isinstance(self.updated_at_monotonic, (int, float)) or not math.isfinite(self.updated_at_monotonic) or self.updated_at_monotonic < 0:
             raise ValueError("Provider health timestamp must be finite and non-negative.")
@@ -309,10 +309,10 @@ class DeliveryResult:
     def __post_init__(self) -> None:
         for field in ("provider", "platform"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
-        if not isinstance(self.status, str) or self.status not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}:
+        if type(self.status) is not str or self.status not in {"sent", "rejected", "retryable_failure", "permanent_failure", "unknown"}:
             raise ValueError("Invalid delivery status.")
         object.__setattr__(self, "delivery_id", _bounded_text(self.delivery_id, "delivery_id", optional=True))
-        if not isinstance(self.detail, str) or len(self.detail) > 512:
+        if type(self.detail) is not str or len(self.detail) > 512:
             raise ValueError("Delivery detail must be bounded text.")
         if any(ord(char) < 32 or ord(char) == 127 for char in self.detail):
             raise ValueError("Delivery detail contains control characters.")
@@ -350,7 +350,7 @@ class OutboundMessage:
         object.__setattr__(self, "platform", _bounded_text(self.platform, "platform", 32))
         if self.platform.casefold() not in {"twitch", "youtube", "kick"}:
             raise ValueError("Unsupported chat platform.")
-        if not isinstance(self.message, str) or not self.message.strip() or len(self.message) > MAX_TEXT:
+        if type(self.message) is not str or not self.message.strip() or len(self.message) > MAX_TEXT:
             raise ValueError("message must be non-empty bounded text.")
         if not isinstance(self.bot, bool) or not isinstance(self.internal, bool):
             raise ValueError("bot and internal flags must be booleans.")
