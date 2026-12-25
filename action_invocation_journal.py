@@ -336,9 +336,53 @@ class ActionInvocationJournal:
         if isinstance(max_records, bool) or not isinstance(max_records, int) or not 1 <= max_records <= MAX_RECORDS:
             raise ValueError("Journal retention is outside the supported range.")
         self.path = Path(path)
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
         self.max_records = max_records
         self._lock = threading.RLock()
         self._recovery = self.reconcile_startup()
+
+    @contextmanager
+    def _guard(self):
+        """Serialize journal read/modify/write transactions across processes."""
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with self._lock:
+            fd = os.open(
+                self.lock_path,
+                os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
+                0o600,
+            )
+            locked = False
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise OSError("Invocation journal lock is unsafe.")
+                if os.name == "posix":
+                    if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
+                        raise OSError("Invocation journal lock ownership or permissions are unsafe.")
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                    locked = True
+                else:
+                    import msvcrt
+                    if info.st_size == 0:
+                        os.write(fd, b"0")
+                        os.fsync(fd)
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                    locked = True
+                yield
+            finally:
+                try:
+                    if locked:
+                        if os.name == "posix":
+                            import fcntl
+                            fcntl.flock(fd, fcntl.LOCK_UN)
+                        else:
+                            import msvcrt
+                            os.lseek(fd, 0, os.SEEK_SET)
+                            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                finally:
+                    os.close(fd)
         self._recovery["orphaned_restore_temps"] = inspect_interrupted_restore_temps(self.path.parent)
         self._recovery["orphaned_candidate_temps"] = inspect_interrupted_candidate_temps(self.path.parent / "journal-recovery")
         self._recovery["unverified_evidence_files"] = inspect_unverified_evidence_files(self.path.parent / "journal-recovery")
@@ -501,7 +545,7 @@ class ActionInvocationJournal:
                 or not isinstance(queue_id, str) or not 1 <= len(queue_id) <= 64
                 or not isinstance(status, str) or status not in {"pending", "running"} | TERMINAL):
             raise ValueError("Invalid invocation journal transition.")
-        with self._lock:
+        with self._guard():
             doc = self._read()
             existing = next((r for r in doc["records"] if r["job_id"] == job_id), None)
             now = _now()
@@ -529,7 +573,7 @@ class ActionInvocationJournal:
 
     def reconcile_startup(self) -> dict[str, Any]:
         """Mark prior pending/running work interrupted; never replay it."""
-        with self._lock:
+        with self._guard():
             doc = self._read()
             interrupted = []
             now = _now()
@@ -553,7 +597,7 @@ class ActionInvocationJournal:
             raise ValueError("Invocation identifiers are invalid.")
         if len(set(job_ids)) != len(job_ids):
             raise ValueError("Invocation identifiers must be unique.")
-        with self._lock:
+        with self._guard():
             doc = self._read()
             by_id = {item["job_id"]: item for item in doc["records"]}
             selected = []
@@ -575,7 +619,7 @@ class ActionInvocationJournal:
                     "revision": doc["revision"], "replayed": False}
 
     def snapshot(self) -> dict[str, Any]:
-        with self._lock:
+        with self._guard():
             doc = self._read()
             return {"status": "healthy", "revision": doc["revision"], "records": [dict(r) for r in doc["records"]],
                     "retained": len(doc["records"]), "recovery": dict(self._recovery)}
