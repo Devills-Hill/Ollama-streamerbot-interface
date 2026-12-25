@@ -6010,7 +6010,7 @@ void initialiseDashboardAccess();
        if(configuredGroupId&&!inventory.groups.some(item=>item.id===configuredGroupId)){const missing=make("option","Unavailable group · "+configuredGroupId);missing.value=configuredGroupId;group.append(missing)}
        group.value=configuredGroupId;
       }).catch(()=>{group.replaceChildren();const unavailable=make("option","Could not load groups — refresh editor");unavailable.value="";group.append(unavailable);if(configuredGroupId){const saved=make("option","Saved group · "+configuredGroupId);saved.value=configuredGroupId;group.append(saved);group.value=configuredGroupId}});
-      const confirm=make("input");confirm.type="checkbox";confirm.checked=step.config.confirmed===true;
+      const confirm=make("input");confirm.type="checkbox";confirm.checked=step.config.confirmation==="CLEAR GROUP MEMBERS";
       const warning=make("p","Destructive: removes every member from the selected application-owned group. This does not change Streamer.bot-managed groups.","muted");
       row.append(make("label","Application membership group"),group,warning,
        make("label","I understand this permanently clears all members from this group"),confirm);
