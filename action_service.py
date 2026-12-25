@@ -1197,6 +1197,14 @@ class NativeActionService:
             except (TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Quote could not be retrieved.")
             if quote is None:
+                # A missing quote is still a completed lookup result. Clear every
+                # documented quote output so a previous successful lookup in the
+                # same invocation cannot leave stale quote data visible.
+                for variable_name in (
+                    "quoteTimestamp", "quoteTime", "quoteId", "quoteUserId",
+                    "quoteUser", "quotePlatform", "quoteGame", "quote",
+                ):
+                    context.variables.set(variable_name, "")
                 context.variables.set("hasResult", False)
                 return StepExecutionOutcome("No matching quote exists.")
             quote_outputs(context, quote)
