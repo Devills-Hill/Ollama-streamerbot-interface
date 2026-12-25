@@ -27,6 +27,10 @@ class TwitchHelixAuthenticationError(TwitchHelixError):
     pass
 
 
+class TwitchHelixAuthorizationError(TwitchHelixError):
+    """Twitch rejected the application for authorization reasons (HTTP 403)."""
+
+
 class TwitchHelixRateLimitError(TwitchHelixError):
     pass
 
@@ -109,6 +113,8 @@ class TwitchHelixClient:
             if status == 401:
                 self._tokens.invalidate(token)
                 raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up users.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch user lookup is rate limited.")
             if status >= 500:
@@ -179,6 +185,8 @@ class TwitchHelixClient:
             if status == 401:
                 self._tokens.invalidate(token)
                 raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up streams.")
             if status == 429:
                 raise TwitchHelixRateLimitError("Twitch stream lookup is rate limited.")
             if status >= 500:
