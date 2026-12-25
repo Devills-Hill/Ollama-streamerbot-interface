@@ -20223,3 +20223,6 @@ Still open: dashboard workspace/client, native action condition integration, leg
 
 
 **P1 implementation update — deterministic random groups:** completed the previously excluded randomized group selection path by routing it through the per-invocation RNG and enabling it in seeded offline replay. Remaining P1 work includes other provider lifecycle/intake/output/safety integration gaps and exact-HEAD acceptance. Implemented, untested; no tests/builds/runtime checks run by owner direction.
+
+
+**P1 implementation update — EventSub socket cleanup isolation:** hardened both reconnect-candidate and worker-finalization socket cleanup against BaseException from close operations, with unconditional registry retirement. This improves bounded shutdown/recovery under faulty socket integrations. Implemented, untested; injected-failure and shutdown acceptance remain pending.
