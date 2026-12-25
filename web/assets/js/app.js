@@ -5869,7 +5869,7 @@ void initialiseDashboardAccess();
       readStepConfig=()=>({text:text.value});
      }else if(step.type==="log.write"){
       const message=make("textarea");message.rows=3;message.maxLength=2000;message.value=step.config.message||"";message.setAttribute("aria-label","Log message template");
-      const level=make("select");[["debug","Debug"],["info","Information"],["warning","Warning"],["error","Error"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;level.append(option)});level.value=step.config.level||"info";
+      const level=make("select");[["verbose","Verbose"],["debug","Debug"],["info","Information"],["warning","Warning"],["error","Error"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;level.append(option)});level.value=step.config.level||"info";
       row.append(make("label","Log message (supports ${variable} interpolation)"),message,make("label","Log level"),level);
       readStepConfig=()=>({message:message.value,level:level.value});
      }else if(step.type==="file.exists"||step.type==="folder.exists"){
