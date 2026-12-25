@@ -1150,6 +1150,8 @@ class NativeActionService:
             if not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Quote deletion was blocked by runtime safety policy.")
             quote_id = config["quote_id"]
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Quote deletion was blocked by runtime safety policy.")
             try:
                 deleted = self.quote_store.delete(quote_id)
             except (TypeError, ValueError, OSError):
@@ -1266,8 +1268,12 @@ class NativeActionService:
                                           self.points_store.get_group_multiplier(definition_id, group))
                 elif operation == "set":
                     multiplier = float(interpolate_template(str(config["multiplier"]), context.arguments, context.variables))
+                    if not execution_safety_check(context, cancellation, safety_check)():
+                        return StepExecutionOutcome("Group multiplier change was blocked by runtime safety policy.")
                     self.points_store.set_group_multiplier(definition_id, group, multiplier)
                 else:
+                    if not execution_safety_check(context, cancellation, safety_check)():
+                        return StepExecutionOutcome("Group multiplier change was blocked by runtime safety policy.")
                     self.points_store.remove_group_multiplier(definition_id, group)
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Group multiplier operation failed.")
@@ -1280,7 +1286,10 @@ class NativeActionService:
             if not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Membership group change was blocked by runtime safety policy.")
             try:
-                removed = self.membership_group_store.clear_members(config["group_id"])
+                group_id = config["group_id"]
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Membership group change was blocked by runtime safety policy.")
+                removed = self.membership_group_store.clear_members(group_id)
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Membership group could not be cleared.")
             if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
