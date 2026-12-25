@@ -559,6 +559,10 @@ The report's Python compile diagnostics identified malformed test source in five
 ### P4 — Complete native Commands & Redeems
 
 
+**2026-12-25 Commands & Redeems stale workspace response isolation — implemented, untested:** rapid profile selection could allow a slower per-item detail request to finish after a newer selection and overwrite the editor with the wrong profile. Dispatch-history requests had the same race and could replace a newer profile/filter/page view with stale results. The workspace now uses monotonically increasing selection and history-load tokens, ignores superseded responses before mutating editor/history state, and suppresses obsolete error messages. This is presentation/request-order isolation only; it does not change dispatch or persistence semantics. No browser, test, build or runtime checks were run by owner direction; rapid-selection and overlapping-history acceptance remain open.
+
+
+
 **2026-12-25 Twitch reward-role authorization identity binding — implemented, untested:** native reward permission lookup now validates the OAuth token subject as a bounded numeric Twitch user ID and, for subscriber/VIP queries, requires it to equal the connected broadcaster account ID before calling Helix. A different connected account with the same scope can no longer be treated as the broadcaster's authorization context. Moderator lookup remains bound to its dedicated moderator grant and scope. No tests, compilation, build, browser or live-provider checks were run per owner direction; exact role-authorization acceptance remains open.
 
 **Outcome:** command and reward workflows are native, safe and use the shared runtime.
