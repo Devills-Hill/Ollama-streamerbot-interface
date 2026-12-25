@@ -32,6 +32,9 @@
 | `core/commands/set-command-state` | Set Command State | No verified native mapping; unsupported for compatibility claims. |
 | `core/csharp/execute-csharp-code` | Execute C# Code | No verified native mapping; unsupported for compatibility claims. |
 | `core/csharp/execute-csharp-method` | Execute C# Method | No verified native mapping; unsupported for compatibility claims. |
+
+
+**2026-12-25 deterministic replay mapping:** `random.number`, random `delay`, and `file.read_random_line` use the invocation-scoped random source. Production uses `SystemRandom`; offline replay supplies an isolated seeded `Random` stream per admitted action. Randomized group selection remains excluded from execution replay. This enables deterministic replay of these primitives but does not establish exact upstream random-distribution or selection parity.
 | `core/delay` | Delay | `delay` — fixed or random inclusive integer millisecond wait (`random=true`, `to_milliseconds` upper bound); cancellation-aware and bounded by the shared execution deadline. Native analogue; fractional duration and exact source serialization remain unverified. |
 | `core/file-io/file-exists` | File Exists | file.exists — implemented sandboxed boolean check under data/action-files; variable defaults to fileExists. Not compatible with arbitrary host paths. |
 | `core/file-io/folder-exists` | Folder Exists | folder.exists — implemented sandboxed boolean check under data/action-files; variable defaults to folderExists. Not compatible with arbitrary host paths. |
