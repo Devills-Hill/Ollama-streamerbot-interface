@@ -323,11 +323,18 @@ class EventRollStore:
         fd, temporary = tempfile.mkstemp(prefix=".event-rolls-", dir=self.path.parent)
         try:
             os.fchmod(fd, 0o600) if hasattr(os, "fchmod") else None
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
             with os.fdopen(fd, "wb") as handle:
                 handle.write(encoded)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, self.path)
+            directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
             directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
             try:
                 os.fsync(directory_fd)
@@ -413,24 +420,75 @@ def render_template(template: str, context: dict[str, Any], random_values: dict[
 
 
 class ProfileStore:
-    """Versioned atomic profile persistence with optimistic concurrency."""
+    """Versioned atomic profile persistence with cross-process concurrency control."""
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
         self._lock = threading.RLock()
+
+    @contextmanager
+    def _guard(self):
+        """Serialize profile read/modify/write transactions across processes."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._guard():
+            fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise OSError("Unsafe command/redeem profile lock.")
+                if os.name == "posix":
+                    if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
+                        raise OSError("Command/redeem profile lock permissions are unsafe.")
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                else:
+                    import msvcrt
+                    if info.st_size == 0:
+                        os.write(fd, b"0")
+                        os.fsync(fd)
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                yield
+            finally:
+                try:
+                    if os.name == "posix":
+                        import fcntl
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    else:
+                        import msvcrt
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                finally:
+                    os.close(fd)
 
     def _read(self) -> dict[str, Any]:
         try:
-            with self.path.open("rb") as handle:
-                raw = handle.read(MAX_PROFILE_DOCUMENT_BYTES + 1)
-            if len(raw) > MAX_PROFILE_DOCUMENT_BYTES:
-                raise ValueError("Stored command/redeem profile document exceeds the size limit.")
-            value = json.loads(raw.decode("utf-8"))
+            fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
             return {"schema_version": 1, "revision": 0, "profiles": []}
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_size > MAX_PROFILE_DOCUMENT_BYTES):
+                raise OSError("Command/redeem profile file is unsafe or oversized.")
+            if os.name == "posix" and (
+                info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077
+            ):
+                raise OSError("Command/redeem profile file permissions are unsafe.")
+            with os.fdopen(fd, "rb") as handle:
+                fd = -1
+                raw = handle.read(MAX_PROFILE_DOCUMENT_BYTES + 1)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if len(raw) > MAX_PROFILE_DOCUMENT_BYTES:
+            raise ValueError("Stored command/redeem profile document exceeds the size limit.")
+        try:
+            value = json.loads(raw.decode("utf-8"))
         except ValueError:
             raise
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
             raise ValueError("Stored command/redeem profiles are unreadable.") from exc
         if (not isinstance(value, dict) or value.get("schema_version") != 1
                 or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
@@ -467,13 +525,13 @@ class ProfileStore:
                 pass
 
     def snapshot(self) -> dict[str, Any]:
-        with self._lock:
+        with self._guard():
             return self._read()
 
     def get(self, kind: Any, profile_id: Any) -> dict[str, Any] | None:
         if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
             raise ValueError("A valid profile kind and identity are required.")
-        with self._lock:
+        with self._guard():
             document = self._read()
             return next((dict(item) for item in document["profiles"]
                          if item["kind"] == kind and item["id"].casefold() == profile_id.casefold()), None)
@@ -484,7 +542,7 @@ class ProfileStore:
             raise ValueError("An unscoped legacy profile must be migrated to a provider/account identity and remain disabled until reviewed.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
+        with self._guard():
             document = self._read()
             if document["revision"] != expected_revision:
                 raise RuntimeError("conflict")
@@ -510,7 +568,7 @@ class ProfileStore:
             raise ValueError("Profile state must be Enabled, Disabled or Toggle.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
+        with self._guard():
             document = self._read()
             if document["revision"] != expected_revision:
                 raise RuntimeError("conflict")
@@ -543,7 +601,7 @@ class ProfileStore:
             raise ValueError("Profile migration produced duplicate identities.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
+        with self._guard():
             document = self._read()
             if document["revision"] != expected_revision:
                 raise RuntimeError("conflict")
@@ -557,7 +615,7 @@ class ProfileStore:
             raise ValueError("A valid profile kind and identity are required.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer.")
-        with self._lock:
+        with self._guard():
             document = self._read()
             if document["revision"] != expected_revision:
                 raise RuntimeError("conflict")
