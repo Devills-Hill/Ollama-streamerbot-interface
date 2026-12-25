@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+
+**2026-12-25 Native Actions timer callback ambiguity containment — implemented, untested:** timer safety callbacks, active-job inspection and queue submission now contain fatal `BaseException` failures at their individual integration boundaries. A failed safety/overlap callback receives a bounded retry delay instead of leaving a due trigger to invoke the failing integration on every poll. Queue submission failures are treated as ambiguous because the job may already have been admitted before the callback raised; the scheduler records only the exception class and advances the normal interval deadline, preventing an immediate duplicate submission. The worker remains alive and later triggers in the same tick can continue. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD callback-failure, duplicate-admission and timer shutdown acceptance remain open.
+
 **2026-12-25 seeded Native Actions randomness in offline replay — implemented, untested:** NativeActionService now accepts an injectable per-invocation random-source factory. Production invocations retain cryptographically strong `SystemRandom`; each action receives its own isolated source, inherited by nested execution contexts. The offline execution and full-runtime replay harnesses now accept a bounded signed 64-bit `random_seed` and inject reproducible per-invocation `random.Random` streams. `random.number`, random `delay`, and `file.read_random_line` therefore execute in offline replay instead of being rejected as nondeterministic. Randomized group branch selection remains explicitly excluded until its separate selection path is injectable. No tests, compilation, build, browser or runtime checks were run per owner direction; exact-HEAD deterministic replay acceptance remains open.
 
 

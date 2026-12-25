@@ -133,7 +133,9 @@ class NativeActionTimerScheduler:
                             with self._lock:
                                 self._deadlines[key] = time.monotonic() + min(interval, 5)
                             continue
-                    except Exception as exc:
+                    except BaseException as exc:
+                        # Fatal callback failures must not leave a due trigger
+                        # spinning at the poll rate; defer its next attempt.
                         with self._lock:
                             self._last_error = type(exc).__name__
                             self._deadlines[key] = time.monotonic() + min(interval, 5)
@@ -147,7 +149,7 @@ class NativeActionTimerScheduler:
                                     self._skipped_overlaps += 1
                                     self._schedule_next(key, time.monotonic(), interval)
                                 continue
-                        except Exception as exc:
+                        except BaseException as exc:
                             with self._lock:
                                 self._last_error = type(exc).__name__
                                 self._deadlines[key] = time.monotonic() + min(interval, 5)
@@ -168,9 +170,9 @@ class NativeActionTimerScheduler:
                             return False
                         try:
                             allowed = base() is True
-                        except Exception as exc:
+                        except BaseException as exc:
                             # Safety callbacks are evaluated again by the
-                            # execution worker. An exception there must deny
+                            # execution worker. Any callback failure must deny
                             # the action rather than escape the guard.
                             with self._lock:
                                 if expected_generation == self._generation and not self._stop.is_set():
@@ -185,7 +187,10 @@ class NativeActionTimerScheduler:
                     try:
                         if not self._stop.is_set():
                             self.submit(action_id, safety_check=timer_safety_check, context=context)
-                    except Exception as exc:
+                    except BaseException as exc:
+                        # Submission may have admitted the job before the
+                        # integration raised. Treat the outcome as ambiguous:
+                        # record it and do not retry this tick immediately.
                         with self._lock:
                             self._last_error = type(exc).__name__
                     with self._lock:
