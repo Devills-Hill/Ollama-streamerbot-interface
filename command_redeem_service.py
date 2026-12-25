@@ -83,10 +83,19 @@ class NativeDispatchService:
 
     def _record_diagnostic(self, profile: Any, outcome: str) -> None:
         """Keep bounded, privacy-safe per-profile operational counters in memory."""
-        if not isinstance(profile, dict):
+        # This is an observability boundary: malformed caller data must never
+        # turn a completed/failed dispatch into a worker exception. Require
+        # plain JSON-like values before hashing, comparing or concatenating.
+        if type(profile) is not dict:
             return
         kind, profile_id = profile.get("kind"), profile.get("id")
-        if kind not in {"command", "redeem"} or not isinstance(profile_id, str):
+        if (type(kind) is not str or kind not in {"command", "redeem"}
+                or type(profile_id) is not str or not 1 <= len(profile_id) <= 200
+                or profile_id != profile_id.strip()
+                or any(ord(character) < 32 or ord(character) == 127
+                       or 0xD800 <= ord(character) <= 0xDFFF
+                       for character in profile_id)
+                or type(outcome) is not str or not 1 <= len(outcome) <= 80):
             return
         key = kind + ":" + profile_id
         with self._diagnostic_lock:
