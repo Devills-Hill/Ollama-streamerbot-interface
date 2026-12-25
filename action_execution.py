@@ -735,16 +735,23 @@ class ActionExecutionEngine:
                                or not 1 <= weight <= 1_000_000 for weight in weights):
                             outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Random group contains an invalid weight."
                         else:
-                            selected = random.SystemRandom().choices(eligible, weights=weights, k=1)[0]
-                            for child in children:
-                                if child is selected:
-                                    continue
-                                if isinstance(child, Mapping):
-                                    record_skipped([child])
-                            outcome_status, outcome_error = self._run_sequence(
-                                [selected], context, cancellation, deadline,
-                                counter, records, depth=depth + 1,
-                            )
+                            random_source = context.metadata.get("_native_action_random")
+                            if random_source is None:
+                                random_source = random.SystemRandom()
+                            chooser = getattr(random_source, "choices", None)
+                            if not callable(chooser):
+                                outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Random group selection source is unavailable."
+                            else:
+                                selected = chooser(eligible, weights=weights, k=1)[0]
+                                for child in children:
+                                    if child is selected:
+                                        continue
+                                    if isinstance(child, Mapping):
+                                        record_skipped([child])
+                                outcome_status, outcome_error = self._run_sequence(
+                                    [selected], context, cancellation, deadline,
+                                    counter, records, depth=depth + 1,
+                                )
                 elif config.get("random", False) is False:
                     outcome_status, outcome_error = self._run_sequence(
                         children, context, cancellation, deadline,
