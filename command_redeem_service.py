@@ -147,9 +147,29 @@ class NativeDispatchService:
                 )
                 for index in range(workers)
             ]
-            for worker in self._workers:
-                worker.start()
-            return len(self._workers)
+            starting_workers = list(self._workers)
+            try:
+                for worker in starting_workers:
+                    worker.start()
+            except BaseException:
+                # A partial startup must not leave an orphan consumer running
+                # beside a runtime whose startup transaction is being rolled
+                # back. Publish stop while holding the lock, then join outside
+                # it because worker entry acquires the same lock.
+                self._worker_stop.set()
+                started_workers = [item for item in starting_workers if item.is_alive()]
+            else:
+                return len(starting_workers)
+
+        deadline = time.monotonic() + 1.0
+        for worker in started_workers:
+            worker.join(max(0.0, deadline - time.monotonic()))
+        with self._worker_lock:
+            self._workers = [worker for worker in started_workers if worker.is_alive()]
+            if not self._workers:
+                self._worker_handler = None
+                self._worker_permission_resolver = None
+        raise
 
     def _worker_loop(self) -> None:
         while True:
