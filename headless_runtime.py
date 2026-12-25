@@ -416,20 +416,33 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def record_twitch_reward_redemption_event(self, event_type: str, redemption: dict[str, Any]) -> dict[str, Any]:
         """Record a bounded EventSub invalidation marker; Helix remains the source of truth."""
-        if event_type not in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+        if type(event_type) is not str or event_type not in {
+            "channel.reward_redemption", "channel.reward_redemption_update"
+        }:
             raise ValueError("Unsupported Twitch reward redemption lifecycle event.")
-        if not isinstance(redemption, dict):
+        if type(redemption) is not dict:
             raise ValueError("Reward redemption event data is invalid.")
-        reward = redemption.get("reward") if isinstance(redemption.get("reward"), dict) else {}
+        reward = redemption.get("reward")
+        if type(reward) is not dict:
+            raise ValueError("Reward redemption event reward identity is invalid.")
         reward_id = reward.get("id")
         redemption_id = redemption.get("id")
         status = redemption.get("status", "")
-        if (not isinstance(reward_id, str) or not reward_id.isdigit()
-                or not isinstance(redemption_id, str) or not redemption_id.strip()
-                or not isinstance(status, str) or len(status) > 32):
+        # EventSub redemption status is a closed provider enum. Arbitrary strings
+        # must not appear as authoritative lifecycle changes in workspace diagnostics.
+        if (type(reward_id) is not str or not reward_id.isascii()
+                or not reward_id.isdigit() or len(reward_id) > 64
+                or type(redemption_id) is not str or not redemption_id
+                or len(redemption_id) > 256
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in redemption_id)
+                or type(status) is not str
+                or status not in {"unfulfilled", "fulfilled", "canceled"}):
             raise ValueError("Reward redemption event identity or status is invalid.")
         occurred_at = redemption.get("redeemed_at", "")
-        if not isinstance(occurred_at, str) or len(occurred_at) > 64:
+        if (type(occurred_at) is not str or len(occurred_at) > 64
+                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in occurred_at)):
             occurred_at = ""
         with self._lock:
             self._reward_redemption_revision += 1
