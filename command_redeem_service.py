@@ -426,6 +426,13 @@ class NativeDispatchService:
         if (not isinstance(redeemer_id, str) or not redeemer_id.isdigit()
                 or len(redeemer_id) > 32):
             return False, "redeemer_identity_missing"
+        # DispatchGate keys per-user cooldowns and permission checks from
+        # context.user_id. Normalize the verified redemption actor into that
+        # canonical slot as well, and reject contradictory aliases rather than
+        # silently charging cooldown to a different account.
+        context_user_id = event_context.get("user_id")
+        if context_user_id is not None and context_user_id != redeemer_id:
+            return False, "redeemer_identity_mismatch"
         redeemed_at = event_context.get("redeemed_at", "")
         if (not isinstance(redeemed_at, str) or len(redeemed_at) > 64
                 or any(ord(char) < 32 or ord(char) == 127 for char in redeemed_at)):
@@ -442,9 +449,11 @@ class NativeDispatchService:
             "reward_cost": reward_cost,
             "provider_delivery_id": provider_delivery_id.strip(),
             "provider_redemption_id": redemption_id.strip(),
+            "user_id": redeemer_id,
+            "user": " ".join(redeemer_name.strip().split()),
             "redeemer_user_id": redeemer_id,
-            "redeemer_login": redeemer_login,
-            "redeemer_display_name": redeemer_name,
+            "redeemer_login": " ".join(redeemer_login.strip().split()),
+            "redeemer_display_name": " ".join(redeemer_name.strip().split()),
             "redeemed_at": redeemed_at,
         })
         return self.submit(provider_delivery_id.strip(), matches[0], event_context)
