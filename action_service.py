@@ -86,6 +86,7 @@ class NativeActionService:
         moderation_timeout: Callable[[str, int, str, Callable[[], bool]], DeliveryResult] | None = None,
         moderation_action: Callable[[str, str, str, Callable[[], bool]], DeliveryResult] | None = None,
         membership_group_resolver: Callable[[str, Mapping[str, Any]], bool] | None = None,
+        membership_group_members: Callable[[str], list[dict[str, Any]]] | None = None,
         file_root: Path | None = None,
         input_prompt_broker: InputPromptBroker | None = None,
         global_variable_store: GlobalVariableStore | None = None,
@@ -124,6 +125,9 @@ class NativeActionService:
         if membership_group_resolver is not None and not callable(membership_group_resolver):
             raise ValueError("Membership group resolver must be callable.")
         self.membership_group_resolver = membership_group_resolver
+        if membership_group_members is not None and not callable(membership_group_members):
+            raise ValueError("Membership group member resolver must be callable.")
+        self.membership_group_members = membership_group_members
         if file_root is not None and not isinstance(file_root, Path):
             raise ValueError("Native action file root must be a pathlib Path.")
         self.file_root = file_root.resolve(strict=False) if file_root is not None else None
@@ -1196,6 +1200,56 @@ class NativeActionService:
             context.variables.set("success", True)
             return None
 
+        def points_award_group(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            allowed = execution_safety_check(context, cancellation, safety_check)
+            if not allowed():
+                return StepExecutionOutcome("Group points award was blocked by runtime safety policy.")
+            try:
+                arguments = context.arguments.snapshot()
+                provider = arguments.get("provider")
+                platform = arguments.get("platform")
+                account_id = arguments.get("account_id")
+                if not all(isinstance(value, str) and value.strip() for value in (provider, platform, account_id)):
+                    raise ValueError("A verified provider, platform and account identity are required.")
+                resolver = context.metadata.get("_native_action_membership_group_members")
+                if not callable(resolver):
+                    raise ValueError("Membership group inventory is unavailable.")
+                group = resolver(config["group_id"])
+                if not isinstance(group, list) or not 1 <= len(group) <= 1000:
+                    raise ValueError("Membership group is empty or exceeds the bounded bulk-award size.")
+                members = []
+                for member in group:
+                    if not isinstance(member, Mapping):
+                        raise ValueError("Membership record is invalid.")
+                    if (member.get("provider") != provider or member.get("platform") != platform
+                            or member.get("account_id") != account_id):
+                        raise ValueError("Group contains members outside the current provider account.")
+                    user_id = member.get("user_id")
+                    if not isinstance(user_id, str) or not user_id.strip():
+                        raise ValueError("Group member has no immutable user ID.")
+                    members.append((platform, user_id))
+                amount = int(interpolate_template(str(config["amount"]), context.arguments, context.variables))
+                if amount < 0:
+                    raise ValueError("Group award amount cannot be negative.")
+                # Recheck at the mutation boundary; one atomic store operation
+                # either awards every selected member or none of them.
+                if not allowed():
+                    raise PermissionError("Runtime safety policy changed.")
+                awarded = self.points_store.award_many(
+                    config["definition_id"], members, amount,
+                    reason="native action membership group award",
+                )
+                context.variables.set(config.get("variable_name", "pointsAwardedUsers"), awarded)
+                context.variables.set("pointsAwardedUsers", awarded)
+                context.variables.set("pointsAwardAmount", amount)
+                context.variables.set("success", True)
+            except (KeyError, TypeError, ValueError, OSError, PermissionError):
+                context.variables.set("success", False)
+                return StepExecutionOutcome("Points group award could not be completed.")
+            return None
+
         def points_transfer(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1281,6 +1335,7 @@ class NativeActionService:
             ("points.get", points_get),
             ("points.check", lambda config, context, cancellation: points_mutation(config, context, cancellation, "check")),
             ("points.award", lambda config, context, cancellation: points_mutation(config, context, cancellation, "award")),
+            ("points.award_group", points_award_group),
             ("points.spend", lambda config, context, cancellation: points_mutation(config, context, cancellation, "spend")),
             ("points.set", lambda config, context, cancellation: points_mutation(config, context, cancellation, "set")),
             ("points.update", lambda config, context, cancellation: points_mutation(config, context, cancellation, "update")),
@@ -1356,6 +1411,8 @@ class NativeActionService:
         frozen_context.metadata["_native_action_persisted_global_resolver"] = resolve_persisted_global
         if self.membership_group_resolver is not None:
             frozen_context.metadata["_native_action_membership_group_resolver"] = self.membership_group_resolver
+        if self.membership_group_members is not None:
+            frozen_context.metadata["_native_action_membership_group_members"] = self.membership_group_members
 
         job_reference: list[str] = []
         def report_progress(progress: dict[str, Any]) -> None:
