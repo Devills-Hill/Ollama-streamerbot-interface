@@ -270,9 +270,10 @@ class NativeTwitchProviderAdapter:
 
     @property
     def is_connected(self) -> bool:
-        return self._websocket is not None and self._websocket.state in {
-            "connected", "reconnecting", "handoff"
-        }
+        # Lifecycle readiness is deliberately stricter than transport-worker
+        # liveness. Reconnecting/handoff means the worker still exists, but
+        # the provider is not currently ready to accept event/output work.
+        return self._websocket is not None and self._websocket.state == "connected"
 
     @property
     def state(self) -> str:
