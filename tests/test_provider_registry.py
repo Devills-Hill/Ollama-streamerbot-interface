@@ -110,6 +110,22 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIsNone(registry.get(identity))
         adapter.capabilities.assert_called_once_with()
 
+    def test_registry_rejects_provider_identity_subclasses(self):
+        class OverriddenIdentity(ProviderIdentity):
+            def __getattribute__(self, name):
+                if name == "provider":
+                    raise RuntimeError("untrusted identity accessor")
+                return super().__getattribute__(name)
+
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        adapter.identity = OverriddenIdentity("native", "twitch", "channel-1")
+
+        with self.assertRaisesRegex(TypeError, "exact ProviderIdentity"):
+            registry.register(adapter)
+
+        self.assertEqual(registry.snapshot(), ())
+
     def test_register_lookup_and_snapshot(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
