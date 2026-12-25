@@ -742,16 +742,28 @@ class ActionExecutionEngine:
                             if not callable(chooser):
                                 outcome_status, outcome_error = ActionExecutionStatus.FAILED, "Random group selection source is unavailable."
                             else:
-                                selected = chooser(eligible, weights=weights, k=1)[0]
-                                for child in children:
-                                    if child is selected:
-                                        continue
-                                    if isinstance(child, Mapping):
-                                        record_skipped([child])
-                                outcome_status, outcome_error = self._run_sequence(
-                                    [selected], context, cancellation, deadline,
-                                    counter, records, depth=depth + 1,
-                                )
+                                try:
+                                    selection = chooser(eligible, weights=weights, k=1)
+                                    if type(selection) is not list or len(selection) != 1:
+                                        raise ValueError("Random group selection returned an invalid result.")
+                                    selected = selection[0]
+                                    if not any(selected is candidate for candidate in eligible):
+                                        raise ValueError("Random group selection returned an unknown branch.")
+                                except BaseException:
+                                    outcome_status, outcome_error = (
+                                        ActionExecutionStatus.FAILED,
+                                        "Random group selection failed safely.",
+                                    )
+                                else:
+                                    for child in children:
+                                        if child is selected:
+                                            continue
+                                        if isinstance(child, Mapping):
+                                            record_skipped([child])
+                                    outcome_status, outcome_error = self._run_sequence(
+                                        [selected], context, cancellation, deadline,
+                                        counter, records, depth=depth + 1,
+                                    )
                 elif config.get("random", False) is False:
                     outcome_status, outcome_error = self._run_sequence(
                         children, context, cancellation, deadline,
