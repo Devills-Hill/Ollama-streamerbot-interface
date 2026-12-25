@@ -21,6 +21,21 @@ from command_redeem_runtime import DispatchGate
 from command_redeem_history import CommandRedeemHistoryStore
 from command_redeem_dedupe import DurableDispatchDedupeStore
 
+def _valid_delivery_identity(value: Any) -> bool:
+    """Accept only canonical, bounded UTF-8 provider delivery identities."""
+    return (
+        type(value) is str
+        and bool(value)
+        and len(value) <= 256
+        and value == value.strip()
+        and not any(
+            ord(char) < 32 or ord(char) == 127
+            or 0xD800 <= ord(char) <= 0xDFFF
+            for char in value
+        )
+    )
+
+
 
 def dispatch_persistence_warnings(diagnostics: Any) -> list[str]:
     """Return stable, non-sensitive readiness warnings for dispatch persistence."""
@@ -234,6 +249,8 @@ class NativeDispatchService:
 
     def submit(self, provider_event_id: str, raw_profile: Any,
                context: Any) -> tuple[bool, str]:
+        if not _valid_delivery_identity(provider_event_id):
+            return False, "delivery_identity_missing"
         try:
             profile = validate_profile(raw_profile)
         except (TypeError, ValueError):
@@ -242,9 +259,10 @@ class NativeDispatchService:
             return False, "event_profile_kind_mismatch"
         try:
             encoded = json.dumps(context, ensure_ascii=False, allow_nan=False)
-        except (TypeError, ValueError):
+            encoded_size = len(encoded.encode("utf-8", errors="strict"))
+        except (TypeError, ValueError, UnicodeEncodeError):
             return False, "invalid_context"
-        if len(encoded.encode("utf-8")) > 16 * 1024:
+        if encoded_size > 16 * 1024:
             return False, "context_too_large"
         # Persist the provider delivery claim before queue admission and,
         # critically, before any worker can invoke a handler. If durable state
@@ -287,10 +305,7 @@ class NativeDispatchService:
         a delivery ID; callers without a documented delivery identity fail
         closed rather than inventing deduplication semantics.
         """
-        if (not isinstance(provider_delivery_id, str)
-                or not provider_delivery_id.strip()
-                or len(provider_delivery_id) > 256
-                or any(ord(char) < 32 for char in provider_delivery_id)):
+        if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
         if not isinstance(profiles, list):
             return False, "invalid_profiles"
@@ -314,9 +329,7 @@ class NativeDispatchService:
         Twitch EventSub message IDs are the delivery identity. Command resource
         IDs and message text are never promoted to delivery identity.
         """
-        if (not isinstance(provider_delivery_id, str) or not provider_delivery_id.strip()
-                or len(provider_delivery_id) > 256
-                or any(ord(char) < 32 for char in provider_delivery_id)):
+        if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
         if not isinstance(message, str) or not message.strip() or len(message) > 500:
             return False, "invalid_message"
@@ -358,9 +371,7 @@ class NativeDispatchService:
     def submit_twitch_reward_event(self, provider_delivery_id: str, reward: Any,
                                    context: Any, profiles: Any) -> tuple[bool, str]:
         """Resolve a reward using its stable Twitch reward-definition ID."""
-        if (not isinstance(provider_delivery_id, str) or not provider_delivery_id.strip()
-                or len(provider_delivery_id) > 256
-                or any(ord(char) < 32 for char in provider_delivery_id)):
+        if not _valid_delivery_identity(provider_delivery_id):
             return False, "delivery_identity_missing"
         if not isinstance(reward, dict):
             return False, "invalid_reward"
