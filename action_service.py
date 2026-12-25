@@ -1069,6 +1069,21 @@ class NativeActionService:
                 return StepExecutionOutcome("Points definition is unavailable.")
             return None
 
+        def points_definition_reset(config, context, cancellation):
+            if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Points definition reset was blocked by runtime safety policy.")
+            try:
+                affected = self.points_store.reset_definition(config["definition_id"])
+                context.variables.set("success", True)
+                context.variables.set("pointsResetUsers", affected)
+                context.variables.set("pointsDefinitionId", config["definition_id"])
+            except (KeyError, TypeError, ValueError, OSError):
+                context.variables.set("success", False)
+                return StepExecutionOutcome("Points definition could not be reset.")
+            return None
+
         def points_user_multiplier_get(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
             try:
@@ -1255,6 +1270,7 @@ class NativeActionService:
             ("quote.count", quote_count),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
+            ("points.definition.reset", points_definition_reset),
             ("points.user_multiplier.get", points_user_multiplier_get),
             ("points.group_multiplier.get", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "get")),
             ("points.group_multiplier.set", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "set")),
