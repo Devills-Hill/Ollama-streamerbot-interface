@@ -308,11 +308,20 @@ class NativeActionService:
                     if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000:
                         return StepExecutionOutcome("Interpolated file content exceeds the 1 MB limit.")
                     encoded_content = content.encode("utf-8")
+                    safety_check = context.metadata.get("_native_action_safety_check")
+                    final_safety_check = execution_safety_check(context, cancellation, safety_check)
+                    # Local file writes are side effects too: emergency-stop,
+                    # cancellation and the root execution deadline apply at
+                    # the same final boundary as provider output.
+                    if not final_safety_check():
+                        return StepExecutionOutcome("Runtime safety interlocks no longer permit file writes.")
                     target.parent.mkdir(parents=True, exist_ok=True)
                     # Serialize append read/modify/write and publish every
                     # write with an adjacent temporary file. A process
                     # interruption cannot leave a partially-written target.
                     with self._file_io_lock:
+                        if not final_safety_check():
+                            return StepExecutionOutcome("Runtime safety interlocks no longer permit file writes.")
                         existing = b""
                         if append and target.exists():
                             if target.is_symlink() or not target.is_file():
@@ -329,6 +338,8 @@ class NativeActionService:
                             return StepExecutionOutcome("File exceeds the 1 MB action-file limit.")
                         temporary_path = None
                         try:
+                            if not final_safety_check():
+                                return StepExecutionOutcome("Runtime safety interlocks no longer permit file writes.")
                             with tempfile.NamedTemporaryFile(
                                 mode="wb", prefix=".native-action-", suffix=".tmp",
                                 dir=target.parent, delete=False,
@@ -337,6 +348,11 @@ class NativeActionService:
                                 temporary.write(combined)
                                 temporary.flush()
                                 os.fsync(temporary.fileno())
+                            # Recheck after staging and immediately before the
+                            # atomic publication point. If authorization was
+                            # withdrawn, cleanup below removes the temp file.
+                            if not final_safety_check():
+                                return StepExecutionOutcome("Runtime safety interlocks no longer permit file writes.")
                             os.replace(temporary_path, target)
                             temporary_path = None
                         finally:
