@@ -274,7 +274,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
-            channel_id="channel-1", actor_id="viewer-1", occurred_at="2026-12-23T12:00:00Z",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1", occurred_at="2026-12-23T12:00:00Z",
             delivery_id="eventsub-message-1",
             data={"message": "hello", "user_id": "viewer-1",
                   "user_login": "viewer", "user_name": "Viewer",
@@ -290,6 +290,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["channel_id"], "channel-1")
+        self.assertEqual(mapped["data"]["meta"]["account_id"], "channel-1")
 
     def test_normalized_stream_lifecycle_event_maps_to_runtime_contract(self):
         from twitch_provider_adapter import normalized_twitch_event_to_runtime
