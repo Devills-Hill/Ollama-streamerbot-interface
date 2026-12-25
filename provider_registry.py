@@ -30,8 +30,12 @@ class ProviderRegistry:
 
     @staticmethod
     def _key(identity: ProviderIdentity) -> tuple[str, str, str]:
-        if not isinstance(identity, ProviderIdentity):
-            raise TypeError("Provider registry operations require a ProviderIdentity.")
+        # ProviderIdentity is a shared trust-boundary contract. Accepting a
+        # subclass would let overridden attribute access run while deriving
+        # registry keys, potentially making lookup/lifecycle behavior depend
+        # on caller-controlled code. Require the exact immutable contract.
+        if type(identity) is not ProviderIdentity:
+            raise TypeError("Provider registry operations require an exact ProviderIdentity.")
         return identity.provider, identity.platform, identity.account_id
 
     def register(self, adapter: ProviderAdapter) -> ProviderIdentity:
