@@ -1817,6 +1817,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and settings.get("offline_mode") is not True
             and (not chat_output or settings.get("chat_output_enabled", True) is True)
             and (platform is None or str(settings.get("send_platform") or "twitch") == platform)
+            # Reading settings may execute an injected/provider-backed callback.
+            # Re-read the durable stop after that callback so a stop activated
+            # during settings resolution cannot leave a stale allow decision.
+            and not emergency_stop_active(self.data_dir)
         )
 
     def _send_native_action_chat(self, outbound: OutboundMessage, safety_check: Callable[[], bool], *, diagnostic_kind: str = "action_chat"):
