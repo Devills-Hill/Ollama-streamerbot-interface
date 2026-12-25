@@ -47,6 +47,20 @@ class DispatchGateTests(unittest.TestCase):
             profile(per_user_cooldown_seconds=2), {}, now=1)[1],
             "user_identity_missing")
 
+    def test_noncanonical_or_non_scalar_actor_identity_is_rejected(self):
+        gate = DispatchGate()
+        configured = profile(per_user_cooldown_seconds=2)
+        for user_id in (" alice", "alice ", "alice\\n", "alice\\x7f", "alice\\ud800"):
+            with self.subTest(user_id=repr(user_id)):
+                self.assertEqual(
+                    gate.evaluate(configured, {"user_id": user_id}, now=1)[1],
+                    "user_identity_missing",
+                )
+        self.assertEqual(
+            gate.evaluate(configured, {"user_id": "alice"}, now=1),
+            (True, "accepted"),
+        )
+
     def test_rate_limit_is_bounded_to_rolling_minute(self):
         gate = DispatchGate()
         p = profile(rate_limit_per_minute=2)
