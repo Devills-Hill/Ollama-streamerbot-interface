@@ -653,5 +653,22 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertTrue(service.diagnostics_snapshot()["history_status"] == "degraded")
 
 
+    def test_diagnostic_record_ignores_malformed_profile_identity(self):
+        service = NativeDispatchService()
+
+        class DictSubclass(dict):
+            pass
+
+        service._record_diagnostic({"kind": [], "id": "safe"}, "admitted")
+        service._record_diagnostic({"kind": "command", "id": "bad\\ud800"}, "admitted")
+        service._record_diagnostic({"kind": "command", "id": "x" * 201}, "admitted")
+        service._record_diagnostic(DictSubclass({"kind": "command", "id": "safe"}), "admitted")
+        service._record_diagnostic({"kind": "command", "id": "safe"}, "admitted")
+
+        snapshot = service.diagnostics_snapshot()
+        self.assertEqual(snapshot["tracked_profiles"], 1)
+        self.assertEqual(snapshot["profiles"][0]["profile_id"], "safe")
+        self.assertEqual(snapshot["profiles"][0]["admitted"], 1)
+
 if __name__ == "__main__":
     unittest.main()
