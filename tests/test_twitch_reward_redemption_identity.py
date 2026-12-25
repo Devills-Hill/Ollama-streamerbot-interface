@@ -1,7 +1,7 @@
 """Regression coverage for Twitch reward-redemption actor identity propagation."""
 import unittest
 
-from provider_contracts import NormalizedEvent, ViewerIdentity
+from provider_contracts import NormalizedEvent
 from twitch_provider_adapter import normalized_twitch_event_to_runtime
 
 
