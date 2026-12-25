@@ -87,3 +87,8 @@ Do not add host-level process/keyboard/audio capabilities merely to improve a pa
 - Current native trigger catalogue includes chat, follow, subscription, raid, reward redemption, stream lifecycle, timer interval and manual trigger types; this does not imply parity with the two reference trigger-management sub-actions.
 
 No runtime source changed and no tests were executed.
+
+
+### Comment annotation color — native editor extension
+
+The native `comment` action accepts an optional six-digit `#RRGGBB` color. The editor uses it as a left-edge annotation accent and stores it with the editor-only comment; it never affects execution, logs, chat output or execution history. Invalid color values fail schema validation. This is a native presentation extension, not evidence of Streamer.bot Color serialization or visual parity; imported Color mapping remains unverified.

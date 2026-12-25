@@ -5716,6 +5716,7 @@ void initialiseDashboardAccess();
    let draggedIndex=null;
    items.forEach((step,index)=>{
     const row=make("div");row.style.marginLeft=(depth*14)+"px";row.style.padding="8px";row.style.border="1px solid var(--border, #888)";row.style.marginTop="6px";row.style.display="grid";row.style.gap="6px";
+    if(step.type==="comment"&&typeof step.config.color==="string"&&/^#[0-9a-f]{6}$/i.test(step.config.color))row.style.borderLeft="4px solid "+step.config.color;
     const selectStep=make("input");selectStep.type="checkbox";selectStep.checked=state.selectedSubactionIds.has(step.id);selectStep.setAttribute("aria-label","Select sub-action "+(step.name||step.id));selectStep.addEventListener("change",()=>toggleBulkSelection("subaction",step.id,selectStep.checked));const selectStepLabel=make("label","Select for bulk actions ");selectStepLabel.prepend(selectStep);row.append(selectStepLabel);
     const dragHandle=make("strong","↕ "+(index+1)+". "+step.type+" — "+(step.name||step.id));
     dragHandle.draggable=true;dragHandle.tabIndex=0;dragHandle.setAttribute("role","button");dragHandle.setAttribute("aria-label","Drag to reorder "+(step.name||step.type));dragHandle.title="Drag this handle to reorder within this group. Keyboard users can use the move buttons.";
@@ -5865,8 +5866,12 @@ void initialiseDashboardAccess();
       const note=make("p","The action waits only while an authenticated dashboard operator is actively connected. The response is stored in this invocation's variable scope; timeout, dismissal or operator disconnect sets the success flag to false and continues. The action's shared 60-second deadline still applies.");note.className="muted";row.append(note);
      }else if(step.type==="comment"){
       const text=make("textarea");text.rows=3;text.maxLength=2000;text.value=step.config.text||"";text.setAttribute("aria-label","Editor-only comment annotation");
-      row.append(make("label","Comment annotation (not executed)"),text);
-      readStepConfig=()=>({text:text.value});
+      const useColor=make("input");useColor.type="checkbox";useColor.checked=typeof step.config.color==="string"&&/^#[0-9a-f]{6}$/i.test(step.config.color);
+      const color=make("input");color.type="color";color.value=useColor.checked?step.config.color:"#64748b";color.disabled=!useColor.checked;color.setAttribute("aria-label","Comment annotation color");
+      useColor.addEventListener("change",()=>{color.disabled=!useColor.checked});
+      const colorLabel=make("label","Use annotation color ");colorLabel.prepend(useColor);
+      row.append(make("label","Comment annotation (not executed)"),text,colorLabel,color);
+      readStepConfig=()=>({text:text.value,...(useColor.checked?{color:color.value.toLowerCase()}:{})});
      }else if(step.type==="log.write"){
       const message=make("textarea");message.rows=3;message.maxLength=2000;message.value=step.config.message||"";message.setAttribute("aria-label","Log message template");
       const level=make("select");[["verbose","Verbose"],["debug","Debug"],["info","Information"],["warning","Warning"],["error","Error"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;level.append(option)});level.value=step.config.level||"info";

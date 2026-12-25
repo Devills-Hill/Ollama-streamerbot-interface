@@ -188,8 +188,14 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             text = config.get("text")
             if not isinstance(text, str) or len(text) > 2000:
                 raise ValueError("Comment requires text of at most 2000 characters.")
-            if set(config) != {"text"}:
+            if set(config) - {"text", "color"}:
                 raise ValueError("Comment contains unsupported configuration fields.")
+            color = config.get("color")
+            if color is not None and (
+                not isinstance(color, str)
+                or re.fullmatch(r"#[0-9A-Fa-f]{6}", color) is None
+            ):
+                raise ValueError("Comment color must be a six-digit hexadecimal color.")
         if kind == "log.write":
             message = config.get("message")
             level = config.get("level", "info")
