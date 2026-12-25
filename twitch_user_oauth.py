@@ -31,6 +31,10 @@ TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 REVOKE_URL = "https://id.twitch.tv/oauth2/revoke"
 VALIDATE_URL = "https://id.twitch.tv/oauth2/validate"
 REQUIRED_CHAT_SCOPES = frozenset({"user:read:chat", "user:write:chat", "moderator:read:followers"})
+REQUIRED_BROADCASTER_SCOPES = frozenset({
+    "channel:read:subscriptions", "channel:read:redemptions", "channel:read:vips",
+    "channel:manage:redemptions", "channel:read:ads",
+})
 _TIMEOUT = (5, 15)
 _MAX_TOKEN_BYTES = 32 * 1024
 _MAX_TRANSACTION_BYTES = 16 * 1024
