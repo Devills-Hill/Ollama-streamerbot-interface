@@ -901,6 +901,55 @@ class NativeActionService:
                 return StepExecutionOutcome("Pending actions could not be cleared; check the queue ID.")
             return None
 
+        def trigger_custom_event(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            allowed = execution_safety_check(context, cancellation, safety_check)
+            if not allowed():
+                return StepExecutionOutcome("Custom event dispatch was blocked by runtime safety policy.")
+            event_name = config["event_name"]
+            if config.get("use_args") is True:
+                arguments = context.arguments.snapshot()
+                def replace_argument(match):
+                    name = match.group(1)
+                    found = context.variables.lookup(name)
+                    if found.found:
+                        value = found.value
+                    elif name in arguments:
+                        value = arguments[name]
+                    else:
+                        return match.group(0)
+                    if value is None or isinstance(value, (dict, list, tuple, set)):
+                        return ""
+                    return str(value)
+                event_name = re.sub(r"%([A-Za-z0-9_.-]{1,64})%", replace_argument, event_name)
+            if not isinstance(event_name, str) or not event_name or len(event_name) > 128:
+                return StepExecutionOutcome("Custom event name is invalid after argument replacement.")
+            if any(ord(char) < 32 or ord(char) == 127 for char in event_name):
+                return StepExecutionOutcome("Custom event name contains unsupported characters.")
+            incoming_event = context.arguments.snapshot().get("event")
+            depth = incoming_event.get("_custom_event_depth", 0) if isinstance(incoming_event, Mapping) else 0
+            if isinstance(depth, bool) or not isinstance(depth, int) or not 0 <= depth < 8:
+                return StepExecutionOutcome("Custom event recursion limit reached.")
+            if not allowed():
+                return StepExecutionOutcome("Runtime safety interlocks no longer permit custom event dispatch.")
+            try:
+                self.dispatch_event(
+                    NormalizedEvent(
+                        provider="localcast", platform="local", event_type="custom.event",
+                        channel_id=None, account_id=None, actor_id=None, occurred_at=None,
+                        delivery_id=None,
+                        data={"event_name": event_name, "_custom_event_depth": depth + 1},
+                    ),
+                    safety_check=allowed,
+                )
+            except (TypeError, ValueError, PermissionError, QueueFullError, QueueSchedulerError):
+                return StepExecutionOutcome("Custom event could not be dispatched.")
+            context.variables.set("customEventName", event_name)
+            context.variables.set("customEventDispatched", True)
+            return None
+
         def send_local_signal(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -1318,6 +1367,7 @@ class NativeActionService:
             ("queue.pause", queue_pause),
             ("queue.resume", queue_resume),
             ("queue.clear", queue_clear),
+            ("event.custom", trigger_custom_event),
             ("signal.send", send_local_signal),
             ("signal.wait", wait_local_signal),
             ("quote.add", add_quote),
