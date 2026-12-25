@@ -6022,7 +6022,7 @@ void initialiseDashboardAccess();
       const multiplier=make("input");multiplier.type="text";multiplier.maxLength=128;multiplier.value=String(step.config.multiplier??1);
       row.append(make("label","Points definition ID"),definition,make("label","Platform (blank = event platform)"),platform,
        make("label","Immutable user ID (blank = triggering actor)"),user,make("label","Multiplier (0–1000 or %variable%)"),multiplier);
-      readStepConfig=()=>{const result={definition_id:definition.value,multiplier:/^\\d+(?:\\.\\d+)?$/.test(multiplier.value.trim())?Number(multiplier.value):multiplier.value};
+      readStepConfig=()=>{const numeric=Number(multiplier.value.trim());const result={definition_id:definition.value,multiplier:multiplier.value.trim()!==""&&Number.isFinite(numeric)?numeric:multiplier.value};
        if(platform.value.trim())result.platform=platform.value.trim();if(user.value.trim())result.user_id=user.value.trim();return result};
      }else if(["points.get","points.user_multiplier.get","points.check","points.award","points.spend","points.set","points.update","points.reset","points.delete"].includes(step.type)){
       const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
