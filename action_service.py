@@ -1473,7 +1473,7 @@ class NativeActionService:
         frozen_context.metadata["_native_action_safety_check"] = safety_check
         if "_native_action_random" not in frozen_context.metadata:
             source = self.random_source_factory()
-            if not all(callable(getattr(source, method, None)) for method in ("random", "randint", "sample")):
+            if not all(callable(getattr(source, method, None)) for method in ("random", "randint", "sample", "choices")):
                 raise ValueError("Native action random source is invalid.")
             frozen_context.metadata["_native_action_random"] = source
 
