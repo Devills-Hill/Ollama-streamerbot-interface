@@ -138,9 +138,16 @@ class TwitchHelixClient:
                 or any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
                        for char in client_id)):
             raise ValueError("A valid Twitch client ID is required.")
-        if (isinstance(profile_cache_ttl, bool)
-                or not isinstance(profile_cache_ttl, (int, float))
-                or not math.isfinite(profile_cache_ttl) or profile_cache_ttl < 0):
+        try:
+            valid_profile_cache_ttl = (
+                not isinstance(profile_cache_ttl, bool)
+                and isinstance(profile_cache_ttl, (int, float))
+                and math.isfinite(profile_cache_ttl)
+                and profile_cache_ttl >= 0
+            )
+        except OverflowError:
+            valid_profile_cache_ttl = False
+        if not valid_profile_cache_ttl:
             raise ValueError("Profile cache TTL must be a finite non-negative number.")
         if (type(profile_cache_max_entries) is not int
                 or not 1 <= profile_cache_max_entries <= 10_000):
