@@ -261,13 +261,31 @@ def build_diagnostics(
         state = provider.get("state")
         if (isinstance(provider_name, str) and provider_name.casefold() not in {"streamerbot", "streamer.bot", "compatibility"}
                 and isinstance(state, str) and state in {"registered", "connecting", "connected", "disconnecting", "error"}):
+            error_detail = provider.get("last_error_detail")
+            if not isinstance(error_detail, dict):
+                error_detail = {}
+            error_category = error_detail.get("category")
+            if error_category not in {
+                "authentication", "authorization", "rate_limit", "unavailable",
+                "invalid_request", "conflict", "internal",
+            }:
+                error_category = ""
+            error_code = error_detail.get("code")
+            if (not isinstance(error_code, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_.-]{1,96}", error_code)):
+                error_code = ""
+            retryable = error_detail.get("retryable")
             native_provider_states.append({
                 "provider": provider_name[:64],
                 "platform": provider.get("platform")[:64] if isinstance(provider.get("platform"), str) else "unknown",
                 "state": state,
                 "last_error": _safe_component_error(provider.get("last_error")),
+                "error_category": error_category,
+                "error_code": error_code,
+                "error_retryable": retryable if type(retryable) is bool else None,
             })
     native_provider_connected = any(item["state"] == "connected" for item in native_provider_states)
+    native_provider_failures = [item for item in native_provider_states if item["state"] == "error"]
     provider_connected = native_provider_connected or streamerbot_reachable
 
     # Capability discovery is provider-owned code. Publish only validated
@@ -365,8 +383,16 @@ def build_diagnostics(
                                 "permanent_failure": 0, "unknown": 0, "rejected": 0},
         },
         "native_providers": {
-            "state": "connected" if native_provider_connected else ("degraded" if native_provider_states else "unavailable"),
+            "state": "degraded" if native_provider_failures else (
+                "connected" if native_provider_connected else ("degraded" if native_provider_states else "unavailable")
+            ),
             "providers": native_provider_states,
+            "failures": {
+                "count": len(native_provider_failures),
+                "retryable": sum(item["error_retryable"] is True for item in native_provider_failures),
+                "non_retryable": sum(item["error_retryable"] is False for item in native_provider_failures),
+                "unclassified": sum(not item["error_category"] for item in native_provider_failures),
+            },
         },
         "native_provider_capabilities": {
             "state": "degraded" if failed_capability_inventories else (
@@ -526,6 +552,10 @@ def build_diagnostics(
         warnings.append("Streamer.bot compatibility is disconnected; native provider connectivity is active, so Streamer.bot is not required for the current runtime.")
     if runtime_running and not (runtime_connected or native_provider_connected):
         warnings.append("The chatbot runtime is running but no event provider is connected; review native provider lifecycle and compatibility connection status.")
+    if native_provider_failures:
+        warnings.append(
+            "One or more native providers reported lifecycle errors. Review each provider's error category/code and retryability before reconnecting or changing credentials."
+        )
     if not runtime_running:
         warnings.append("The chatbot runtime is stopped. Start it only when you are ready for normal event handling.")
     if runtime.get("last_error"):
