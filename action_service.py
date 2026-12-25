@@ -619,14 +619,19 @@ class NativeActionService:
 
         def global_user_identity(context: ExecutionContext):
             arguments = context.arguments.snapshot()
-            # Provider and platform are distinct identity dimensions. The
-            # trigger router supplies both from the normalized event contract;
-            # never infer provider from platform for new writes.
+            identity = arguments.get("actor_identity")
+            # User-global state consumes the shared ViewerIdentity contract,
+            # not compatibility fields that may contain a channel fallback.
+            # No provider/account/user dimension is inferred independently.
+            if type(identity) is not dict or set(identity) != {
+                "provider", "platform", "account_id", "actor_id", "key",
+            }:
+                return {}
             return {
-                "provider": arguments.get("provider"),
-                "platform": arguments.get("platform"),
-                "account_id": arguments.get("account_id"),
-                "actor_id": arguments.get("actor_id"),
+                "provider": identity.get("provider"),
+                "platform": identity.get("platform"),
+                "account_id": identity.get("account_id"),
+                "actor_id": identity.get("actor_id"),
             }
 
         def global_get(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
