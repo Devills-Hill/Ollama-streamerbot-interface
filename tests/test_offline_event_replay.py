@@ -299,6 +299,42 @@ class OfflineEventReplayTests(unittest.TestCase):
         }]
         with self.assertRaisesRegex(ValueError, "nondeterministic random"):
             execute_runtime_event_fixture(fixture([runtime_chat_event()]), [definition])
+    
+    def test_runtime_replay_rejects_nested_randomized_group_and_random_delay(self):
+        definition = executable_action()
+        definition["triggers"] = [{
+            "id": "chat-message-trigger", "type": "chat.message",
+            "enabled": True, "config": {},
+        }]
+        definition["subactions"] = [{
+            "id": "outer-group", "type": "group", "enabled": True,
+            "name": "Outer", "config": {"random": False},
+            "children": [{
+                "id": "inner-group", "type": "group", "enabled": True,
+                "name": "Inner", "config": {"random": True},
+                "children": [{
+                    "id": "delay-1", "type": "delay", "enabled": True,
+                    "name": "Random delay",
+                    "config": {"milliseconds": 1, "random": True, "to_milliseconds": 2},
+                }],
+            }],
+        }]
+        with self.assertRaisesRegex(ValueError, "nondeterministic random"):
+            execute_runtime_event_fixture(fixture([runtime_chat_event()]), [definition])
+
+    def test_execution_replay_rejects_random_file_selection_and_quote_mode(self):
+        for kind, config in (
+            ("file.read_random_line", {"path": "lines.txt"}),
+            ("quote.get", {"mode": "random"}),
+        ):
+            with self.subTest(kind=kind):
+                definition = executable_action()
+                definition["subactions"] = [{
+                    "id": "randomized", "type": kind, "enabled": True,
+                    "name": "Randomized", "config": config,
+                }]
+                with self.assertRaisesRegex(ValueError, "nondeterministic random"):
+                    execute_event_fixture(fixture([event()]), [definition])
 
     def test_runtime_replay_counts_verified_duplicate_suppression_as_handled(self):
         events = [runtime_chat_event(), runtime_chat_event()]
