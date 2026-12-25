@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+
+**2026-12-25 Commands & Redeems partial worker-start rollback — implemented, untested:** NativeDispatchService.start_workers() now contains failures while starting a multi-worker pool. If a later thread cannot start, it publishes the stop signal, joins any consumers that did start without holding the worker lock, retains only workers that fail to exit within the bounded cleanup window, clears handler references after successful cleanup, and re-raises the original startup exception. This prevents a failed runtime startup from silently leaving a partial command/redeem consumer pool behind. No tests, compilation, build, browser or runtime checks were run per owner direction; injected thread-start failure and shutdown acceptance remain open.
+
 **2026-12-24 stale provider lifecycle callback isolation — implemented, untested:** provider lifecycle reports are now bound to the exact registered adapter instance, not merely its provider/platform/account identity. A worker from an unregistered adapter can outlive shutdown; if the same account is subsequently registered again, an identity-only late callback could previously overwrite the replacement adapter's health. `ProviderRegistry.report_lifecycle_state()` now requires the reporting adapter and rejects callbacks unless that exact instance and registration identity are still current. Native Twitch status reporting supplies the captured adapter instance. No tests, compilation, build, browser or runtime checks were run by owner direction; lifecycle acceptance remains open.
 
 
