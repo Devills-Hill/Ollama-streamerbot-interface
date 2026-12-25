@@ -132,12 +132,17 @@ class PointsStore:
                 raise ValueError("Group multiplier is invalid.")
         for key, members in d["memberships"].items():
             cls._text(key, "Membership key", 768)
-            if not isinstance(members, list) or len(members) > MAX_BALANCES:
+            if type(members) is not list or len(members) > MAX_BALANCES:
                 raise ValueError("Group membership is invalid.")
-            if len(set(members)) != len(members):
-                raise ValueError("Group membership contains duplicates.")
-            for member in members:
+            # Validate scalar types before hashing: malformed persisted JSON
+            # can contain arrays/objects here, and set(members) would otherwise
+            # leak TypeError from the store's trust boundary.
+            normalized_members = [
                 cls._text(member, "Group member", 768)
+                for member in members
+            ]
+            if len(set(normalized_members)) != len(normalized_members):
+                raise ValueError("Group membership contains duplicates.")
         for entry in d["ledger"]:
             if (not isinstance(entry, dict) or set(entry) != {"operation_id", "timestamp", "definition_id", "platform", "user_id", "delta", "balance", "reason"}
                     or type(entry["delta"]) is not int or type(entry["balance"]) is not int
