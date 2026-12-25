@@ -182,6 +182,54 @@ class TwitchHelixTests(unittest.TestCase):
         with self.assertRaises(TwitchHelixAuthorizationError):
             self.client.resolve_viewer("viewer")
         self.assertTrue(self.session.response.closed)
+    def test_single_profile_lookup_uses_bounded_freshness_cache_and_explicit_clear(self):
+        now = [100.0]
+        client = TwitchHelixClient(
+            "client-id", self.tokens, session=self.session,
+            profile_cache_ttl=20, profile_cache_max_entries=2,
+            monotonic_clock=lambda: now[0],
+        )
+        first = client.get_user_profile(login="SomeUser")
+        self.assertEqual(first.user_id, "123")
+        self.assertEqual(len(self.session.calls), 1)
+        self.session.response = FakeResponse(payload={"data": []})
+        self.assertEqual(client.get_user_profile(login="SOMEUSER"), first)
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertEqual(client.get_user_profile(user_id="123"), first)
+        self.assertEqual(len(self.session.calls), 1)
+        client.clear_user_profile_cache()
+        self.assertIsNone(client.get_user_profile(login="someuser"))
+        self.assertEqual(len(self.session.calls), 2)
+        now[0] += 6
+        self.session.response = FakeResponse(payload={"data": [{
+            "id": "123", "login": "someuser", "display_name": "SomeUser",
+        }]})
+        self.assertEqual(client.get_user_profile(login="someuser").user_id, "123")
+        self.assertEqual(len(self.session.calls), 3)
+
+    def test_profile_cache_expires(self):
+        now = [0.0]
+        client = TwitchHelixClient(
+            "client-id", self.tokens, session=self.session,
+            profile_cache_ttl=10, profile_cache_max_entries=1,
+            monotonic_clock=lambda: now[0],
+        )
+        client.get_user_profile(login="someuser")
+        self.assertEqual(len(self.session.calls), 1)
+        now[0] = 11.0
+        client.get_user_profile(login="someuser")
+        self.assertEqual(len(self.session.calls), 2)
+
+    def test_profile_cache_configuration_is_validated(self):
+        for ttl in (True, -1, float("inf"), float("nan"), "30"):
+            with self.subTest(ttl=ttl):
+                with self.assertRaises(ValueError):
+                    TwitchHelixClient("client-id", self.tokens, profile_cache_ttl=ttl)
+        for capacity in (True, 0, 10_001, 1.5):
+            with self.subTest(capacity=capacity):
+                with self.assertRaises(ValueError):
+                    TwitchHelixClient("client-id", self.tokens, profile_cache_max_entries=capacity)
+
     def test_requires_client_id(self):
         with self.assertRaises(ValueError):
             TwitchHelixClient("", self.tokens, session=self.session)

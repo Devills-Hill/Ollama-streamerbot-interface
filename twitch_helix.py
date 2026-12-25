@@ -1,9 +1,13 @@
 """Native Twitch Helix user lookup using application access tokens."""
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+import math
+import threading
+import time
 import re
 from typing import Any, Iterable
 
@@ -127,14 +131,30 @@ class TwitchChannelInfo:
 
 
 class TwitchHelixClient:
-    def __init__(self, client_id: str, token_provider: TwitchAppTokenProvider, *, session=None):
+    def __init__(self, client_id: str, token_provider: TwitchAppTokenProvider, *, session=None,
+                 profile_cache_ttl: float = 30.0, profile_cache_max_entries: int = 256,
+                 monotonic_clock=None):
         if (not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 256
                 or any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
                        for char in client_id)):
             raise ValueError("A valid Twitch client ID is required.")
+        if (isinstance(profile_cache_ttl, bool)
+                or not isinstance(profile_cache_ttl, (int, float))
+                or not math.isfinite(profile_cache_ttl) or profile_cache_ttl < 0):
+            raise ValueError("Profile cache TTL must be a finite non-negative number.")
+        if (type(profile_cache_max_entries) is not int
+                or not 1 <= profile_cache_max_entries <= 10_000):
+            raise ValueError("Profile cache capacity must be between 1 and 10000 entries.")
+        if monotonic_clock is not None and not callable(monotonic_clock):
+            raise ValueError("Profile cache clock must be callable.")
         self._client_id = client_id.strip()
         self._tokens = token_provider
         self._session = session or requests.Session()
+        self._profile_cache_ttl = float(profile_cache_ttl)
+        self._profile_cache_max_entries = profile_cache_max_entries
+        self._profile_cache_clock = monotonic_clock or time.monotonic
+        self._profile_cache_lock = threading.RLock()
+        self._profile_cache: OrderedDict[str, tuple[float, TwitchUserProfile | None]] = OrderedDict()
 
     @staticmethod
     def _values(values: Iterable[str] | None, label: str) -> list[str]:
@@ -499,17 +519,68 @@ class TwitchHelixClient:
             profiles.append(profile)
         return profiles
 
+    def clear_user_profile_cache(self) -> None:
+        """Clear the process-local public-profile cache, for explicit refresh workflows."""
+        with self._profile_cache_lock:
+            self._profile_cache.clear()
+
+    def _profile_cache_get(self, key: str) -> tuple[bool, TwitchUserProfile | None]:
+        if self._profile_cache_ttl <= 0:
+            return False, None
+        now = self._profile_cache_clock()
+        with self._profile_cache_lock:
+            entry = self._profile_cache.get(key)
+            if entry is None:
+                return False, None
+            expires_at, profile = entry
+            if expires_at <= now:
+                self._profile_cache.pop(key, None)
+                return False, None
+            self._profile_cache.move_to_end(key)
+            return True, profile
+
+    def _profile_cache_put(self, keys: Iterable[str], profile: TwitchUserProfile | None,
+                           *, ttl: float | None = None) -> None:
+        lifetime = self._profile_cache_ttl if ttl is None else ttl
+        if lifetime <= 0:
+            return
+        expires_at = self._profile_cache_clock() + lifetime
+        with self._profile_cache_lock:
+            for key in keys:
+                self._profile_cache[key] = (expires_at, profile)
+                self._profile_cache.move_to_end(key)
+            while len(self._profile_cache) > self._profile_cache_max_entries:
+                self._profile_cache.popitem(last=False)
+
     def get_user_profile(self, *, login: str | None = None,
                          user_id: str | None = None) -> TwitchUserProfile | None:
-        """Return one public Twitch profile, or None when Twitch reports no matching user."""
+        """Return one public profile with a bounded process-local freshness window.
+
+        Positive results use the configured TTL; not-found results use a shorter
+        five-second negative TTL. Failed/malformed/auth-denied requests are never
+        cached. The cache is LRU-bounded and can be explicitly cleared.
+        """
         if (login is None) == (user_id is None):
             raise ValueError("Supply exactly one Twitch login or user ID.")
-        profiles = self.get_user_profiles(
-            logins=[login] if login is not None else None,
-            user_ids=[user_id] if user_id is not None else None,
-        )
-        if not profiles:
-            return None
-        if len(profiles) != 1:
+        if login is not None:
+            normalized = self._values([login], "login")[0]
+            key = "login:" + normalized.casefold()
+            selector = {"logins": [normalized]}
+        else:
+            normalized = self._values([user_id], "user ID")[0]
+            key = "id:" + normalized
+            selector = {"user_ids": [normalized]}
+        found, cached = self._profile_cache_get(key)
+        if found:
+            return cached
+        profiles = self.get_user_profiles(**selector)
+        if len(profiles) > 1:
             raise TwitchHelixRequestError("Twitch returned an ambiguous user profile lookup.")
-        return profiles[0]
+        profile = profiles[0] if profiles else None
+        cache_keys = [key]
+        if profile is not None:
+            cache_keys.extend(("id:" + profile.user_id, "login:" + profile.login.casefold()))
+            self._profile_cache_put(cache_keys, profile)
+        else:
+            self._profile_cache_put(cache_keys, None, ttl=min(self._profile_cache_ttl, 5.0))
+        return profile
