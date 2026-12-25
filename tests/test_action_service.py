@@ -34,7 +34,7 @@ class NativeActionServiceTests(unittest.TestCase):
             return NormalizedEvent(
                 provider="twitch", platform="twitch", event_type="channel.follow",
                 account_id="account", channel_id="channel", actor_id="viewer",
-                delivery_id=delivery_id, data={},
+                occurred_at=None, delivery_id=delivery_id, data={},
             )
         definition = [{
             "id": "follow-action", "enabled": True,
