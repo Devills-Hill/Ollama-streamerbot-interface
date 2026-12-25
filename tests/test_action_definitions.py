@@ -52,6 +52,29 @@ class ActionDefinitionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_quote_delete_requires_exact_destructive_confirmation(self):
+        valid = sample_action()
+        valid["subactions"] = [{
+            "id": "delete-quote", "type": "quote.delete", "enabled": True,
+            "name": "Delete quote", "config": {
+                "quote_id": 12, "confirmation": "DELETE QUOTE",
+            },
+        }]
+        validated = validate_action_definition(valid)
+        self.assertEqual(validated["subactions"][0]["config"]["confirmation"], "DELETE QUOTE")
+        for config in (
+            {"quote_id": 12},
+            {"quote_id": 12, "confirmation": "delete quote"},
+            {"quote_id": 12, "confirmation": "DELETE QUOTE", "extra": True},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "delete-quote", "type": "quote.delete", "enabled": True,
+                "name": "Delete quote", "config": config,
+            }]
+            with self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_membership_group_condition_schema_requires_group_id_and_membership_operator(self):
         valid = sample_action()
         valid["subactions"] = [{
