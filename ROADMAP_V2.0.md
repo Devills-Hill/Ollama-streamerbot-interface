@@ -523,6 +523,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P3 — Complete Native Actions parity
 
+**2026-12-25 membership-group clear API — implemented, untested:** added an atomic, revision-checked `MembershipGroupStore.clear_members()` operation and an authenticated `/api/v1/membership-groups/members/clear` endpoint. The endpoint requires explicit `CLEAR GROUP MEMBERS` confirmation, records a privacy-minimized audit event and returns the removed-member count; empty clears do not create a needless revision. Added an unexecuted regression for removal, idempotency and stale revisions. This improves the provider-neutral membership-group service, but does not claim imported Core sub-action/editor parity. No tests, compilation, build, browser or runtime checks were run by owner direction.
+
+
 **2026-12-25 Native Points ledger-chain integrity — implemented, untested:** `PointsStore._validate()` now verifies append-only per-user balance history instead of checking ledger rows only in isolation. It validates canonical persisted balance identities, checks every subsequent ledger balance against the previous balance plus its delta, bounds the inferred opening balance, requires every materialized balance to have a ledger chain, and requires the current balance to equal that chain's latest balance. Contradictory or orphaned balance/ledger records now fail closed during load rather than being exposed as trusted points state. Definition resets remain compatible because their zeroing entries continue each user's existing chain. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-HEAD legacy-store compatibility and corruption-recovery acceptance remain open.
 
 
