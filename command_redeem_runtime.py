@@ -29,8 +29,23 @@ class DispatchGate:
                                                tuple[float, object | None] | None]] = {}
 
     @staticmethod
-    def _key(profile: dict[str, Any]) -> str:
-        return str(profile.get("kind", "")) + ":" + str(profile.get("id", "")).casefold()
+    def _key(profile: dict[str, Any]) -> str | None:
+        kind, profile_id = profile.get("kind"), profile.get("id")
+        if (kind not in {"command", "redeem"} or not isinstance(profile_id, str)
+                or not profile_id.strip() or len(profile_id) > 200
+                or any(ord(char) < 32 or ord(char) == 127 for char in profile_id)):
+            return None
+        return kind + ":" + profile_id.casefold()
+
+    @staticmethod
+    def _user_key(profile_key: str, user_id: Any) -> tuple[str, str] | None:
+        # Never truncate provider identities: two distinct long IDs must not
+        # collapse into one cooldown bucket. Reject malformed identities instead.
+        if (not isinstance(user_id, str) or not user_id.strip()
+                or len(user_id) > 256
+                or any(ord(char) < 32 or ord(char) == 127 for char in user_id)):
+            return None
+        return profile_key, user_id.strip()
 
     def reserve(self, profile: dict[str, Any], context: dict[str, Any], *,
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
@@ -55,9 +70,12 @@ class DispatchGate:
             if allowed is not True:
                 return False, "permission_denied", None
         profile_key = self._key(profile)
+        if profile_key is None:
+            return False, "invalid_profile_identity", None
         user_id = context.get("user_id")
         per_user = profile.get("per_user_cooldown_seconds", 0)
-        if per_user and (not isinstance(user_id, str) or not user_id.strip()):
+        user_key = self._user_key(profile_key, user_id) if per_user else None
+        if per_user and user_key is None:
             return False, "user_identity_missing", None
         timestamp = self._clock() if now is None else now
         cooldown = profile.get("cooldown_seconds", 0)
@@ -68,7 +86,6 @@ class DispatchGate:
                 or isinstance(per_user, bool) or not isinstance(per_user, int) or per_user < 0
                 or isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 120):
             return False, "invalid_policy", None
-        user_key = ((profile_key, user_id.strip()[:256]) if per_user else None)
         with self._lock:
             # Keep one in-flight reservation per profile. This makes rollback
             # unambiguous even when configured cooldown is zero.
@@ -160,10 +177,12 @@ class DispatchGate:
                 or isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 120):
             return False, "invalid_policy"
         profile_key = self._key(profile)
+        if profile_key is None:
+            return False, "invalid_profile_identity"
         user_id = context.get("user_id")
-        if per_user and (not isinstance(user_id, str) or not user_id.strip()):
+        user_key = self._user_key(profile_key, user_id) if per_user else None
+        if per_user and user_key is None:
             return False, "user_identity_missing"
-        user_key = (profile_key, user_id.strip()[:256]) if per_user else None
         with self._lock:
             if any(item[0] == profile_key for item in self._reservations.values()):
                 return False, "in_flight"
