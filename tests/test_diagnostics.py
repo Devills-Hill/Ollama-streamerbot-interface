@@ -461,6 +461,51 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["resources"]["container_memory_limit_bytes"], 8192)
 
 
+    def test_event_intake_issue_reports_queue_pressure_and_tier_utilization(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={
+                    "running": True, "connected": True,
+                    "event_queue_depth": 100, "event_queue_capacity": 100,
+                    "event_queue_primary_depth": 80, "event_queue_primary_capacity": 80,
+                    "event_queue_overflow_depth": 20, "event_queue_overflow_capacity": 20,
+                    "event_queue_pressure": "saturated", "overflow_dropped_events": 7,
+                },
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            issue = next(item for item in result["issues"]
+                         if item["title"] == "Normalized-event queue under pressure")
+            self.assertEqual(issue["severity"], "error")
+            self.assertIn("saturated", issue["detail"])
+            self.assertIn("100/100", issue["detail"])
+            self.assertIn("80/80 primary", issue["detail"])
+            self.assertIn("20/20 overflow", issue["detail"])
+            dropped = next(item for item in result["issues"]
+                           if item["title"] == "Events dropped under backpressure")
+            self.assertIn("7 event(s)", dropped["detail"])
+
+    def test_event_execution_issue_reports_failure_count_without_raw_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": True,
+                         "event_consumer_errors": 3,
+                         "last_error": "RuntimeError: token=private-value"},
+                llama={"connected": True, "reachable": True, "state": "ready", "models": []},
+                streamerbot={"connected": True, "target": "host:8080"},
+                capabilities={"status": "ready", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            issue = next(item for item in result["issues"]
+                         if item["component"] == "Event execution")
+            self.assertIn("3 event-consumer handler failure(s)", issue["detail"])
+            self.assertNotIn("private-value", json.dumps(issue))
+
+
 if __name__ == "__main__":
     unittest.main()
 
