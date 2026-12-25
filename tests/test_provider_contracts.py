@@ -246,16 +246,27 @@ class ProviderContractTests(unittest.TestCase):
 
     def test_viewer_identity_validates_and_preserves_provider_scope(self):
         identity = ViewerIdentity(
-            provider="native", platform="twitch", user_id="123456",
+            provider="native", platform="twitch", account_id="channel-1", user_id="123456",
             login="ExampleUser", display_name="Example User",
         )
         self.assertEqual(identity.user_id, "123456")
         self.assertEqual(identity.platform, "twitch")
         with self.assertRaises(ValueError):
-            ViewerIdentity(provider="native", platform="twitch", user_id="")
+            ViewerIdentity(provider="native", platform="twitch", account_id="channel-1", user_id="")
         with self.assertRaises(ValueError):
-            ViewerIdentity(provider="native", platform="twitch", user_id="123", login="x" * 65)
+            ViewerIdentity(provider="native", platform="twitch", account_id="channel-1", user_id="123", login="x" * 65)
 
+
+    def test_viewer_identity_key_is_scoped_to_provider_account_and_immutable_user_id(self):
+        first = ViewerIdentity("native", "twitch", "account-a", "user-1", login="same-name")
+        same = ViewerIdentity("native", "twitch", "account-a", "user-1", login="renamed")
+        other_account = ViewerIdentity("native", "twitch", "account-b", "user-1", login="same-name")
+        other_user = ViewerIdentity("native", "twitch", "account-a", "user-2", login="same-name")
+        self.assertEqual(first.key, same.key)
+        self.assertNotEqual(first.key, other_account.key)
+        self.assertNotEqual(first.key, other_user.key)
+        with self.assertRaises(ValueError):
+            ViewerIdentity("native", "twitch", "", "user-1")
 
     def test_resource_identity_is_scoped_to_provider_platform_and_account(self):
         from provider_contracts import ProviderResourceIdentity
