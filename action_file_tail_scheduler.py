@@ -49,6 +49,27 @@ class NativeActionFileTailScheduler:
         self._lines_rejected = 0
         self._watch_errors = 0
 
+    def _open_root_directory(self) -> int:
+        directory_flag = getattr(os, "O_DIRECTORY", 0)
+        nofollow_flag = getattr(os, "O_NOFOLLOW", 0)
+        if not directory_flag or not nofollow_flag or not self.file_root or not self.file_root.is_absolute():
+            raise RuntimeError("Safe descriptor-relative file watching is unavailable.")
+        flags = os.O_RDONLY | directory_flag | nofollow_flag | getattr(os, "O_CLOEXEC", 0)
+        current_fd = os.open(os.path.sep, flags)
+        try:
+            for part in self.file_root.parts[1:]:
+                next_fd = os.open(part, flags, dir_fd=current_fd)
+                metadata = os.fstat(next_fd)
+                if not stat.S_ISDIR(metadata.st_mode):
+                    os.close(next_fd)
+                    raise RuntimeError("File-tail root contains a non-directory component.")
+                os.close(current_fd)
+                current_fd = next_fd
+            return current_fd
+        except BaseException:
+            os.close(current_fd)
+            raise
+
     def start(self, safety_check: Callable[[], bool]) -> None:
         if self.file_root is None:
             return
@@ -60,13 +81,7 @@ class NativeActionFileTailScheduler:
                     raise RuntimeError("File-tail scheduler is still stopping.")
                 return
             if self._root_fd is None:
-                if not getattr(os, "O_DIRECTORY", 0) or not getattr(os, "O_NOFOLLOW", 0):
-                    raise RuntimeError("Safe descriptor-relative file watching is unavailable.")
-                root_fd = os.open(str(self.file_root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-                if not stat.S_ISDIR(os.fstat(root_fd).st_mode):
-                    os.close(root_fd)
-                    raise RuntimeError("File-tail root is not a directory.")
-                self._root_fd = root_fd
+                self._root_fd = self._open_root_directory()
             self._generation += 1
             self._stop.clear()
             self._safety_check = safety_check
