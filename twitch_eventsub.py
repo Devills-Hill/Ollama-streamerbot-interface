@@ -1269,7 +1269,10 @@ class TwitchEventSubWebSocketClient:
                         # never invalidate a replacement that is still within
                         # its own welcome deadline.
                         self._handle_frame(old_frame, update_activity=False)
-                except TwitchEventSubError:
+                except Exception:
+                    # Any ordinary failure from the retiring transport or its
+                    # best-effort frame handling belongs to that old socket.
+                    # It must not abort the replacement session's welcome.
                     old_socket = None
             self._wait(0.01)
         raise TwitchEventSubTransientError("Twitch EventSub welcome deadline expired.")
