@@ -52,11 +52,13 @@ class DispatchGate:
     def _user_key(profile_key: str, user_id: Any) -> tuple[str, str] | None:
         # Never truncate provider identities: two distinct long IDs must not
         # collapse into one cooldown bucket. Reject malformed identities instead.
-        if (not isinstance(user_id, str) or not user_id.strip()
+        if (type(user_id) is not str or not user_id or user_id != user_id.strip()
                 or len(user_id) > 256
-                or any(ord(char) < 32 or ord(char) == 127 for char in user_id)):
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in user_id)):
             return None
-        return profile_key, user_id.strip()
+        return profile_key, user_id
 
     def reserve(self, profile: dict[str, Any], context: dict[str, Any], *,
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
