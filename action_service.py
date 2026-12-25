@@ -619,7 +619,15 @@ class NativeActionService:
 
         def global_user_identity(context: ExecutionContext):
             arguments = context.arguments.snapshot()
-            return {"platform": arguments.get("platform"), "account_id": arguments.get("account_id"), "actor_id": arguments.get("actor_id")}
+            # Provider and platform are distinct identity dimensions. The
+            # trigger router supplies both from the normalized event contract;
+            # never infer provider from platform for new writes.
+            return {
+                "provider": arguments.get("provider"),
+                "platform": arguments.get("platform"),
+                "account_id": arguments.get("account_id"),
+                "actor_id": arguments.get("actor_id"),
+            }
 
         def global_get(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set():
