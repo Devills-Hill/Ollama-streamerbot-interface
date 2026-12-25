@@ -739,8 +739,9 @@ class NativeActionService:
                 return StepExecutionOutcome("Execution cancelled.")
             template = config.get("message")
             level = config.get("level", "info")
+            logging.addLevelName(5, "VERBOSE")
             levels = {
-                "debug": logging.DEBUG, "info": logging.INFO,
+                "verbose": 5, "debug": logging.DEBUG, "info": logging.INFO,
                 "warning": logging.WARNING, "error": logging.ERROR,
             }
             if not isinstance(template, str) or not template.strip() or len(template) > 2000 or level not in levels:
