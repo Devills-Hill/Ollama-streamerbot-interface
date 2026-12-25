@@ -2911,3 +2911,46 @@ class JournalDirectorySyncClosePrecedenceTests(unittest.TestCase):
             # though directory-entry durability could not be confirmed.
             self.assertTrue(target.exists())
             self.assertFalse(any(p.name.startswith(".action-invocations-") for p in Path(directory).iterdir()))
+
+
+def test_journal_restore_waits_for_shared_journal_lock(tmp_path, monkeypatch):
+    import threading
+    import time
+    import action_invocation_journal as journal_module
+
+    active_path = tmp_path / "native_action_invocations.json"
+    first = journal_module.ActionInvocationJournal(active_path)
+    second = journal_module.ActionInvocationJournal(active_path)
+    entered = threading.Event()
+    release = threading.Event()
+    restored = threading.Event()
+
+    def fake_restore(*args, **kwargs):
+        entered.set()
+        return {"restored": True}
+
+    monkeypatch.setattr(journal_module, "_restore_journal_evidence_unlocked", fake_restore)
+
+    def hold_lock():
+        with first._guard():
+            release.set()
+            time.sleep(0.15)
+
+    holder = threading.Thread(target=hold_lock)
+    holder.start()
+    assert release.wait(2)
+
+    def restore():
+        result = journal_module.restore_journal_evidence(
+            tmp_path, active_path, "candidate.candidate", "a" * 64, "b" * 64
+        )
+        assert result == {"restored": True}
+        restored.set()
+
+    worker = threading.Thread(target=restore)
+    worker.start()
+    assert not entered.wait(0.05)
+    holder.join(2)
+    worker.join(2)
+    assert entered.is_set()
+    assert restored.is_set()
