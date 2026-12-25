@@ -2271,6 +2271,39 @@ class NativeActionProviderScopedGlobalTests(unittest.TestCase):
 
 
 class NativeQuoteEventIdentityTests(unittest.TestCase):
+    def test_quote_shown_event_does_not_infer_account_from_channel(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import NormalizedEvent
+
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                quote_store_path=Path(directory) / "quotes.json",
+            )
+            captured = []
+            service.dispatch_event = lambda event, **kwargs: captured.append(event)
+            quote = service.quote_store.add(
+                "A test quote", author_id="viewer-456", author="Viewer",
+                platform="twitch", game="Game",
+            )
+            context = ExecutionContext(
+                arguments={"channel_id": "channel-123", "platform": "twitch"},
+                metadata={"_native_action_safety_check": lambda: True},
+            )
+            try:
+                outcome = service.executors.get("quote.get")(
+                    {"mode": "specific", "quote_id": quote["id"]},
+                    context, threading.Event(),
+                )
+                self.assertIsNone(outcome)
+                self.assertEqual(len(captured), 1)
+                self.assertIsInstance(captured[0], NormalizedEvent)
+                self.assertEqual(captured[0].channel_id, "channel-123")
+                self.assertIsNone(captured[0].account_id)
+            finally:
+                service.shutdown()
+
     def test_quote_added_event_does_not_infer_account_from_channel(self):
         from action_execution import ExecutionContext
         from provider_contracts import NormalizedEvent
