@@ -15,6 +15,7 @@ from twitch_http import read_bounded_json
 
 USERS_URL = "https://api.twitch.tv/helix/users"
 STREAMS_URL = "https://api.twitch.tv/helix/streams"
+CHANNELS_URL = "https://api.twitch.tv/helix/channels"
 _TIMEOUT = (5, 15)
 _MAX_LOOKUPS = 100
 _MAX_RESPONSE_BYTES = 1_048_576
@@ -81,6 +82,48 @@ class TwitchUserProfile:
                 raise ValueError("Twitch user profile creation timestamp is invalid.") from None
             if parsed.tzinfo is None:
                 raise ValueError("Twitch user profile creation timestamp must include a timezone.")
+
+
+@dataclass(frozen=True)
+class TwitchChannelInfo:
+    """Minimized public channel metadata returned by Helix Get Channel Information."""
+
+    broadcaster_id: str
+    broadcaster_name: str
+    broadcaster_language: str
+    game_id: str
+    game_name: str
+    title: str
+    delay: int
+    tags: tuple[str, ...]
+    content_classification_labels: tuple[str, ...]
+    is_branded_content: bool
+
+    def __post_init__(self) -> None:
+        for field, maximum in (
+            ("broadcaster_id", 256), ("broadcaster_name", 128),
+            ("broadcaster_language", 32), ("game_id", 256),
+            ("game_name", 128), ("title", 500),
+        ):
+            value = getattr(self, field)
+            if not isinstance(value, str) or len(value) > maximum or any(
+                ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF
+                for ch in value
+            ):
+                raise ValueError("Twitch channel information contains an invalid field.")
+        if not self.broadcaster_id:
+            raise ValueError("Twitch channel identity is missing.")
+        if type(self.delay) is not int or not 0 <= self.delay <= 900:
+            raise ValueError("Twitch channel delay is invalid.")
+        if (not isinstance(self.tags, tuple) or len(self.tags) > 100
+                or any(not isinstance(x, str) or len(x) > 64 for x in self.tags)):
+            raise ValueError("Twitch channel tags are invalid.")
+        if (not isinstance(self.content_classification_labels, tuple)
+                or len(self.content_classification_labels) > 100
+                or any(not isinstance(x, str) or len(x) > 64 for x in self.content_classification_labels)):
+            raise ValueError("Twitch channel classification labels are invalid.")
+        if type(self.is_branded_content) is not bool:
+            raise ValueError("Twitch branded-content flag is invalid.")
 
 
 class TwitchHelixClient:
@@ -201,6 +244,71 @@ class TwitchHelixClient:
             seen_user_logins.add(user.login.casefold())
             users.append(user)
         return users
+
+
+    def get_channel_info(self, broadcaster_id: str) -> TwitchChannelInfo | None:
+        """Fetch public metadata for one Twitch channel using an app access token."""
+        ids = self._values([broadcaster_id], "user ID")
+        if len(ids) != 1 or not ids[0].isdigit():
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        try:
+            token = self._tokens.get_access_token()
+            response = self._session.get(
+                CHANNELS_URL,
+                params=[("broadcaster_id", ids[0])],
+                headers={"Authorization": f"Bearer {token}", "Client-Id": self._client_id},
+                timeout=_TIMEOUT,
+                stream=True,
+            )
+        except TwitchTokenError:
+            raise
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch channel lookup could not reach the API.") from None
+        try:
+            status = response.status_code
+            if status == 401:
+                self._tokens.invalidate(token)
+                raise TwitchHelixAuthenticationError("Twitch application authorization was rejected.")
+            if status == 403:
+                raise TwitchHelixAuthorizationError("Twitch application is not authorized to look up channel information.")
+            if status == 429:
+                raise TwitchHelixRateLimitError("Twitch channel lookup is rate limited.")
+            if status >= 500:
+                raise TwitchHelixTransientError("Twitch channel lookup is temporarily unavailable.")
+            if status != 200:
+                raise TwitchHelixRequestError("Twitch channel lookup was rejected.")
+            try:
+                payload: Any = read_bounded_json(response, max_bytes=_MAX_RESPONSE_BYTES)
+            except (ValueError, TypeError):
+                raise TwitchHelixRequestError("Twitch channel lookup returned invalid or oversized JSON.") from None
+        except requests.RequestException:
+            raise TwitchHelixTransientError("Twitch channel lookup response was interrupted.") from None
+        finally:
+            response.close()
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list) or len(payload["data"]) > 1:
+            raise TwitchHelixRequestError("Twitch channel lookup returned an invalid response.")
+        if not payload["data"]:
+            return None
+        item = payload["data"][0]
+        if not isinstance(item, dict) or item.get("broadcaster_id") != ids[0]:
+            raise TwitchHelixRequestError("Twitch channel lookup returned an unexpected channel.")
+        tags, labels = item.get("tags", []), item.get("content_classification_labels", [])
+        if (not isinstance(tags, list) or not isinstance(labels, list)
+                or len(tags) > 100 or len(labels) > 100
+                or any(not isinstance(x, str) or len(x) > 64 for x in tags + labels)):
+            raise TwitchHelixRequestError("Twitch channel lookup returned invalid tag metadata.")
+        try:
+            return TwitchChannelInfo(
+                broadcaster_id=item["broadcaster_id"],
+                broadcaster_name=item["broadcaster_name"],
+                broadcaster_language=item.get("broadcaster_language", ""),
+                game_id=item.get("game_id", ""), game_name=item.get("game_name", ""),
+                title=item.get("title", ""), delay=item.get("delay", 0),
+                tags=tuple(tags), content_classification_labels=tuple(labels),
+                is_branded_content=item.get("is_branded_content", False),
+            )
+        except (KeyError, TypeError, ValueError):
+            raise TwitchHelixRequestError("Twitch channel lookup returned an invalid record.") from None
 
     def get_streams(self, *, user_ids: Iterable[str]) -> list[dict[str, Any]]:
         """Return the current live streams for the requested broadcaster IDs."""
