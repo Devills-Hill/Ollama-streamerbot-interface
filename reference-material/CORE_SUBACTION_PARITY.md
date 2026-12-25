@@ -102,8 +102,8 @@
 Follow-up contract reviews are recorded in [`CORE_SUBACTION_CONTRACT_GAPS.md`](CORE_SUBACTION_CONTRACT_GAPS.md), [`CORE_CONTROL_PLANE_CONTRACT_GAPS.md`](CORE_CONTROL_PLANE_CONTRACT_GAPS.md), [`CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md`](CORE_FILE_GLOBAL_CODE_CONTRACT_GAPS.md) and [`CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md`](CORE_CONTROL_FLOW_INPUT_CONTRACT_GAPS.md), plus [`CORE_MIDI_NETWORK_CONTRACT_GAPS.md`](CORE_MIDI_NETWORK_CONTRACT_GAPS.md), [`CORE_POINTS_REWARDS_CONTRACT_GAPS.md`](CORE_POINTS_REWARDS_CONTRACT_GAPS.md), [`CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md`](CORE_QUOTES_SIGNALS_SYSTEM_CONTRACT_GAPS.md) and [`CORE_VOICE_CONTROL_CONTRACT_GAPS.md`](CORE_VOICE_CONTROL_CONTRACT_GAPS.md). The five initial candidates are only partial conceptual analogues; the 15 control-plane entries and 13 file/global/custom-code entries have no exact native matches. Four control-flow/input entries still have no exact or partial behavioral matches; Break, Loop Break, Loop Continue, While, Switch, Comment and Get Input now have native analogues, with exact upstream behavior unverified. Per-queue pause/resume is only a low-level partial capability. No source-compatible or behaviorally verified parity is claimed.
 
 - Reference inventory: **82** Core sub-actions.
-- Entries with a broad native analogue in the current matrix: **56** (source/behavior compatibility remains unverified).
-- Entries with no verified direct native mapping: **26**.
+- Entries with a broad native analogue in the current matrix: **57** (source/behavior compatibility remains unverified).
+- Entries with no verified direct native mapping: **25**.
 - This matrix intentionally does not mark any entry “compatible” or “behaviorally verified”.
 - Core actions involving arbitrary C# execution, process launch, keyboard input, network/UDP, file writes, points/economy, timers, queues, audio, MIDI, globals and local signals require individual threat, permission, capability and contract review before native support is considered.
 
