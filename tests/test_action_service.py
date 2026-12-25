@@ -2076,8 +2076,20 @@ class NativeActionProviderScopedGlobalTests(unittest.TestCase):
                 first = {
                     "provider": "provider-a", "platform": "twitch",
                     "account_id": "broadcaster", "actor_id": "viewer",
+                    "actor_identity": {
+                        "provider": "provider-a", "platform": "twitch",
+                        "account_id": "broadcaster", "actor_id": "viewer",
+                        "key": '["provider-a","twitch","broadcaster","viewer"]',
+                    },
                 }
-                second = {**first, "provider": "provider-b"}
+                second = {
+                    **first, "provider": "provider-b",
+                    "actor_identity": {
+                        "provider": "provider-b", "platform": "twitch",
+                        "account_id": "broadcaster", "actor_id": "viewer",
+                        "key": '["provider-b","twitch","broadcaster","viewer"]',
+                    },
+                }
                 for identity, value in ((first, 11), (second, 22)):
                     context = ExecutionContext(arguments=identity)
                     outcome = service.executors.get("global.set")(
