@@ -13,8 +13,8 @@ class GlobalVariableStoreTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.path = Path(self.temp.name) / "action_global_variables.json"
         self.store = GlobalVariableStore(self.path)
-        self.user_a = {"platform": "twitch", "account_id": "broadcaster-a", "actor_id": "viewer-1"}
-        self.user_b = {"platform": "twitch", "account_id": "broadcaster-b", "actor_id": "viewer-1"}
+        self.user_a = {"provider": "twitch", "platform": "twitch", "account_id": "broadcaster-a", "actor_id": "viewer-1"}
+        self.user_b = {"provider": "twitch", "platform": "twitch", "account_id": "broadcaster-b", "actor_id": "viewer-1"}
 
     def tearDown(self):
         self.temp.cleanup()
@@ -39,7 +39,7 @@ class GlobalVariableStoreTests(unittest.TestCase):
 
     def test_user_scope_fails_closed_without_stable_identity(self):
         with self.assertRaises(ValueError):
-            self.store.set("points", 1, scope="user", user_identity={"platform": "twitch", "account_id": "channel"})
+            self.store.set("points", 1, scope="user", user_identity={"provider": "twitch", "platform": "twitch", "account_id": "channel", "actor_id": "viewer"})
         with self.assertRaises(ValueError):
             self.store.get("points", scope="user")
 
@@ -138,6 +138,31 @@ class GlobalVariableStoreTests(unittest.TestCase):
         self.store.set("mode", "temporary", scope="user", persisted=False, user_identity=self.user_a)
         self.assertEqual(self.store.get("mode", scope="user", user_identity=self.user_a), (True, "saved"))
         self.assertEqual(self.store.get("mode", scope="user", persisted=False, user_identity=self.user_a), (True, "temporary"))
+
+    def test_user_globals_are_isolated_by_provider_even_when_platform_account_and_actor_match(self):
+        first = {"provider": "provider-a", "platform": "twitch", "account_id": "broadcaster", "actor_id": "viewer"}
+        second = {"provider": "provider-b", "platform": "twitch", "account_id": "broadcaster", "actor_id": "viewer"}
+        self.store.set("score", 10, scope="user", user_identity=first)
+        self.store.set("score", 20, scope="user", user_identity=second)
+        self.assertEqual(self.store.get("score", scope="user", user_identity=first), (True, 10))
+        self.assertEqual(self.store.get("score", scope="user", user_identity=second), (True, 20))
+
+    def test_legacy_three_part_twitch_scope_is_preserved_and_upgraded_on_write(self):
+        import json
+        legacy_key = json.dumps(["twitch", "broadcaster-a", "viewer-1"], separators=(",", ":"))
+        document = {
+            "schema_version": 1, "revision": 4, "globals": {},
+            "user_globals": {legacy_key: {"legacyScore": 37}},
+        }
+        self.path.write_text(json.dumps(document), encoding="utf-8")
+        if __import__("os").name == "posix":
+            self.path.chmod(0o600)
+        self.assertEqual(self.store.get("legacyScore", scope="user", user_identity=self.user_a), (True, 37))
+        self.store.set("newScore", 8, scope="user", user_identity=self.user_a)
+        persisted = json.loads(self.path.read_text(encoding="utf-8"))
+        new_key = json.dumps(["twitch", "twitch", "broadcaster-a", "viewer-1"], separators=(",", ":"))
+        self.assertNotIn(legacy_key, persisted["user_globals"])
+        self.assertEqual(persisted["user_globals"][new_key], {"legacyScore": 37, "newScore": 8})
 
 
 if __name__ == "__main__":
