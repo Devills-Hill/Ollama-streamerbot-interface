@@ -33,6 +33,7 @@ from action_global_variables import GlobalVariableStore
 from action_local_signals import LocalSignalBroker
 from action_quotes import QuoteStore
 from action_points import PointsStore
+from membership_groups import MembershipGroupStore
 
 
 def _resolve_action_file_path(root: Path, relative: str) -> Path:
@@ -109,6 +110,7 @@ class NativeActionService:
         self._scheduler_stopped = False
         definition_path = getattr(self.definitions, "path", Path("data/action_definitions.json"))
         self.points_store = PointsStore(Path(definition_path).parent / "action-points" / "points.json")
+        self.membership_group_store = MembershipGroupStore(Path(definition_path).parent / "membership-groups" / "groups.json")
         self.executors = executors or SubActionExecutorRegistry()
         self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
@@ -1189,6 +1191,22 @@ class NativeActionService:
                 return StepExecutionOutcome("Group multiplier operation failed.")
             return None
 
+        def membership_group_clear(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group change was blocked by runtime safety policy.")
+            try:
+                removed = self.membership_group_store.clear_members(config["group_id"])
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Membership group could not be cleared.")
+            if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group clear completed but its result could not be published because execution was cancelled or safety changed.")
+            context.variables.set("membershipGroupCleared", True)
+            context.variables.set("membershipGroupRemovedCount", removed)
+            return None
+
         def points_leaderboard(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
             try:
@@ -1401,6 +1419,7 @@ class NativeActionService:
             ("points.group_multiplier.set", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "set")),
             ("points.group_multiplier.remove", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "remove")),
             ("points.leaderboard", points_leaderboard),
+            ("membership.group.clear", membership_group_clear),
             ("points.get", points_get),
             ("points.check", lambda config, context, cancellation: points_mutation(config, context, cancellation, "check")),
             ("points.award", lambda config, context, cancellation: points_mutation(config, context, cancellation, "award")),
