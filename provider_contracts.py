@@ -361,16 +361,26 @@ class OutboundMessage:
 
 @dataclass(frozen=True)
 class ViewerIdentity:
-    """Provider-neutral identity for a viewer resolved on a platform."""
+    """Provider-neutral viewer identity, scoped to its owning provider account."""
 
     provider: str
     platform: str
+    account_id: str
     user_id: str
     login: str | None = None
     display_name: str | None = None
 
     def __post_init__(self) -> None:
-        for field in ("provider", "platform", "user_id"):
+        for field in ("provider", "platform", "account_id", "user_id"):
             object.__setattr__(self, field, _bounded_text(getattr(self, field), field))
         object.__setattr__(self, "login", _bounded_text(self.login, "login", 64, optional=True))
         object.__setattr__(self, "display_name", _bounded_text(self.display_name, "display_name", 128, optional=True))
+
+    @property
+    def key(self) -> str:
+        """Canonical account-scoped key; usernames are deliberately not identity dimensions."""
+        import json
+        return json.dumps(
+            [self.provider, self.platform, self.account_id, self.user_id],
+            ensure_ascii=False, separators=(",", ":"),
+        )
