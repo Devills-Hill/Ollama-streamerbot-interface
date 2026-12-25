@@ -74,6 +74,35 @@ class ProviderRegistryTests(unittest.TestCase):
                 self.assertEqual(snapshot["capabilities"], [])
                 self.assertEqual(snapshot["error"], "ValueError")
 
+    def test_capability_snapshot_rejects_container_and_contract_subclasses(self):
+        from provider_contracts import Capability
+
+        class CapabilityList(list):
+            pass
+
+        class OverriddenCapability(Capability):
+            def __getattribute__(self, name):
+                if name == "name":
+                    raise RuntimeError("untrusted capability accessor")
+                return super().__getattribute__(name)
+
+        invalid_inventories = (
+            CapabilityList([Capability("chat.send", "supported")]),
+            [OverriddenCapability("chat.send", "supported")],
+        )
+        for values in invalid_inventories:
+            with self.subTest(inventory_type=type(values).__name__):
+                registry = ProviderRegistry()
+                adapter = self.make_adapter()
+                adapter.capabilities.return_value = values
+                registry.register(adapter)
+
+                snapshot = registry.capability_snapshot()[0]
+
+                self.assertEqual(snapshot["status"], "failed")
+                self.assertEqual(snapshot["capabilities"], [])
+                self.assertEqual(snapshot["error"], "ValueError")
+
     def test_capability_snapshot_serializes_with_unregister(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
