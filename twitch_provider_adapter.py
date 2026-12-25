@@ -724,14 +724,21 @@ class NativeTwitchProviderAdapter:
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
 
-        def lookup(oauth, required_scope: str, endpoint: str) -> bool:
+        def lookup(oauth, required_scope: str, endpoint: str, *,
+                   expected_user_id: str | None = None) -> bool:
             if oauth is None:
                 raise PermissionError("The required Twitch role authorization is unavailable.")
             status = oauth.store.status()
             scopes = status.get("scopes", []) if isinstance(status, dict) else []
-            if (status.get("connected") is not True
+            token_user_id = status.get("user_id") if isinstance(status, dict) else None
+            if (not isinstance(status, dict)
+                    or status.get("connected") is not True
+                    or not isinstance(scopes, list)
                     or required_scope not in scopes
-                    or status.get("user_id") is None):
+                    or not isinstance(token_user_id, str)
+                    or not token_user_id.isdigit()
+                    or len(token_user_id) > 32
+                    or (expected_user_id is not None and token_user_id != expected_user_id)):
                 raise PermissionError("The required Twitch role authorization is unavailable.")
             token = oauth.get_valid_access_token()
             response = requests.get(
@@ -762,7 +769,13 @@ class NativeTwitchProviderAdapter:
                      else "channel:read:vips")
             endpoint = ("https://api.twitch.tv/helix/subscriptions" if permission == "subscriber"
                         else "https://api.twitch.tv/helix/channels/vips")
-            if lookup(self.broadcaster_oauth, scope, endpoint):
+            # Subscription/VIP evidence must be queried with the broadcaster's
+            # own grant. A valid token for another account is not sufficient,
+            # even if it happens to carry the requested scope.
+            if lookup(
+                self.broadcaster_oauth, scope, endpoint,
+                expected_user_id=self.broadcaster_user_id,
+            ):
                 return True
         if permission in {"subscriber", "vip", "moderator"}:
             if self._moderation_oauth is None:
