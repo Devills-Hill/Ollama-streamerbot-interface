@@ -2279,7 +2279,6 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                quote_store_path=Path(directory) / "quotes.json",
             )
             captured = []
             service.dispatch_event = lambda event, **kwargs: captured.append(event)
