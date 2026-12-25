@@ -46,6 +46,25 @@ class SubCounterScopeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "channel identity"):
             self.store.get("channel-123")
 
+    def test_rollover_allows_intermediate_total_above_storage_limit(self):
+        from sub_counter import MAX_COUNTER
+
+        self.store.set_count("channel-123", MAX_COUNTER)
+        result = self.store.increment(
+            "channel-123", MAX_COUNTER, rollover_at=2_000_000_000
+        )
+        self.assertEqual(result["count"], (2 * MAX_COUNTER) % 2_000_000_000)
+        self.assertEqual(result["rollover"], result["count"])
+        self.assertEqual(result["rollover_count"], 1)
+
+    def test_non_rollover_increment_still_rejects_storage_overflow(self):
+        from sub_counter import MAX_COUNTER
+
+        self.store.set_count("channel-123", MAX_COUNTER)
+        with self.assertRaisesRegex(ValueError, "supported maximum"):
+            self.store.increment("channel-123", 1)
+        self.assertEqual(self.store.get("channel-123")["count"], MAX_COUNTER)
+
 
 if __name__ == "__main__":
     unittest.main()
