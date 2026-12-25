@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 pre-serialization provider event size enforcement — implemented, untested:** provider event validation now computes the exact compact JSON UTF-8 size incrementally while traversing the already-bounded JSON value tree, including JSON escaping, object keys, delimiters and scalar representations. It rejects payloads as soon as the 256 KiB budget is exceeded, before `json.dumps()` allocates the serialized copy. This closes a memory-amplification gap where a single enormous string/key could force a large temporary UTF-8 allocation before the existing post-serialization byte check rejected it. Surrogate code points are rejected during sizing. Existing node/depth caps and final serialized-size check remain as defense in depth. No tests, compilation, build, browser or runtime checks were run by owner direction; exact-size/escaping equivalence and adversarial-memory acceptance remain open.
+
+
 **2026-12-25 provider event structural validation — implemented, untested:** the 256 KiB intake boundary now also validates the complete event value tree before JSON encoding. It accepts only exact JSON-native value types, requires string object keys, rejects non-finite floats and invalid UTF-8/surrogate text, and enforces a maximum nesting depth of 32 and 20,000 visited values. This prevents JSON key coercion (for example integer keys becoming strings), custom object serialization, pathological nesting and high-node-count payloads from entering the event queue. Existing byte cap, queue ordering, overflow policy and generation checks remain unchanged. No tests/compile/build/runtime checks were run by owner direction; exact-boundary and adversarial payload acceptance remain open.
 
 
