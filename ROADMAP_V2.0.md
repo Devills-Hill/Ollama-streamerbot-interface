@@ -297,6 +297,9 @@ The report's Python compile diagnostics identified malformed test source in five
 
 ### P1 — Finish the shared native runtime and provider foundation
 
+**2026-12-25 coherent event-queue pressure diagnostics — implemented, untested:** runtime snapshots now capture primary and overflow FIFO depths under the same admission condition lock used by producers, consumers and lifecycle drains. The snapshot reports aggregate utilization and an explicit pressure state (`normal`, `primary_full`, `overflowing` or `saturated`) alongside the existing per-tier capacities/depths. This removes internally inconsistent queue metrics caused by reading the two tiers independently while admission or dequeue was mutating them, and gives operators an actionable signal before total saturation. Existing queue behavior and admission policy are unchanged. No tests, compilation, build, browser or runtime checks were run by owner direction; concurrent snapshot consistency and dashboard presentation acceptance remain open.
+
+
 **2026-12-25 final provider-selection revalidation — implemented, untested:** native Action chat, timeout and ban/unban output paths now re-resolve the active provider adapter after capability discovery and immediately before the final authorization recheck/transport call. If the selected adapter instance changed during the authorization window, the operation is rejected as retryable with an explicit no-send diagnostic; the previously selected stale adapter is never called. This closes a provider-switch race in which an already-disconnected/replaced adapter reference could otherwise survive an earlier connected check. The helper fails closed if provider selection itself raises. This narrows the race window but is not a claim of transport-level atomicity or live-provider acceptance. No tests, compilation, build, browser or runtime checks were run by owner direction.
 
 
