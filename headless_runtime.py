@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import logging
 import hashlib
-import copy
 import os
 from collections import OrderedDict, deque
 import queue
@@ -15,6 +14,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+
+MAX_RUNTIME_EVENT_BYTES = 256 * 1024
 
 import requests
 
@@ -3130,16 +3131,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Runtime rejected an event with an invalid envelope.")
             return False
         try:
-            event_snapshot = copy.deepcopy(event)
+            # Provider callbacks are a trust boundary. A JSON round-trip both
+            # detaches ownership and rejects arbitrary Python objects/non-finite
+            # numbers; the byte ceiling keeps a single event from consuming an
+            # unbounded share of the bounded queue's memory budget.
+            encoded_event = json.dumps(
+                event, ensure_ascii=False, allow_nan=False, separators=(",", ":"),
+            ).encode("utf-8")
+            if len(encoded_event) > MAX_RUNTIME_EVENT_BYTES:
+                with self._lock:
+                    self._dropped_events += 1
+                self._log("Runtime rejected an event exceeding the 256 KiB intake limit.")
+                return False
+            event_snapshot = json.loads(encoded_event)
         except BaseException as exc:
             with self._lock:
                 self._dropped_events += 1
-            self._log(f"Runtime could not snapshot an incoming event ({type(exc).__name__}).")
+            self._log(f"Runtime could not validate an incoming event ({type(exc).__name__}).")
             return False
         if not isinstance(event_snapshot, dict):
             with self._lock:
                 self._dropped_events += 1
-            self._log("Runtime rejected an event with an invalid snapshot.")
+            self._log("Runtime rejected an event with an invalid JSON snapshot.")
             return False
 
         deadline = time.monotonic() + float(admission_timeout)
