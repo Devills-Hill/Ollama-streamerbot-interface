@@ -559,6 +559,10 @@ The report's Python compile diagnostics identified malformed test source in five
 ### P4 — Complete native Commands & Redeems
 
 
+**2026-12-25 Commands & Redeems delivery-identity UTF-8 boundary — implemented, untested:** the native dispatch service now validates provider delivery IDs centrally as exact built-in strings, bounded to 256 characters, canonical (no surrounding whitespace), and free of controls, DEL and unpaired Unicode surrogates before deduplication or queue admission. Context serialization now catches strict UTF-8 encoding failures and returns the stable `invalid_context` result instead of allowing `UnicodeEncodeError` to escape a provider callback/worker boundary. Added regressions for surrogate delivery IDs being rejected before durable dedupe claims and malformed context being rejected without queue admission. No tests, compilation, build, browser or runtime checks were run by owner direction; provider callback and malformed-Unicode acceptance remain open.
+
+
+
 **2026-12-25 Commands & Redeems stale workspace response isolation — implemented, untested:** rapid profile selection could allow a slower per-item detail request to finish after a newer selection and overwrite the editor with the wrong profile. Dispatch-history requests had the same race and could replace a newer profile/filter/page view with stale results. The workspace now uses monotonically increasing selection and history-load tokens, ignores superseded responses before mutating editor/history state, and suppresses obsolete error messages. This is presentation/request-order isolation only; it does not change dispatch or persistence semantics. No browser, test, build or runtime checks were run by owner direction; rapid-selection and overlapping-history acceptance remain open.
 
 
