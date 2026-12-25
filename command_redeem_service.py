@@ -81,10 +81,14 @@ class NativeDispatchService:
                 "last_outcome": "never", "last_seen_at": None,
             })
             if len(self._profile_diagnostics) > 2000:
-                oldest = min(self._profile_diagnostics,
+                # The newly inserted entry has no timestamp until below, so
+                # exclude it from eviction candidates. Otherwise it sorts as
+                # the oldest (None -> 0) and the map can grow without bound.
+                candidates = (candidate for candidate in self._profile_diagnostics
+                              if candidate != key)
+                oldest = min(candidates,
                              key=lambda candidate: self._profile_diagnostics[candidate]["last_seen_at"] or 0)
-                if oldest != key:
-                    self._profile_diagnostics.pop(oldest, None)
+                self._profile_diagnostics.pop(oldest, None)
             if outcome == "admitted":
                 item["admitted"] += 1
             elif outcome == "dispatched_to_handler":
