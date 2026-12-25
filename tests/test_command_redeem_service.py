@@ -43,6 +43,31 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 (False, "duplicate"))
             self.assertEqual(restarted.queue.size, 0)
 
+    def test_delivery_identity_rejects_non_utf8_surrogates_before_dedupe(self):
+        class RecordingStore:
+            def __init__(self):
+                self.claims = []
+
+            def claim(self, event_id):
+                self.claims.append(event_id)
+                return True
+
+        store = RecordingStore()
+        service = NativeDispatchService(dedupe_store=store)
+        self.assertEqual(service.submit(
+            "invalid-\\ud800-delivery", valid_profile(), {"kind": "command"}),
+            (False, "delivery_identity_missing"))
+        self.assertEqual(store.claims, [])
+        self.assertEqual(service.queue.size, 0)
+
+    def test_context_with_unpaired_surrogate_is_rejected_without_exception(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit(
+            "valid-delivery", valid_profile(),
+            {"kind": "command", "input": "\\ud800"}),
+            (False, "invalid_context"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_durable_dedupe_read_failure_prevents_queue_admission(self):
         class BrokenStore:
             def claim(self, event_id):
