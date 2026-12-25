@@ -242,6 +242,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._last_error = ""
         self._last_error_at = ""
         self._event_consumer_error_count = 0
+        self._event_consumer_error_types: dict[str, int] = {}
         self._last_response_at = ""
         self._last_response_latency_ms: int | None = None
         self._streamerbot_connected_at = ""
@@ -527,6 +528,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "overflow_dropped_events": self._overflow_dropped_events,
                     "stale_connection_events": self._stale_connection_events,
                     "event_consumer_errors": self._event_consumer_error_count,
+                    "event_consumer_error_types": dict(self._event_consumer_error_types),
                     **event_queue_diagnostics,
                     "chat_messages_seen": self._chat_messages_seen,
                     "generation_active": self._generation_active,
@@ -3427,6 +3429,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._last_error = f"{type(exc).__name__}: event handler failed"
                     self._last_error_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
                     self._event_consumer_error_count += 1
+                    error_name = type(exc).__name__
+                    if (type(error_name) is not str or not 1 <= len(error_name) <= 64
+                            or not error_name.isascii()
+                            or not all(char.isalnum() or char == "_" for char in error_name)):
+                        error_name = "OtherError"
+                    if error_name not in self._event_consumer_error_types and len(self._event_consumer_error_types) >= 12:
+                        error_name = "OtherError"
+                    self._event_consumer_error_types[error_name] = (
+                        self._event_consumer_error_types.get(error_name, 0) + 1
+                    )
                 self._log(f"Event handling failed: {type(exc).__name__}.")
             finally:
                 if primary_queue_item:
