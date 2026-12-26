@@ -1669,3 +1669,29 @@ class NativeTwitchAdapterCloseDiagnosticNormalizationTests(unittest.TestCase):
             self.assertEqual(result["socket_close_error_count"], 0)
             self.assertEqual(result["socket_close_error"], "")
             self.assertEqual(result["socket_close_error_types"], [])
+
+
+class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
+    def test_recovery_rejects_record_for_different_reward(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [{
+                    "id": "redemption-1", "reward_id": "other-reward",
+                    "status": "unfulfilled",
+                }],
+                "next_cursor": "",
+            })
+            adapter._redemption_status_store.record_confirmed_status = Mock()
+            with self.assertRaisesRegex(ConnectionError, "mismatched identity or state"):
+                adapter.recover_custom_reward_redemption("reward-1", "redemption-1")
+            adapter._redemption_status_store.record_confirmed_status.assert_not_called()
+            adapter.list_custom_reward_redemptions_page.assert_called_once_with(
+                "reward-1", status="UNFULFILLED", first=1,
+                redemption_id="redemption-1",
+            )
+
