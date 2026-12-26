@@ -43,3 +43,12 @@ def test_twitch_user_profile_editor_exposes_exclusive_login_or_user_id_lookup():
     assert '[["login","Twitch login"],["user_id","Twitch user ID"]]' in app
     assert 'readStepConfig=()=>({[source.value]:source.value==="login"?login.value.trim():userId.value.trim(),variable_name:output.value.trim()||"twitchUser"})' in app
     assert 'Enter exactly one Twitch login or numeric user ID.' in app
+
+
+def test_twitch_follow_age_and_ban_editor_branches_are_distinct():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'else if(step.type==="twitch.channel.follow_age")' in app
+    assert 'else if(step.type==="moderation.ban")' in app
+    assert 'target_source:source.value,target_variable:targetVariable.value.trim()||"targetUser"' in app
+    assert 'Permanent and high-impact. The verified actor ID' in app
+    assert 'twitch.channel.follow_age"){){' not in app
