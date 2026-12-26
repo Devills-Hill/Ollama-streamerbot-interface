@@ -984,6 +984,39 @@ class NativeTwitchProviderAdapter:
         """Update a reward created by this application; Twitch enforces ownership."""
         return self._mutate_custom_reward("PATCH", fields, reward_id)
 
+    def delete_custom_reward(self, reward_id: str) -> bool:
+        """Delete a reward only after confirming it belongs to this application."""
+        if not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256:
+            raise ValueError("A valid reward ID is required.")
+        rewards = self.list_custom_rewards(force_refresh=True)
+        if not any(item.get("id") == reward_id for item in rewards):
+            raise PermissionError("The reward is not manageable by this application.")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else {}
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+                or "channel:manage:redemptions" not in scopes):
+            raise PermissionError("The broadcaster reward-management grant is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+        response = requests.request(
+            "DELETE", "https://api.twitch.tv/helix/channel_points/custom_rewards",
+            params={"broadcaster_id": self.broadcaster_user_id, "id": reward_id},
+            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                     "Client-Id": credentials["client_id"]},
+            timeout=(5, 15), stream=True,
+        )
+        try:
+            if response.status_code != 204:
+                raise ConnectionError("Twitch reward deletion was not confirmed.")
+        finally:
+            response.close()
+        with self._reward_catalog_lock:
+            self._reward_catalog_cached_at = 0.0
+            self._reward_catalog_cache = []
+        return True
+
     def list_custom_rewards(self, *, force_refresh: bool = False) -> list[dict]:
         """Discover channel point rewards using the broadcaster's read grant."""
         with self._reward_catalog_lock:
