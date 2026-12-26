@@ -97,6 +97,31 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.record_confirmed_status(**{**args, "status": "unfulfilled"})
 
+    def test_numeric_twitch_identities_require_ascii_digits_at_every_write_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            valid = {"broadcaster_id": "123", "redemption_id": "r", "reward_id": "456"}
+            operations = (
+                (store.record_creation, {"status": "unfulfilled", "delivery_id": "d1"}),
+                (store.apply_update, {"status": "fulfilled", "delivery_id": "d2"}),
+                (store.reconcile_status, {"status": "fulfilled", "updated_at": ""}),
+                (store.record_confirmed_status, {"status": "fulfilled", "updated_at": ""}),
+            )
+            for method, extra in operations:
+                for field in ("broadcaster_id", "reward_id"):
+                    with self.subTest(method=method.__name__, field=field):
+                        with self.assertRaises(ValueError):
+                            method(**{**valid, **extra, field: "１２３"})
+
+    def test_update_timestamp_rejects_unpaired_surrogates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            with self.assertRaises(ValueError):
+                store.apply_update(
+                    broadcaster_id="123", redemption_id="r", reward_id="456",
+                    status="fulfilled", delivery_id="d", updated_at="bad" + chr(0xD800),
+                )
+
     def test_add_state_is_not_accepted_as_an_update(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
