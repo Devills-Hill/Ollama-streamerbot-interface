@@ -217,6 +217,12 @@ class ProviderRegistry:
             # make a still-connected provider appear stopped (or vice versa).
             operation = health.get("last_operation")
             current = health.get("state")
+            # A failed lifecycle call is authoritative for its generation.
+            # Even non-terminal callbacks from a worker that was partially
+            # started before the call raised must not erase the failure.
+            # A retry advances operation_generation and receives a new reporter.
+            if current == "error" and state is not ProviderLifecycleState.ERROR:
+                return False
             if (operation in {"disconnect", "unregister"}
                     and current in {"disconnecting", "error"}
                     and state is ProviderLifecycleState.CONNECTED):
