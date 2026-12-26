@@ -298,8 +298,6 @@ class CommandRedeemProfileTests(unittest.TestCase):
                          "greet_user")
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class CommandRedeemRateLimiterTests(unittest.TestCase):
@@ -358,3 +356,7 @@ class CommandRedeemRateLimiterTests(unittest.TestCase):
     def test_invalid_viewer_identity_is_rejected(self):
         with self.assertRaises(ValueError):
             self.limiter.check_and_consume(self.profile, "bad\\nidentity")
+
+
+if __name__ == "__main__":
+    unittest.main()
