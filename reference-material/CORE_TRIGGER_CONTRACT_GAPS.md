@@ -1195,3 +1195,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 Visual period comparison:** Added an accessible paired-bar chart comparing primary and independently selected EventSub periods across success rate, failure rate and average recovery duration. Metrics use independent scales with clear labels and units.
+
+
+**2026-12-26 Historical comparison trend:** Replaced static paired bars with selectable success/failure/duration trend lines across 12 normalized intervals for primary and comparison date ranges. Points expose interval details and metric selection persists across dashboard rerenders.
