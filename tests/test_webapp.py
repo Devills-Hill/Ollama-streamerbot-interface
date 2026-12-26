@@ -3218,6 +3218,18 @@ class ModerationAuditSurfaceTests(unittest.TestCase):
         self.assertIn("target_fingerprint", js)
 
 
+class OBSRuntimeHealthEndpointContractTests(unittest.TestCase):
+    def test_obs_status_includes_runtime_transport_health_without_credentials(self):
+        source = Path(webapp.__file__).read_text(encoding="utf-8")
+        self.assertIn('self.path == "/api/v1/obs/status"', source)
+        self.assertIn('"runtime_transport": transport', source)
+        self.assertIn('runtime_snapshot.get("obs_event_transport", {})', source)
+
+    def test_obs_status_degrades_when_runtime_snapshot_is_unavailable(self):
+        source = Path(webapp.__file__).read_text(encoding="utf-8")
+        self.assertIn('{"state": "unavailable", "configured": False}', source)
+
+
 class NativeActionsHealthEndpointContractTests(unittest.TestCase):
     def test_authenticated_actions_health_route_uses_runtime_health_snapshot(self):
         source = Path(webapp.__file__).read_text(encoding="utf-8")
