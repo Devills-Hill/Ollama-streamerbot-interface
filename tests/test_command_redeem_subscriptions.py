@@ -70,6 +70,19 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
                 self.catalog,
             )
 
+    def test_duplicate_configured_categories_are_rejected_case_insensitively(self):
+        for configured in (
+            {"Command": ["Triggered"], "command": ["Cooldown"]},
+            {"Command": ["Triggered", "triggered"]},
+        ):
+            with self.subTest(configured=configured):
+                with self.assertRaises(ValueError):
+                    plan_native_command_subscriptions(
+                        configured,
+                        [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+                        self.catalog,
+                    )
+
     def test_case_variant_duplicate_event_categories_fail_closed(self):
         catalog = {
             "Command": [{"name": "Triggered"}],
