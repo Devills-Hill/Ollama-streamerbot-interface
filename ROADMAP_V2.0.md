@@ -1,3 +1,5 @@
+**2026-12-26 P1 Twitch moderation identity and authorization hardening — implemented, untested:** require ASCII-decimal Twitch IDs for broadcaster, moderator and target identities; centralize grant validation so malformed status payloads, invalid scope containers, disconnected grants and status-store read failures fail closed before any moderation request. Added focused regression coverage for Unicode digits and malformed grants.
+
 **2026-12-26 P2 Twitch runtime maintainability — implemented, untested:** restored function docstrings while retaining the early configured-status reset on all seven native Twitch lookup executors. This preserves introspection/documentation metadata without changing execution behavior.
 
 **2026-12-26 P2 Twitch lookup stale-status prevention — implemented, untested:** clear each configurable Twitch lookup's `<prefix>Found` flag before cancellation, adapter-availability and authorization checks, preventing a prior successful result from surviving a later unavailable lookup. Added unavailable-adapter regression coverage for aggregate counts.
