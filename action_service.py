@@ -2570,6 +2570,8 @@ class NativeActionService:
             "revision": None,
             "interrupted_count": 0,
             "unacknowledged_count": 0,
+            "acknowledged_count": 0,
+            "oldest_unacknowledged_age_seconds": 0.0,
             "status_counts": {},
         }
         if self._invocation_journal is not None:
