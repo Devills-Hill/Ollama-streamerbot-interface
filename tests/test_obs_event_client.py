@@ -459,3 +459,26 @@ def test_obs_connect_closes_socket_when_timeout_setup_is_interrupted():
         client._connect()
 
     assert connection.closed is True
+
+
+
+def test_obs_connect_cleanup_interruption_does_not_mask_setup_failure():
+    import pytest
+
+    from obs_event_client import OBSWebSocketEventClient
+
+    class InterruptedCleanupSocket:
+        def settimeout(self, _timeout):
+            raise SystemExit("original setup failure")
+
+        def close(self):
+            raise KeyboardInterrupt("cleanup interruption")
+
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="cleanup-interrupted",
+        on_event=lambda _event: None,
+        websocket_factory=lambda *_args, **_kwargs: InterruptedCleanupSocket(),
+    )
+
+    with pytest.raises(SystemExit, match="original setup failure"):
+        client._connect()
