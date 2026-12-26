@@ -4975,3 +4975,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 - Clearing browser-imported EventSub recovery history now reports the number of records cleared and warns if browser storage cannot be removed (including that records may reappear after reload); live server history remains untouched.
+
+
+**2026-12-26 EventSub recovery export usability:** CSV and JSON exports share the exact active scope, provenance source, date-range and outcome-filtered record set. Filenames encode those filters and export date; JSON metadata records provenance. The dashboard displays the selected record count and announces successful export preparation accessibly.
