@@ -27,7 +27,7 @@ _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
     "channel.follow", "channel.subscription", "channel.raid",
-    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "timer.interval", "file.tail", "manual",
+    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "manual",
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
@@ -971,8 +971,9 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
             config["event_types"] = list(event_types)
         return config
-    if trigger_type == "global.variable.changed":
-        allowed = {"name", "scope", "operation"}
+    if trigger_type in {"global.variable.changed", "global.variable.created", "global.variable.updated",
+                        "global.variable.deleted", "user.global.variable.updated"}:
+        allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
         if set(config) - allowed:
             raise ValueError("Global-variable trigger config contains unsupported fields.")
         if "name" in config:
@@ -981,6 +982,19 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             raise ValueError("Global-variable scope must be global or user.")
         if "operation" in config and config["operation"] not in {"created", "updated", "deleted"}:
             raise ValueError("Global-variable operation must be created, updated or deleted.")
+        if "persisted" in config and not isinstance(config["persisted"], bool):
+            raise ValueError("Global-variable persisted filter must be a boolean.")
+        if "user_platform" in config:
+            config["user_platform"] = _bounded_text(config["user_platform"], "Global-variable user platform", 40)
+        if "user_id" in config:
+            config["user_id"] = _bounded_text(config["user_id"], "Global-variable user ID", 256)
+        if trigger_type == "user.global.variable.updated":
+            if config.get("scope", "user") != "user" or config.get("operation", "updated") != "updated":
+                raise ValueError("User global-variable updated trigger has a fixed user scope and updated operation.")
+            config["scope"] = "user"
+            config["operation"] = "updated"
+        elif "user_platform" in config or "user_id" in config:
+            raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
         return config
     if trigger_type == "custom.event":
         if set(config) != {"event_name"}:
