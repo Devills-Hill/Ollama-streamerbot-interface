@@ -1433,3 +1433,37 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
             "vendor_name": "com.example\\n",
         })
         self.assertEqual(router.route(valid, [malformed_config]), [])
+
+
+    def test_obs_scene_change_requires_valid_scene_context(self):
+        router = NativeActionTriggerRouter()
+        trigger = action("scene", "obs.scene.changed")
+        valid = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.scene.changed",
+            channel_id=None, actor_id=None, occurred_at=None,
+            delivery_id="obs-scene-valid",
+            data={"scene_name": "Starting Soon", "previous_scene_name": "BRB"},
+        )
+        self.assertEqual(len(router.route(valid, [trigger])), 1)
+
+        for data in (
+            {},
+            {"scene_name": ""},
+            {"scene_name": "   "},
+            {"scene_name": "Live\\n"},
+            {"scene_name": "Live\\ud800"},
+            {"scene_name": "Live", "previous_scene_name": ""},
+            {"scene_name": "Live", "previous_scene_name": "x" * 257},
+        ):
+            malformed = NormalizedEvent(
+                provider="obs", platform="obs", event_type="obs.scene.changed",
+                channel_id=None, actor_id=None, occurred_at=None,
+                delivery_id="obs-scene-invalid",
+                data=data,
+            )
+            self.assertEqual(router.route(malformed, [trigger]), [], repr(data))
+
+        filtered = action("scene-filter", "obs.scene.changed", config={
+            "scene_name": "Gameplay",
+        })
+        self.assertEqual(router.route(valid, [filtered]), [])
