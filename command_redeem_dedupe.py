@@ -136,7 +136,9 @@ class DurableDispatchDedupeStore:
         try:
             if hasattr(os, "fchmod"):
                 os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as stream:
+            stream = os.fdopen(fd, "wb")
+            fd = -1  # Ownership transferred to the stream.
+            with stream:
                 stream.write(encoded)
                 stream.flush()
                 os.fsync(stream.fileno())
@@ -152,6 +154,11 @@ class DurableDispatchDedupeStore:
                 finally:
                     os.close(directory_fd)
         except Exception:
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             try:
                 os.unlink(temporary)
             except OSError:
