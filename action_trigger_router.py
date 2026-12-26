@@ -490,6 +490,35 @@ class NativeActionTriggerRouter:
                         if (isinstance(value, str) and value)
                         or (key == "viewers" and type(value) is int and value >= 0)
                     })
+                elif event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+                    # Reward-redemption pages declare TwitchBroadcaster and
+                    # TwitchUser common identity plus reward-specific fields.
+                    # EventSub v1 supplies identity, redemption text/status,
+                    # timestamp and reward definition, but not Streamer.bot's
+                    # historical counters or all reward configuration fields.
+                    reward = event.data.get("reward")
+                    if isinstance(reward, Mapping):
+                        reward_identity = {
+                            "rewardId": reward.get("id"),
+                            "rewardName": reward.get("title"),
+                            "rewardPrompt": reward.get("prompt"),
+                            "rewardCost": reward.get("cost"),
+                            "redemptionId": event.data.get("redemption_id"),
+                            "rewardStatus": event.data.get("status"),
+                            "rawInput": event.data.get("user_input"),
+                            "broadcastUser": event.data.get("broadcaster_user_name"),
+                            "broadcastUserName": event.data.get("broadcaster_user_login"),
+                            "broadcastUserId": event.data.get("broadcaster_user_id"),
+                            "user": event.data.get("user_name"),
+                            "userName": event.data.get("user_login"),
+                            "userId": event.data.get("user_id"),
+                            "userType": "twitch",
+                        }
+                        action_arguments.update({
+                            key: value for key, value in reward_identity.items()
+                            if (isinstance(value, str) and value)
+                            or (key == "rewardCost" and type(value) is int and value >= 0)
+                        })
                 if event.event_type in {"quote.added", "quote.shown"}:
                     quote = event.data.get("quote")
                     if not isinstance(quote, Mapping):
