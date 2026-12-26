@@ -59,7 +59,8 @@ function renderList(){
   const diagnostic=diagnostics.find(d=>d.kind===item.kind&&d.profile_id===item.id);
   const readiness=profileReadiness.find(d=>d.kind===item.kind&&d.profile_id===item.id);
   const readinessLabel=readiness?" · readiness: "+readiness.status:"";
-  const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+diagnostic.last_outcome:" · no runtime activity";
+  const outcomeLabels={output_blocked:"Output blocked",dispatched_to_handler:"Dispatched",handler_failed:"Handler failed",rng_failed:"RNG failed",rng_unavailable:"RNG unavailable",suppressed:"Suppressed",queue_full:"Queue full",duplicate:"Duplicate",invalid_profile:"Invalid profile",unmatched_or_ambiguous:"Unmatched / ambiguous"};
+  const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+(outcomeLabels[diagnostic.last_outcome]||diagnostic.last_outcome):" · no runtime activity";
   button.textContent=(item.kind==="command"?"COMMAND · ":"REDEEM · ")+item.name+" — "+(profile?(profile.enabled?"Enabled":"Disabled"):"Not configured")+readinessLabel+diagnosticLabel;
   button.onclick=()=>selectItem(item,profile);root.append(button);
   if(profile){
