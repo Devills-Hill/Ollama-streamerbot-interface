@@ -58,7 +58,7 @@ def _receive_json(connection: Any) -> dict[str, Any]:
         value = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(
             ValueError("OBS WebSocket frame contains a non-finite number.")
         ))
-    except (json.JSONDecodeError, UnicodeError) as exc:
+    except (json.JSONDecodeError, UnicodeError, RecursionError) as exc:
         raise ValueError("OBS returned an invalid WebSocket JSON message.") from exc
     if not isinstance(value, dict):
         raise ValueError("OBS returned an invalid WebSocket message.")
