@@ -543,7 +543,7 @@ class NativeActionFileWatcherScheduler:
                                     break
                                 content_fingerprint = (
                                     self._content_fingerprint(name, meta)
-                                    if change == "Changed" else None
+                                    if change in {"Changed", "Created"} else None
                                 )
                                 identity_payload = json.dumps([
                                     source_selector, path, pattern, event_type, name, old,
