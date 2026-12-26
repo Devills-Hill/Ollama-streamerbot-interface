@@ -97,6 +97,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertTrue(runtime.stop_event.is_set())
         self.assertFalse(consumer.is_alive())
 
+    def test_stop_requested_inside_event_handler_is_deferred_until_dispatch_returns(self):
+        runtime = self.make_runtime()
+        observed = []
+
+        def handler(event, generation):
+            runtime.stop()
+            observed.append(runtime.stop_event.is_set())
+
+        runtime._handle_event = handler
+        runtime.obs_connection_manager.stop = Mock()
+        runtime.command_redeem_dispatch.stop_workers = Mock(return_value=True)
+        runtime.native_action_service.shutdown = Mock()
+        runtime._queue_event({"source": "Twitch", "type": "ChatMessage", "data": {}})
+        consumer = threading.Thread(target=runtime._consume_events)
+        runtime.worker = consumer
+        consumer.start()
+        consumer.join(3)
+
+        self.assertFalse(consumer.is_alive())
+        self.assertEqual(observed, [False])
+        self.assertTrue(runtime.stop_event.is_set())
+        self.assertEqual(runtime.status, "Stopped")
+
     def test_native_fixed_template_handler_uses_safe_rendering_and_output_boundary(self):
         from command_redeem_queue import DispatchEnvelope
         from provider_contracts import DeliveryResult, OutboundMessage
