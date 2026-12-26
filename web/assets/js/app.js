@@ -5768,7 +5768,22 @@ void initialiseDashboardAccess();
      input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);
     };
     field("Sandbox-relative file or folder path","path","watched-folder");
-    field("Watcher selector (named watcher or Any)","watcher_name","default or Any",80);
+    const selectorWrap=make("label","Shared watcher selector");
+    const selector=make("select");selector.append(new Option("Any (all enabled watchers)","Any"));
+    const selectedWatcher=String(draft.watcher_name||"default");
+    let registryLoaded=false;
+    api("/api/v1/actions/file-watchers").then(data=>{
+     const entries=Array.isArray(data.watchers)?data.watchers:[];
+     entries.filter(w=>w.enabled).forEach(w=>selector.append(new Option(w.name,w.name)));
+     const exists=entries.some(w=>w.enabled&&w.name===selectedWatcher);
+     if(!exists&&selectedWatcher!=="Any"){
+      const stale=new Option("Missing / disabled: "+selectedWatcher,selectedWatcher);stale.disabled=true;selector.append(stale);
+     }
+     selector.value=selectedWatcher;registryLoaded=true;
+     if(!exists&&selectedWatcher!=="Any")selector.setCustomValidity("Selected watcher is missing or disabled. Choose an enabled watcher or Any.");
+    }).catch(()=>{selector.append(new Option("Registry unavailable","__unavailable__"));selector.value=selectedWatcher;selector.setCustomValidity("Could not load shared watcher registry.");});
+    selector.addEventListener("change",()=>{draft.watcher_name=selector.value;selector.setCustomValidity("");});
+    selectorWrap.append(selector);row.append(selectorWrap);
     field("File name filter (glob)","filter","*.*",128);
     row.append(make("p","Watches only beneath data/action-files. Use the same watcher selector on triggers that should share a watcher; Any subscribes to events from every named watcher with the same sandbox path and filter. Existing files establish the initial baseline; changes are polled. Symlinks are ignored; scans are bounded."));
     readConfig=()=>{
