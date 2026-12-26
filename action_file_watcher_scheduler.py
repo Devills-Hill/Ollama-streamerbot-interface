@@ -188,12 +188,17 @@ class NativeActionFileWatcherScheduler:
                 if not all(isinstance(part, str) and part and len(part) <= 512 for part in key_values):
                     raise ValueError("Watcher checkpoint key is invalid.")
                 selector, source_path, source_filter = key_values
+                if (selector not in {"default", "Any"}
+                        and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}", selector)):
+                    raise ValueError("Watcher checkpoint selector is invalid.")
                 try:
                     if "/".join(self._parts(source_path)) != source_path:
                         raise ValueError("Non-canonical source path.")
                 except ValueError as exc:
                     raise ValueError("Watcher checkpoint source path is invalid.") from exc
-                if not source_filter or "\x00" in source_filter or "/" in source_filter or "\\" in source_filter:
+                if (not source_filter or len(source_filter) > 128
+                        or "/" in source_filter or "\\" in source_filter
+                        or any(ord(char) < 32 or ord(char) == 127 for char in source_filter)):
                     raise ValueError("Watcher checkpoint filter is invalid.")
                 key = key_values
                 entries = {}
