@@ -710,14 +710,16 @@ class ActionInvocationJournal:
                 or isinstance(archive["source_journal_revision"], bool)
                 or archive["source_journal_revision"] < 0
                 or archive["source_journal_revision"] > 2**63 - 1
-                or archive["source_journal_revision"] < archive["record_count"]
                 or not isinstance(archive["record_count"], int)
                 or isinstance(archive["record_count"], bool)
                 or not 0 <= archive["record_count"] <= MAX_RECORDS
+                or archive["source_journal_revision"] < archive["record_count"]
                 or not isinstance(archive["records"], list)
                 or len(archive["records"]) != archive["record_count"]
-                or archive["replayed"] is not False or archive["records_removed"] != 0
+                or archive["replayed"] is not False
+                or not isinstance(archive["records_removed"], int)
                 or isinstance(archive["records_removed"], bool)
+                or archive["records_removed"] != 0
                 or not isinstance(archive["sha256"], str)
                 or len(archive["sha256"]) != 64
                 or any(ch not in "0123456789abcdef" for ch in archive["sha256"])):
@@ -736,6 +738,7 @@ class ActionInvocationJournal:
                 if not isinstance(value, str) or not 1 <= len(value) <= limit:
                     raise ValueError("Idempotency archive record identity is invalid.")
             if (item["idempotency_key"] in seen or item["job_id"] in seen_jobs
+                    or not isinstance(item["status"], str)
                     or item["status"] not in {"pending", "running"} | TERMINAL):
                 raise ValueError("Idempotency archive contains duplicate or invalid records.")
             seen.add(item["idempotency_key"])
