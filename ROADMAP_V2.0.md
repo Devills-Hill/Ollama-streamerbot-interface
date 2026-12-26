@@ -5704,3 +5704,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Stable redemption reconciliation outcomes
 - Made `stale_ignored` an always-present reconciliation counter (zero when no stale observations occur), keeping the result contract stable for callers and diagnostics.
 - Updated the adapter contract regression to assert the complete stable result shape. Tests not run.
+
+
+## 2026-12-26 — Redemption reconciliation diagnostics end-to-end
+- Projected the new stale-observation counter through the provider health snapshot with bounded validation, added a regression for the safe projection, and surfaced the count in the dashboard's Twitch reconciliation status line.
+- Tests not run.
