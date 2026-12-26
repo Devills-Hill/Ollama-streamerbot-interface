@@ -749,6 +749,7 @@ class NativeActionService:
                             "name": name, "scope": scope, "persisted": persisted,
                             "operation": "updated" if found else "created",
                             "old_value": previous if found else None, "new_value": updated,
+                            **({"user_identity": identity} if identity is not None else {}),
                         },
                     )
                     self.dispatch_event(
