@@ -212,14 +212,14 @@ class ProviderRegistryTests(unittest.TestCase):
             "consecutive_failures": 0,
             "last_result": {
                 "checked": 2, "reconciled": 1, "unchanged": 0,
-                "stale_ignored": 1, "not_in_status_filter": 0, "missing": 0,
+                "stale_ignored": 1, "not_in_status_filter": 1, "missing": 1,
             },
         }
         registry.register(adapter)
         detail = registry.health_snapshot()[0]["redemption_reconciliation"]
         self.assertEqual(detail["last_result"], {
             "checked": 2, "reconciled": 1, "unchanged": 0,
-            "stale_ignored": 1, "missing": 0,
+            "stale_ignored": 1, "not_in_status_filter": 1, "missing": 1,
         })
 
     def test_capability_snapshot_exposes_valid_provider_neutral_inventory(self):
