@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionStatus="UNFULFILLED", redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all";
+let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionStatus="UNFULFILLED", redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionEventRefreshTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 function renderDispatchHealth(snapshot){
  const node=$("commands-redeems-dispatch-health");if(!node)return;
@@ -209,6 +209,7 @@ async function selectItem(item,existing){
  if(redemptionRewardId!==nextRedemptionRewardId){
   redemptionRewardId="";redemptionLoadToken++;redemptionCursors=[null];redemptionPageIndex=0;
   redemptionSyncRevision=null;redemptionSyncState="";redemptionLastListAt=0;
+  if(redemptionEventRefreshTimer){clearTimeout(redemptionEventRefreshTimer);redemptionEventRefreshTimer=null;}
   if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}
  }
  selected={kind:item.kind,id:item.id,name:item.name};
@@ -274,9 +275,20 @@ function startRedemptionReconciliation(rewardId){
    const revision=Number.isSafeInteger(state.revision)?state.revision:0;
    const changed=redemptionSyncRevision!==null&&revision!==redemptionSyncRevision;
    const reconnected=redemptionSyncState!==""&&redemptionSyncState!=="connected"&&stateKey==="connected";
+   const event=state.last_event&&typeof state.last_event==="object"?state.last_event:{};
+   const eventMatchesReward=event.reward_id===rewardId;
    redemptionSyncRevision=revision;redemptionSyncState=stateKey;
    const periodicReconcile=Date.now()-redemptionLastListAt>=60000;
-   if(changed||reconnected||periodicReconcile)await loadRedemptions(rewardId);
+   if(changed&&eventMatchesReward){
+    if(redemptionEventRefreshTimer)clearTimeout(redemptionEventRefreshTimer);
+    redemptionEventRefreshTimer=setTimeout(()=>{
+     redemptionEventRefreshTimer=null;
+     if(redemptionRewardId===rewardId&&!document.hidden&&!busy)loadRedemptions(rewardId);
+    },750);
+   }else if(reconnected||periodicReconcile){
+    if(redemptionEventRefreshTimer){clearTimeout(redemptionEventRefreshTimer);redemptionEventRefreshTimer=null;}
+    if(!document.hidden&&!busy)await loadRedemptions(rewardId);
+   }
   }catch(_error){/* Retry on the next poll; Helix list remains authoritative. */}
  },10000);
 }
