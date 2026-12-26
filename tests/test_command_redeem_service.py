@@ -4,7 +4,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, PropertyMock
 
 from command_redeem_profiles import EventRollStore
 from command_redeem_service import NativeDispatchService
