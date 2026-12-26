@@ -1932,6 +1932,48 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.client.optional_subscription_status["follows"]["reason"], "subscription_revoked")
         self.assertEqual(self.client.optional_subscription_status["raids"]["status"], "enabled")
 
+    def test_beta_maintenance_revocation_records_time_and_schedules_optional_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: 1234.5,
+        )
+        client._optional_subscription_specs = {
+            "follows": (object(), [{"type": FOLLOW_EVENT_TYPE, "version": "2", "condition": {}}]),
+        }
+        frame = {
+            "metadata": {"message_id": "revoke-beta-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance"
+            }},
+        }
+        client._handle_frame(frame)
+        diagnostics = client.diagnostics()
+        self.assertEqual(diagnostics["subscription_revocations"][-1], {
+            "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance",
+            "family": "follows", "received_at": 1234.5,
+        })
+        retry = diagnostics["optional_subscription_retry_state"]["('follows', 'channel.follow')"]
+        self.assertEqual(retry["status"], "scheduled")
+        self.assertEqual(retry["next_retry_at"], 1264.5)
+
+    def test_revocation_history_is_bounded(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            clock=lambda: 10.0,
+        )
+        for index in range(40):
+            client._handle_frame({
+                "metadata": {"message_id": "revoke-" + str(index), "message_type": "revocation"},
+                "payload": {"subscription": {
+                    "type": FOLLOW_EVENT_TYPE, "status": "user_removed"
+                }},
+            })
+        history = client.diagnostics()["subscription_revocations"]
+        self.assertEqual(len(history), 32)
+        self.assertEqual(history[0]["received_at"], 10.0)
+
     def test_reconnect_message_rejects_untrusted_or_malformed_urls(self):
         for url in (
             "https://eventsub.wss.twitch.tv/ws",
