@@ -1058,7 +1058,7 @@ function renderNativeTwitchEventSub(runtime){
    entries.forEach(item=>{
     const line=document.createElement("li");
     const recordedAt=Number(item.recorded_at);const timestamp=recordedAt>0?new Date(recordedAt*1000).toLocaleString():(Number(item.at)>0?new Date(Number(item.at)*1000).toLocaleTimeString():"time unavailable");
-    line.textContent=(item.family||"unknown")+" / "+(item.event_type||"unknown")+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+" · "+timestamp+(item.reason?" · "+item.reason:"");
+    line.textContent=(item.family||"unknown")+" / "+(item.event_type||"unknown")+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+(Number(item.session_generation)>0?" · session #"+Number(item.session_generation):"")+" · "+timestamp+(item.reason?" · "+item.reason:"");
     list.appendChild(line);
    });
    historyRoot.replaceChildren(list);
