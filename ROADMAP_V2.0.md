@@ -1,3 +1,6 @@
+## 2026-12-26 — Required-chat retry regression coverage
+- Added focused provider-registry tests for valid retry projection, invalid lifecycle states, attempt bounds, and out-of-range retry delays. Added a dashboard contract test for retry status, countdown, and recovery metadata. Tests were not executable through the connected GitHub interface and were not run.
+
 ## 2026-12-26 — Twitch required-chat retry visibility
 - Extended the native adapter's bounded EventSub diagnostics with required-chat retry status, attempt count and remaining delay. The provider registry projects only the valid `idle`/`scheduled`/`exhausted` states, and the dashboard now shows retry timing plus the latest recovery reason and timestamp. Tests not run.
 
