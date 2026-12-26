@@ -1122,6 +1122,7 @@ class NativeTwitchProviderAdapter:
                                             first: int = 50, after: str | None = None) -> dict:
         """List one bounded Helix redemption page and its opaque continuation cursor."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
                 or not isinstance(status, str) or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
                 or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50
                 or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
