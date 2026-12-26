@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 import time
+from contextlib import contextmanager
 
 from provider_contracts import (Capability, ProviderAdapter, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState)
 
@@ -25,7 +26,8 @@ class ProviderRegistry:
         self._identities: dict[tuple[str, str, str], ProviderIdentity] = {}
         # Serialize lifecycle operations per account without blocking unrelated
         # providers while a network-backed adapter connects or disconnects.
-        self._lifecycle_locks: dict[tuple[str, str, str], threading.RLock] = {}
+        self._lifecycle_locks: dict[tuple[str, str, str], object] = {}
+        self._lifecycle_owners: dict[tuple[str, str, str], int] = {}
         self._health: dict[tuple[str, str, str], dict[str, object]] = {}
 
     @staticmethod
@@ -50,9 +52,27 @@ class ProviderRegistry:
                 raise ValueError("Provider registry capacity has been reached.")
             self._adapters[key] = adapter
             self._identities[key] = identity
-            self._lifecycle_locks[key] = threading.RLock()
+            self._lifecycle_locks[key] = threading.Lock()
             self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic(), "state_revision": 0, "operation_generation": 0}
         return identity
+
+    @contextmanager
+    def _lifecycle_guard(self, key, lifecycle_lock):
+        """Serialize adapter operations and reject same-thread lifecycle re-entry."""
+        owner = threading.get_ident()
+        with self._lock:
+            if self._lifecycle_owners.get(key) == owner:
+                raise RuntimeError("Reentrant provider lifecycle operations are not allowed.")
+        lifecycle_lock.acquire()
+        with self._lock:
+            self._lifecycle_owners[key] = owner
+        try:
+            yield
+        finally:
+            with self._lock:
+                if self._lifecycle_owners.get(key) == owner:
+                    self._lifecycle_owners.pop(key, None)
+            lifecycle_lock.release()
 
     @staticmethod
     def _safe_error_detail(identity: ProviderIdentity, exc: BaseException) -> ProviderError:
@@ -76,7 +96,7 @@ class ProviderRegistry:
             lifecycle_lock = self._lifecycle_locks.get(key)
         if adapter is None or lifecycle_lock is None:
             raise KeyError("Provider adapter is not registered.")
-        with lifecycle_lock:
+        with self._lifecycle_guard(key, lifecycle_lock):
             # unregister may have won the race while this operation waited.
             with self._lock:
                 if self._adapters.get(key) is not adapter:
@@ -274,7 +294,7 @@ class ProviderRegistry:
             lifecycle_lock = self._lifecycle_locks.get(key)
         if lifecycle_lock is None:
             return False
-        with lifecycle_lock:
+        with self._lifecycle_guard(key, lifecycle_lock):
             with self._lock:
                 adapter = self._adapters.get(key)
                 if adapter is None:
@@ -402,7 +422,7 @@ class ProviderRegistry:
             # Capability discovery is an adapter operation too. Serialize it
             # with connect/disconnect/unregister so an adapter cannot be
             # queried while its transport is being torn down or replaced.
-            with lifecycle_lock:
+            with self._lifecycle_guard(self._key(identity), lifecycle_lock):
                 with self._lock:
                     if self._adapters.get(self._key(identity)) is not adapter:
                         continue
