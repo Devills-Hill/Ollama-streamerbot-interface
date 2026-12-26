@@ -1,3 +1,7 @@
+## 2026-12-26 — Serialized Twitch EventSub history writes
+- Added a dedicated persistence lock around each complete bounded snapshot, temporary-file write, atomic replacement and durability-status update. Concurrent lifecycle, notification and recovery persistence calls can no longer overlap their file replacement cycles.
+- Added a concurrent-writer regression test that verifies replacement operations remain single-flight and the resulting durable document remains valid. Tests not run.
+
 ## 2026-12-26 — Atomic Twitch EventSub history restoration
 - Durable EventSub history now validates connection transitions, notification counters, deduplication fingerprints and optional recovery archive completely before applying any restored state. Corruption in a later section can no longer leave a partially restored runtime.
 - Added regression coverage proving a corrupt recovery archive leaves all runtime history/counters at their clean defaults and marks storage degraded. Tests not run.
