@@ -582,6 +582,7 @@ class TwitchEventSubTests(unittest.TestCase):
                 "message_type": "notification",
                 "subscription_type": "channel.channel_points_custom_reward_redemption.update",
                 "subscription_version": "1",
+                "message_timestamp": "2026-12-26T12:05:00Z",
             },
             "payload": {"event": {
                 "broadcaster_user_id": "channel-1",
@@ -599,6 +600,7 @@ class TwitchEventSubTests(unittest.TestCase):
             frame, broadcaster_user_id="channel-1")
         self.assertEqual(event.event_type, "channel.reward_redemption_update")
         self.assertEqual(event.data["status"], "fulfilled")
+        self.assertEqual(event.occurred_at, "2026-12-26T12:05:00Z")
         frame["payload"]["event"]["status"] = "canceled"
         canceled = normalize_reward_redemption_update_notification(
             frame, broadcaster_user_id="channel-1")
