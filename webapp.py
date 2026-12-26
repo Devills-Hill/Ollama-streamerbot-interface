@@ -2918,6 +2918,7 @@ class Handler(BaseHTTPRequestHandler):
                 "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
                 "outbox": RECOVERY_CHECKPOINT_OUTBOX.snapshot(),
                 "anchor": RECOVERY_AUDIT_ANCHOR.snapshot() if RECOVERY_AUDIT_ANCHOR is not None else {"status": "unavailable"},
+                "anchor_verification": RECOVERY_AUDIT_ANCHOR.verify(RECOVERY_AUDIT_STORE) if RECOVERY_AUDIT_ANCHOR is not None else {"status": "unavailable", "matched": False},
                 "anchor_evidence": RECOVERY_AUDIT_ANCHOR_EVIDENCE,
                 "audit_chain_evidence": RECOVERY_AUDIT_CHAIN_EVIDENCE,
                 "outbox_evidence": RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY,
