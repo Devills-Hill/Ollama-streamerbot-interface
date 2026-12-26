@@ -231,9 +231,14 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
     if display_name:
         user["userName"] = display_name
     roles = data.get("roles", [])
-    if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles):
+    allowed_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+    if (not isinstance(roles, list) or len(roles) > 16
+            or any(not isinstance(role, str) or role not in allowed_roles for role in roles)):
         raise ValueError("Normalized Twitch chat roles are invalid.")
-    user["roles"] = list(roles)
+    # Canonicalize role evidence once at the provider boundary. Preserve only
+    # the supported lower-case Twitch role vocabulary and remove duplicates;
+    # absent roles remain an empty list and never imply subscriber privileges.
+    user["roles"] = sorted(set(roles))
     actor_identity = _runtime_actor_identity(event, user_id)
     if actor_identity is not None:
         user["identity"] = actor_identity
