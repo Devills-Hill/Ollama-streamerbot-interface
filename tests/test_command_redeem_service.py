@@ -1132,3 +1132,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_unexpected_dispatch_processor_failure_is_reported_and_suppressed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            service = NativeDispatchService(dedupe_store=store)
+            profile = valid_profile()
+            self.assertEqual(service.submit(
+                "internal-failure", profile, {"kind": "command"}), (True, "queued"))
+            with patch.object(service.gate, "reserve",
+                               side_effect=RuntimeError("private provider detail")):
+                self.assertEqual(service.run_one(lambda _: None),
+                                 (False, "dispatch_internal_error"))
+            snapshot = service.diagnostics_snapshot()
+            self.assertEqual(snapshot["worker_error_count"], 1)
+            self.assertEqual(snapshot["worker_last_error_type"],
+                             "DispatchProcessorError")
+            self.assertEqual(snapshot["profiles"][0]["last_outcome"],
+                             "dispatch_internal_error")
+            # The processor failed outside the known pre-handler retry paths;
+            # keep the durable claim rather than risk replaying an uncertain event.
+            self.assertEqual(service.submit(
+                "internal-failure", profile, {"kind": "command"}),
+                (False, "duplicate"))
+            self.assertNotIn("private provider detail", repr(snapshot))
