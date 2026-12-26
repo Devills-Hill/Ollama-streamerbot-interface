@@ -1,3 +1,7 @@
+## 2026-12-26 — Keep viewer membership labels current
+- Membership upserts now preserve the provider/account/user identity key while refreshing mutable login and display-name labels when they change. Exact duplicate upserts remain no-ops; label refreshes are revisioned and durable.
+- Added focused regression coverage for label refresh and idempotent repeats. Tests were added but not executed.
+ 
 ## 2026-12-26 — Regression coverage for audit-boundary reporting
 - Added focused tests proving portable audit archives report an exact matched export boundary, while local assessment lookup explicitly leaves that boundary indeterminate; malformed local lookup snapshots are rejected.
 - Tests were added but not executed.
