@@ -15,7 +15,7 @@ class DiagnosticsTests(unittest.TestCase):
                 runtime={"running": True, "connected": False, "provider_registry": [
                     {"provider": "twitch", "platform": "twitch", "state": "reconnecting", "last_operation": "connect"},
                     {"provider": "youtube", "platform": "youtube", "state": "handoff", "last_operation": "disconnect"},
-                    {"provider": "kick", "platform": "kick", "state": "registered", "last_operation": "unregister"},
+                    {"provider": "kick", "platform": "kick", "state": "registered", "last_operation": {"unexpected": "object"}},
                 ]},
                 llama={"connected": False, "reachable": False, "state": "unavailable", "models": []},
                 streamerbot={"connected": False},
@@ -27,7 +27,7 @@ class DiagnosticsTests(unittest.TestCase):
                 [(item["provider"], item["state"]) for item in providers["providers"]],
                 [("twitch", "reconnecting"), ("youtube", "handoff"), ("kick", "registered")],
             )
-            self.assertEqual([item["last_operation"] for item in providers["providers"]], ["connect", "disconnect", "unregister"])
+            self.assertEqual([item["last_operation"] for item in providers["providers"]], ["connect", "disconnect", "unknown"])
             self.assertEqual(providers["state"], "degraded")
             self.assertEqual(providers["failures"]["count"], 0)
 
