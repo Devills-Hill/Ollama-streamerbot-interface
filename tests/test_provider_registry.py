@@ -102,6 +102,49 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.diagnostics.return_value["pending_socket_close_count"] = -1
         self.assertNotIn("adapter_diagnostics", registry.health_snapshot()[0])
 
+    def test_health_snapshot_projects_only_valid_required_chat_retry_diagnostics(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        adapter.diagnostics.return_value = {
+            "transport": "eventsub", "state": "connected",
+            "worker_alive": True, "registered_socket_count": 1,
+            "pending_socket_close_count": 0, "socket_close_error_count": 0,
+            "socket_close_error": "", "socket_close_error_types": [],
+            "shutdown_detail": "none",
+            "required_chat_retry_state": {"status": "scheduled", "attempts": 3},
+            "required_chat_next_retry_in": 12.34,
+            "required_chat_recovery_history": [],
+        }
+        registry.register(adapter)
+
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertEqual(detail["required_chat_retry"], {
+            "status": "scheduled", "attempts": 3, "next_retry_in": 12.3,
+        })
+        self.assertNotIn("required_chat_retry_state", detail)
+        self.assertNotIn("required_chat_next_retry_in", detail)
+
+        adapter.diagnostics.return_value["required_chat_retry_state"] = {
+            "status": "retrying", "attempts": 3,
+        }
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertNotIn("required_chat_retry", detail)
+
+        adapter.diagnostics.return_value["required_chat_retry_state"] = {
+            "status": "exhausted", "attempts": 6,
+        }
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertNotIn("required_chat_retry", detail)
+
+        adapter.diagnostics.return_value["required_chat_retry_state"] = {
+            "status": "exhausted", "attempts": 5,
+        }
+        adapter.diagnostics.return_value["required_chat_next_retry_in"] = 3601
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertEqual(detail["required_chat_retry"], {
+            "status": "exhausted", "attempts": 5,
+        })
+
     def test_health_snapshot_discards_diagnostics_after_concurrent_unregister(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
