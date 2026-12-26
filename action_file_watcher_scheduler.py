@@ -202,7 +202,9 @@ class NativeActionFileWatcherScheduler:
                 for entry in source["entries"]:
                     if (not isinstance(entry, list) or len(entry) != 5 or not isinstance(entry[0], str)
                             or not entry[0] or len(entry[0]) > 4096
-                            or any(type(value) is not int or value < 0 for value in entry[1:])):
+                            or any(type(value) is not int for value in entry[1:])
+                            or any(value < 0 or value > (1 << 63) - 1 for value in entry[1:4])
+                            or entry[4] < -(1 << 63) or entry[4] > (1 << 63) - 1):
                         raise ValueError("Watcher checkpoint entry is invalid.")
                     relative_entry = entry[0]
                     try:
