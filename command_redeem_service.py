@@ -192,14 +192,25 @@ class NativeDispatchService:
             self._worker_draining = False
             self._worker_handler = handler
             self._worker_permission_resolver = permission_resolver
-            self._workers = [
-                threading.Thread(
-                    target=self._worker_loop,
-                    name=f"command-redeem-dispatch-{index + 1}",
-                    daemon=True,
-                )
-                for index in range(workers)
-            ]
+            try:
+                self._workers = [
+                    threading.Thread(
+                        target=self._worker_loop,
+                        name=f"command-redeem-dispatch-{index + 1}",
+                        daemon=True,
+                    )
+                    for index in range(workers)
+                ]
+            except BaseException:
+                # Construction is a separate failure point from Thread.start().
+                # No consumer has been launched yet, so restore a fully stopped
+                # service and release handler references before propagating.
+                self._workers = []
+                self._worker_stop.set()
+                self._worker_draining = False
+                self._worker_handler = None
+                self._worker_permission_resolver = None
+                raise
             starting_workers = list(self._workers)
             try:
                 for worker in starting_workers:
