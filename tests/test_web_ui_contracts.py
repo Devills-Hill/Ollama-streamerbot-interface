@@ -87,6 +87,17 @@ class WebUIContractTests(unittest.TestCase):
         self.assertLess(selection.index("historyLoadToken++;"), selection.index("await api(\"/api/v1/commands-redeems/profile?"))
         self.assertIn('previousHistoryPanel.textContent="Loading selected profile history…";', selection)
 
+    def test_native_reward_mutation_response_respects_current_editor_selection(self):
+        source = self.commands_redeems_js
+        editor = source[source.index("function initNativeRewardEditor"):
+                        source.index("async function selectItem")]
+        self.assertIn("let rewardEditorToken=0;", editor)
+        self.assertIn("rewardEditorToken++;", editor)
+        self.assertIn("const editorToken=rewardEditorToken,broadcasterId=nativeBroadcasterId,rewardId=nativeRewardId;", editor)
+        self.assertIn("if(action==="update")body.reward_id=rewardId;", editor)
+        self.assertIn("if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId)", editor)
+        self.assertIn("await load();", editor)
+
     def test_commands_redeems_migration_apply_and_rollback_freeze_reviewed_state(self):
         source = self.commands_redeems_js
         apply = source[source.index("async function applyMigration()"):
