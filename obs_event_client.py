@@ -92,6 +92,7 @@ class OBSWebSocketEventClient:
         self._socket: Any = None
         self._generation = 0
         self._state = "stopped"
+        self._stop_notified = False
 
     @property
     def state(self) -> str:
@@ -108,6 +109,7 @@ class OBSWebSocketEventClient:
             if self._thread is not None and self._thread.is_alive():
                 return
             self._stop.clear()
+            self._stop_notified = False
             self._thread = threading.Thread(
                 target=self._run, name=f"obs-events-{self.connection_id[:32]}", daemon=True
             )
@@ -133,8 +135,9 @@ class OBSWebSocketEventClient:
             if self._thread is thread:
                 self._thread = None
             self._socket = None
-            if self._state != "stopped":
+            if not self._stop_notified:
                 self._state = "stopped"
+                self._stop_notified = True
                 _safe_callback(self.on_state, "stopped", {"connection_id": self.connection_id})
 
     def _set_state(self, state: str, **details: Any) -> None:
@@ -144,8 +147,10 @@ class OBSWebSocketEventClient:
             # notifications when stop() already completed the transition.
             if state != "stopped" and self._stop.is_set():
                 return
-            if state == "stopped" and self._state == "stopped":
-                return
+            if state == "stopped":
+                if self._stop_notified:
+                    return
+                self._stop_notified = True
             self._state = state
             _safe_callback(self.on_state, state, {"connection_id": self.connection_id, **details})
 
