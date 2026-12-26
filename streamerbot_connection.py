@@ -134,6 +134,16 @@ class StreamerBotConnection:
             )
             self._thread.start()
 
+    @staticmethod
+    def _close_socket_best_effort(sock: Any) -> None:
+        """Contain socket-close failures so teardown can still join its worker."""
+        try:
+            sock.close()
+        except BaseException:
+            # Socket close is a best-effort wake-up; worker liveness below is
+            # the authoritative shutdown result and must still be observed.
+            pass
+
     def stop(self, timeout: float = 5.0) -> None:
         # The outer event fence makes callback admission atomic with stop.
         # RLock permits an event callback to synchronously call stop itself.
@@ -147,10 +157,7 @@ class StreamerBotConnection:
                 thread = self._thread
                 self._status("Disconnected")
             if current is not None:
-                try:
-                    current.close()
-                except Exception:
-                    pass
+                self._close_socket_best_effort(current)
             if thread and thread is not threading.current_thread():
                 thread.join(timeout=max(0.0, timeout))
             if thread is not None and thread.is_alive():
@@ -573,8 +580,5 @@ class StreamerBotConnection:
                         expected_generation=session_generation,
                     )
                 if current is not None:
-                    try:
-                        current.close()
-                    except Exception:
-                        pass
+                    self._close_socket_best_effort(current)
         self._status("Disconnected", on_status)
