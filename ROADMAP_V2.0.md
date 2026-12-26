@@ -1,3 +1,7 @@
+## 2026-12-26 — Make native Twitch provider startup transactional
+- If redemption reconciliation cannot start after EventSub starts, connect now stops EventSub before propagating the startup error. A failed provider connection no longer leaves the EventSub worker running in the background; rollback failure is surfaced explicitly.
+- Added a lifecycle regression covering EventSub cleanup on reconciliation startup failure. Tests not run.
+
 ## 2026-12-26 — Roll back failed Twitch reconciliation worker startup
 - If the reconciliation thread cannot start, the adapter now clears the phantom worker reference, restores the stopped health state, and leaves the stop signal set rather than appearing to have a scheduled worker.
 - Added a focused regression for thread-start failure. Tests not run.
