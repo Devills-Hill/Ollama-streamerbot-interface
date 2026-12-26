@@ -25,6 +25,73 @@ class RecoveryAuditIntegrityError(ValueError):
 
 
 
+class _AnchorStoreLock:
+    """Re-entrant thread and process lock shared by all anchor-store instances."""
+    def __init__(self, path: Path):
+        self.path = path
+        self._thread_lock = threading.RLock()
+        self._local = threading.local()
+
+    def __enter__(self):
+        self._thread_lock.acquire()
+        depth = getattr(self._local, "depth", 0)
+        if depth:
+            self._local.depth = depth + 1
+            return self
+        fd = None
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(self.path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or (os.name == "posix" and
+                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
+                raise OSError("Recovery checkpoint anchor lock is unsafe.")
+            if os.name == "posix":
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            else:
+                import msvcrt
+                if info.st_size == 0:
+                    os.write(fd, b"0")
+                    os.fsync(fd)
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+            self._local.fd = fd
+            self._local.depth = 1
+            return self
+        except BaseException:
+            if fd is not None:
+                os.close(fd)
+            self._thread_lock.release()
+            raise
+
+    def __exit__(self, exc_type, exc, tb):
+        depth = getattr(self._local, "depth", 0)
+        if depth <= 0:
+            self._thread_lock.release()
+            raise RuntimeError("Recovery checkpoint anchor lock is unbalanced.")
+        depth -= 1
+        self._local.depth = depth
+        try:
+            if depth == 0:
+                fd = self._local.fd
+                try:
+                    if os.name == "posix":
+                        import fcntl
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    else:
+                        import msvcrt
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                finally:
+                    os.close(fd)
+                    del self._local.fd
+                    del self._local.depth
+        finally:
+            self._thread_lock.release()
+
+
 class RecoveryAuditAnchorStore:
     """Durable monotonic mirror of an operator/receiver-trusted checkpoint.
 
@@ -36,7 +103,7 @@ class RecoveryAuditAnchorStore:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.history_path = self.path.with_name(self.path.name + ".history.jsonl")
-        self._lock = threading.RLock()
+        self._lock = _AnchorStoreLock(self.path.with_name(self.path.name + ".lock"))
         self._degraded = False
 
     def _read_history_locked(self) -> list[dict]:
