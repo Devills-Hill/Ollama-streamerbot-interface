@@ -1,3 +1,7 @@
+## 2026-12-26 — Twitch per-event retry lifecycle visibility
+- Improved optional EventSub event rows to distinguish scheduled, manually queued, running and exhausted recovery states. Scheduled/manual retries now show an explicit next-retry countdown, and in-progress/exhausted states include operator guidance. Added a focused dashboard contract regression.
+- Tests not run.
+
 ## 2026-12-26 — Optional Twitch retry diagnostics projection
 - Exposed bounded per-event optional subscription retry state and recent/lifetime recovery outcomes through the adapter diagnostics and provider health API. The registry validates event/family identifiers, retry states, attempt counts, delays, safe failure categories, timestamps and durations before publishing; the dashboard's existing history renderer now receives the live data.
 - Tests not run.
