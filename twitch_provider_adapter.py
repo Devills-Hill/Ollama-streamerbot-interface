@@ -1117,6 +1117,24 @@ class NativeTwitchProviderAdapter:
             result["missing"] += not_in_filter
         return result
 
+    def _broadcaster_grant_with_scope(self, required_scopes: set[str]) -> dict | None:
+        """Return the verified broadcaster grant only when its store and scopes are valid."""
+        oauth = self.broadcaster_oauth
+        if oauth is None:
+            return None
+        try:
+            grant = oauth.store.status()
+        except Exception:
+            return None
+        scopes = grant.get("scopes") if isinstance(grant, dict) else None
+        if (not isinstance(grant, dict) or grant.get("connected") is not True
+                or grant.get("user_id") != self.broadcaster_user_id
+                or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)
+                or not required_scopes.intersection(scopes)):
+            return None
+        return grant
+
     def capabilities(self) -> list[Capability]:
         connected = self.is_connected
         broadcaster_subscription_state = (
@@ -1136,16 +1154,9 @@ class NativeTwitchProviderAdapter:
                 return "unsupported"
             return "unknown"
 
-        redemption_grant = self.broadcaster_oauth.store.status() if self.broadcaster_oauth is not None else {}
-        redemption_scopes = redemption_grant.get("scopes", []) if isinstance(redemption_grant, dict) else []
-        redemption_authorized = (
-            isinstance(redemption_grant, dict)
-            and redemption_grant.get("connected") is True
-            and redemption_grant.get("user_id") == self.broadcaster_user_id
-            and isinstance(redemption_scopes, list)
-            and all(isinstance(scope, str) for scope in redemption_scopes)
-            and bool({"channel:read:redemptions", "channel:manage:redemptions"} & set(redemption_scopes))
-        )
+        redemption_authorized = self._broadcaster_grant_with_scope({
+            "channel:read:redemptions", "channel:manage:redemptions",
+        }) is not None
 
         moderation_grant = {}
         if self._moderation_oauth is not None:
@@ -1178,7 +1189,7 @@ class NativeTwitchProviderAdapter:
             Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
             Capability("channel.ad_break.begin", subscription_capability("ad_breaks"), "Requires the broadcaster Twitch grant with channel:read:ads; availability reflects the latest EventSub ad-break subscription attempt. Reconnect the broadcaster grant if this scope is missing."),
             Capability("channel.subscription", subscription_capability("channel_subscriptions"), "Availability reflects the latest broadcaster channel-subscription EventSub attempt and matching broadcaster grant."),
-            Capability("channel.subscriber_count", "supported" if (self.broadcaster_oauth is not None and self.broadcaster_oauth.store.status().get("connected") is True and self.broadcaster_oauth.store.status().get("user_id") == self.broadcaster_user_id and "channel:read:subscriptions" in self.broadcaster_oauth.store.status().get("scopes", [])) else "unsupported", "Reads only Twitch Helix total; requires the connected broadcaster grant with channel:read:subscriptions. Individual subscriber records are not retained."),
+            Capability("channel.subscriber_count", "supported" if self._broadcaster_grant_with_scope({"channel:read:subscriptions"}) is not None else "unsupported", "Reads only Twitch Helix total; requires the connected broadcaster grant with channel:read:subscriptions. Individual subscriber records are not retained."),
             Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
             Capability("channel.reward_redemption.reconciliation",
                        "degraded" if self.redemption_reconciliation_health()["state"] == "degraded"
@@ -1260,12 +1271,8 @@ class NativeTwitchProviderAdapter:
             raise ValueError("A valid reward ID is required.")
         body = self._validate_custom_reward_fields(fields, creating=method == "POST")
         oauth = self.broadcaster_oauth
-        grant = oauth.store.status() if oauth is not None else None
-        scopes = grant.get("scopes") if isinstance(grant, dict) else None
-        if (not isinstance(grant, dict) or not isinstance(scopes, list)
-                or any(not isinstance(scope, str) for scope in scopes)
-                or grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
-                or "channel:manage:redemptions" not in scopes):
+        grant = self._broadcaster_grant_with_scope({"channel:manage:redemptions"})
+        if grant is None:
             raise PermissionError("The broadcaster reward-management grant is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
