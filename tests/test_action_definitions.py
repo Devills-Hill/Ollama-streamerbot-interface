@@ -45,6 +45,33 @@ class ActionDefinitionTests(unittest.TestCase):
             self.assertEqual(len(descriptors), 2)
             self.assertEqual(store.snapshot()["revision"], 1)
 
+    def test_atomic_store_write_preserves_previous_file_when_replace_fails(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            store = ActionDefinitionStore(path)
+            store.save(sample_action(), 0)
+            original = path.read_bytes()
+            with patch.object(action_definitions.os, "replace", side_effect=OSError("replace failed")):
+                with self.assertRaisesRegex(OSError, "replace failed"):
+                    store.save(dict(sample_action(), name="Changed"), 1)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(list(Path(directory).glob(".native-actions-*")), [])
+            self.assertEqual(store.snapshot()["revision"], 1)
+
+    def test_atomic_store_write_preserves_previous_file_when_file_fsync_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            store = ActionDefinitionStore(path)
+            store.save(sample_action(), 0)
+            original = path.read_bytes()
+            with patch.object(action_definitions.os, "fsync", side_effect=OSError("sync failed")):
+                with self.assertRaisesRegex(OSError, "sync failed"):
+                    store.save(dict(sample_action(), name="Changed"), 1)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(list(Path(directory).glob(".native-actions-*")), [])
+            self.assertEqual(store.snapshot()["revision"], 1)
+
     def test_store_read_rejects_files_over_configured_byte_limit(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"
