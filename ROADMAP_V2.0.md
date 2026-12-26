@@ -6348,3 +6348,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
  
 ## 2026-12-26 — Native Twitch reconciliation adapter binding
 - Stream-state reconciliation is now scheduled against the exact adapter captured when the connected lifecycle transition was accepted, preventing a delayed callback from targeting a replacement adapter that reuses the broadcaster identity. Added a focused regression; test not executed.
+
+ 
+## 2026-12-26 — Native Twitch stream reconciliation fencing
+- Reconciliation now carries the accepted adapter reference and checks it both before and after the Helix request. A replaced adapter cannot trigger or receive stale stream-state updates even if the connection generation is reused. Added a focused regression; test not executed.
