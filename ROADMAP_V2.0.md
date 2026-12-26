@@ -5147,3 +5147,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch redemption pagination integrity — implemented, untested:** Helix redemption pages now reject a continuation cursor that repeats the caller's cursor, preventing infinite pagination loops, and reject records whose lifecycle status does not match the requested status. Added focused adapter regression coverage for both malformed provider responses and response closure. Tests not run.
+
+
+**2026-12-26 Twitch redemption record field validation — implemented, untested:** Helix redemption mapping now validates display name, login, user input, redemption ID and timestamp types/lengths before exposing them to the dashboard. It no longer coerces unexpected provider objects into strings, and rejects control characters in identifiers and unsafe user-input controls. Added a malformed user-field regression test and response-close assertion. Tests not run.
