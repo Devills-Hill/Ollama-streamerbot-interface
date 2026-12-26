@@ -8526,9 +8526,31 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
    b.setAttribute("aria-pressed",String(w.id===selectedId));b.addEventListener("click",()=>select(w.id));root.append(b);
   });
  };
+ let actionRevision=0,references=[];
+ const renderRepairs=()=>{
+  const root=el("file-watchers-repair-list");if(!root)return;root.replaceChildren();
+  if(!references.length){const p=document.createElement("p");p.className="muted";p.textContent="No missing, disabled or mismatched named watcher references.";root.append(p);return}
+  references.forEach(ref=>{
+   const row=document.createElement("div");row.className="card";
+   const title=document.createElement("strong");title.textContent=(ref.action_name||ref.action_id)+" · "+(ref.trigger_type||"file/folder trigger");row.append(title);
+   const detail=document.createElement("p");detail.className="muted";detail.textContent="Trigger "+ref.trigger_id+" · selector "+ref.selector+" · "+ref.problem+" · "+ref.path+" ("+ref.filter+")";row.append(detail);
+   const controls=document.createElement("div");controls.className="row";controls.style.gap="8px";
+   const selectNode=document.createElement("select");selectNode.setAttribute("aria-label","Replacement watcher for "+ref.action_name);
+   const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Choose enabled watcher…";selectNode.append(placeholder);
+   watchers.filter(w=>w.enabled).forEach(w=>{const option=document.createElement("option");option.value=w.id;option.textContent=w.name+" · "+w.path+" · "+w.filter;selectNode.append(option)});
+   const button=document.createElement("button");button.type="button";button.textContent="Repair trigger";button.disabled=!watchers.some(w=>w.enabled);button.addEventListener("click",async()=>{
+    if(!selectNode.value)return status("Choose an enabled watcher first.");
+    button.disabled=true;
+    try{await api("/api/v1/actions/file-watchers/repair-reference",{method:"POST",body:JSON.stringify({action_id:ref.action_id,trigger_id:ref.trigger_id,watcher_id:selectNode.value,expected_action_revision:actionRevision})});
+     status("Trigger reference repaired. Refreshing diagnostics…");await load();
+    }catch(error){status("Reference repair failed: "+error.message+(error.status===409?" Refresh before retrying.":""));button.disabled=false;}
+   });
+   controls.append(selectNode,button);row.append(controls);root.append(row);
+  });
+ };
  const load=async()=>{
   status("Loading watcher registry…");
-  try{const data=await api("/api/v1/actions/file-watchers");revision=data.revision;watchers=Array.isArray(data.watchers)?data.watchers:[];render();status("Loaded "+watchers.length+" shared watcher(s).");}
+  try{const data=await api("/api/v1/actions/file-watchers");revision=data.revision;watchers=Array.isArray(data.watchers)?data.watchers:[];actionRevision=data.action_revision||0;references=Array.isArray(data.references)?data.references:[];render();renderRepairs();status("Loaded "+watchers.length+" shared watcher(s); "+references.length+" reference(s) need repair.");}
   catch(error){status("Could not load watcher registry: "+error.message);}
  };
  const save=async()=>{
