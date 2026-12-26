@@ -1,3 +1,7 @@
+## 2026-12-26 — Keep durable dispatch claims retryable after snapshot rejection
+- Added service-level regression proving an envelope snapshot failure releases the durable delivery claim and a corrected redelivery can enter the queue.
+- Queue and service regression coverage added; tests not run.
+
 ## 2026-12-26 — Fail closed on dispatch envelope snapshot errors
 - Bounded dispatch queue now rejects payloads whose defensive deep-copy snapshot fails, without recording the delivery ID or leaving a durable dedupe claim stranded. Corrected retries can be admitted normally.
 - Added a focused regression for snapshot failure, clean queue/dedupe state and successful retry. Tests not run.
