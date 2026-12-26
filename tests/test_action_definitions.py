@@ -95,6 +95,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {}},
             {"id": "copy-variable", "type": "core.variables.copy", "enabled": True,
              "config": {"source_name": "source", "target_name": "destination"}},
+            {"id": "toggle-variable", "type": "core.variables.toggle", "enabled": True,
+             "config": {"name": "enabled"}},
             {"id": "set-argument", "type": "core.arguments.set-argument", "enabled": True,
              "config": {"name": "viewer", "value": "alice"}},
             {"id": "delete-argument", "type": "core.arguments.delete-argument", "enabled": True,
