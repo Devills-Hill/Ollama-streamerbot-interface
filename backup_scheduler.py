@@ -201,8 +201,14 @@ def _prune(data_dir: Path, retention_count: int) -> int:
         except OSError as error:
             raise ValueError("Backup destination must be a real directory, not a symbolic link.") from error
         try:
-            if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
-                raise ValueError("Backup destination must be a directory.")
+            pinned = os.fstat(directory_fd)
+            try:
+                named = os.stat(root, follow_symlinks=False)
+            except OSError as error:
+                raise RuntimeError("Backup directory changed before retention cleanup.") from error
+            if (not stat.S_ISDIR(pinned.st_mode) or not stat.S_ISDIR(named.st_mode)
+                    or (pinned.st_dev, pinned.st_ino) != (named.st_dev, named.st_ino)):
+                raise RuntimeError("Backup directory changed before retention cleanup.")
             for item in backups[retention_count:]:
                 filename = item.get("filename", "")
                 if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
