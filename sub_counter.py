@@ -183,16 +183,19 @@ class SubCounterStore:
     def import_channel(self, channel_id: str, snapshot: Any) -> dict[str, int]:
         """Validate and atomically replace one channel from a portable envelope."""
         key = _scope(channel_id)
-        if not isinstance(snapshot, dict) or set(snapshot) != {
+        if type(snapshot) is not dict or set(snapshot) != {
             "format", "schema_version", "channel_id", "counter"
         }:
             raise ValueError("Sub-counter import envelope is invalid.")
-        if snapshot["format"] != "localcast.sub-counter" or snapshot["schema_version"] != SCHEMA_VERSION:
+        if (type(snapshot["format"]) is not str
+                or snapshot["format"] != "localcast.sub-counter"
+                or type(snapshot["schema_version"]) is not int
+                or snapshot["schema_version"] != SCHEMA_VERSION):
             raise ValueError("Sub-counter import format or version is unsupported.")
         if _scope(snapshot["channel_id"]) != key:
             raise ValueError("Imported channel_id must match the selected channel.")
         row = snapshot["counter"]
-        if not isinstance(row, dict) or set(row) != {"count", "rollover", "rollover_count"}:
+        if type(row) is not dict or set(row) != {"count", "rollover", "rollover_count"}:
             raise ValueError("Imported counter record is invalid.")
         clean = {
             "count": _integer(row["count"], "Counter count"),
