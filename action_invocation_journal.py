@@ -996,12 +996,25 @@ class ActionInvocationJournal:
             return {"acknowledged": [item["job_id"] for item in selected],
                     "revision": doc["revision"], "replayed": False}
 
-    def interrupted_review_snapshot(self, *, page: int = 1, page_size: int = 50) -> dict[str, Any]:
-        """Return one bounded page of operator metadata keyed by opaque references."""
+    def interrupted_review_snapshot(self, *, page: int = 1, page_size: int = 50,
+                                    cursor: str | None = None) -> dict[str, Any]:
+        """Return a bounded page; cursor traversal remains stable as new records arrive."""
         if (isinstance(page, bool) or not isinstance(page, int) or page < 1
                 or isinstance(page_size, bool) or not isinstance(page_size, int)
                 or not 1 <= page_size <= 100):
             raise ValueError("Review page must be positive and page size must be between 1 and 100.")
+        anchor = None
+        if cursor is not None:
+            if (not isinstance(cursor, str) or len(cursor) > 128 or cursor.count("|") != 1):
+                raise ValueError("Review cursor is invalid.")
+            stamp, reference = cursor.split("|", 1)
+            if (len(reference) != 64 or any(ch not in "0123456789abcdef" for ch in reference)):
+                raise ValueError("Review cursor is invalid.")
+            try:
+                _parse_utc_timestamp(stamp)
+            except (TypeError, ValueError):
+                raise ValueError("Review cursor is invalid.") from None
+            anchor = (stamp, reference)
         with self._guard():
             doc = self._read()
             records = []
@@ -1015,12 +1028,29 @@ class ActionInvocationJournal:
                     "acknowledged_at": item.get("acknowledged_at")})
             records.sort(key=lambda item: (item["updated_at"], item["reference"]), reverse=True)
             total = len(records)
+            if anchor is not None:
+                records = [item for item in records if (item["updated_at"], item["reference"]) < anchor]
+                selected = records[:page_size]
+                has_more = len(records) > len(selected)
+                next_cursor = (
+                    selected[-1]["updated_at"] + "|" + selected[-1]["reference"]
+                    if has_more and selected else None
+                )
+                return {"status": "healthy", "revision": doc["revision"], "records": selected,
+                        "page": None, "page_size": page_size, "total": total,
+                        "has_more": has_more, "next_cursor": next_cursor,
+                        "truncated": False, "replayed": False}
             start = (page - 1) * page_size
             selected = records[start:start + page_size]
+            has_more = start + len(selected) < total
+            next_cursor = (
+                selected[-1]["updated_at"] + "|" + selected[-1]["reference"]
+                if has_more and selected else None
+            )
             return {"status": "healthy", "revision": doc["revision"], "records": selected,
                     "page": page, "page_size": page_size, "total": total,
-                    "has_more": start + len(selected) < total, "truncated": False,
-                    "replayed": False}
+                    "has_more": has_more, "next_cursor": next_cursor,
+                    "truncated": False, "replayed": False}
 
     def acknowledge_interrupted_references(self, references: list[str]) -> dict[str, Any]:
         """Acknowledge opaque review references; never schedules or replays work."""
