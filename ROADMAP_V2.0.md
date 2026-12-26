@@ -5444,3 +5444,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Bounded OBS event-property Action projection
 - Flattened `obsEvent.*` variables now accept only bounded ASCII property names and JSON scalar values, with a 128-property cap.
 - Nested objects and arrays remain available in the structured `obsEventData` map but are no longer expanded into individual template variables. Added regression coverage for malformed keys, structured values and property-count limits. Tests not run.
+
+
+## 2026-12-26 — Bounded OBS vendor-data Action projection
+- OBS nested event and vendor maps now pass through a shared bounded projector: ASCII property names, a maximum of 128 entries per map, depth limited to four, bounded scalar lists, and finite/type-safe scalar values.
+- Vendor Action context no longer copies arbitrary provider structures directly. Added focused regression coverage for malformed keys, excessive nesting, compound list entries and oversized maps. Tests not run.
