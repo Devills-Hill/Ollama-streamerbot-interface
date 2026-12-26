@@ -3424,6 +3424,36 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertIn("Stay silent if a public reaction would be inappropriate", guidance)
 
 
+
+    def test_follow_age_rechecks_native_adapter_after_profile_resolution(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
+        calls = []
+
+        class Adapter:
+            is_connected = True
+            def get_follow_info(self, broadcaster_id, user_id):
+                calls.append((broadcaster_id, user_id))
+                return {"followed_at": "2026-01-01T00:00:00Z"}
+
+        original = Adapter()
+        replacement = Adapter()
+        runtime.native_twitch_adapter = original
+
+        def resolve_profile(*, login=None, user_id=None):
+            runtime.native_twitch_adapter = replacement
+            return type("Profile", (), {
+                "user_id": "viewer-42", "login": "viewer", "display_name": "Viewer",
+            })()
+
+        with patch.object(runtime, "get_twitch_user_profile", side_effect=resolve_profile):
+            try:
+                with self.assertRaisesRegex(ConnectionError, "provider changed"):
+                    runtime.get_twitch_follow_age("broadcaster-1", "viewer")
+                self.assertEqual(calls, [])
+            finally:
+                runtime.native_action_service.shutdown()
+
     def test_native_twitch_viewer_lookup_uses_helix_without_compatibility_connection(self):
         runtime = self.make_runtime()
         runtime.settings_provider = lambda: {"native_twitch_viewer_lookup_enabled": True}
