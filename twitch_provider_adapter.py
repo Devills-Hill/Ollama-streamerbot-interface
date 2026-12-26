@@ -532,6 +532,73 @@ class NativeTwitchProviderAdapter:
         return {"user_id": item["user_id"], "login": item["user_login"],
                 "name": item["user_name"], "followed_at": item["followed_at"]}
 
+    def get_follow_info(self, broadcaster_id: str, user_id: str) -> dict[str, str] | None:
+        """Return one user's follow relationship using the matching broadcaster grant."""
+        if (not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or broadcaster_id != self.broadcaster_user_id or not isinstance(user_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", user_id) is None):
+            raise ValueError("Matching numeric Twitch broadcaster and target IDs are required.")
+        oauth = self.broadcaster_oauth
+        if oauth is None:
+            raise PermissionError("The native Twitch broadcaster account is not connected.")
+        status = oauth.store.status()
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id or "moderator:read:followers" not in scopes):
+            raise PermissionError("The broadcaster grant lacks follower-read authorization.")
+        try:
+            token = oauth.get_valid_access_token()
+            response = requests.get(FOLLOWERS_URL,
+                params={"broadcaster_id": broadcaster_id, "user_id": user_id, "first": 1},
+                headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
+                timeout=(5, 15), stream=True)
+        except requests.Timeout:
+            raise RuntimeError("Twitch follow relationship lookup timed out.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch follow relationship lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster follower authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to follower information.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch follower lookup is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch follower service is temporarily unavailable.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the follow relationship lookup.")
+            try:
+                payload = read_bounded_json(response, max_bytes=1_048_576)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch follow relationship lookup returned invalid data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch follow relationship response was interrupted.") from None
+        finally:
+            response.close()
+        if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
+                or len(payload["data"]) > 1 or type(payload.get("total")) is not int
+                or not 0 <= payload["total"] <= 100_000_000 or payload["total"] < len(payload["data"])):
+            raise RuntimeError("Twitch follow relationship lookup returned an invalid response.")
+        if not payload["data"]:
+            if payload["total"] != 0:
+                raise RuntimeError("Twitch follow relationship response is inconsistent.")
+            return None
+        item = payload["data"][0]
+        followed_at = item.get("followed_at") if isinstance(item, dict) else None
+        if (not isinstance(item, dict) or item.get("user_id") != user_id
+                or not isinstance(item.get("user_login"), str)
+                or re.fullmatch(r"[A-Za-z0-9_]{1,25}", item["user_login"]) is None
+                or not isinstance(item.get("user_name"), str) or not 1 <= len(item["user_name"]) <= 100
+                or not isinstance(followed_at, str) or len(followed_at) > 64):
+            raise RuntimeError("Twitch follow relationship record is invalid.")
+        try:
+            parsed = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise RuntimeError("Twitch follow timestamp is invalid.") from None
+        if parsed.tzinfo is None:
+            raise RuntimeError("Twitch follow timestamp has no timezone.")
+        return {"user_id": user_id, "login": item["user_login"], "name": item["user_name"], "followed_at": followed_at}
+
     def capabilities(self) -> list[Capability]:
         connected = self.is_connected
         broadcaster_subscription_state = (
