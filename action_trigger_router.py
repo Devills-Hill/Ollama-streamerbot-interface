@@ -106,7 +106,7 @@ class NativeActionTriggerRouter:
                 not isinstance(config.get("event_name"), str) or not config["event_name"]):
             return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
-                not isinstance(config["tier"], str) or not config["tier"]):
+                not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
             return False
         if trigger.get("type") == "channel.subscription" and "is_gift" in config and (
                 not isinstance(config["is_gift"], bool)):
@@ -130,6 +130,8 @@ class NativeActionTriggerRouter:
             for key in ("reward_id", "reward_title", "status", "user_input_contains"):
                 if key in config and (not isinstance(config[key], str) or not config[key]):
                     return False
+            if "status" in config and config["status"] not in {"unfulfilled", "fulfilled", "canceled"}:
+                return False
         checks = {
             "platform": event.platform,
             "channel_id": event.channel_id,
