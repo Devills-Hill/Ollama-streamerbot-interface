@@ -1,3 +1,6 @@
+## 2026-12-26 — Native Actions atomic-write failure coverage
+- Added regressions for replacement and pre-commit file-sync failures: the previous store remains byte-for-byte intact, its revision remains readable, and temporary files are cleaned up. Tests were added but not executed.
+
 ## 2026-12-26 — Native Actions crash-durable atomic writes
 - Extended the atomic action-store replacement to fsync the parent directory after the temporary file is flushed and atomically renamed. This persists the directory entry on POSIX filesystems that support directory fsync, while tolerating filesystems that explicitly report the operation unsupported.
 - Added a focused regression asserting both file and directory descriptors are synced. Tests were added but not executed.
