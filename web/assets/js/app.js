@@ -1193,7 +1193,8 @@ function renderNativeTwitchEventSub(runtime){
   }else{
    trend.textContent="Trend · comparison available after more than 10 recovery outcomes.";
   }
-  const entries=(rangeCutoff===null?sourceHistory:sourceHistory.filter(item=>{const timestamp=Number(item?.recorded_at)>0?Number(item.recorded_at)*1000:Number(item?.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;})).filter(item=>filter==="all"||item?.result===filter).slice().reverse();
+  const historyQuery=typeof window._eventSubHistoryQuery==="string"?window._eventSubHistoryQuery.trim().toLocaleLowerCase():"";
+  const entries=(rangeCutoff===null?sourceHistory:sourceHistory.filter(item=>{const timestamp=Number(item?.recorded_at)>0?Number(item.recorded_at)*1000:Number(item?.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;})).filter(item=>(filter==="all"||item?.result===filter)&&(!historyQuery||[item.family,item.event_type,item.reason,item.result,item._history_source==="imported"?"imported":"live"].some(value=>String(value??"").toLocaleLowerCase().includes(historyQuery)))).slice().reverse();
   const individualPreviousPeriods=new Map();
   if(rangeMs!==null){
    const periodStart=Date.now()-rangeMs,previousStart=periodStart-rangeMs;
@@ -1269,6 +1270,10 @@ function renderNativeTwitchEventSub(runtime){
   [["all","Live + imported"],["live","Live server"],["imported","Imported only"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;sourceSelect.appendChild(option)});
   sourceSelect.value=sourceValue;sourceSelect.addEventListener("change",()=>{window._eventSubHistorySource=sourceSelect.value;renderNativeTwitchEventSub(runtime)});
   sourceLabel.appendChild(sourceSelect);rangeControls.appendChild(sourceLabel);
+  const searchLabel=document.createElement("label");searchLabel.textContent="Search history ";
+  const searchInput=document.createElement("input");searchInput.type="search";searchInput.placeholder="Family, event, reason, outcome…";searchInput.setAttribute("aria-label","Search EventSub recovery history");searchInput.value=typeof window._eventSubHistoryQuery==="string"?window._eventSubHistoryQuery:"";searchInput.style.maxWidth="260px";
+  searchInput.addEventListener("input",()=>{window._eventSubHistoryQuery=searchInput.value;const cursor=searchInput.selectionStart;renderNativeTwitchEventSub(runtime);const replacementInput=document.querySelector('[aria-label="Search EventSub recovery history"]');if(replacementInput){replacementInput.focus();try{replacementInput.setSelectionRange(cursor,cursor);}catch(_error){}}});
+  searchLabel.appendChild(searchInput);rangeControls.appendChild(searchLabel);
   const provenanceSummary=document.createElement("p");provenanceSummary.className="muted";
   const liveCount=recoveryHistory.filter(item=>item._history_source==="live").length,importedCount=recoveryHistory.filter(item=>item._history_source==="imported").length;
   provenanceSummary.textContent="Available records · live "+liveCount+" · imported "+importedCount+" · showing "+sourceValue;
@@ -1279,13 +1284,13 @@ function renderNativeTwitchEventSub(runtime){
   const exportScope=historyScope&&historyScope.value==="all"?"lifetime":"session";
   const exportSource=sourceValue==="all"?"live-imported":sourceValue;
   const exportDate=new Date().toISOString().slice(0,10);
-  const exportFilename="eventsub-recovery-"+exportScope+"-"+exportSource+"-"+rangeValue+"-"+filter+"-"+exportDate;
+  const exportFilename="eventsub-recovery-"+exportScope+"-"+exportSource+"-"+rangeValue+"-"+filter+(historyQuery?"-search":"")+"-"+exportDate;
   const exportNotice=document.createElement("p");exportNotice.className="muted";exportNotice.setAttribute("role","status");exportNotice.setAttribute("aria-live","polite");
-  exportNotice.textContent="Export selection · "+entries.length+" records · "+exportScope+" · "+exportSource+" · "+rangeValue+" · "+filter;
+  exportNotice.textContent="Export selection · "+entries.length+" matching records · "+exportScope+" · "+exportSource+" · "+rangeValue+" · "+filter+(historyQuery?" · search: "+historyQuery:"");
   const reportExport=(format)=>{exportNotice.textContent="Prepared "+format.toUpperCase()+" export of "+entries.length+" recovery "+(entries.length===1?"record":"records")+". Filename: "+exportFilename+"."+format+".";};
   const jsonExportButton=document.createElement("button");jsonExportButton.type="button";jsonExportButton.textContent="Export recovery history JSON";
   jsonExportButton.addEventListener("click",()=>{
-   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,records:entries.slice().reverse()};
+   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,search_query:historyQuery,records:entries.slice().reverse()};
    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
    const url=URL.createObjectURL(blob),link=document.createElement("a");
    link.href=url;link.download=exportFilename+".json";
@@ -1451,7 +1456,7 @@ function renderNativeTwitchEventSub(runtime){
   }
   if(!entries.length){
    const empty=document.createElement("p");empty.className="muted";
-   empty.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
+   empty.textContent=historyQuery?"No recovery records match “"+historyQuery+"” with the selected filters.":filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
    content.appendChild(empty);
   }else{
    const list=document.createElement("ul");
