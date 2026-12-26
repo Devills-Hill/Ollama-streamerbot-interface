@@ -6898,6 +6898,13 @@ void initialiseDashboardAccess();
       row.append(make("label","Lookup by"),source,make("label","Twitch login"),login,make("label","Twitch user ID"),userId,make("label","Output variable prefix"),output,
        make("p","Enter exactly one Twitch login or numeric user ID. Requires Native Twitch viewer lookup and valid application credentials; private account data is not requested."));
       readStepConfig=()=>({[source.value]:source.value==="login"?login.value.trim():userId.value.trim(),variable_name:output.value.trim()||"twitchUser"});
+     }else if(["twitch.channel.info","twitch.channel.viewer_count","twitch.channel.subscriber_count","twitch.channel.follower_count","twitch.channel.latest_follower"].includes(step.type)){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional numeric broadcaster ID";
+      const defaults={"twitch.channel.info":"twitchChannel","twitch.channel.viewer_count":"twitchViewer","twitch.channel.subscriber_count":"twitchSubscribers","twitch.channel.follower_count":"twitchFollowers","twitch.channel.latest_follower":"twitchLatestFollower"};
+      const output=make("input");output.maxLength=64;output.value=step.config.variable_name||defaults[step.type];
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Output variable prefix"),output,
+       make("p","Leave broadcaster ID blank to use the channel context supplied by the triggering event. Output fields are grouped under the selected variable prefix."));
+      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),variable_name:output.value.trim()||defaults[step.type]});
      }else if(step.type==="twitch.channel.follow_age"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";
       const source=make("select");[["invoking_user","Invoking user"],["input_token","First input token"],["variable","Named execution variable"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;source.append(option)});source.value=step.config.target_source||"invoking_user";
