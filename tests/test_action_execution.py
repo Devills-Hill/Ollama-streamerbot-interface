@@ -450,6 +450,58 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_get_path_reads_nested_object_and_array_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"users": [{"name": "Ada"}, {"name": "Lin"}]}})
+        observed = []
+        registry.register("test.capture", lambda config, ctx, cancel: observed.append(ctx.lookup("last_result").value))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("lookup", "core.json.get-path", {
+                "source_name": "payload", "path": "users.1.name", "variable_name": "selectedName",
+            }),
+            step("capture", "test.capture"),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("selectedName").value, "Lin")
+        self.assertEqual(observed, [{
+            "source_name": "payload", "path": "users.1.name",
+            "variable_name": "selectedName", "found": True, "value": "Lin",
+        }])
+
+    def test_core_json_get_path_missing_path_preserves_destination(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"users": []}, "selected": "keep"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("lookup", "core.json.get-path", {
+                "source_name": "payload", "path": "users.0.name", "variable_name": "selected",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("selected").value, "keep")
+        self.assertEqual(context.lookup("last_result").value["found"], False)
+
+    def test_core_json_get_path_validates_config_and_honors_cancellation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"value": 1}})
+        invalid = ActionExecutionEngine(registry).execute(action([
+            step("lookup", "core.json.get-path", {
+                "source_name": "payload", "path": "..value", "variable_name": "result",
+            }),
+        ]), context=context)
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+        cancellation = threading.Event()
+        cancellation.set()
+        cancelled = ActionExecutionEngine(registry).execute(action([
+            step("lookup", "core.json.get-path", {
+                "source_name": "payload", "path": "value", "variable_name": "result",
+            }),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+        self.assertFalse(context.lookup("result").found)
+
     def test_core_variable_copy_copies_inherited_values_without_mutating_source(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
