@@ -1947,11 +1947,12 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
                 "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance"
             }},
         }
-        client._handle_frame(frame)
+        with patch("twitch_eventsub.time.time", return_value=1700000000.0):
+            client._handle_frame(frame)
         diagnostics = client.diagnostics()
         self.assertEqual(diagnostics["subscription_revocations"][-1], {
             "type": FOLLOW_EVENT_TYPE, "status": "beta_maintenance",
-            "family": "follows", "received_at": 1234.5,
+            "family": "follows", "received_at": 1700000000.0,
         })
         retry = diagnostics["optional_subscription_retry_state"]["('follows', 'channel.follow')"]
         self.assertEqual(retry["status"], "scheduled")
@@ -1963,16 +1964,17 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
             clock=lambda: 10.0,
         )
-        for index in range(40):
-            client._handle_frame({
-                "metadata": {"message_id": "revoke-" + str(index), "message_type": "revocation"},
-                "payload": {"subscription": {
-                    "type": FOLLOW_EVENT_TYPE, "status": "user_removed"
-                }},
-            })
+        with patch("twitch_eventsub.time.time", return_value=1700000000.0):
+            for index in range(40):
+                client._handle_frame({
+                    "metadata": {"message_id": "revoke-" + str(index), "message_type": "revocation"},
+                    "payload": {"subscription": {
+                        "type": FOLLOW_EVENT_TYPE, "status": "user_removed"
+                    }},
+                })
         history = client.diagnostics()["subscription_revocations"]
         self.assertEqual(len(history), 32)
-        self.assertEqual(history[0]["received_at"], 10.0)
+        self.assertEqual(history[0]["received_at"], 1700000000.0)
 
     def test_reconnect_message_rejects_untrusted_or_malformed_urls(self):
         for url in (
