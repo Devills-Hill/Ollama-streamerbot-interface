@@ -225,6 +225,13 @@ class TwitchRedemptionStatusStore:
             return "stale" if stale else "applied"
 
 
+    def has_delivery(self, delivery_id: str) -> bool:
+        """Check the bounded delivery ledger without consuming a new delivery."""
+        if not self._identity(delivery_id):
+            raise ValueError("A canonical delivery identity is required.")
+        with self._guard():
+            return delivery_id in self._read()["deliveries"]
+
     def get(self, broadcaster_id: str, redemption_id: str) -> dict[str, Any] | None:
         if not self._identity(broadcaster_id) or not self._identity(redemption_id):
             raise ValueError("A canonical redemption identity is required.")
