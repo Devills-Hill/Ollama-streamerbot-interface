@@ -2954,3 +2954,91 @@ def test_journal_restore_waits_for_shared_journal_lock(tmp_path, monkeypatch):
     worker.join(2)
     assert entered.is_set()
     assert restored.is_set()
+
+
+class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
+    def _journal_with_interrupted(self, root):
+        path = Path(root) / "native_action_invocations.json"
+        document = {
+            "schema_version": 1,
+            "revision": 7,
+            "records": [
+                {"job_id": "private-job-123", "action_id": "welcome-action",
+                 "queue_id": "default", "status": "interrupted",
+                 "created_at": "2026-12-26T10:00:00Z",
+                 "updated_at": "2026-12-26T10:01:00Z"},
+                {"job_id": "private-job-456", "action_id": "shoutout-action",
+                 "queue_id": "priority", "status": "interrupted",
+                 "created_at": "2026-12-26T10:02:00Z",
+                 "updated_at": "2026-12-26T10:03:00Z"},
+            ],
+        }
+        path.write_text(json.dumps(document), encoding="utf-8")
+        if os.name == "posix":
+            path.chmod(0o600)
+        return ActionInvocationJournal(path), path
+
+    def test_review_uses_opaque_references_and_acknowledgement_is_durable_idempotent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, path = self._journal_with_interrupted(directory)
+            before = journal.interrupted_review_snapshot()
+            self.assertEqual(len(before["records"]), 2)
+            serialized = json.dumps(before)
+            self.assertNotIn("private-job-123", serialized)
+            self.assertNotIn("private-job-456", serialized)
+            references = [item["reference"] for item in before["records"]]
+            self.assertTrue(all(len(value) == 64 for value in references))
+            self.assertEqual(len(set(references)), 2)
+
+            first = journal.acknowledge_interrupted_references([references[0]])
+            self.assertTrue(first["state_changed"])
+            self.assertFalse(first["replayed"])
+            self.assertEqual(first["revision"], 8)
+            second = journal.acknowledge_interrupted_references([references[0]])
+            self.assertFalse(second["state_changed"])
+            self.assertEqual(second["revision"], 8)
+
+            reopened = ActionInvocationJournal(path)
+            after = reopened.interrupted_review_snapshot()
+            acknowledged = [item for item in after["records"] if item["acknowledged"]]
+            self.assertEqual(len(acknowledged), 1)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual({item["status"] for item in raw["records"]}, {"interrupted"})
+            self.assertEqual(raw["revision"], 8)
+
+    def test_rejects_unknown_malformed_duplicate_and_non_interrupted_references(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, _ = self._journal_with_interrupted(directory)
+            reference = journal.interrupted_review_snapshot()["records"][0]["reference"]
+            for values in (["bad"], [reference, reference], ["0" * 64], []):
+                with self.subTest(values=values):
+                    with self.assertRaises(ValueError):
+                        journal.acknowledge_interrupted_references(values)
+            self.assertEqual(journal.snapshot()["revision"], 7)
+
+    def test_persistence_failure_does_not_report_acknowledgement_or_replay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, path = self._journal_with_interrupted(directory)
+            reference = journal.interrupted_review_snapshot()["records"][0]["reference"]
+            with patch.object(journal, "_write", side_effect=OSError("simulated disk failure")):
+                with self.assertRaises(OSError):
+                    journal.acknowledge_interrupted_references([reference])
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(raw["revision"], 7)
+            self.assertNotIn("acknowledged_at", raw["records"][0])
+            self.assertEqual({item["status"] for item in raw["records"]}, {"interrupted"})
+
+    def test_revision_exhaustion_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, path = self._journal_with_interrupted(directory)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw["revision"] = 2**63 - 1
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            reference = journal.interrupted_review_snapshot()["records"][0]["reference"]
+            with self.assertRaises(OSError):
+                journal.acknowledge_interrupted_references([reference])
+            after = json.loads(path.read_text(encoding="utf-8"))
+            self.assertNotIn("acknowledged_at", after["records"][0])
