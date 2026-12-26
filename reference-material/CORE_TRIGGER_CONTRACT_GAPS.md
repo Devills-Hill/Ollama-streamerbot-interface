@@ -944,3 +944,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Twitch founder role semantics:** the EventSub founder badge is a subscriber classification for command permission purposes. Runtime subscriber checks now accept `founder`; VIP/moderator checks remain unchanged. Implemented; verification deferred.
 
+
+**2026-12-26 Native Actions role projection hardening:** EventSub role data is no longer queried with generic membership semantics. Only a bounded list of exact supported role names is accepted; malformed role payloads map to baseline viewer role. Founder remains distinct from VIP/moderator. Implemented; verification deferred.
+
