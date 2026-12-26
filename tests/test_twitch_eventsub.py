@@ -2038,6 +2038,46 @@ class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
 
 
 class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
+    def test_close_worker_start_failure_retains_socket_for_shutdown_retry(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+        original_start = threading.Thread.start
+
+        def fail_close_start(thread, *args, **kwargs):
+            if thread.name == "twitch-eventsub-socket-close":
+                raise RuntimeError("thread creation unavailable")
+            return original_start(thread, *args, **kwargs)
+
+        threading.Thread.start = fail_close_start
+        try:
+            self.assertFalse(client._retire_socket(sock))
+        finally:
+            threading.Thread.start = original_start
+
+        self.assertEqual(sock.close_count, 0)
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 1)
+        self.assertFalse(client.stop(timeout=0.01))
+        self.assertEqual(client.diagnostics()["shutdown_detail"], "socket_close_pending")
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 1)
+
+        self.assertTrue(client.stop(timeout=0.1))
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 0)
+        self.assertEqual(client.diagnostics()["shutdown_detail"], "stopped")
+
+
     def test_stop_waits_for_registered_socket_close_worker_to_start(self):
         entered_start = threading.Event()
         allow_start = threading.Event()
