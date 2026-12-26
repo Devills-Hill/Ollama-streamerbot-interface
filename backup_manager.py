@@ -127,6 +127,16 @@ def _open_source_file(data_dir: Path, relative: str) -> int:
         raise RuntimeError("Backup source opening requires descriptor-relative filesystem operations.")
     current_fd = os.open(data_dir, directory_flags)
     try:
+        opened_root = os.fstat(current_fd)
+        try:
+            named_root = os.stat(data_dir, follow_symlinks=False)
+        except OSError as error:
+            raise RuntimeError("Application-data directory changed while opening a backup source.") from error
+        if (not stat.S_ISDIR(opened_root.st_mode)
+                or not stat.S_ISDIR(named_root.st_mode)
+                or (opened_root.st_dev, opened_root.st_ino)
+                != (named_root.st_dev, named_root.st_ino)):
+            raise RuntimeError("Application-data directory changed while opening a backup source.")
         components = relative.split("/")
         for component in components[:-1]:
             next_fd = os.open(component, directory_flags, dir_fd=current_fd)
