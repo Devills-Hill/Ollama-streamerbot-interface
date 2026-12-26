@@ -655,8 +655,8 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             adapter.broadcaster_oauth = broadcaster
             with patch("twitch_provider_adapter.requests.get") as request:
                 for reward_id, cursor in [
-                    ("reward-1\\n", None),
-                    ("reward-1", "cursor\\x7f"),
+                    ("reward-1\n", None),
+                    ("reward-1", "cursor\x7f"),
                 ]:
                     with self.assertRaises(ValueError):
                         adapter.list_custom_reward_redemptions_page(
