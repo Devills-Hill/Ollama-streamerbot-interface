@@ -1,3 +1,5 @@
+**2026-12-26 P3 sub-counter increment editor — implemented, untested:** exposed `sub_counter.increment` in the native action palette and added dedicated amount/rollover controls to the action editor. Integer literals are serialized as numbers while `%variable%` expressions remain strings; channel scope and output variable match the get/set editor. Generic EventSub delivery still does not increment the counter.
+
 ## 2026-12-26 — Expose sub-counter increment in saved action definitions
 - Added `sub_counter.increment` to the action-definition allowlist so the dashboard/API can save and reload increment steps; the executor alone was insufficient because definitions were previously rejected at validation.
 - Added a focused definition-schema regression test. Tests added but not executed.
