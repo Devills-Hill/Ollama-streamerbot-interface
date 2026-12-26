@@ -5449,3 +5449,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Bounded OBS vendor-data Action projection
 - OBS nested event and vendor maps now pass through a shared bounded projector: ASCII property names, a maximum of 128 entries per map, depth limited to four, bounded scalar lists, and finite/type-safe scalar values.
 - Vendor Action context no longer copies arbitrary provider structures directly. Added focused regression coverage for malformed keys, excessive nesting, compound list entries and oversized maps. Tests not run.
+
+
+## 2026-12-26 — OBS event-name compatibility in native Actions
+- OBS event triggers now resolve the canonical `event_name` field with a validated fallback to `obs_event_name`, matching the existing Action-context projection contract.
+- Invalid fallback names are rejected rather than dispatched. Added coverage for both supported payload shapes and malformed legacy values. Tests not run.
