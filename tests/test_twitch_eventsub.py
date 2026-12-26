@@ -2156,6 +2156,40 @@ class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(client.state, "stopped")
 
+class TwitchEventSubBlockedSocketCloseTests(unittest.TestCase):
+    def test_blocked_socket_close_is_bounded_and_prevents_restart(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class BlockingCloseSocket:
+            def close(self):
+                entered.set()
+                release.wait(timeout=2)
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = BlockingCloseSocket()
+        self.assertTrue(client._publish_socket(sock))
+
+        self.assertFalse(client.stop(timeout=0.01))
+        self.assertTrue(entered.is_set())
+        self.assertEqual(client.state, "stopping")
+        with self.assertRaises(RuntimeError):
+            client.start()
+
+        with client._socket_lock:
+            pending = tuple(client._pending_socket_closes)
+        self.assertEqual(len(pending), 1)
+        release.set()
+        pending[0].join(timeout=1)
+        self.assertFalse(pending[0].is_alive())
+        self.assertTrue(client.stop(timeout=0.1))
+        self.assertEqual(client._pending_socket_closes, set())
+
+
 class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
     def test_blocked_connect_keeps_stopping_state_and_prevents_restart_until_exit(self):
         entered = threading.Event()
