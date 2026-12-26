@@ -7,7 +7,10 @@ its scan depth, entries, file reads and submitted events.
 from __future__ import annotations
 
 import fnmatch
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import hashlib
 import hmac
 import json
@@ -69,6 +72,8 @@ class NativeActionFileWatcherScheduler:
         """Enforce one watcher owner per shared checkpoint/outbox directory."""
         if self._process_lock_fd is not None or self._process_lock_path is None:
             return
+        if fcntl is None:
+            raise RuntimeError("Cross-process watcher state locking is unavailable.")
         flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
         fd = os.open(self._process_lock_path, flags, 0o600)
         try:
