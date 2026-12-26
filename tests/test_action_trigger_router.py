@@ -1569,3 +1569,25 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         self.assertNotIn("bad/key", projected)
         self.assertNotIn("deep", projected)
         self.assertLessEqual(len(projected), 128)
+
+
+    def test_obs_event_matches_canonical_and_legacy_event_name_fields(self):
+        router = NativeActionTriggerRouter()
+        trigger = action("obs-name-alias", "obs.event", config={
+            "event_name": "InputVolumeChanged",
+        })
+        for field in ("event_name", "obs_event_name"):
+            event = NormalizedEvent(
+                provider="obs", platform="obs", event_type="obs.event",
+                channel_id=None, actor_id=None, occurred_at=None,
+                delivery_id=f"obs-event-name-{field}",
+                data={field: "InputVolumeChanged", "obs_event": {}},
+            )
+            self.assertEqual(len(router.route(event, [trigger])), 1)
+        malformed = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.event",
+            channel_id=None, actor_id=None, occurred_at=None,
+            delivery_id="obs-event-name-malformed",
+            data={"obs_event_name": "InputVolumeChanged\\n", "obs_event": {}},
+        )
+        self.assertEqual(router.route(malformed, [trigger]), [])
