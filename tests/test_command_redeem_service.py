@@ -964,6 +964,25 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertNotIn("private-event", repr(item))
         self.assertNotIn("private exception text", repr(item))
 
+    def test_submit_fails_closed_when_durable_release_returns_false(self):
+        class ReleaseFailureStore:
+            def claim(self, _event_id):
+                return True
+
+            def release(self, _event_id):
+                return False
+
+            def snapshot(self):
+                return {"revision": 1, "retained": 1, "retention_limit": 10}
+
+        service = NativeDispatchService(dedupe_store=ReleaseFailureStore())
+        with patch.object(service.queue, "submit", return_value=(False, "queue_full")):
+            self.assertEqual(service.submit(
+                "queue-full-release-failure", valid_profile(), {"kind": "command"}),
+                (False, "durable_dedupe_release_failed"))
+        self.assertEqual(service.queue.size, 0)
+        self.assertEqual(service.diagnostics_snapshot()["dedupe_status"], "degraded")
+
     def test_dedupe_release_failure_marks_dedupe_not_history_degraded(self):
         class ReleaseFailureStore:
             def claim(self, _event_id):
