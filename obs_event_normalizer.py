@@ -57,7 +57,7 @@ def _event(
         provider="obs", platform="obs", event_type=event_type,
         channel_id=connection_id, account_id=None, actor_id=None,
         occurred_at=occurred_at,
-        delivery_id=f"obs:{connection_id}:{generation}:{sequence}",
+        delivery_id=f"obs:{connection_id}:{generation}:{sequence}:{event_type}",
         data={"connection_id": connection_id, "generation": generation, **data},
     )
 
@@ -73,7 +73,7 @@ def normalize_obs_transport_state(
         generation = 0
     if state == "connected":
         return _event("obs.connected", connection_id, generation, sequence, {"state": "connected"})
-    if state == "stopped":
+    if state in {"reconnecting", "stopped"}:
         return _event("obs.disconnected", connection_id, generation, sequence, {"state": "disconnected"})
     return None
 
