@@ -278,12 +278,20 @@ class NativeTwitchProviderAdapter:
         moderation_oauth_client=None,
         moderation_client=None,
         redemption_status_store=None,
+        redemption_reconcile_interval: int = 300,
     ):
         if not isinstance(broadcaster_user_id, str) or not broadcaster_user_id.strip() or len(broadcaster_user_id) > 256:
             raise ValueError("A verified Twitch broadcaster user ID is required.")
         if not callable(on_event):
             raise ValueError("A normalized event callback is required.")
         self.data_dir = data_dir
+        if type(redemption_reconcile_interval) is not int or not 30 <= redemption_reconcile_interval <= 86400:
+            raise ValueError("Redemption reconciliation interval must be 30 to 86400 seconds.")
+        self._redemption_reconcile_interval = redemption_reconcile_interval
+        self._redemption_reconcile_stop = threading.Event()
+        self._redemption_reconcile_thread = None
+        self._redemption_reconcile_lock = threading.RLock()
+        self._redemption_reconcile_health = {"state": "stopped", "last_run": None, "last_result": None}
         self._redemption_status_store = redemption_status_store or TwitchRedemptionStatusStore(
             Path(data_dir) / "twitch_redemption_status.json"
         )
@@ -331,19 +339,25 @@ class NativeTwitchProviderAdapter:
                 or event.account_id != self.broadcaster_user_id
                 or event.channel_id != self.broadcaster_user_id):
             return
-        if event.event_type == "channel.reward_redemption_update":
+        if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             data = event.data if isinstance(event.data, dict) else {}
             reward = data.get("reward")
             if not isinstance(reward, dict):
-                raise ValueError("Twitch redemption update is missing its reward identity.")
-            result = self._redemption_status_store.apply_update(
-                broadcaster_id=self.broadcaster_user_id,
-                redemption_id=data.get("redemption_id"),
-                reward_id=reward.get("id"),
-                status=data.get("status"),
-                delivery_id=event.delivery_id,
-                updated_at=event.occurred_at or "",
-            )
+                raise ValueError("Twitch redemption event is missing its reward identity.")
+            if event.event_type == "channel.reward_redemption":
+                result = self._redemption_status_store.record_creation(
+                    broadcaster_id=self.broadcaster_user_id,
+                    redemption_id=data.get("redemption_id"), reward_id=reward.get("id"),
+                    status=data.get("status"), delivery_id=event.delivery_id,
+                    created_at=event.occurred_at or "",
+                )
+            else:
+                result = self._redemption_status_store.apply_update(
+                    broadcaster_id=self.broadcaster_user_id,
+                    redemption_id=data.get("redemption_id"),
+                    reward_id=reward.get("id"), status=data.get("status"),
+                    delivery_id=event.delivery_id, updated_at=event.occurred_at or "",
+                )
             if result == "duplicate":
                 return
         self.on_event(event)
@@ -576,8 +590,68 @@ class NativeTwitchProviderAdapter:
                          else ProviderLifecycleState.ERROR)
 
         self._websocket.start(on_status=worker_status)
+        self._start_redemption_reconciliation()
+
+    def _start_redemption_reconciliation(self) -> None:
+        with self._redemption_reconcile_lock:
+            if (self._redemption_reconcile_thread is not None
+                    and self._redemption_reconcile_thread.is_alive()):
+                return
+            self._redemption_reconcile_stop.clear()
+            self._redemption_reconcile_health["state"] = "waiting"
+            worker = threading.Thread(
+                target=self._redemption_reconciliation_loop,
+                name="twitch-redemption-reconciliation", daemon=True,
+            )
+            self._redemption_reconcile_thread = worker
+            worker.start()
+
+    def _redemption_reconciliation_loop(self) -> None:
+        while not self._redemption_reconcile_stop.wait(self._redemption_reconcile_interval):
+            try:
+                result = self.reconcile_reward_redemptions()
+                with self._redemption_reconcile_lock:
+                    self._redemption_reconcile_health.update(
+                        state="healthy", last_run=datetime.now().astimezone().isoformat(),
+                        last_result=dict(result),
+                    )
+                try:
+                    self.on_status("redemption_reconciliation", result)
+                except BaseException:
+                    pass
+            except (PermissionError, RuntimeError, ValueError) as exc:
+                with self._redemption_reconcile_lock:
+                    self._redemption_reconcile_health.update(
+                        state="degraded", last_run=datetime.now().astimezone().isoformat(),
+                        last_result={"error": type(exc).__name__},
+                    )
+                try:
+                    self.on_status("redemption_reconciliation_degraded", type(exc).__name__)
+                except BaseException:
+                    pass
+
+    def redemption_reconciliation_health(self) -> dict:
+        with self._redemption_reconcile_lock:
+            result = dict(self._redemption_reconcile_health)
+            if isinstance(result.get("last_result"), dict):
+                result["last_result"] = dict(result["last_result"])
+            return result
+
+    def _stop_redemption_reconciliation(self) -> None:
+        self._redemption_reconcile_stop.set()
+        with self._redemption_reconcile_lock:
+            worker = self._redemption_reconcile_thread
+        if worker is not None and worker is not threading.current_thread():
+            worker.join(timeout=20)
+            if worker.is_alive():
+                raise RuntimeError("The Twitch redemption reconciliation worker did not stop cleanly.")
+        with self._redemption_reconcile_lock:
+            self._redemption_reconcile_health["state"] = "stopped"
+            if worker is self._redemption_reconcile_thread:
+                self._redemption_reconcile_thread = None
 
     def disconnect(self) -> None:
+        self._stop_redemption_reconciliation()
         reporter = self._lifecycle_reporter
         self._lifecycle_reporter = None
         if self._websocket is not None and not self._websocket.stop():
