@@ -5544,3 +5544,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Optional Twitch recovery exception handling
 - Optional subscription recovery now converts provider exceptions into bounded per-event failure outcomes and continues through normal retry/backoff bookkeeping, ensuring claimed events cannot remain stuck in `running`. Diagnostics retain only the exception class, not provider error text.
 - Added regression coverage for retry scheduling, status publication, recovery history and secret-free error reporting. Tests not run.
+
+## 2026-12-26 — Optional Twitch retry scheduler wakeup reliability
+- Optional retry due checks now include ready `manual_pending` work, not only timed retries, and read retry/capability state under the status lock. A consumed or missed wakeup signal can no longer strand a manual request until another event arrives.
+- Added regression coverage for manual-pending readiness and future scheduled backoff. Tests not run.
