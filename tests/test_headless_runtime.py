@@ -3732,6 +3732,20 @@ class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_compatibility_callback_cannot_admit_events_after_stop_begins(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        try:
+            runtime.stop_event.set()
+            self.assertFalse(runtime._queue_event({"type": "late-compatibility-event"}))
+            self.assertTrue(runtime.event_queue.empty())
+            self.assertEqual(runtime.snapshot()["stale_connection_events"], 1)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_compatibility_event_admission_remains_non_blocking(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {},

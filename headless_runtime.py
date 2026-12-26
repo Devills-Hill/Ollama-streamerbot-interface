@@ -3450,9 +3450,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             def generation_is_current() -> bool:
                 with self._lock:
                     current = (
-                        connection_generation is None
-                        or (not self.stop_event.is_set()
-                            and connection_generation == self._connection_generation)
+                        not self.stop_event.is_set()
+                        and (
+                            connection_generation is None
+                            or connection_generation == self._connection_generation
+                        )
                     )
                     if not current:
                         self._stale_connection_events += 1

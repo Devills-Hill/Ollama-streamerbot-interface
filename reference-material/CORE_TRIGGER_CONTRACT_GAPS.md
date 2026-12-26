@@ -750,3 +750,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Streamer.bot confirmed chat rejection boundary:** correlated `status=error` responses now use a typed request-rejection exception and map to `DeliveryResult.rejected`. Locally synthesized error completions caused by disconnect remain transport failures and are not mistaken for provider rejection, preserving `unknown` delivery classification after send begins. Provider error text remains private. Regression coverage added; tests remain deferred. No Core trigger event shape changed.
+
+
+**2026-12-26 compatibility callback shutdown boundary:** generation-less compatibility-provider events are now rejected whenever runtime stop has begun. This closes a late-disconnect callback path that could enqueue after the shutdown queue drain and leak an old event into a later session. Native generation-bound admission remains unchanged. Regression added; tests remain deferred. No core trigger event contract changed.
