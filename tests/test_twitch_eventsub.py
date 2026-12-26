@@ -2545,7 +2545,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             ])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "healthy")
             stored = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(stored["schema_version"], 2)
+            self.assertEqual(stored["schema_version"], 3)
             self.assertNotIn("private", path.read_text(encoding="utf-8"))
 
     def test_notification_metrics_persist_across_client_recreation(self):
@@ -2589,6 +2589,44 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             stored = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(stored["notification_metrics"]["duplicates_suppressed"], 1)
             self.assertNotIn("delivery-private", path.read_text(encoding="utf-8"))
+
+    def test_notification_duplicate_is_suppressed_after_client_restart(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            delivered = []
+            frame = {
+                "metadata": {"message_type": "notification", "subscription_type": "channel.ad_break.begin", "message_id": "provider-delivery-id"},
+                "payload": {"event": {
+                    "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
+                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_name": "Streamer",
+                }},
+            }
+            first = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
+                history_path=path,
+            )
+            first._handle_frame(frame)
+            self.assertEqual(len(delivered), 1)
+            second = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
+                history_path=path,
+            )
+            second._handle_frame(frame)
+            metrics = second.diagnostics()["notifications"]
+            self.assertEqual(len(delivered), 1)
+            self.assertEqual(metrics["duplicates_suppressed"], 1)
+            self.assertEqual(metrics["persisted_fingerprints"], 1)
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["schema_version"], 3)
+            self.assertNotIn("provider-delivery-id", path.read_text(encoding="utf-8"))
 
     def test_connection_history_corrupt_file_degrades_without_crashing(self):
         import tempfile
