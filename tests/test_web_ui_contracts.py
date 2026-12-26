@@ -756,6 +756,9 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('["recovered","failed"].includes(item.result)', self.app_js)
         self.assertIn('"Required chat "+latestChatRecovery.result', self.app_js)
         self.assertIn('latestChatRecovery.reason', self.app_js)
+        self.assertIn('"Required chat recovery history:"', self.app_js)
+        self.assertIn('data.required_chat_recovery_history', self.app_js)
+        self.assertIn('new Date(Number(item.at)*1000).toLocaleString()', self.app_js)
         self.assertIn('.slice(-1)[0]', self.app_js)
 
 
