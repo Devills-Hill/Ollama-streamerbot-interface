@@ -241,6 +241,15 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(result.status, "unknown")
         self.assertNotIn("sensitive transport detail", result.detail)
         self.assertEqual(len(session.calls), 1)
+    def test_unexpected_session_error_is_unknown_and_sanitized(self):
+        sender, session, _ = self.make_sender(
+            error=RuntimeError("private custom transport failure")
+        )
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("private custom transport failure", result.detail)
+        self.assertEqual(len(session.calls), 1)
+
     def test_timeout_is_unknown_to_prevent_unsafe_retry(self):
         sender, _, _ = self.make_sender(error=requests.Timeout("sensitive"))
         result = sender.send_chat(OutboundMessage("twitch", "hello"))
