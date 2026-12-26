@@ -5768,13 +5768,13 @@ void initialiseDashboardAccess();
      input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);
     };
     field("Sandbox-relative file or folder path","path","watched-folder");
-    field("Watcher name (label for this trigger)","watcher_name","default",80);
+    field("Watcher selector (named watcher or Any)","watcher_name","default or Any",80);
     field("File name filter (glob)","filter","*.*",128);
-    row.append(make("p","Watches only beneath data/action-files. Existing files establish the initial baseline; later create, delete, rename and metadata/content changes are polled. Symlinks are ignored. Scans are limited to 8 directory levels and 2,000 files."));
+    row.append(make("p","Watches only beneath data/action-files. Use the same watcher selector on triggers that should share a watcher; Any subscribes to events from every named watcher with the same sandbox path and filter. Existing files establish the initial baseline; changes are polled. Symlinks are ignored; scans are bounded."));
     readConfig=()=>{
      const path=String(draft.path||"").trim();const watcher_name=String(draft.watcher_name||"default").trim();const filter=String(draft.filter||"*").trim();
      if(!path||path.length>512||path.startsWith("/")||/^[A-Za-z]:/.test(path)||path.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new Error("Enter a sandbox-relative path without traversal.");
-     if(!watcher_name||watcher_name.length>80||!filter||filter.length>128)throw new Error("Watcher name and filter are required and bounded.");
+     if(!watcher_name||watcher_name.length>80||!filter||filter.length>128)throw new Error("Watcher selector and filter are required and bounded.");
      return {path:path.replaceAll("\\","/"),watcher_name,filter};
     };
    }else if(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update"){
