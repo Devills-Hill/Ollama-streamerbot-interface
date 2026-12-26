@@ -610,6 +610,11 @@ class NativeDispatchService:
         broadcaster_id = context.get("channel")
         redemption_id = context.get("provider_redemption_id")
         status = context.get("status", context.get("reward_status"))
+        runtime_generation = context.get("runtime_generation")
+        if (runtime_generation is not None
+                and (type(runtime_generation) is not int
+                     or not 0 <= runtime_generation <= 2_147_483_647)):
+            return False, "invalid_runtime_generation"
         if not isinstance(broadcaster_id, str) or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
             return False, "account_identity_missing"
         if not _valid_delivery_identity(redemption_id):
