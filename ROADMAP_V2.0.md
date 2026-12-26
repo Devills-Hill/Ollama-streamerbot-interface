@@ -1,3 +1,6 @@
+## 2026-12-26 — Twitch redemption state-file validation
+- Added strict nested-schema validation for persisted redemption records and delivery history before any read/modify/write operation. Rejects malformed identities, statuses, timestamps, duplicate delivery IDs and unexpected record fields. Added corruption regression coverage; tests not run.
+
 ## 2026-12-26 — Twitch redemption status identity hardening
 - Enforced ASCII-decimal broadcaster/reward IDs consistently across creation, EventSub updates, Helix reconciliation and confirmed admin writes. Unified timestamp validation now rejects unpaired Unicode surrogates on every status-write path. Added focused regression coverage; tests not run.
 
