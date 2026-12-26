@@ -313,19 +313,25 @@ class OBSConnectionManager:
 
     @property
     def state(self) -> str:
+        # Never acquire a client lock while holding the manager lock: client
+        # lifecycle callbacks run under the client lock and enter this manager.
         with self._lock:
-            return self._client.state if self._client is not None else "disabled"
+            client = self._client
+        return client.state if client is not None else "disabled"
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             client = self._client
-            return {
-                "configured": client is not None,
-                "connection_id": client.connection_id if client is not None else None,
-                "state": client.state if client is not None else "disabled",
-                "generation": client.generation if client is not None else 0,
-                "last_error": self._last_error,
-            }
+            last_error = self._last_error
+        # Read client-owned state only after releasing the manager lock to
+        # preserve the same lock order as lifecycle callbacks.
+        return {
+            "configured": client is not None,
+            "connection_id": client.connection_id if client is not None else None,
+            "state": client.state if client is not None else "disabled",
+            "generation": client.generation if client is not None else 0,
+            "last_error": last_error,
+        }
 
     def reconcile(self, config: dict[str, Any] | None) -> bool:
         with self._lifecycle_lock:
@@ -410,8 +416,8 @@ class OBSConnectionManager:
             with self._lock:
                 self._last_error = str(details.get("error", "ConnectionError"))[:80]
                 client = self._client
-                if client is not None and "generation" not in details:
-                    details = {**details, "generation": client.generation}
+            if client is not None and "generation" not in details:
+                details = {**details, "generation": client.generation}
         elif state == "connected":
             with self._lock:
                 self._last_error = ""
