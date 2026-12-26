@@ -368,7 +368,7 @@ class NativeActionFileWatcherScheduler:
             if exported == current:
                 return "identical"
             allowed = {
-                "pending": {"admitted", "outcome_unknown"},
+                "pending": {"admitted", "outcome_unknown", "reviewed_unknown"},
                 "outcome_unknown": {"reviewed_unknown"},
             }
             return "local_ahead" if current in allowed.get(exported, set()) else "conflict"
@@ -398,7 +398,7 @@ class NativeActionFileWatcherScheduler:
             "export_record_count": document["record_count"],
             "local_revision": local_revision, "local_record_count": len(local),
             "classifications": categories, "details": details,
-            "details_truncated": sum(categories.values()) > len(details),
+            "details_truncated": (sum(categories.values()) - categories["identical"]) > len(details),
             "authority": "checksum_only_not_authenticated",
             "preview_only": True, "imported": False, "state_changed": False,
             "replay_authorized": False,
