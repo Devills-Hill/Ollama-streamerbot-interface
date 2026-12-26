@@ -2195,3 +2195,40 @@ class TwitchEventSubOptionalReconciliationTests(unittest.TestCase):
             def __init__(self): self.calls = []
             def reconcile_subscriptions(self, desired, *, session_id):
                 self.calls.append((desired, session_id))
+
+class TwitchEventSubReentrantCallbackShutdownTests(unittest.TestCase):
+    def test_event_callback_can_request_stop_without_deadlocking_worker(self):
+        callback_results = []
+        client = None
+
+        def on_event(event):
+            callback_results.append(client.stop(timeout=0.01))
+            return True
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=on_event,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(), sleeper=lambda delay: None,
+        )
+        frame = {
+            "metadata": {"message_type": "notification", "subscription_type": "channel.chat.message",
+                         "message_id": "delivery-stop-from-callback", "message_timestamp": "2026-12-24T00:00:00Z"},
+            "payload": {"event": {"broadcaster_user_id": "channel-1", "chatter_user_id": "viewer-1",
+                        "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                        "message_id": "chat-stop-from-callback", "message": {"text": "hello"}}},
+        }
+
+        def serve(sock):
+            client._handle_frame(frame)
+            self.assertTrue(client._stop.is_set())
+
+        client._connect = lambda url: FakeSocket()
+        client._welcome = lambda sock, **kwargs: ("session-1", 10)
+        client._subscribe = lambda session_id: {}
+        client._serve = serve
+        self.assertTrue(client.start())
+        worker = client._thread
+        worker.join(timeout=1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(callback_results, [False])
+        self.assertEqual(client.state, "stopped")
