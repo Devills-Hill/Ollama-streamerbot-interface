@@ -304,6 +304,37 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.lookup("viewer").value, "alice")
         self.assertFalse(context.lookup("temporary").found)
 
+    def test_core_variable_and_argument_lookup_publish_results_and_store_found_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"viewer": "alice"}, variables={"count": 7})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("read-variable", "core.variables.get", {"name": "count", "variable_name": "savedCount"}),
+            step("read-argument", "core.arguments.get-argument", {"name": "viewer", "variable_name": "savedViewer"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("savedCount").value, 7)
+        self.assertEqual(context.lookup("savedViewer").value, "alice")
+        self.assertEqual(result.step_results["read-variable"]["result"], {
+            "name": "count", "found": True, "value": 7,
+        })
+        self.assertEqual(result.step_results["read-argument"]["result"], {
+            "name": "viewer", "found": True, "value": "alice",
+        })
+
+    def test_core_lookup_reports_missing_without_overwriting_result_variable(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"saved": "keep"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("missing", "core.variables.get", {"name": "absent", "variable_name": "saved"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("saved").value, "keep")
+        self.assertEqual(result.step_results["missing"]["result"], {
+            "name": "absent", "found": False, "value": None,
+        })
+
     def test_core_variable_delete_removes_local_shadow_only(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
