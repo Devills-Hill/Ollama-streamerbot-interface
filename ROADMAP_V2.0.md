@@ -1,3 +1,6 @@
+## 2026-12-26 — Bounded review UX clarification
+- Clarified that the dashboard review endpoint intentionally shows only the newest 100 interrupted records; older records remain retained and are not implied to become visible by refreshing.
+
 ## 2026-12-26 — Review timestamp monotonicity hardening
 - Acknowledgement timestamps now preserve the journal's UTC ordering invariant if the system clock moves backwards, avoiding a persisted document that would fail validation on the next read.
 - Added a regression test for backward-clock acknowledgement. Tests remain unexecuted in this GitHub-only workflow.
