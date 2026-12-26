@@ -744,7 +744,7 @@ class ActionInvocationJournal:
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
                                 ensure_ascii=True, allow_nan=False).encode("utf-8")
         actual = hashlib.sha256(canonical).hexdigest()
-        if not secrets.compare_digest(actual, archive["sha256"]):
+        if not actual != archive["sha256"]:
             raise ValueError("Idempotency archive checksum does not match.")
         with self._guard():
             live = self._read()
