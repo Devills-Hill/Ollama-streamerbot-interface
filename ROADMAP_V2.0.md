@@ -1,4 +1,4 @@
-## 2026-12-26 — Commands & Redeems migration preview ownership
+## 2026-12-26 — Commands & Redeems migration operation ownership\n- Apply now snapshots and verifies the exact reviewed mapping/revision before confirmation, and apply/rollback lock migration controls during provider-independent profile mutations. Both refresh authoritative profile and migration inventory before reporting completion. Added a focused UI contract regression; tests not run.\n\n## 2026-12-26 — Commands & Redeems migration preview ownership
 - Migration previews now belong to the exact destination mapping and profile revision that initiated them. Editing a destination, refreshing inventory, or starting a newer preview invalidates older in-flight results and disables import until a fresh preview succeeds.
 - Added a focused UI contract regression test. Tests not run in this change.
 
