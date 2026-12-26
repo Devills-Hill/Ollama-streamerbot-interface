@@ -29,6 +29,15 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_reward_mutations_force_fresh_catalog_and_recover_ambiguous_results(self):
+        source = self.commands_redeems_js
+        self.assertIn('await load(true);', source)
+        self.assertIn('Reward change acknowledgement was not confirmed.', source)
+        self.assertIn('Twitch confirms the reward update despite the missing acknowledgement.', source)
+        self.assertIn('Twitch still lists this reward. It was not confirmed deleted', source)
+        self.assertIn('Twitch no longer lists reward ', source)
+        self.assertIn('if(nativeBroadcasterId===broadcasterId)', source)
+
     def test_twitch_reward_refresh_bypasses_server_catalog_cache(self):
         source = self.commands_redeems_js
         self.assertIn("async function load(forceRewardRefresh=false)", source)
