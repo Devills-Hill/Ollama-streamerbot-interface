@@ -3186,3 +3186,47 @@ class TwitchEventSubMissingDeliveryIdentityTests(unittest.TestCase):
         self.assertEqual(client.diagnostics()["notifications"]["duplicates_suppressed"], 0)
         self.assertEqual(len(client._notification_delivery_ids), 0)
 
+
+
+class TwitchFollowDeliveryIdentityBoundaryTests(unittest.TestCase):
+    def test_follow_notification_rejects_control_characters_in_delivery_identity(self):
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.follow",
+                "subscription_version": "2",
+                "message_id": "delivery\\nforged",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "123",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "user_id": "456",
+                "user_login": "viewer",
+                "user_name": "Viewer",
+                "followed_at": "2026-12-24T12:00:00Z",
+            }},
+        }
+        with self.assertRaises(TwitchEventSubError):
+            normalize_follow_notification(frame, broadcaster_user_id="123")
+
+    def test_follow_notification_preserves_valid_opaque_delivery_identity(self):
+        frame = {
+            "metadata": {
+                "message_type": "notification",
+                "subscription_type": "channel.follow",
+                "subscription_version": "2",
+                "message_id": "delivery:opaque-1",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "123",
+                "broadcaster_user_login": "streamer",
+                "broadcaster_user_name": "Streamer",
+                "user_id": "456",
+                "user_login": "viewer",
+                "user_name": "Viewer",
+                "followed_at": "2026-12-24T12:00:00Z",
+            }},
+        }
+        normalized = normalize_follow_notification(frame, broadcaster_user_id="123")
+        self.assertEqual(normalized.delivery_id, "delivery:opaque-1")
