@@ -914,6 +914,35 @@ class RecoveryAuditStore:
                 }
         return latest
 
+    @staticmethod
+    def archive_only_assessments_from_archive(
+        archive: dict, idempotency_keys: list[str]
+    ) -> dict[str, dict]:
+        """Verify a portable audit-chain export and extract latest assertions."""
+        validated = _validate_recovery_archive(archive)
+        if (not isinstance(idempotency_keys, list) or len(idempotency_keys) > 50000
+                or any(not isinstance(key, str) or not 1 <= len(key) <= 128
+                       for key in idempotency_keys)):
+            raise ValueError("Archive assessment lookup identities are invalid.")
+        digests = {hashlib.sha256(key.encode("utf-8")).hexdigest() for key in idempotency_keys}
+        latest = {}
+        for record in validated["records"]:
+            if record["event"] != "native_action_invocation_archive_only_assessed":
+                continue
+            metadata = record["metadata"]
+            digest = metadata.get("candidate_sha256")
+            if digest not in digests:
+                continue
+            latest[digest] = {
+                "assessment": metadata.get("outcome"),
+                "archive_sha256": metadata.get("sha256"),
+                "audit_sequence": record["sequence"],
+                "audit_hash": record["hash"],
+                "recorded_at": record["timestamp"],
+                "assertion_verified": False,
+            }
+        return latest
+
     def export_archive(self, checkpoint: dict | None = None) -> dict:
         """Export a verified chain archive, optionally ending at a trusted checkpoint."""
         with self._guard():
