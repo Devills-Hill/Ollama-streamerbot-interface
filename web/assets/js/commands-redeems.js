@@ -370,7 +370,7 @@ async function loadRedemptions(rewardId, requestedCursor){
    const columns=["reward_id","redemption_id","status","user_name","user_login","user_input","redeemed_at"];
    const cell=value=>{
     let text=String(value??"");
-    const first=text.trimStart()[0];if(["=","+","@","-"].includes(first)||first==="\\t"||first==="\\r")text="'"+text;
+    const first=text.trimStart()[0];if(["=","+","@","-"].includes(first))text="'"+text;
     return '"'+text.replace(/"/g,'""')+'"';
    };
    const csv="\\uFEFF"+[columns.join(","),...items.map(item=>[
