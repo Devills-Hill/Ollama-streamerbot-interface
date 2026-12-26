@@ -6161,21 +6161,27 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(503, {"error": "Recovery checkpoint anchor storage is unavailable."})
                     return
                 try:
-                    result = RECOVERY_AUDIT_ANCHOR.pin(payload["checkpoint"], RECOVERY_AUDIT_STORE)
+                    supplied = RECOVERY_AUDIT_STORE.verify_checkpoint(payload["checkpoint"])
+                    if supplied.get("matched") is not True or supplied.get("checkpoint_is_current") is not True:
+                        raise RecoveryAuditIntegrityError("Only the current chain head can be rotated into the trusted anchor.")
+                    # Record the operator request first, then pin the resulting head.
+                    # Appending after pinning would immediately make the new anchor stale.
+                    append_audit_event("native_action_invocation_recovery_checkpoint_anchor_pin_requested",
+                                       {"sha256": payload["checkpoint"]["checkpoint_id"], "outcome": "operator_pin_requested"})
+                    current_checkpoint = RECOVERY_AUDIT_STORE.export_checkpoint()
+                    result = RECOVERY_AUDIT_ANCHOR.pin(current_checkpoint, RECOVERY_AUDIT_STORE)
                 except RecoveryAuditIntegrityError:
                     if RECOVERY_AUDIT_ANCHOR.snapshot().get("status") == "unavailable":
                         self.send_json(503, {"error": "Trusted checkpoint anchor storage is corrupt or unavailable; preserve it before recovery."})
                     else:
-                        self.send_json(409, {"error": "Checkpoint does not extend the trusted local recovery audit chain; no anchor change was made."})
+                        self.send_json(409, {"error": "Checkpoint is stale, does not match the current audit head, or cannot extend the trusted anchor; no anchor change was made."})
                     return
                 except ValueError:
                     self.send_json(400, {"error": "Checkpoint format or fingerprint is invalid."})
                     return
                 except OSError:
-                    self.send_json(503, {"error": "Checkpoint anchor could not be durably saved."})
+                    self.send_json(503, {"error": "Checkpoint anchor could not be durably saved; preserve the audit and anchor evidence."})
                     return
-                append_audit_event("native_action_invocation_recovery_checkpoint_anchor_pinned",
-                                   {"sha256": result["checkpoint_id"], "outcome": "operator_pinned"})
                 self.send_json(200, {"pinned": True, "anchor": result, "replayed": False})
                 return
             if self.path == "/api/v1/actions/invocations/idempotency-archive/bootstrap":
