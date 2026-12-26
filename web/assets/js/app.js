@@ -1150,8 +1150,14 @@ function renderNativeTwitchEventSub(runtime){
    const eventStreakCount=eventTrend?.current||0;
    const eventTrendLabel=eventTrend&&eventTrend.previous!==null?" · "+(eventTrend.delta>0?"↑":eventTrend.delta<0?"↓":"→")+Math.abs(eventTrend.delta)+" vs previous "+eventTrend.previousResult+" run ("+eventTrend.previous+")":"";
    const eventStreakLabel=eventStreakCount?" · streak "+eventStreakCount+" "+latestEventOutcome+eventTrendLabel:"";
-   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(lastRecovery?" · last recovery "+lastRecovery.result+" (attempt "+(Number(lastRecovery.attempt)||0)+")":"")+eventStreakLabel+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · attempt "+(Number(retryInfo.attempts)||0):"");
+   const retryStatus=retryInfo&&["idle","scheduled","manual_pending","running","exhausted"].includes(retryInfo.status)?retryInfo.status:null;
+   const retryAttempts=retryInfo&&Number.isInteger(Number(retryInfo.attempts))?Math.max(0,Math.min(5,Number(retryInfo.attempts))):0;
+   const retryDelay=retryInfo&&Number.isFinite(Number(retryInfo.next_retry_in))?Math.max(0,Math.min(3600,Number(retryInfo.next_retry_in))):null;
+   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(lastRecovery?" · last recovery "+lastRecovery.result+" (attempt "+(Number(lastRecovery.attempt)||0)+")":"")+eventStreakLabel+(retryStatus?" · retry "+retryStatus+" · attempt "+retryAttempts:"");
    if(eventStreakCount)detail.title=eventStreakCount+" consecutive "+latestEventOutcome+" outcomes for this event type in the selected history scope.";
+   if(retryStatus==="running")detail.title=(detail.title?detail.title+" ":"")+"Recovery is currently running.";
+   else if(retryStatus==="manual_pending")detail.title=(detail.title?detail.title+" ":"")+"A manual recovery request is queued.";
+   else if(retryStatus==="exhausted")detail.title=(detail.title?detail.title+" ":"")+"Automatic retries are exhausted; use Retry to schedule another attempt.";
    row.appendChild(detail);
    if(performance){
     const average=performance.durations.length?performance.durations.reduce((total,value)=>total+value,0)/performance.durations.length:null;
@@ -1160,7 +1166,14 @@ function renderNativeTwitchEventSub(runtime){
     const metrics=document.createElement("small");metrics.className="muted";metrics.textContent="Recovery · "+performance.attempts+" attempts · "+performance.recovered+" recovered · "+performance.failed+" failed · "+(performance.recovered/performance.attempts*100).toFixed(1)+"% success · avg "+format(average)+" · latest "+performance.latest.result+(Number.isInteger(Number(performance.latest.attempt))?" #"+Number(performance.latest.attempt):"")+(Number.isFinite(latestDuration)&&latestDuration>=0?" · "+format(latestDuration):"");
     metrics.style.display="block";metrics.style.flexBasis="100%";row.appendChild(metrics);
    }
-   if(retryInfo){const countdown=document.createElement("span");countdown.className="muted";countdown.dataset.eventsubDeadline=String(Date.now()+Math.max(0,Number(retryInfo.next_retry_in)||0)*1000);countdown.textContent=(Number(retryInfo.next_retry_in)||0).toFixed(1)+"s";row.appendChild(countdown);}
+   if(retryStatus==="scheduled"||retryStatus==="manual_pending"){
+    const countdown=document.createElement("span");countdown.className="muted";
+    if(retryDelay!==null){
+     countdown.dataset.eventsubDeadline=String(Date.now()+retryDelay*1000);
+     countdown.textContent="Next retry in "+retryDelay.toFixed(1)+"s";
+    }else countdown.textContent=retryStatus==="manual_pending"?"Manual retry queued":"Retry scheduled";
+    row.appendChild(countdown);
+   }
    if(event.status==="unavailable"){
     unavailable++;
     const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry";button.dataset.eventsubRetry="event";button.dataset.family=family;button.dataset.eventType=type;button.disabled=data.state!=="connected";button.title="Schedule an immediate retry for "+type+" without disconnecting Twitch.";row.appendChild(button);
