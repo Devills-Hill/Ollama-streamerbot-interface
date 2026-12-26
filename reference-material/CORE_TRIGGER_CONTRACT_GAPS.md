@@ -986,3 +986,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 EventSub reconciliation outcome contract:** response includes `outcomes`, one entry per desired signature, with status `matched`, `created`, `matched_after_conflict`, or `missing`; entries carry subscription ID when known. Existing `matched`, `missing`, `stale`, `unrelated`, `created`, and `conflicts_recovered` fields remain. A provider 409 is successful only when refreshed inventory identifies the exact enabled desired contract; otherwise bounded retry continues only while the signature remains missing, and ambiguous state fails closed.
 
+
+
+**2026-12-26 Optional EventSub partial-failure contract:** per desired type/version/condition, only an explicit `missing` outcome may be retried, at most once. `matched`, `created` and `matched_after_conflict` are terminal successes and are not resubmitted; permanent failures do not block sibling optional event types. Authentication, transient and shutdown errors remain session-level.
