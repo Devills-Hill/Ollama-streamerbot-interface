@@ -948,9 +948,10 @@ class ActionExecutionEngine:
                         # Keep result data in the invocation-local variable
                         # scope, making it available to subsequent steps and
                         # nested workflows without adding a global side channel.
-                        context.variables.set("last_result", outcome.result)
+                        published = {"last_result": outcome.result}
                         if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}", step_id):
-                            context.variables.set(f"step.{step_id}.result", outcome.result)
+                            published[f"step.{step_id}.result"] = outcome.result
+                        context.variables.set_many(published)
                     except (TypeError, ValueError):
                         status, message = ActionExecutionStatus.FAILED, "Sub-action returned an invalid result value."
                     else:
