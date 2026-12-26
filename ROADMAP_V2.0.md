@@ -1,3 +1,5 @@
+**2026-12-26 P2 Twitch runtime maintainability — implemented, untested:** restored function docstrings while retaining the early configured-status reset on all seven native Twitch lookup executors. This preserves introspection/documentation metadata without changing execution behavior.
+
 **2026-12-26 P2 Twitch lookup stale-status prevention — implemented, untested:** clear each configurable Twitch lookup's `<prefix>Found` flag before cancellation, adapter-availability and authorization checks, preventing a prior successful result from surviving a later unavailable lookup. Added unavailable-adapter regression coverage for aggregate counts.
 
 **2026-12-26 P2 Twitch lookup failure-state consistency — implemented, untested:** removed duplicate fixed-prefix writes in viewer/subscriber/follower permission failures and ensured latest-follower failures clear both configured and legacy `Found` flags. Added focused subscriber/follower lookup-failure regression coverage.
