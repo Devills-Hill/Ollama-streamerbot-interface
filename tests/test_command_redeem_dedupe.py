@@ -119,6 +119,17 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.claim("event")
 
+    def test_duplicate_json_keys_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            path.write_text(
+                '{"schema_version":1,"schema_version":1,'
+                '"revision":0,"fingerprints":[]}'
+            )
+            store = DurableDispatchDedupeStore(path)
+            with self.assertRaises(ValueError):
+                store.claim("event")
+
     def test_claim_and_release_reject_noncanonical_or_non_utf8_identities(self):
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
