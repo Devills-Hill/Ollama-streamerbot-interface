@@ -8155,6 +8155,17 @@ This overwrites saved policies with the live scheduler values. The running sched
    const archiveHistoryNote=document.createElement("p");archiveHistoryNote.className="muted";
    archiveHistoryNote.textContent="Read-only historical identities present in the verified external archive but absent from the active journal. Pending/running snapshots are shown as interrupted because their execution outcome is unknown. This view never restores, retries or replays work.";
    archiveHistorySection.append(archiveHistoryNote);
+   const archiveReviewButton=document.createElement("button");archiveReviewButton.type="button";archiveReviewButton.textContent="Record review of archive-only history";
+   const archiveReviewStatus=document.createElement("p");archiveReviewStatus.className="muted";
+   archiveReviewButton.addEventListener("click",async()=>{
+    archiveReviewButton.disabled=true;archiveReviewStatus.textContent="Recording review receipt in the recovery audit…";
+    try{
+     const receipt=await api("/api/v1/actions/invocations/idempotency-archive/review",{method:"POST",body:JSON.stringify({confirmation:"REVIEW_ARCHIVE_ONLY_HISTORY"})});
+     archiveReviewStatus.textContent="Review receipt recorded · "+receipt.reviewed_count+" archive-only identities · audit sequence "+receipt.audit_sequence+" · SHA-256 "+receipt.archive_sha256+". No records were changed or replayed.";
+    }catch(error){archiveReviewStatus.textContent="Review receipt failed: "+error.message}
+    finally{archiveReviewButton.disabled=false}
+   });
+   archiveHistorySection.append(archiveReviewButton,archiveReviewStatus);
    try{
     const archiveHistory=await api("/api/v1/actions/invocations/idempotency-archive/history?limit=100");
     if(archiveHistory.status==="not_configured"){
