@@ -1,3 +1,7 @@
+## 2026-12-26 — Twitch follow delivery identity validation
+- Native EventSub follow normalization now rejects delivery IDs containing control characters, invalid Unicode surrogates, empty values or oversized text using the shared bounded text validator. Valid opaque Twitch delivery IDs remain unchanged.
+- Added focused regression coverage for malformed and valid follow delivery identities. Tests not run.
+
 ## 2026-12-26 — Dashboard redemption synchronization visibility
 - Native provider lifecycle diagnostics now render Twitch redemption reconciliation state, last attempt, last successful sync, bounded result counts and authorization-required failures. The provider retains the last successful timestamp across failed attempts. Added registry regression coverage; tests not run.
 
