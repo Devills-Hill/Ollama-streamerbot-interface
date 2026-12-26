@@ -108,6 +108,21 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.claim("event")
 
+    def test_claim_and_release_reject_noncanonical_or_non_utf8_identities(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            invalid = (
+                "", " leading", "trailing ", "control\\n", "delete\\x7f",
+                "surrogate\\ud800", "x" * 257, None, 123,
+            )
+            for event_id in invalid:
+                with self.subTest(event_id=repr(event_id)):
+                    with self.assertRaises(ValueError):
+                        store.claim(event_id)
+                    with self.assertRaises(ValueError):
+                        store.release(event_id)
+            self.assertEqual(store.snapshot()["revision"], 0)
+
     def test_release_allows_retry_before_handler_admission(self):
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
