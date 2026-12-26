@@ -66,5 +66,27 @@ class SubCounterScopeTests(unittest.TestCase):
         self.assertEqual(self.store.get("channel-123")["count"], MAX_COUNTER)
 
 
+    def test_import_rejects_boolean_schema_version(self):
+        snapshot = self.store.export_channel("channel-123")
+        snapshot["schema_version"] = True
+        with self.assertRaisesRegex(ValueError, "format or version"):
+            self.store.import_channel("channel-123", snapshot)
+        self.assertEqual(self.store.get("channel-123")["count"], 0)
+
+    def test_import_rejects_mapping_subclasses_at_trust_boundary(self):
+        class DictSubclass(dict):
+            pass
+        snapshot = DictSubclass(self.store.export_channel("channel-123"))
+        with self.assertRaisesRegex(ValueError, "envelope"):
+            self.store.import_channel("channel-123", snapshot)
+
+    def test_import_rejects_boolean_counter_values_without_mutation(self):
+        snapshot = self.store.export_channel("channel-123")
+        snapshot["counter"]["count"] = True
+        with self.assertRaisesRegex(ValueError, "Counter count"):
+            self.store.import_channel("channel-123", snapshot)
+        self.assertEqual(self.store.get("channel-123")["count"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
