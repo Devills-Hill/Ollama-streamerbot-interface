@@ -450,6 +450,48 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_set_path_updates_copy_and_creates_nested_objects(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"user": {"name": "Ada"}}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("set-path", "core.json.set-path", {
+                "source_name": "payload", "target_name": "updated",
+                "path": "user.profile.city", "value": "The Hague",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("payload").value, {"user": {"name": "Ada"}})
+        self.assertEqual(context.lookup("updated").value, {
+            "user": {"name": "Ada", "profile": {"city": "The Hague"}},
+        })
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "payload", "target_name": "updated",
+            "path": "user.profile.city", "updated": True,
+        })
+
+    def test_core_json_set_path_rejects_non_object_parent_and_honors_cancellation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"user": ["Ada"]}})
+        failed = ActionExecutionEngine(registry).execute(action([
+            step("set-path", "core.json.set-path", {
+                "source_name": "payload", "target_name": "updated",
+                "path": "user.name", "value": "Lin",
+            }),
+        ]), context=context)
+        self.assertEqual(failed.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("updated").found)
+        cancellation = threading.Event()
+        cancellation.set()
+        cancelled = ActionExecutionEngine(registry).execute(action([
+            step("set-path", "core.json.set-path", {
+                "source_name": "payload", "target_name": "updated",
+                "path": "user.name", "value": "Lin",
+            }),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+
     def test_core_json_array_append_writes_new_array_without_mutating_source(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
