@@ -376,6 +376,30 @@ def test_obs_manager_reports_client_factory_failure_and_clears_on_recovery():
     assert recovered["last_error"] == ""
 
 
+
+def test_obs_client_rejects_unsafe_host_and_non_callable_callbacks():
+    import pytest
+    from obs_event_client import OBSWebSocketEventClient
+
+    for host in ("host/path", "host?query", "host#fragment", "user@host", "bad\\nhost", "x" * 254):
+        with pytest.raises(ValueError, match="host"):
+            OBSWebSocketEventClient(
+                host, 4455, "", connection_id="invalid-host",
+                on_event=lambda _event: None,
+            )
+    with pytest.raises(ValueError, match="callbacks"):
+        OBSWebSocketEventClient(
+            "localhost", 4455, "", connection_id="invalid-callback",
+            on_event=None,
+        )
+    with pytest.raises(ValueError, match="callbacks"):
+        OBSWebSocketEventClient(
+            "localhost", 4455, "", connection_id="invalid-state-callback",
+            on_event=lambda _event: None, on_state=False,
+        )
+
+
+
 def test_obs_client_rejects_non_finite_timeout_and_backoff_values():
     import math
     import pytest
