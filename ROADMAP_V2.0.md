@@ -6326,3 +6326,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Runtime outbound chat delivery contract validation
 - General chat, event-reaction and proactive output now require a genuine DeliveryResult for the requested platform. Malformed or cross-platform acknowledgements are recorded as unknown and never counted as delivered. Valid non-sent statuses retain their actual classification instead of being mislabeled as transport exceptions. Added focused regression tests; tests added but not executed.
+
+
+## 2026-12-26 — Runtime chat settings authorization boundary
+- General runtime chat now fails closed when the initial settings provider raises or returns a non-mapping value. It records a sanitized authorization-blocked diagnostic, accounts for the suppressed delivery, and never selects or invokes a provider using unverifiable output permissions. Added focused regression coverage for raised and malformed settings; tests not executed.
