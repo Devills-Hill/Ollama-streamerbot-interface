@@ -60,7 +60,18 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
                 tokens = shlex.split(argument_text, comments=True)
             except ValueError:
                 continue
-            operands = [token for token in tokens if not token.startswith("--")]
+            # Docker COPY options are a prefix, not arbitrary tokens to remove
+            # from the operand list. Preserve legitimate source names beginning
+            # with "--" after the option prefix has ended.
+            option_index = 0
+            while option_index < len(tokens) and tokens[option_index].startswith("--"):
+                option = tokens[option_index]
+                if option == "--from":
+                    # The value is a separate token in this spelling.
+                    option_index += 2
+                    continue
+                option_index += 1
+            operands = tokens[option_index:]
         for source in operands[:-1]:
             normalized = str(PurePosixPath(source))
             if normalized.startswith("../") or normalized == "..":
