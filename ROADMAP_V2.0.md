@@ -5129,3 +5129,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub-targeted redemption queue reconciliation — implemented, untested:** redemption revision polling now inspects the privacy-minimized last event and schedules a coalesced queue refresh only when the event belongs to the reward currently open. Bursts are collapsed into one refresh after a short debounce; reconnect and periodic authoritative reconciliation remain as fallbacks. Hidden tabs and active mutations are not interrupted, and switching reward clears pending refresh work. Browser tests not run.
+
+
+**2026-12-26 Bounded Twitch redemption EventSub journal — implemented, untested:** runtime sync snapshots now retain the latest 64 privacy-minimized redemption lifecycle markers, each tagged with its revision. The dashboard can detect a missed-event gap and reconcile from Helix rather than waiting for the periodic fallback; relevant reward events still use coalesced targeted refresh. Added a focused runtime test for bounded retention, monotonic revisions and exclusion of redemption IDs/reward titles. Tests not run.
