@@ -5860,6 +5860,20 @@ void initialiseDashboardAccess();
     subtype.addEventListener("change",()=>{draft.event_types=Array.from(subtype.selectedOptions).map(option=>option.value)});
     subtypeWrap.append(subtype);row.append(subtypeWrap);
     readConfig=()=>{const result={};["platform","channel_id","actor_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});if(draft.tier)result.tier=draft.tier;if(typeof draft.is_gift==="boolean")result.is_gift=draft.is_gift;if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...new Set(draft.event_types)];return result};
+   }else if(trigger.type==="timer.interval"){
+    const draft={...trigger.config};
+    const wrap=make("label","Interval seconds (5–86400)");
+    const input=make("input");input.type="number";input.min="5";input.max="86400";input.step="1";
+    input.inputMode="numeric";input.value=draft.interval_seconds===undefined?"60":String(draft.interval_seconds);
+    wrap.append(input);row.append(wrap);
+    row.append(make("p","The first tick occurs after one full interval. Missed ticks are not replayed. Scheduling runs only while connected, live and permitted by runtime safety interlocks."));
+    readConfig=()=>{
+     const raw=input.value.trim();
+     if(!/^[0-9]+$/.test(raw))throw new Error("Enter a whole-number interval from 5 to 86400 seconds.");
+     const seconds=Number(raw);
+     if(!Number.isSafeInteger(seconds)||seconds<5||seconds>86400)throw new Error("Interval must be from 5 to 86400 seconds.");
+     return {interval_seconds:seconds};
+    };
    }else if(trigger.type.startsWith("obs.")){
     const draft={...trigger.config};
     const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);return input};
