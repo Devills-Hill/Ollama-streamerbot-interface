@@ -1240,7 +1240,11 @@ class NativeActionService:
                 return StepExecutionOutcome("Local signal configuration is invalid.")
             if not delivered:
                 return StepExecutionOutcome("Local signal was not delivered (no waiter or queue capacity reached).")
-            return None
+            return StepExecutionOutcome(result={
+                "name": config["name"], "delivered": True,
+                "queuedWhenUnmatched": config.get("queue_signal", True),
+                "payloadKeys": sorted(payload.keys()),
+            }, has_result=True)
 
         def wait_local_signal(config, context, cancellation):
             try:
@@ -1263,7 +1267,9 @@ class NativeActionService:
                 context.variables.set("signalName", config["name"])
             except (TypeError, ValueError):
                 return StepExecutionOutcome("Local signal arguments could not be assigned to execution variables.")
-            return None
+            return StepExecutionOutcome(result={
+                "name": config["name"], "received": True, "payload": payload,
+            }, has_result=True)
 
         def quote_outputs(context, quote):
             context.variables.set("quoteTimestamp", quote["timestamp"])
