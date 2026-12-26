@@ -5045,3 +5045,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Native Twitch redemption list selection invalidation hardened.
 
 - Hardened native raid source-channel trigger filter validation.
+
+- Bounded native action trigger filter lengths.
