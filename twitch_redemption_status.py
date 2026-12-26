@@ -130,7 +130,7 @@ class TwitchRedemptionStatusStore:
                 raise ValueError("A canonical provider identity is required.")
         if not broadcaster_id.isdigit() or not reward_id.isdigit():
             raise ValueError("Twitch account and reward IDs must be numeric.")
-        if status not in _STATUSES - {"unfulfilled"}:
+        if type(status) is not str or status not in _STATUSES - {"unfulfilled"}:
             raise ValueError("A terminal redemption status is required.")
         if (type(updated_at) is not str or len(updated_at) > 64
                 or any(ord(ch) < 32 or ord(ch) == 127 for ch in updated_at)):
@@ -186,9 +186,9 @@ class TwitchRedemptionStatusStore:
         for value in (broadcaster_id, redemption_id, reward_id):
             if not self._identity(value):
                 raise ValueError("A canonical provider identity is required.")
-        if not broadcaster_id.isdigit() or not reward_id.isdigit() or status not in _STATUSES:
+        if (not broadcaster_id.isdigit() or not reward_id.isdigit()\n                or type(status) is not str or status not in _STATUSES):
             raise ValueError("Helix redemption state is invalid.")
-        if type(updated_at) is not str or len(updated_at) > 64:
+        if (type(updated_at) is not str or len(updated_at) > 64\n                or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in updated_at)):
             raise ValueError("Helix redemption timestamp is invalid.")
         key = broadcaster_id + ":" + redemption_id
         with self._guard():
