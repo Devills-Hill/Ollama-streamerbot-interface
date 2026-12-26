@@ -8053,8 +8053,22 @@ This overwrites saved policies with the live scheduler values. The running sched
    }else if(candidateTemps.status==="unavailable"){
     const note=document.createElement("p");note.className="muted";note.textContent="Abandoned candidate temporary-file inventory is unavailable. No cleanup or automatic recovery was attempted.";invocationRoot.append(note);
    }
+   const watcherEvents=records.filter(item=>typeof item.idempotency_key==="string"&&item.idempotency_key.startsWith("file-watcher:"));
+   const watcherSection=document.createElement("section");watcherSection.className="card";watcherSection.style.margin="8px 0";
+   const watcherHeading=document.createElement("strong");watcherHeading.textContent="File watcher delivery identities · "+watcherEvents.length+" retained";watcherSection.append(watcherHeading);
+   const watcherExplanation=document.createElement("p");watcherExplanation.className="muted";
+   watcherExplanation.textContent="These durable event identities prevent duplicate queue admission while their journal records are retained. An interrupted or pending-at-crash record has an unknown execution outcome and is never automatically replayed. Acknowledgement records review only; it does not retry or clear the identity.";
+   watcherSection.append(watcherExplanation);
+   for(const event of watcherEvents.slice(-100).reverse()){
+    const item=document.createElement("p");item.className="muted";
+    const digest=event.idempotency_key.slice("file-watcher:".length);
+    item.textContent="Event "+digest.slice(0,16)+"… · "+event.status+" · action "+event.action_id+" · job "+event.job_id+(event.acknowledged_at?" · reviewed "+event.acknowledged_at:"");
+    watcherSection.append(item);
+   }
+   if(watcherEvents.length>100){const cap=document.createElement("p");cap.className="muted";cap.textContent="Showing the latest 100 retained watcher identities; journal retains "+watcherEvents.length+".";watcherSection.append(cap);}
+   invocationRoot.append(watcherSection);
    const summary=document.createElement("p");summary.className="muted";
-   summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+(data.retained??records.length)+" retained. Automatic replay: disabled.";
+   summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+watcherEvents.length+" watcher identities · "+(data.retained??records.length)+" retained. Automatic replay: disabled.";
    invocationRoot.append(summary);
    for(const item of interrupted){
     const row=document.createElement("div");row.className="card";row.style.margin="8px 0";
