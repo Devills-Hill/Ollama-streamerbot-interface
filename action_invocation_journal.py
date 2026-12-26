@@ -1005,11 +1005,14 @@ class ActionInvocationJournal:
             raise ValueError("Review page must be positive and page size must be between 1 and 100.")
         anchor = None
         if cursor is not None:
-            if (not isinstance(cursor, str) or len(cursor) > 128 or cursor.count("|") != 1):
+            if (not isinstance(cursor, str) or len(cursor) > 160 or cursor.count("|") != 2):
                 raise ValueError("Review cursor is invalid.")
-            stamp, reference = cursor.split("|", 1)
-            if (len(reference) != 64 or any(ch not in "0123456789abcdef" for ch in reference)):
+            revision_text, stamp, reference = cursor.split("|", 2)
+            if (not revision_text.isdigit() or len(revision_text) > 19
+                    or len(reference) != 64
+                    or any(ch not in "0123456789abcdef" for ch in reference)):
                 raise ValueError("Review cursor is invalid.")
+            cursor_revision = int(revision_text)
             try:
                 _parse_utc_timestamp(stamp)
             except (TypeError, ValueError):
@@ -1017,6 +1020,8 @@ class ActionInvocationJournal:
             anchor = (stamp, reference)
         with self._guard():
             doc = self._read()
+            if anchor is not None and doc["revision"] != cursor_revision:
+                raise ValueError("Review records changed while browsing; refresh the list to continue.")
             records = []
             for item in doc["records"]:
                 if item["status"] != "interrupted":
@@ -1033,7 +1038,7 @@ class ActionInvocationJournal:
                 selected = records[:page_size]
                 has_more = len(records) > len(selected)
                 next_cursor = (
-                    selected[-1]["updated_at"] + "|" + selected[-1]["reference"]
+                    str(doc["revision"]) + "|" + selected[-1]["updated_at"] + "|" + selected[-1]["reference"]
                     if has_more and selected else None
                 )
                 return {"status": "healthy", "revision": doc["revision"], "records": selected,
