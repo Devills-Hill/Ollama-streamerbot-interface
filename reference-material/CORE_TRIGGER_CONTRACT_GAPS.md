@@ -959,3 +959,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Twitch EventSub identity projection:** validated broadcaster IDs are now the only IDs exposed for follow, subscription, ad-break and stream lifecycle events, and must equal `event.channel_id`. Follow/subscription actors and ad-break requesters require bounded numeric IDs plus valid broadcaster scope. Incoming raid destination must match event scope and source identity must be numeric; raw invalid IDs are never copied into compatibility variables. Implementation correction included after detecting self-referential validation initialization in the prior change. Verification deferred.
 
+
+**2026-12-26 Twitch chat projection:** invalid chat identity scope suppresses all identity compatibility fields including `userType`, and omits role rather than manufacturing a viewer role. With valid identity, role derives only from validated badge evidence and defaults to viewer when no elevated badge exists. Verification deferred.
+
