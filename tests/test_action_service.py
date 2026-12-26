@@ -65,6 +65,63 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_membership_group_add_remove_use_verified_invoking_identity(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                safety = {"_native_action_safety_check": lambda: True}
+                created = service.executors.get("membership.group.create")(
+                    {"name": "VIP"}, ExecutionContext(metadata=safety), threading.Event(),
+                )
+                group_id = created.result["groupId"]
+                identity = {
+                    "provider": "twitch", "platform": "twitch", "account_id": "broadcaster-1",
+                    "actor_id": "viewer-7", "key": "twitch:twitch:broadcaster-1:viewer-7",
+                }
+                context = ExecutionContext(arguments={"actor_identity": identity}, metadata=safety)
+                added = service.executors.get("membership.group.add_member")(
+                    {"group_id": group_id}, context, threading.Event(),
+                )
+                self.assertEqual(added.result, {
+                    "groupId": group_id, "operation": "add", "changed": True,
+                })
+                self.assertEqual(len(service.membership_group_store.snapshot()["groups"][0]["members"]), 1)
+                removed = service.executors.get("membership.group.remove_member")(
+                    {"group_id": group_id}, context, threading.Event(),
+                )
+                self.assertEqual(removed.result, {
+                    "groupId": group_id, "operation": "remove", "changed": True,
+                })
+                self.assertEqual(service.membership_group_store.snapshot()["groups"][0]["members"], [])
+            finally:
+                service.shutdown()
+
+    def test_membership_group_member_change_rejects_unverified_identity(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                created = service.membership_group_store.create_group("VIP")
+                context = ExecutionContext(
+                    arguments={"actor_id": "forged-viewer"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("membership.group.add_member")(
+                    {"group_id": created["id"]}, context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+                self.assertIn("verified", outcome.message)
+                self.assertEqual(service.membership_group_store.snapshot()["groups"][0]["members"], [])
+            finally:
+                service.shutdown()
+
     def test_operator_input_answer_publishes_structured_result(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
