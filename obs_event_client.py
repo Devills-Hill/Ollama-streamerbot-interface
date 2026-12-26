@@ -248,3 +248,112 @@ class OBSWebSocketEventClient:
                 "event_data": event_data,
             }
             _safe_callback(self.on_event, event)
+
+
+class OBSConnectionManager:
+    """Own and reconcile the configured OBS event client for one runtime."""
+
+    def __init__(
+        self,
+        *,
+        on_event: Callable[[dict[str, Any]], None],
+        on_state: Callable[[str, dict[str, Any]], None] | None = None,
+        client_factory: Callable[..., OBSWebSocketEventClient] = OBSWebSocketEventClient,
+    ) -> None:
+        if not callable(on_event):
+            raise ValueError("OBS event callback is required.")
+        self.on_event = on_event
+        self.on_state = on_state
+        self.client_factory = client_factory
+        self._lock = threading.RLock()
+        self._client: OBSWebSocketEventClient | None = None
+        self._fingerprint: tuple[str, int, str] | None = None
+        self._last_error = ""
+
+    @property
+    def state(self) -> str:
+        with self._lock:
+            return self._client.state if self._client is not None else "disabled"
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            client = self._client
+            return {
+                "configured": client is not None,
+                "connection_id": client.connection_id if client is not None else None,
+                "state": client.state if client is not None else "disabled",
+                "generation": client.generation if client is not None else 0,
+                "last_error": self._last_error,
+            }
+
+    def reconcile(self, config: dict[str, Any] | None) -> bool:
+        if config is None:
+            config = {}
+        if not isinstance(config, dict):
+            raise ValueError("OBS connection configuration must be an object.")
+        host = config.get("host", "")
+        if host is None:
+            host = ""
+        if not isinstance(host, str):
+            raise ValueError("OBS host must be text.")
+        host = host.strip()
+        if not host:
+            self.stop()
+            return False
+        port = config.get("port", 4455)
+        password = config.get("password", "")
+        connection_id = config.get("connection_id", "default")
+        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise ValueError("OBS port must be between 1 and 65535.")
+        if not isinstance(password, str) or len(password.encode("utf-8")) > 4096:
+            raise ValueError("OBS password must be bounded text.")
+        if (not isinstance(connection_id, str) or not connection_id.strip()
+                or len(connection_id) > 256):
+            raise ValueError("OBS connection ID must be stable, non-empty text.")
+        connection_id = connection_id.strip()
+        fingerprint = (host, port, password)
+        with self._lock:
+            if self._fingerprint == fingerprint and self._client is not None:
+                return False
+            previous = self._client
+            if previous is not None:
+                previous.stop(timeout=5.0)
+            client = self.client_factory(
+                host, port, password,
+                connection_id=connection_id,
+                on_event=self.on_event,
+                on_state=self._handle_state,
+            )
+            self._client = client
+            self._fingerprint = fingerprint
+            self._last_error = ""
+            try:
+                client.start()
+            except Exception:
+                self._client = None
+                self._fingerprint = None
+                raise
+        return True
+
+    def _handle_state(self, state: str, details: dict[str, Any]) -> None:
+        if state == "reconnecting":
+            with self._lock:
+                self._last_error = str(details.get("error", "ConnectionError"))[:80]
+        elif state == "connected":
+            with self._lock:
+                self._last_error = ""
+        if self.on_state is not None:
+            try:
+                self.on_state(state, details)
+            except Exception:
+                pass
+
+    def stop(self) -> None:
+        with self._lock:
+            client = self._client
+            if client is None:
+                self._fingerprint = None
+                return
+            client.stop(timeout=5.0)
+            self._client = None
+            self._fingerprint = None
