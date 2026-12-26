@@ -3335,7 +3335,8 @@ class TwitchEventSubWebSocketClient:
                     old = candidate
                     candidate = replacement
                     replacement = None
-                    self._session_id = new_id
+                    # _subscribe() already published the new session ID and
+                    # generation atomically with its readiness transition.
                     self._keepalive_timeout = timeout
                     # Retire through the shared close fence. If stop() has
                     # already started closing this socket, it observes that
