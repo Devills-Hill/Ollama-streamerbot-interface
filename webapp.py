@@ -6124,6 +6124,17 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self.send_json(200, result)
                 return
+            if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/history/verify":
+                if not isinstance(payload, dict) or set(payload) != {"history"}:
+                    self.send_json(400, {"error": "A single exported checkpoint-history document is required."})
+                    return
+                try:
+                    result = RecoveryAuditAnchorStore.verify_exported_history(payload["history"])
+                except (ValueError, TypeError, KeyError):
+                    self.send_json(400, {"error": "Checkpoint history export failed schema, size, fingerprint or hash-chain validation."})
+                    return
+                self.send_json(200, result)
+                return
             if self.path == "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview":
                 if not isinstance(payload, dict) or set(payload) != {"checkpoint"}:
                     self.send_json(400, {"error": "An independently retained checkpoint object is required."})
