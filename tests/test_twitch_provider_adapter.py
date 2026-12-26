@@ -109,7 +109,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             completed = threading.Event()
             results = []
             def reconcile():
-                results.append({"checked": 0, "reconciled": 0, "unchanged": 0, "missing": 0})
+                results.append({"checked": 0, "reconciled": 0, "unchanged": 0, "not_in_status_filter": 0, "missing": 0})
                 completed.set()
                 return results[-1]
             adapter.reconcile_reward_redemptions = reconcile
@@ -211,13 +211,42 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with patch("twitch_provider_adapter.requests.get", return_value=response) as request:
                 result = adapter.reconcile_reward_redemptions()
             self.assertEqual(result, {
-                "checked": 1, "reconciled": 1, "unchanged": 0, "missing": 0,
+                "checked": 1, "reconciled": 1, "unchanged": 0,
+                "not_in_status_filter": 0, "missing": 0,
             })
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "fulfilled")
             self.assertEqual(request.call_args.kwargs["params"][-1], ("id", "redemption-1"))
             self.assertIn(("status", "FULFILLED"), request.call_args.kwargs["params"])
             response.close.assert_called_once()
+
+    def test_reconciliation_counts_other_statuses_as_filter_misses_not_missing_records(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", status="unfulfilled", delivery_id="initial-delivery",
+            )
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": []}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                result = adapter.reconcile_reward_redemptions()
+            self.assertEqual(result["not_in_status_filter"], 1)
+            # Retained only as a deprecated compatibility alias.
+            self.assertEqual(result["missing"], 1)
+            self.assertEqual(result["checked"], 0)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "unfulfilled")
 
     def test_helix_reconciliation_rotates_required_status_filter_and_rejects_mismatch(self):
         import json
