@@ -379,6 +379,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["redeemer_display_name"], "Viewer")
         self.assertEqual(received[0].context["redeemed_at"], "2026-12-24T12:00:00Z")
 
+    def test_native_twitch_reward_dedupes_by_redemption_across_transport_redeliveries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            from command_redeem_dedupe import DurableDispatchDedupeStore
+
+            service = NativeDispatchService(
+                dedupe_store=DurableDispatchDedupeStore(Path(directory) / "dedupe.json"))
+            profile = valid_profile(
+                id="twitch:12345:redeem:42000", kind="redeem",
+                display_name="Hydrate", template="Hydrate {user}!",
+            )
+            reward = {"id": "42000", "title": "Hydrate", "cost": 100}
+            context = {
+                "channel": "12345", "provider_redemption_id": "opaque-redemption-7",
+                "redeemer_user_id": "234567", "user_id": "234567",
+            }
+            self.assertEqual(service.submit_twitch_reward_event(
+                "eventsub-delivery-first", reward, context, [profile]), (True, "queued"))
+            self.assertEqual(service.submit_twitch_reward_event(
+                "eventsub-delivery-retry", reward, context, [profile]), (False, "duplicate"))
+            self.assertEqual(service.queue.size, 1)
+            received = []
+            self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+            self.assertEqual(len(received), 1)
+            self.assertEqual(received[0].context["provider_delivery_id"],
+                             "eventsub-delivery-first")
+
     def test_native_twitch_admission_accepts_ai_and_allowlisted_builtin_profiles(self):
         service = NativeDispatchService()
         ai_profile = valid_profile(display_name="!hello", mode="ai_prompt",
