@@ -5846,3 +5846,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Clock-independent dispatch worker health
 - Replaced wall-clock timestamp ordering as the source of worker health with an explicit synchronized degraded flag. Clock adjustments can no longer leave a recovered worker incorrectly marked degraded; historical timestamps and error counts remain diagnostic only.
 - Added regression coverage simulating wall-clock rollback across a failed and successful dispatch. Tests added; not executed.
+
+
+## 2026-12-26 — Dispatch service test module structure
+- Moved the unittest entry point to the end of the service test module so the final processor-failure regression remains discoverable when the file is run directly. No production behavior changed. Test execution still pending.
