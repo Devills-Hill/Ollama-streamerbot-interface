@@ -384,12 +384,17 @@ class OBSConnectionManager:
                     self._client = None
                     self._fingerprint = None
                     self._last_error = ""
-        client = self.client_factory(
-            host, port, password,
-            connection_id=connection_id,
-            on_event=self.on_event,
-            on_state=self._handle_state,
-        )
+        try:
+            client = self.client_factory(
+                host, port, password,
+                connection_id=connection_id,
+                on_event=self.on_event,
+                on_state=self._handle_state,
+            )
+        except Exception as factory_error:
+            with self._lock:
+                self._last_error = f"create:{type(factory_error).__name__}"[:80]
+            raise
         with self._lock:
             self._client = client
             self._fingerprint = fingerprint
