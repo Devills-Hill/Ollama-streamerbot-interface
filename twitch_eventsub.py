@@ -1720,6 +1720,18 @@ class TwitchEventSubWebSocketClient:
         finally:
             self._lifecycle_lock.release()
 
+    def _notification_diagnostics_snapshot(self):
+        """Return bounded notification admission counters without event payloads."""
+        with self._notification_lock:
+            return {
+                "admitted": self._notification_admitted,
+                "rejected": self._notification_rejected,
+                "callback_errors": self._notification_callback_errors,
+                "duplicates_suppressed": self._notification_duplicate_count,
+                "deduplication_cache_size": len(self._notification_delivery_ids),
+                "deduplication_cache_limit": self._notification_deduplication_limit,
+            }
+
     def diagnostics(self):
         """Return bounded, non-sensitive transport and shutdown diagnostics."""
         with self._socket_lock:
@@ -1820,6 +1832,7 @@ class TwitchEventSubWebSocketClient:
             },
             "subscription_revocations": subscription_revocations,
             "session_generation": session_generation,
+            "notifications": self._notification_diagnostics_snapshot(),
             "optional_recovery_history": optional_recovery_history,
             "optional_recovery_history_archive": optional_recovery_history_archive,
         }
