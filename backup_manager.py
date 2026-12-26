@@ -448,7 +448,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
     # archive lock while producing the pre-restore safety checkpoint.
     # Keep restore transaction moves anchored to pinned directory descriptors.
     # Fail closed rather than falling back to pathname-based replacement.
-    required_dir_fd = (os.open, os.stat, os.rename)
+    required_dir_fd = (os.open, os.stat, os.rename, os.mkdir, os.unlink)
     if not all(operation in os.supports_dir_fd for operation in required_dir_fd):
         raise RuntimeError("This platform cannot safely perform descriptor-relative backup restores.")
 
@@ -515,29 +515,61 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             # state are local security controls, not restorable snapshot data.
                             if record["path"] in {"web-ui-token", "emergency-stop.json", "allowed-networks.json", "runtime.log", "recovery-audit-checkpoint-anchor.json"}:
                                 continue
-                            target = stage.joinpath(*relative.parts)
-                            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                            source = archive.extractfile(record["path"])
-                            if source is None:
-                                raise ValueError("A backup file could not be read.")
-                            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                            if hasattr(os, "O_NOFOLLOW"):
-                                flags |= os.O_NOFOLLOW
-                            fd = os.open(target, flags, 0o600)
+                            # Resolve/create each staging parent beneath the pinned
+                            # stage descriptor. No archive path component is ever
+                            # followed through a pathname or a symbolic link.
+                            parent_fd = stage_fd
+                            owned_parent_fd = False
                             try:
-                                with os.fdopen(fd, "wb") as output:
-                                    while True:
-                                        chunk = source.read(1024 * 1024)
-                                        if not chunk:
-                                            break
-                                        output.write(chunk)
-                                    output.flush()
-                                    os.fsync(output.fileno())
-                            except Exception:
-                                target.unlink(missing_ok=True)
-                                raise
-                            os.chmod(target, 0o600)
-                            restored_file_count += 1
+                                for component in relative.parts[:-1]:
+                                    created = False
+                                    try:
+                                        os.mkdir(component, mode=0o700, dir_fd=parent_fd)
+                                        created = True
+                                    except FileExistsError:
+                                        pass
+                                    if created:
+                                        os.fsync(parent_fd)
+                                    child_fd = os.open(component, directory_flags, dir_fd=parent_fd)
+                                    if owned_parent_fd:
+                                        os.close(parent_fd)
+                                    parent_fd = child_fd
+                                    owned_parent_fd = True
+
+                                source = archive.extractfile(record["path"])
+                                if source is None:
+                                    raise ValueError("A backup file could not be read.")
+                                flags = (
+                                    os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                                    | getattr(os, "O_NOFOLLOW", 0)
+                                    | getattr(os, "O_CLOEXEC", 0)
+                                )
+                                file_fd = os.open(relative.parts[-1], flags, 0o600, dir_fd=parent_fd)
+                                try:
+                                    with os.fdopen(file_fd, "wb") as output, source:
+                                        file_fd = -1
+                                        while True:
+                                            chunk = source.read(1024 * 1024)
+                                            if not chunk:
+                                                break
+                                            output.write(chunk)
+                                        output.flush()
+                                        os.fchmod(output.fileno(), 0o600)
+                                        os.fsync(output.fileno())
+                                    os.fsync(parent_fd)
+                                except Exception:
+                                    if file_fd >= 0:
+                                        os.close(file_fd)
+                                    try:
+                                        os.unlink(relative.parts[-1], dir_fd=parent_fd)
+                                        os.fsync(parent_fd)
+                                    except FileNotFoundError:
+                                        pass
+                                    raise
+                                restored_file_count += 1
+                            finally:
+                                if owned_parent_fd:
+                                    os.close(parent_fd)
 
                 # Refuse to manipulate any pre-existing symlink in the data tree.
                 for current, dirs, names in os.walk(data_dir, followlinks=False):
