@@ -114,6 +114,55 @@ class NativeActionFileWatcherScheduler:
         fd = self._open_state_directory()
         os.close(fd)
 
+    def _read_state_file(self, name: str, limit: int, label: str) -> bytes | None:
+        """Read a private state file through one pinned directory descriptor."""
+        directory_fd = self._open_state_directory()
+        file_fd = -1
+        try:
+            try:
+                file_fd = os.open(
+                    name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                    | getattr(os, "O_CLOEXEC", 0), dir_fd=directory_fd)
+            except FileNotFoundError:
+                return None
+            before = os.fstat(file_fd)
+            if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+                    or before.st_size > limit
+                    or (os.name == "posix" and
+                        (before.st_uid != os.geteuid() or stat.S_IMODE(before.st_mode) & 0o077))):
+                raise ValueError(f"{label} is unsafe or oversized.")
+            chunks = []
+            total = 0
+            while total <= limit:
+                chunk = os.read(file_fd, min(65536, limit + 1 - total))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+            raw = b"".join(chunks)
+            after = os.fstat(file_fd)
+            try:
+                current = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+            except OSError as exc:
+                raise ValueError(f"{label} path changed while being read.") from exc
+            identity_before = (before.st_dev, before.st_ino, before.st_size,
+                               before.st_mtime_ns, before.st_ctime_ns)
+            identity_after = (after.st_dev, after.st_ino, after.st_size,
+                              after.st_mtime_ns, after.st_ctime_ns)
+            identity_path = (current.st_dev, current.st_ino)
+            if (len(raw) != before.st_size or len(raw) > limit
+                    or identity_after != identity_before
+                    or identity_path != identity_before[:2]
+                    or not stat.S_ISREG(current.st_mode) or current.st_nlink != 1
+                    or (os.name == "posix" and
+                        (current.st_uid != os.geteuid() or stat.S_IMODE(current.st_mode) & 0o077))):
+                raise ValueError(f"{label} changed while being read.")
+            return raw
+        finally:
+            if file_fd >= 0:
+                os.close(file_fd)
+            os.close(directory_fd)
+
     def _acquire_process_lock(self) -> None:
         """Enforce one watcher owner per shared checkpoint/outbox directory."""
         if self._process_lock_fd is not None or self._process_lock_path is None:
@@ -181,103 +230,78 @@ class NativeActionFileWatcherScheduler:
     def _load_checkpoint(self):
         if self._checkpoint_path is None:
             return {}
-        try:
-            fd = os.open(self._checkpoint_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                         | getattr(os, "O_CLOEXEC", 0))
-        except FileNotFoundError:
+        raw = self._read_state_file(
+            self._checkpoint_path.name, 2_000_000, "Watcher checkpoint")
+        if raw is None:
             return {}
         try:
-            info = os.fstat(fd)
-            if (not stat.S_ISREG(info.st_mode) or info.st_size > 2_000_000 or info.st_nlink != 1
-                    or (os.name == "posix" and
-                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
-                raise ValueError("Watcher checkpoint is unsafe or oversized.")
-            raw = b""
-            while len(raw) <= 2_000_000:
-                part = os.read(fd, min(65536, 2_000_001 - len(raw)))
-                if not part:
-                    break
-                raw += part
-            after = os.fstat(fd)
+                    def unique_object(pairs):
+            result = {}
+            for name, value in pairs:
+                if name in result:
+                    raise ValueError("Watcher checkpoint contains duplicate keys.")
+                result[name] = value
+            return result
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+                         parse_constant=lambda value: (_ for _ in ()).throw(ValueError("Invalid checkpoint number.")))
+        if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "sources"}
+                or type(doc["schema_version"]) is not int or doc["schema_version"] != 1
+                or type(doc["revision"]) is not int
+                or not 0 <= doc["revision"] <= (2**63 - 1) or not isinstance(doc["sources"], list)
+                or len(doc["sources"]) > 256):
+            raise ValueError("Watcher checkpoint schema is invalid.")
+        restored = {}
+        count = 0
+        for source in doc["sources"]:
+            if not isinstance(source, dict) or set(source) != {"selector", "path", "filter", "entries"}:
+                raise ValueError("Watcher checkpoint source is invalid.")
+            key_values = (source["selector"], source["path"], source["filter"])
+            if not all(isinstance(part, str) and part and len(part) <= 512 for part in key_values):
+                raise ValueError("Watcher checkpoint key is invalid.")
+            selector, source_path, source_filter = key_values
+            if (selector not in {"default", "Any"}
+                    and (selector.strip() != selector
+                         or selector.casefold() == "any"
+                         or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}", selector))):
+                raise ValueError("Watcher checkpoint selector is invalid.")
             try:
-                path_info = os.stat(self._checkpoint_path, follow_symlinks=False)
-            except OSError as exc:
-                raise ValueError("Watcher checkpoint path changed while being read.") from exc
-            if (len(raw) != info.st_size or len(raw) > 2_000_000
-                    or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-                    or (path_info.st_dev, path_info.st_ino) != (info.st_dev, info.st_ino)
-                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1
-                    or (os.name == "posix" and
-                        (path_info.st_uid != os.geteuid() or stat.S_IMODE(path_info.st_mode) & 0o077))):
-                raise ValueError("Watcher checkpoint changed while being read.")
-            def unique_object(pairs):
-                result = {}
-                for name, value in pairs:
-                    if name in result:
-                        raise ValueError("Watcher checkpoint contains duplicate keys.")
-                    result[name] = value
-                return result
-            doc = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
-                             parse_constant=lambda value: (_ for _ in ()).throw(ValueError("Invalid checkpoint number.")))
-            if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "sources"}
-                    or type(doc["schema_version"]) is not int or doc["schema_version"] != 1
-                    or type(doc["revision"]) is not int
-                    or not 0 <= doc["revision"] <= (2**63 - 1) or not isinstance(doc["sources"], list)
-                    or len(doc["sources"]) > 256):
-                raise ValueError("Watcher checkpoint schema is invalid.")
-            restored = {}
-            count = 0
-            for source in doc["sources"]:
-                if not isinstance(source, dict) or set(source) != {"selector", "path", "filter", "entries"}:
-                    raise ValueError("Watcher checkpoint source is invalid.")
-                key_values = (source["selector"], source["path"], source["filter"])
-                if not all(isinstance(part, str) and part and len(part) <= 512 for part in key_values):
-                    raise ValueError("Watcher checkpoint key is invalid.")
-                selector, source_path, source_filter = key_values
-                if (selector not in {"default", "Any"}
-                        and (selector.strip() != selector
-                             or selector.casefold() == "any"
-                             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}", selector))):
-                    raise ValueError("Watcher checkpoint selector is invalid.")
+                if "/".join(self._parts(source_path)) != source_path:
+                    raise ValueError("Non-canonical source path.")
+            except ValueError as exc:
+                raise ValueError("Watcher checkpoint source path is invalid.") from exc
+            if (not source_filter or len(source_filter) > 128
+                    or any(ord(char) < 32 or ord(char) == 127 for char in source_filter)):
+                raise ValueError("Watcher checkpoint filter is invalid.")
+            key = key_values
+            entries = {}
+            if not isinstance(source["entries"], list):
+                raise ValueError("Watcher checkpoint entries are invalid.")
+            for entry in source["entries"]:
+                if (not isinstance(entry, list) or len(entry) != 5 or not isinstance(entry[0], str)
+                        or not entry[0] or len(entry[0]) > 4096
+                        or any(type(value) is not int for value in entry[1:])
+                        or any(value < 0 or value > (1 << 63) - 1 for value in entry[1:4])
+                        or entry[4] < -(1 << 63) or entry[4] > (1 << 63) - 1):
+                    raise ValueError("Watcher checkpoint entry is invalid.")
+                relative_entry = entry[0]
                 try:
-                    if "/".join(self._parts(source_path)) != source_path:
-                        raise ValueError("Non-canonical source path.")
+                    if "/".join(self._parts(relative_entry)) != relative_entry:
+                        raise ValueError("Non-canonical entry path.")
                 except ValueError as exc:
-                    raise ValueError("Watcher checkpoint source path is invalid.") from exc
-                if (not source_filter or len(source_filter) > 128
-                        or any(ord(char) < 32 or ord(char) == 127 for char in source_filter)):
-                    raise ValueError("Watcher checkpoint filter is invalid.")
-                key = key_values
-                entries = {}
-                if not isinstance(source["entries"], list):
-                    raise ValueError("Watcher checkpoint entries are invalid.")
-                for entry in source["entries"]:
-                    if (not isinstance(entry, list) or len(entry) != 5 or not isinstance(entry[0], str)
-                            or not entry[0] or len(entry[0]) > 4096
-                            or any(type(value) is not int for value in entry[1:])
-                            or any(value < 0 or value > (1 << 63) - 1 for value in entry[1:4])
-                            or entry[4] < -(1 << 63) or entry[4] > (1 << 63) - 1):
-                        raise ValueError("Watcher checkpoint entry is invalid.")
-                    relative_entry = entry[0]
-                    try:
-                        if "/".join(self._parts(relative_entry)) != relative_entry:
-                            raise ValueError("Non-canonical entry path.")
-                    except ValueError as exc:
-                        raise ValueError("Watcher checkpoint entry path is invalid.") from exc
-                    if relative_entry != source_path and not relative_entry.startswith(source_path.rstrip("/") + "/"):
-                        raise ValueError("Watcher checkpoint entry is outside its source path.")
-                    if relative_entry in entries:
-                        raise ValueError("Watcher checkpoint contains duplicate file paths.")
-                    entries[entry[0]] = tuple(entry[1:])
-                count += len(entries)
-                if count > self.MAX_ENTRIES * 256 or key in restored:
-                    raise ValueError("Watcher checkpoint capacity or uniqueness check failed.")
-                restored[key] = entries
-            self._checkpoint_revision = doc["revision"]
-            return restored
+                    raise ValueError("Watcher checkpoint entry path is invalid.") from exc
+                if relative_entry != source_path and not relative_entry.startswith(source_path.rstrip("/") + "/"):
+                    raise ValueError("Watcher checkpoint entry is outside its source path.")
+                if relative_entry in entries:
+                    raise ValueError("Watcher checkpoint contains duplicate file paths.")
+                entries[entry[0]] = tuple(entry[1:])
+            count += len(entries)
+            if count > self.MAX_ENTRIES * 256 or key in restored:
+                raise ValueError("Watcher checkpoint capacity or uniqueness check failed.")
+            restored[key] = entries
+        self._checkpoint_revision = doc["revision"]
+        return restored
         finally:
-            os.close(fd)
+        os.close(fd)
 
     MAX_OUTBOX_RECORDS = 4096
     MAX_OUTBOX_BYTES = 2_000_000
@@ -301,41 +325,12 @@ class NativeActionFileWatcherScheduler:
         """Load bounded delivery evidence; unresolved pre-crash admissions become unknown."""
         if self._outbox_path is None:
             return
-        try:
-            fd = os.open(self._outbox_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                         | getattr(os, "O_CLOEXEC", 0))
-        except FileNotFoundError:
+        raw = self._read_state_file(
+            self._outbox_path.name, self.MAX_OUTBOX_BYTES, "Watcher delivery outbox")
+        if raw is None:
             self._outbox_records = {}
             self._outbox_revision = 0
             return
-        try:
-            info = os.fstat(fd)
-            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                    or info.st_size > self.MAX_OUTBOX_BYTES
-                    or (os.name == "posix" and
-                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
-                raise ValueError("Watcher delivery outbox is unsafe or oversized.")
-            raw = b""
-            while len(raw) <= self.MAX_OUTBOX_BYTES:
-                part = os.read(fd, min(65536, self.MAX_OUTBOX_BYTES + 1 - len(raw)))
-                if not part:
-                    break
-                raw += part
-            after = os.fstat(fd)
-            try:
-                path_info = os.stat(self._outbox_path, follow_symlinks=False)
-            except OSError as exc:
-                raise ValueError("Watcher delivery outbox path changed while being read.") from exc
-            if (len(raw) != info.st_size or len(raw) > self.MAX_OUTBOX_BYTES
-                    or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-                    or (path_info.st_dev, path_info.st_ino) != (info.st_dev, info.st_ino)
-                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1
-                    or (os.name == "posix" and
-                        (path_info.st_uid != os.geteuid() or stat.S_IMODE(path_info.st_mode) & 0o077))):
-                raise ValueError("Watcher delivery outbox changed while being read.")
-        finally:
-            os.close(fd)
 
         def unique_object(pairs):
             result = {}
