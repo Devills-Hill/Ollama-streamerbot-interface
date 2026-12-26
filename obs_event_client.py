@@ -33,6 +33,14 @@ def _safe_callback(callback: Callable[..., Any] | None, *args: Any) -> None:
         return
 
 
+def _close_quietly(connection: Any) -> None:
+    """Best-effort socket retirement must not interrupt lifecycle cleanup."""
+    try:
+        connection.close()
+    except BaseException:
+        return
+
+
 def _authentication_response(password: str, authentication: Any) -> str | None:
     if authentication is None:
         return None
@@ -129,10 +137,7 @@ class OBSWebSocketEventClient:
             connection = self._socket
             thread = self._thread
         if connection is not None:
-            try:
-                connection.close()
-            except Exception:
-                pass
+            _close_quietly(connection)
         if thread is not None and thread is not threading.current_thread():
             thread.join(float(timeout))
             if thread.is_alive():
@@ -190,11 +195,7 @@ class OBSWebSocketEventClient:
             # cannot clean up this socket until _connect() returns it.
             # Retire partially configured transports here before propagating
             # the original setup failure into the reconnect loop.
-            try:
-                connection.close()
-            except BaseException:
-                # Cleanup must not mask the original setup interruption.
-                pass
+            _close_quietly(connection)
             raise
         return connection
 
@@ -252,10 +253,7 @@ class OBSWebSocketEventClient:
                     if self._socket is connection:
                         self._socket = None
                 if connection is not None:
-                    try:
-                        connection.close()
-                    except Exception:
-                        pass
+                    _close_quietly(connection)
             if self._stop.is_set():
                 break
             self._stop.wait(backoff)
