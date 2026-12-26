@@ -13,10 +13,11 @@ import random
 import re
 import tempfile
 import threading
+import uuid
 from pathlib import Path
 from contextlib import contextmanager
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from action_definitions import ActionDefinitionStore
@@ -722,13 +723,32 @@ class NativeActionService:
             if config.get("persisted", True) and not execution_safety_check(context, cancellation, safety_check)():
                 return StepExecutionOutcome("Persistent global update was blocked by runtime safety policy.")
             try:
-                if config.get("persisted", True) and not execution_safety_check(context, cancellation, safety_check)():
+                scope = config.get("scope", "global")
+                persisted = config.get("persisted", True)
+                identity = global_user_identity(context) if scope == "user" else None
+                name = config["name"]
+                found, previous = self.global_variable_store.get(
+                    name, scope=scope, persisted=persisted, user_identity=identity,
+                )
+                if persisted and not execution_safety_check(context, cancellation, safety_check)():
                     return StepExecutionOutcome("Persistent global update was blocked by runtime safety policy.")
-                self.global_variable_store.set(
-                    config["name"], config.get("value"), scope=config.get("scope", "global"),
-                    persisted=config.get("persisted", True),
-                    user_identity=global_user_identity(context) if config.get("scope", "global") == "user" else None,
-                    mode=config.get("mode", "set"))
+                updated = self.global_variable_store.set(
+                    name, config.get("value"), scope=scope, persisted=persisted,
+                    user_identity=identity, mode=config.get("mode", "set"))
+                event = NormalizedEvent(
+                    provider="native", platform="local", event_type="global.variable.changed",
+                    channel_id=None, actor_id=None, occurred_at=datetime.now(timezone.utc).isoformat(),
+                    delivery_id=f"global-variable:{uuid.uuid4().hex}",
+                    data={
+                        "name": name, "scope": scope, "persisted": persisted,
+                        "operation": "updated" if found else "created",
+                        "old_value": previous if found else None, "new_value": updated,
+                    },
+                )
+                self.dispatch_event(
+                    event,
+                    safety_check=execution_safety_check(context, cancellation, safety_check),
+                )
             except (KeyError, TypeError, ValueError, OSError, OverflowError):
                 return StepExecutionOutcome("Global variable could not be updated; verify scope, identity and store health.")
             return None
