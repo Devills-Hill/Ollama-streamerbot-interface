@@ -1,4 +1,7 @@
 
+## 2026-12-26 — EventSub dashboard diagnostics
+- Native provider diagnostics now display EventSub connection-health status and actionable issue guidance, plus admitted/rejected/consumer-error/duplicate notification counters and history-storage state. This makes local delivery failures visible without exposing event payloads or delivery identifiers. Frontend syntax/tests not executed.
+
 ## 2026-12-26 — EventSub history-storage health
 - Connection health now reports degraded when durable notification/recovery history storage is unavailable, with operator guidance explaining that delivery may continue while restart-surviving history and deduplication are at risk. Added a focused health regression; tests added but not executed.
 
