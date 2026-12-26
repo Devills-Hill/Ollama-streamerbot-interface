@@ -231,6 +231,7 @@
    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" id="file-watchers-save" disabled>Save watcher</button><button type="button" id="file-watchers-delete" class="secondary" disabled>Delete watcher</button></div>
    <p id="file-watchers-status" class="muted" role="status" aria-live="polite">Load the registry to begin.</p>
    <p class="muted">Triggers select a watcher by its exact name, or select <code>Any</code> to subscribe to all enabled registered watchers. Deleting or disabling a watcher stops its source; review dependent action triggers before doing so.</p>
+   <hr><h3>Repair action trigger references</h3><p class="muted">Missing, disabled or mismatched named selectors are listed here. Repair updates only the selected trigger to use an enabled watcher.</p><div id="file-watchers-repair-list" class="grid" aria-live="polite"><span class="muted">Loading reference diagnostics…</span></div>
   </div>
  </div>
 </section>
