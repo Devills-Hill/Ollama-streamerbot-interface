@@ -130,6 +130,36 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertNotIn("private response detail", result.detail)
         self.assertTrue(response.closed)
 
+    def test_unexpected_response_status_error_is_unknown_and_sanitized(self):
+        class BrokenStatusResponse(FakeResponse):
+            @property
+            def status_code(self):
+                raise RuntimeError("private status accessor detail")
+
+            @status_code.setter
+            def status_code(self, value):
+                self._status_code = value
+
+        response = BrokenStatusResponse()
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("private status accessor detail", result.detail)
+        self.assertTrue(response.closed)
+
+    def test_unexpected_response_body_error_is_unknown_and_sanitized(self):
+        class BrokenBodyResponse(FakeResponse):
+            def iter_content(self, chunk_size=4096):
+                raise RuntimeError("private body reader detail")
+                yield b""
+
+        response = BrokenBodyResponse()
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("private body reader detail", result.detail)
+        self.assertTrue(response.closed)
+
     def test_rejected_http_response_is_closed_without_reading_body(self):
         response = FakeResponse(status=403, chunks=[b"must not parse"])
         sender, _, _ = self.make_sender(response)
