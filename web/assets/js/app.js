@@ -1081,7 +1081,14 @@ function renderNativeTwitchEventSub(runtime){
    const retryInfo=retryDetails[family+":"+type]&&typeof retryDetails[family+":"+type]==="object"?retryDetails[family+":"+type]:null;
    const row=document.createElement("div");row.className="row";row.style.justifyContent="space-between";row.style.marginTop="8px";
    const recoveryKey=family+":"+type,lastRecovery=latestRecovery.get(recoveryKey),performance=recoveryPerformance.get(recoveryKey);
-   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(lastRecovery?" · last recovery "+lastRecovery.result+" (attempt "+(Number(lastRecovery.attempt)||0)+")":"")+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · attempt "+(Number(retryInfo.attempts)||0):"");row.appendChild(detail);
+   const eventOutcomes=recoveryHistory.slice().reverse().filter(entry=>entry&&typeof entry==="object"&&entry.family===family&&entry.event_type===type&&(entry.result==="recovered"||entry.result==="failed"));
+   const latestEventOutcome=eventOutcomes[0]?.result||null;
+   const eventStreakEnd=latestEventOutcome?eventOutcomes.findIndex(entry=>entry.result!==latestEventOutcome):0;
+   const eventStreakCount=latestEventOutcome?(eventStreakEnd<0?eventOutcomes.length:eventStreakEnd):0;
+   const eventStreakLabel=eventStreakCount?" · streak "+eventStreakCount+" "+latestEventOutcome:"";
+   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(lastRecovery?" · last recovery "+lastRecovery.result+" (attempt "+(Number(lastRecovery.attempt)||0)+")":"")+eventStreakLabel+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · attempt "+(Number(retryInfo.attempts)||0):"");
+   if(eventStreakCount)detail.title=eventStreakCount+" consecutive "+latestEventOutcome+" outcomes for this event type in the selected history scope.";
+   row.appendChild(detail);
    if(performance){
     const average=performance.durations.length?performance.durations.reduce((total,value)=>total+value,0)/performance.durations.length:null;
     const latestDuration=Number(performance.latest.duration_ms);
