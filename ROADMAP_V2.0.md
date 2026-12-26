@@ -5502,3 +5502,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS payload traversal work bound
 - Tightened iterative nested payload validation so pending traversal entries are bounded before enqueueing, preventing wide nested arrays/maps from creating a large temporary work queue.
 - Added a positive-path test proving valid nested JSON payloads still reach the callback with their generation metadata. Tests not run.
+
+- Native OBS runtime callbacks now verify the active manager connection ID and transport generation before normalization/Action dispatch, with regression coverage for stale identities, stale generations, and the valid delivery path.
