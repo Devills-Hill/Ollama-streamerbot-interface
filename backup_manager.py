@@ -588,6 +588,13 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             os.close(child_fd)
                         os.rmdir(entry_name, dir_fd=parent_fd)
                     else:
+                        # Recheck the directory entry immediately before unlink.
+                        # unlinkat never follows a symlink, but without this check
+                        # a swapped name could still cause deletion of a replacement.
+                        current = os.stat(entry_name, dir_fd=parent_fd, follow_symlinks=False)
+                        if ((current.st_dev, current.st_ino, stat.S_IFMT(current.st_mode))
+                                != (entry_stat.st_dev, entry_stat.st_ino, stat.S_IFMT(entry_stat.st_mode))):
+                            raise RuntimeError("Restore transaction entry was replaced during cleanup.")
                         os.unlink(entry_name, dir_fd=parent_fd)
 
                 def remove_directory_contents(directory_fd):
@@ -776,7 +783,13 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             os.close(child_fd)
                         os.rmdir(entry_name, dir_fd=parent_fd)
                     else:
-                        # unlink() removes a symlink itself and never follows it.
+                        # unlink() does not follow symlinks. Revalidate the
+                        # entry identity first so an observed substitution is
+                        # preserved for recovery rather than deleted.
+                        current = os.stat(entry_name, dir_fd=parent_fd, follow_symlinks=False)
+                        if ((current.st_dev, current.st_ino, stat.S_IFMT(current.st_mode))
+                                != (entry_stat.st_dev, entry_stat.st_ino, stat.S_IFMT(entry_stat.st_mode))):
+                            raise RuntimeError("Installed restore entry was replaced during cleanup.")
                         os.unlink(entry_name, dir_fd=parent_fd)
 
                 cleanup_error = None
