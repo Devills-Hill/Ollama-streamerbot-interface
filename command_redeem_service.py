@@ -349,13 +349,13 @@ class NativeDispatchService:
         if not command.startswith("!") or len(command) > 160:
             return False, "not_a_command"
         channel_id = context.get("channel") if isinstance(context, dict) else None
-        if not isinstance(channel_id, str) or not channel_id.isdigit() or len(channel_id) > 64:
+        if not isinstance(channel_id, str) or not re.fullmatch(r"[0-9]{1,64}", channel_id):
             return False, "account_identity_missing"
         # EventSub's verified chat actor is the identity used by permission
         # resolution and per-user cooldowns. Never admit a command with an
         # absent/malformed actor (which would otherwise share an empty key).
         actor_id = context.get("user_id")
-        if not isinstance(actor_id, str) or not actor_id.isdigit() or len(actor_id) > 32:
+        if not isinstance(actor_id, str) or not re.fullmatch(r"[0-9]{1,32}", actor_id):
             return False, "actor_identity_missing"
         roles = context.get("roles", [])
         if (not isinstance(roles, list) or len(roles) > 16
@@ -397,7 +397,7 @@ class NativeDispatchService:
         if not isinstance(reward, dict):
             return False, "invalid_reward"
         reward_id = reward.get("id")
-        if not isinstance(reward_id, str) or not reward_id.isdigit() or len(reward_id) > 64:
+        if not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id):
             return False, "reward_identity_missing"
         # This service is a domain boundary and must not rely solely on an
         # upstream adapter having validated the reward. Keep the reward fields
@@ -435,8 +435,7 @@ class NativeDispatchService:
                 or any(ord(char) < 32 or ord(char) == 127 for char in redemption_id)):
             return False, "redemption_identity_missing"
         redeemer_id = event_context.get("redeemer_user_id", event_context.get("user_id"))
-        if (not isinstance(redeemer_id, str) or not redeemer_id.isdigit()
-                or len(redeemer_id) > 32):
+        if (not isinstance(redeemer_id, str) or not re.fullmatch(r"[0-9]{1,32}", redeemer_id)):
             return False, "redeemer_identity_missing"
         # DispatchGate keys per-user cooldowns and permission checks from
         # context.user_id. Normalize the verified redemption actor into that
