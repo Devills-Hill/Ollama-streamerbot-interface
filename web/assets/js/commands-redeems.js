@@ -313,6 +313,11 @@ async function loadRedemptions(rewardId, requestedCursor){
   const request={action:"list",reward_id:rewardId,status:redemptionStatus,first:50};if(cursor)request.after=cursor;
   const data=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify(request)});
   if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
+  if(!data||!Array.isArray(data.redemptions)
+      ||(data.next_cursor!==null&&data.next_cursor!==undefined
+        &&(typeof data.next_cursor!=="string"||!data.next_cursor||data.next_cursor.length>512))){
+   throw new Error("The redemption queue returned an invalid page.");
+  }
   redemptionLastListAt=Date.now();
   panel.replaceChildren();const heading=document.createElement("h3");heading.textContent=redemptionStatus.charAt(0)+redemptionStatus.slice(1).toLowerCase()+" reward redemptions";panel.append(heading);
   const filterWrap=document.createElement("div");filterWrap.className="grid";
@@ -383,8 +388,10 @@ async function loadRedemptions(rewardId, requestedCursor){
   applySearch();updateSelection();
   const paging=document.createElement("div");paging.style.marginTop="8px";
   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous page";previous.disabled=redemptionPageIndex<=0;previous.onclick=()=>{if(redemptionPageIndex>0){redemptionPageIndex--;loadRedemptions(rewardId,redemptionCursors[redemptionPageIndex]);}};
-  const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next page";next.disabled=!data.next_cursor;next.onclick=()=>{if(data.next_cursor){redemptionCursors=redemptionCursors.slice(0,redemptionPageIndex+1);redemptionCursors.push(data.next_cursor);redemptionPageIndex++;loadRedemptions(rewardId,data.next_cursor);}};
+  const cursorLoop=!!data.next_cursor&&redemptionCursors.includes(data.next_cursor);
+  const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next page";next.disabled=!data.next_cursor||cursorLoop;next.onclick=()=>{if(data.next_cursor&&!cursorLoop){redemptionCursors=redemptionCursors.slice(0,redemptionPageIndex+1);redemptionCursors.push(data.next_cursor);redemptionPageIndex++;loadRedemptions(rewardId,data.next_cursor);}};
   const page=document.createElement("span");page.textContent=" Page "+(redemptionPageIndex+1)+" ";paging.append(previous,page,next);panel.append(paging);
+  if(cursorLoop){const warning=document.createElement("p");warning.className="muted";warning.textContent="Twitch returned a repeated page cursor. Pagination stopped to prevent a loop; refresh the queue to retry.";panel.append(warning);}
  }catch(error){if(loadToken===redemptionLoadToken)panel.textContent="Could not load redemptions: "+error.message;}
 }
 async function loadHistory(profileId,offset=0){
