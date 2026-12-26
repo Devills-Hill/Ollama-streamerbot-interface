@@ -405,3 +405,8 @@ Corrected the filter guard so it rejects actual NUL characters and backslashes, 
 ### Watcher checkpoint source-key contract alignment (2026-12-26)
 
 Persisted source selectors now validate against the legacy/default, reserved `Any`, or safe registry watcher-name forms. Filters now match the registry's 128-character limit and reject ASCII control characters and path separators. This aligns checkpoint evidence validation with the authoritative registry schema. Invalid evidence fails closed; no replay, repair or pruning. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher checkpoint selector canonicalization (2026-12-26)
+
+Aligned persisted checkpoint selector validation with the authoritative registry: non-reserved watcher names must already be whitespace-canonical, and case-insensitive spellings of reserved `Any` are rejected. Only exact `Any` remains valid as the selector wildcard. This prevents checkpoint evidence from encoding selector keys that registry validation would normalize or reject. Invalid evidence fails closed; no repair, replay or pruning. No tests/builds/compilation/browser checks were run.
