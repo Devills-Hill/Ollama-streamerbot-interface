@@ -4882,3 +4882,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 - P1 Twitch EventSub: added a bounded per-session recovery history for optional subscription repairs; records event family/type, recovered/failed outcome, attempt and sanitized reason, retaining the latest 32 entries. Exposed through runtime diagnostics and dashboard.
+
+
+- P1 Twitch EventSub: dashboard recovery history now supports all/recovered/failed filtering and each subscription row shows its latest recovery outcome.
