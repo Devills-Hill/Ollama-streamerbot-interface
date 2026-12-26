@@ -1,3 +1,7 @@
+## 2026-12-26 — Preserve stopping state until EventSub socket cleanup completes
+- Worker exit no longer publishes a misleading `stopped` state while owned sockets or close workers remain pending; shutdown diagnostics stay consistent until cleanup is complete.
+- Added a focused regression for worker exit with an in-flight close worker. Tests not run.
+
 ## 2026-12-26 — Close sockets that connect during shutdown
 - EventSub now retains ownership when a connection completes after shutdown has begun, allowing the worker's cleanup path to close the late socket rather than silently abandoning it.
 - Added a focused late-publication retirement regression. Tests not run.
