@@ -48,6 +48,21 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                 store.apply_update(broadcaster_id="123", redemption_id="r",
                                    reward_id="789", status="canceled", delivery_id="d2")
 
+    def test_helix_reconciliation_updates_only_known_redemptions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            store.apply_update(broadcaster_id="123", redemption_id="r-1",
+                               reward_id="456", status="fulfilled", delivery_id="d1")
+            self.assertEqual(len(store.tracked()), 1)
+            self.assertEqual(store.reconcile_status(
+                broadcaster_id="123", redemption_id="r-1", reward_id="456",
+                status="canceled", updated_at="2026-12-26T12:00:00+00:00"),
+                "reconciled")
+            self.assertEqual(store.get("123", "r-1")["status"], "canceled")
+            self.assertEqual(store.reconcile_status(
+                broadcaster_id="123", redemption_id="unknown", reward_id="456",
+                status="fulfilled", updated_at="now"), "unknown")
+
     def test_add_state_is_not_accepted_as_an_update(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
