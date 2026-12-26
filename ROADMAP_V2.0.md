@@ -6419,3 +6419,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Concurrent redemption reconciliation coverage
 - Added a two-thread regression that holds the first Helix request in flight while a second reconciliation call reserves its batch, proving the cursor lock assigns distinct tracked redemption IDs rather than duplicating work. Tests not executed.
+
+
+## 2026-12-27 — Redemption reconciliation cursor lifecycle
+- Prune per-reward round-robin item cursors when a reward no longer has tracked unfulfilled redemptions, preventing stale cursor state from accumulating as reward catalogs churn. Added a focused regression; tests not executed.
