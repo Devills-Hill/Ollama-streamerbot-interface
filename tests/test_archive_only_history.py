@@ -27,6 +27,25 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
                        idempotency_key="provider:three")
         return journal
 
+    def test_audit_assessment_snapshot_returns_chain_boundary_with_assessments(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = RecoveryAuditStore(Path(directory) / "audit.jsonl")
+            store.append("native_action_invocation_archive_only_assessed", {
+                "candidate_sha256": hashlib.sha256(b"provider:one").hexdigest(),
+                "sha256": "a" * 64,
+                "outcome": "outcome_unknown",
+            })
+            snapshot = store.archive_only_assessments_snapshot(["provider:one"])
+            self.assertEqual(snapshot["audit_sequence"], 1)
+            self.assertEqual(snapshot["audit_head"], snapshot["assessments"][
+                hashlib.sha256(b"provider:one").hexdigest()
+            ]["audit_hash"])
+            self.assertEqual(
+                store.archive_only_assessments(["provider:one"]),
+                snapshot["assessments"],
+            )
+
     def test_archive_history_pages_are_bound_to_verified_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
