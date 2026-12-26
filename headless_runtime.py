@@ -3626,6 +3626,36 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return self._queue_event(runtime_event, connection_generation=connection_generation,
                                  admission_timeout=0.0)
 
+    def _handle_queued_compatibility_event(self, event: dict[str, Any], generation: int) -> bool:
+        """Consume a queued Streamer.bot event only if its type remains subscribed."""
+        connection = self.connection
+        if connection is None:
+            return False
+        # Subscribe holds this same lock until its acknowledgement is committed.
+        # A queued event either completes before an update starts, or waits and
+        # observes the post-acknowledgement subscription set.
+        with connection._subscription_lock:
+            if not self._is_current_runtime_event(generation):
+                return False
+            source = event.get("source")
+            event_type = event.get("type")
+            allowed = (
+                isinstance(source, str) and isinstance(event_type, str)
+                and any(
+                    isinstance(key, str) and key.casefold() == source.casefold()
+                    and isinstance(names, list)
+                    and any(isinstance(name, str) and name.casefold() == event_type.casefold()
+                            for name in names)
+                    for key, names in connection.subscriptions.items()
+                )
+            )
+            if not allowed:
+                with self._lock:
+                    self._dropped_events += 1
+                return False
+            self._handle_event(event, generation)
+            return True
+
     def _is_current_runtime_event(self, generation: int) -> bool:
         """Accept events for the active runtime session, independent of provider transport state."""
         if self.stop_event.is_set():
@@ -3644,33 +3674,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     provider_scope = event.get("provider_scope") if isinstance(event, dict) else None
                     if (isinstance(provider_scope, dict)
                             and provider_scope.get("provider") == "streamerbot"):
-                        # Serialize consumption with Subscribe updates. An event
-                        # already being handled completes before an update starts;
-                        # queued events wait for the acknowledgement and are then
-                        # checked against the newly committed subscription set.
-                        connection = self.connection
-                        if connection is None:
-                            continue
-                        with connection._subscription_lock:
-                            if self._is_current_runtime_event(generation):
-                                source = event.get("source")
-                                event_type = event.get("type")
-                                subscriptions = connection.subscriptions
-                                allowed = (
-                                    isinstance(source, str) and isinstance(event_type, str)
-                                    and any(
-                                        isinstance(key, str) and key.casefold() == source.casefold()
-                                        and isinstance(names, list)
-                                        and any(isinstance(name, str) and name.casefold() == event_type.casefold()
-                                                for name in names)
-                                        for key, names in subscriptions.items()
-                                    )
-                                )
-                                if allowed:
-                                    self._handle_event(event, generation)
-                                else:
-                                    with self._lock:
-                                        self._dropped_events += 1
+                        self._handle_queued_compatibility_event(event, generation)
                     else:
                         self._handle_event(event, generation)
             except BaseException as exc:
