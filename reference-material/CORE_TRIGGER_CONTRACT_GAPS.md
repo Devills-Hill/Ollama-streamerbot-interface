@@ -1,3 +1,5 @@
+**2026-12-26 watcher contract hardening:** following the stable bounded file read, the scheduler re-resolves the sandbox-relative path and requires it to still identify the same regular file version before projecting changed-file content variables. This prevents an open descriptor to a renamed/unlinked inode from being reported as the current path's contents. A narrow race after final revalidation remains; this is not a transactional snapshot or lossless watcher.
+
 **2026-12-26 watcher contract hardening:** changed-file `fileSize`, `empty`, `lineCount`, `lineN` and `lineEscapedN` variables are now projected only if the opened file still matches the scan's device/inode/size/mtime identity and remains unchanged through a bounded exact-length read. Concurrent mutation or replacement suppresses content variables; files above 1 MB remain metadata-only. This avoids mixing bytes from a newer file version with an older detected event. This remains polling-based and untested; no guarantee of observing transient changes.
 
 # Core trigger catalogue contract gaps
