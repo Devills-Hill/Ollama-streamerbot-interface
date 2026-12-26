@@ -450,9 +450,19 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
             or not isinstance(display, str) or not display.strip() or len(display) > 256
             or not isinstance(timestamp, str) or not timestamp.strip() or len(timestamp) > 80):
         raise TwitchEventSubError("EventSub stream identity or metadata is incomplete.")
-    if any(ord(char) < 32 for value in (stream_id, stream_type, login, display, timestamp)
+    if any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF
+           for value in (stream_id, stream_type, login, display, timestamp)
            for char in value):
         raise TwitchEventSubError("EventSub stream metadata contains invalid characters.")
+    # started_at is the original stream start instant, not the EventSub
+    # envelope delivery time. Require a real timezone-aware timestamp before
+    # exposing it to trigger actions as startedAt.
+    try:
+        parsed_started_at = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub stream start timestamp is invalid.") from None
+    if parsed_started_at.tzinfo is None or parsed_started_at.utcoffset() is None:
+        raise TwitchEventSubError("EventSub stream start timestamp must include a timezone.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None, occurred_at=timestamp,
