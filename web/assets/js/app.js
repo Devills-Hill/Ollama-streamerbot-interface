@@ -999,8 +999,8 @@ function renderProviderRegistryHealth(runtime){
    const runs=Number.isInteger(reconciliation.runs_completed)&&reconciliation.runs_completed>=0?" · runs "+reconciliation.runs_completed:"";
    const failures=Number.isInteger(reconciliation.consecutive_failures)&&reconciliation.consecutive_failures>0?" · consecutive failures "+reconciliation.consecutive_failures:"";
    const outcome=result&&typeof result.error==="string"?result.error:
-    result&&["checked","reconciled","unchanged","stale_ignored","missing"].every(key=>Number.isInteger(result[key])&&result[key]>=0&&result[key]<=50)?
-     "checked "+result.checked+", reconciled "+result.reconciled+", unchanged "+result.unchanged+", stale ignored "+result.stale_ignored+", missing "+result.missing:"no result yet";
+    result&&["checked","reconciled","unchanged","stale_ignored","not_in_status_filter","missing"].every(key=>Number.isInteger(result[key])&&result[key]>=0&&result[key]<=50)?
+     "checked "+result.checked+", reconciled "+result.reconciled+", unchanged "+result.unchanged+", stale ignored "+result.stale_ignored+", not in status filter "+result.not_in_status_filter:"no result yet";
    redemption="\n  Twitch redemption reconciliation: "+reconciliation.state+" · "+outcome+lastRun+lastSuccess+nextRun+runs+failures;
   }
   return identity+" · "+state+" · last operation: "+operation+error+diagnostic+transportDetail+redemption;
