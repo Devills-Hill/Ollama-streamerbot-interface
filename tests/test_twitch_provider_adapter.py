@@ -1987,7 +1987,9 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
             )
             for grant in (None, [], {"connected": True, "scopes": "moderator:manage:banned_users"},
                           {"connected": True, "scopes": [None, "moderator:manage:banned_users"]},
-                          {"connected": False, "scopes": ["moderator:manage:banned_users"]}):
+                          {"connected": False, "scopes": ["moderator:manage:banned_users"]},
+                          {"connected": True, "user_id": "²002",
+                           "scopes": ["moderator:manage:banned_users"]}):
                 adapter._moderation_oauth.store.status.return_value = grant
                 capability = next(item for item in adapter.capabilities()
                                   if item.name == "chat.moderation")
@@ -2014,7 +2016,7 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
                 moderation_client=Mock(),
             )
             adapter._moderation_oauth.store.status.return_value = {
-                "connected": True, "user_id": "moderator-1",
+                "connected": True, "user_id": "2002",
                 "scopes": ["moderator:manage:banned_users"],
             }
             capability = next(item for item in adapter.capabilities()
