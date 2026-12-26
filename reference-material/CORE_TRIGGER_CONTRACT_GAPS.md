@@ -1013,3 +1013,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 EventSub dashboard contract:** runtime status must expose sanitized native EventSub diagnostics, including per-family/per-event optional subscription availability, retry state, handoff failure summary and broadcaster subscription state. Dashboard must provide individual, family and all-unavailable retry controls through the authenticated retry API; controls schedule work only and do not directly call Twitch or reconnect transport.
+
+
+**2026-12-26 Live EventSub status contract:** use the authenticated `/api/v1/events` server-sent-event stream as the primary live status path. Changed runtime snapshots must flow through `renderRuntime` into the EventSub panel; display the most recent snapshot receipt time. The ordinary runtime polling endpoint remains a fallback/manual refresh, not the primary live update mechanism.
