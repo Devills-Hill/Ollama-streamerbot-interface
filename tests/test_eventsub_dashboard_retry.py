@@ -1,0 +1,26 @@
+from pathlib import Path
+import unittest
+
+
+class NativeEventSubDashboardRetryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (Path(__file__).resolve().parents[1] / "web/assets/js/app.js").read_text(encoding="utf-8")
+
+    def test_retry_requests_are_single_flight_per_scope(self):
+        self.assertIn("const nativeEventSubRetryRequests=new Set();", self.source)
+        self.assertIn("if(nativeEventSubRetryRequests.has(key))return;", self.source)
+        self.assertIn("nativeEventSubRetryRequests.add(key);", self.source)
+        self.assertIn("nativeEventSubRetryRequests.delete(key);", self.source)
+
+    def test_retry_controls_are_disabled_while_submission_is_pending(self):
+        self.assertIn('button.disabled=true;if(button.id==="twitch-eventsub-retry-required")', self.source)
+        self.assertIn('button.disabled=prior[index]', self.source)
+
+    def test_conflicts_are_reported_and_canonical_state_is_refreshed(self):
+        self.assertIn('error.status===409?"Retry conflict: "', self.source)
+        self.assertIn("try{await refreshRuntime()}catch(error)", self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()
