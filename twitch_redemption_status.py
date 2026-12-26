@@ -66,6 +66,10 @@ class TwitchRedemptionStatusStore:
     def _timestamp_is_newer(cls, incoming: str, previous: str) -> bool:
         return cls._compare_timestamps(incoming, previous) == 1
 
+    @classmethod
+    def _timestamp_is_parseable(cls, value: str) -> bool:
+        return cls._compare_timestamps(value, value) == 0
+
     @staticmethod
     def _valid_timestamp(value: Any) -> bool:
         return (type(value) is str and len(value) <= 64
@@ -223,9 +227,13 @@ class TwitchRedemptionStatusStore:
             # EventSub notifications can arrive out of order. When both event
             # timestamps are parseable, never let an older terminal update
             # overwrite a newer status observed for this redemption.
-            stale = (previous is not None and
-                     self._compare_timestamps(updated_at, previous.get("updated_at", "")) == -1)
-            if not stale:
+            comparison = (self._compare_timestamps(updated_at, previous.get("updated_at", ""))
+                          if previous is not None else None)
+            stale = comparison == -1
+            unordered = (previous is not None
+                         and self._timestamp_is_parseable(previous.get("updated_at", ""))
+                         and not self._timestamp_is_parseable(updated_at))
+            if not stale and not unordered:
                 data["redemptions"][key] = {
                     "reward_id": reward_id, "status": status,
                     "updated_at": updated_at,
@@ -233,7 +241,7 @@ class TwitchRedemptionStatusStore:
             data["deliveries"] = (data["deliveries"] + [delivery_id])[-self.max_deliveries:]
             data["revision"] += 1
             self._write(data)
-            return "stale" if stale else "applied"
+            return "stale" if stale else "unordered" if unordered else "applied"
 
 
     def has_delivery(self, delivery_id: str) -> bool:
@@ -298,8 +306,12 @@ class TwitchRedemptionStatusStore:
             # The Helix response may have been in flight while a newer
             # EventSub update arrived. Its observation timestamp is captured
             # before applying the response, so compare it before overwriting.
-            if self._compare_timestamps(updated_at, previous.get("updated_at", "")) == -1:
+            comparison = self._compare_timestamps(updated_at, previous.get("updated_at", ""))
+            if comparison == -1:
                 return "stale"
+            if (self._timestamp_is_parseable(previous.get("updated_at", ""))
+                    and not self._timestamp_is_parseable(updated_at)):
+                return "unordered"
             data["redemptions"][key] = {
                 "reward_id": reward_id, "status": status, "updated_at": updated_at,
             }
@@ -325,9 +337,13 @@ class TwitchRedemptionStatusStore:
             previous = data["redemptions"].get(key)
             if previous is not None and previous["reward_id"] != reward_id:
                 raise ValueError("Redemption reward identity changed.")
-            if (previous is not None and
-                    self._compare_timestamps(updated_at, previous.get("updated_at", "")) == -1):
-                return "stale"
+            if previous is not None:
+                comparison = self._compare_timestamps(updated_at, previous.get("updated_at", ""))
+                if comparison == -1:
+                    return "stale"
+                if (self._timestamp_is_parseable(previous.get("updated_at", ""))
+                        and not self._timestamp_is_parseable(updated_at)):
+                    return "unordered"
             if previous is not None and previous["status"] == status:
                 if self._timestamp_is_newer(updated_at, previous.get("updated_at", "")):
                     previous["updated_at"] = updated_at
