@@ -226,6 +226,8 @@ class NativeActionTriggerRouter:
                     return False
                 if ("event_property" in config) != ("event_value" in config):
                     return False
+                if "event_property" in config and not isinstance(config.get("event_value"), str):
+                    return False
                 if "event_property" in config:
                     path = config["event_property"]
                     if (not isinstance(path, str) or not path or len(path) > 256
