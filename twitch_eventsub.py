@@ -359,7 +359,7 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
         raise TwitchEventSubError("EventSub delivery identity is missing.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "reward redemption")
-    if event.get("broadcaster_user_id") != broadcaster_user_id:
+    if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(event.get("broadcaster_user_id")) or event.get("broadcaster_user_id") != broadcaster_user_id):
         raise TwitchEventSubError("EventSub reward redemption is for a different broadcaster.")
     broadcaster_login = event.get("broadcaster_user_login")
     broadcaster_name = event.get("broadcaster_user_name")
@@ -368,8 +368,8 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
            for value in (broadcaster_login, broadcaster_name)):
         raise TwitchEventSubError("EventSub reward broadcaster identity is incomplete.")
     user_id, login, display = event.get("user_id"), event.get("user_login"), event.get("user_name")
-    if not all(_safe_eventsub_text(value, maximum=256)
-               for value in (user_id, login, display)):
+    if not _safe_twitch_user_id(user_id) or not all(_safe_eventsub_text(value, maximum=256)
+               for value in (login, display)):
         raise TwitchEventSubError("EventSub reward redeemer identity is incomplete.")
     redemption_id = event.get("id")
     redeemed_at = event.get("redeemed_at")
@@ -761,9 +761,12 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub delivery identity is missing.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "chat event")
-    if event.get("broadcaster_user_id") != broadcaster_user_id:
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("broadcaster_user_id"))
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
         raise TwitchEventSubError("EventSub chat notification is for a different broadcaster.")
-    if event.get("chatter_user_id") is None or event.get("message") is None:
+    if (not _safe_twitch_user_id(event.get("chatter_user_id"))
+            or not _safe_twitch_user_id(bot_user_id) or event.get("message") is None):
         raise TwitchEventSubError("EventSub chat event is incomplete.")
     message = _object(event["message"], "message")
     text = message.get("text")
@@ -777,8 +780,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     display_name = event.get("chatter_user_name")
     broadcaster_login = event.get("broadcaster_user_login")
     broadcaster_name = event.get("broadcaster_user_name")
-    if (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256
-            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in actor_id)):
+    if not _safe_twitch_user_id(actor_id):
         raise TwitchEventSubError("EventSub chatter identity is invalid.")
     # Twitch's channel.chat.message v1 event contract requires both participant
     # login/display-name pairs. Treating them as optional silently drops common
