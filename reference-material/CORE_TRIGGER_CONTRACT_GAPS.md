@@ -1,3 +1,5 @@
+**2026-12-26 runtime output ownership boundary:** ordinary chat replies and event/proactive chat output now revalidate active adapter identity after final chat authorization and immediately before provider transport. This closes a stale-adapter window when the settings callback replaces the provider after capability discovery. The added regression covers the shared runtime-message path; no claim of atomic exclusion against a swap after the final identity check is made. Source `c5ffed3aa47ec525f8d85802743664613f2177b8`; regression `6eec088b788016af55451379ba07798f232d12ea`. Tests remain deferred.
+
 
 
 **P1 runtime provider-boundary follow-up (2026-12-26):** broadcaster subscriber-count, follower-count and latest-follower query paths now revalidate active native Twitch adapter ownership immediately before provider invocation. Follow-age has the same check after its profile-resolution callback. These are source-level guards only; no live provider acceptance or atomic swap guarantee is claimed. Source: `6e8af6b891b3ffdc334a3169785225cd673b72ae`. Tests remain deferred.
