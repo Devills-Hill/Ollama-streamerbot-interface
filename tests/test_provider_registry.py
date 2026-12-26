@@ -281,6 +281,27 @@ class ProviderRegistryTests(unittest.TestCase):
             registry.connect(identity)
         adapter.connect.assert_not_called()
 
+    def test_reentrant_lifecycle_operation_is_rejected_without_nested_adapter_call(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        nested_errors = []
+
+        def reentrant_connect():
+            try:
+                registry.unregister(identity)
+            except RuntimeError as exc:
+                nested_errors.append(str(exc))
+            adapter.is_connected = True
+
+        adapter.connect.side_effect = reentrant_connect
+        registry.connect(identity)
+
+        self.assertEqual(len(nested_errors), 1)
+        self.assertIn("Reentrant provider lifecycle", nested_errors[0])
+        adapter.disconnect.assert_not_called()
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+
     def test_unregister_retains_registration_when_disconnect_fails(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
