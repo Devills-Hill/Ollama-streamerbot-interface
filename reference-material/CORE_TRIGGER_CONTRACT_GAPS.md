@@ -941,3 +941,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 EventSub chat role provenance:** normalized roles are sourced from the raw EventSub `badges` collection. `broadcaster` badge claims are ignored; broadcaster role derives only from `chatter_user_id == broadcaster_user_id`. Recognizes founder and validates badge IDs. Implemented; verification deferred.
 
+
+**2026-12-26 Twitch founder role semantics:** the EventSub founder badge is a subscriber classification for command permission purposes. Runtime subscriber checks now accept `founder`; VIP/moderator checks remain unchanged. Implemented; verification deferred.
+
