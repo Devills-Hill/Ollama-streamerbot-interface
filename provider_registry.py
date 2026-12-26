@@ -364,6 +364,14 @@ class ProviderRegistry:
                 self._health.pop(key, None)
         return True
 
+    def identity_for_adapter(self, adapter: ProviderAdapter) -> ProviderIdentity | None:
+        """Return the immutable identity captured for this exact registered adapter."""
+        with self._lock:
+            for key, registered_adapter in self._adapters.items():
+                if registered_adapter is adapter:
+                    return self._identities[key]
+        return None
+
     def get(self, identity: ProviderIdentity) -> ProviderAdapter | None:
         with self._lock:
             return self._adapters.get(self._key(identity))
