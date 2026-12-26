@@ -6388,3 +6388,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Runtime authorization recheck at queue admission
 - Native Action submissions now re-evaluate the safety interlock while holding the scheduler admission lock, immediately before queue insertion. This closes the gap between initial authorization/context preparation and actual admission. Added a focused revocation regression; tests not executed.
+- Twitch reward-status synchronization rejects malformed runtime-generation metadata before mutating redemption status storage.
