@@ -46,6 +46,7 @@ from command_redeem_migration import build_migration_preview, apply_migration, r
 from membership_groups import MembershipGroupStore, MembershipConflict
 from sub_counter import SubCounterStore
 from action_definitions import ActionDefinitionStore
+from action_file_watcher_registry import FileWatcherRegistry
 from action_execution import ExecutionContext
 from reusable_subaction_sets import MAX_BUNDLE_BYTES, ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
@@ -95,6 +96,7 @@ COMMAND_REDEEM_PROFILE_STORE = ProfileStore(DATA_DIR / "command_redeem_profiles.
 MEMBERSHIP_GROUP_STORE = MembershipGroupStore(DATA_DIR / "membership_groups.json")
 SUB_COUNTER_STORE = SubCounterStore(DATA_DIR / "sub_counters.json")
 ACTION_DEFINITION_STORE = ActionDefinitionStore(DATA_DIR / "action_definitions.json")
+FILE_WATCHER_REGISTRY = FileWatcherRegistry(DATA_DIR / "action_file_watchers.json")
 REUSABLE_SUBACTION_SET_STORE = ReusableSubactionSetStore(DATA_DIR / "reusable_subaction_sets.json")
 ACTION_EXECUTION_HISTORY = ActionExecutionHistoryStore(DATA_DIR / "action_execution_history.json")
 MODERATION_AUDIT = ModerationAuditStore(DATA_DIR / "moderation_audit.json")
@@ -2876,6 +2878,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"revision": document["revision"], "actions": document["actions"]})
             except (OSError, ValueError):
                 self.send_json(500, {"error": "Native action definitions could not be loaded safely."})
+        elif self.path == "/api/v1/actions/file-watchers":
+            try:
+                self.send_json(200, FILE_WATCHER_REGISTRY.snapshot())
+            except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
+                self.send_json(503, {"error": "File watcher registry is unavailable or invalid."})
         elif self.path == "/api/v1/actions/subaction-sets/health":
             try:
                 self.send_json(200, REUSABLE_SUBACTION_SET_STORE.inspect())
@@ -3533,7 +3540,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/actions/prompts/respond", "/api/v1/actions/prompts/cancel", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/membership-groups/create", "/api/v1/membership-groups/rename", "/api/v1/membership-groups/delete", "/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove", "/api/v1/membership-groups/members/clear", "/api/v1/sub-counter/set", "/api/v1/sub-counter/increment", "/api/v1/sub-counter/import", "/api/v1/sub-counter/reset", "/api/v1/membership-groups/import/preview", "/api/v1/membership-groups/import", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/profile/state", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/membership-groups/create", "/api/v1/membership-groups/rename", "/api/v1/membership-groups/delete", "/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove", "/api/v1/membership-groups/members/clear", "/api/v1/sub-counter/set", "/api/v1/sub-counter/increment", "/api/v1/sub-counter/import", "/api/v1/sub-counter/reset", "/api/v1/membership-groups/import/preview", "/api/v1/membership-groups/import", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/profile/state", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/file-watchers/save", "/api/v1/actions/file-watchers/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -6123,6 +6130,37 @@ class Handler(BaseHTTPRequestHandler):
                     "skipped": result["skipped"],
                 })
                 self.send_json(200, result)
+                return
+            if self.path == "/api/v1/actions/file-watchers/save":
+                if not isinstance(payload, dict) or set(payload) != {"watcher", "expected_revision"}:
+                    raise ValueError("Watcher save requires watcher and expected_revision.")
+                try:
+                    stored = FILE_WATCHER_REGISTRY.save(payload["watcher"], payload["expected_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Watcher registry changed. Reload before saving.", "conflict": True})
+                        return
+                    raise
+                append_audit_event("native_file_watcher_saved", {
+                    "watcher_id_hash": hashlib.sha256(payload["watcher"]["id"].encode("utf-8")).hexdigest()[:16]})
+                self.send_json(200, {"saved": True, **stored})
+                return
+            if self.path == "/api/v1/actions/file-watchers/delete":
+                if not isinstance(payload, dict) or set(payload) != {"watcher_id", "expected_revision"}:
+                    raise ValueError("Watcher delete requires watcher_id and expected_revision.")
+                try:
+                    stored = FILE_WATCHER_REGISTRY.delete(payload["watcher_id"], payload["expected_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Watcher registry changed. Reload before deleting.", "conflict": True})
+                        return
+                    raise
+                except KeyError:
+                    self.send_json(404, {"error": "Watcher was not found."})
+                    return
+                append_audit_event("native_file_watcher_deleted", {
+                    "watcher_id_hash": hashlib.sha256(payload["watcher_id"].encode("utf-8")).hexdigest()[:16]})
+                self.send_json(200, {"deleted": True, **stored})
                 return
             if self.path == "/api/v1/actions/definitions/save":
                 if not isinstance(payload, dict) or set(payload) != {"action", "expected_revision"}:
