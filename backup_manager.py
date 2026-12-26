@@ -366,6 +366,10 @@ def create_backup(data_dir: Path) -> dict:
                     "files": manifest_files,
                 }
                 encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                if len(encoded) > _MAX_MANIFEST_BYTES:
+                    raise ValueError(
+                        "Backup manifest exceeds the safe inspection limit; reduce the number or path lengths of stored files."
+                    )
                 info = tarfile.TarInfo(_MANIFEST_NAME)
                 info.size = len(encoded)
                 info.mode = 0o600
