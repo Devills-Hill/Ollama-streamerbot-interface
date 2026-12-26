@@ -2929,6 +2929,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             calls = []
             def persist():
                 calls.append(True)
+                client._next_history_storage_retry = 15.0
             def retry():
                 barrier.wait(timeout=1)
                 outcomes.append(client._retry_pending_connection_history(10.0))
@@ -2974,9 +2975,15 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
             client._connection_history_storage_dirty = True
-            with patch.object(client, "_persist_connection_history"):
+            clock = {"now": 10.0}
+            client._clock = lambda: clock["now"]
+            def fail_persist():
+                client._connection_history_storage_dirty = True
+                client._next_history_storage_retry = clock["now"] + 5.0
+            with patch.object(client, "_persist_connection_history", side_effect=fail_persist):
                 self.assertTrue(client._retry_pending_connection_history(10.0))
                 self.assertFalse(client._retry_pending_connection_history(14.9))
+                clock["now"] = 15.0
                 self.assertTrue(client._retry_pending_connection_history(15.0))
             self.assertEqual(client._next_history_storage_retry, 20.0)
 
