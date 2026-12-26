@@ -6032,3 +6032,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 Native Twitch lookup status namespace consistency — implemented, untested:** profile, channel-info, viewer-count, subscriber-count and follower-count actions now publish `<configured output prefix>Found` on success and failure while preserving their legacy fixed-name flags. Added focused subscriber/follower runtime coverage. Tests added; not executed.
 - Hardened native Twitch broadcaster-grant validation: capability reporting and reward mutations now share one fail-closed status/scope/account check, preventing credential-store errors or malformed grants from crashing capability discovery or appearing authorized.
+- Extended fail-closed broadcaster-grant handling to native Twitch startup: credential-store exceptions and malformed or mismatched grants now disable optional broadcaster EventSub setup without preventing the separately authorized bot chat connection.
