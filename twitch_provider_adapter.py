@@ -624,7 +624,7 @@ class NativeTwitchProviderAdapter:
                 with self._redemption_reconcile_lock:
                     self._redemption_reconcile_health.update(
                         state="degraded", last_run=datetime.now().astimezone().isoformat(),
-                        last_result={"error": type(exc).__name__},
+                        last_result={"error": "PermissionError" if isinstance(exc, PermissionError) else type(exc).__name__},
                     )
                 try:
                     self.on_status("redemption_reconciliation_degraded", type(exc).__name__)
