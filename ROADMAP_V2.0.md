@@ -5009,3 +5009,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added independent custom comparison dates for EventSub recovery history. Operators can select a second inclusive date window separately from the primary range; the dashboard reports its attempt/outcome totals, success/failure rates, average valid duration and deltas against the primary period. Selection persists across rerenders.
 
 - Added CSV/JSON export for primary-versus-independent-custom EventSub recovery period comparisons. Exports include both period boundaries, attempt/recovered/failed totals, success/failure percentages, average valid duration and sample count; JSON records active history filters and comparison dates. Export remains disabled until comparison dates are valid.
+
+- Added an accessible paired-bar comparison chart for primary and independently selected EventSub recovery periods. It visualizes success rate, failure rate and average recovery duration with independent per-metric scales, labels, and a text explanation; invalid comparison dates show a clear placeholder.
