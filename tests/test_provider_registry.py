@@ -134,6 +134,9 @@ class ProviderRegistryTests(unittest.TestCase):
             "state": "degraded",
             "last_run": "2026-12-26T14:30:00+01:00",
             "last_successful_run": "2026-12-26T14:25:00+01:00",
+            "next_run_at": "2026-12-26T14:35:00+01:00",
+            "runs_completed": 4,
+            "consecutive_failures": 2,
             "last_result": {"error": "PermissionError"},
             "secret": "must-not-escape",
         }
@@ -143,6 +146,9 @@ class ProviderRegistryTests(unittest.TestCase):
             "state": "degraded",
             "last_run": "2026-12-26T14:30:00+01:00",
             "last_successful_run": "2026-12-26T14:25:00+01:00",
+            "next_run_at": "2026-12-26T14:35:00+01:00",
+            "runs_completed": 4,
+            "consecutive_failures": 2,
             "last_result": {"error": "authorization_required"},
         })
         adapter.redemption_reconciliation_health = lambda: {
