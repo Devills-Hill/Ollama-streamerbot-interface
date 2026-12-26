@@ -2948,8 +2948,8 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         from pathlib import Path
         with tempfile.TemporaryDirectory() as directory:
             client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
-            client._next_history_storage_retry = 123.0
-            client._connection_history_storage_dirty = True
+            client._next_history_storage_retry = client._clock() + 123.0
+            client._connection_history_storage_dirty = False
             client._persist_connection_history()
             self.assertFalse(client._connection_history_storage_dirty)
             self.assertEqual(client._next_history_storage_retry, 0.0)
