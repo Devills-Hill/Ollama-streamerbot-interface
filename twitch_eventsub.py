@@ -2188,6 +2188,8 @@ class TwitchEventSubWebSocketClient:
         # stale optional capabilities advertised as enabled.
         self.optional_subscription_status = {}
         self._optional_retry_state = {}
+        self.required_subscription_status = {"status": "enabled", "reason": ""}
+        self._subscription_revocations = []
         self.broadcaster_subscriptions_status = (
             "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
         )
