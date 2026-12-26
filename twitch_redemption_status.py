@@ -48,6 +48,21 @@ class TwitchRedemptionStatusStore:
         return type(value) is str and re.fullmatch(r"[0-9]{1,64}", value) is not None
 
     @staticmethod
+    def _timestamp_is_newer(incoming: str, previous: str) -> bool:
+        if not incoming or not previous:
+            return False
+        try:
+            incoming_time = datetime.fromisoformat(incoming.replace("Z", "+00:00"))
+            previous_time = datetime.fromisoformat(previous.replace("Z", "+00:00"))
+            return (incoming_time.tzinfo is not None
+                    and incoming_time.utcoffset() is not None
+                    and previous_time.tzinfo is not None
+                    and previous_time.utcoffset() is not None
+                    and incoming_time > previous_time)
+        except (TypeError, ValueError, OverflowError):
+            return False
+
+    @staticmethod
     def _valid_timestamp(value: Any) -> bool:
         return (type(value) is str and len(value) <= 64
                 and all(ord(ch) >= 32 and ord(ch) != 127
@@ -278,6 +293,11 @@ class TwitchRedemptionStatusStore:
             if previous["reward_id"] != reward_id:
                 raise ValueError("Redemption reward identity changed.")
             if previous["status"] == status:
+                if self._timestamp_is_newer(updated_at, previous.get("updated_at", "")):
+                    previous["updated_at"] = updated_at
+                    data["revision"] += 1
+                    self._write(data)
+                    return "refreshed"
                 return "unchanged"
             # The Helix response may have been in flight while a newer
             # EventSub update arrived. Its observation timestamp is captured
@@ -328,6 +348,11 @@ class TwitchRedemptionStatusStore:
                 except (TypeError, ValueError, OverflowError):
                     pass
             if previous is not None and previous["status"] == status:
+                if self._timestamp_is_newer(updated_at, previous.get("updated_at", "")):
+                    previous["updated_at"] = updated_at
+                    data["revision"] += 1
+                    self._write(data)
+                    return "refreshed"
                 return "unchanged"
             data["redemptions"][key] = {
                 "reward_id": reward_id, "status": status, "updated_at": updated_at,
