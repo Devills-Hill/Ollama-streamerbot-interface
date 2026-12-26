@@ -351,7 +351,7 @@ async function loadRedemptions(rewardId, requestedCursor){
    const label=targetStatus==="FULFILLED"?"fulfil":"cancel";
    if(!confirm(label.charAt(0).toUpperCase()+label.slice(1)+" "+ids.length+" selected Twitch redemptions?"))return;
    busy=true;fulfilSelected.disabled=true;cancelSelected.disabled=true;selectVisible.disabled=true;
-   let succeeded=0;let recovered=0;const unknown=[];
+   let succeeded=0;let recovered=0;const different=[];const unknown=[];
    for(let index=0;index<ids.length;index++){
     const id=ids[index];
     try{
@@ -361,15 +361,15 @@ async function loadRedemptions(rewardId, requestedCursor){
      try{
       const result=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:id})});
       if(result.confirmed&&result.status===targetStatus)recovered++;
-      else if(result.confirmed)unknown.push(id);
+      else if(result.confirmed)different.push(id);
       else unknown.push(id);
      }catch(recoveryError){unknown.push(id);}
     }
-    status("Bulk "+label+" in progress: "+(index+1)+" of "+ids.length+" processed · "+succeeded+" acknowledged · "+recovered+" recovered · "+unknown.length+" unresolved.");
+    status("Bulk "+label+" in progress: "+(index+1)+" of "+ids.length+" processed · "+succeeded+" acknowledged · "+recovered+" recovered · "+different.length+" different state · "+unknown.length+" unresolved.");
    }
    if(redemptionRewardId===rewardId){
     selected.clear();
-    status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+unknown.length+" unresolved. "+(unknown.length?"Inspect unresolved redemptions individually; do not blindly retry.":""));
+    status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+different.length+" in a different confirmed state, "+unknown.length+" unresolved. "+(unknown.length?"Inspect unresolved redemptions individually; do not blindly retry.":""));
     await loadRedemptions(rewardId);
    }
    busy=false;
