@@ -98,6 +98,10 @@ def _source_files(data_dir: Path):
                     raise ValueError("Application data changed during backup enumeration.")
                 if not stat.S_ISREG(entry_stat.st_mode):
                     continue
+                if not _safe_archive_relative_path(relative):
+                    raise ValueError(
+                        "Application data contains a file path that cannot be safely restored from a backup."
+                    )
                 size = entry_stat.st_size
                 total += size
                 if len(files) >= _MAX_FILES or total > _MAX_TOTAL_BYTES:
