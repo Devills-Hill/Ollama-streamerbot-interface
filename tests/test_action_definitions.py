@@ -99,6 +99,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "source", "target_name": "destination"}},
             {"id": "json-path", "type": "core.json.get-path", "enabled": True,
              "config": {"source_name": "payload", "path": "user.name", "variable_name": "name"}},
+            {"id": "array-append", "type": "core.json.array-append", "enabled": True,
+             "config": {"source_name": "items", "target_name": "updated", "value": "new"}},
             {"id": "toggle-variable", "type": "core.variables.toggle", "enabled": True,
              "config": {"name": "enabled"}},
             {"id": "set-argument", "type": "core.arguments.set-argument", "enabled": True,
