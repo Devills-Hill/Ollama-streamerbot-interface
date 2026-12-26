@@ -1093,3 +1093,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Grouped history streak summaries are calculated from all valid outcomes in the selected session/lifetime scope, independent of the visible outcome filter. The panel displays the twelve most-active family groups and twelve most-active family/event groups.
+
+
+- Grouped EventSub streak history panels now support independent text search, recovered/failed outcome filtering, sorting by attempt count, streak length or name, and configurable result limits.
