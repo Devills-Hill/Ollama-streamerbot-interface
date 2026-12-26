@@ -47,6 +47,17 @@ EVENT_TRIGGER_TYPES = {
     "obs.vendor_event": {"obs.vendor_event"},
 }
 
+def _valid_obs_identifier(value: Any, *, maximum: int = 256) -> bool:
+    return (
+        type(value) is str and 0 < len(value) <= maximum and bool(value.strip())
+        and not any(
+            ord(char) < 32 or ord(char) == 127
+            or 0xD800 <= ord(char) <= 0xDFFF
+            for char in value
+        )
+    )
+
+
 def _valid_obs_event_value(value: Any) -> bool:
     """OBS event filters support bounded JSON scalar values with exact types."""
     if type(value) is str:
@@ -216,7 +227,7 @@ class NativeActionTriggerRouter:
             return False
         if trigger.get("type", "").startswith("obs."):
             for key in ("connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"):
-                if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 256):
+                if key in config and not _valid_obs_identifier(config[key]):
                     return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
@@ -342,9 +353,14 @@ class NativeActionTriggerRouter:
                     if type(actual_value) is not type(expected_value) or actual_value != expected_value:
                         return False
             if trigger.get("type") == "obs.vendor_event":
-                if "vendor_name" in config and config["vendor_name"] != event.data.get("vendor_name"):
+                actual_vendor = event.data.get("vendor_name")
+                actual_type = event.data.get("vendor_event_type")
+                if (not _valid_obs_identifier(actual_vendor)
+                        or not _valid_obs_identifier(actual_type)):
                     return False
-                if "vendor_event_type" in config and config["vendor_event_type"] != event.data.get("vendor_event_type"):
+                if "vendor_name" in config and config["vendor_name"] != actual_vendor:
+                    return False
+                if "vendor_event_type" in config and config["vendor_event_type"] != actual_type:
                     return False
         message_filters = ("message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains")
         if any(key in config for key in message_filters):
