@@ -172,3 +172,38 @@ def test_obs_event_callback_runs_inside_socket_ownership_guard(monkeypatch):
     client._read_events(connection, 7)
 
     assert lock_was_held == [True]
+
+
+
+def test_obs_manager_retires_candidate_when_start_raises():
+    import pytest
+
+    from obs_event_client import OBSConnectionManager
+
+    stopped = []
+
+    class PartiallyStartedClient:
+        connection_id = "partial"
+        state = "connecting"
+        generation = 0
+
+        def start(self):
+            raise OSError("worker launch failed after partial setup")
+
+        def stop(self, timeout=5.0):
+            stopped.append(timeout)
+
+    manager = OBSConnectionManager(
+        on_event=lambda _event: None,
+        client_factory=lambda *_args, **_kwargs: PartiallyStartedClient(),
+    )
+
+    with pytest.raises(OSError, match="worker launch failed"):
+        manager.reconcile({
+            "host": "localhost", "port": 4455, "password": "",
+            "connection_id": "partial",
+        })
+
+    assert stopped == [5.0]
+    assert manager.snapshot()["configured"] is False
+    assert manager.snapshot()["state"] == "disabled"
