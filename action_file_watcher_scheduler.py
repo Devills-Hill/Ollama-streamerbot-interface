@@ -234,8 +234,7 @@ class NativeActionFileWatcherScheduler:
             self._checkpoint_path.name, 2_000_000, "Watcher checkpoint")
         if raw is None:
             return {}
-        try:
-                    def unique_object(pairs):
+        def unique_object(pairs):
             result = {}
             for name, value in pairs:
                 if name in result:
@@ -300,8 +299,7 @@ class NativeActionFileWatcherScheduler:
             restored[key] = entries
         self._checkpoint_revision = doc["revision"]
         return restored
-        finally:
-        os.close(fd)
+
 
     MAX_OUTBOX_RECORDS = 4096
     MAX_OUTBOX_BYTES = 2_000_000
