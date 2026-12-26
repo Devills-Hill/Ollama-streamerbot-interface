@@ -79,6 +79,8 @@ class ActionQueueScheduler:
         # Rotate queue priority so busy early queues cannot monopolize workers.
         self._queue_order: deque[str] = deque([DEFAULT_QUEUE_ID])
         self._jobs: dict[str, _Job] = {}
+        # Idempotency is deliberately process-local: durable restart replay remains disabled.
+        self._idempotency_keys: dict[str, str] = {}
         self._stopping = False
         self._drain_on_shutdown = False
         self._shutdown_wait_timed_out = False
@@ -191,6 +193,7 @@ class ActionQueueScheduler:
         block: bool = False,
         timeout: float | None = None,
         allow_concurrent: bool = False,
+        idempotency_key: str | None = None,
     ) -> str:
         queue_id = self._validate_queue_id(queue_id)
         if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
@@ -199,6 +202,8 @@ class ActionQueueScheduler:
             raise ValueError("A trusted execution runner is required.")
         if not isinstance(block, bool) or not isinstance(allow_concurrent, bool):
             raise ValueError("Queue flags must be booleans.")
+        if idempotency_key is not None and (not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 256):
+            raise ValueError("Queue idempotency key must contain 1-256 characters.")
         if timeout is None:
             numeric_timeout = None
         else:
@@ -218,6 +223,15 @@ class ActionQueueScheduler:
                 raise OSError("Durable invocation journal is degraded; new actions are blocked.")
             if queue_id not in self._queues:
                 raise ValueError("Unknown queue.")
+            if idempotency_key is not None:
+                existing_id = self._idempotency_keys.get(idempotency_key)
+                existing = self._jobs.get(existing_id) if existing_id else None
+                if existing is not None:
+                    if existing.action_id != action_id or existing.queue_id != queue_id:
+                        raise QueueSchedulerError("Idempotency key is already bound to a different invocation.")
+                    return existing.job_id
+                if existing_id is not None:
+                    self._idempotency_keys.pop(idempotency_key, None)
             queue = self._queues[queue_id]
             while True:
                 queue_load = len(queue.pending) + len(queue.running)
@@ -253,6 +267,8 @@ class ActionQueueScheduler:
                     self._journal_degraded = True
                     raise
             self._jobs[job_id] = job
+            if idempotency_key is not None:
+                self._idempotency_keys[idempotency_key] = job_id
             queue.pending.append(job_id)
             self._condition.notify_all()
             return job_id
@@ -266,6 +282,9 @@ class ActionQueueScheduler:
                 break
             if job.status in {"completed", "failed", "cancelled", "timed_out", "unsupported", "not_enabled"}:
                 self._jobs.pop(job_id, None)
+                for key, mapped_id in tuple(self._idempotency_keys.items()):
+                    if mapped_id == job_id:
+                        self._idempotency_keys.pop(key, None)
                 excess -= 1
         if excess > 0:
             raise QueueFullError("Scheduler job history is full; wait for active jobs to finish.")
