@@ -2002,18 +2002,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # code. Re-read all owner controls after that work, at the actual
             # transport boundary, so a slow/faulty capability property cannot
             # leave a stale authorization decision in force.
-            if not self._active_provider_adapter_is_current(adapter):
-                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "retryable_failure", "provider_changed_before_delivery")
-                return DeliveryResult(
-                    "runtime", outbound.platform, "retryable_failure",
-                    detail="The active provider changed before chat delivery; no message was sent.",
-                )
             if not self._native_action_final_effect_interlocks_allow(
                     safety_check, chat_output=True, platform=outbound.platform,
             ):
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, "permanent_failure", "authorization_blocked")
                 return DeliveryResult("runtime", outbound.platform, "permanent_failure",
                                       detail="Runtime safety interlocks changed before chat delivery.")
+            if not self._active_provider_adapter_is_current(adapter):
+                self._record_output_diagnostic(diagnostic_kind, outbound.platform, "retryable_failure", "provider_changed_before_delivery")
+                return DeliveryResult(
+                    "runtime", outbound.platform, "retryable_failure",
+                    detail="The active provider changed before chat delivery; no message was sent.",
+                )
             try:
                 delivery = sender(outbound)
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
@@ -2076,16 +2076,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support moderation.")
+            if not self._native_action_final_effect_interlocks_allow(safety_check):
+                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
+                return DeliveryResult("runtime", "twitch", "permanent_failure",
+                                      detail="Runtime safety interlocks changed before moderation.")
             if not self._active_provider_adapter_is_current(adapter):
                 self._record_output_diagnostic("moderation", "twitch", "retryable_failure", "provider_changed_before_moderation")
                 return DeliveryResult(
                     "runtime", "twitch", "retryable_failure",
                     detail="The active provider changed before moderation; no operation was sent.",
                 )
-            if not self._native_action_final_effect_interlocks_allow(safety_check):
-                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
-                return DeliveryResult("runtime", "twitch", "permanent_failure",
-                                      detail="Runtime safety interlocks changed before moderation.")
             try:
                 result = moderator(user_id, duration_seconds, reason)
                 self._record_output_diagnostic("moderation", "twitch", getattr(result, "status", "unknown"), "provider_confirmed" if getattr(result, "status", None) == "sent" else "provider_rejected")
