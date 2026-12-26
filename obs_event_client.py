@@ -46,6 +46,8 @@ def _valid_obs_event_data(value: Any) -> bool:
         if type(current) is dict:
             if len(current) > 512:
                 return False
+            if visited + len(current) + len(pending) > 4096:
+                return False
             for key, child in current.items():
                 if (
                     type(key) is not str
@@ -57,7 +59,7 @@ def _valid_obs_event_data(value: Any) -> bool:
                     return False
                 pending.append((child, depth + 1))
         elif type(current) is list:
-            if len(current) > 512:
+            if len(current) > 512 or visited + len(current) + len(pending) > 4096:
                 return False
             pending.extend((child, depth + 1) for child in current)
         elif type(current) is str:
