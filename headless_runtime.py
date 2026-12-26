@@ -4046,6 +4046,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         else:
             self._log(f"Native command event observed but not correlated ({status}); no response sent.")
 
+    def _dispatch_native_action_event(
+        self, event: NormalizedEvent, *, safety_check: Callable[[], bool],
+        generation: int,
+    ) -> list[str]:
+        """Fence event-trigger admission against Stop/restart generation changes."""
+        with self._lock:
+            if generation != self.session_generation or self.stop_event.is_set():
+                return []
+            return self.native_action_service.dispatch_event(
+                event, safety_check=safety_check,
+            )
+
     def _handle_event(self, event: dict[str, Any], generation: int) -> None:
         source = str(event.get("source") or "")
         event_type = str(event.get("type") or "")
@@ -4141,7 +4153,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if not isinstance(actor_id, str) or not actor_id.strip():
                     actor_id = None
                 try:
-                    self.native_action_service.dispatch_event(
+                    self._dispatch_native_action_event(
                         NormalizedEvent(
                             provider="twitch", platform="twitch",
                             event_type="channel.chat.message",
@@ -4158,6 +4170,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             },
                         ),
                         safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                     )
                 except (TypeError, ValueError, PermissionError) as exc:
                     self._log(f"Native chat action dispatch was blocked: {type(exc).__name__}.")
@@ -4234,7 +4247,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 and data["meta"].get("provider") == "twitch"):
             user = data.get("user") if isinstance(data.get("user"), dict) else {}
             try:
-                self.native_action_service.dispatch_event(
+                self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch", event_type="channel.follow",
                         channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None, actor_id=user.get("userId"),
@@ -4245,13 +4258,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                               "user_name": user.get("userName"), "followed_at": data.get("followed_at")},
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native follow action dispatch was blocked: {type(exc).__name__}.")
         if native_raid_event:
             source_broadcaster = data.get("from_broadcaster") if isinstance(data.get("from_broadcaster"), dict) else {}
             try:
-                self.native_action_service.dispatch_event(
+                self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch", event_type="channel.raid",
                         channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None,
@@ -4283,6 +4297,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         },
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native raid action dispatch was blocked: {type(exc).__name__}.")
@@ -4290,7 +4305,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             subscription_data = data.get("subscription") if isinstance(data.get("subscription"), dict) else {}
             native_event_type = data["meta"].get("event_type")
             try:
-                self.native_action_service.dispatch_event(
+                self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
                         event_type="channel.subscription",
@@ -4301,13 +4316,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         data={**subscription_data, "event_type": native_event_type},
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native subscription action dispatch was blocked: {type(exc).__name__}.")
         if native_reward_event:
             redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
             try:
-                self.native_action_service.dispatch_event(
+                self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
                         event_type="channel.reward_redemption",
@@ -4318,6 +4334,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         data=redemption,
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native reward redemption action dispatch was blocked: {type(exc).__name__}.")
@@ -4330,7 +4347,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             requester = data.get("requestor") if isinstance(data.get("requestor"), dict) else {}
             broadcaster = data.get("broadcaster") if isinstance(data.get("broadcaster"), dict) else {}
             try:
-                self.native_action_service.dispatch_event(
+                self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
                         event_type="channel.ad_break.begin",
@@ -4352,13 +4369,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         },
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native ad-break action dispatch was blocked: {type(exc).__name__}.")
         if native_reward_update_event:
             redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
             try:
-                self.native_action_service.dispatch_event(
+                self._dispatch_native_action_event(
                     NormalizedEvent(
                         provider="twitch", platform="twitch",
                         event_type="channel.reward_redemption_update",
@@ -4369,6 +4387,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         data=redemption,
                     ),
                     safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native reward redemption update action was blocked: {type(exc).__name__}.")
@@ -4394,7 +4413,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.stream_live.set()
             if native_twitch_event:
                 try:
-                    self.native_action_service.dispatch_event(
+                    self._dispatch_native_action_event(
                         NormalizedEvent(
                             provider="twitch", platform="twitch", event_type="stream.online",
                             channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None, actor_id=None,
@@ -4403,6 +4422,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             data=dict(data.get("stream") or {}),
                         ),
                         safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                     )
                 except (TypeError, ValueError, PermissionError) as exc:
                     self._log(f"Native stream-online action dispatch was blocked: {type(exc).__name__}.")
@@ -4425,7 +4445,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 offline_generation = self.session_generation
             if native_twitch_event:
                 try:
-                    self.native_action_service.dispatch_event(
+                    self._dispatch_native_action_event(
                         NormalizedEvent(
                             provider="twitch", platform="twitch", event_type="stream.offline",
                             channel_id=data["meta"].get("channel_id"), account_id=data["meta"].get("account_id") if isinstance(data["meta"].get("account_id"), str) else None, actor_id=None,
@@ -4471,8 +4491,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     delivery_id=delivery_id if isinstance(delivery_id, str) else None,
                     data={"text": text, "user": dict(chatter)},
                 )
-                self.native_action_service.dispatch_event(
+                self._dispatch_native_action_event(
                     normalized, safety_check=lambda: self._native_action_safety_check(generation),
+                        generation=generation,
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native action trigger dispatch was blocked: {type(exc).__name__}.")
