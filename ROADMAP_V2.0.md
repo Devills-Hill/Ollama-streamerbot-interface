@@ -5126,3 +5126,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch redemption queue freshness controls — implemented, untested:** added an explicit queue refresh control with an accessible last-updated timestamp. Returning to the browser tab or window refreshes the active unfulfilled queue when its last successful list fetch is at least 30 seconds old; hidden tabs and active mutations are not interrupted. Existing EventSub reconciliation remains in place. Browser tests not run.
+
+
+**2026-12-26 EventSub-targeted redemption queue reconciliation — implemented, untested:** redemption revision polling now inspects the privacy-minimized last event and schedules a coalesced queue refresh only when the event belongs to the reward currently open. Bursts are collapsed into one refresh after a short debounce; reconnect and periodic authoritative reconciliation remain as fallbacks. Hidden tabs and active mutations are not interrupted, and switching reward clears pending refresh work. Browser tests not run.
