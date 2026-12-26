@@ -7409,6 +7409,7 @@ Each component replacement is individually atomic with its own evidence preserva
    const publisher=state.publisher||{},outbox=state.outbox||{};
    const evidenceInventory=state.outbox_evidence||{};
    const anchor=state.anchor||{};
+   const anchorVerification=state.anchor_verification||{};
    const evidenceRoot=$("actions-recovery-outbox-evidence-inventory");
    if(evidenceRoot){
     evidenceRoot.replaceChildren();
@@ -7526,7 +7527,8 @@ Each component replacement is individually atomic with its own evidence preserva
     +(pending?.last_error_category?" · last error "+pending.last_error_category:"")
     +(outbox.in_flight?" · delivery in progress":"")
     +(outbox.restart_required?" · restart required before delivery resumes":"");
-   checkpointDeliveryStatus.textContent+=" · Trusted chain anchor: "+(anchor.status==="pinned"?"sequence "+anchor.sequence+" · "+String(anchor.head||"").slice(0,16)+"…":anchor.status==="not_pinned"?"not yet established":anchor.status||"unavailable");
+   checkpointDeliveryStatus.textContent+=" · Trusted chain anchor: "+(anchor.status==="pinned"?"sequence "+anchor.sequence+" · "+String(anchor.head||"").slice(0,16)+"…":anchor.status==="not_pinned"?"not yet established":anchor.status||"unavailable")
+    +(anchorVerification.status==="stale"?" · STALE: "+(anchorVerification.records_since_checkpoint||0)+" newer audit records; rotate checkpoint":anchorVerification.status==="verified"?" · current head verified":anchorVerification.status==="mismatch"?" · CHECKPOINT MISMATCH":"");
    const coordinatedInspection=$("actions-recovery-coordinated-inspection");
    if(coordinatedInspection){
     const inspection=state.coordinated_recovery_inspection||{};
