@@ -285,6 +285,12 @@ class ProviderRegistry:
                         unregister_generation = health["operation_generation"]
                         unregister_revision = health.get("state_revision", 0)
                 try:
+                    reporter_setter = getattr(adapter, "set_lifecycle_reporter", None)
+                    if callable(reporter_setter):
+                        reporter_setter(self.lifecycle_reporter(
+                            identity, adapter=adapter,
+                            operation_generation=unregister_generation,
+                        ))
                     adapter.disconnect()
                 except BaseException as exc:
                     with self._lock:
