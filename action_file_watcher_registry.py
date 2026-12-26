@@ -37,6 +37,8 @@ class FileWatcherRegistry:
             raise ValueError("Watcher ID is invalid.")
         if not isinstance(name, str) or not _NAME_RE.fullmatch(name.strip()):
             raise ValueError("Watcher name must be 1-80 safe characters.")
+        if name.strip().casefold() == "any":
+            raise ValueError("Any is reserved as a trigger selector and cannot be a watcher name.")
         if not isinstance(path, str) or not path.strip() or len(path) > 512:
             raise ValueError("Watcher path is invalid.")
         normalized = path.strip().replace("\\", "/")
