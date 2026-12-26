@@ -119,6 +119,29 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.claim("event")
 
+    def test_revision_is_bounded_and_exhaustion_does_not_corrupt_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            store = DurableDispatchDedupeStore(path)
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": (1 << 63), "fingerprints": []
+            }))
+            with self.assertRaises(ValueError):
+                store.claim("overflow")
+
+            fingerprint = store._fingerprint("already-claimed")
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": (1 << 63) - 1,
+                "fingerprints": [fingerprint]
+            }))
+            with self.assertRaises(OverflowError):
+                store.claim("new-claim")
+            with self.assertRaises(OverflowError):
+                store.release("already-claimed")
+            persisted = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(persisted["revision"], (1 << 63) - 1)
+            self.assertEqual(persisted["fingerprints"], [fingerprint])
+
     def test_duplicate_json_keys_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "dedupe.json"
