@@ -1,6 +1,7 @@
 """Native Twitch provider adapter composing EventSub input and Helix chat output."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Callable
 import re
 import threading
@@ -519,18 +520,26 @@ class NativeTwitchProviderAdapter:
         if not payload["data"]:
             return None
         item = payload["data"][0]
+        followed_at = item.get("followed_at") if isinstance(item, dict) else None
         if (not isinstance(item, dict)
                 or not isinstance(item.get("user_id"), str)
-                or not re.fullmatch(r"[0-9]{1,32}", item["user_id"])
+                or re.fullmatch(r"[0-9]{1,32}", item["user_id"]) is None
                 or not isinstance(item.get("user_login"), str)
-                or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", item["user_login"])
+                or re.fullmatch(r"[A-Za-z0-9_]{1,25}", item["user_login"]) is None
                 or not isinstance(item.get("user_name"), str)
                 or not 1 <= len(item["user_name"]) <= 100
-                or not isinstance(item.get("followed_at"), str)
-                or len(item["followed_at"]) > 64):
+                or any(ord(char) < 32 or 0x7f <= ord(char) <= 0x9f
+                       or 0xd800 <= ord(char) <= 0xdfff for char in item["user_name"])
+                or not isinstance(followed_at, str) or len(followed_at) > 64):
             raise RuntimeError("Twitch follower lookup returned an invalid record.")
+        try:
+            parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise RuntimeError("Twitch follower timestamp is invalid.") from None
+        if parsed_followed_at.tzinfo is None:
+            raise RuntimeError("Twitch follower timestamp has no timezone.")
         return {"user_id": item["user_id"], "login": item["user_login"],
-                "name": item["user_name"], "followed_at": item["followed_at"]}
+                "name": item["user_name"], "followed_at": followed_at}
 
     def get_follow_info(self, broadcaster_id: str, user_id: str) -> dict[str, str] | None:
         """Return one user's follow relationship using the matching broadcaster grant."""
