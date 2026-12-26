@@ -39,7 +39,7 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             root = Path(temporary)
             (root / "Dockerfile").write_text(
                 "FROM python:3.12-slim\n"
-                "COPY \\\n"
+                "COPY \\n"
                 "  webapp.py helper.py transitive_dependency.py /app/\n",
                 encoding="utf-8",
             )
@@ -311,14 +311,14 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "Dockerfile").write_text(
-                "FROM python:3.12-slim\\nCOPY webapp.py helper.py /app/\\n",
+                "FROM python:3.12-slim\nCOPY webapp.py helper.py /app/\n",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(RuntimeError, "webapp.py"):
                 missing_startup_modules(root, ("webapp.py",))
 
-            (root / "webapp.py").write_text("import helper\\n", encoding="utf-8")
-            (root / "helper.py").write_text("def broken(:\\n", encoding="utf-8")
+            (root / "webapp.py").write_text("import helper\n", encoding="utf-8")
+            (root / "helper.py").write_text("def broken(:\n", encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError, "helper.py"):
                 missing_startup_modules(root, ("webapp.py",))
 
@@ -326,7 +326,7 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "Dockerfile").write_text(
-                "FROM python:3.12-slim\\n",
+                "FROM python:3.12-slim\n",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(RuntimeError, "Required startup/import source"):
