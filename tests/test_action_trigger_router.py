@@ -41,6 +41,9 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 "provider_debug": "internal trace",
                 "raw_payload": {"authorization": "Bearer hidden", "message_id": "m1"},
                 "client_secret": "client-secret",
+                "api_key": "api-key-secret",
+                "auth_context": {"bearer": "bearer-secret"},
+                "signature": "signature-secret",
                 "safe_metadata": {"badge": "subscriber"},
             },
         )
@@ -55,11 +58,15 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(payload["safe_metadata"]["badge"], "subscriber")
         rendered = repr(payload)
         for secret in ("top-secret", "refresh-secret", "internal trace",
-                       "Bearer hidden", "client-secret"):
+                       "Bearer hidden", "client-secret", "api-key-secret",
+                       "bearer-secret", "signature-secret"):
             self.assertNotIn(secret, rendered)
         self.assertNotIn("access_token", rendered)
         self.assertNotIn("provider_debug", rendered)
         self.assertNotIn("client_secret", rendered)
+        self.assertNotIn("api_key", rendered)
+        self.assertNotIn("auth_context", rendered)
+        self.assertNotIn("signature", rendered)
 
     def test_chat_message_cheer_bit_range_filters(self):
         router = NativeActionTriggerRouter()
