@@ -173,6 +173,25 @@ class NativeTwitchRewardCatalogTests(unittest.TestCase):
             self.assertEqual(adapter.list_channel_point_rewards()[0]["title"], "Bonus")
             self.assertEqual(get.call_count, 2)
 
+    @patch("twitch_provider_adapter.requests.get")
+    def test_reward_discovery_rechecks_grant_before_cache_and_returns_deep_copies(self, get):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            get.return_value = self.Response({
+                "data": [{"id": "12345", "title": "Bonus", "cost": 100,
+                          "max_per_stream_setting": {"is_enabled": True, "max_per_stream": 3}}],
+                "pagination": {},
+            })
+            first = adapter.list_custom_rewards()
+            first[0]["max_per_stream_setting"]["max_per_stream"] = 999
+            cached = adapter.list_custom_rewards()
+            self.assertEqual(cached[0]["max_per_stream_setting"]["max_per_stream"], 3)
+            self.assertEqual(get.call_count, 1)
+            adapter.broadcaster_oauth.store.status.return_value["scopes"] = ["user:read:chat"]
+            with self.assertRaises(PermissionError):
+                adapter.list_custom_rewards()
+            self.assertEqual(get.call_count, 1)
+
     def test_reward_catalog_requires_matching_broadcaster_grant(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, scopes=["user:read:chat"])
