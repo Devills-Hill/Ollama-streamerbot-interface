@@ -1905,7 +1905,15 @@ class TwitchEventSubWebSocketClient:
                 self._socket_close_failures[id(sock)] = (sock, "ThreadStartError")
                 return False
         worker.join(max(0.0, timeout))
-        return not worker.is_alive()
+        if worker.is_alive():
+            return False
+        # A worker can terminate normally after sock.close() raised. Thread
+        # completion alone is therefore not proof of retirement: the close
+        # callback deliberately retains ownership and publishes a failure.
+        with self._socket_lock:
+            return (not any(item is sock for item in self._sockets)
+                    and socket_id not in self._closing_sockets
+                    and socket_id not in self._socket_close_failures)
 
     def start(self, *, on_status=None):
         with self._lifecycle_lock:
