@@ -646,5 +646,16 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("await loadRedemptions(rewardId)", lifecycle)
 
 
+    def test_redemption_connection_status_polling_ignores_stale_responses(self):
+        source = self.commands_redeems_js
+        start = source.index("async function refreshRedemptionStatus(){")
+        end = source.index("function startRedemptionStatusPolling()", start)
+        polling = source[start:end]
+        self.assertIn("const statusToken=++redemptionStatusLoadToken", polling)
+        self.assertIn("if(statusToken!==redemptionStatusLoadToken)return", polling)
+        self.assertIn("if(statusToken===redemptionStatusLoadToken)", polling)
+        self.assertIn("redemptionStatusLoadToken=0", source)
+
+
 if __name__ == "__main__":
     unittest.main()
