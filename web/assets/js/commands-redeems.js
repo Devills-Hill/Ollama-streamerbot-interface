@@ -92,7 +92,7 @@ function renderList(){
 function initNativeRewardEditor(){
  const workspace=$("commands-redeems-workspace"),list=$("commands-redeems-list");
  if(!workspace||!list||$("commands-redeems-reward-manager"))return;
- let rewardEditorToken=0;
+ let rewardEditorToken=0,rewardDraftDirty=false;
  const section=document.createElement("section");section.id="commands-redeems-reward-manager";section.className="card";section.style.marginTop="12px";
  const heading=document.createElement("h3");heading.textContent="Native Twitch Channel Points reward manager";
  const help=document.createElement("p");help.className="muted";help.textContent="Create a new reward or edit a reward owned by this application. Changes are sent directly to Twitch and require the broadcaster channel:manage:redemptions grant. New rewards are disabled by default.";
@@ -126,7 +126,9 @@ function initNativeRewardEditor(){
  const state=document.createElement("p");state.id="native-reward-manager-status";state.className="muted";state.setAttribute("role","status");state.setAttribute("aria-live","polite");state.textContent="Connect the native broadcaster account to manage rewards.";
  actions.append(create,update,clear);section.append(heading,help,grid,actions,state);
  list.parentElement.parentElement.parentElement.insertBefore(section,list.parentElement.parentElement);
- const setFields=reward=>{
+ const setFields=(reward,force=false)=>{
+  if(rewardDraftDirty&&!force&&!confirm("Discard unsaved Twitch reward changes?"))return false;
+  rewardDraftDirty=false;
   rewardEditorToken++;
   nativeRewardId=reward?.id||"";
   title.value=reward?.title||"";cost.value=reward?.cost??100;prompt.value=reward?.prompt||"";
@@ -139,7 +141,10 @@ function initNativeRewardEditor(){
   cooldownEnabled.checked=cooldownSetting.is_enabled===true;cooldown.value=cooldownSetting.global_cooldown_seconds||60;
   update.disabled=!nativeRewardId;
   create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;
+  return true;
  };
+ grid.addEventListener("input",()=>{rewardDraftDirty=true;});
+ grid.addEventListener("change",()=>{rewardDraftDirty=true;});
  const submit=async action=>{
   if(busy)return;
   if(!nativeBroadcasterId){state.textContent="Connect the native Twitch broadcaster account first.";return;}
@@ -165,6 +170,7 @@ function initNativeRewardEditor(){
    const body={action,fields};if(action==="update")body.reward_id=rewardId;
    const result=await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify(body)});
    const reward=result.reward;
+   rewardDraftDirty=false;
    await load();
    if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId){state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";setFields(reward);}
   }catch(error){if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId)state.textContent="Twitch did not confirm the reward change. Refresh discovery before retrying. "+error.message;}
@@ -172,8 +178,11 @@ function initNativeRewardEditor(){
  };
  create.onclick=()=>submit("create");update.onclick=()=>submit("update");clear.onclick=()=>setFields(null);
  section._setReward=setFields;
+ section._canLeave=()=>!rewardDraftDirty||confirm("Discard unsaved Twitch reward changes?");
 }
 async function selectItem(item,existing){
+ const rewardManager=$("commands-redeems-reward-manager");
+ if(rewardManager&&rewardManager._canLeave&&!rewardManager._canLeave())return;
  const currentSelection=++selectionToken;
  // A preview belongs to the profile that initiated it; selection changes invalidate it.
  previewLoadToken++;
@@ -189,7 +198,7 @@ async function selectItem(item,existing){
   if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}
  }
  selected={kind:item.kind,id:item.id,name:item.name};
- if($("commands-redeems-reward-manager"))$("commands-redeems-reward-manager")._setReward(item.kind==="redeem"?item.reward||null:null);
+ if(rewardManager)rewardManager._setReward(item.kind==="redeem"?item.reward||null:null);
  if(existing){
   try{
    const detail=await api("/api/v1/commands-redeems/profile?"+new URLSearchParams({kind:item.kind,id:item.id}).toString());
