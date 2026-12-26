@@ -4954,3 +4954,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub import preview — implemented, untested:** before applying an import, the dashboard now presents a confirmation preview with import mode, file record count, recovered/failed breakdown, earliest/latest timestamps, family list, duplicate estimate, new-record count, final retained count, and cap-truncation count. Cancelling leaves browser-local imported history unchanged. Verification remains deferred.
+
+
+**2026-12-26 Selective EventSub recovery import — implemented, untested:** JSON import now prompts for comma-separated family, event-type, and outcome selections, with * selecting all available values. The import preview and duplicate/retention calculations operate on the selected subset; cancelling any selection or choosing a combination with no records aborts without changing imported history. Verification remains deferred.
