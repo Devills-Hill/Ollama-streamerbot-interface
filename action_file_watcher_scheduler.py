@@ -240,7 +240,8 @@ class NativeActionFileWatcherScheduler:
         if self._outbox_path is None:
             return
         try:
-            fd = os.open(self._outbox_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = os.open(self._outbox_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                         | getattr(os, "O_CLOEXEC", 0))
         except FileNotFoundError:
             self._outbox_records = {}
             self._outbox_revision = 0
