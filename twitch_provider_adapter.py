@@ -1007,6 +1007,17 @@ class NativeTwitchProviderAdapter:
                 return "unsupported"
             return "unknown"
 
+        redemption_grant = self.broadcaster_oauth.store.status() if self.broadcaster_oauth is not None else {}
+        redemption_scopes = redemption_grant.get("scopes", []) if isinstance(redemption_grant, dict) else []
+        redemption_authorized = (
+            isinstance(redemption_grant, dict)
+            and redemption_grant.get("connected") is True
+            and redemption_grant.get("user_id") == self.broadcaster_user_id
+            and isinstance(redemption_scopes, list)
+            and all(isinstance(scope, str) for scope in redemption_scopes)
+            and bool({"channel:read:redemptions", "channel:manage:redemptions"} & set(redemption_scopes))
+        )
+
         return [
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
@@ -1021,11 +1032,7 @@ class NativeTwitchProviderAdapter:
             Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
             Capability("channel.reward_redemption.reconciliation",
                        "degraded" if self.redemption_reconciliation_health()["state"] == "degraded"
-                       else ("supported" if self.broadcaster_oauth is not None
-                             and self.broadcaster_oauth.store.status().get("connected") is True
-                             and bool({"channel:read:redemptions", "channel:manage:redemptions"} &
-                                      set(self.broadcaster_oauth.store.status().get("scopes", [])))
-                             else "unsupported"),
+                       else ("supported" if redemption_authorized else "unsupported"),
                        "Background Helix reconciliation runs every configured interval while connected; inspect redemption_reconciliation_health() for the last result."),
             Capability("chat.moderation",
                        "supported" if (self._moderation_client is not None
