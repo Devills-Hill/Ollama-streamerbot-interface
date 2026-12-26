@@ -6183,3 +6183,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native action group package size limits
 - Native action group exports now enforce the same 2 MiB limit as the dashboard importer, and backend preview/import validation rejects oversized packages (including legacy packages) before action normalization and checksum work. Added focused regression coverage; tests not executed.
+
+- Follow-up: export size enforcement now measures the complete package including its SHA-256 integrity envelope, preventing boundary-sized exports that would be rejected by the importer. Added a precise boundary regression test; not executed.
