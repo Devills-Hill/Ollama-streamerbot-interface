@@ -33,6 +33,7 @@ class ProviderRegistryTests(unittest.TestCase):
         }
         registry.register(adapter)
         row = registry.health_snapshot()[0]
+        self.assertTrue(row["ownership_retained"])
         self.assertEqual(row["adapter_diagnostics"], {
             "transport": "eventsub", "state": "stopping",
             "worker_alive": False, "registered_socket_count": 0,
@@ -41,6 +42,31 @@ class ProviderRegistryTests(unittest.TestCase):
         })
         adapter.diagnostics.return_value["pending_socket_close_count"] = -1
         self.assertNotIn("adapter_diagnostics", registry.health_snapshot()[0])
+
+    def test_health_snapshot_discards_diagnostics_after_concurrent_unregister(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        entered = threading.Event()
+        release = threading.Event()
+        def blocked_diagnostics():
+            entered.set()
+            self.assertTrue(release.wait(2))
+            return {
+                "transport": "eventsub", "state": "stopped",
+                "worker_alive": False, "registered_socket_count": 0,
+                "pending_socket_close_count": 0, "shutdown_detail": "stopped",
+            }
+        adapter.diagnostics.side_effect = blocked_diagnostics
+        result = []
+        snapshot_thread = threading.Thread(target=lambda: result.extend(registry.health_snapshot()))
+        snapshot_thread.start()
+        self.assertTrue(entered.wait(2))
+        self.assertTrue(registry.unregister(identity))
+        release.set()
+        snapshot_thread.join(timeout=2)
+        self.assertFalse(snapshot_thread.is_alive())
+        self.assertEqual(result, [])
 
     def test_capability_snapshot_exposes_valid_provider_neutral_inventory(self):
         from provider_contracts import Capability
@@ -296,6 +322,7 @@ class ProviderRegistryTests(unittest.TestCase):
             registry.unregister(identity)
         failed = registry.health_snapshot()[0]
         self.assertEqual(failed["state"], "error")
+        self.assertTrue(failed["ownership_retained"])
         self.assertEqual(failed["last_error"], "RuntimeError")
         self.assertNotIn("credential secret", repr(failed))
         self.assertEqual(failed["last_error_detail"]["category"], "internal")
