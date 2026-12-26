@@ -1518,8 +1518,6 @@ class TwitchEventSubWebSocketClient:
         self._connection_history_path = Path(history_path) if history_path is not None else None
         self._connection_history_storage_status = "disabled" if history_path is None else "ready"
         self._connection_history_storage_error = ""
-        if self._connection_history_path is not None:
-            self._load_connection_history()
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
@@ -1534,6 +1532,8 @@ class TwitchEventSubWebSocketClient:
         self._notification_delivery_ids = OrderedDict()
         self._notification_duplicate_count = 0
         self._notification_deduplication_limit = 4096
+        if self._connection_history_path is not None:
+            self._load_connection_history()
         self._worker_context = threading.local()
 
     def _wait(self, delay):
