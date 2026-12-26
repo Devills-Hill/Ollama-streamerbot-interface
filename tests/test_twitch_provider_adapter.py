@@ -574,6 +574,24 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             socket.state = "connected"
             self.assertTrue(adapter.is_connected)
 
+    def test_bot_grant_store_failure_prevents_socket_start_cleanly(self):
+        for status in (RuntimeError("credential store unavailable"), None, [],
+                       {"connected": True, "user_id": "bot-1", "scopes": "user:read:chat"},
+                       {"connected": True, "user_id": "bot-1", "scopes": ["user:read:chat", None]},
+                       {"connected": False, "user_id": "bot-1", "scopes": ["user:read:chat"]}):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as root:
+                oauth = FakeOAuth()
+                if isinstance(status, Exception):
+                    oauth.store.status.side_effect = status
+                else:
+                    oauth.store.status.return_value = status
+                socket = FakeSocket()
+                adapter = self.make_adapter(root, socket=socket, oauth=oauth)
+                with self.assertRaises(RuntimeError):
+                    adapter.connect()
+                self.assertEqual(socket.started, 0)
+                self.assertIsNone(adapter._redemption_reconcile_thread)
+
     def test_missing_chat_scope_prevents_socket_start(self):
         with tempfile.TemporaryDirectory() as root:
             oauth = FakeOAuth()
