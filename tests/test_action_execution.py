@@ -338,6 +338,51 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.lookup("saved").value, "keep")
         self.assertEqual(observed, [{"name": "absent", "found": False, "value": None}])
 
+    def test_core_argument_copy_copies_inherited_values_into_current_frame(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"source": {"nested": [1, 2]}, "shared": "parent"})
+        context.arguments.push({"shared": "child"})
+        observed = []
+        registry.register("test.capture", lambda config, ctx, cancel: observed.append(ctx.lookup("last_result").value))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("copy", "core.arguments.copy-argument", {"source_name": "source", "target_name": "destination"}),
+            step("capture", "test.capture"),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("destination").value, {"nested": [1, 2]})
+        self.assertEqual(context.lookup("shared").value, "child")
+        self.assertEqual(observed, [{"source_name": "source", "target_name": "destination", "copied": True}])
+
+    def test_core_argument_copy_missing_source_leaves_target_unchanged(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"destination": "preserve"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("copy", "core.arguments.copy-argument", {"source_name": "missing", "target_name": "destination"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("destination").value, "preserve")
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "missing", "target_name": "destination", "copied": False,
+        })
+
+    def test_core_argument_copy_rejects_bad_config_and_honors_cancellation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"source": 1})
+        invalid = ActionExecutionEngine(registry).execute(action([
+            step("copy", "core.arguments.copy-argument", {"source_name": "source", "target_name": "copy", "extra": True}),
+        ]), context=context)
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+        cancellation = threading.Event()
+        cancellation.set()
+        cancelled = ActionExecutionEngine(registry).execute(action([
+            step("copy", "core.arguments.copy-argument", {"source_name": "source", "target_name": "copy"}),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+        self.assertFalse(context.lookup("copy").found)
+
     def test_core_arguments_clear_removes_only_current_frame_and_publishes_count(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
