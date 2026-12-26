@@ -253,7 +253,7 @@ class ProviderRegistryTests(unittest.TestCase):
         identity = registry.register(adapter)
         adapter.disconnect.side_effect = [
             RuntimeError("close pending"),
-            lambda: setattr(adapter, "is_connected", False),
+            None,
         ]
 
         with self.assertRaises(RuntimeError):
