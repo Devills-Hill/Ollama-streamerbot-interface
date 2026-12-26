@@ -575,6 +575,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             }
         snapshot["provider_registry"] = list(self.provider_registry.health_snapshot())
         snapshot["provider_capabilities"] = list(self.provider_registry.capability_snapshot())
+        with self._lock:
+            native_adapter = self.native_twitch_adapter
+        if native_adapter is not None:
+            diagnostic_reader = getattr(native_adapter, "diagnostics", None)
+            if callable(diagnostic_reader):
+                try:
+                    snapshot["native_twitch_eventsub"] = diagnostic_reader()
+                except BaseException as exc:
+                    snapshot["native_twitch_eventsub"] = {
+                        "transport": "eventsub", "state": "unavailable",
+                        "diagnostics_error": type(exc).__name__[:80],
+                    }
         dispatch_service = getattr(self, "command_redeem_dispatch", None)
         if dispatch_service is not None:
             try:
