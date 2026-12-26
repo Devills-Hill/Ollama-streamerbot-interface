@@ -1293,7 +1293,10 @@ class ActionInvocationJournal:
             seen.add(digest)
             if item["assessment"] not in {"outcome_unknown", "operator_reports_completed", "operator_reports_not_executed"}:
                 raise ValueError("Review export assessment value is invalid.")
-            if item["archive_sha256"] != document["source_archive_sha256"] or item["assertion_verified"] is not False:
+            if (not isinstance(item["archive_sha256"], str)
+                    or len(item["archive_sha256"]) != 64
+                    or any(ch not in "0123456789abcdef" for ch in item["archive_sha256"])
+                    or item["assertion_verified"] is not False):
                 raise ValueError("Review export assessment provenance is invalid.")
             if type(item["audit_sequence"]) is not int or item["audit_sequence"] < 1:
                 raise ValueError("Review export audit sequence is invalid.")
