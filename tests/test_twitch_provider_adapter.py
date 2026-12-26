@@ -83,6 +83,8 @@ class NativeTwitchRewardCatalogTests(unittest.TestCase):
         def __init__(self, payload):
             self.payload = payload
             self.closed = False
+        def iter_content(self, chunk_size=4096):
+            yield json.dumps(self.payload).encode("utf-8")
         def close(self):
             self.closed = True
 
