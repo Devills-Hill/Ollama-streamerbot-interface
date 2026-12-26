@@ -32,6 +32,18 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertEqual(context["user_id"], "viewer-1")
         self.assertEqual(context["input"], "hello there")
         self.assertEqual(context["random_values"], {"roll": 8})
+        self.assertIsNone(context["first_message_timestamp"])
+
+    def test_first_message_timestamp_is_preserved_in_typed_context(self):
+        timestamp = "2026-12-26T20:15:30Z"
+        context = build_command_context(self.event(FirstMessageTimestamp=timestamp))
+        self.assertEqual(context["first_message_timestamp"], timestamp)
+
+    def test_first_message_timestamp_is_redacted_and_bounded(self):
+        context = build_command_context(self.event(FirstMessageTimestamp="https://example.com"))
+        self.assertEqual(context["first_message_timestamp"], "[link]")
+        with self.assertRaises(ValueError):
+            validate_command_triggered(self.event(FirstMessageTimestamp="x" * 101))
 
     def test_random_values_are_bounded_typed_and_copied(self):
         source = {"roll_1": 8, "decimal": 1.25}
