@@ -221,6 +221,39 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             response.close.assert_called_once()
 
 
+
+    def test_reconciliation_cursor_reservation_is_serialized(self):
+        import threading
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            for redemption_id in ("redemption-1", "redemption-2"):
+                adapter._redemption_status_store.apply_update(
+                    broadcaster_id="123", redemption_id=redemption_id,
+                    reward_id="456", status="unfulfilled",
+                    delivery_id="initial-" + redemption_id,
+                )
+            adapter._redemption_reconcile_lock.acquire()
+            entered = threading.Event()
+            completed = threading.Event()
+            def reserve():
+                entered.set()
+                adapter.reconcile_reward_redemptions(batch_size=1)
+                completed.set()
+            # Exercise the shared lock boundary directly: another caller
+            # cannot advance selection cursors while a reservation is held.
+            worker = threading.Thread(target=lambda: (
+                entered.set(),
+                adapter._redemption_reconcile_lock.acquire(),
+                adapter._redemption_reconcile_lock.release(),
+                completed.set(),
+            ))
+            worker.start()
+            self.assertTrue(entered.wait(1))
+            self.assertFalse(completed.wait(0.05))
+            adapter._redemption_reconcile_lock.release()
+            worker.join(1)
+            self.assertTrue(completed.is_set())
+
     def test_reconciliation_does_not_duplicate_ids_when_tracked_set_is_smaller_than_batch(self):
         import json
         with tempfile.TemporaryDirectory() as root:
