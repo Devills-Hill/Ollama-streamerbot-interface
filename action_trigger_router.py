@@ -75,7 +75,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles"}
         elif trigger.get("type") == "chat.command":
-            allowed = common_keys | {"command", "case_sensitive"}
+            allowed = common_keys | {"command", "case_sensitive", "required_roles"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
         elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
@@ -258,7 +258,7 @@ class NativeActionTriggerRouter:
             needle = config["message_contains"]
             if not isinstance(text, str) or not isinstance(needle, str) or needle.casefold() not in text.casefold():
                 return False
-        if trigger.get("type") == "chat.message":
+        if trigger.get("type") in {"chat.message", "chat.command"}:
             if "required_roles" in config:
                 supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
                 required_roles = config["required_roles"]
@@ -273,6 +273,7 @@ class NativeActionTriggerRouter:
                                for role in actual_roles)
                         or not set(required_roles).issubset(set(actual_roles))):
                     return False
+        if trigger.get("type") == "chat.message":
             if "first_message" in config:
                 expected_first_message = config["first_message"]
                 actual_first_message = event.data.get("first_message")
