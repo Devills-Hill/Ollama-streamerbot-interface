@@ -73,7 +73,7 @@ class NativeActionTriggerRouter:
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
         if trigger.get("type") == "chat.message":
-            allowed = common_keys | {"message_contains", "minimum_bits", "maximum_bits"}
+            allowed = common_keys | {"message_contains", "minimum_bits", "maximum_bits", "first_message"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "case_sensitive"}
         elif trigger.get("type") == "custom.event":
@@ -259,6 +259,13 @@ class NativeActionTriggerRouter:
             if not isinstance(text, str) or not isinstance(needle, str) or needle.casefold() not in text.casefold():
                 return False
         if trigger.get("type") == "chat.message":
+            if "first_message" in config:
+                expected_first_message = config["first_message"]
+                actual_first_message = event.data.get("first_message")
+                if (not isinstance(expected_first_message, bool)
+                        or not isinstance(actual_first_message, bool)
+                        or actual_first_message is not expected_first_message):
+                    return False
             for key in ("minimum_bits", "maximum_bits"):
                 value = config.get(key)
                 if key in config and (
