@@ -3230,3 +3230,36 @@ class TwitchFollowDeliveryIdentityBoundaryTests(unittest.TestCase):
         }
         normalized = normalize_follow_notification(frame, broadcaster_user_id="123")
         self.assertEqual(normalized.delivery_id, "delivery:opaque-1")
+
+
+class TwitchEventSubDeliveryIdentityAllNormalizersTests(unittest.TestCase):
+    def test_every_notification_normalizer_rejects_control_characters_in_delivery_id(self):
+        from twitch_eventsub import (
+            normalize_subscription_notification,
+            normalize_reward_redemption_notification,
+            normalize_stream_lifecycle_notification,
+            normalize_shared_chat_raid_notification,
+        )
+        cases = (
+            (normalize_ad_break_begin_notification, "channel.ad_break.begin", "1", {"broadcaster_user_id": "123"}),
+            (normalize_follow_notification, "channel.follow", "2", {"broadcaster_user_id": "123"}),
+            (normalize_subscription_notification, "channel.subscribe", "1", {"broadcaster_user_id": "123"}),
+            (normalize_reward_redemption_notification, "channel.channel_points_custom_reward_redemption.add", "1", {"broadcaster_user_id": "123"}),
+            (normalize_raid_notification, "channel.raid", "1", {"broadcaster_user_id": "123"}),
+            (normalize_stream_lifecycle_notification, "stream.online", "1", {"broadcaster_user_id": "123"}),
+            (normalize_shared_chat_raid_notification, "channel.shared_chat.begin", "1", {"broadcaster_user_id": "123"}),
+            (normalize_chat_notification, "channel.chat.message", "1", {"broadcaster_user_id": "123", "bot_user_id": "456"}),
+        )
+        for normalizer, event_type, version, kwargs in cases:
+            with self.subTest(normalizer=normalizer.__name__):
+                frame = {
+                    "metadata": {
+                        "message_type": "notification",
+                        "subscription_type": event_type,
+                        "subscription_version": version,
+                        "message_id": "bad\\ndelivery-id",
+                    },
+                    "payload": {},
+                }
+                with self.assertRaises(TwitchEventSubError):
+                    normalizer(frame, **kwargs)
