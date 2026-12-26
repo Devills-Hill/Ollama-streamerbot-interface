@@ -198,9 +198,25 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable increment is invalid.")
         return None
 
+    def delete_variable(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name"}:
+            return StepExecutionOutcome("Delete Variable configuration is invalid.")
+        name = config.get("name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        try:
+            context.variables.delete(name)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Variable name is invalid.")
+        return None
+
     registry.register("core.arguments.set-argument", set_argument)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
+    registry.register("core.variables.delete", delete_variable)
 
 
 class ActionExecutionEngine:
