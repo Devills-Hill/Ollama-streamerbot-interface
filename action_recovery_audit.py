@@ -1025,7 +1025,7 @@ def preserve_unavailable_anchor_evidence(path: str | Path, evidence_key: str | N
                     return False
                 try:
                     info = os.fstat(existing_fd)
-                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != len(payload)
+                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink not in (1, 2) or info.st_size != len(payload)
                             or (os.name == "posix" and (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
                         raise OSError("Existing recovery evidence has unsafe metadata.")
                     existing_chunks = []
@@ -1041,6 +1041,23 @@ def preserve_unavailable_anchor_evidence(path: str | Path, evidence_key: str | N
                             or (after_info.st_dev, after_info.st_ino, after_info.st_size, after_info.st_mtime_ns, after_info.st_ctime_ns)
                             != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)):
                         raise OSError("Existing recovery evidence does not match the source anchor.")
+                    if info.st_nlink == 2:
+                        matching_temps = []
+                        for candidate in os.listdir(directory_fd):
+                            if not candidate.startswith(".anchor-evidence-") or not candidate.endswith(".tmp"):
+                                continue
+                            try:
+                                temp_info = os.stat(candidate, dir_fd=directory_fd, follow_symlinks=False)
+                            except FileNotFoundError:
+                                continue
+                            if (temp_info.st_dev, temp_info.st_ino) == (info.st_dev, info.st_ino):
+                                matching_temps.append(candidate)
+                        if len(matching_temps) != 1:
+                            raise OSError("Evidence has an unexplained additional hard link.")
+                        os.unlink(matching_temps[0], dir_fd=directory_fd)
+                        os.fsync(directory_fd)
+                    elif info.st_nlink != 1:
+                        raise OSError("Evidence hard-link count is invalid.")
                     return True
                 finally:
                     os.close(existing_fd)
