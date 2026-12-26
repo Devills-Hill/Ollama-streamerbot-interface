@@ -5617,3 +5617,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Tests not run.
 
 - Follow-up: moved backoff ownership into the persistence writer itself. Both direct writes and worker retries now share the same deadline check; a failed write schedules the next attempt, while any successful atomic write clears it. Updated legacy cadence coverage to model real failed writes.
+
+## 2026-12-26 — Direct-write backoff regression
+- Added focused coverage proving repeated direct Twitch EventSub history writes are suppressed during the five-second failure window and resume at the deadline, with failure counters advancing only on actual attempts.
+- Tests not run.
