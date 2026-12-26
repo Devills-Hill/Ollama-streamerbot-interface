@@ -308,7 +308,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._redemption_status_store.record_creation(
                 broadcaster_id="123", redemption_id="redemption-1",
                 reward_id="456", delivery_id="delivery-1",
-                updated_at="2026-12-26T12:00:00+00:00",
+                created_at="2026-12-26T12:00:00+00:00",
             )
             with patch.object(adapter, "list_custom_reward_redemptions_page",
                               return_value={"redemptions": [], "next_cursor": None}) as page:
@@ -326,7 +326,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._redemption_status_store.record_creation(
                 broadcaster_id="123", redemption_id="redemption-1",
                 reward_id="999", delivery_id="delivery-1",
-                updated_at="2026-12-26T12:00:00+00:00",
+                created_at="2026-12-26T12:00:00+00:00",
             )
             with patch.object(adapter, "list_custom_reward_redemptions_page",
                               return_value={"redemptions": [{"id": "redemption-1"}],
