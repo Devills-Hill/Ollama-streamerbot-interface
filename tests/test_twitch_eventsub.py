@@ -2037,6 +2037,53 @@ class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
         self.assertEqual(client.state, "stopped")
 
 
+class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
+    def test_stop_and_worker_cleanup_share_single_close_ownership(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+
+        # stop() claims and closes the registered handoff socket. The worker's
+        # finally block must observe that ownership has already transferred.
+        self.assertTrue(client.stop())
+        self.assertFalse(client._retire_socket(sock))
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client._sockets, [])
+        self.assertIsNone(client._socket)
+
+    def test_worker_retirement_removes_socket_before_later_stop(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+        self.assertTrue(client._retire_socket(sock))
+        self.assertFalse(client._retire_socket(sock))
+        self.assertTrue(client.stop())
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client._sockets, [])
+
+
 class TwitchEventSubReconnectHandoffFailureTests(unittest.TestCase):
     def test_failed_reconnect_handoff_falls_back_to_fresh_session(self):
         reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=1"
