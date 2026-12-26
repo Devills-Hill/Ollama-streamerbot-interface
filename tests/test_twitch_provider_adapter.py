@@ -173,7 +173,42 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "fulfilled")
             self.assertEqual(request.call_args.kwargs["params"][-1], ("id", "redemption-1"))
+            self.assertIn(("status", "FULFILLED"), request.call_args.kwargs["params"])
             response.close.assert_called_once()
+
+    def test_helix_reconciliation_rotates_required_status_filter_and_rejects_mismatch(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", status="unfulfilled", delivery_id="initial-delivery",
+            )
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            def response_with(status):
+                response = Mock()
+                response.status_code = 200
+                response.iter_content.return_value = [json.dumps({"data": [{
+                    "id": "redemption-1", "status": status.lower(),
+                    "reward": {"id": "456"},
+                }]}).encode()]
+                return response
+            with patch("twitch_provider_adapter.requests.get",
+                       side_effect=[response_with("FULFILLED"), response_with("CANCELED")]) as request:
+                adapter.reconcile_reward_redemptions()
+                adapter.reconcile_reward_redemptions()
+            queries = [call.kwargs["params"] for call in request.call_args_list]
+            self.assertIn(("status", "FULFILLED"), queries[0])
+            self.assertIn(("status", "CANCELED"), queries[1])
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "canceled")
 
     def test_identity_is_broadcaster_scoped_and_platform_neutral(self):
         with tempfile.TemporaryDirectory() as root:
