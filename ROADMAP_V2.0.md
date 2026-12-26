@@ -6433,3 +6433,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Redemption recovery UI now distinguishes a Helix-confirmed remote state from a state that is still current locally; stale or unordered confirmations are surfaced as superseded and are not counted as current bulk recoveries. Added a UI contract regression (not executed in this connector-only session).
 
 - Twitch redemption recovery audit events now retain reward/redemption identity and distinguish current, stale, and unordered remote confirmations, improving incident review without changing recovery or mutation behavior. Added a focused source contract regression (not executed in this connector-only session).
+
+
+## 2026-12-27 — Native Action history diagnostic isolation
+- Storage-health extension failures and malformed snapshots are now isolated from the status/dashboard path; diagnostics are called outside the history-health lock and exception details remain sanitized. Added focused regression coverage; tests not executed.
