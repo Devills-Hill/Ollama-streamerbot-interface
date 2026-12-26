@@ -1192,3 +1192,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 Comparison export:** Added CSV and JSON downloads for the primary and independently selected EventSub recovery periods. Includes date boundaries, outcome totals/rates, average valid duration and sample count; JSON captures active history filters and both date windows.
+
+
+**2026-12-26 Visual period comparison:** Added an accessible paired-bar chart comparing primary and independently selected EventSub periods across success rate, failure rate and average recovery duration. Metrics use independent scales with clear labels and units.
