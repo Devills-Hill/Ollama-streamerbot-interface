@@ -2182,6 +2182,7 @@ class NativeActionService:
         *,
         safety_check: Callable[[], bool],
         context: ExecutionContext | None = None,
+        idempotency_key: str | None = None,
     ) -> str:
         if not isinstance(action_id, str) or not action_id or len(action_id) > 128:
             raise ValueError("A valid native action id is required.")
@@ -2193,7 +2194,7 @@ class NativeActionService:
         action = next((item for item in document["actions"] if item["id"] == action_id), None)
         if action is None:
             raise KeyError("Native action was not found.")
-        return self._submit_definition(action, safety_check=safety_check, context=context)
+        return self._submit_definition(action, safety_check=safety_check, context=context, idempotency_key=idempotency_key)
 
     def submit_definition_snapshot(
         self,
@@ -2201,11 +2202,12 @@ class NativeActionService:
         *,
         safety_check: Callable[[], bool],
         context: ExecutionContext | None = None,
+        idempotency_key: str | None = None,
     ) -> str:
         """Queue the exact validated definition snapshot used by a guarded caller."""
         if not isinstance(action, Mapping):
             raise ValueError("A validated native action definition snapshot is required.")
-        return self._submit_definition(action, safety_check=safety_check, context=context)
+        return self._submit_definition(action, safety_check=safety_check, context=context, idempotency_key=idempotency_key)
 
     def _submit_definition(
         self,
@@ -2213,6 +2215,7 @@ class NativeActionService:
         *,
         safety_check: Callable[[], bool],
         context: ExecutionContext | None = None,
+        idempotency_key: str | None = None,
     ) -> str:
         """Queue the exact validated definition snapshot selected by the caller."""
         action_id = action.get("id") if isinstance(action, Mapping) else None
@@ -2267,6 +2270,7 @@ class NativeActionService:
             job_id = self.scheduler.submit(
                 action_id, run, queue_id=queue_id,
                 allow_concurrent=options.get("concurrent") is True,
+                idempotency_key=idempotency_key,
             )
             job_reference.append(job_id)
             return job_id
