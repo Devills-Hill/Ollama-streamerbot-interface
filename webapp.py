@@ -6961,10 +6961,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(409, {"error": "History changed; refresh before deleting records."})
                 return
             if self.path == "/api/v1/commands-redeems/rewards":
-                if not isinstance(payload, dict) or payload.get("action") not in {"create", "update"}:
+                if not isinstance(payload, dict) or payload.get("action") not in {"create", "update", "delete"}:
                     raise ValueError("Reward operation is invalid.")
                 action = payload["action"]
-                required = {"action", "fields"} if action == "create" else {"action", "reward_id", "fields"}
+                required = ({"action", "fields"} if action == "create"
+                            else {"action", "reward_id", "fields"} if action == "update"
+                            else {"action", "reward_id"})
                 if set(payload) != required:
                     raise ValueError("Reward operation fields are invalid.")
                 with RUNTIME_LOCK:
@@ -6976,12 +6978,15 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if action == "create":
                         result = adapter.create_custom_reward(payload["fields"])
-                    else:
+                    elif action == "update":
                         result = adapter.update_custom_reward(payload["reward_id"], payload["fields"])
+                    else:
+                        adapter.delete_custom_reward(payload["reward_id"])
+                        result = {"id": payload["reward_id"]}
                     append_audit_event("twitch_custom_reward_" + action + "d", {
                         "reward_id": result["id"],
                     })
-                    self.send_json(200, {"saved": True, "reward": result})
+                    self.send_json(200, {"saved": True, "deleted": action == "delete", "reward": result})
                 except PermissionError:
                     self.send_json(403, {"error": "The broadcaster account lacks channel:manage:redemptions. Reconnect it to grant this scope."})
                 except (ConnectionError, OSError):
