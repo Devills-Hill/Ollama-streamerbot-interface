@@ -2567,6 +2567,7 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=FakeSubscriptionClient(),
             on_event=lambda event: True,
+            history_path=history_path,
         )
 
     def test_connection_history_records_sanitized_state_categories(self):
