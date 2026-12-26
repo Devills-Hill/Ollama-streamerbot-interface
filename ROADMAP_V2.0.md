@@ -6553,3 +6553,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core invocation argument copy
 - Added `core.arguments.copy-argument` to copy a current or inherited argument into the current invocation frame. Missing sources leave the target untouched; the result reports source, target and copy status.
 - Added strict config validation, cancellation handling, persisted-definition support, dashboard picker/form/help and focused runtime/UI/definition regressions. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core JSON path lookup
+- Added `core.json.get-path` for bounded dot-separated traversal through JSON objects and zero-based array indexes. Missing paths leave the destination variable unchanged and publish structured found/value metadata.
+- Added strict source/path/destination validation, cancellation handling, persisted-definition support, dashboard picker/form/help and focused runtime/UI/definition regressions. Tests not executed in this connector-only session.
