@@ -850,5 +850,6 @@ class NativeTwitchEventAccountBoundaryTests(unittest.TestCase):
             adapter._receive_normalized_event(missing_account)
             adapter._receive_normalized_event(other_account)
             adapter._receive_normalized_event(other_channel)
+            adapter._receive_normalized_event(object())
             adapter._receive_normalized_event(valid)
         self.assertEqual(received, [valid])
