@@ -3796,7 +3796,10 @@ async function refreshObsConfig({discard=false,afterOperation=false}={}){
   $("obs-websocket-port").value=String(result.port||4455);
   $("obs-websocket-password").value="";
   savedObsConfig={host:result.host||"",port:result.port||4455,password_configured:result.password_configured,password_source:result.password_source,source:result.source,credential_revision:result.credential_revision};
-  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+". Saved host/port credentials do not prove OBS is currently reachable; use Test OBS connection to verify the live WebSocket connection.");
+  const transport=result.runtime_transport&&typeof result.runtime_transport==="object"?result.runtime_transport:{};
+  const transportState=typeof transport.state==="string"?transport.state:"unavailable";
+  const transportDetail=transportState==="connected"?"Native OBS event transport connected"+(Number.isInteger(transport.generation)?" · generation "+transport.generation:"")+".":transportState==="reconnecting"?"Native OBS event transport is reconnecting.":transportState==="stopped"?"Native OBS event transport is stopped.":"Native OBS event transport status is unavailable or not configured.";
+  announceStatus("obs-config-status","Saved OBS settings loaded · "+(result.password_source==="dashboard"&&result.password_configured?"dashboard password stored securely":result.password_source==="environment"?"environment password fallback configured":"no password stored")+". Source: "+result.source+". "+transportDetail+" Saved host/port credentials do not prove OBS is currently reachable; use Test OBS connection to verify the live WebSocket connection.");
   return true;
  }catch(error){announceStatus("obs-config-status","OBS settings unavailable: "+error.message+" Your current editor contents were retained.");return false}
  finally{if(!afterOperation)obsConfigOperationBusy=false;renderObsConfigOperationState()}
