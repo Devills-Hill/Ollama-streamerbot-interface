@@ -1158,3 +1158,7 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub pagination contract:** Paginate only the rendered history list after all scope, source, date, outcome, family, event, search and sort operations. Page size is 10/25/50/100; clamp the current page when results shrink. CSV/JSON must continue serializing the entire filtered/sorted result set, with JSON recording page size.
+
+
+
+**2026-12-26 Grouped streak pagination contract:** Family and family/event streak breakdowns paginate independently after search, outcome filtering and sorting. Support page sizes 10/25/50/all, previous/next controls, range indicators, page reset on filter/sort changes and clamping when result counts shrink.
