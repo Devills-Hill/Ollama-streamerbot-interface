@@ -189,6 +189,19 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
                 store.snapshot()
             self.assertEqual(store.max_records, 10)
 
+    def test_failed_retention_write_preserves_live_limit(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            store = CommandRedeemHistoryStore(path, max_records=10)
+            profile = {"kind": "command", "id": "command:one"}
+            store.append(profile, "event-1", "admitted")
+            with patch.object(store, "_write", side_effect=OSError("disk unavailable")):
+                with self.assertRaises(OSError):
+                    store.set_retention(2, expected_revision=store.snapshot()["revision"])
+            self.assertEqual(store.max_records, 10)
+            self.assertEqual(store.snapshot()["retention_limit"], 10)
+
     def test_history_rejects_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"
