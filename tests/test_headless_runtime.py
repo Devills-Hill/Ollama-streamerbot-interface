@@ -64,6 +64,39 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(result, [False])
         self.assertEqual(runtime._dropped_events, 1)
 
+    def test_stop_waits_for_inflight_event_handler_before_shutdown_commit(self):
+        runtime = self.make_runtime()
+        entered = threading.Event()
+        release = threading.Event()
+        handled = []
+
+        def handler(event, generation):
+            entered.set()
+            self.assertTrue(release.wait(2))
+            handled.append(generation)
+
+        runtime._handle_event = handler
+        runtime._queue_event({"source": "Twitch", "type": "ChatMessage", "data": {}})
+        consumer = threading.Thread(target=runtime._consume_events)
+        consumer.start()
+        self.assertTrue(entered.wait(1))
+
+        runtime.obs_connection_manager.stop = Mock()
+        runtime.command_redeem_dispatch.stop_workers = Mock(return_value=True)
+        runtime.native_action_service.shutdown = Mock()
+        stopper = threading.Thread(target=runtime.stop)
+        stopper.start()
+        # Stop must not publish the terminal signal while the handler is active.
+        self.assertFalse(runtime.stop_event.wait(0.1))
+        release.set()
+        stopper.join(3)
+        consumer.join(1)
+
+        self.assertFalse(stopper.is_alive())
+        self.assertEqual(handled, [runtime.session_generation - 1])
+        self.assertTrue(runtime.stop_event.is_set())
+        self.assertFalse(consumer.is_alive())
+
     def test_native_fixed_template_handler_uses_safe_rendering_and_output_boundary(self):
         from command_redeem_queue import DispatchEnvelope
         from provider_contracts import DeliveryResult, OutboundMessage
