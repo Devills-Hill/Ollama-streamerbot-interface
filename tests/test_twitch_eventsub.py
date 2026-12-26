@@ -2839,6 +2839,24 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("next_retry_in", retry)
         self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
 
+    def test_optional_recovery_archive_is_restored_from_durable_history(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        record = {
+            "session_generation": 3, "family": "stream_lifecycle",
+            "event_type": "stream.online", "result": "failed", "attempt": 2,
+            "reason": "MissingScope", "at": 12.5, "recorded_at": 1700000000.0,
+            "duration_ms": 42.0,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_text(json.dumps({
+                "schema_version": 4, "records": [], "optional_recovery_history_archive": [record],
+            }), encoding="utf-8")
+            client = self.make_client(history_path=path)
+            self.assertEqual(client.diagnostics()["optional_recovery_history_archive"], [record])
+
     def test_connection_history_records_sanitized_state_categories(self):
         client = self.make_client()
         client._set_state("connecting", "private socket url and token")
