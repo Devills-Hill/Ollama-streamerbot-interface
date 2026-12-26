@@ -381,6 +381,50 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                     "userId", "user", "userName", "userType"):
             self.assertNotIn(key, arguments)
 
+    def test_obs_event_property_filters_preserve_json_scalar_types(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.event",
+            channel_id=None, actor_id=None, occurred_at="2026-12-26T12:00:00Z",
+            delivery_id="obs-typed-property",
+            data={"event_name": "InputVolumeChanged",
+                  "obs_event": {"muted": True, "volume": 1, "label": "Mic"}},
+        )
+        for expected, should_match in (
+            (True, True), (1, True), ("Mic", True), (False, False),
+            (1.0, False), ("1", False), (None, False),
+        ):
+            matches = router.route(event, [
+                action("obs-filter", "obs.event", config={
+                    "event_name": "InputVolumeChanged",
+                    "event_property": "muted",
+                    "event_value": expected,
+                }),
+            ])
+            self.assertEqual(bool(matches), should_match, repr(expected))
+
+        numeric_event = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.event",
+            channel_id=None, actor_id=None, occurred_at=None,
+            delivery_id="obs-numeric-property",
+            data={"event_name": "InputVolumeChanged", "obs_event": {"volume": 1}},
+        )
+        self.assertEqual(len(router.route(numeric_event, [
+            action("numeric", "obs.event", config={
+                "event_name": "InputVolumeChanged",
+                "event_property": "volume",
+                "event_value": 1,
+            }),
+        ])), 1)
+        for invalid in ([1], {"nested": True}, float("inf"), 2 ** 60):
+            self.assertEqual(router.route(event, [
+                action("invalid", "obs.event", config={
+                    "event_name": "InputVolumeChanged",
+                    "event_property": "muted",
+                    "event_value": invalid,
+                }),
+            ]), [])
+
     def test_routed_context_includes_account_id_for_membership_group_conditions(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
