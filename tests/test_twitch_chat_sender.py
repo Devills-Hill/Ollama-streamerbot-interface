@@ -140,6 +140,24 @@ class TwitchChatSenderTests(unittest.TestCase):
         sender, _, _ = self.make_sender(FakeResponse(payload={"data": [{"is_sent": False}]}))
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, "rejected")
 
+    def test_malformed_authorization_metadata_fails_before_network(self):
+        cases = [
+            None,
+            {"connected": True, "user_id": "bot-1", "scopes": "user:write:chat"},
+            {"connected": True, "user_id": "bot-1", "scopes": ["user:write:chat extra"]},
+            {"connected": 1, "user_id": "bot-1", "scopes": ["user:write:chat"]},
+            {"connected": True, "user_id": "", "scopes": ["user:write:chat"]},
+            {"connected": True, "user_id": 123, "scopes": ["user:write:chat"]},
+        ]
+        for metadata in cases:
+            with self.subTest(metadata=metadata):
+                tokens = FakeTokens()
+                tokens.store.status = lambda metadata=metadata: metadata
+                sender, session, _ = self.make_sender(tokens=tokens)
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "permanent_failure")
+                self.assertEqual(session.calls, [])
+
     def test_missing_scope_fails_before_network(self):
         tokens = FakeTokens()
         tokens.store.value["scopes"] = ["user:read:chat"]
