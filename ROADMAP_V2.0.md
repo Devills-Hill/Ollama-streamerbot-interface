@@ -4936,3 +4936,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Grouped EventSub period comparisons — implemented, untested:** family and exact event streak rows now compare selected-period attempts, success-rate percentage-point movement, and average duration against the immediately preceding equal-length period. Comparisons are enabled for bounded date ranges and clearly report absent prior-period data. Verification remains deferred.
+
+
+**2026-12-26 Individual EventSub history period context — implemented, untested:** each individual recovery record now includes exact event-type context for the selected period: attempt count and success-rate movement versus the preceding equal-length period, plus current-versus-previous average duration when samples exist. Missing previous event data is stated explicitly. Verification remains deferred.
