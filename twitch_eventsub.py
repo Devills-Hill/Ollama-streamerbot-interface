@@ -352,6 +352,12 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     event = _object(payload.get("event"), "reward redemption")
     if event.get("broadcaster_user_id") != broadcaster_user_id:
         raise TwitchEventSubError("EventSub reward redemption is for a different broadcaster.")
+    broadcaster_login = event.get("broadcaster_user_login")
+    broadcaster_name = event.get("broadcaster_user_name")
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
+           or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+           for value in (broadcaster_login, broadcaster_name)):
+        raise TwitchEventSubError("EventSub reward broadcaster identity is incomplete.")
     user_id, login, display = event.get("user_id"), event.get("user_login"), event.get("user_name")
     if not all(isinstance(value, str) and value.strip() and len(value) <= 256
                for value in (user_id, login, display)):
@@ -380,6 +386,8 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
         delivery_id=delivery_id,
         data={
             "broadcaster_user_id": broadcaster_user_id,
+            "broadcaster_user_login": broadcaster_login,
+            "broadcaster_user_name": broadcaster_name,
             "redemption_id": redemption_id,
             "user_id": user_id, "user_login": login, "user_name": display,
             "user_input": user_input, "status": status, "redeemed_at": redeemed_at,
