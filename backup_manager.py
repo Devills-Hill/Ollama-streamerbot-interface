@@ -479,7 +479,25 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             installed = []
             restored_file_count = 0
             committed = False
+            # Pin the transaction directories before moving any application
+            # data. All top-level transaction renames use these descriptors.
+            directory_flags = (
+                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+            )
+            data_fd = stage_fd = rollback_fd = -1
             try:
+                data_fd = os.open(data_dir, directory_flags)
+                stage_fd = os.open(stage, directory_flags)
+                rollback_fd = os.open(rollback, directory_flags)
+                for descriptor, expected_path in (
+                    (data_fd, data_dir), (stage_fd, stage), (rollback_fd, rollback)
+                ):
+                    opened = os.fstat(descriptor)
+                    current = os.stat(expected_path, follow_symlinks=False)
+                    if (not stat.S_ISDIR(opened.st_mode) or not stat.S_ISDIR(current.st_mode)
+                            or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)):
+                        raise RuntimeError("Restore transaction directory changed during setup.")
                 with os.fdopen(backup_descriptor, "rb") as backup_stream:
                     backup_descriptor = -1
                     manifest = _validate_archive(backup_stream)
@@ -526,17 +544,18 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 for child in list(data_dir.iterdir()):
                     if child.name in preserved:
                         continue
-                    destination = rollback / child.name
-                    os.replace(child, destination)
+                    os.replace(child.name, child.name, src_dir_fd=data_fd, dst_dir_fd=rollback_fd)
                     moved_old.append(child.name)
 
                 for child in list(stage.iterdir()):
-                    destination = data_dir / child.name
-                    os.replace(child, destination)
+                    os.replace(child.name, child.name, src_dir_fd=stage_fd, dst_dir_fd=data_fd)
                     installed.append(child.name)
 
-                # All restored files are installed. This is the transaction commit
-                # point; cleanup failure must never trigger a partial rollback.
+                # Make both sides of the transaction durable before declaring
+                # commit. A failed fsync leaves the outcome explicitly uncertain.
+                os.fsync(rollback_fd)
+                os.fsync(stage_fd)
+                os.fsync(data_fd)
                 committed = True
                 # The restored settings and memory files are now in place. Keep
                 # the pre-restore checkpoint in backups/ for immediate recovery.
@@ -571,7 +590,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 for name in moved_old:
                     source = rollback / name
                     try:
-                        os.replace(source, data_dir / name)
+                        os.replace(name, name, src_dir_fd=rollback_fd, dst_dir_fd=data_fd)
                     except OSError as error:
                         rollback_error = error
                         break
@@ -584,6 +603,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     ) from rollback_error
                 raise restore_error
             finally:
+                for descriptor in (data_fd, stage_fd, rollback_fd):
+                    if descriptor >= 0:
+                        os.close(descriptor)
                 import shutil
                 if stage.exists():
                     shutil.rmtree(stage, ignore_errors=True)
