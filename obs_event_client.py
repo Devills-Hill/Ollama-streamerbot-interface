@@ -27,8 +27,9 @@ def _safe_callback(callback: Callable[..., Any] | None, *args: Any) -> None:
         return
     try:
         callback(*args)
-    except Exception:
-        # Application callbacks must not take ownership of the transport loop.
+    except BaseException:
+        # Application callbacks must not take ownership of the transport loop,
+        # including by raising process-control exceptions on this worker thread.
         return
 
 
