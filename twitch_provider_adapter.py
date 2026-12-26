@@ -1553,6 +1553,9 @@ class NativeTwitchProviderAdapter:
             if (not isinstance(value, str) or not value or len(value) > 256
                     or any(ord(char) < 33 or ord(char) > 126 for char in value)):
                 raise ValueError("Reward redemption identity is invalid.")
+        # A recovery result describes the state observed by this operation,
+        # not the time at which its final response happens to arrive.
+        observed_at = datetime.now().astimezone().isoformat()
         for state in ("UNFULFILLED", "FULFILLED", "CANCELED"):
             page = self.list_custom_reward_redemptions_page(
                 reward_id, status=state, first=1, redemption_id=redemption_id,
@@ -1573,7 +1576,7 @@ class NativeTwitchProviderAdapter:
                 self._redemption_status_store.record_confirmed_status(
                     broadcaster_id=self.broadcaster_user_id,
                     redemption_id=redemption_id, reward_id=reward_id,
-                    status=confirmed, updated_at=datetime.now().astimezone().isoformat(),
+                    status=confirmed, updated_at=observed_at,
                 )
                 return {
                     "redemption_id": redemption_id, "reward_id": reward_id,
@@ -1605,6 +1608,9 @@ class NativeTwitchProviderAdapter:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
+        # Fence this mutation acknowledgement against newer EventSub updates
+        # that may arrive while Twitch is processing the PATCH.
+        observed_at = datetime.now().astimezone().isoformat()
         try:
             response = requests.patch(
                 "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
@@ -1639,7 +1645,7 @@ class NativeTwitchProviderAdapter:
         self._redemption_status_store.record_confirmed_status(
             broadcaster_id=self.broadcaster_user_id, redemption_id=redemption_id,
             reward_id=reward_id, status=status.lower(),
-            updated_at=datetime.now().astimezone().isoformat(),
+            updated_at=observed_at,
         )
         return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status,
                 "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
