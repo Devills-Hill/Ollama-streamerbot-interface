@@ -39,7 +39,7 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             root = Path(temporary)
             (root / "Dockerfile").write_text(
                 "FROM python:3.12-slim\n"
-                "COPY \\\n"
+                "COPY \\n"
                 "  webapp.py helper.py transitive_dependency.py /app/\n",
                 encoding="utf-8",
             )
@@ -63,8 +63,52 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\n"
+                "COPY webapp.py /app/\n",
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text(
+                "from local_package.worker import start\n",
+                encoding="utf-8",
+            )
+            package = root / "local_package"
+            package.mkdir()
+            (package / "__init__.py").write_text("", encoding="utf-8")
+            (package / "worker.py").write_text("def start(): pass\n", encoding="utf-8")
+
+            self.assertEqual(
+                missing_startup_modules(root, ("webapp.py",)),
+                ("local_package/__init__.py", "local_package/worker.py"),
+            )
+
+    def test_accepts_package_directory_copy_and_copy_entire_context(self):
+        for docker_copy in ("COPY local_package /app/local_package\n", "COPY . /app\n"):
+            with self.subTest(docker_copy=docker_copy), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (root / "Dockerfile").write_text(
+                    "FROM python:3.12-slim\n"
+                    "COPY webapp.py /app/\n"
+                    + docker_copy,
+                    encoding="utf-8",
+                )
+                (root / "webapp.py").write_text(
+                    "from local_package.worker import start\n",
+                    encoding="utf-8",
+                )
+                package = root / "local_package"
+                package.mkdir()
+                (package / "__init__.py").write_text("", encoding="utf-8")
+                (package / "worker.py").write_text("def start(): pass\n", encoding="utf-8")
+
+                self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
+
+
+    def test_detects_package_relative_import_missing_from_docker_copy(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
                 "FROM python:3.12-slim\\n"
-                "COPY webapp.py /app/\\n",
+                "COPY webapp.py local_package/__init__.py local_package/worker.py /app/\\n",
                 encoding="utf-8",
             )
             (root / "webapp.py").write_text(
@@ -73,34 +117,40 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             )
             package = root / "local_package"
             package.mkdir()
-            (package / "__init__.py").write_text("", encoding="utf-8")
+            (package / "__init__.py").write_text(
+                "from . import sibling\\n",
+                encoding="utf-8",
+            )
             (package / "worker.py").write_text("def start(): pass\\n", encoding="utf-8")
+            (package / "sibling.py").write_text("VALUE = 1\\n", encoding="utf-8")
 
             self.assertEqual(
                 missing_startup_modules(root, ("webapp.py",)),
-                ("local_package/__init__.py", "local_package/worker.py"),
+                ("local_package/sibling.py",),
             )
 
-    def test_accepts_package_directory_copy_and_copy_entire_context(self):
-        for docker_copy in ("COPY local_package /app/local_package\\n", "COPY . /app\\n"):
-            with self.subTest(docker_copy=docker_copy), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary)
-                (root / "Dockerfile").write_text(
-                    "FROM python:3.12-slim\\n"
-                    "COPY webapp.py /app/\\n"
-                    + docker_copy,
-                    encoding="utf-8",
-                )
-                (root / "webapp.py").write_text(
-                    "from local_package.worker import start\\n",
-                    encoding="utf-8",
-                )
-                package = root / "local_package"
-                package.mkdir()
-                (package / "__init__.py").write_text("", encoding="utf-8")
-                (package / "worker.py").write_text("def start(): pass\\n", encoding="utf-8")
+    def test_accepts_all_package_files_with_relative_imports(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\\n"
+                "COPY webapp.py local_package /app/\\n",
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text(
+                "from local_package.worker import start\\n",
+                encoding="utf-8",
+            )
+            package = root / "local_package"
+            package.mkdir()
+            (package / "__init__.py").write_text(
+                "from . import sibling\\n",
+                encoding="utf-8",
+            )
+            (package / "worker.py").write_text("def start(): pass\\n", encoding="utf-8")
+            (package / "sibling.py").write_text("VALUE = 1\\n", encoding="utf-8")
 
-                self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
+            self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
 
 
 if __name__ == "__main__":
