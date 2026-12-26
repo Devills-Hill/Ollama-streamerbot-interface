@@ -1506,6 +1506,31 @@ class TwitchEventSubWebSocketClient:
         finally:
             self._lifecycle_lock.release()
 
+    def diagnostics(self):
+        """Return bounded, non-sensitive transport and shutdown diagnostics."""
+        with self._socket_lock:
+            pending = tuple(
+                worker for worker in self._pending_socket_closes if worker.is_alive())
+            registered_sockets = len(self._sockets)
+        worker = self._thread
+        worker_alive = bool(worker and worker.is_alive())
+        state = self.state
+        if pending:
+            shutdown_detail = "socket_close_pending"
+        elif worker_alive and self._stop.is_set():
+            shutdown_detail = "worker_stopping"
+        elif state == "stopped":
+            shutdown_detail = "stopped"
+        else:
+            shutdown_detail = "none"
+        return {
+            "state": state,
+            "worker_alive": worker_alive,
+            "registered_socket_count": registered_sockets,
+            "pending_socket_close_count": len(pending),
+            "shutdown_detail": shutdown_detail,
+        }
+
     def _connect(self, url):
         if (not isinstance(url, str) or not url or len(url) > 4096
                 or any(ord(char) <= 32 or ord(char) == 127 for char in url)):
