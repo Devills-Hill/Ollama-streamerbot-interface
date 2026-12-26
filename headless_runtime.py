@@ -735,6 +735,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             if self.stop_event.is_set():
                 return
+        # The client fences socket ownership before invoking callbacks. Recheck
+        # the manager's current identity here as a second boundary so events
+        # from a replaced client/generation can never reach native Actions.
+        try:
+            transport = self.obs_connection_manager.snapshot()
+        except Exception:
+            return
+        if (
+            not transport.get("configured")
+            or event.get("connection_id") != transport.get("connection_id")
+            or type(event.get("generation")) is not int
+            or event.get("generation") != transport.get("generation")
+        ):
+            return
         try:
             normalized_events = normalize_obs_event(
                 event, sequence=self._next_obs_event_sequence(),
