@@ -5661,3 +5661,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Canonical configured subscription uniqueness
 - Native command subscription planning now rejects case-insensitive duplicate category names and duplicate event names instead of preserving ambiguous or redundant subscriptions. Added focused regression tests. Tests not run.
+
+
+## 2026-12-26 — Canonical provider subscription identifiers
+- Subscription category/event names now require bounded printable ASCII and reject surrounding whitespace/control characters at both discovery and configured-plan boundaries. This prevents malformed provider identifiers from being silently normalized into unintended subscriptions. Added regression tests. Tests not run.
