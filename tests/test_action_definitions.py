@@ -79,6 +79,10 @@ class ActionDefinitionTests(unittest.TestCase):
     def test_core_scope_action_types_are_valid_persisted_subactions(self):
         item = sample_action()
         item["subactions"] = [
+            {"id": "get-variable", "type": "core.variables.get", "enabled": True,
+             "config": {"name": "count", "variable_name": "savedCount"}},
+            {"id": "get-argument", "type": "core.arguments.get-argument", "enabled": True,
+             "config": {"name": "viewer", "variable_name": "savedViewer"}},
             {"id": "set-variable", "type": "core.variables.set", "enabled": True,
              "config": {"name": "greeting", "value": "hello"}},
             {"id": "increment-variable", "type": "core.variables.increment", "enabled": True,
