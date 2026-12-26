@@ -780,6 +780,62 @@ class ActionInvocationJournal:
         finally:
             os.close(fd)
 
+    def bootstrap_configured_idempotency_archive(self, archive: Any) -> dict[str, Any]:
+        """Install a verified export exactly once; never replace an existing archive."""
+        if self.idempotency_archive_path is None:
+            raise ValueError("No external idempotency archive is configured.")
+        verification = self.verify_idempotency_archive(archive)
+        if verification.get("status") != "verified":
+            raise ValueError("Bootstrap archive does not cover every current journal identity.")
+        payload = {key: archive[key] for key in (
+            "schema_version", "source_journal_revision", "exported_at", "record_count", "records"
+        )}
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                ensure_ascii=True, allow_nan=False).encode("utf-8")
+        encoded = json.dumps(
+            {**payload, "sha256": hashlib.sha256(canonical).hexdigest(),
+             "replayed": False, "records_removed": 0},
+            sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False,
+        ).encode("utf-8")
+        if len(encoded) > MAX_BYTES:
+            raise ValueError("Bootstrap archive exceeds its size limit.")
+        path = self.idempotency_archive_path
+        parent = path.parent
+        directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) |
+                               getattr(os, "O_NOFOLLOW", 0))
+        fd = -1
+        try:
+            info = os.fstat(directory_fd)
+            if (not stat.S_ISDIR(info.st_mode) or
+                    (os.name == "posix" and
+                     (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
+                raise PermissionError("External archive directory must be owned by the runtime user and private.")
+            # O_EXCL is the no-overwrite guarantee. A crash during this first
+            # installation leaves an invalid file, which blocks admission safely.
+            fd = os.open(path.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL |
+                         getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=directory_fd)
+            view = memoryview(encoded)
+            while view:
+                written = os.write(fd, view)
+                if written <= 0:
+                    raise OSError("Short write while bootstrapping external archive.")
+                view = view[written:]
+            os.fsync(fd)
+            os.close(fd)
+            fd = -1
+            if os.name == "posix":
+                os.fsync(directory_fd)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+            os.close(directory_fd)
+        installed = self._read_configured_idempotency_archive()
+        if installed != {**payload, "sha256": hashlib.sha256(canonical).hexdigest(),
+                         "replayed": False, "records_removed": 0}:
+            raise OSError("Bootstrapped archive read-back did not match the verified export.")
+        return {**verification, "bootstrapped": True, "replayed": False,
+                "records_removed": 0, "retention_authorized": False}
+
     def find_by_idempotency_key(self, idempotency_key: str) -> dict[str, Any] | None:
         """Find a retained key locally or in a configured, fully verified external archive.
 
