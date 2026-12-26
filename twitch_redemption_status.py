@@ -121,6 +121,37 @@ class TwitchRedemptionStatusStore:
                 pass
             raise
 
+    def record_creation(self, *, broadcaster_id: str, redemption_id: str,
+                        reward_id: str, status: str, delivery_id: str,
+                        created_at: str = "") -> str:
+        """Track a newly observed redemption so periodic Helix reconciliation can recover it."""
+        for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
+            if not self._identity(value):
+                raise ValueError("A canonical provider identity is required.")
+        if (not broadcaster_id.isdigit() or not reward_id.isdigit()
+                or type(status) is not str or status not in _STATUSES):
+            raise ValueError("Twitch redemption creation state is invalid.")
+        if (type(created_at) is not str or len(created_at) > 64
+                or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in created_at)):
+            raise ValueError("Redemption creation timestamp is invalid.")
+        key = broadcaster_id + ":" + redemption_id
+        with self._guard():
+            data = self._read()
+            if delivery_id in data["deliveries"]:
+                return "duplicate"
+            previous = data["redemptions"].get(key)
+            if previous is not None and previous["reward_id"] != reward_id:
+                raise ValueError("Redemption reward identity changed.")
+            if previous is None:
+                data["redemptions"][key] = {
+                    "reward_id": reward_id, "status": status, "updated_at": created_at,
+                }
+            data["redemptions"] = dict(list(data["redemptions"].items())[-self.max_redemptions:])
+            data["deliveries"] = (data["deliveries"] + [delivery_id])[-self.max_deliveries:]
+            data["revision"] += 1
+            self._write(data)
+            return "recorded"
+
     def apply_update(self, *, broadcaster_id: str, redemption_id: str,
                      reward_id: str, status: str, delivery_id: str,
                      updated_at: str = "") -> str:
