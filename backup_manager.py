@@ -494,6 +494,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             os.mkdir(candidate, mode=0o700, dir_fd=data_fd)
                         except FileExistsError:
                             continue
+                        descriptor = -1
                         try:
                             descriptor = os.open(candidate, directory_flags, dir_fd=data_fd)
                             identity = os.fstat(descriptor)
@@ -502,6 +503,8 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             os.fsync(data_fd)
                             return candidate, descriptor, (identity.st_dev, identity.st_ino)
                         except Exception:
+                            if descriptor >= 0:
+                                os.close(descriptor)
                             # If opening or pinning fails, leave the newly
                             # created name untouched rather than risk deleting
                             # a replacement entry during setup cleanup.
