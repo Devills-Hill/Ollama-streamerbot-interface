@@ -4505,3 +4505,32 @@ class TwitchEventSubStoppedDiagnosticsTests(unittest.TestCase):
         detail = diagnostic["optional_retry_details"]["channel_follows:channel.follow"]
         self.assertEqual(detail["status"], "stopped")
         self.assertNotIn("next_retry_in", detail)
+
+
+class TwitchEventSubOptionalHealthDiagnosticsTests(unittest.TestCase):
+    def test_blocked_optional_subscription_is_not_reported_healthy(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2", "condition": {}},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable", "reason": "AuthorizationError"},
+            }},
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "blocked",
+            },
+        }
+        client.state = "connected"
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["connection_health"]["status"], "attention")
+        self.assertEqual(diagnostic["connection_health"]["issue"], "optional_subscriptions_blocked")
+        self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
