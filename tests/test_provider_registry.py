@@ -386,6 +386,54 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.disconnect.assert_called_once_with()
         self.assertIsNone(registry.get(identity))
 
+    def test_queued_unregister_cannot_remove_replacement_registration(self):
+        from contextlib import contextmanager
+
+        registry = ProviderRegistry()
+        original = self.make_adapter()
+        identity = registry.register(original)
+        second_guard_acquired = threading.Event()
+        release_second_guard = threading.Event()
+        original_guard = registry._lifecycle_guard
+
+        @contextmanager
+        def delayed_second_guard(key, lifecycle_lock):
+            with original_guard(key, lifecycle_lock):
+                if threading.current_thread().name == "second-unregister":
+                    second_guard_acquired.set()
+                    self.assertTrue(release_second_guard.wait(2))
+                yield
+
+        registry._lifecycle_guard = delayed_second_guard
+        first_results = []
+        second_results = []
+        first = threading.Thread(
+            target=lambda: first_results.append(registry.unregister(identity)),
+            name="first-unregister",
+        )
+        second = threading.Thread(
+            target=lambda: second_results.append(registry.unregister(identity)),
+            name="second-unregister",
+        )
+
+        first.start()
+        first.join(2)
+        self.assertFalse(first.is_alive())
+        self.assertEqual(first_results, [True])
+
+        second.start()
+        self.assertTrue(second_guard_acquired.wait(2))
+        replacement = self.make_adapter()
+        replacement.identity = identity
+        self.assertEqual(registry.register(replacement), identity)
+        release_second_guard.set()
+        second.join(2)
+
+        self.assertFalse(second.is_alive())
+        self.assertEqual(second_results, [False])
+        self.assertIs(registry.get(identity), replacement)
+        replacement.disconnect.assert_not_called()
+
     def test_unregister_disconnects_and_is_idempotent(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
