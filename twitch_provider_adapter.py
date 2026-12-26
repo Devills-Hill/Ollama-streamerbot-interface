@@ -1175,6 +1175,18 @@ class NativeTwitchProviderAdapter:
             user_login = user.get("login") if isinstance(user, dict) else None
             user_input = item.get("user_input", "")
             redeemed_at = item.get("redeemed_at")
+            try:
+                parsed_redeemed_at = (
+                    datetime.fromisoformat(redeemed_at.replace("Z", "+00:00"))
+                    if isinstance(redeemed_at, str) else None
+                )
+                valid_redeemed_at = (
+                    parsed_redeemed_at is not None
+                    and parsed_redeemed_at.tzinfo is not None
+                    and parsed_redeemed_at.utcoffset() is not None
+                )
+            except (TypeError, ValueError, OverflowError):
+                valid_redeemed_at = False
             if (not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in redemption_id)
                     or redemption_id in seen or not isinstance(reward, dict)
@@ -1184,7 +1196,7 @@ class NativeTwitchProviderAdapter:
                     or not isinstance(user_input, str) or len(user_input) > 500
                     or any(ord(char) < 32 and char not in "\t\n\r" for char in user_input)
                     or not isinstance(redeemed_at, str) or len(redeemed_at) > 64
-                    or not redeemed_at or item.get("status") != status):
+                    or not valid_redeemed_at or item.get("status") != status):
                 raise ConnectionError("Twitch redemption record failed validation.")
             seen.add(redemption_id)
             result.append({
