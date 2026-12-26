@@ -67,6 +67,17 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("function unlockDashboard", bootstrap)
         self.assertNotIn("function refreshLiveDashboard", bootstrap)
 
+    def test_commands_redeems_preview_result_is_bound_to_profile_selection(self):
+        source = self.js_assets
+        selection = source[source.index("async function selectItem(item,existing)"):
+                           source.index("function startRedemptionReconciliation")]
+        preview = source[source.index("async function preview(){"):
+                         source.index("function init(){")]
+        self.assertIn("previewLoadToken++;", selection)
+        self.assertIn("const currentPreview=++previewLoadToken;", preview)
+        self.assertIn("if(currentPreview!==previewLoadToken||currentSelection!==selectionToken)return;", preview)
+        self.assertIn("if(currentPreview===previewLoadToken&&currentSelection===selectionToken)", preview)
+
     def test_commands_redeems_selection_invalidates_stale_history_before_detail_fetch(self):
         source = self.js_assets
         selection = source[source.index("async function selectItem(item,existing)"):
