@@ -29,6 +29,9 @@ function renderDispatchHealth(snapshot){
  node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+"/"+capacity+" pending · dropped "+dropped+" · worker errors "+errors+" · output blocked "+blocked+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
  node.dataset.health=warnings.length?"degraded":"healthy";
 }
+function redemptionRecoveryIsCurrent(result){
+ return result&&result.confirmed===true&&result.state_current!==false&&result.stale!==true&&result.unordered!==true;
+}
 function renderRedemptionReconciliationHealth(snapshot){
  const node=$("commands-redeems-reconciliation-health");if(!node)return;
  if(!snapshot||typeof snapshot!=="object"){node.textContent="Twitch redemption reconciliation health unavailable.";return;}
@@ -426,7 +429,7 @@ async function loadRedemptions(rewardId, requestedCursor){
    const label=targetStatus==="FULFILLED"?"fulfil":"cancel";
    if(!confirm(label.charAt(0).toUpperCase()+label.slice(1)+" "+ids.length+" selected Twitch redemptions?"))return;
    busy=true;fulfilSelected.disabled=true;cancelSelected.disabled=true;selectVisible.disabled=true;
-   let succeeded=0;let recovered=0;const different=[];const unknown=[];
+   let succeeded=0;let recovered=0;const different=[];const stale=[];const unknown=[];
    for(let index=0;index<ids.length;index++){
     const id=ids[index];
     try{
@@ -435,8 +438,9 @@ async function loadRedemptions(rewardId, requestedCursor){
     }catch(updateError){
      try{
       const result=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:id})});
-      if(result.confirmed&&result.status===targetStatus)recovered++;
-      else if(result.confirmed)different.push(id);
+      if(result.confirmed&&result.status===targetStatus){
+       if(redemptionRecoveryIsCurrent(result))recovered++;else stale.push(id);
+      }else if(result.confirmed)different.push(id);
       else unknown.push(id);
      }catch(recoveryError){unknown.push(id);}
     }
@@ -444,7 +448,7 @@ async function loadRedemptions(rewardId, requestedCursor){
    }
    if(redemptionRewardId===rewardId){
     selected.clear();
-    status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+different.length+" in a different confirmed state, "+unknown.length+" unresolved. "+(unknown.length?"Inspect unresolved redemptions individually; do not blindly retry.":""));
+    status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+different.length+" in a different confirmed state, "+stale.length+" confirmed remotely but superseded locally, "+unknown.length+" unresolved. "+((unknown.length||stale.length)?"Inspect these redemptions individually; do not blindly retry.":""));
     await loadRedemptions(rewardId);
    }
    busy=false;
@@ -463,7 +467,9 @@ async function loadRedemptions(rewardId, requestedCursor){
     verify.onclick=async()=>{if(busy)return;busy=true;verify.disabled=true;
      try{const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
       if(redemptionRewardId===rewardId){status(recovered.confirmed
-       ?"Twitch confirms this redemption is "+recovered.status.toLowerCase()+". The local status ledger has been synchronized."
+       ?(redemptionRecoveryIsCurrent(recovered)
+        ?"Twitch confirms this redemption is "+recovered.status.toLowerCase()+". The local status ledger has been synchronized."
+        :"Twitch reports "+recovered.status.toLowerCase()+", but a newer or unordered local event remains authoritative; refresh before acting.")
        :"Twitch did not return this redemption in any status category. Its state remains unconfirmed.");await loadRedemptions(rewardId);}
      }catch(error){if(redemptionRewardId===rewardId)status("Could not verify redemption status: "+error.message);}
      finally{busy=false;verify.disabled=false;}
@@ -475,7 +481,12 @@ async function loadRedemptions(rewardId, requestedCursor){
       catch(error){if(redemptionRewardId===rewardId){
        status("Update acknowledgement was not confirmed. Checking Twitch's authoritative status…");
        try{const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
-        if(recovered.confirmed&&recovered.status===value){status("Twitch confirms the redemption is "+value.toLowerCase()+". Local status synchronized.");await loadRedemptions(rewardId);}
+        if(recovered.confirmed&&recovered.status===value){
+         status(redemptionRecoveryIsCurrent(recovered)
+          ?"Twitch confirms the redemption is "+value.toLowerCase()+". Local status synchronized."
+          :"Twitch confirms "+value.toLowerCase()+" remotely, but a newer or unordered local event remains authoritative. Refreshing the queue.");
+         await loadRedemptions(rewardId);
+        }
         else if(recovered.confirmed){status("Twitch reports "+recovered.status.toLowerCase()+". The redemption state differs from the requested update.");await loadRedemptions(rewardId);}
         else{status("Twitch could not confirm the redemption's current state. Do not retry until it can be verified.");button.disabled=false;}
        }catch(recoveryError){status("Update outcome remains unknown; status recovery also failed. Do not retry blindly. "+recoveryError.message);button.disabled=false;}
