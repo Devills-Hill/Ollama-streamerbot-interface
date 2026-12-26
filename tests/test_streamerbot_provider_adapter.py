@@ -243,7 +243,6 @@ class StreamerBotRegistryLifecycleIntegrationTests(unittest.TestCase):
         connection.stop.side_effect = [
             RuntimeError("socket cleanup failed"),
             lambda: connection.start.call_args.kwargs["on_status"]("Connected"),
-            None,
         ]
         adapter = StreamerBotProviderAdapter(
             connection, instance_id="cleanup-retry",
@@ -266,8 +265,12 @@ class StreamerBotRegistryLifecycleIntegrationTests(unittest.TestCase):
         # The old connect-generation callback fires while retrying Stop.
         # Registry must reject it; only the retry's operation-bound reporter
         # can publish the terminal REGISTERED state.
-        self.assertTrue(registry.unregister(identity))
+        registry.disconnect(identity)
+        self.assertIs(registry.get(identity), adapter)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "registered")
         old_worker_status("Connected")
+        self.assertEqual(registry.health_snapshot()[0]["state"], "registered")
+        self.assertTrue(registry.unregister(identity, disconnect=False))
         self.assertIsNone(registry.get(identity))
         self.assertEqual(registry.snapshot(), ())
         self.assertEqual(connection.stop.call_count, 2)
