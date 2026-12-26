@@ -920,9 +920,11 @@ class NativeTwitchProviderAdapter:
             raise ValueError("A valid reward ID is required.")
         body = self._validate_custom_reward_fields(fields, creating=method == "POST")
         oauth = self.broadcaster_oauth
-        grant = oauth.store.status() if oauth is not None else {}
-        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
-        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+        grant = oauth.store.status() if oauth is not None else None
+        scopes = grant.get("scopes") if isinstance(grant, dict) else None
+        if (not isinstance(grant, dict) or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)
+                or grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
                 or "channel:manage:redemptions" not in scopes):
             raise PermissionError("The broadcaster reward-management grant is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
@@ -1129,9 +1131,11 @@ class NativeTwitchProviderAdapter:
                     or any(ord(char) < 33 or ord(char) > 126 for char in after)))):
             raise ValueError("Reward redemption query is invalid.")
         oauth = self.broadcaster_oauth
-        grant = oauth.store.status() if oauth is not None else {}
-        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
-        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+        grant = oauth.store.status() if oauth is not None else None
+        scopes = grant.get("scopes") if isinstance(grant, dict) else None
+        if (not isinstance(grant, dict) or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)
+                or grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
                 or "channel:read:redemptions" not in scopes):
             raise PermissionError("The broadcaster redemption-read grant is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
