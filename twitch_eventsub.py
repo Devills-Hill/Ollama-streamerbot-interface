@@ -1449,6 +1449,10 @@ class TwitchEventSubWebSocketClient:
                 worker.start()
             except BaseException:
                 self._pending_socket_closes.discard(worker)
+                # Retain ownership so a later stop() can retry. Never orphan
+                # a socket because the OS refused to create its close worker.
+                if not any(item is sock for item in self._sockets):
+                    self._sockets.append(sock)
                 return False
         worker.join(max(0.0, timeout))
         return not worker.is_alive()
@@ -1499,8 +1503,10 @@ class TwitchEventSubWebSocketClient:
             with self._socket_lock:
                 pending_closes = tuple(
                     item for item in self._pending_socket_closes if item.is_alive())
+            with self._socket_lock:
+                unclosed_sockets = bool(self._sockets)
             stopped = ((thread is None or not thread.is_alive())
-                       and not pending_closes)
+                       and not pending_closes and not unclosed_sockets)
             if not stopped:
                 detail = ("EventSub socket close is still pending."
                           if pending_closes else
@@ -1521,7 +1527,7 @@ class TwitchEventSubWebSocketClient:
         worker = self._thread
         worker_alive = bool(worker and worker.is_alive())
         state = self.state
-        if pending:
+        if pending or (registered_sockets and self._stop.is_set()):
             shutdown_detail = "socket_close_pending"
         elif worker_alive and self._stop.is_set():
             shutdown_detail = "worker_stopping"
