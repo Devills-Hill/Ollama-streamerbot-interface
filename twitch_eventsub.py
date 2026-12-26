@@ -1970,8 +1970,27 @@ class TwitchEventSubWebSocketClient:
                     None
                 )
                 if family is not None:
-                    self.optional_subscription_status[family] = {
+                    current_family = self.optional_subscription_status.get(family, {})
+                    event_states = (
+                        dict(current_family.get("events", {}))
+                        if isinstance(current_family, dict) else {}
+                    )
+                    event_states[revoked_type] = {
                         "status": "unavailable", "reason": "subscription_revoked",
+                    }
+                    family_states = [
+                        item.get("status") for item in event_states.values()
+                        if isinstance(item, dict)
+                    ]
+                    self.optional_subscription_status[family] = {
+                        "status": "partial" if any(item == "enabled" for item in family_states)
+                        else "unavailable",
+                        "reason": "subscription_revoked",
+                        "events": event_states,
+                    }
+                    self._optional_retry_state[(family, revoked_type)] = {
+                        "attempts": 0, "next_retry_at": self._clock() + 30.0,
+                        "status": "scheduled",
                     }
                 if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks"}:
                     broadcaster_states = [
