@@ -996,8 +996,12 @@ class ActionInvocationJournal:
             return {"acknowledged": [item["job_id"] for item in selected],
                     "revision": doc["revision"], "replayed": False}
 
-    def interrupted_review_snapshot(self) -> dict[str, Any]:
-        """Return bounded operator metadata keyed only by opaque, non-reversible references."""
+    def interrupted_review_snapshot(self, *, page: int = 1, page_size: int = 50) -> dict[str, Any]:
+        """Return one bounded page of operator metadata keyed by opaque references."""
+        if (isinstance(page, bool) or not isinstance(page, int) or page < 1
+                or isinstance(page_size, bool) or not isinstance(page_size, int)
+                or not 1 <= page_size <= 100):
+            raise ValueError("Review page must be positive and page size must be between 1 and 100.")
         with self._guard():
             doc = self._read()
             records = []
@@ -1010,8 +1014,13 @@ class ActionInvocationJournal:
                     "updated_at": item["updated_at"], "acknowledged": "acknowledged_at" in item,
                     "acknowledged_at": item.get("acknowledged_at")})
             records.sort(key=lambda item: (item["updated_at"], item["reference"]), reverse=True)
-            return {"status": "healthy", "revision": doc["revision"],
-                    "records": records[:100], "truncated": len(records) > 100, "replayed": False}
+            total = len(records)
+            start = (page - 1) * page_size
+            selected = records[start:start + page_size]
+            return {"status": "healthy", "revision": doc["revision"], "records": selected,
+                    "page": page, "page_size": page_size, "total": total,
+                    "has_more": start + len(selected) < total, "truncated": total > 100,
+                    "replayed": False}
 
     def acknowledge_interrupted_references(self, references: list[str]) -> dict[str, Any]:
         """Acknowledge opaque review references; never schedules or replays work."""
