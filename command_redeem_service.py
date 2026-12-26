@@ -186,8 +186,11 @@ class NativeDispatchService:
         if isinstance(workers, bool) or not isinstance(workers, int) or not 1 <= workers <= 16:
             raise ValueError("workers must be between 1 and 16.")
         with self._worker_lock:
-            if any(worker.is_alive() for worker in self._workers):
-                raise RuntimeError("Command/redeem workers are already running.")
+            if self._worker_draining or any(worker.is_alive() for worker in self._workers):
+                # A timed-out shutdown retains lifecycle ownership even if its
+                # consumers exit immediately afterward. Require stop_workers()
+                # to finalize that generation before a new one can be started.
+                raise RuntimeError("Command/redeem workers are already running or stopping.")
             self._worker_stop.clear()
             self._worker_draining = False
             self._worker_handler = handler
