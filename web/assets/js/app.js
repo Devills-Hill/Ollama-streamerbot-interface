@@ -8947,18 +8947,19 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
  const fileInput=document.getElementById("file-watchers-outbox-file");
  const verifyButton=document.getElementById("file-watchers-outbox-verify");
  const downloadButton=document.getElementById("file-watchers-outbox-download");
+ const reconcileButton=document.getElementById("file-watchers-outbox-reconcile");
  const status=document.getElementById("file-watchers-outbox-status");
  const result=document.getElementById("file-watchers-outbox-result");
- if(!fileInput||!verifyButton||!downloadButton||!status||!result)return;
+ if(!fileInput||!verifyButton||!downloadButton||!reconcileButton||!status||!result)return;
  const MAX_BYTES=2_000_000;
- let selectedFile=null,busy=false;
+ let selectedFile=null,selectedExport=null,busy=false;
  const report=(message,data)=>{
   status.textContent=message;
   result.textContent=data?JSON.stringify(data,null,2):"";
  };
  fileInput.addEventListener("change",()=>{
   selectedFile=fileInput.files&&fileInput.files.length?fileInput.files[0]:null;
-  verifyButton.disabled=!selectedFile||busy;
+  selectedExport=null;verifyButton.disabled=!selectedFile||busy;reconcileButton.disabled=true;
   report(selectedFile?"Selected "+selectedFile.name+" ("+selectedFile.size+" bytes).":"No export selected.",null);
  });
  verifyButton.addEventListener("click",async()=>{
@@ -8970,15 +8971,30 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
   report("Reading and verifying export…",null);
   try{
    const text=await selectedFile.text();
-   let document;
-   try{document=JSON.parse(text)}catch(_){throw new Error("The selected file is not valid JSON.");}
+   let parsed;
+   try{parsed=JSON.parse(text)}catch(_){throw new Error("The selected file is not valid JSON.");}
    const data=await api("/api/v1/actions/file-watchers/outbox/export/verify",{
-    method:"POST",body:JSON.stringify({document})
+    method:"POST",body:JSON.stringify({document:parsed})
    });
+   selectedExport=parsed;reconcileButton.disabled=false;
    report("Export verified. This confirms schema and checksum only; provenance is not authenticated. No records were imported and no live state changed.",data);
   }catch(error){
+   selectedExport=null;reconcileButton.disabled=true;
    report("Export verification failed: "+(error.message||"Unknown error."),error.responseData||null);
-  }finally{busy=false;verifyButton.disabled=!selectedFile;downloadButton.disabled=false;}
+  }finally{busy=false;verifyButton.disabled=!selectedFile;downloadButton.disabled=false;reconcileButton.disabled=!selectedExport;}
+ });
+ reconcileButton.addEventListener("click",async()=>{
+  if(!selectedExport||busy)return;
+  busy=true;verifyButton.disabled=true;downloadButton.disabled=true;reconcileButton.disabled=true;
+  report("Comparing verified export with the current local ledger…",null);
+  try{
+   const data=await api("/api/v1/actions/file-watchers/outbox/reconcile/preview",{
+    method:"POST",body:JSON.stringify({document:selectedExport})
+   });
+   report("Comparison complete. This is identity/status comparison only, not proof of action execution. No records were imported and no state changed.",data);
+  }catch(error){
+   report("Comparison failed: "+(error.message||"Unknown error."),error.responseData||null);
+  }finally{busy=false;verifyButton.disabled=!selectedFile;downloadButton.disabled=false;reconcileButton.disabled=!selectedExport;}
  });
  downloadButton.addEventListener("click",async()=>{
   if(busy)return;
