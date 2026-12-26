@@ -422,6 +422,9 @@ class HeadlessRuntimeTests(unittest.TestCase):
         for reason in (
             "provider_invalid_delivery_result",
             "provider_changed_before_delivery",
+            "provider_retryable_failure",
+            "provider_permanent_failure",
+            "provider_unknown_outcome",
         ):
             runtime._record_output_diagnostic(
                 "chat", "twitch", "unknown", reason,
@@ -429,7 +432,13 @@ class HeadlessRuntimeTests(unittest.TestCase):
         diagnostics = runtime.snapshot()["output_diagnostics"]
         self.assertEqual(
             [item["reason"] for item in diagnostics[-2:]],
-            ["provider_invalid_delivery_result", "provider_changed_before_delivery"],
+            [
+                "provider_invalid_delivery_result",
+                "provider_changed_before_delivery",
+                "provider_retryable_failure",
+                "provider_permanent_failure",
+                "provider_unknown_outcome",
+            ],
         )
         self.assertTrue(all(item["status"] == "unknown" for item in diagnostics[-2:]))
         runtime.native_action_service.shutdown()
