@@ -153,15 +153,21 @@ class NativeDispatchService:
             except BaseException:
                 self._dedupe_error = True
                 dedupe_status = "degraded"
+        # Capture lifecycle state under its owning lock before taking the
+        # diagnostics lock. Never nest these locks: worker paths may update
+        # diagnostics after releasing the lifecycle lock.
+        with self._worker_lock:
+            worker_count = sum(worker.is_alive() for worker in self._workers)
+            worker_draining = self._worker_draining
         with self._diagnostic_lock:
             items = sorted(self._profile_diagnostics.values(),
                            key=lambda item: (item["kind"], item["profile_id"]))
             result = {"profiles": [dict(item) for item in items[:2000]],
                       "tracked_profiles": len(items),
                       "queue_depth": self.queue.size,
-                      "worker_count": self.worker_count,
-                      "worker_status": ("stopping" if self._worker_draining else
-                                        "running" if self.worker_count else "stopped"),
+                      "worker_count": worker_count,
+                      "worker_status": ("stopping" if worker_draining else
+                                        "running" if worker_count else "stopped"),
                       "worker_error_count": self._worker_error_count,
                       "worker_health": "degraded" if self._worker_health_degraded else "healthy",
                       "worker_last_success_at": self._worker_last_success_at,
