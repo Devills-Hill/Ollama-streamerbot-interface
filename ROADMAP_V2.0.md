@@ -5836,3 +5836,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Unexpected exceptions escaping the Commands & Redeems dispatch state machine are now surfaced as a distinct failed outcome instead of being silently converted into a generic suppression by the queue boundary.
 - Bounded worker diagnostics record the internal failure class without exception text; ambiguous deliveries remain durably deduplicated and are not automatically replayed.
 - Added a focused regression for processor failure reporting, privacy-safe diagnostics, and duplicate suppression. Tests added; not executed.
+
+
+## 2026-12-26 — Native dispatch worker health recovery
+- Worker health now recovers after a subsequent successfully classified dispatch, while cumulative error count and last-error metadata remain available for diagnosis.
+- Added focused regression coverage for degraded-to-healthy transition without erasing historical failure evidence. Tests added; not executed.
