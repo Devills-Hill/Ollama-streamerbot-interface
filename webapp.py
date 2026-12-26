@@ -2472,7 +2472,7 @@ class Handler(BaseHTTPRequestHandler):
             body_limit = 300 * 1024
         elif self.path in {"/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview"}:
             body_limit = 5 * 1024 * 1024
-        elif self.path == "/api/v1/actions/invocations/idempotency-archive/verify":
+        elif self.path in {"/api/v1/actions/invocations/idempotency-archive/verify", "/api/v1/actions/invocations/idempotency-archive/bootstrap"}:
             body_limit = 5 * 1024 * 1024
         elif self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview":
             body_limit = 6 * 1024 * 1024
@@ -6059,6 +6059,22 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("native_action_invocation_recovery_checkpoint_anchor_pinned",
                                    {"sha256": result["checkpoint_id"], "outcome": "operator_pinned"})
                 self.send_json(200, {"pinned": True, "anchor": result, "replayed": False})
+                return
+            if self.path == "/api/v1/actions/invocations/idempotency-archive/bootstrap":
+                try:
+                    result = ACTION_INVOCATION_JOURNAL.bootstrap_configured_idempotency_archive(payload)
+                except FileExistsError:
+                    self.send_json(409, {"error": "External archive already exists; bootstrap never overwrites it."})
+                    return
+                except (OSError, PermissionError):
+                    self.send_json(503, {"error": "External archive could not be installed or durably verified."})
+                    return
+                except (ValueError, TypeError, KeyError, UnicodeError, json.JSONDecodeError):
+                    self.send_json(400, {"error": "Bootstrap export failed checksum, schema or current-journal coverage verification."})
+                    return
+                append_audit_event("native_action_idempotency_archive_bootstrapped",
+                                   {"archive_records": result.get("archive_records", 0)})
+                self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/idempotency-archive/verify":
                 try:
