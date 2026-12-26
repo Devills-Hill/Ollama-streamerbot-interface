@@ -2654,6 +2654,22 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertFalse(recovered["storage_pending"])
             self.assertEqual(len(client.diagnostics()["connection_history"]), 2)
 
+    def test_shutdown_retries_pending_history_persistence(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            client = self.make_client(history_path=path)
+            with patch("twitch_eventsub.os.replace", side_effect=OSError("disk unavailable")):
+                client._persist_connection_history()
+            self.assertTrue(client.diagnostics()["notifications"]["storage_pending"])
+            self.assertTrue(client.stop())
+            diagnostic = client.diagnostics()["notifications"]
+            self.assertFalse(diagnostic["storage_pending"])
+            self.assertEqual(diagnostic["storage_status"], "healthy")
+            self.assertTrue(path.exists())
+
     def test_directory_sync_failure_marks_history_storage_pending(self):
         import os
         import tempfile
