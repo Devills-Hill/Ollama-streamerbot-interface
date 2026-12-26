@@ -1350,6 +1350,9 @@ class TwitchEventSubWebSocketClient:
         # Track both sides of a reconnect handoff so stop() can interrupt reads
         # on the old socket as well as the newly published replacement.
         self._sockets = []
+        # A close implementation is external code and may itself block. Keep
+        # bounded daemon close workers visible until they actually finish.
+        self._pending_socket_closes = set()
         self._state_lock = threading.Lock()
         self._status_lock = threading.RLock()
         self._state = "stopped"
@@ -1418,12 +1421,33 @@ class TwitchEventSubWebSocketClient:
             if self._socket is sock:
                 self._socket = None
             self._sockets = [item for item in self._sockets if item is not sock]
-        try:
-            sock.close()
-        except BaseException:
-            # Teardown is best-effort, but ownership is still retired exactly once.
-            pass
+        self._close_socket_bounded(sock)
         return True
+
+    def _close_socket_bounded(self, sock, timeout=0.1):
+        """Close integration-owned sockets without letting close block lifecycle."""
+        def close():
+            try:
+                sock.close()
+            except BaseException:
+                # Close failures are contained at the transport boundary.
+                pass
+            finally:
+                with self._socket_lock:
+                    self._pending_socket_closes.discard(threading.current_thread())
+
+        worker = threading.Thread(
+            target=close, name="twitch-eventsub-socket-close", daemon=True)
+        with self._socket_lock:
+            self._pending_socket_closes.add(worker)
+        try:
+            worker.start()
+        except BaseException:
+            with self._socket_lock:
+                self._pending_socket_closes.discard(worker)
+            return False
+        worker.join(max(0.0, timeout))
+        return not worker.is_alive()
 
     def start(self):
         with self._lifecycle_lock:
@@ -1431,6 +1455,9 @@ class TwitchEventSubWebSocketClient:
                 if self._stop.is_set():
                     raise RuntimeError("The previous Twitch EventSub worker is still shutting down.")
                 return False
+            with self._socket_lock:
+                if any(thread.is_alive() for thread in self._pending_socket_closes):
+                    raise RuntimeError("A previous Twitch EventSub socket is still closing.")
             with self._state_lock:
                 self._stop.clear()
             thread = threading.Thread(target=self._run, name="twitch-eventsub", daemon=True)
@@ -1450,6 +1477,8 @@ class TwitchEventSubWebSocketClient:
             self._lifecycle_lock.acquire()
         try:
             self._request_stop()
+            import time
+            deadline = time.monotonic() + max(0.1, min(float(timeout), 10.0))
             # Claim the complete handoff set atomically. Worker cleanup can
             # no longer race this snapshot and issue duplicate close calls.
             with self._socket_lock:
@@ -1457,17 +1486,20 @@ class TwitchEventSubWebSocketClient:
                 self._sockets.clear()
                 self._socket = None
             for sock in sockets:
-                try:
-                    sock.close()
-                except BaseException:
-                    # One broken socket must not prevent closing the rest.
-                    pass
+                self._close_socket_bounded(sock, max(0.0, deadline - time.monotonic()))
             thread = self._thread
             if thread and thread is not threading.current_thread():
-                thread.join(max(0.1, min(float(timeout), 10.0)))
-            stopped = thread is None or not thread.is_alive()
+                thread.join(max(0.0, deadline - time.monotonic()))
+            with self._socket_lock:
+                pending_closes = tuple(
+                    item for item in self._pending_socket_closes if item.is_alive())
+            stopped = ((thread is None or not thread.is_alive())
+                       and not pending_closes)
             if not stopped:
-                self._set_state("stopping", "EventSub worker has not exited within the shutdown wait.")
+                detail = ("EventSub socket close is still pending."
+                          if pending_closes else
+                          "EventSub worker has not exited within the shutdown wait.")
+                self._set_state("stopping", detail)
             elif self.state not in {"authorization_revoked", "authorization_error"}:
                 self._set_state("stopped")
             return stopped
