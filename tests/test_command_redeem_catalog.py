@@ -66,6 +66,10 @@ class CommandCatalogTests(unittest.TestCase):
                 {"id": prefix + "b", "name": "!b"},
             ])
 
+    def test_single_oversized_provider_id_is_rejected_without_truncation(self):
+        with self.assertRaises(ValueError):
+            normalize_command_catalog([{"id": "x" * 161, "name": "!hello"}])
+
     def test_malformed_catalog_rejected(self):
         with self.assertRaises(ValueError):
             normalize_command_catalog([{"id": [], "name": "!hello"}])
