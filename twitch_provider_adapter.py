@@ -1379,20 +1379,35 @@ class NativeTwitchProviderAdapter:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
-        response = requests.get(
-            "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
-            params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
-                    "status": status, "first": first, **({"after": after} if after else {})},
-            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
-                     "Client-Id": credentials["client_id"]},
-            timeout=(5, 15), stream=True,
-        )
         try:
+            response = requests.get(
+                "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
+                params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
+                        "status": status, "first": first, **({"after": after} if after else {})},
+                headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                         "Client-Id": credentials["client_id"]},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise ConnectionError("Twitch redemption lookup timed out.") from None
+        except requests.RequestException:
+            raise ConnectionError("Twitch redemption lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster redemption authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to redemption history.")
+            if response.status_code == 429:
+                raise ConnectionError("Twitch redemption lookup is rate limited; try again shortly.")
+            if response.status_code >= 500:
+                raise ConnectionError("Twitch redemption service is temporarily unavailable.")
             if response.status_code != 200:
-                raise ConnectionError("Twitch redemption lookup is unavailable.")
+                raise ConnectionError("Twitch redemption lookup was rejected.")
             payload = read_bounded_json(response, max_bytes=512 * 1024)
         except (ValueError, TypeError):
             raise ConnectionError("Twitch redemption lookup returned invalid data.") from None
+        except requests.RequestException:
+            raise ConnectionError("Twitch redemption response was interrupted.") from None
         finally:
             response.close()
         records = payload.get("data") if isinstance(payload, dict) else None
