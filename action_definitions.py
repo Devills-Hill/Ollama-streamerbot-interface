@@ -970,8 +970,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["name"] = _bounded_text(config["name"], "Global-variable name", 128)
         if "scope" in config and config["scope"] not in {"global", "user"}:
             raise ValueError("Global-variable scope must be global or user.")
-        if "operation" in config and config["operation"] not in {"created", "updated"}:
-            raise ValueError("Global-variable operation must be created or updated.")
+        if "operation" in config and config["operation"] not in {"created", "updated", "deleted"}:
+            raise ValueError("Global-variable operation must be created, updated or deleted.")
         return config
     if trigger_type == "custom.event":
         if set(config) != {"event_name"}:
