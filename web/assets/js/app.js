@@ -7293,11 +7293,20 @@ void initialiseDashboardAccess();
       const variableValue=make("textarea");variableValue.rows=3;variableValue.value=JSON.stringify(step.config.value??"",null,2);variableValue.setAttribute("aria-label","Variable value as JSON");
       row.append(make("label","Variable name"),variableName,make("label","Value (valid JSON: strings, numbers, booleans, arrays, objects or null)"),variableValue);
       readStepConfig=()=>({name:variableName.value,value:JSON.parse(variableValue.value)});
-     }else if(step.type==="variable.increment"){
+     }else if(step.type==="variable.increment"||step.type==="core.variables.increment"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label","Increment amount");
       row.append(make("label","Variable name"),variableName,make("label","Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(["core.variables.set","core.arguments.set-argument"].includes(step.type)){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||(step.type==="core.arguments.set-argument"?"argument":"value");variableName.setAttribute("aria-label",step.type==="core.arguments.set-argument"?"Argument name":"Variable name");
+      const variableValue=make("textarea");variableValue.rows=3;variableValue.value=JSON.stringify(step.config.value??"",null,2);variableValue.setAttribute("aria-label","Value as JSON");
+      row.append(make("label",step.type==="core.arguments.set-argument"?"Argument name":"Variable name"),variableName,make("label","Value (valid JSON)"),variableValue);
+      readStepConfig=()=>({name:variableName.value,value:JSON.parse(variableValue.value)});
+     }else if(["core.variables.delete","core.arguments.delete-argument"].includes(step.type)){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"value";variableName.setAttribute("aria-label",step.type==="core.arguments.delete-argument"?"Argument name":"Variable name");
+      row.append(make("label",step.type==="core.arguments.delete-argument"?"Argument name to delete":"Variable name to delete"),variableName);
+      readStepConfig=()=>({name:variableName.value});
      }else if(step.type==="random.number"){
       const mode=make("select");mode.setAttribute("aria-label","Random number mode");
       [["between","Between (inclusive integer)"],["float","Next Float (0 to less than 1)"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;mode.append(option)});
@@ -7818,6 +7827,11 @@ void initialiseDashboardAccess();
   "global.clear_non_persisted_user":{purpose:"Clears all temporary user-global variables.",settings:"No configuration.",requirements:"Does not delete persisted user globals or application globals."},
   "variable.set":{purpose:"Creates or replaces a variable in this execution scope.",settings:"Variable name and JSON-compatible value; later steps can interpolate it.",requirements:"Changes are local to this execution and child scopes inherit parent values read-only."},
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
+  "core.variables.set":{purpose:"Sets a JSON-compatible execution variable.",settings:"Variable name and JSON value.",requirements:"Invocation-local only; no global storage is changed."},
+  "core.variables.increment":{purpose:"Increments a numeric execution variable.",settings:"Variable name and finite numeric amount (defaults to 1).",requirements:"Invocation-local only; the existing value must be numeric."},
+  "core.variables.delete":{purpose:"Deletes the current execution-scope variable.",settings:"Variable name.",requirements:"Only the current scope is changed; inherited parent values become visible again."},
+  "core.arguments.set-argument":{purpose:"Sets an argument for this action invocation.",settings:"Argument name and JSON value.",requirements:"Only the current argument frame is changed."},
+  "core.arguments.delete-argument":{purpose:"Deletes an argument from the current invocation frame.",settings:"Argument name.",requirements:"Only the current frame is changed; inherited values become visible again."},
    "argument.set":{purpose:"Creates or replaces an argument for the current action invocation.",settings:"Argument name and JSON-compatible value; later steps and nested actions can read it.",requirements:"The assignment changes only the current argument frame; nested action frames do not mutate their caller."},
   "log.write":{purpose:"Writes a diagnostic message to the application log.",settings:"Message template and Debug, Information, Warning or Error severity.",requirements:"Writes only to the application logger; arbitrary file paths are not supported."},
   "file.exists":{purpose:"Checks whether a file exists in the native action-files sandbox.",settings:"Relative path under data/action-files and the variable name for the boolean result (default fileExists).",requirements:"Absolute paths, parent traversal and resolved paths outside the sandbox are rejected; no file contents are read."},
@@ -7856,6 +7870,9 @@ void initialiseDashboardAccess();
   else if(type==="logic.loop-break"||type==="logic.loop-continue"||type==="flow.stop"||type==="logic.break")config={};
   else if(type==="comment")config={text:value||""};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
+  else if(type==="core.variables.set"||type==="core.arguments.set-argument")config={name:value||(type==="core.arguments.set-argument"?"argument":"value"),value:""};
+  else if(type==="core.variables.increment")config={name:value||"counter",amount:1};
+  else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
   else if(type==="twitch.channel.info")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchChannel"};
