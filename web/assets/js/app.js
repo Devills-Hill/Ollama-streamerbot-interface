@@ -6548,12 +6548,16 @@ void initialiseDashboardAccess();
 
  const moveActionsToGroup=(ids,targetGroup)=>{const group=String(targetGroup||"").trim();if(!group||group.length>80)return false;const moving=state.actions.filter(a=>ids.includes(a.id));if(!moving.length||moving.every(a=>a.group===group))return false;const before={scope:"all",value:JSON.stringify(state.actions)};moving.forEach(a=>a.group=group);state.selectedActionIds=new Set(ids.filter(id=>state.actions.some(a=>a.id===id)));markDirty(before);render();status("Moved "+moving.length+" action(s) to "+group+". Undo restores the entire move; save to persist.");return true};
  const actionDragPayload=event=>{try{const raw=event.dataTransfer.getData("application/x-native-action-ids");const ids=JSON.parse(raw);return Array.isArray(ids)&&ids.length&&ids.length<=500&&ids.every(id=>typeof id==="string"&&id.length<=80)?ids:null}catch(_){return null}};
+ const actionMatchesSearch=(action,query,group)=>{
+  const matches=!query||[action.name,action.group,action.id,JSON.stringify(action.triggers||[]),JSON.stringify(action.subactions||[])].join(" ").toLocaleLowerCase().includes(query);
+  return matches&&(!group||action.group===group);
+ };
  const render=()=>{
   const list=byId("actions-list");list.replaceChildren();
   const query=(byId("actions-search").value||"").trim().toLowerCase(),picker=byId("actions-group-filter"),prior=picker.value;
   const groups=[...new Set(state.actions.map(a=>a.group))];if(!state.groupOrder.length){try{const saved=JSON.parse(localStorage.getItem("native-action-group-order")||"[]");if(Array.isArray(saved))state.groupOrder=saved.filter(g=>typeof g==="string"&&g.length<=80)}catch(_){state.groupOrder=[]}}state.groupOrder=state.groupOrder.filter(g=>groups.includes(g));groups.forEach(g=>{if(!state.groupOrder.includes(g))state.groupOrder.push(g)});const orderedGroups=state.groupOrder.filter(g=>groups.includes(g));
   picker.replaceChildren();const all=make("option","All groups");all.value="";picker.append(all);groups.forEach(group=>{const option=make("option",group);option.value=group;picker.append(option)});picker.value=groups.includes(prior)?prior:"";
-  const visible=state.actions.filter(a=>(!query||[a.name,a.group,a.id,JSON.stringify(a.triggers||[]),JSON.stringify(a.subactions||[])].join(" ").toLocaleLowerCase().includes(query))&&(!picker.value||a.group===picker.value));
+  const visible=state.actions.filter(a=>actionMatchesSearch(a,query,picker.value));
   const grouped=new Map();visible.forEach(a=>{if(!grouped.has(a.group))grouped.set(a.group,[]);grouped.get(a.group).push(a)});
   orderedGroups.filter(group=>grouped.has(group)).forEach(group=>{
    const heading=make("div");heading.style.display="flex";heading.style.gap="6px";heading.style.alignItems="center";const groupToggle=make("button",(state.collapsedActionGroups.has(group)?"▸ ":"▾ ")+group+" ("+grouped.get(group).length+")");groupToggle.type="button";groupToggle.className="secondary";groupToggle.style.flex="1";groupToggle.style.textAlign="left";groupToggle.setAttribute("aria-expanded",String(!state.collapsedActionGroups.has(group)));const groupIndex=orderedGroups.indexOf(group);const groupUp=make("button","↑","secondary"),groupDown=make("button","↓","secondary");groupUp.type=groupDown.type="button";groupUp.disabled=groupIndex<=0;groupDown.disabled=groupIndex===orderedGroups.length-1;groupUp.title="Move group up";groupDown.title="Move group down";groupUp.addEventListener("click",()=>reorderActionGroup(group,-1));groupDown.addEventListener("click",()=>reorderActionGroup(group,1));heading.append(groupToggle,groupUp,groupDown);groupToggle.addEventListener("click",()=>{if(state.collapsedActionGroups.has(group))state.collapsedActionGroups.delete(group);else state.collapsedActionGroups.add(group);render()});heading.addEventListener("dragover",event=>{if(event.dataTransfer.types.includes("application/x-native-action-ids")){event.preventDefault();event.dataTransfer.dropEffect="move";heading.classList.add("drag-over")}});heading.addEventListener("dragleave",()=>heading.classList.remove("drag-over"));heading.addEventListener("drop",event=>{event.preventDefault();heading.classList.remove("drag-over");const ids=actionDragPayload(event);if(ids)moveActionsToGroup(ids,group)});list.append(heading);
@@ -7733,7 +7737,7 @@ void initialiseDashboardAccess();
  });
  byId("actions-search").addEventListener("input",render);
  byId("actions-group-filter").addEventListener("change",render);
- byId("actions-select-visible").addEventListener("click",()=>{const q=(byId("actions-search").value||"").trim().toLowerCase(),g=byId("actions-group-filter").value;state.actions.filter(a=>(a.name+" "+a.group+" "+a.id).toLowerCase().includes(q)&&(!g||a.group===g)).forEach(a=>state.selectedActionIds.add(a.id));render()});
+ byId("actions-select-visible").addEventListener("click",()=>{const q=(byId("actions-search").value||"").trim().toLowerCase(),g=byId("actions-group-filter").value;state.actions.filter(a=>actionMatchesSearch(a,q,g)).forEach(a=>state.selectedActionIds.add(a.id));render()});
  byId("actions-clear-selection").addEventListener("click",()=>{state.selectedActionIds.clear();render()});
  byId("actions-enable-selected").addEventListener("click",()=>operateSelectedActions("enable"));
  byId("actions-disable-selected").addEventListener("click",()=>operateSelectedActions("disable"));
