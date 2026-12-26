@@ -300,3 +300,61 @@ class CommandRedeemProfileTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CommandRedeemRateLimiterTests(unittest.TestCase):
+    def setUp(self):
+        from command_redeem_profiles import CommandRedeemRateLimiter
+        self.now = 100.0
+        self.limiter = CommandRedeemRateLimiter(clock=lambda: self.now)
+        self.profile = {
+            "id": "twitch:123:command:hello", "kind": "command",
+            "display_name": "!hello", "enabled": True, "mode": "observe_only",
+            "cooldown_seconds": 10, "per_user_cooldown_seconds": 20,
+            "rate_limit_per_minute": 2,
+        }
+
+    def test_global_and_per_user_cooldowns_are_independent(self):
+        self.assertEqual(self.limiter.check_and_consume(self.profile, "viewer-a"),
+                         (True, 0.0, "allowed"))
+        allowed, remaining, reason = self.limiter.check_and_consume(self.profile, "viewer-b")
+        self.assertFalse(allowed)
+        self.assertEqual(reason, "cooldown")
+        self.assertEqual(remaining, 10.0)
+        self.now += 10
+        self.assertEqual(self.limiter.check_and_consume(self.profile, "viewer-a")[2],
+                         "user_cooldown")
+        self.assertEqual(self.limiter.check_and_consume(self.profile, "viewer-b")[0], True)
+
+    def test_rolling_minute_limit_expires_old_events(self):
+        profile = {**self.profile, "cooldown_seconds": 0,
+                   "per_user_cooldown_seconds": 0, "rate_limit_per_minute": 2}
+        self.assertTrue(self.limiter.check_and_consume(profile, "a")[0])
+        self.now += 1
+        self.assertTrue(self.limiter.check_and_consume(profile, "b")[0])
+        allowed, remaining, reason = self.limiter.check_and_consume(profile, "c")
+        self.assertFalse(allowed)
+        self.assertEqual(reason, "rate_limit")
+        self.assertEqual(remaining, 59.0)
+        self.now += 60
+        self.assertTrue(self.limiter.check_and_consume(profile, "c")[0])
+
+    def test_rejected_events_do_not_extend_cooldown(self):
+        self.limiter.check_and_consume(self.profile, "a")
+        self.now += 5
+        self.assertFalse(self.limiter.check_and_consume(self.profile, "b")[0])
+        self.now += 5
+        self.assertTrue(self.limiter.check_and_consume(self.profile, "b")[0])
+
+    def test_concurrent_events_cannot_exceed_profile_rate_limit(self):
+        import concurrent.futures
+        profile = {**self.profile, "cooldown_seconds": 0,
+                   "per_user_cooldown_seconds": 0, "rate_limit_per_minute": 3}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+            results = list(pool.map(lambda index: self.limiter.check_and_consume(profile, str(index))[0],
+                                    range(24)))
+        self.assertEqual(sum(results), 3)
+
+    def test_invalid_viewer_identity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.limiter.check_and_consume(self.profile, "bad\\nidentity")
