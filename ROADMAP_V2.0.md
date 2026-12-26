@@ -1,3 +1,6 @@
+## 2026-12-27 — Core JSON array reversal
+- Added `core.json.array-reverse` with strict config/type validation, bounded JSON serialization, copy-on-write semantics, cancellation and structured results. Integrated persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
+
 ## 2026-12-27 — Core JSON array slicing
 - Added `core.json.array-slice` with zero-based inclusive-start/exclusive-end validation, bounded JSON serialization, copy-on-write semantics, cancellation and structured results. Integrated persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
 
