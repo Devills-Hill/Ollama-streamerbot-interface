@@ -374,3 +374,18 @@ def test_obs_manager_reports_client_factory_failure_and_clears_on_recovery():
     recovered = manager.snapshot()
     assert recovered["configured"] is True
     assert recovered["last_error"] == ""
+
+
+def test_obs_client_rejects_non_finite_timeout_and_backoff_values():
+    import math
+    import pytest
+
+    from obs_event_client import OBSWebSocketEventClient
+
+    for option in ("connect_timeout", "read_timeout", "minimum_backoff", "maximum_backoff"):
+        for value in (math.nan, math.inf, -math.inf):
+            with pytest.raises(ValueError, match="finite"):
+                OBSWebSocketEventClient(
+                    "localhost", 4455, "", connection_id="invalid-timeout",
+                    on_event=lambda _event: None, **{option: value},
+                )

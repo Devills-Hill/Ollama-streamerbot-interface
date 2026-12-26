@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import threading
 import time
 from typing import Any, Callable
@@ -71,8 +72,10 @@ class OBSWebSocketEventClient:
             raise ValueError("OBS password must be bounded text.")
         for label, value in (("connect_timeout", connect_timeout), ("read_timeout", read_timeout),
                              ("minimum_backoff", minimum_backoff), ("maximum_backoff", maximum_backoff)):
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0 or value > 60:
-                raise ValueError(f"{label} must be greater than zero and at most 60 seconds.")
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or value <= 0 or value > 60
+                    or (isinstance(value, float) and not math.isfinite(value))):
+                raise ValueError(f"{label} must be finite, greater than zero and at most 60 seconds.")
         if minimum_backoff > maximum_backoff:
             raise ValueError("Minimum reconnect backoff cannot exceed maximum backoff.")
         self.host = host.strip()
