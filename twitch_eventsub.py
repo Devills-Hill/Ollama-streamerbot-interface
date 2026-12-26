@@ -164,8 +164,8 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
     if metadata.get("subscription_version") != FOLLOW_EVENT_VERSION:
         raise TwitchEventSubError("EventSub follow version is unsupported.")
     delivery_id = metadata.get("message_id")
-    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
-        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "follow event")
     if (not _safe_twitch_user_id(broadcaster_user_id)
