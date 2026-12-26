@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.clear", "sub_counter.get", "sub_counter.set",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.delete", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.clear", "sub_counter.get", "sub_counter.set",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -689,6 +689,15 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                     raise ValueError("Global increment/decrement amount must be finite numeric data.")
             if set(config) - {"name", "scope", "persisted", "mode", "value"}:
                 raise ValueError("Global set contains unsupported configuration fields.")
+        if kind == "global.delete":
+            _bounded_text(config.get("name"), "Global variable name", 64)
+            scope, persisted = config.get("scope", "global"), config.get("persisted", True)
+            if not isinstance(scope, str) or scope not in {"global", "user"} or not isinstance(persisted, bool):
+                raise ValueError("Global delete scope or persistence is invalid.")
+            if "found_variable" in config:
+                _bounded_text(config["found_variable"], "Global delete found variable", 64)
+            if set(config) - {"name", "scope", "persisted", "found_variable"}:
+                raise ValueError("Global delete contains unsupported configuration fields.")
         if kind in {"global.clear_non_persisted", "global.clear_non_persisted_user"} and config:
             raise ValueError("Global clear operations do not accept configuration.")
         if kind == "argument.set":
