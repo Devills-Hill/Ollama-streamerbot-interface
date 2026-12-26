@@ -487,6 +487,24 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     raise RuntimeError("Application-data directory changed during restore setup.")
                 checkpoint = create_backup(data_dir)
 
+                def verify_pinned_data_directory():
+                    opened = os.fstat(data_fd)
+                    try:
+                        current = os.stat(data_dir, follow_symlinks=False)
+                    except OSError as error:
+                        raise RuntimeError(
+                            "Application-data directory is no longer reachable at its configured path."
+                        ) from error
+                    if (not stat.S_ISDIR(current.st_mode)
+                            or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)):
+                        raise RuntimeError(
+                            "Application-data directory changed during backup checkpoint creation or restore."
+                        )
+
+                # create_backup() necessarily uses the configured pathname. Confirm
+                # that it did not change while the safety checkpoint was produced.
+                verify_pinned_data_directory()
+
                 def create_transaction_directory(prefix):
                     for _ in range(100):
                         candidate = prefix + next(tempfile._get_candidate_names())
@@ -677,6 +695,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 inspect_existing_tree(data_fd)
 
 
+                # Reconfirm that the descriptor still represents the configured
+                # application-data path immediately before the first destructive move.
+                verify_pinned_data_directory()
                 preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", "recovery-audit-checkpoint-anchor.json", stage_name, rollback_name}
                 for child_name in os.listdir(data_fd):
                     if child_name in preserved:
@@ -690,6 +711,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
 
                 # Make both sides of the transaction durable before declaring
                 # commit. A failed fsync leaves the outcome explicitly uncertain.
+                # Do not declare success if the configured data path was
+                # detached while the transaction was being installed.
+                verify_pinned_data_directory()
                 os.fsync(rollback_fd)
                 os.fsync(stage_fd)
                 os.fsync(data_fd)
