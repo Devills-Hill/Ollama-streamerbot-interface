@@ -266,7 +266,7 @@ window.addEventListener("focus",refreshVisibleRedemptionQueue);
 function startRedemptionReconciliation(rewardId){
  if(redemptionSyncTimer)clearInterval(redemptionSyncTimer);
  redemptionSyncTimer=setInterval(async()=>{
-  if(redemptionRewardId!==rewardId)return;
+  if(redemptionRewardId!==rewardId||document.hidden||redemptionStatus!=="UNFULFILLED")return;
   const syncRewardId=rewardId,syncLoadToken=redemptionLoadToken;
   try{
    const state=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"sync_status",after_revision:redemptionSyncRevision===null?0:redemptionSyncRevision})});
