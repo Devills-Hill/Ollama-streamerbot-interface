@@ -1743,6 +1743,7 @@ class TwitchEventSubWebSocketClient:
                 self._connection_history_storage_status = "healthy"
                 self._connection_history_storage_error = ""
                 self._connection_history_storage_dirty = False
+                self._next_history_storage_retry = 0.0
             except (OSError, ValueError, TypeError) as exc:
                 self._connection_history_storage_status = "degraded"
                 self._connection_history_storage_dirty = True
