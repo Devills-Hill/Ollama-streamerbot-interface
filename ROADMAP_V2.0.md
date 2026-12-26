@@ -5177,3 +5177,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch connection health and recovery guidance — implemented, untested:** EventSub diagnostics now classify connection health as healthy, degraded, recovering, attention, offline or unknown, with a bounded issue code, operator action and optional retry countdown. Classification covers authorization loss, stopped runtime, missing worker, required-chat subscription failure and optional-subscription recovery. The dashboard surfaces health and the recommended action alongside live state. Added focused diagnostics and UI contract regressions. Tests not run.
+
+
+**2026-12-26 Twitch connection recovery history — implemented, untested:** EventSub now records the last 64 state transitions with UTC timestamps and stable failure categories (authorization, connection, recovered, lifecycle, transport, or generic state change). Diagnostics expose the transition count and most recent 32 entries without retaining callback detail, OAuth responses, socket URLs, tokens or event payloads. The Twitch dashboard displays the latest eight transitions and category labels. Added bounded-history, sanitization and UI contract regressions. Tests not run.
