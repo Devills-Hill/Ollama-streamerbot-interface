@@ -1812,7 +1812,7 @@ class TwitchEventSubWebSocketClient:
                 "action": "Reconnect the broadcaster Twitch account and grant the requested EventSub permissions.",
                 "retry_in": None,
             }
-        elif state == "stopping" or shutdown_detail if False else False:
+        elif state == "stopping":
             connection_health = {
                 "status": "recovering",
                 "issue": "shutdown_in_progress",
