@@ -38,21 +38,21 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "Dockerfile").write_text(
-                "FROM python:3.12-slim\n"
-                "COPY \\
-"                "  webapp.py helper.py transitive_dependency.py /app/\n",
+                "FROM python:3.12-slim\\n"
+                "COPY \\\\n"
+                "  webapp.py helper.py transitive_dependency.py /app/\\n",
                 encoding="utf-8",
             )
             (root / "webapp.py").write_text(
-                "from helper import run\n",
+                "from helper import run\\n",
                 encoding="utf-8",
             )
             (root / "helper.py").write_text(
-                "import transitive_dependency\n",
+                "import transitive_dependency\\n",
                 encoding="utf-8",
             )
             (root / "transitive_dependency.py").write_text(
-                "VALUE = 1\n",
+                "VALUE = 1\\n",
                 encoding="utf-8",
             )
 
