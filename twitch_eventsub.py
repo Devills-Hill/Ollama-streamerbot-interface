@@ -1591,6 +1591,7 @@ class TwitchEventSubWebSocketClient:
             "pending_socket_close_count": len(pending),
             "socket_close_error_count": len(close_failures),
             "socket_close_error": close_failures[0][1] if close_failures else "",
+            # Keep the full bounded set of failure classes: the legacy single\n            # value remains for compatibility, but must not hide independent\n            # socket failures from operator-facing diagnostics.\n            "socket_close_error_types": sorted({failure for _, failure in close_failures})[:16],
             "shutdown_detail": shutdown_detail,
         }
 
