@@ -400,6 +400,73 @@ def test_obs_client_rejects_unsafe_host_and_non_callable_callbacks():
 
 
 
+
+
+def test_obs_reconnect_backoff_resets_only_after_stable_session(monkeypatch):
+    import obs_event_client
+
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="backoff-stability",
+        on_event=lambda _event: None, minimum_backoff=1.0, maximum_backoff=8.0,
+    )
+    clock = {"now": 100.0}
+    monkeypatch.setattr(obs_event_client.time, "monotonic", lambda: clock["now"])
+    client._connect = lambda: object()
+    client._identify = lambda _connection: None
+    reads = {"count": 0}
+
+    def unstable_read(_connection, _generation):
+        reads["count"] += 1
+        clock["now"] += 2.0
+        raise ConnectionError("short-lived connection")
+
+    client._read_events = unstable_read
+    waits = []
+
+    def wait(delay):
+        waits.append(delay)
+        if len(waits) == 3:
+            client._stop.set()
+        return client._stop.is_set()
+
+    monkeypatch.setattr(client._stop, "wait", wait)
+    client._run()
+    assert waits == [1.0, 2.0, 4.0]
+
+
+def test_obs_reconnect_backoff_resets_after_stable_session(monkeypatch):
+    import obs_event_client
+
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="backoff-stable",
+        on_event=lambda _event: None, minimum_backoff=1.0, maximum_backoff=8.0,
+    )
+    clock = {"now": 100.0}
+    monkeypatch.setattr(obs_event_client.time, "monotonic", lambda: clock["now"])
+    client._connect = lambda: object()
+    client._identify = lambda _connection: None
+    reads = {"count": 0}
+
+    def read(_connection, _generation):
+        reads["count"] += 1
+        clock["now"] += 31.0 if reads["count"] == 1 else 1.0
+        raise ConnectionError("connection closed")
+
+    client._read_events = read
+    waits = []
+
+    def wait(delay):
+        waits.append(delay)
+        if len(waits) == 3:
+            client._stop.set()
+        return client._stop.is_set()
+
+    monkeypatch.setattr(client._stop, "wait", wait)
+    client._run()
+    assert waits == [1.0, 1.0, 2.0]
+
+
+
 def test_obs_client_rejects_non_finite_timeout_and_backoff_values():
     import math
     import pytest
