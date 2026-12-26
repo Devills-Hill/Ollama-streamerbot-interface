@@ -4960,3 +4960,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub import selection dialog — implemented, untested:** replaced sequential text prompts with a dashboard-native modal selection dialog. Families, event types, and outcomes are displayed as checkbox groups with Select all/Clear controls, all preselected. Users can review selected records or cancel; each group requires at least one selection. Existing preview, duplicate detection, merge/replace, and persistence continue after selection. Verification remains deferred.
+
+
+**2026-12-26 EventSub import preview dialog — implemented, untested:** replaced the text-based confirmation with a dashboard-native modal preview. It presents file/mode context, selected record totals, recovered/failed counts, date range, families, event types, selected outcomes, duplicate count, additions, final retained count, and truncation count. Explicit Import/Cancel actions gate persistence; live server history remains unchanged. Verification remains deferred.
