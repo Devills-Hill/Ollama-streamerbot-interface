@@ -1,3 +1,6 @@
+## 2026-12-26 — Twitch redemption status identity hardening
+- Enforced ASCII-decimal broadcaster/reward IDs consistently across creation, EventSub updates, Helix reconciliation and confirmed admin writes. Unified timestamp validation now rejects unpaired Unicode surrogates on every status-write path. Added focused regression coverage; tests not run.
+
 ## 2026-12-26 — Required chat recovery in provider health
 - Projected the bounded required-chat recovery history through `ProviderRegistry.health_snapshot()` using a closed schema: only known EventSub type, bounded attempt/session counters, safe error-type tokens and finite timestamps are exposed. Malformed history is omitted without suppressing otherwise-valid transport diagnostics.
 - Added focused provider-health schema regressions. Tests not run.
