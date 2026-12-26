@@ -56,6 +56,34 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_message_first_message_filter_requires_authoritative_boolean(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="first-message-1",
+            data={"text": "hello", "first_message": True},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("first", "chat.message", config={"first_message": True}),
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("not-first", "chat.message", config={"first_message": False}),
+        ]), [])
+        missing = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="first-message-missing",
+            data={"text": "hello"},
+        )
+        self.assertEqual(router.route(missing, [
+            action("unknown", "chat.message", config={"first_message": True}),
+        ]), [])
+        for invalid in ("true", 1, None):
+            self.assertEqual(router.route(event, [
+                action("invalid", "chat.message", config={"first_message": invalid}),
+            ]), [])
+
     def test_routed_context_includes_account_id_for_membership_group_conditions(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
