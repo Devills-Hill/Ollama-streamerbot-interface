@@ -115,7 +115,7 @@ def _validate_archive(path: Path | object) -> dict:
                 by_name = {}
                 for member in members:
                     relative = PurePosixPath(member.name)
-                    if (not member.isfile() or relative.is_absolute()
+                    if (not member.isfile() or relative.is_absolute() or not relative.parts
                             or relative.as_posix() != member.name
                             or "\\" in member.name or ".." in relative.parts):
                         raise ValueError("Backup archive contains an unsafe entry.")
@@ -159,6 +159,7 @@ def _validate_archive(path: Path | object) -> dict:
                     name, size, expected_hash = record["path"], record["size"], record["sha256"]
                     if (not isinstance(name, str) or not name or name == _MANIFEST_NAME
                             or PurePosixPath(name).is_absolute()
+                            or not PurePosixPath(name).parts
                             or PurePosixPath(name).as_posix() != name
                             or "\\" in name or ".." in PurePosixPath(name).parts
                             or not isinstance(size, int) or isinstance(size, bool) or size < 0
