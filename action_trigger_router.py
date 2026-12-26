@@ -356,6 +356,21 @@ class NativeActionTriggerRouter:
             })
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
+                if event.event_type == "global.variable.changed":
+                    # Preserve the typed JSON values from the validated global
+                    # store; do not stringify or synthesize missing old values.
+                    global_fields = {
+                        "globalVariableName": event.data.get("name"),
+                        "globalVariableScope": event.data.get("scope"),
+                        "globalVariableOperation": event.data.get("operation"),
+                        "globalVariablePersisted": event.data.get("persisted"),
+                        "globalVariableOldValue": event.data.get("old_value"),
+                        "globalVariableNewValue": event.data.get("new_value"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in global_fields.items()
+                        if value is not None
+                    })
                 if event.provider == "obs":
                     obs_identity = {
                         "obsConnectionId": event.data.get("connection_id"),
