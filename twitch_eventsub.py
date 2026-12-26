@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -939,7 +940,9 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
                         raise ValueError("An EventSub account ID is invalid.")
                     if isinstance(value, (dict, list)):
                         pending.append(value)
-                    elif value is not None and not isinstance(value, (str, int, float, bool)):
+                    elif (value is not None
+                          and (not isinstance(value, (str, int, float, bool))
+                               or (isinstance(value, float) and not math.isfinite(value)))):
                         raise ValueError("An EventSub condition is not JSON-compatible.")
             elif isinstance(current, list):
                 pending.extend(value for value in current if isinstance(value, (dict, list)))
@@ -1276,6 +1279,7 @@ class TwitchEventSubSubscriptionClient:
         if should_stop is not None and not callable(should_stop):
             raise ValueError("EventSub shutdown callback is invalid.")
         if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
+                or not math.isfinite(timeout_seconds)
                 or not 1 <= timeout_seconds <= 180):
             raise ValueError("EventSub reconciliation timeout is invalid.")
         import json
