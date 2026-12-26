@@ -113,6 +113,24 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "durable_dedupe_unavailable"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_snapshot_failure_releases_durable_claim_for_safe_retry(self):
+        class UncopyableContext(dict):
+            def __deepcopy__(self, _memo):
+                raise RuntimeError("snapshot unavailable")
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            service = NativeDispatchService(dedupe_store=store)
+            context = UncopyableContext(kind="command")
+            self.assertEqual(service.submit(
+                "snapshot-retry", valid_profile(), context),
+                (False, "invalid_envelope"))
+            self.assertEqual(service.queue.size, 0)
+            self.assertTrue(store.claim("snapshot-retry"))
+            self.assertEqual(service.submit(
+                "snapshot-retry", valid_profile(), {"kind": "command"}),
+                (True, "queued"))
+
     def test_queue_full_releases_durable_claim_for_safe_retry(self):
         with tempfile.TemporaryDirectory() as directory:
             store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
