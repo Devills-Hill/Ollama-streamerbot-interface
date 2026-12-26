@@ -8055,7 +8055,7 @@ This overwrites saved policies with the live scheduler values. The running sched
     archiveStatus.textContent="Exporting retained idempotency identities…";
     try{
      const archive=await api("/api/v1/actions/invocations/idempotency-archive");
-     const blob=new Blob([JSON.stringify(archive,null,2)+"\\n"],{type:"application/json"});
+     const blob=new Blob([JSON.stringify(archive,null,2)+"\n"],{type:"application/json"});
      const url=URL.createObjectURL(blob);const link=document.createElement("a");
      link.href=url;link.download="action-idempotency-archive.json";link.click();
      setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -8081,7 +8081,7 @@ This overwrites saved policies with the live scheduler values. The running sched
    });
    archiveReceiptButton.addEventListener("click",()=>{
     if(!verifiedArchiveReceipt)return;
-    const blob=new Blob([JSON.stringify(verifiedArchiveReceipt,null,2)+"\\n"],{type:"application/json"});
+    const blob=new Blob([JSON.stringify(verifiedArchiveReceipt,null,2)+"\n"],{type:"application/json"});
     const url=URL.createObjectURL(blob);const link=document.createElement("a");
     link.href=url;link.download="action-idempotency-archive-verification-receipt.json";link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
