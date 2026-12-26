@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 import json
+import re
 import threading
 from typing import Any, Mapping
 
@@ -255,10 +256,13 @@ class NativeActionTriggerRouter:
             if ("case_sensitive" in config and not isinstance(config["case_sensitive"], bool)):
                 return False
             if (not isinstance(text, str) or not isinstance(command, str)
-                    or not command or command != command.strip()
-                    or any(character.isspace() for character in command)):
+                    or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", command)):
                 return False
             actual = text.strip().split(maxsplit=1)[0] if text.strip() else ""
+            # Native Twitch command/redeem dispatch uses the same explicit
+            # bang-prefix and ASCII command-name grammar before profile lookup.
+            if not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", actual):
+                return False
             if config.get("case_sensitive") is True:
                 if actual != command:
                     return False
