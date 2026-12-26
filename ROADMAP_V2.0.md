@@ -5088,3 +5088,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 **2026-12-26 P1 Streamer.bot command identity truncation — implemented, untested:** catalog normalization now rejects provider IDs longer than the 160-character identity budget instead of silently slicing a single oversized ID into a different canonical identity. Added a focused regression for a lone oversized ID (the existing collision test only covered pairs). Tests not run in this remote-edit session.
 
 **2026-12-26 Native Twitch identity test alignment — implemented, untested:** successful native Twitch chat/reward fixtures now use numeric Twitch user IDs, matching the service boundary's documented identity validation. Opaque IDs remain covered by generic Streamer.bot command tests. Tests not run in this remote-edit session.
+
+
+**2026-12-26 Streamer.bot name-fallback identity alignment — implemented, untested:** GetCommands catalog normalization now uses the same `streamerbot_command_profile_id` builder as profile creation when a provider command ID is unavailable. This prevents catalog resolution and saved profile creation from deriving incompatible IDs; legacy display-name matching remains as migration fallback. Focused catalog regression updated. Tests not run in this remote-edit session.
