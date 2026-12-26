@@ -31,6 +31,7 @@ from execution_variables import interpolate_template, VariableLookup
 from action_timer_scheduler import NativeActionTimerScheduler
 from action_file_tail_scheduler import NativeActionFileTailScheduler
 from action_file_watcher_scheduler import NativeActionFileWatcherScheduler
+from action_file_watcher_registry import FileWatcherRegistry
 from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
 from action_local_signals import LocalSignalBroker
@@ -94,6 +95,7 @@ class NativeActionService:
         membership_group_resolver: Callable[[str, Mapping[str, Any]], bool] | None = None,
         membership_group_members: Callable[[str], list[dict[str, Any]]] | None = None,
         file_root: Path | None = None,
+        file_watcher_registry: FileWatcherRegistry | None = None,
         input_prompt_broker: InputPromptBroker | None = None,
         global_variable_store: GlobalVariableStore | None = None,
         random_source_factory: Callable[[], Any] | None = None,
@@ -182,7 +184,7 @@ class NativeActionService:
         self.twitch_follow_age_lookup = twitch_follow_age_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
-        self.file_watcher_scheduler = NativeActionFileWatcherScheduler(self.definitions, self.file_root, self.submit)
+        self.file_watcher_scheduler = NativeActionFileWatcherScheduler(self.definitions, self.file_root, self.submit, registry=file_watcher_registry)
 
     def _register_safe_native_executors(self) -> None:
         """Register native executors with shared runtime safety boundaries."""
