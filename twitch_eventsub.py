@@ -2949,12 +2949,11 @@ class TwitchEventSubWebSocketClient:
 
     def _retry_required_chat_subscription(self):
         """Repair the required chat contract on the live socket worker."""
-        session_id = self._session_id
-        session_generation = self._session_generation
-        if not session_id or self._stop.is_set() or not isinstance(self._required_chat_spec, dict):
-            return
         with self._status_lock:
-            if session_id != self._session_id or session_generation != self._session_generation:
+            session_id = self._session_id
+            session_generation = self._session_generation
+            if (not session_id or self._stop.is_set()
+                    or not isinstance(self._required_chat_spec, dict)):
                 return
             retry = dict(self._required_chat_retry_state)
             if retry.get("status") not in {"manual_pending", "scheduled"}:
@@ -3044,10 +3043,11 @@ class TwitchEventSubWebSocketClient:
 
     def _retry_unavailable_optional_subscriptions(self, max_families=1):
         """Repair due optional contracts with single-flight, session ownership."""
-        session_id = self._session_id
-        session_generation = self._session_generation
-        if not session_id or self._stop.is_set():
-            return
+        with self._status_lock:
+            session_id = self._session_id
+            session_generation = self._session_generation
+            if not session_id or self._stop.is_set():
+                return
         now = self._clock()
         max_attempts = 5
         processed_families = 0
