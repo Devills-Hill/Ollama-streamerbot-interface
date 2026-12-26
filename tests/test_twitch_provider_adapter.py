@@ -282,6 +282,56 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.connect()
             self.assertIsNone(adapter._broadcaster_subscription_client)
 
+    def test_recover_ambiguous_redemption_finds_and_persists_terminal_state(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            calls = []
+            def page(reward_id, *, status, first=50, after=None):
+                calls.append(status)
+                records = ([{"id": "redemption-1"}] if status == "CANCELED" else [])
+                return {"redemptions": records, "next_cursor": None}
+            with patch.object(adapter, "list_custom_reward_redemptions_page", side_effect=page):
+                result = adapter.recover_custom_reward_redemption("456", "redemption-1")
+            self.assertEqual(calls, ["UNFULFILLED", "FULFILLED", "CANCELED"])
+            self.assertTrue(result["confirmed"])
+            self.assertEqual(result["status"], "CANCELED")
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "canceled")
+
+    def test_recover_ambiguous_redemption_keeps_unknown_state_unmodified(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.record_creation(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", delivery_id="delivery-1",
+                updated_at="2026-12-26T12:00:00+00:00",
+            )
+            with patch.object(adapter, "list_custom_reward_redemptions_page",
+                              return_value={"redemptions": [], "next_cursor": None}) as page:
+                result = adapter.recover_custom_reward_redemption("456", "redemption-1")
+            self.assertFalse(result["confirmed"])
+            self.assertEqual(result["status"], "UNKNOWN")
+            self.assertEqual(page.call_count, 3)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "unfulfilled")
+
+    def test_recover_ambiguous_redemption_rejects_mismatched_store_reward(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.record_creation(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="999", delivery_id="delivery-1",
+                updated_at="2026-12-26T12:00:00+00:00",
+            )
+            with patch.object(adapter, "list_custom_reward_redemptions_page",
+                              return_value={"redemptions": [{"id": "redemption-1"}],
+                                            "next_cursor": None}):
+                with self.assertRaises(ValueError):
+                    adapter.recover_custom_reward_redemption("456", "redemption-1")
+
     def test_redemption_admin_persists_only_twitch_confirmed_state(self):
         import json
         from unittest.mock import patch
