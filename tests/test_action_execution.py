@@ -450,6 +450,22 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_reverse_copies_without_mutating_source(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [1, {"two": 2}, 3]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("reverse", "core.json.array-reverse", {
+                "source_name": "items", "target_name": "reversed",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("items").value, [1, {"two": 2}, 3])
+        self.assertEqual(context.lookup("reversed").value, [3, {"two": 2}, 1])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "reversed", "length": 3, "reversed": True,
+        })
+
     def test_core_json_array_slice_copies_end_exclusive_range(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
