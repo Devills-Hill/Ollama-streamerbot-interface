@@ -2326,15 +2326,11 @@ class TwitchEventSubWebSocketClient:
             self._optional_retry_wakeup.set()
         return response
 
-    def _connect(self, url):
+    @staticmethod
+    def _validate_websocket_url(url):
         if (not isinstance(url, str) or not url or len(url) > 4096
                 or any(ord(char) <= 32 or ord(char) == 127 for char in url)):
             raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.")
-        if self._factory is None:
-            import websocket
-            factory = websocket.create_connection
-        else:
-            factory = self._factory
         try:
             parts = urlsplit(url)
             port = parts.port
@@ -2345,6 +2341,15 @@ class TwitchEventSubWebSocketClient:
                 or parts.username is not None or parts.password is not None
                 or parts.fragment):
             raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.")
+        return url
+
+    def _connect(self, url):
+        self._validate_websocket_url(url)
+        if self._factory is None:
+            import websocket
+            factory = websocket.create_connection
+        else:
+            factory = self._factory
         return factory(url, timeout=0.25, enable_multithread=True,
                        suppress_origin=True)
 
@@ -2608,8 +2613,7 @@ class TwitchEventSubWebSocketClient:
         if kind == "session_reconnect":
             session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
             reconnect_url = session.get("reconnect_url")
-            if not isinstance(reconnect_url, str) or len(reconnect_url) > 4096:
-                raise TwitchEventSubError("Twitch reconnect URL is invalid.")
+            self._validate_websocket_url(reconnect_url)
             raise _ReconnectRequested(reconnect_url)
         if kind not in {"session_welcome"}:
             raise TwitchEventSubError("Twitch sent an unsupported EventSub message.")
