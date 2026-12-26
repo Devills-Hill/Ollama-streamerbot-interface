@@ -51,6 +51,8 @@ class NativeActionFileWatcherScheduler:
         self.poll_seconds = float(poll_seconds)
         self._lock = threading.RLock()
         self._tick_lock = threading.Lock()
+        # Serializes the final generation check with queue admission and Stop.
+        self._admission_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._safety: Callable[[], bool] | None = None
@@ -985,8 +987,16 @@ class NativeActionFileWatcherScheduler:
                 return True
             if outbox_state is None:
                 return False
-            job_id = self.submit(action_id, safety_check=guarded, context=ExecutionContext(arguments=args),
-                                 idempotency_key=event_identity)
+            # Stop and queue admission share one fence: once Stop returns,
+            # no retired-generation event can enter the runtime queue.
+            with self._admission_lock:
+                with self._lock:
+                    current = generation == self._generation and not self._stop.is_set()
+                if not current:
+                    return False
+                job_id = self.submit(action_id, safety_check=guarded,
+                                     context=ExecutionContext(arguments=args),
+                                     idempotency_key=event_identity)
             self._mark_outbox_admitted(event_identity, job_id)
             with self._lock:
                 self._events_submitted += 1
@@ -1195,9 +1205,10 @@ class NativeActionFileWatcherScheduler:
         if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
                 or (isinstance(timeout, float) and not math.isfinite(timeout)) or timeout < 0):
             raise ValueError("File watcher stop timeout must be a finite non-negative number.")
-        with self._lock:
-            thread = self._thread
-            self._stop.set()
+        with self._admission_lock:
+            with self._lock:
+                thread = self._thread
+                self._stop.set()
         if thread and thread is not threading.current_thread():
             thread.join(max(0.0, min(timeout, 5.0)))
         stopped = not thread or not thread.is_alive()
