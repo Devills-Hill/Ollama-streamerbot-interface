@@ -1703,6 +1703,56 @@ class NativeTwitchBroadcasterCapabilityIsolationTests(unittest.TestCase):
             self.assertEqual(states["channel.subscription"], "unknown")
 
 
+
+class NativeTwitchBroadcasterGrantValidationTests(unittest.TestCase):
+    def make_adapter(self, root, oauth):
+        return NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="channel-1",
+            on_event=lambda event: None, oauth_client=FakeOAuth(),
+            broadcaster_oauth_client=oauth, websocket_client=FakeSocket(),
+            chat_sender=Mock(),
+        )
+
+    def test_subscriber_and_redemption_capabilities_fail_closed_on_bad_store(self):
+        cases = (
+            RuntimeError("store unavailable"),
+            None,
+            {"connected": True, "user_id": "channel-1", "scopes": "channel:read:subscriptions"},
+            {"connected": True, "user_id": "other-channel",
+             "scopes": ["channel:read:subscriptions", "channel:read:redemptions"]},
+            {"connected": False, "user_id": "channel-1",
+             "scopes": ["channel:read:subscriptions", "channel:read:redemptions"]},
+            {"connected": True, "user_id": "channel-1",
+             "scopes": ["channel:read:subscriptions", None]},
+        )
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            adapter = self.make_adapter(root, oauth)
+            for status in cases:
+                with self.subTest(status=status):
+                    if isinstance(status, Exception):
+                        oauth.store.status.side_effect = status
+                    else:
+                        oauth.store.status.side_effect = None
+                        oauth.store.status.return_value = status
+                    states = {item.name: item.state for item in adapter.capabilities()}
+                    self.assertEqual(states["channel.subscriber_count"], "unsupported")
+                    self.assertEqual(states["channel.reward_redemption.reconciliation"], "unsupported")
+
+    def test_valid_broadcaster_grant_enables_only_matching_capabilities(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:read:subscriptions", "channel:read:redemptions"],
+            }
+            adapter = self.make_adapter(root, oauth)
+            states = {item.name: item.state for item in adapter.capabilities()}
+            self.assertEqual(states["channel.subscriber_count"], "supported")
+            self.assertEqual(states["channel.reward_redemption.reconciliation"], "supported")
+
+
+
 class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
     def test_eventsub_diagnostics_are_bounded_and_allowlisted(self):
         with tempfile.TemporaryDirectory() as root:
