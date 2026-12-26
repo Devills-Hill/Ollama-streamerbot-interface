@@ -213,6 +213,35 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid or unrelated"):
                 journal.list_archive_only_invocations(assessment_lookup=lookup)
 
+    def test_export_verification_distinguishes_portable_and_local_audit_boundaries(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            journal = self._configured_journal(root)
+            document = journal.export_archive_only_history()
+            audit = RecoveryAuditStore(root / "audit.jsonl")
+            portable = journal.verify_archive_only_history_export(
+                document, audit_archive=audit.export_archive()
+            )
+            self.assertTrue(portable["audit_snapshot_matched"])
+            self.assertEqual(
+                portable["audit_snapshot_verification"],
+                "portable_archive_boundary_matched",
+            )
+
+            local = journal.verify_archive_only_history_export(
+                document, assessment_lookup=lambda keys: {}
+            )
+            self.assertIsNone(local["audit_snapshot_matched"])
+            self.assertEqual(
+                local["audit_snapshot_verification"],
+                "not_checked_by_assessment_lookup",
+            )
+            with self.assertRaisesRegex(ValueError, "invalid snapshot"):
+                journal.verify_archive_only_history_export(
+                    document, assessment_lookup=lambda keys: []
+                )
+
     def test_assessment_filter_uses_one_snapshot_for_membership_and_page(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
