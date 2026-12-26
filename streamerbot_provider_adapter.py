@@ -135,14 +135,17 @@ class StreamerBotProviderAdapter:
                 internal=message.internal, message=message.message,
             )
         except (ConnectionError, TimeoutError):
+            # The request call has begun; a dropped connection or timeout
+            # cannot establish whether Streamer.bot accepted the message.
+            # Automatic retry could therefore publish a duplicate.
             return DeliveryResult(
-                self.identity.provider, message.platform, "retryable_failure",
-                detail="Provider transport unavailable.",
+                self.identity.provider, message.platform, "unknown",
+                detail="Provider transport failed after send began; delivery outcome is unknown.",
             )
         except Exception as exc:
             return DeliveryResult(
                 self.identity.provider, message.platform, "unknown",
-                detail=f"Provider request failed ({type(exc).__name__}).",
+                detail=f"Provider request failed ({type(exc).__name__}); delivery outcome is unknown.",
             )
         return DeliveryResult(self.identity.provider, message.platform, "sent")
 
