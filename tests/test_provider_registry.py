@@ -379,6 +379,8 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(current["last_error"], "RuntimeError")
 
     def test_terminal_callback_cannot_reverse_completed_lifecycle_operation(self):
+        from provider_contracts import ProviderLifecycleState
+
         registry = ProviderRegistry()
         adapter = self.make_adapter()
         identity = registry.register(adapter)
