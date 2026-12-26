@@ -1075,3 +1075,6 @@ The EventSub status row exposes aggregate optional recovery attempts, success ra
 ## EventSub recovery outcome streak
 
 The overall recovery indicator derives a streak from valid recovered/failed records in reverse chronological order within the selected history scope. The streak counts consecutive outcomes matching the newest valid result and stops at the first different result; malformed or unrelated records are ignored.
+
+
+- Family recovery streaks are computed from valid outcomes for the same family only, in reverse chronological order within the selected session/lifetime history scope; unrelated families do not interrupt a streak.
