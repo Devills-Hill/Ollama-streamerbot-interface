@@ -121,7 +121,7 @@ class NativeDispatchService:
                 item["dispatched"] += 1
             elif outcome == "output_blocked":
                 item["output_blocked"] += 1
-            elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"}:
+            elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "dispatch_internal_error"}:
                 item["failed"] += 1
             else:
                 item["suppressed"] += 1
@@ -133,6 +133,7 @@ class NativeDispatchService:
                 "rng_unavailable": "This profile requires persistent random values but no roll store is available. Configure the roll store before retrying.",
                 "reservation_lost": "The cooldown/rate-limit reservation could not be committed after handler execution. Review delivery history before retrying.",
                 "durable_dedupe_release_failed": "The durable duplicate-suppression claim could not be released. Check dedupe storage health; automatic retry is intentionally blocked.",
+                "dispatch_internal_error": "An internal dispatch step failed before its outcome could be classified. The delivery remains suppressed because the side-effect boundary is uncertain; inspect worker diagnostics before retrying.",
             }
             item["last_outcome_guidance"] = guidance.get(
                 outcome, "Review the last outcome and current profile/provider readiness."
@@ -650,6 +651,17 @@ class NativeDispatchService:
         consumed, result = self.queue.process_one(process, timeout=timeout)
         if not consumed:
             return False, "empty"
+        # BoundedDispatchQueue deliberately contains processor exceptions so a
+        # consumer survives. The service callback always returns a string, so
+        # None here unambiguously means an unexpected exception escaped our
+        # dispatch state machine. Surface it instead of silently recording a
+        # successful queue acknowledgement as an ordinary suppression.
+        if result is None:
+            result = "dispatch_internal_error"
+            with self._diagnostic_lock:
+                self._worker_error_count += 1
+                self._worker_last_error_type = "DispatchProcessorError"
+                self._worker_last_error_at = time.time()
         # Only failures before the handler boundary are safe to retry. Once a
         # handler is invoked, it may have performed an external side effect even
         # if it raises or the throttle reservation cannot be committed. Retain the
@@ -677,7 +689,7 @@ class NativeDispatchService:
             if self.history_store is not None and result != "empty":
                 try:
                     self.history_store.append(processed_profile, result_event_id or "",
-                                              str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "output_blocked", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"} else "suppressed")
+                                              str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "output_blocked", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "dispatch_internal_error"} else "suppressed")
                     self._history_error = False
                 except BaseException:
                     self._history_error = True
