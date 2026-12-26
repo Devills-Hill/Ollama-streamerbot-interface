@@ -965,3 +965,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Twitch EventSub numeric identity contract:** normalized follow, subscription, raid, ad-break and stream lifecycle events now require numeric bounded broadcaster/participant account IDs where applicable. Ad-break requester IDs are validated when supplied. This closes the gap where arbitrary text could pass the generic safe-text check and become a Twitch account identifier. Verification deferred.
 
+
+**2026-12-26 Twitch chat/reward numeric identity contract:** `channel.chat.message` requires bounded decimal broadcaster, chatter and bot IDs; custom reward redemption requires bounded decimal broadcaster and redeemer IDs. Generic safe-text validation is retained for login/display labels, not account identifiers. Verification deferred.
+
