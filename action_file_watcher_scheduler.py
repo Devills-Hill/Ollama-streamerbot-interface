@@ -189,7 +189,9 @@ class NativeActionFileWatcherScheduler:
                     raise ValueError("Watcher checkpoint key is invalid.")
                 selector, source_path, source_filter = key_values
                 if (selector not in {"default", "Any"}
-                        and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}", selector)):
+                        and (selector.strip() != selector
+                             or selector.casefold() == "any"
+                             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}", selector))):
                     raise ValueError("Watcher checkpoint selector is invalid.")
                 try:
                     if "/".join(self._parts(source_path)) != source_path:
