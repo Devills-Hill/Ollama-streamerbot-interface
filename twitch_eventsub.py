@@ -5,6 +5,7 @@ exercise Twitch frames without a live socket or account authorization.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -3053,13 +3054,19 @@ class TwitchEventSubWebSocketClient:
             session_generation = self._session_generation
             if not session_id or self._stop.is_set():
                 return
+            # The registry is replaced as sessions are initialized. Snapshot
+            # its contents with session ownership so this worker cannot iterate
+            # a mixed registry or retain mutable contract dictionaries.
+            registrations = tuple(
+                (name, client, copy.deepcopy(specs))
+                for name, (client, specs) in self._optional_subscription_specs.items()
+            )
         now = self._clock()
         max_attempts = 5
         processed_families = 0
-        for name, registration in tuple(self._optional_subscription_specs.items()):
+        for name, client, specs in registrations:
             if self._stop.is_set():
                 return
-            client, specs = registration
             with self._status_lock:
                 if (session_id != self._session_id
                         or session_generation != self._session_generation):
