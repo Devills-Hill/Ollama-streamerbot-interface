@@ -1335,12 +1335,12 @@ class ActionDefinitionStore:
                 raise KeyError("group_not_found")
             package = {"format": "native-action-group", "schema_version": 1,
                        "group": group_name, "actions": actions}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
             encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
                                           separators=(",", ":"), allow_nan=False).encode("utf-8"))
             if encoded_size > MAX_ACTION_GROUP_PACKAGE_BYTES:
                 raise ValueError("Action group package exceeds the supported 2 MiB export size.")
-            package["integrity"] = {"algorithm": "sha256",
-                                    "digest": _canonical_package_digest(package)}
             return package
 
     def export_backup(self) -> dict[str, Any]:
