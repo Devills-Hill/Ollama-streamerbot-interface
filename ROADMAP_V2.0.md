@@ -1,3 +1,7 @@
+## 2026-12-27 — Core actions exercised through the runtime queue
+- Added an end-to-end service regression that persists a native action containing Core variable set/increment steps, submits it through the real bounded queue, and verifies completed execution plus durable step history.
+- The focused regression is added but has not been executed.
+
 ## 2026-12-27 — Core scope actions wired into NativeActionService
 - The application-owned default `NativeActionService` registry now registers the reviewed in-memory Core argument and variable operations alongside existing guarded native executors. Caller-injected registries remain caller-controlled and do not receive implicit Core registrations.
 - Added a service-level regression asserting the complete Core scope action set is available and executable through the default registry. Test not executed.
