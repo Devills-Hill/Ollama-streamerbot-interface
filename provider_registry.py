@@ -90,6 +90,12 @@ class ProviderRegistry:
                 operation_generation = self._health[key]["operation_generation"]
                 operation_revision = self._health[key].get("state_revision", 0)
             try:
+                reporter_setter = getattr(adapter, "set_lifecycle_reporter", None)
+                if callable(reporter_setter):
+                    reporter_setter(self.lifecycle_reporter(
+                        identity, adapter=adapter,
+                        operation_generation=operation_generation,
+                    ))
                 getattr(adapter, operation)()
             except BaseException as exc:
                 with self._lock:
