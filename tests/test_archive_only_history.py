@@ -27,6 +27,34 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
                        idempotency_key="provider:three")
         return journal
 
+    def test_portable_assessments_are_limited_to_exported_audit_boundary(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = RecoveryAuditStore(Path(directory) / "audit.jsonl")
+            digest = hashlib.sha256(b"provider:one").hexdigest()
+            store.append("native_action_invocation_archive_only_assessed", {
+                "candidate_sha256": digest, "sha256": "a" * 64,
+                "outcome": "outcome_unknown",
+            })
+            first = store.export_archive()
+            store.append("native_action_invocation_archive_only_assessed", {
+                "candidate_sha256": digest, "sha256": "a" * 64,
+                "outcome": "operator_reports_completed",
+            })
+            later = store.export_archive()
+            before = RecoveryAuditStore.archive_only_assessments_from_archive(
+                later, ["provider:one"], max_sequence=first["record_count"]
+            )
+            after = RecoveryAuditStore.archive_only_assessments_from_archive(
+                later, ["provider:one"]
+            )
+            self.assertEqual(before[digest]["assessment"], "outcome_unknown")
+            self.assertEqual(after[digest]["assessment"], "operator_reports_completed")
+            with self.assertRaisesRegex(ValueError, "sequence boundary"):
+                RecoveryAuditStore.archive_only_assessments_from_archive(
+                    later, ["provider:one"], max_sequence=later["record_count"] + 1
+                )
+
     def test_audit_assessment_snapshot_returns_chain_boundary_with_assessments(self):
         from action_recovery_audit import RecoveryAuditStore
         with tempfile.TemporaryDirectory() as directory:
