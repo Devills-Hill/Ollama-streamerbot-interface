@@ -1017,7 +1017,14 @@ function renderNativeTwitchEventSub(runtime){
  const lifetimeRecoveryHistory=Array.isArray(data.optional_recovery_history_archive)?data.optional_recovery_history_archive.slice(-128):sessionRecoveryHistory;
  const historyScope=$("twitch-eventsub-history-scope");
  const liveRecoveryHistory=historyScope&&historyScope.value==="all"?lifetimeRecoveryHistory:sessionRecoveryHistory;
- const importedRecoveryHistory=Array.isArray(window._eventSubImportedRecoveryHistory)?window._eventSubImportedRecoveryHistory:[];
+ const importedHistoryStorageKey="streamerbot-ai.eventsub-recovery-import.v1";
+ if(!Array.isArray(window._eventSubImportedRecoveryHistory)){
+  try{
+   const stored=JSON.parse(window.localStorage.getItem(importedHistoryStorageKey)||"[]");
+   window._eventSubImportedRecoveryHistory=Array.isArray(stored)?stored.filter(record=>record&&typeof record==="object"&&(record.result==="recovered"||record.result==="failed")&&typeof record.family==="string"&&typeof record.event_type==="string"&&(Number(record.recorded_at)>0||Number(record.at)>0)).slice(-128):[];
+  }catch(_error){window._eventSubImportedRecoveryHistory=[];}
+ }
+ const importedRecoveryHistory=window._eventSubImportedRecoveryHistory;
  const recoveryHistory=liveRecoveryHistory.concat(importedRecoveryHistory).sort((a,b)=>{const time=item=>Number(item?.recorded_at)>0?Number(item.recorded_at):Number(item?.at)>0?Number(item.at):0;return time(a)-time(b);}).slice(-128);
  const recoveryStreakTrend=entries=>{
   if(!entries.length)return null;
@@ -1285,6 +1292,8 @@ function renderNativeTwitchEventSub(runtime){
     });
     window._eventSubImportedRecoveryHistory=clean.slice(-128);
     window._eventSubRecoveryImportNotice="Imported "+clean.length+" records for dashboard viewing only; live server history was not changed.";
+    try{window.localStorage.setItem(importedHistoryStorageKey,JSON.stringify(window._eventSubImportedRecoveryHistory));}
+    catch(_error){window._eventSubRecoveryImportNotice+=" Browser storage is unavailable or full; this import will last only until the page closes.";}
     renderNativeTwitchEventSub(runtime);
    }catch(error){window.alert("Could not import recovery history: "+(error&&error.message?error.message:"Invalid file."));}
    finally{importInput.value="";}
@@ -1305,7 +1314,15 @@ function renderNativeTwitchEventSub(runtime){
   });
   exportButton.disabled=!entries.length;
   exportButton.title="Exports the currently selected session/lifetime scope, date range and outcome filter.";
-  exportControls.append(jsonExportButton,exportButton,importLabel);content.appendChild(exportControls);
+  const clearImportButton=document.createElement("button");clearImportButton.type="button";clearImportButton.textContent="Clear imported history";clearImportButton.disabled=!importedRecoveryHistory.length;
+  clearImportButton.addEventListener("click",()=>{
+   if(!window.confirm("Clear all browser-imported EventSub recovery records? Live server history will not be changed."))return;
+   window._eventSubImportedRecoveryHistory=[];
+   window._eventSubRecoveryImportNotice="Imported recovery history cleared from this browser.";
+   try{window.localStorage.removeItem(importedHistoryStorageKey);}catch(_error){}
+   renderNativeTwitchEventSub(runtime);
+  });
+  exportControls.append(jsonExportButton,exportButton,importLabel,clearImportButton);content.appendChild(exportControls);
   if(importedRecoveryHistory.length){const importedNotice=document.createElement("p");importedNotice.className="muted";importedNotice.textContent=window._eventSubRecoveryImportNotice||("Showing "+importedRecoveryHistory.length+" imported records alongside live history; imported data is local to this browser view.");content.appendChild(importedNotice);}
   if(!entries.length){
    const empty=document.createElement("p");empty.className="muted";
