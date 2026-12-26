@@ -981,7 +981,7 @@ function renderProviderRegistryHealth(runtime){
    const latest=history.length?history[history.length-1]:null;
    const recovery=latest&&typeof latest.result==="string"&&Number.isInteger(latest.attempt)?
     " · required chat recovery "+latest.result+" (attempt "+latest.attempt+")":"";
-   transportDetail="\\n  EventSub transport: "+transport.state+sockets+worker+shutdown+closeErrors+recovery;
+   transportDetail="\n  EventSub transport: "+transport.state+sockets+worker+shutdown+closeErrors+recovery;
   }
   const reconciliation=item.redemption_reconciliation&&typeof item.redemption_reconciliation==="object"?item.redemption_reconciliation:null;
   let redemption="";
