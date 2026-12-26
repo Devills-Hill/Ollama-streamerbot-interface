@@ -1567,6 +1567,7 @@ class TwitchEventSubWebSocketClient:
         self._keepalive_timeout = 10
         self._session_id = ""
         self._session_generation = 0
+        self._session_ready = False
         self._last_handoff_error = ""
         self._handoff_failure_count = 0
         self._notification_admitted = 0
@@ -2262,8 +2263,8 @@ class TwitchEventSubWebSocketClient:
         with self._status_lock:
             session_id = self._session_id
             session_generation = self._session_generation
-            if self._stop.is_set() or not session_id or not self._thread:
-                return {"scheduled": 0, "reason": "session_not_active"}
+            if self._stop.is_set() or not session_id or not self._thread or not self._session_ready:
+                return {"scheduled": 0, "reason": "session_not_ready"}
             if required_chat:
                 if family is not None or event_type is not None:
                     return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
@@ -2768,6 +2769,7 @@ class TwitchEventSubWebSocketClient:
         with self._status_lock:
             self._session_generation += 1
             self._session_id = session_id
+            self._session_ready = False
             # Invalidate the previous session before attempting any work. Even
             # required-chat failure must not leave stale capabilities advertised.
             self.optional_subscription_status = {}
@@ -2929,6 +2931,9 @@ class TwitchEventSubWebSocketClient:
                     "status": "partial" if any(state in {"enabled", "partial"} for state in states) else "unavailable",
                     "reason": self.broadcaster_subscriptions_error,
                 }
+        with self._status_lock:
+            if (self._session_id == session_id and not self._stop.is_set()):
+                self._session_ready = True
         return result
 
     def _retry_required_chat_subscription(self):
