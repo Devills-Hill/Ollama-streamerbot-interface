@@ -367,9 +367,17 @@ class NativeActionTriggerRouter:
                         "globalVariableOldValue": event.data.get("old_value"),
                         "globalVariableNewValue": event.data.get("new_value"),
                     }
+                    global_argument_sources = {
+                        "globalVariableName": "name",
+                        "globalVariableScope": "scope",
+                        "globalVariableOperation": "operation",
+                        "globalVariablePersisted": "persisted",
+                        "globalVariableOldValue": "old_value",
+                        "globalVariableNewValue": "new_value",
+                    }
                     action_arguments.update({
-                        key: value for key, value in global_fields.items()
-                        if value is not None
+                        key: global_fields[key] for key, source in global_argument_sources.items()
+                        if source in event.data
                     })
                 if event.provider == "obs":
                     obs_identity = {
