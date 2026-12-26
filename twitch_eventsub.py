@@ -1913,9 +1913,20 @@ class TwitchEventSubWebSocketClient:
                     raise RuntimeError("A previous Twitch EventSub socket still requires cleanup.")
             with self._state_lock:
                 self._stop.clear()
-            thread = threading.Thread(
-                target=self._run, args=(on_status,), name="twitch-eventsub", daemon=True
-            )
+            try:
+                thread = threading.Thread(
+                    target=self._run, args=(on_status,), name="twitch-eventsub", daemon=True
+                )
+            except BaseException:
+                # Construction can fail before start() (for example, resource
+                # exhaustion). Restore the same restart-safe state as a failed
+                # start without publishing a phantom worker.
+                self._thread = None
+                self._stop.set()
+                with self._state_lock:
+                    self._state = "stopped"
+                    self._last_error = "ThreadCreateError"
+                raise
             self._thread = thread
             try:
                 thread.start()
