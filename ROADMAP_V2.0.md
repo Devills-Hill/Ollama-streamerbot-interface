@@ -6437,3 +6437,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Native Action history diagnostic isolation
 - Storage-health extension failures and malformed snapshots are now isolated from the status/dashboard path; diagnostics are called outside the history-health lock and exception details remain sanitized. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-27 — Native Actions Core scope executor
+- Added an opt-in Core Set Argument executor that mutates only the current invocation's bounded typed argument scope, validates its exact configuration shape, and fails closed on cancellation or invalid values. The default registry remains inert; applications must explicitly register it. Added focused regression coverage; tests not executed.
