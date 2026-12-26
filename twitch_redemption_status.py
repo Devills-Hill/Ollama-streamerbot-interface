@@ -160,6 +160,53 @@ class TwitchRedemptionStatusStore:
             item = self._read()["redemptions"].get(broadcaster_id + ":" + redemption_id)
             return dict(item) if item is not None else None
 
+    def tracked(self, *, status: str | None = None) -> list[dict[str, str]]:
+        """Return bounded minimal redemption identities for Helix reconciliation."""
+        if status is not None and status not in _STATUSES:
+            raise ValueError("Unsupported redemption status filter.")
+        with self._guard():
+            data = self._read()
+            result = []
+            prefix = ""
+            for key, value in data["redemptions"].items():
+                broadcaster_id, redemption_id = key.split(":", 1)
+                if status is None or value["status"] == status:
+                    result.append({
+                        "broadcaster_id": broadcaster_id,
+                        "redemption_id": redemption_id,
+                        "reward_id": value["reward_id"],
+                        "status": value["status"],
+                        "updated_at": value.get("updated_at", ""),
+                    })
+            return result
+
+    def reconcile_status(self, *, broadcaster_id: str, redemption_id: str,
+                         reward_id: str, status: str, updated_at: str) -> str:
+        """Apply authoritative Helix state to an already tracked redemption."""
+        for value in (broadcaster_id, redemption_id, reward_id):
+            if not self._identity(value):
+                raise ValueError("A canonical provider identity is required.")
+        if not broadcaster_id.isdigit() or not reward_id.isdigit() or status not in _STATUSES:
+            raise ValueError("Helix redemption state is invalid.")
+        if type(updated_at) is not str or len(updated_at) > 64:
+            raise ValueError("Helix redemption timestamp is invalid.")
+        key = broadcaster_id + ":" + redemption_id
+        with self._guard():
+            data = self._read()
+            previous = data["redemptions"].get(key)
+            if previous is None:
+                return "unknown"
+            if previous["reward_id"] != reward_id:
+                raise ValueError("Redemption reward identity changed.")
+            if previous["status"] == status and previous.get("updated_at", "") == updated_at:
+                return "unchanged"
+            data["redemptions"][key] = {
+                "reward_id": reward_id, "status": status, "updated_at": updated_at,
+            }
+            data["revision"] += 1
+            self._write(data)
+            return "reconciled"
+
     def snapshot(self) -> dict[str, int]:
         with self._guard():
             data = self._read()
