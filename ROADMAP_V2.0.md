@@ -4927,3 +4927,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub grouped history controls — implemented, untested:** family and event streak breakdowns now have independent text search, outcome filters, sorting by attempts/streak/name, and Top 12/Top 24/Show all limits. Counts update as controls change. Verification remains deferred.
+
+
+**2026-12-26 EventSub recovery date-range filtering — implemented, untested:** the history panel now supports All available, Last 24 hours, Last 7 days, and Last 30 days. The selected range filters summary metrics, streak trends, grouped family/event breakdowns, and individual history entries. Selection is retained across runtime rerenders; records without usable timestamps are excluded from bounded ranges. Verification remains deferred.
