@@ -181,7 +181,7 @@ function initNativeRewardEditor(){
  create.onclick=()=>submit("create");update.onclick=()=>submit("update");clear.onclick=()=>setFields(null);
  remove.onclick=async()=>{
   if(busy||!nativeBroadcasterId||!nativeRewardId)return;
-  const rewardId=nativeRewardId,rewardTitle=title.value;
+  const rewardId=nativeRewardId,rewardTitle=title.value,broadcasterId=nativeBroadcasterId;
   if(!confirm("Permanently delete the selected app-managed Twitch reward '"+rewardTitle+"'? This cannot be undone."))return;
   busy=true;remove.disabled=true;state.textContent="Waiting for Twitch deletion confirmation…";
   try{
