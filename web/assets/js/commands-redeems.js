@@ -296,9 +296,44 @@ async function loadRedemptions(rewardId, requestedCursor){
   filter.value=redemptionStatus;filter.onchange=()=>{redemptionStatus=filter.value;redemptionCursors=[null];redemptionPageIndex=0;loadRedemptions(rewardId,null);};
   filterWrap.append(filter);panel.append(filterWrap);
   const items=data.redemptions||[];
-  if(!items.length){const empty=document.createElement("p");empty.textContent="No unfulfilled redemptions on this page.";panel.append(empty);}
+  const selected=new Set();
+  const toolbar=document.createElement("div");toolbar.className="grid";toolbar.style.margin="8px 0";
+  const searchWrap=document.createElement("label");searchWrap.textContent="Search this page ";
+  const search=document.createElement("input");search.type="search";search.placeholder="Username or redemption text";search.autocomplete="off";searchWrap.append(search);
+  const selectVisible=document.createElement("button");selectVisible.type="button";selectVisible.className="secondary";selectVisible.textContent="Select visible";
+  const fulfilSelected=document.createElement("button");fulfilSelected.type="button";fulfilSelected.className="secondary";fulfilSelected.textContent="Fulfil selected";fulfilSelected.disabled=redemptionStatus!=="UNFULFILLED";
+  const cancelSelected=document.createElement("button");cancelSelected.type="button";cancelSelected.className="secondary";cancelSelected.textContent="Cancel selected";cancelSelected.disabled=redemptionStatus!=="UNFULFILLED";
+  const selectionLabel=document.createElement("span");selectionLabel.textContent="0 selected";
+  toolbar.append(searchWrap,selectVisible,fulfilSelected,cancelSelected,selectionLabel);panel.append(toolbar);
+  const rows=[];
+  const updateSelection=()=>{selectionLabel.textContent=selected.size+" selected";const enabled=redemptionStatus==="UNFULFILLED"&&selected.size>0&&!busy;fulfilSelected.disabled=!enabled;cancelSelected.disabled=!enabled;};
+  const applySearch=()=>{const query=search.value.trim().toLowerCase();rows.forEach(({row,item})=>{row.hidden=!!query&&!((item.user_name+" "+item.user_login+" "+item.user_input+" "+item.redeemed_at).toLowerCase().includes(query));});};
+  search.addEventListener("input",applySearch);
+  selectVisible.onclick=()=>{const visible=rows.filter(entry=>!entry.row.hidden);const allSelected=visible.length>0&&visible.every(entry=>selected.has(entry.item.id));visible.forEach(({item,check})=>{check.checked=!allSelected;if(allSelected)selected.delete(item.id);else selected.add(item.id);});updateSelection();};
+  const runBulk=async targetStatus=>{
+   const ids=Array.from(selected);if(!ids.length||busy)return;
+   const label=targetStatus==="FULFILLED"?"fulfil":"cancel";
+   if(!confirm(label.charAt(0).toUpperCase()+label.slice(1)+" "+ids.length+" selected Twitch redemptions?"))return;
+   busy=true;fulfilSelected.disabled=true;cancelSelected.disabled=true;selectVisible.disabled=true;
+   let succeeded=0;const failed=[];
+   for(const id of ids){
+    try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:id,status:targetStatus})});succeeded++;}
+    catch(_error){failed.push(id);}
+   }
+   if(redemptionRewardId===rewardId){
+    selected.clear();
+    status("Bulk "+label+": "+succeeded+" confirmed, "+failed.length+" not confirmed. "+(failed.length?"Refresh the queue and inspect remaining items before retrying.":""));
+    await loadRedemptions(rewardId);
+   }
+   busy=false;
+  };
+  fulfilSelected.onclick=()=>runBulk("FULFILLED");cancelSelected.onclick=()=>runBulk("CANCELED");
+  if(!items.length){const empty=document.createElement("p");empty.textContent="No "+redemptionStatus.toLowerCase()+" redemptions on this page.";panel.append(empty);}
   items.forEach(item=>{
    const row=document.createElement("div");row.className="card";row.style.margin="8px 0";
+   if(redemptionStatus==="UNFULFILLED"){
+    const check=document.createElement("input");check.type="checkbox";check.setAttribute("aria-label","Select redemption from "+item.user_name);check.addEventListener("change",()=>{if(check.checked)selected.add(item.id);else selected.delete(item.id);updateSelection();});row.append(check);rows.push({row,item,check});
+   }
    const detail=document.createElement("p");detail.textContent=item.user_name+" · "+item.redeemed_at+(item.user_input?" · "+item.user_input:"");row.append(detail);
    if(redemptionStatus==="UNFULFILLED"){
     [["FULFILLED","Fulfil"],["CANCELED","Cancel"]].forEach(([value,label])=>{
@@ -312,6 +347,7 @@ async function loadRedemptions(rewardId, requestedCursor){
    }else{const state=document.createElement("span");state.textContent=" "+redemptionStatus.toLowerCase();row.append(state);}
    panel.append(row);
   });
+  applySearch();updateSelection();
   const paging=document.createElement("div");paging.style.marginTop="8px";
   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous page";previous.disabled=redemptionPageIndex<=0;previous.onclick=()=>{if(redemptionPageIndex>0){redemptionPageIndex--;loadRedemptions(rewardId,redemptionCursors[redemptionPageIndex]);}};
   const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next page";next.disabled=!data.next_cursor;next.onclick=()=>{if(data.next_cursor){redemptionCursors=redemptionCursors.slice(0,redemptionPageIndex+1);redemptionCursors.push(data.next_cursor);redemptionPageIndex++;loadRedemptions(rewardId,data.next_cursor);}};
