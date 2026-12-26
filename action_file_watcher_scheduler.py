@@ -135,7 +135,8 @@ class NativeActionFileWatcherScheduler:
         if self._checkpoint_path is None:
             return {}
         try:
-            fd = os.open(self._checkpoint_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = os.open(self._checkpoint_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                         | getattr(os, "O_CLOEXEC", 0))
         except FileNotFoundError:
             return {}
         try:
@@ -144,8 +145,17 @@ class NativeActionFileWatcherScheduler:
                     or (os.name == "posix" and
                         (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
                 raise ValueError("Watcher checkpoint is unsafe or oversized.")
-            with os.fdopen(fd, "rb", closefd=False) as stream:
-                raw = stream.read(2_000_001)
+            raw = b""
+            while len(raw) <= 2_000_000:
+                part = os.read(fd, min(65536, 2_000_001 - len(raw)))
+                if not part:
+                    break
+                raw += part
+            after = os.fstat(fd)
+            if (len(raw) != info.st_size or len(raw) > 2_000_000
+                    or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)):
+                raise ValueError("Watcher checkpoint changed while being read.")
             def unique_object(pairs):
                 result = {}
                 for name, value in pairs:
