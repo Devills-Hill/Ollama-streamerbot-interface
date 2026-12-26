@@ -1,4 +1,7 @@
 
+## 2026-12-26 — Native command catalog provenance
+- Command-event observation now reports identity provenance from the uniquely matched normalized discovery-catalog entry (provider ID versus name fallback), rather than guessing from the saved profile ID shape. Events carrying a provider command ID resolve provenance against that ID. Added focused observer regressions; tests added but not executed.
+
 ## 2026-12-26 — Native command viewer identity context
 - Typed command contexts now expose the validated viewer name and platform/type independently from the preferred display name, while keeping null viewer identities empty. Added focused preservation and null-identity tests; not executed.
 
