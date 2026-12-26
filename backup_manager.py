@@ -467,44 +467,84 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             if not stat.S_ISREG(os.fstat(backup_descriptor).st_mode):
                 os.close(backup_descriptor)
                 raise ValueError("Backup archive must be a regular file.")
-            # A separately verified checkpoint is created before any mutation.
-            stage = None
-            rollback = None
-            try:
-                checkpoint = create_backup(data_dir)
-                stage = Path(tempfile.mkdtemp(prefix=".restore-stage-", dir=data_dir))
-                rollback = Path(tempfile.mkdtemp(prefix=".restore-rollback-", dir=data_dir))
-            except Exception:
-                os.close(backup_descriptor)
-                import shutil
-                if stage is not None:
-                    shutil.rmtree(stage, ignore_errors=True)
-                if rollback is not None:
-                    shutil.rmtree(rollback, ignore_errors=True)
-                raise
-            moved_old = []
-            installed = []
-            restored_file_count = 0
-            committed = False
-            # Pin the transaction directories before moving any application
-            # data. All top-level transaction renames use these descriptors.
+            # Pin the application-data directory before creating transaction
+            # directories. Create each child relative to that descriptor and open
+            # it immediately, so setup cleanup never follows a mutable pathname.
             directory_flags = (
                 os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
             )
             data_fd = stage_fd = rollback_fd = -1
+            stage_name = rollback_name = None
+            stage_identity = rollback_identity = None
             try:
                 data_fd = os.open(data_dir, directory_flags)
-                stage_fd = os.open(stage, directory_flags)
-                rollback_fd = os.open(rollback, directory_flags)
-                for descriptor, expected_path in (
-                    (data_fd, data_dir), (stage_fd, stage), (rollback_fd, rollback)
+                data_stat = os.fstat(data_fd)
+                current_data_stat = os.stat(data_dir, follow_symlinks=False)
+                if (not stat.S_ISDIR(data_stat.st_mode)
+                        or (data_stat.st_dev, data_stat.st_ino)
+                        != (current_data_stat.st_dev, current_data_stat.st_ino)):
+                    raise RuntimeError("Application-data directory changed during restore setup.")
+                checkpoint = create_backup(data_dir)
+
+                def create_transaction_directory(prefix):
+                    for _ in range(100):
+                        candidate = prefix + next(tempfile._get_candidate_names())
+                        try:
+                            os.mkdir(candidate, mode=0o700, dir_fd=data_fd)
+                        except FileExistsError:
+                            continue
+                        try:
+                            descriptor = os.open(candidate, directory_flags, dir_fd=data_fd)
+                            identity = os.fstat(descriptor)
+                            if not stat.S_ISDIR(identity.st_mode):
+                                raise RuntimeError("Restore transaction entry is not a directory.")
+                            os.fsync(data_fd)
+                            return candidate, descriptor, (identity.st_dev, identity.st_ino)
+                        except Exception:
+                            # The new entry is empty; remove it only if its
+                            # current identity still matches the opened object.
+                            try:
+                                current = os.stat(candidate, dir_fd=data_fd, follow_symlinks=False)
+                                if stat.S_ISDIR(current.st_mode):
+                                    os.rmdir(candidate, dir_fd=data_fd)
+                            except OSError:
+                                pass
+                            raise
+                    raise RuntimeError("Could not allocate a unique restore transaction directory.")
+
+                stage_name, stage_fd, stage_identity = create_transaction_directory(".restore-stage-")
+                rollback_name, rollback_fd, rollback_identity = create_transaction_directory(".restore-rollback-")
+                stage = data_dir / stage_name
+                rollback = data_dir / rollback_name
+            except Exception:
+                if backup_descriptor >= 0:
+                    os.close(backup_descriptor)
+                    backup_descriptor = -1
+                for name, descriptor, identity in (
+                    (rollback_name, rollback_fd, rollback_identity),
+                    (stage_name, stage_fd, stage_identity),
                 ):
-                    opened = os.fstat(descriptor)
-                    current = os.stat(expected_path, follow_symlinks=False)
-                    if (not stat.S_ISDIR(opened.st_mode) or not stat.S_ISDIR(current.st_mode)
-                            or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)):
-                        raise RuntimeError("Restore transaction directory changed during setup.")
+                    if descriptor >= 0:
+                        try:
+                            os.close(descriptor)
+                        except OSError:
+                            pass
+                    if name is not None and data_fd >= 0:
+                        try:
+                            current = os.stat(name, dir_fd=data_fd, follow_symlinks=False)
+                            if (identity is not None and stat.S_ISDIR(current.st_mode)
+                                    and (current.st_dev, current.st_ino) == identity):
+                                os.rmdir(name, dir_fd=data_fd)
+                        except OSError:
+                            pass
+                if data_fd >= 0:
+                    os.close(data_fd)
+                raise
+            moved_old = []
+            installed = []
+            restored_file_count = 0
+            committed = False
                 def remove_tree_entry(parent_fd, entry_name, depth=0, budget=None):
                     if budget is None:
                         budget = [0]
@@ -634,7 +674,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 inspect_existing_tree(data_fd)
 
 
-                preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", "recovery-audit-checkpoint-anchor.json", stage.name, rollback.name}
+                preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", "recovery-audit-checkpoint-anchor.json", stage_name, rollback_name}
                 for child_name in os.listdir(data_fd):
                     if child_name in preserved:
                         continue
@@ -658,8 +698,8 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     os.fsync(rollback_fd)
                     remove_directory_contents(stage_fd)
                     os.fsync(stage_fd)
-                    os.rmdir(rollback.name, dir_fd=data_fd)
-                    os.rmdir(stage.name, dir_fd=data_fd)
+                    os.rmdir(rollback_name, dir_fd=data_fd)
+                    os.rmdir(stage_name, dir_fd=data_fd)
                     os.fsync(data_fd)
                 except OSError as cleanup_error:
                     raise RuntimeError(
