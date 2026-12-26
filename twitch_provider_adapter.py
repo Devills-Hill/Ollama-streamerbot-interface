@@ -1004,7 +1004,10 @@ class NativeTwitchProviderAdapter:
                 self._redemption_reconcile_status_cursor % len(query_statuses)
             ]
             self._redemption_reconcile_status_cursor += 1
-        result = {"checked": 0, "reconciled": 0, "unchanged": 0, "not_in_status_filter": 0, "missing": 0}
+        result = {
+            "checked": 0, "reconciled": 0, "unchanged": 0,
+            "stale_ignored": 0, "not_in_status_filter": 0, "missing": 0,
+        }
         for reward_id, redemption_ids in grouped.items():
             batch = redemption_ids[:batch_size]
             # The status filter was reserved with the batch under the cursor lock.
@@ -1075,7 +1078,7 @@ class NativeTwitchProviderAdapter:
                 elif applied == "unchanged":
                     result["unchanged"] += 1
                 elif applied == "stale":
-                    result["stale_ignored"] = result.get("stale_ignored", 0) + 1
+                    result["stale_ignored"] += 1
             not_in_filter = len(set(batch) - found)
             result["not_in_status_filter"] += not_in_filter
             # Deprecated compatibility alias: absence under one rotating status
