@@ -380,3 +380,8 @@ The persisted scan checkpoint reader now checks descriptor metadata before and a
 ### Watcher ledger read-path identity check (2026-12-26)
 
 After stable descriptor reads, both persisted watcher ledgers now re-resolve their pathname with no-follow semantics and require device/inode identity to match the opened file, plus regular-file and single-link invariants. A path unlinked or replaced during load is rejected before evidence is accepted. This is a narrow load-time race guard, not protection against hostile directory writers after validation or a provenance mechanism. No replay, repair or pruning. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher persisted-ledger pathname permissions (2026-12-26)
+
+After reading checkpoint/outbox descriptors, the loader now also validates ownership and private POSIX mode on the current no-follow pathname, alongside same-inode, regular-file and single-link checks. This rejects a pathname that has been replaced with a file owned by another user or exposed through group/other permissions during the read window. This is a bounded load-time guard, not continuous directory protection. No repair/replay/pruning. No tests/builds/compilation/browser checks were run.
