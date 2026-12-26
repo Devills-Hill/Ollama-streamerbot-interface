@@ -1619,6 +1619,18 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.resolve_twitch_user_id("EXAMPLEUSER"), "123456")
         runtime.connection.request.assert_called_once_with("GetActiveViewers", timeout=8)
 
+    def test_resolve_twitch_user_id_fails_closed_when_provider_ownership_changes(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        adapter = Mock()
+        replacement = Mock()
+        runtime.provider_adapter = adapter
+        with patch.object(runtime, "_active_provider_adapter_is_current", return_value=False):
+            with self.assertRaisesRegex(ConnectionError, "provider changed"):
+                runtime.resolve_twitch_user_id("ExampleUser")
+        adapter.resolve_viewer.assert_not_called()
+        replacement.resolve_viewer.assert_not_called()
+
     def test_resolve_twitch_user_id_matches_unique_display_name(self):
         runtime = self.make_runtime()
         runtime.connected.set()
