@@ -5773,9 +5773,9 @@ void initialiseDashboardAccess();
     row.append(make("p","Watches only beneath data/action-files. Existing files establish the initial baseline; later create, delete, rename and metadata/content changes are polled. Symlinks are ignored. Scans are limited to 8 directory levels and 2,000 files."));
     readConfig=()=>{
      const path=String(draft.path||"").trim();const watcher_name=String(draft.watcher_name||"default").trim();const filter=String(draft.filter||"*").trim();
-     if(!path||path.length>512||path.startsWith("/")||/^[A-Za-z]:/.test(path)||path.replaceAll("\\\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new Error("Enter a sandbox-relative path without traversal.");
+     if(!path||path.length>512||path.startsWith("/")||/^[A-Za-z]:/.test(path)||path.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new Error("Enter a sandbox-relative path without traversal.");
      if(!watcher_name||watcher_name.length>80||!filter||filter.length>128)throw new Error("Watcher name and filter are required and bounded.");
-     return {path:path.replaceAll("\\\\","/"),watcher_name,filter};
+     return {path:path.replaceAll("\\","/"),watcher_name,filter};
     };
    }else if(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update"){
     const draft={...trigger.config};
