@@ -289,3 +289,41 @@ def test_obs_manager_retains_failed_candidate_when_cleanup_is_unconfirmed():
     assert attempts == [5.0, 5.0]
     assert manager.snapshot()["configured"] is False
     assert manager.snapshot()["state"] == "disabled"
+
+
+
+def test_obs_manager_reports_shutdown_failure_and_clears_it_after_retry():
+    import pytest
+
+    from obs_event_client import OBSConnectionManager
+
+    attempts = []
+
+    class FlakyStopClient:
+        connection_id = "flaky-stop"
+        state = "connected"
+        generation = 2
+
+        def stop(self, timeout=5.0):
+            attempts.append(timeout)
+            if len(attempts) == 1:
+                raise TimeoutError("worker still stopping")
+
+    manager = OBSConnectionManager(on_event=lambda _event: None)
+    manager._client = FlakyStopClient()
+    manager._fingerprint = ("localhost", 4455, "fingerprint", "flaky-stop")
+
+    with pytest.raises(TimeoutError):
+        manager.stop()
+
+    failed = manager.snapshot()
+    assert failed["configured"] is True
+    assert failed["last_error"] == "stop:TimeoutError"
+
+    manager.stop()
+
+    recovered = manager.snapshot()
+    assert recovered["configured"] is False
+    assert recovered["state"] == "disabled"
+    assert recovered["last_error"] == ""
+    assert attempts == [5.0, 5.0]
