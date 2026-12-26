@@ -8724,7 +8724,7 @@ async function disconnectTwitchBroadcasterOAuth(){
 $("twitch-broadcaster-oauth-connect")?.addEventListener("click",connectTwitchBroadcasterOAuth);
 $("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBroadcasterOAuthStatus);
  $("twitch-eventsub-refresh")?.addEventListener("click",refreshRuntime);
- $("twitch-eventsub-history-filter")?.addEventListener("change",()=>{if(lastRuntimeSnapshot)renderNativeTwitchEventSub(lastRuntimeSnapshot)});
+ $("twitch-eventsub-history-filter")?.addEventListener("change",refreshRuntime);
  $("twitch-eventsub-retry-all")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null));
  $("twitch-eventsub-retry-required")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null,true));
  $("twitch-eventsub-subscriptions")?.addEventListener("click",event=>{const button=event.target.closest("[data-eventsub-retry]");if(!button)return;void scheduleNativeEventSubRetry(button.dataset.family||null,button.dataset.eventsubRetry==="event"?button.dataset.eventType||null:null)});
