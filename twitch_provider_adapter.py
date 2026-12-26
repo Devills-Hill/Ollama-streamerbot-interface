@@ -1677,7 +1677,7 @@ class NativeTwitchProviderAdapter:
                 expected_user_id=self.broadcaster_user_id,
             ):
                 return True
-        if permission in {"subscriber", "vip", "moderator"}:
+        if permission == "moderator":
             if self._moderation_oauth is None:
                 raise PermissionError("Moderator role authorization is unavailable.")
             moderator_scope = "moderator:read:moderators"
