@@ -1210,7 +1210,8 @@ class ActionInvocationJournal:
                 os.close(closing_directory_fd)
 
     def verify_archive_only_history_export(
-        self, document: Any, *, assessment_lookup: Any
+        self, document: Any, *, assessment_lookup: Any = None,
+        audit_archive: Any = None
     ) -> dict[str, Any]:
         """Verify a portable review export without importing or mutating state."""
         fields = {
@@ -1276,10 +1277,20 @@ class ActionInvocationJournal:
         self.verify_idempotency_archive(
             archive_document, _journal_document={"revision": 0, "records": []}
         )
-        if document["record_count"] > MAX_RECORDS or not callable(assessment_lookup):
-            raise ValueError("Review export exceeds its record limit or audit verifier is unavailable.")
+        if document["record_count"] > MAX_RECORDS:
+            raise ValueError("Review export exceeds its record limit.")
         keys = [item["idempotency_key"] for item in document["records"]]
-        current_assessments = assessment_lookup(keys)
+        if audit_archive is not None:
+            from action_recovery_audit import RecoveryAuditStore
+            current_assessments = RecoveryAuditStore.archive_only_assessments_from_archive(
+                audit_archive, keys
+            )
+            audit_verification_mode = "portable_audit_archive"
+        elif callable(assessment_lookup):
+            current_assessments = assessment_lookup(keys)
+            audit_verification_mode = "current_local_audit_chain"
+        else:
+            raise ValueError("A verified audit archive or local audit verifier is required.")
         seen = set()
         for item in document["operator_assessments"]:
             if not isinstance(item, dict) or set(item) != {
@@ -1335,6 +1346,9 @@ class ActionInvocationJournal:
             "record_count": document["record_count"],
             "assessment_count": len(document["operator_assessments"]),
             "audit_chain_matched": True,
+            "audit_verification_mode": audit_verification_mode,
+            "audit_archive_head": audit_archive.get("head") if audit_archive is not None else None,
+            "audit_archive_sequence": audit_archive.get("record_count") if audit_archive is not None else None,
             "source_archive_current_match": None,
             "retention_authorized": False,
             "replayed": False,
