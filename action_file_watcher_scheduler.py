@@ -84,13 +84,24 @@ class NativeActionFileWatcherScheduler:
             return {}
         try:
             info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_size > 2_000_000:
+            if (not stat.S_ISREG(info.st_mode) or info.st_size > 2_000_000 or info.st_nlink != 1
+                    or (os.name == "posix" and
+                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
                 raise ValueError("Watcher checkpoint is unsafe or oversized.")
             with os.fdopen(fd, "rb", closefd=False) as stream:
                 raw = stream.read(2_000_001)
-            doc = json.loads(raw.decode("utf-8"))
+            def unique_object(pairs):
+                result = {}
+                for name, value in pairs:
+                    if name in result:
+                        raise ValueError("Watcher checkpoint contains duplicate keys.")
+                    result[name] = value
+                return result
+            doc = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+                             parse_constant=lambda value: (_ for _ in ()).throw(ValueError("Invalid checkpoint number.")))
             if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "sources"}
-                    or doc["schema_version"] != 1 or type(doc["revision"]) is not int
+                    or type(doc["schema_version"]) is not int or doc["schema_version"] != 1
+                    or type(doc["revision"]) is not int
                     or doc["revision"] < 0 or not isinstance(doc["sources"], list)
                     or len(doc["sources"]) > 256):
                 raise ValueError("Watcher checkpoint schema is invalid.")
@@ -110,6 +121,8 @@ class NativeActionFileWatcherScheduler:
                             or not entry[0] or len(entry[0]) > 4096
                             or any(type(value) is not int or value < 0 for value in entry[1:])):
                         raise ValueError("Watcher checkpoint entry is invalid.")
+                    if entry[0] in entries:
+                        raise ValueError("Watcher checkpoint contains duplicate file paths.")
                     entries[entry[0]] = tuple(entry[1:])
                 count += len(entries)
                 if count > self.MAX_ENTRIES * 256 or key in restored:
