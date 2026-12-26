@@ -215,7 +215,13 @@ class ActionExecutionEngine:
                 "storage": {"status": "not_configured" if self.history_store is None else "unknown",
                             "category": None},
             }
-            storage_health = getattr(self.history_store, "storage_health", None)
+            try:
+                storage_health = getattr(self.history_store, "storage_health", None)
+            except BaseException as exc:
+                storage_health = None
+                snapshot["storage"] = {
+                    "status": "degraded", "category": type(exc).__name__[:64],
+                }
         # Storage diagnostics are extension code: never invoke them while
         # holding the history-health lock or let a broken diagnostic provider
         # take down the dashboard/status endpoint.
