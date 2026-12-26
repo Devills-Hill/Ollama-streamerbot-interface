@@ -582,6 +582,8 @@ class ActionInvocationJournal:
             )}
             canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
                                    ensure_ascii=True, allow_nan=False).encode("utf-8")
+            if len(canonical) + 128 > MAX_BYTES:
+                raise ValueError("External idempotency archive exceeds its size limit.")
             if (current.get("schema_version") != 1 or isinstance(current.get("schema_version"), bool)
                     or not isinstance(current.get("source_journal_revision"), int)
                     or isinstance(current.get("source_journal_revision"), bool)
@@ -590,7 +592,9 @@ class ActionInvocationJournal:
                     or not isinstance(current.get("record_count"), int)
                     or isinstance(current.get("record_count"), bool)
                     or not isinstance(current.get("records"), list)
+                    or not 0 <= current["record_count"] <= MAX_RECORDS
                     or current["record_count"] != len(current["records"])
+                    or current["source_journal_revision"] < current["record_count"]
                     or current.get("replayed") is not False
                     or not isinstance(current.get("records_removed"), int)
                     or isinstance(current.get("records_removed"), bool)
