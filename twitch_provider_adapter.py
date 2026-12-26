@@ -494,6 +494,13 @@ class NativeTwitchProviderAdapter:
                     "attempts": 0, "status": "unknown",
                 }
             ),
+            "required_chat_next_retry_in": (
+                snapshot.get("retry_scheduler", {}).get("required_next_retry_in")
+                if isinstance(snapshot.get("retry_scheduler"), dict)
+                and type(snapshot.get("retry_scheduler", {}).get("required_next_retry_in")) in {int, float}
+                and 0 <= snapshot.get("retry_scheduler", {}).get("required_next_retry_in") <= 3600
+                else None
+            ),
             "retry_scheduler": (
                 dict(snapshot.get("retry_scheduler"))
                 if isinstance(snapshot.get("retry_scheduler"), dict) else {
