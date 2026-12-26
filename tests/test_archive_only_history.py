@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,3 +62,38 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
             journal = self._configured_journal(Path(directory))
             with self.assertRaisesRegex(ValueError, "snapshot token is invalid"):
                 journal.list_archive_only_invocations(expected_snapshot="not-a-token")
+
+    def test_assessment_changes_invalidate_archive_history_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = self._configured_journal(Path(directory))
+            state = {"outcome": "reviewed"}
+            def lookup(keys):
+                return {
+                    hashlib.sha256(key.encode("utf-8")).hexdigest():
+                    {"assessment": state["outcome"], "audit_sequence": 1}
+                    for key in keys if key == "provider:one"
+                }
+            first = journal.list_archive_only_invocations(
+                limit=1, assessment_lookup=lookup
+            )
+            state["outcome"] = "dismissed"
+            with self.assertRaisesRegex(ValueError, "changed while browsing"):
+                journal.list_archive_only_invocations(
+                    limit=1, offset=1, expected_snapshot=first["snapshot_token"],
+                    assessment_lookup=lookup,
+                )
+
+    def test_assessment_filter_uses_one_snapshot_for_membership_and_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = self._configured_journal(Path(directory))
+            def lookup(keys):
+                return {
+                    hashlib.sha256("provider:one".encode("utf-8")).hexdigest():
+                    {"assessment": "reviewed"}
+                }
+            page = journal.list_archive_only_invocations(
+                limit=10, assessment_filter="assessed", assessment_lookup=lookup
+            )
+            self.assertEqual([item["idempotency_key"] for item in page["records"]],
+                             ["provider:one"])
+            self.assertEqual(page["records"][0]["operator_assessment"]["assessment"], "reviewed")
