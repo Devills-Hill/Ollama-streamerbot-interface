@@ -56,6 +56,37 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_role_exclusions_filter_messages_and_commands(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-role-exclusion-1",
+            data={"text": "!hello", "roles": ["subscriber"]},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("non-mod", "chat.message", config={"excluded_roles": ["moderator"]}),
+            action("non-vip", "chat.command", config={"command": "!hello", "excluded_roles": ["vip"]}),
+        ])), 2)
+        self.assertEqual(router.route(event, [
+            action("exclude-subscriber", "chat.message", config={"excluded_roles": ["subscriber"]}),
+            action("exclude-subscriber-command", "chat.command", config={"command": "!hello", "excluded_roles": ["subscriber"]}),
+        ]), [])
+        self.assertEqual(len(router.route(event, [
+            action("both-filters", "chat.message", config={"required_roles": ["subscriber"], "excluded_roles": ["moderator"]}),
+        ])), 1)
+        for invalid in ([], ["unknown"], ["vip", "vip"], ["moderator", 1]):
+            self.assertEqual(router.route(event, [action("invalid", "chat.message", config={"excluded_roles": invalid})]), [])
+        missing = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-role-exclusion-missing",
+            data={"text": "hello"},
+        )
+        self.assertEqual(router.route(missing, [
+            action("unknown-roles", "chat.message", config={"excluded_roles": ["moderator"]}),
+        ]), [])
+
     def test_chat_command_required_roles_use_authoritative_twitch_roles(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
