@@ -5414,3 +5414,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Canonical Twitch identities in native Action contexts
 - Replaced Unicode-aware digit checks with a shared strict ASCII-decimal Twitch identity validator across chat, follow, subscription, raid and related identity projections.
 - Malformed or non-canonical IDs no longer populate trusted Twitch user/broadcaster variables; added a regression for Unicode decimal lookalikes. Tests not run.
+
+
+## 2026-12-26 — Typed OBS native Action event filters
+- OBS event-property filters now accept bounded JSON scalar values (strings, booleans, integers, finite floats and null) instead of strings only.
+- Comparisons require exact scalar types, preventing Python's `True == 1` coercion from triggering the wrong action. Added focused regression coverage for type mismatches and invalid compound values. Tests not run.
