@@ -1,3 +1,5 @@
+**Restore finalization status clarification (2026-12-26):** errors raised by final staging cleanup or descriptor closure now retain explicit committed-versus-not-completed restore status. This is operational recovery messaging only; no Core trigger contract changed. Source-level only, acceptance unverified.
+
 **Restore recovery handling update (2026-12-26):** final staging cleanup now preserves the staging directory and surfaces an explicit recovery warning when cleanup or transaction-descriptor closure cannot be confirmed; it no longer lets an identity/bounded-cleanup `RuntimeError` escape without restore-cleanup context. This is source-level hardening only and remains untested.
 
 **Backup/restore committed-cleanup error classification (2026-12-26):** after the restore commit point, both filesystem errors and identity/bounded-cleanup runtime failures are now reported as committed with cleanup/durability unconfirmed, preserving the underlying cause. This is operational recovery reporting, not a Core trigger contract change; source-level only and acceptance remains unverified.
