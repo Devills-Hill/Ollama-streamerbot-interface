@@ -4345,3 +4345,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P3 scheduled-backup metadata parser hardening — implemented, untested:** `backup_scheduler._read_schedule()` now rejects duplicate object keys and non-standard JSON numeric constants (`NaN`, `Infinity`, `-Infinity`) instead of silently accepting Python's permissive JSON extensions or last-key-wins ambiguity. The parser uses a dedicated duplicate-key object hook and explicit constant rejection before the existing exact schema/type validation. Code commit: `6cc1a9a01ee51b2e8a3daa6dd9f6d10913457750`. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 P3 backup archive manifest parser hardening — implemented, untested:** `backup_manager._validate_archive()` now parses manifests with duplicate-object-key rejection and rejects non-standard JSON numeric constants (`NaN`, `Infinity`, `-Infinity`). This prevents ambiguous last-key-wins metadata and Python-specific numeric extensions from influencing archive scope, schema and file-record validation. The scheduled-backup metadata parser received the same strict JSON treatment in code commit `6cc1a9a01ee51b2e8a3daa6dd9f6d10913457750`. Code commit: `fbaa2f743bf623735a4e781233962d40913554c6`. No tests/builds/compilation/browser checks were run.
