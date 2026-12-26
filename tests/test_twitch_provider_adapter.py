@@ -310,6 +310,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "123", "redemption-1")["status"], "fulfilled")
             self.assertTrue(response.closed)
 
+    def test_redemption_admin_converts_interrupted_acknowledgement_to_connection_error(self):
+        import requests
+        from unittest.mock import patch
+        class InterruptedResponse:
+            status_code = 200
+            closed = False
+            def iter_content(self, chunk_size=4096):
+                raise requests.ConnectionError("connection reset")
+                yield b""
+            def close(self):
+                self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("123")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter.broadcaster_oauth = oauth
+            response = InterruptedResponse()
+            with patch("twitch_provider_adapter.requests.patch", return_value=response):
+                with self.assertRaises(ConnectionError):
+                    adapter.update_custom_reward_redemption(
+                        "456", "redemption-1", "FULFILLED",
+                    )
+            self.assertTrue(response.closed)
+
     def test_redemption_admin_rejects_malformed_scope_snapshot(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
