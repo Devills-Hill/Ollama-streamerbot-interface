@@ -272,6 +272,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._handled_events = 0
         self._reward_redemption_revision = 0
         self._reward_redemption_last_event: dict[str, str] = {}
+        self._reward_redemption_events: deque[dict[str, Any]] = deque(maxlen=64)
         self._replies_sent = 0
         self._dropped_events = 0
         self._overflow_admitted_events = 0
@@ -471,18 +472,22 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             occurred_at = ""
         with self._lock:
             self._reward_redemption_revision += 1
-            self._reward_redemption_last_event = {
+            event_marker = {
+                "revision": self._reward_redemption_revision,
                 "event_type": event_type, "reward_id": reward_id,
                 "status": status, "occurred_at": occurred_at,
             }
+            self._reward_redemption_last_event = event_marker
+            self._reward_redemption_events.append(event_marker)
             return self.reward_redemption_sync_snapshot()
 
     def reward_redemption_sync_snapshot(self) -> dict[str, Any]:
-        """Return a privacy-minimized revision for UI reconciliation polling."""
+        """Return bounded, privacy-minimized EventSub markers for queue reconciliation."""
         with self._lock:
             return {
                 "revision": self._reward_redemption_revision,
                 "last_event": dict(self._reward_redemption_last_event),
+                "events": [dict(item) for item in self._reward_redemption_events],
                 "provider_state": self.native_twitch_state,
             }
 
