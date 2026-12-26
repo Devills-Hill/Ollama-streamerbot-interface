@@ -1,4 +1,7 @@
 
+## 2026-12-26 — Event-roll atomic persistence cleanup
+- Removed a duplicate parent-directory fsync from event-roll cache writes. Each persisted event-roll update now syncs the temporary file once and the containing directory once after atomic replacement. Added a focused regression asserting exactly those two sync operations; test added but not executed.
+
 ## 2026-12-26 — Native command catalog provenance
 - Command-event observation now reports identity provenance from the uniquely matched normalized discovery-catalog entry (provider ID versus name fallback), rather than guessing from the saved profile ID shape. Events carrying a provider command ID resolve provenance against that ID. Added focused observer regressions; tests added but not executed.
 
