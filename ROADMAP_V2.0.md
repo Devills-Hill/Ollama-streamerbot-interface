@@ -1,3 +1,6 @@
+## 2026-12-26 — OBS reconnect backoff visibility
+- OBS transport diagnostics now retain the current reconnect attempt and scheduled backoff delay, reset after a sustained healthy session, and expose both values in the live dashboard status. Added a focused manager snapshot regression; tests not run.
+
 ## 2026-12-26 — Redemption state key validation
 - Tightened persisted composite-key validation to require both a canonical ASCII broadcaster ID and a non-empty redemption identity. Corrupt empty or Unicode account-key components now fail closed before reconciliation. Added focused regression coverage; tests not run.
 
