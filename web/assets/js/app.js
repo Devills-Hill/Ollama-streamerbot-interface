@@ -999,7 +999,7 @@ function renderProviderCapabilities(runtime){
 ");
 }
 function renderNativeTwitchEventSub(runtime){
- const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all"),updated=$("twitch-eventsub-updated");
+ const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all"),updated=$("twitch-eventsub-updated"),requiredBadge=$("twitch-eventsub-required-chat"),retryRequired=$("twitch-eventsub-retry-required");
  if(updated)updated.textContent="Last runtime snapshot received "+new Date().toLocaleTimeString()+" · updates arrive over the live runtime event stream.";
  if(!state||!root||!diagnostics)return;
  const data=runtime&&runtime.native_twitch_eventsub;
@@ -1007,6 +1007,9 @@ function renderNativeTwitchEventSub(runtime){
   state.textContent="Not available";state.className="status";root.textContent="Native Twitch EventSub diagnostics are not available. Start the native Twitch runtime.";retryAll.disabled=true;diagnostics.textContent="No EventSub diagnostics available.";return;
  }
  state.textContent=(data.state||"unknown")+" · "+(data.worker_alive?"worker active":"worker inactive");
+ const required=data.required_subscription_status&&typeof data.required_subscription_status==="object"?data.required_subscription_status:{};
+ if(requiredBadge){requiredBadge.textContent="Required chat: "+(required.status||"unknown")+(required.reason?" · "+required.reason:"");requiredBadge.className="status "+(required.status==="enabled"?"ok":required.status==="unavailable"?"bad":"loading")}
+ if(retryRequired)retryRequired.disabled=required.status!=="unavailable"||data.state!=="connected";
  state.className="status "+(data.state==="connected"?"ok":(["authorization_error","authorization_revoked","stopped"].includes(data.state)?"bad":"loading"));
  const families=data.optional_subscription_status&&typeof data.optional_subscription_status==="object"?data.optional_subscription_status:{};
  const fragments=document.createDocumentFragment();let unavailable=0;
@@ -1043,20 +1046,21 @@ function renderNativeTwitchEventSub(runtime){
   "Broadcaster subscriptions: "+(data.broadcaster_subscriptions_status||"unknown"),
   "Broadcaster detail: "+(data.broadcaster_subscriptions_error||"none"),
   "Required chat subscription: "+((data.required_subscription_status&&data.required_subscription_status.status)||"unknown")+" · "+((data.required_subscription_status&&data.required_subscription_status.reason)||"none"),
+  "Required chat retry: "+((data.required_chat_retry_state&&data.required_chat_retry_state.status)||"unknown")+" · attempts "+((data.required_chat_retry_state&&Number.isInteger(data.required_chat_retry_state.attempts))?data.required_chat_retry_state.attempts:0),
   "Recent revocations:",
   ...((Array.isArray(data.subscription_revocations)?data.subscription_revocations:[]).slice(-12).map(item=>(item.type||"unknown")+" · "+(item.status||"unknown")+" · "+(item.family||"required"))),
   "Socket close failures: "+(data.socket_close_error_count||0),
   "Optional retry state:",...(retryLines.length?retryLines:["  none"])
  ].join("\n");
 }
-async function scheduleNativeEventSubRetry(family,eventType){
+async function scheduleNativeEventSubRetry(family,eventType,requiredChat=false){
  const status=$("twitch-eventsub-retry-status");if(status)status.textContent="Scheduling retry…";
  try{
-  const body={};if(family)body.family=family;if(eventType)body.event_type=eventType;
+  const body={};if(family)body.family=family;if(eventType)body.event_type=eventType;if(requiredChat)body.required_chat=true;
   const result=await api("/api/v1/twitch/eventsub/retry",{method:"POST",body:JSON.stringify(body)});
   const retry=result&&result.retry;
   if(!retry||typeof retry.scheduled!=="number")throw new Error("The server returned an invalid retry result.");
-  if(status)status.textContent=retry.scheduled?("Scheduled "+retry.scheduled+" optional subscription retry/ies."):(retry.reason||"No unavailable subscriptions matched.");
+  if(status)status.textContent=retry.scheduled?(requiredChat?"Scheduled required chat subscription recovery.":"Scheduled "+retry.scheduled+" optional subscription retry/ies."):(retry.reason||"No unavailable subscriptions matched.");
   await refreshRuntime();
  }catch(error){if(status)status.textContent="Retry could not be scheduled: "+error.message}
 }
@@ -8692,6 +8696,7 @@ $("twitch-broadcaster-oauth-connect")?.addEventListener("click",connectTwitchBro
 $("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBroadcasterOAuthStatus);
  $("twitch-eventsub-refresh")?.addEventListener("click",refreshRuntime);
  $("twitch-eventsub-retry-all")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null));
+ $("twitch-eventsub-retry-required")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null,true));
  $("twitch-eventsub-subscriptions")?.addEventListener("click",event=>{const button=event.target.closest("[data-eventsub-retry]");if(!button)return;void scheduleNativeEventSubRetry(button.dataset.family||null,button.dataset.eventsubRetry==="event"?button.dataset.eventType||null:null)});
  
 $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwitchBroadcasterOAuth);
