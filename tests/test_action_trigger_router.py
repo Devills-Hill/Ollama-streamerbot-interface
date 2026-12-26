@@ -1599,3 +1599,23 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
             data={"obs_event_name": "InputVolumeChanged\\n", "obs_event": {}},
         )
         self.assertEqual(router.route(malformed, [trigger]), [])
+
+
+    def test_obs_property_projection_bounds_examined_entries(self):
+        properties = {f"invalid key {index}": index for index in range(512)}
+        properties["late_valid"] = "not scanned"
+        event = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.event",
+            channel_id=None, actor_id=None, occurred_at=None,
+            delivery_id="obs-property-scan-cap",
+            data={"event_name": "InputVolumeChanged", "obs_event": properties},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("obs-scan-cap", "obs.event", config={
+                "event_name": "InputVolumeChanged",
+            }),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertNotIn("obsEvent.late_valid", arguments)
+        self.assertNotIn("late_valid", arguments["obsEventData"])
