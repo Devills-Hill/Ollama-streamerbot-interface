@@ -112,6 +112,35 @@ def _source_files(data_dir: Path):
     return files
 
 
+
+def _open_source_file(data_dir: Path, relative: str) -> int:
+    """Open a source beneath the data root without following descendant symlinks."""
+    directory_flags = (
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    )
+    file_flags = (
+        os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    )
+    if os.open not in os.supports_dir_fd:
+        raise RuntimeError("Backup source opening requires descriptor-relative filesystem operations.")
+    current_fd = os.open(data_dir, directory_flags)
+    try:
+        components = relative.split("/")
+        for component in components[:-1]:
+            next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+            os.close(current_fd)
+            current_fd = next_fd
+        result_fd = os.open(components[-1], file_flags, dir_fd=current_fd)
+        if not stat.S_ISREG(os.fstat(result_fd).st_mode):
+            os.close(result_fd)
+            raise ValueError("An application-data backup source is not a regular file.")
+        return result_fd
+    finally:
+        os.close(current_fd)
+
+
 def _unique_manifest_object(pairs: list[tuple[str, object]]) -> dict:
     result = {}
     for key, value in pairs:
@@ -308,11 +337,11 @@ def create_backup(data_dir: Path) -> dict:
             archive_stream = os.fdopen(descriptor, "w+b")
             manifest_files = []
             with tarfile.open(fileobj=archive_stream, mode="w:gz") as archive:
-                for path, relative, expected_size, expected_device, expected_inode in files:
+                for _path, relative, expected_size, expected_device, expected_inode in files:
                     digest = hashlib.sha256()
                     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
                     try:
-                        source_descriptor = os.open(path, flags)
+                        source_descriptor = _open_source_file(data_dir, relative)
                     except OSError as error:
                         raise ValueError("An application-data file became unavailable or unsafe during backup.") from error
                     try:
@@ -322,7 +351,7 @@ def create_backup(data_dir: Path) -> dict:
                             raise ValueError("An application-data backup source changed identity after enumeration.")
                         with os.fdopen(source_descriptor, "rb") as stream:
                             source_descriptor = -1
-                            info = archive.gettarinfo(str(path), arcname=relative, fileobj=stream)
+                            info = archive.gettarinfo(relative, arcname=relative, fileobj=stream)
                             if not info.isfile() or info.size != expected_size or info.size != source_stat.st_size:
                                 raise ValueError("An application-data file changed while the backup was being prepared.")
                             info.mode = 0o600
