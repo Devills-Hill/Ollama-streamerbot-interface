@@ -24,7 +24,8 @@ def _authorized_moderator_id(oauth_client) -> str | None:
     """Return the dedicated moderator identity only for a valid scoped grant."""
     try:
         status = oauth_client.store.status()
-    except (AttributeError, OSError, TypeError, ValueError):
+    except Exception:
+        # Credential-store/plugin failures must never escape into an action invocation.
         return None
     if not isinstance(status, dict):
         return None
@@ -34,6 +35,15 @@ def _authorized_moderator_id(oauth_client) -> str | None:
             or MODERATION_SCOPE not in scopes or not _valid_twitch_user_id(moderator_id)):
         return None
     return moderator_id
+
+
+def _moderation_access_token(oauth_client) -> str | None:
+    """Acquire a usable token before issuing any moderation side effect."""
+    try:
+        token = oauth_client.get_valid_access_token()
+    except Exception:
+        return None
+    return token if isinstance(token, str) and token.strip() else None
 
 
 def _read_bounded_acknowledgement(response) -> bytes:
@@ -88,7 +98,9 @@ class TwitchModerationClient:
         if credentials is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
         try:
-            token = self.oauth.get_valid_access_token()
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
             response = self.session.post(
                 BANS_URL + "?" + urlencode({"broadcaster_id": self.broadcaster_user_id, "moderator_id": moderator_id}),
                 headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"],
@@ -152,7 +164,9 @@ class TwitchModerationClient:
             "user_id": user_id.strip(),
         })
         try:
-            token = self.oauth.get_valid_access_token()
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
             headers = {"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]}
             if operation == "ban":
                 response = self.session.post(
