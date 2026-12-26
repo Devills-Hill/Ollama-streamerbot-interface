@@ -279,6 +279,39 @@ class NativeActionFileWatcherScheduler:
         finally:
             os.close(fd)
 
+    def _content_fingerprint(self, relative_file: str, metadata: tuple[int, int, int, int]) -> str | None:
+        """Hash bounded changed-file bytes for event identity without retaining content.
+
+        Metadata remains the fallback for files too large to read. The descriptor
+        is checked before and after the read so a concurrent replacement cannot
+        silently bind a digest to a different observed file version.
+        """
+        try:
+            parts = self._parts(relative_file)
+            fd, info = self._open_path(parts)
+            try:
+                observed = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+                if not stat.S_ISREG(info.st_mode) or observed != metadata or info.st_size > self.MAX_FILE_BYTES:
+                    return None
+                digest = hashlib.sha256()
+                total = 0
+                while total <= self.MAX_FILE_BYTES:
+                    chunk = os.read(fd, min(65536, self.MAX_FILE_BYTES + 1 - total))
+                    if not chunk:
+                        break
+                    digest.update(chunk)
+                    total += len(chunk)
+                after = os.fstat(fd)
+                if (total != info.st_size or total > self.MAX_FILE_BYTES
+                        or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)
+                        != observed):
+                    return None
+                return digest.hexdigest()
+            finally:
+                os.close(fd)
+        except (OSError, RuntimeError, TypeError, ValueError):
+            return None
+
     def _read_changed_file(self, watcher_path: str, relative_file: str) -> dict[str, Any]:
         # Only a small UTF-8 snapshot is projected; arbitrary file contents are never
         # loaded into memory and malformed/binary files still produce metadata.
@@ -508,9 +541,13 @@ class NativeActionFileWatcherScheduler:
                                 if submitted >= self.MAX_EVENTS_PER_TICK:
                                     admission_complete = False
                                     break
+                                content_fingerprint = (
+                                    self._content_fingerprint(name, meta)
+                                    if change == "Changed" else None
+                                )
                                 identity_payload = json.dumps([
                                     source_selector, path, pattern, event_type, name, old,
-                                    list(meta), target_action_id, target_id,
+                                    list(meta), content_fingerprint, target_action_id, target_id,
                                 ], ensure_ascii=True, separators=(",", ":"))
                                 event_identity = "file-watcher:" + hashlib.sha256(identity_payload.encode("utf-8")).hexdigest()
                                 if self._submit_event(target_action_id, target_id, event_type, target_config,
