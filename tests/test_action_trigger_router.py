@@ -432,6 +432,28 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 }),
             ]), [])
 
+        for invalid_path in ("ｍuted", "muted.value\n", "a..b", "x" * 65):
+            self.assertEqual(router.route(event, [
+                action("invalid-path", "obs.event", config={
+                    "event_name": "InputVolumeChanged",
+                    "event_property": invalid_path,
+                    "event_value": True,
+                }),
+            ]), [])
+
+        for invalid_name in ("InputVolumeChanged\n", "x" * 257, "bad\\ud800"):
+            malformed_event = NormalizedEvent(
+                provider="obs", platform="obs", event_type="obs.event",
+                channel_id=None, actor_id=None, occurred_at=None,
+                delivery_id="obs-invalid-name",
+                data={"event_name": invalid_name, "obs_event": {}},
+            )
+            self.assertEqual(router.route(malformed_event, [
+                action("invalid-name", "obs.event", config={
+                    "event_name": invalid_name,
+                }),
+            ]), [])
+
     def test_routed_context_includes_account_id_for_membership_group_conditions(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
