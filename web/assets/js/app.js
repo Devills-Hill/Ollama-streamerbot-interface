@@ -1367,7 +1367,7 @@ function renderNativeTwitchEventSub(runtime){
   const provenanceSummary=document.createElement("p");provenanceSummary.className="muted";
   const liveCount=recoveryHistory.filter(item=>item._history_source==="live").length,importedCount=recoveryHistory.filter(item=>item._history_source==="imported").length;
   provenanceSummary.textContent="Available records · live "+liveCount+" · imported "+importedCount+" · showing "+sourceValue+" · sorted "+historySort;
-  content.append(rangeControls,provenanceSummary,summary,periodComparison,trend,streakTrend);
+  content.append(rangeControls,trendFigure,provenanceSummary,summary,periodComparison,trend,streakTrend);
   appendStreakBreakdown("Family streaks",familyHistory);
   appendStreakBreakdown("Event streaks",eventHistory);
   const exportControls=document.createElement("div");exportControls.className="row";exportControls.style.gap="8px";exportControls.style.flexWrap="wrap";
