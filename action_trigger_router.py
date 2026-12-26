@@ -350,6 +350,28 @@ class NativeActionTriggerRouter:
                         key: value for key, value in subscription_identity.items()
                         if isinstance(value, str) and value
                     })
+                elif event.event_type == "channel.ad_break.begin":
+                    # Ad-break EventSub identifies the broadcaster and may
+                    # identify the user who requested the break. Do not
+                    # synthesize requester identity when Twitch omits it.
+                    ad_break_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name"),
+                        "broadcastUserName": event.data.get("broadcaster_user_login"),
+                        "broadcastUserId": event.data.get("broadcaster_user_id"),
+                        "user": event.data.get("requester_user_name"),
+                        "userName": event.data.get("requester_user_login"),
+                        "userId": event.data.get("requester_user_id"),
+                        "userType": "twitch",
+                        "duration": event.data.get("duration_seconds"),
+                        "startedAt": event.data.get("started_at"),
+                        "isAutomatic": event.data.get("is_automatic"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in ad_break_identity.items()
+                        if (isinstance(value, str) and value)
+                        or (key == "duration" and type(value) is int and 0 <= value <= 86400)
+                        or (key == "isAutomatic" and type(value) is bool)
+                    })
                 elif event.event_type == "channel.raid":
                     # Incoming raids use the same common Twitch identity
                     # variables, with the destination as broadcaster and the
