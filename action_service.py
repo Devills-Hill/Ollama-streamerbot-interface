@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from action_definitions import ActionDefinitionStore
-from action_execution import ActionExecutionEngine, ActionExecutionStatus, ExecutionBudget, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome
+from action_execution import ActionExecutionEngine, ActionExecutionStatus, ExecutionBudget, ExecutionContext, SubActionExecutorRegistry, StepExecutionOutcome, register_core_scope_executors
 from action_history import ActionExecutionHistoryStore
 from action_queue import ActionQueueScheduler, QueueSchedulerError, QueueFullError
 from action_trigger_router import NativeActionTriggerRouter
@@ -126,7 +126,12 @@ class NativeActionService:
         self.points_store = PointsStore(Path(definition_path).parent / "action-points" / "points.json")
         self.membership_group_store = MembershipGroupStore(Path(definition_path).parent / "membership-groups" / "groups.json")
         self.sub_counter_store = SubCounterStore(Path(definition_path).parent / "sub-counter" / "counters.json")
-        self.executors = executors or SubActionExecutorRegistry()
+        self.executors = executors if executors is not None else SubActionExecutorRegistry()
+        # The application-owned default registry includes only reviewed,
+        # invocation-local Core primitives plus the separately guarded native
+        # executors below. Injected registries remain caller-controlled.
+        if executors is None:
+            register_core_scope_executors(self.executors)
         self._register_safe_native_executors()
         self.engine = ActionExecutionEngine(self.executors, history_store=self.history)
         self.trigger_router = NativeActionTriggerRouter()
