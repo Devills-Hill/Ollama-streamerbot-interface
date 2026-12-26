@@ -141,6 +141,27 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             self.assertTrue(store.release("retryable"))
             self.assertTrue(store.claim("retryable"))
 
+    def test_write_closes_temporary_fd_when_permission_setup_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            store = DurableDispatchDedupeStore(path)
+            real_mkstemp = tempfile.mkstemp
+            captured = []
+
+            def capture_fd(*args, **kwargs):
+                fd, name = real_mkstemp(*args, **kwargs)
+                captured.append(fd)
+                return fd, name
+
+            with patch("command_redeem_dedupe.tempfile.mkstemp", side_effect=capture_fd):
+                with patch("command_redeem_dedupe.os.fchmod", side_effect=OSError("chmod failed")):
+                    with self.assertRaises(OSError):
+                        store.claim("fd-cleanup")
+            self.assertEqual(len(captured), 1)
+            with self.assertRaises(OSError):
+                os.fstat(captured[0])
+            self.assertFalse(path.exists())
+
     @unittest.skipUnless(os.name == "posix", "POSIX directory fsync")
     def test_claim_after_directory_fsync_failure_observes_committed_rename(self):
         with tempfile.TemporaryDirectory() as directory:
