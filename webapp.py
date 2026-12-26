@@ -2840,20 +2840,8 @@ class Handler(BaseHTTPRequestHandler):
                     status_filter=status_filter,
                     assessment_filter=assessment_filter,
                     expected_snapshot=snapshot_token or None,
-                    assessment_lookup=(
-                        RECOVERY_AUDIT_STORE.archive_only_assessments
-                        if assessment_filter != "all" else None
-                    ),
+                    assessment_lookup=RECOVERY_AUDIT_STORE.archive_only_assessments,
                 )
-                if history.get("status") == "verified" and assessment_filter == "all":
-                    assessments = RECOVERY_AUDIT_STORE.archive_only_assessments(
-                        [item["idempotency_key"] for item in history["records"]]
-                    )
-                    for item in history["records"]:
-                        digest = hashlib.sha256(
-                            item["idempotency_key"].encode("utf-8")
-                        ).hexdigest()
-                        item["operator_assessment"] = assessments.get(digest)
                 self.send_json(200, history)
             except (OSError, PermissionError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {
