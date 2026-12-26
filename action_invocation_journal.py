@@ -1103,8 +1103,30 @@ class ActionInvocationJournal:
         if _journal_document is None:
             with self._guard():
                 live = self._read()
-                return self._verify_idempotency_archive_against_journal(archive, live)
-        return self._verify_idempotency_archive_against_journal(archive, _journal_document)
+                verification = self._verify_idempotency_archive_against_journal(archive, live)
+        else:
+            verification = self._verify_idempotency_archive_against_journal(
+                archive, _journal_document
+            )
+        # This receipt fingerprints the exact uploaded/exported artifact and the
+        # journal snapshot checked at this instant. It is not a signature, proof
+        # of independent storage, or authorization to prune retained identities.
+        verified_at = _now()
+        verification["verification_receipt"] = {
+            "schema_version": 1,
+            "archive_sha256": actual,
+            "archive_payload_bytes": len(canonical),
+            "archive_records": verification["archive_records"],
+            "source_journal_revision": verification["source_journal_revision"],
+            "current_journal_revision": verification["current_journal_revision"],
+            "verified_at": verified_at,
+            "covers_current_identities": verification["covers_current_identities"],
+            "storage_independence_verified": False,
+            "retention_authorized": False,
+            "replayed": False,
+            "records_removed": 0,
+        }
+        return verification
 
     def _verify_idempotency_archive_against_journal(
         self, archive: dict[str, Any], live: dict[str, Any]
