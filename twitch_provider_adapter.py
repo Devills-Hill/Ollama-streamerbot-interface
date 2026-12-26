@@ -1007,13 +1007,13 @@ class NativeTwitchProviderAdapter:
                 if (redemption_id not in batch or redemption_id in found
                         or not isinstance(reward, dict) or reward.get("id") != reward_id
                         or not isinstance(status, str)
-                        or status != query_status.lower()):
+                        or status != query_status):
                     raise RuntimeError("Twitch returned mismatched redemption identity or status.")
                 found.add(redemption_id)
                 applied = self._redemption_status_store.reconcile_status(
                     broadcaster_id=self.broadcaster_user_id,
                     redemption_id=redemption_id, reward_id=reward_id,
-                    status=status, updated_at=observed_at,
+                    status=status.lower(), updated_at=observed_at,
                 )
                 result["checked"] += 1
                 if applied == "reconciled":
