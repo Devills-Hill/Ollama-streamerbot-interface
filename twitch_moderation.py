@@ -122,16 +122,15 @@ class TwitchModerationClient:
     def _permanent_ban_operation(self, operation: str, user_id: str, reason: str) -> DeliveryResult:
         if operation not in {"ban", "unban"}:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Unsupported moderation operation.")
-        if (not isinstance(user_id, str) or not user_id.strip() or len(user_id) > 256
-                or any(ord(char) < 32 for char in user_id)):
-            return DeliveryResult("twitch", "twitch", "rejected", detail="A verified target user ID is required.")
+        if not _valid_twitch_user_id(user_id):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="A numeric Twitch target user ID is required.")
         if not isinstance(reason, str) or len(reason) > 500:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Moderation reason is invalid.")
         status = self.oauth.store.status()
         if status.get("connected") is not True or MODERATION_SCOPE not in status.get("scopes", []):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderation authorization is missing.")
         moderator_id = status.get("user_id")
-        if not isinstance(moderator_id, str) or not moderator_id:
+        if not _valid_twitch_user_id(moderator_id):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Authorized moderator identity is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
