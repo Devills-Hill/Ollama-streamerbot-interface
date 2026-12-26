@@ -2635,6 +2635,28 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_twitch_count_actions_clear_configured_found_flags_when_lookup_unavailable(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                context = ExecutionContext(metadata={"_native_action_safety_check": lambda: True})
+                for kind, prefix in (
+                    ("twitch.channel.subscriber_count", "customSubs"),
+                    ("twitch.channel.follower_count", "customFollows"),
+                ):
+                    context.variables.set(prefix + "Found", True)
+                    outcome = service.executors.get(kind)(
+                        {"variable_name": prefix}, context, threading.Event(),
+                    )
+                    self.assertIsNotNone(outcome)
+                    self.assertFalse(context.variables.lookup(prefix + "Found").value)
+            finally:
+                service.shutdown()
+
     def test_twitch_count_actions_clear_configured_found_flags_on_lookup_failure(self):
         from action_execution import ExecutionContext
         def fail(_broadcaster):
