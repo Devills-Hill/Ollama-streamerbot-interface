@@ -5653,3 +5653,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Dispatch gate inspection/admission consistency
 - Aligned read-only rate-limit inspection with reservation behavior when the supplied monotonic/test clock moves backwards. Future-dated retained events remain conservatively counted, so UI eligibility checks cannot report eligible while dispatch admission rejects. Added regression coverage. Tests not run.
+
+
+## 2026-12-26 — Native command subscription discovery bounds
+- Hardened Streamer.bot event-catalog planning against case-variant duplicate categories and oversized category/descriptor collections. Configured subscriptions now have explicit category/event count and string bounds before planning. Added focused regression tests. Tests not run.
