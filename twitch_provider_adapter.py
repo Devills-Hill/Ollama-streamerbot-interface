@@ -41,8 +41,8 @@ def _runtime_actor_identity(event: NormalizedEvent, expected_user_id: str) -> di
     return {
         "provider": identity.provider,
         "platform": identity.platform,
-        "accountId": identity.account_id,
-        "userId": identity.user_id,
+        "account_id": identity.account_id,
+        "actor_id": identity.user_id,
         "key": identity.key,
     }
 
