@@ -4813,3 +4813,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 Twitch chat/reward identity validation — implemented, untested:** chat broadcaster, chatter and configured bot IDs now require bounded decimal Twitch IDs; reward redemption broadcaster and redeemer IDs receive the same validation. Invalid identity envelopes are rejected before normalization. Verification deferred.
 
+
+**2026-12-26 P1 Twitch subscription builder identity boundary — implemented, untested:** follow subscriptions require bounded decimal broadcaster and moderator IDs; raid, stream-lifecycle and ad-break subscriptions require bounded decimal broadcaster IDs. Opaque WebSocket session IDs retain bounded safe-text validation. Follow notification broadcaster scope is validated before normalization.
+
