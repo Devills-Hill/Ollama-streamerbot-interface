@@ -5114,3 +5114,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native Twitch reward editor draft protection — implemented, untested:** the reward manager now tracks unsaved field edits and asks before discarding them when switching selected command/reward profiles. Cancel keeps the current editor and selection intact; successful create/update clears dirty state before refreshing discovery. Browser tests not run.
+
+
+**2026-12-26 Native Twitch reward deletion — implemented, untested:** added explicit deletion for app-managed Channel Points rewards. The adapter refreshes Twitch's manageable-reward catalogue and refuses deletion unless the selected reward is owned by this application, then requires the broadcaster manage scope and a confirmed HTTP 204. Added a dedicated API action, audit event and confirmed dashboard delete control. Focused adapter tests cover ownership refusal and confirmed deletion; tests not run.
