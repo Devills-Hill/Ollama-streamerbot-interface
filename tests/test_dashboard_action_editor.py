@@ -61,3 +61,9 @@ def test_twitch_channel_lookup_editors_round_trip_broadcaster_and_output_prefix(
     assert 'const defaults={"twitch.channel.info":"twitchChannel"' in app
     assert 'broadcaster_id:broadcaster.value.trim()' in app
     assert 'variable_name:output.value.trim()||defaults[step.type]' in app
+
+
+def test_twitch_channel_editor_guides_numeric_broadcaster_ids():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'broadcaster.pattern="[0-9]*"' in app
+    assert 'Enter a numeric Twitch broadcaster ID, or leave blank to use the event channel.' in app
