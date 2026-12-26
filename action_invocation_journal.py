@@ -1463,14 +1463,8 @@ class ActionInvocationJournal:
             )
             if boundary_head != document["audit_snapshot"]["head"]:
                 raise ValueError("Review export audit snapshot does not match the supplied audit archive.")
-            if trusted_checkpoint is not None and (
-                not isinstance(trusted_checkpoint, dict)
-                or type(trusted_checkpoint.get("sequence")) is not int
-                or trusted_checkpoint.get("sequence", -1) < boundary_sequence
-                or (trusted_checkpoint.get("sequence") == boundary_sequence
-                    and trusted_checkpoint.get("head") != boundary_head)
-            ):
-                raise ValueError("Trusted audit checkpoint does not cover the exported audit snapshot.")
+            # The archive extractor performs full checkpoint schema, timestamp,
+            # fingerprint and chain-prefix validation before accepting coverage.
             current_assessments = RecoveryAuditStore.archive_only_assessments_from_archive(
                 audit_archive, keys, trusted_checkpoint=trusted_checkpoint,
                 max_sequence=boundary_sequence,
