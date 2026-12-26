@@ -226,8 +226,10 @@ function startRedemptionReconciliation(rewardId){
  if(redemptionSyncTimer)clearInterval(redemptionSyncTimer);
  redemptionSyncTimer=setInterval(async()=>{
   if(redemptionRewardId!==rewardId)return;
+  const syncRewardId=rewardId,syncLoadToken=redemptionLoadToken;
   try{
    const state=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"sync_status"})});
+   if(redemptionRewardId!==syncRewardId||redemptionLoadToken!==syncLoadToken)return;
    const stateKey=String(state.provider_state||"unknown");
    const revision=Number.isSafeInteger(state.revision)?state.revision:0;
    const changed=redemptionSyncRevision!==null&&revision!==redemptionSyncRevision;
@@ -265,8 +267,8 @@ async function loadRedemptions(rewardId, requestedCursor){
    [["FULFILLED","Fulfil"],["CANCELED","Cancel"]].forEach(([value,label])=>{
     const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
     button.onclick=async()=>{if(busy)return;if(!confirm(label+" this Twitch reward redemption?"))return;busy=true;button.disabled=true;
-     try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});status("Redemption "+label.toLowerCase()+"ed.");await loadRedemptions(rewardId);}
-     catch(error){status("Twitch did not confirm the update. Refresh the redemption list before retrying. "+error.message);button.disabled=false;}
+     try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});if(redemptionRewardId===rewardId){status("Redemption "+label.toLowerCase()+"ed.");await loadRedemptions(rewardId);}}
+     catch(error){if(redemptionRewardId===rewardId){status("Twitch did not confirm the update. Refresh the redemption list before retrying. "+error.message);button.disabled=false;}}
      finally{busy=false;}
     };row.append(button);
    });panel.append(row);
