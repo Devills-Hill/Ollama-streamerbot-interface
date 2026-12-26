@@ -1,3 +1,7 @@
+## 2026-12-26 — Recover EventSub worker construction failures
+- EventSub startup now restores a stopped, restart-safe state if the worker thread cannot be constructed, not only when Thread.start() fails; records a bounded ThreadCreateError diagnostic and leaves no phantom worker reference.
+- Added a focused startup-construction regression. Tests not run.
+
 ## 2026-12-26 — Fence socket-close construction failure against shutdown races
 - Fixed a race where shutdown could successfully close and release a socket while a concurrent retirement's close-worker constructor was failing; the failure handler no longer re-registers an already-released socket.
 - Added a threaded regression covering concurrent stop and constructor failure. Tests not run.
