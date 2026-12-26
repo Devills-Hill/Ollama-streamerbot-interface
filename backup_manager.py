@@ -94,7 +94,7 @@ def _source_files(data_dir: Path, backup_root: Path):
                 total += size
                 if len(files) >= _MAX_FILES or total > _MAX_TOTAL_BYTES:
                     raise ValueError("Application data exceeds the safe backup size or file-count limit.")
-                files.append((root / relative, relative, size))
+                files.append((root / relative, relative, size, entry_stat.st_dev, entry_stat.st_ino))
     except OSError as error:
         raise ValueError("Application data could not be safely enumerated for backup.") from error
     return files
@@ -285,7 +285,7 @@ def create_backup(data_dir: Path) -> dict:
             archive_stream = os.fdopen(descriptor, "w+b")
             manifest_files = []
             with tarfile.open(fileobj=archive_stream, mode="w:gz") as archive:
-                for path, relative, expected_size in files:
+                for path, relative, expected_size, expected_device, expected_inode in files:
                     digest = hashlib.sha256()
                     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
                     try:
@@ -294,8 +294,9 @@ def create_backup(data_dir: Path) -> dict:
                         raise ValueError("An application-data file became unavailable or unsafe during backup.") from error
                     try:
                         source_stat = os.fstat(source_descriptor)
-                        if not stat.S_ISREG(source_stat.st_mode):
-                            raise ValueError("An application-data backup source must be a regular file.")
+                        if (not stat.S_ISREG(source_stat.st_mode)
+                                or (source_stat.st_dev, source_stat.st_ino) != (expected_device, expected_inode)):
+                            raise ValueError("An application-data backup source changed identity after enumeration.")
                         with os.fdopen(source_descriptor, "rb") as stream:
                             source_descriptor = -1
                             info = archive.gettarinfo(str(path), arcname=relative, fileobj=stream)
