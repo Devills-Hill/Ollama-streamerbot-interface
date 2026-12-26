@@ -154,6 +154,15 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("function unlockDashboard", bootstrap)
         self.assertNotIn("function refreshLiveDashboard", bootstrap)
 
+    def test_redemption_recovery_ui_does_not_claim_stale_confirmation_is_current(self):
+        source = self.commands_redeems_js
+        self.assertIn("function redemptionRecoveryIsCurrent(result)", source)
+        self.assertIn("result.state_current!==false", source)
+        self.assertIn("result.stale!==true", source)
+        self.assertIn("result.unordered!==true", source)
+        self.assertIn("newer or unordered local event remains authoritative", source)
+        self.assertIn("confirmed remotely but superseded locally", source)
+
     def test_redemption_sync_poll_also_refreshes_reconciliation_health(self):
         webapp = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         source = self.commands_redeems_js
