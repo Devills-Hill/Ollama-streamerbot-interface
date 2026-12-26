@@ -6508,3 +6508,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Membership group list/create/rename/delete are now accepted as persisted native subaction definitions with strict per-operation configuration validation; focused definition-validation coverage added. Tests not executed.
 
 - Added dashboard editor forms and help for membership group list/create/rename/delete, with group IDs reused from the list result and explicit destructive-operation guidance. Added a UI contract regression; tests not executed.
+
+## 2026-12-27 — Verified membership group member operations
+- Added native add/remove member actions that derive the member exclusively from the verified invocation identity (provider, platform, broadcaster account and actor ID); caller-supplied member IDs are rejected.
+- Mutations are runtime-safety-gated and return only group ID, operation and whether membership changed. Added persisted-definition, service and dashboard-editor regression coverage.
+- Tests added but not executed in this connector-only session.
