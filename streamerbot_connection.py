@@ -488,6 +488,7 @@ class StreamerBotConnection:
                     or self._socket_generation != session_generation):
                 return None
             self.connected.clear()
+            self._subscriptions_synchronized = False
             current, self._socket = self._socket, None
             self._socket_generation += 1
             return current
