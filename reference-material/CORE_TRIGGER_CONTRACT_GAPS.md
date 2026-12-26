@@ -1070,3 +1070,8 @@ Each subscription-family card aggregates valid recovery outcomes across its even
 ## EventSub overall status recovery indicator
 
 The EventSub status row exposes aggregate optional recovery attempts, success rate, and average valid duration for the selected session/lifetime history scope. Only valid recovered/failed outcomes contribute to the denominator; only finite nonnegative durations contribute to the average. Empty scopes display an explicit no-attempts state.
+
+
+## EventSub recovery outcome streak
+
+The overall recovery indicator derives a streak from valid recovered/failed records in reverse chronological order within the selected history scope. The streak counts consecutive outcomes matching the newest valid result and stops at the first different result; malformed or unrelated records are ignored.
