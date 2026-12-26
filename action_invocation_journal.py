@@ -1377,7 +1377,7 @@ class ActionInvocationJournal:
         fields = {
             "schema_version", "exported_at", "source_archive_sha256",
             "source_journal_revision", "current_journal_revision", "filter",
-            "record_count", "records", "operator_assessments", "integrity",
+            "record_count", "records", "operator_assessments", "audit_snapshot", "integrity",
             "retention_authorized", "replayed", "records_removed", "export_sha256",
         }
         if not isinstance(document, dict) or set(document) != fields:
@@ -1401,6 +1401,15 @@ class ActionInvocationJournal:
                 }):
             raise ValueError("Review export metadata is invalid.")
         _parse_utc_timestamp(document["exported_at"])
+        audit_snapshot = document["audit_snapshot"]
+        if (not isinstance(audit_snapshot, dict)
+                or set(audit_snapshot) != {"sequence", "head"}
+                or type(audit_snapshot["sequence"]) is not int
+                or not 0 <= audit_snapshot["sequence"] <= 2**63 - 1
+                or not isinstance(audit_snapshot["head"], str)
+                or len(audit_snapshot["head"]) != 64
+                or any(ch not in "0123456789abcdef" for ch in audit_snapshot["head"])):
+            raise ValueError("Review export audit snapshot is invalid.")
         for name in ("source_archive_sha256", "export_sha256"):
             value = document[name]
             if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
