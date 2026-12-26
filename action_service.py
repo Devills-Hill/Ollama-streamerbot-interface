@@ -2071,11 +2071,16 @@ class NativeActionService:
                 for key, value in values.items():
                     context.variables.set(base + key[0].upper() + key[1:], value)
                 context.variables.set("isFollowing", values["isFollowing"])
+                # Keep the action's success flag in the configured namespace as
+                # well as the legacy global alias, matching the other lookup steps.
+                context.variables.set(base + "Found", True)
                 context.variables.set("followAgeFound", True)
             except PermissionError:
+                context.variables.set(base + "Found", False)
                 context.variables.set("followAgeFound", False)
                 return StepExecutionOutcome("Native Twitch follower lookup is disabled or unauthorized.")
             except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
+                context.variables.set(base + "Found", False)
                 context.variables.set("followAgeFound", False)
                 return StepExecutionOutcome("Twitch follow age could not be resolved.")
             return None
