@@ -482,3 +482,17 @@ def test_obs_connect_cleanup_interruption_does_not_mask_setup_failure():
 
     with pytest.raises(SystemExit, match="original setup failure"):
         client._connect()
+
+
+
+def test_obs_client_rejects_non_finite_shutdown_timeout():
+    import math
+    import pytest
+
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="invalid-stop-timeout",
+        on_event=lambda _event: None,
+    )
+    for value in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError, match="finite"):
+            client.stop(timeout=value)
