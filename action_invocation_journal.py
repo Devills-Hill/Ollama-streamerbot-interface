@@ -560,18 +560,11 @@ class ActionInvocationJournal:
         archive_path = self.idempotency_archive_path
         parent = archive_path.parent
         parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        directory_fd = os.open(
-            parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-        )
+        directory_fd = self._open_configured_idempotency_archive_directory()
         try:
-            directory_info = os.fstat(directory_fd)
-            if (not stat.S_ISDIR(directory_info.st_mode)
-                    or (os.name == "posix" and
-                        (directory_info.st_uid != os.geteuid() or stat.S_IMODE(directory_info.st_mode) & 0o077))):
-                raise PermissionError("External idempotency archive directory is not private.")
             # A configured archive must already be bootstrapped from a verified
             # export. Never silently create an empty archive that could hide history.
-            current = self._read_configured_idempotency_archive()
+            current = self._read_configured_idempotency_archive(directory_fd=directory_fd)
             if not isinstance(current, dict) or set(current) != {
                 "schema_version", "source_journal_revision", "exported_at",
                 "record_count", "records", "sha256", "replayed", "records_removed",
@@ -664,23 +657,34 @@ class ActionInvocationJournal:
                        "replayed": False, "records_removed": 0}
             encoded = json.dumps(archive, sort_keys=True, separators=(",", ":"),
                                  ensure_ascii=True, allow_nan=False).encode("utf-8")
-            fd, temp = tempfile.mkstemp(prefix=".idempotency-archive-", suffix=".tmp", dir=str(parent))
+            temp_name = f".idempotency-archive-{uuid.uuid4().hex}.tmp"
+            fd = os.open(
+                temp_name,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                0o600,
+                dir_fd=directory_fd,
+            )
             try:
-                if hasattr(os, "fchmod"):
-                    os.fchmod(fd, 0o600)
-                with os.fdopen(fd, "wb") as stream:
-                    fd = -1
-                    stream.write(encoded)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                os.replace(temp, archive_path)
+                view = memoryview(encoded)
+                while view:
+                    written = os.write(fd, view)
+                    if written <= 0:
+                        raise OSError("External archive write did not complete.")
+                    view = view[written:]
+                os.fsync(fd)
+                os.close(fd)
+                fd = -1
+                os.replace(
+                    temp_name, archive_path.name,
+                    src_dir_fd=directory_fd, dst_dir_fd=directory_fd,
+                )
                 if os.name == "posix":
                     os.fsync(directory_fd)
             except BaseException:
                 if fd >= 0:
                     os.close(fd)
                 try:
-                    os.unlink(temp)
+                    os.unlink(temp_name, dir_fd=directory_fd)
                 except OSError:
                     pass
                 raise
@@ -745,13 +749,39 @@ class ActionInvocationJournal:
             return dict(existing)
 
 
-    def _read_configured_idempotency_archive(self) -> dict[str, Any]:
-        """Read a configured external archive without following links or trusting mutable files."""
+    def _open_configured_idempotency_archive_directory(self) -> int:
+        """Pin and validate the private directory that contains the external archive."""
         if self.idempotency_archive_path is None:
             raise ValueError("No external idempotency archive is configured.")
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-        fd = os.open(self.idempotency_archive_path, flags)
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        directory_fd = os.open(self.idempotency_archive_path.parent, flags)
         try:
+            info = os.fstat(directory_fd)
+            if (not stat.S_ISDIR(info.st_mode)
+                    or (os.name == "posix" and
+                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
+                raise PermissionError("External idempotency archive directory is not private.")
+            return directory_fd
+        except BaseException:
+            os.close(directory_fd)
+            raise
+
+    def _read_configured_idempotency_archive(
+        self, *, directory_fd: int | None = None
+    ) -> dict[str, Any]:
+        """Read a configured archive relative to a pinned, private directory descriptor."""
+        if self.idempotency_archive_path is None:
+            raise ValueError("No external idempotency archive is configured.")
+        owns_directory_fd = directory_fd is None
+        if directory_fd is None:
+            directory_fd = self._open_configured_idempotency_archive_directory()
+        fd = -1
+        try:
+            fd = os.open(
+                self.idempotency_archive_path.name,
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+                dir_fd=directory_fd,
+            )
             before = os.fstat(fd)
             if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
                     or before.st_size > MAX_BYTES
@@ -778,7 +808,10 @@ class ActionInvocationJournal:
             except (UnicodeError, ValueError, TypeError) as exc:
                 raise ValueError("Configured idempotency archive is not valid strict JSON.") from exc
         finally:
-            os.close(fd)
+            if fd >= 0:
+                os.close(fd)
+            if owns_directory_fd:
+                os.close(directory_fd)
 
     def bootstrap_configured_idempotency_archive(self, archive: Any) -> dict[str, Any]:
         """Install a verified export exactly once while journal admissions are locked."""
@@ -814,15 +847,9 @@ class ActionInvocationJournal:
             raise ValueError("Bootstrap archive exceeds its size limit.")
         path = self.idempotency_archive_path
         parent = path.parent
-        directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) |
-                               getattr(os, "O_NOFOLLOW", 0))
+        directory_fd = self._open_configured_idempotency_archive_directory()
         fd = -1
         try:
-            info = os.fstat(directory_fd)
-            if (not stat.S_ISDIR(info.st_mode) or
-                    (os.name == "posix" and
-                     (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
-                raise PermissionError("External archive directory must be owned by the runtime user and private.")
             # O_EXCL is the no-overwrite guarantee. A crash during this first
             # installation leaves an invalid file, which blocks admission safely.
             fd = os.open(path.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL |
