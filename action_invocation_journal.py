@@ -1450,7 +1450,25 @@ class ActionInvocationJournal:
             raise ValueError("Review export exceeds its record limit.")
         keys = [item["idempotency_key"] for item in document["records"]]
         if audit_archive is not None:
-            from action_recovery_audit import RecoveryAuditStore
+            from action_recovery_audit import (
+                GENESIS, RecoveryAuditStore, _validate_recovery_archive,
+            )
+            validated_audit = _validate_recovery_archive(audit_archive)
+            boundary_sequence = document["audit_snapshot"]["sequence"]
+            if boundary_sequence > validated_audit["record_count"]:
+                raise ValueError("Review export audit snapshot is beyond the supplied audit archive.")
+            boundary_head = (
+                validated_audit["records"][boundary_sequence - 1]["hash"]
+                if boundary_sequence else GENESIS
+            )
+            if boundary_head != document["audit_snapshot"]["head"]:
+                raise ValueError("Review export audit snapshot does not match the supplied audit archive.")
+            if trusted_checkpoint is not None and (
+                trusted_checkpoint.get("sequence", -1) < boundary_sequence
+                or (trusted_checkpoint.get("sequence") == boundary_sequence
+                    and trusted_checkpoint.get("head") != boundary_head)
+            ):
+                raise ValueError("Trusted audit checkpoint does not cover the exported audit snapshot.")
             current_assessments = RecoveryAuditStore.archive_only_assessments_from_archive(
                 audit_archive, keys, trusted_checkpoint=trusted_checkpoint
             )
