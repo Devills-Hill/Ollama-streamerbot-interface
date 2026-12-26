@@ -331,14 +331,16 @@ async function loadHistory(profileId,offset=0){
 }
 async function refreshRedemptionStatus(){
  const node=$("commands-redeems-discovery-status");if(!node)return;
+ const statusToken=++redemptionStatusLoadToken;
  try{
   const sync=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"sync_status"})});
+  if(statusToken!==redemptionStatusLoadToken)return;
   const state=sync.provider_state==="connected"?"connected":sync.provider_state==="disconnected"?"disconnected":"unavailable";
   const event=sync.last_event&&typeof sync.last_event==="object"?sync.last_event:{};
   const eventLabel=event.event_type==="channel.reward_redemption_update"?"redemption status update":event.event_type==="channel.reward_redemption"?"new redemption":"no reward event observed";
   const eventTime=typeof event.occurred_at==="string"&&event.occurred_at.length<=80?" · last event: "+eventLabel+" at "+event.occurred_at:" · "+eventLabel;
   node.textContent=node.dataset.discoveryText+" · Reward event connection: "+state+eventTime;
- }catch(_error){node.textContent=node.dataset.discoveryText+" · Reward event connection: status unavailable";}
+ }catch(_error){if(statusToken===redemptionStatusLoadToken)node.textContent=node.dataset.discoveryText+" · Reward event connection: status unavailable";}
 }
 function startRedemptionStatusPolling(){
  if(redemptionStatusTimer)clearInterval(redemptionStatusTimer);
