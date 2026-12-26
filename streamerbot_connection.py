@@ -16,6 +16,10 @@ import websocket
 from streamerbot_protocol import StreamerBotProtocol
 
 
+class StreamerBotRequestRejected(RuntimeError):
+    """A correlated provider response explicitly rejected the request."""
+
+
 class StreamerBotConnection:
     """Own one reconnecting WebSocket connection; UI and chatbot logic are callbacks."""
 
@@ -194,7 +198,7 @@ class StreamerBotConnection:
         if generation != self._socket_generation:
             raise ConnectionError("Streamer.bot connection changed; retry on the current session.")
         request_id = "nr5-" + uuid.uuid4().hex
-        waiter = {"event": threading.Event(), "response": None, "completed": False}
+        waiter = {"event": threading.Event(), "response": None, "completed": False, "transport_failed": False}
         with self._request_lock:
             self._pending_requests[request_id] = waiter
         try:
@@ -206,7 +210,11 @@ class StreamerBotConnection:
             if not isinstance(response, dict) or response.get("status") not in {"ok", "error"}:
                 raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
             if response["status"] == "error":
-                raise RuntimeError(str(response.get("error") or response.get("message") or f"{request_name} failed"))
+                if waiter["transport_failed"]:
+                    raise RuntimeError("Streamer.bot connection ended before the request was acknowledged.")
+                # A correlated provider error is an explicit negative response.
+                # Do not expose provider-supplied error text at this boundary.
+                raise StreamerBotRequestRejected("Streamer.bot explicitly rejected the request.")
             return response
         finally:
             with self._request_lock:
@@ -234,6 +242,7 @@ class StreamerBotConnection:
             for waiter in pending:
                 if not waiter["completed"]:
                     waiter["response"] = {"status": "error", "error": reason}
+                    waiter["transport_failed"] = True
                     waiter["completed"] = True
                     waiter["event"].set()
 

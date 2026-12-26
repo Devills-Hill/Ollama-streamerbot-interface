@@ -11,6 +11,7 @@ from typing import Any, Callable
 from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity, ViewerIdentity
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
+from streamerbot_connection import StreamerBotRequestRejected
 
 
 class StreamerBotProviderAdapter:
@@ -133,6 +134,13 @@ class StreamerBotProviderAdapter:
                 "SendMessage", timeout=10,
                 platform=message.platform, bot=message.bot,
                 internal=message.internal, message=message.message,
+            )
+        except StreamerBotRequestRejected:
+            # The correlated provider response explicitly rejected this request;
+            # unlike a transport loss, this is a confirmed non-delivery outcome.
+            return DeliveryResult(
+                self.identity.provider, message.platform, "rejected",
+                detail="Streamer.bot rejected the chat message.",
             )
         except (ConnectionError, TimeoutError):
             # The request call has begun; a dropped connection or timeout

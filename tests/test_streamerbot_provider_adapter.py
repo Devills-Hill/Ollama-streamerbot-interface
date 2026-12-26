@@ -175,3 +175,17 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StreamerBotExplicitChatRejectionAdapterTests(unittest.TestCase):
+    def test_correlated_provider_rejection_is_reported_as_confirmed_rejection(self):
+        from streamerbot_connection import StreamerBotRequestRejected
+        connection = Mock()
+        connection.connected.is_set.return_value = True
+        connection.request.side_effect = StreamerBotRequestRejected("safe")
+        adapter = StreamerBotProviderAdapter(
+            connection, instance_id="instance-1", on_event=lambda event: None,
+        )
+        result = adapter.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "rejected")
+        self.assertEqual(result.detail, "Streamer.bot rejected the chat message.")

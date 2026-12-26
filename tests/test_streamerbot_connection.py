@@ -418,3 +418,28 @@ class StreamerBotConnectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StreamerBotExplicitRequestRejectionTests(unittest.TestCase):
+    def test_correlated_error_response_raises_typed_rejection_without_provider_text(self):
+        connection = StreamerBotConnection("ws://localhost:8080/", {"Twitch": ["ChatMessage"]})
+        connection.connected.set()
+        def send(payload, **kwargs):
+            connection._dispatch_packet({
+                "id": payload["id"], "status": "error",
+                "error": "private provider detail",
+            })
+        connection._send = send
+        from streamerbot_connection import StreamerBotRequestRejected
+        with self.assertRaises(StreamerBotRequestRejected) as caught:
+            connection.request("SendMessage", timeout=1)
+        self.assertNotIn("private provider detail", str(caught.exception))
+
+    def test_disconnect_synthesized_error_is_not_classified_as_provider_rejection(self):
+        connection = StreamerBotConnection("ws://localhost:8080/", {"Twitch": ["ChatMessage"]})
+        connection.connected.set()
+        def send(payload, **kwargs):
+            connection._fail_pending_requests("disconnected")
+        connection._send = send
+        with self.assertRaisesRegex(RuntimeError, "connection ended"):
+            connection.request("SendMessage", timeout=1)

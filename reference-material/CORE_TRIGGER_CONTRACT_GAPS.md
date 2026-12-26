@@ -747,3 +747,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 native Twitch chat HTTP delivery ambiguity:** HTTP 5xx responses from Helix Send Chat Message are now classified unknown, not retryable_failure, because the server may fail after accepting the public message. Explicit HTTP 429 remains retryable as a rate-limit rejection. Regression coverage was added for common 5xx codes and 429; tests remain unexecuted. No Core trigger event shape changed.
+
+
+**2026-12-26 Streamer.bot confirmed chat rejection boundary:** correlated `status=error` responses now use a typed request-rejection exception and map to `DeliveryResult.rejected`. Locally synthesized error completions caused by disconnect remain transport failures and are not mistaken for provider rejection, preserving `unknown` delivery classification after send begins. Provider error text remains private. Regression coverage added; tests remain deferred. No Core trigger event shape changed.
