@@ -289,6 +289,7 @@ class NativeTwitchProviderAdapter:
             raise ValueError("Redemption reconciliation interval must be 30 to 86400 seconds.")
         self._redemption_reconcile_interval = redemption_reconcile_interval
         self._redemption_reconcile_cursor = 0
+        self._redemption_reconcile_item_cursors: dict[str, int] = {}
         self._redemption_reconcile_stop = threading.Event()
         self._redemption_reconcile_thread = None
         self._redemption_reconcile_lock = threading.RLock()
@@ -921,19 +922,29 @@ class NativeTwitchProviderAdapter:
             raise PermissionError("The broadcaster grant lacks redemption-read authorization.")
         # Bound each scheduled pass to one API-sized work unit so shutdown and
         # subsequent passes remain responsive even with a large local history.
-        tracked = self._redemption_status_store.tracked()
+        # Only unresolved redemptions need reconciliation; terminal states
+        # are immutable for this recovery path and should not consume API quota.
+        tracked = self._redemption_status_store.tracked(status="unfulfilled")
         grouped = {}
         for item in tracked:
             grouped.setdefault(item["reward_id"], []).append(item["redemption_id"])
-        # One Helix request per pass; rotate reward IDs so a large catalog
-        # cannot monopolize the worker or delay clean shutdown.
+        # One Helix request per pass. Rotate both reward IDs and bounded
+        # batches within each reward so neither large catalog nor single
+        # high-volume reward can starve older records.
         reward_ids = sorted(grouped)
         if reward_ids:
             reward_id = reward_ids[self._redemption_reconcile_cursor % len(reward_ids)]
             self._redemption_reconcile_cursor += 1
-            grouped = {reward_id: grouped[reward_id][:batch_size]}
+            redemption_ids = sorted(grouped[reward_id])
+            offset = self._redemption_reconcile_item_cursors.get(reward_id, 0) % len(redemption_ids)
+            batch = redemption_ids[offset:offset + batch_size]
+            if len(batch) < batch_size:
+                batch.extend(redemption_ids[:batch_size - len(batch)])
+            self._redemption_reconcile_item_cursors[reward_id] = (offset + len(batch)) % len(redemption_ids)
+            grouped = {reward_id: batch}
         else:
             grouped = {}
+            self._redemption_reconcile_item_cursors.clear()
         result = {"checked": 0, "reconciled": 0, "unchanged": 0, "missing": 0}
         for reward_id, redemption_ids in grouped.items():
             batch = redemption_ids[:batch_size]
