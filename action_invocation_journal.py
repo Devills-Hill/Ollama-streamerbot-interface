@@ -538,7 +538,7 @@ class ActionInvocationJournal:
             return result
         kept = []
         for item in result:
-            if excess > 0 and item.get("status") in TERMINAL:
+            if excess > 0 and item.get("status") in TERMINAL and not item.get("idempotency_key"):
                 excess -= 1
                 continue
             kept.append(item)
