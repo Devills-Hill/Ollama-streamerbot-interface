@@ -882,7 +882,7 @@ class RecoveryAuditStore:
 
     def archive_only_assessments(self, idempotency_keys: list[str]) -> dict[str, dict]:
         """Return the latest audit assessment for a bounded set of hashed identities."""
-        if (not isinstance(idempotency_keys, list) or len(idempotency_keys) > 200
+        if (not isinstance(idempotency_keys, list) or len(idempotency_keys) > 50000
                 or any(not isinstance(key, str) or not 1 <= len(key) <= 128
                        for key in idempotency_keys)):
             raise ValueError("Archive assessment lookup identities are invalid.")
