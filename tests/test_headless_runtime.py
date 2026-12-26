@@ -739,6 +739,29 @@ class HeadlessRuntimeTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_reward_redemption_sync_snapshot_returns_incremental_markers_and_gap(self):
+        runtime = self.make_runtime()
+        try:
+            for index in range(70):
+                runtime.record_twitch_reward_redemption_event(
+                    "channel.reward_redemption",
+                    {"id": "redemption-" + str(index), "status": "unfulfilled",
+                     "reward": {"id": "123"}},
+                )
+            incremental = runtime.reward_redemption_sync_snapshot(after_revision=68)
+            self.assertEqual([item["revision"] for item in incremental["events"]], [69, 70])
+            self.assertFalse(incremental["history_gap"])
+            missed = runtime.reward_redemption_sync_snapshot(after_revision=1)
+            self.assertTrue(missed["history_gap"])
+            self.assertEqual(missed["events"][0]["revision"], 7)
+            current = runtime.reward_redemption_sync_snapshot(after_revision=70)
+            self.assertEqual(current["events"], [])
+            self.assertFalse(current["history_gap"])
+            with self.assertRaises(ValueError):
+                runtime.reward_redemption_sync_snapshot(after_revision=True)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_reward_redemption_dispatches_to_action_triggers(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
