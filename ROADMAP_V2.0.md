@@ -6236,3 +6236,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Command/redeem dashboard queue pressure visibility
 - Extended the live dispatch-health panel to display queue depth against configured capacity and cumulative drops. Queue saturation (80% or higher) and any observed drops now mark dispatch health degraded and appear in operator attention guidance.
+
+
+## 2026-12-26 — Queue pressure integrated into command/redeem readiness
+- Per-profile readiness now includes aggregate dispatch queue warnings: cumulative dropped events, queue utilisation at 80% or higher, and malformed/unavailable pressure metrics. This makes overload visible before enabling or relying on a response profile. Added focused helper regressions; tests not executed.
