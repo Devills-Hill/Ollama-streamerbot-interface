@@ -280,9 +280,16 @@ class OBSWebSocketEventClient:
             event_type = data.get("eventType")
             event_intent = data.get("eventIntent")
             event_data = data.get("eventData", {})
-            if (not isinstance(event_type, str) or not event_type or len(event_type) > 128
-                    or isinstance(event_intent, bool) or not isinstance(event_intent, int)
-                    or event_intent < 0 or event_intent > 2047 or not isinstance(event_data, dict)):
+            if (
+                type(event_type) is not str
+                or not 1 <= len(event_type) <= 128
+                or not event_type.isascii()
+                or not event_type[0].isalpha()
+                or not event_type.isalnum()
+                or type(event_intent) is not int
+                or not 0 <= event_intent <= 2047
+                or type(event_data) is not dict
+            ):
                 raise ValueError("OBS sent an invalid event envelope.")
             if not event_intent & OBS_EVENT_SUBSCRIPTIONS:
                 continue
