@@ -1052,8 +1052,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def retry_native_twitch_optional_subscriptions(
         self, family: str | None = None, event_type: str | None = None,
+        required_chat: bool = False,
     ) -> dict[str, Any]:
-        """Schedule targeted optional EventSub recovery without restarting Twitch."""
+        """Schedule targeted EventSub recovery without restarting Twitch."""
         with self._lock:
             adapter = self.native_twitch_adapter
             active = (
@@ -1066,7 +1067,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         retry = getattr(adapter, "retry_optional_subscriptions", None)
         if not callable(retry):
             return {"scheduled": 0, "reason": "recovery_unavailable"}
-        result = retry(family=family, event_type=event_type)
+        result = retry(family=family, event_type=event_type, required_chat=required_chat)
         return result if isinstance(result, dict) else {
             "scheduled": 0, "reason": "recovery_unavailable",
         }
