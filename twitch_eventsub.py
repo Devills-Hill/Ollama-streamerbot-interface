@@ -1474,6 +1474,8 @@ class TwitchEventSubWebSocketClient:
         self._optional_retry_state = {}
         self._optional_retry_wakeup = threading.Event()
         self.required_subscription_status = {"status": "enabled", "reason": ""}
+        self._required_chat_spec = None
+        self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
         self._subscription_revocations = []
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
@@ -1728,6 +1730,7 @@ class TwitchEventSubWebSocketClient:
             broadcaster_status = self.broadcaster_subscriptions_status
             broadcaster_error = self.broadcaster_subscriptions_error
             required_subscription_status = dict(self.required_subscription_status)
+            required_chat_retry_state = dict(self._required_chat_retry_state)
             subscription_revocations = [dict(item) for item in self._subscription_revocations[-32:]]
             optional_retry_state = {
                 str(key): dict(value)
@@ -1759,11 +1762,12 @@ class TwitchEventSubWebSocketClient:
             "broadcaster_subscriptions_status": broadcaster_status,
             "broadcaster_subscriptions_error": broadcaster_error,
             "required_subscription_status": required_subscription_status,
+            "required_chat_retry_state": required_chat_retry_state,
             "subscription_revocations": subscription_revocations,
         }
 
 
-    def retry_optional_subscriptions(self, family=None, event_type=None):
+    def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False):
         """Schedule an immediate retry for exhausted/unavailable optional contracts.
 
         Returns a bounded summary; actual provider work remains on the WebSocket
@@ -1771,6 +1775,19 @@ class TwitchEventSubWebSocketClient:
         """
         if self._stop.is_set() or not self._session_id or not self._thread:
             return {"scheduled": 0, "reason": "session_not_active"}
+        if not isinstance(required_chat, bool):
+            return {"scheduled": 0, "reason": "invalid_required_chat_selector"}
+        if required_chat:
+            if family is not None or event_type is not None:
+                return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
+            if (self.required_subscription_status.get("status") != "unavailable"
+                    or not isinstance(self._required_chat_spec, dict)):
+                return {"scheduled": 0, "reason": "required_chat_not_unavailable"}
+            self._required_chat_retry_state = {
+                "attempts": 0, "next_retry_at": self._clock(), "status": "manual_pending",
+            }
+            self._optional_retry_wakeup.set()
+            return {"scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": ""}
         if family is not None and (
                 not isinstance(family, str) or family not in self._optional_subscription_specs):
             return {"scheduled": 0, "reason": "unknown_family"}
@@ -2189,6 +2206,8 @@ class TwitchEventSubWebSocketClient:
         self.optional_subscription_status = {}
         self._optional_retry_state = {}
         self.required_subscription_status = {"status": "enabled", "reason": ""}
+        self._required_chat_spec = None
+        self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
         self._subscription_revocations = []
         self.broadcaster_subscriptions_status = (
             "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
@@ -2203,6 +2222,7 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id,
                 bot_user_id=self.bot_user_id, session_id=session_id,
             )
+            self._required_chat_spec = dict(desired_chat)
             if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
                 reconciliation = reconcile(
                     [desired_chat], session_id=session_id, should_stop=self._stop.is_set,
@@ -2343,6 +2363,52 @@ class TwitchEventSubWebSocketClient:
         self._session_id = session_id
         return result
 
+    def _retry_required_chat_subscription(self):
+        """Repair the required chat contract on the live socket worker."""
+        session_id = self._session_id
+        if not session_id or self._stop.is_set() or not isinstance(self._required_chat_spec, dict):
+            return
+        retry = self._required_chat_retry_state
+        if retry.get("status") not in {"manual_pending", "scheduled"}:
+            return
+        if self._clock() < retry.get("next_retry_at", 0.0):
+            return
+        try:
+            reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
+            if not callable(reconcile):
+                raise TwitchEventSubError("Required chat reconciliation is unavailable.")
+            if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
+                result = reconcile(
+                    [self._required_chat_spec], session_id=session_id,
+                    should_stop=self._stop.is_set,
+                )
+            else:
+                result = reconcile([self._required_chat_spec], session_id=session_id)
+            if self._stop.is_set():
+                return
+            confirmed = result.get("matched") or result.get("created") or []
+            if result.get("missing") or len(confirmed) != 1:
+                raise TwitchEventSubError("Required chat subscription remains missing.")
+            with self._status_lock:
+                self.required_subscription_status = {"status": "enabled", "reason": ""}
+                self._required_chat_retry_state = {
+                    "attempts": 0, "next_retry_at": 0.0, "status": "idle",
+                }
+        except (TwitchEventSubAuthenticationError, TwitchEventSubShutdownError, TwitchEventSubTransientError):
+            raise
+        except Exception as exc:
+            attempts = min(5, int(retry.get("attempts", 0)) + 1)
+            delay = min(30.0 * (2 ** attempts), 900.0)
+            with self._status_lock:
+                self.required_subscription_status = {
+                    "status": "unavailable", "reason": type(exc).__name__,
+                }
+                self._required_chat_retry_state = {
+                    "attempts": attempts,
+                    "next_retry_at": self._clock() + delay if attempts < 5 else 0.0,
+                    "status": "scheduled" if attempts < 5 else "exhausted",
+                }
+
     def _retry_unavailable_optional_subscriptions(self):
         """Repair unavailable optional contracts with bounded exponential backoff."""
         session_id = self._session_id
@@ -2432,6 +2498,7 @@ class TwitchEventSubWebSocketClient:
             if manual_retry:
                 self._optional_retry_wakeup.clear()
             if manual_retry or (frame is None and now >= next_optional_retry):
+                self._retry_required_chat_subscription()
                 self._retry_unavailable_optional_subscriptions()
                 next_optional_retry = self._clock() + 30.0
 
