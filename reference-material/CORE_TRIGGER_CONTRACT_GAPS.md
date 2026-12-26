@@ -735,3 +735,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 provider identity test-fixture correction:** the shared provider contract regression now supplies explicit account and immutable user IDs before checking DEL-character rejection in the login field. This is test-fixture accuracy only; no Core trigger behavior or catalogue contract changed. Tests remain deferred.
+
+
+**2026-12-26 compatibility-provider viewer identity account scoping:** the Streamer.bot active-viewer adapter now passes its stable registered instance ID as the account dimension when constructing a Twitch `ViewerIdentity`. Previously valid records were discarded after a missing-required-argument error, so active-viewer resolution could never return a match. Regression coverage asserts provider, platform, account, immutable user ID and canonical identity key. No Core trigger event shape changed. Tests remain deferred.
