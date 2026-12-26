@@ -5262,3 +5262,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Newly received redemption EventSub events are now durably indexed before downstream dispatch, including initial unfulfilled state and delivery deduplication.
 - The provider starts a lifecycle-bound background Helix reconciliation worker on connect and stops it during disconnect. Each pass makes at most one Helix request (up to 50 IDs), rotating across reward IDs to keep shutdown responsive, with configurable 30-second to 24-hour interval, degraded/healthy status callbacks, and a health snapshot exposed through provider capability reporting.
 - Added store and adapter regression coverage. Tests not run. Dashboard presentation beyond provider capability/status reporting remains follow-up work.
+
+## 2026-12-26 — Native Twitch reward discovery
+- Added broadcaster-authorized Helix custom reward catalog discovery with bounded pagination, strict broadcaster/grant checks, response validation, minimized reward fields, a short-lived cache and defensive copies.
+- Added focused tests for pagination, field minimization, cache isolation, missing authorization and malformed reward records. Tests not run.
