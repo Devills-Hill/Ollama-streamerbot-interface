@@ -51,7 +51,7 @@ class ProviderRegistry:
             self._adapters[key] = adapter
             self._identities[key] = identity
             self._lifecycle_locks[key] = threading.RLock()
-            self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic(), "state_revision": 0}
+            self._health[key] = {"state": "registered", "last_operation": "register", "last_error": "", "last_error_detail": None, "updated_at_monotonic": time.monotonic(), "state_revision": 0, "operation_generation": 0}
         return identity
 
     @staticmethod
@@ -85,7 +85,9 @@ class ProviderRegistry:
                     "state": "connecting" if operation == "connect" else "disconnecting",
                     "last_operation": operation, "last_error": "", "last_error_detail": None,
                     "updated_at_monotonic": time.monotonic(),
+                    "operation_generation": self._health[key].get("operation_generation", 0) + 1,
                 })
+                operation_generation = self._health[key]["operation_generation"]
                 operation_revision = self._health[key].get("state_revision", 0)
             try:
                 getattr(adapter, operation)()
@@ -141,9 +143,21 @@ class ProviderRegistry:
                             "updated_at_monotonic": time.monotonic(),
                         })
 
+    def lifecycle_generation(self, identity: ProviderIdentity, *, adapter: ProviderAdapter) -> int | None:
+        """Return the active generation for an adapter to capture when starting async work.
+
+        Callbacks must retain this value from operation initiation and pass it
+        unchanged; looking it up when a delayed callback fires defeats stale-work rejection.
+        """
+        key = self._key(identity)
+        with self._lock:
+            if self._adapters.get(key) is not adapter or self._identities.get(key) != identity:
+                return None
+            return int(self._health[key].get("operation_generation", 0))
+
     def report_lifecycle_state(
         self, identity: ProviderIdentity, state: ProviderLifecycleState, *,
-        adapter: ProviderAdapter,
+        adapter: ProviderAdapter, operation_generation: int,
     ) -> bool:
         """Publish a lifecycle transition only from the currently registered adapter.
 
@@ -157,12 +171,16 @@ class ProviderRegistry:
             raise TypeError("Provider lifecycle reports require ProviderLifecycleState.")
         if not isinstance(adapter, ProviderAdapter):
             raise TypeError("Lifecycle reports require the registered provider adapter.")
+        if type(operation_generation) is not int or operation_generation < 0:
+            raise TypeError("Lifecycle reports require a non-negative operation generation.")
         with self._lock:
             if self._adapters.get(key) is not adapter:
                 return False
             if self._identities.get(key) != identity:
                 return False
             health = self._health[key]
+            if health.get("operation_generation", 0) != operation_generation:
+                return False
             # Lifecycle callbacks can be delayed across a failed operation and
             # its retry. Reject terminal states that contradict the currently
             # authoritative operation intent; otherwise a late callback can
@@ -232,7 +250,9 @@ class ProviderRegistry:
                             "state": "disconnecting", "last_operation": "unregister",
                             "last_error": "", "last_error_detail": None,
                             "updated_at_monotonic": time.monotonic(),
+                            "operation_generation": health.get("operation_generation", 0) + 1,
                         })
+                        unregister_generation = health["operation_generation"]
                         unregister_revision = health.get("state_revision", 0)
                 try:
                     adapter.disconnect()
