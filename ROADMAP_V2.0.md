@@ -1,3 +1,6 @@
+## 2026-12-26 — Redemption mutation race outcome fidelity
+- PATCH acknowledgements no longer report the requested status as current when a newer EventSub update wins the local timestamp fence during the request. The mutation response now returns the retained authoritative status and marks confirmation as stale; focused regression updated. Tests added but not executed.
+
 ## 2026-12-26 — Native action event lifecycle admission fence
 - Routed native Twitch event-trigger submissions through a runtime-owned admission boundary that checks the captured session generation and Stop state while holding the lifecycle lock. Retired-session chat, follow, raid, subscription, redemption, and ad-break events can no longer enqueue action jobs after a lifecycle transition.
 - Added a focused stale-generation regression test. Tests not executed.
