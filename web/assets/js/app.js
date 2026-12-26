@@ -8166,6 +8166,23 @@ This overwrites saved policies with the live scheduler values. The running sched
     finally{archiveReviewButton.disabled=false}
    });
    archiveHistorySection.append(archiveReviewButton,archiveReviewStatus);
+   const archiveExportButton=document.createElement("button");archiveExportButton.type="button";archiveExportButton.textContent="Export filtered review evidence (JSON)";
+   const archiveExportStatus=document.createElement("p");archiveExportStatus.className="muted";
+   archiveExportButton.addEventListener("click",async()=>{
+    archiveExportButton.disabled=true;archiveExportStatus.textContent="Verifying and preparing filtered evidence export…";
+    try{
+     const params=new URLSearchParams({status:statusFilter.value,assessment:assessmentFilter.value});
+     const evidence=await api("/api/v1/actions/invocations/idempotency-archive/history/export?"+params.toString());
+     const blob=new Blob([JSON.stringify(evidence,null,2)],{type:"application/json"});
+     const objectUrl=URL.createObjectURL(blob);const link=document.createElement("a");
+     link.href=objectUrl;link.download="archive-only-review-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";
+     document.body.append(link);link.click();link.remove();URL.revokeObjectURL(objectUrl);
+     archiveExportStatus.textContent="Exported "+evidence.record_count+" archive-only records and "+evidence.operator_assessments.length+" separate operator assessment(s). Archive and audit evidence remain unchanged.";
+    }catch(error){archiveExportStatus.textContent="Export failed: "+error.message;}
+    finally{archiveExportButton.disabled=false;}
+   });
+   archiveHistorySection.append(archiveExportButton,archiveExportStatus);
+
    const archiveFilters=document.createElement("div");archiveFilters.style.display="flex";archiveFilters.style.gap="8px";archiveFilters.style.flexWrap="wrap";
    const statusFilter=document.createElement("select");
    for(const [value,label] of [["all","All execution states"],["ambiguous","Ambiguous (pending/running)"],["terminal","Terminal archive records"]]){const option=document.createElement("option");option.value=value;option.textContent=label;statusFilter.append(option);}
