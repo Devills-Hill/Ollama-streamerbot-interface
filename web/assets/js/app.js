@@ -1311,6 +1311,29 @@ function renderNativeTwitchEventSub(runtime){
     clean.forEach(record=>{const key=fingerprint(record);if(seen.has(key)){duplicates++;return;}seen.add(key);unique.push(record);});
     const combined=(mergeMode?existing.concat(unique):unique).sort((a,b)=>{const time=item=>Number(item.recorded_at)>0?Number(item.recorded_at):Number(item.at)||0;return time(a)-time(b);});
     const dropped=Math.max(0,combined.length-128);
+    const timestamps=clean.map(record=>Number(record.recorded_at)>0?Number(record.recorded_at)*1000:Number(record.at)*1000).filter(Number.isFinite);
+    const firstDate=timestamps.length?new Date(Math.min(...timestamps)).toLocaleString():"Unknown";
+    const lastDate=timestamps.length?new Date(Math.max(...timestamps)).toLocaleString():"Unknown";
+    const recovered=clean.filter(record=>record.result==="recovered").length;
+    const failed=clean.length-recovered;
+    const families=[...new Set(clean.map(record=>record.family))].sort();
+    const preview=[
+     "Review EventSub recovery import",
+     "Mode: "+(mergeMode?"Merge and skip duplicates":"Replace imported history"),
+     "Records in file: "+clean.length,
+     "Recovered: "+recovered+" · Failed: "+failed,
+     "Date range: "+firstDate+" — "+lastDate,
+     "Families ("+families.length+"): "+(families.slice(0,8).join(", ")||"None")+(families.length>8?", …":""),
+     "Duplicates to skip: "+duplicates,
+     "New records: "+unique.length,
+     "Final imported records: "+Math.min(128,combined.length),
+     "Oldest records trimmed by 128-record cap: "+dropped,
+     "",
+     "Live server history will not be changed.",
+     "",
+     "Import these records?"
+    ].join("\\n");
+    if(!window.confirm(preview))return;
     window._eventSubImportedRecoveryHistory=combined.slice(-128);
     window._eventSubRecoveryImportNotice=(mergeMode?"Merged ":"Replaced with ")+unique.length+" new records; skipped "+duplicates+" duplicates"+(dropped?" and trimmed "+dropped+" oldest records":"")+". Live server history was not changed.";
     try{window.localStorage.setItem(importedHistoryStorageKey,JSON.stringify(window._eventSubImportedRecoveryHistory));}
