@@ -121,6 +121,23 @@ def _reject_manifest_constant(value: str):
     raise ValueError("Backup manifest contains a non-standard JSON number.")
 
 
+def _safe_archive_relative_path(name: str) -> bool:
+    """Accept only bounded, canonical relative paths usable by restore cleanup."""
+    if not isinstance(name, str) or not name or "\\" in name:
+        return False
+    relative = PurePosixPath(name)
+    if (relative.is_absolute() or not relative.parts
+            or relative.as_posix() != name or ".." in relative.parts
+            or len(relative.parts) > _MAX_SOURCE_DEPTH):
+        return False
+    try:
+        encoded = name.encode("utf-8")
+        components = [part.encode("utf-8") for part in relative.parts]
+    except UnicodeEncodeError:
+        return False
+    return len(encoded) <= 4096 and all(0 < len(part) <= 255 for part in components)
+
+
 def _validate_archive(path: Path | object) -> dict:
     if hasattr(path, "read") and hasattr(path, "seek"):
         source = path
@@ -140,9 +157,7 @@ def _validate_archive(path: Path | object) -> dict:
                 by_name = {}
                 for member in members:
                     relative = PurePosixPath(member.name)
-                    if (not member.isfile() or relative.is_absolute() or not relative.parts
-                            or relative.as_posix() != member.name
-                            or "\\" in member.name or ".." in relative.parts):
+                    if not member.isfile() or not _safe_archive_relative_path(member.name):
                         raise ValueError("Backup archive contains an unsafe entry.")
                     by_name[member.name] = member
                 manifest_member = by_name[_MANIFEST_NAME]
@@ -182,11 +197,7 @@ def _validate_archive(path: Path | object) -> dict:
                     if not isinstance(record, dict) or set(record) != {"path", "size", "sha256"}:
                         raise ValueError("Backup manifest file record is invalid.")
                     name, size, expected_hash = record["path"], record["size"], record["sha256"]
-                    if (not isinstance(name, str) or not name or name == _MANIFEST_NAME
-                            or PurePosixPath(name).is_absolute()
-                            or not PurePosixPath(name).parts
-                            or PurePosixPath(name).as_posix() != name
-                            or "\\" in name or ".." in PurePosixPath(name).parts
+                    if (name == _MANIFEST_NAME or not _safe_archive_relative_path(name)
                             or not isinstance(size, int) or isinstance(size, bool) or size < 0
                             or not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash)):
                         raise ValueError("Backup manifest contains an unsafe file record.")
