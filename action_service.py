@@ -1217,7 +1217,10 @@ class NativeActionService:
                 return StepExecutionOutcome("Custom event could not be dispatched.")
             context.variables.set("customEventName", event_name)
             context.variables.set("customEventDispatched", True)
-            return None
+            return StepExecutionOutcome(result={
+                "name": event_name, "dispatched": True, "provider": "localcast",
+                "eventType": "custom.event",
+            }, has_result=True)
 
         def send_local_signal(config, context, cancellation):
             if cancellation.is_set():
