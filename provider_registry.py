@@ -333,15 +333,57 @@ class ProviderRegistry:
         return tuple(snapshots)
 
     def health_snapshot(self) -> tuple[dict[str, object], ...]:
-        """Return bounded lifecycle state plus optional adapter-owned diagnostics."""
+        """Return a current ownership view plus bounded adapter diagnostics."""
         with self._lock:
-            entries = []
-            for key, identity in self._identities.items():
-                health = dict(self._health[key])
-                adapter = self._adapters.get(key)
-                entries.append((key, identity, health, adapter))
+            entries = tuple(
+                (key, identity, self._adapters.get(key))
+                for key, identity in self._identities.items()
+            )
         snapshots = []
-        for key, identity, health, adapter in entries:
+        for key, identity, adapter in entries:
+            detail = None
+            diagnostic_reader = getattr(adapter, "diagnostics", None)
+            if callable(diagnostic_reader):
+                try:
+                    candidate = diagnostic_reader()
+                except BaseException:
+                    candidate = None
+                if isinstance(candidate, dict):
+                    # Only publish a bounded, closed diagnostic schema. Provider
+                    # adapters cannot smuggle arbitrary exception or secret text
+                    # into the shared runtime health endpoint.
+                    transport = candidate.get("transport")
+                    state = candidate.get("state")
+                    shutdown_detail = candidate.get("shutdown_detail")
+                    worker_alive = candidate.get("worker_alive")
+                    registered = candidate.get("registered_socket_count")
+                    pending = candidate.get("pending_socket_close_count")
+                    if (transport == "eventsub" and isinstance(state, str)
+                            and state in {"connecting", "awaiting_welcome", "subscribing",
+                                          "connected", "reconnecting", "stopping", "stopped",
+                                          "authorization_revoked", "authorization_error",
+                                          "unavailable", "unknown"}
+                            and shutdown_detail in {"socket_close_pending", "worker_stopping",
+                                                    "stopped", "none", "unknown"}
+                            and type(worker_alive) is bool
+                            and type(registered) is int and 0 <= registered <= 1024
+                            and type(pending) is int and 0 <= pending <= 1024):
+                        detail = {
+                            "transport": "eventsub",
+                            "state": state,
+                            "worker_alive": worker_alive,
+                            "registered_socket_count": registered,
+                            "pending_socket_close_count": pending,
+                            "shutdown_detail": shutdown_detail,
+                        }
+            # Diagnostics may execute provider code and race with disconnect or
+            # unregister. Re-read health only after the call and discard results
+            # from an adapter that no longer owns this registration.
+            with self._lock:
+                if self._adapters.get(key) is not adapter or self._identities.get(key) != identity:
+                    continue
+                health = dict(self._health[key])
+                ownership_retained = True
             row = ProviderHealth(
                 provider=identity.provider,
                 platform=identity.platform,
@@ -352,40 +394,9 @@ class ProviderRegistry:
                 last_error=health.get("last_error") or None,
                 last_error_detail=health.get("last_error_detail"),
             ).to_dict()
-            diagnostic_reader = getattr(adapter, "diagnostics", None)
-            if callable(diagnostic_reader):
-                try:
-                    detail = diagnostic_reader()
-                except BaseException:
-                    detail = None
-                if isinstance(detail, dict):
-                    # Only publish a bounded, closed diagnostic schema. Provider
-                    # adapters cannot smuggle arbitrary exception or secret text
-                    # into the shared runtime health endpoint.
-                    transport = detail.get("transport")
-                    state = detail.get("state")
-                    shutdown_detail = detail.get("shutdown_detail")
-                    worker_alive = detail.get("worker_alive")
-                    registered = detail.get("registered_socket_count")
-                    pending = detail.get("pending_socket_close_count")
-                    if (transport in {"eventsub"} and isinstance(state, str)
-                            and state in {"connecting", "awaiting_welcome", "subscribing",
-                                          "connected", "reconnecting", "stopping", "stopped",
-                                          "authorization_revoked", "authorization_error",
-                                          "unavailable", "unknown"}
-                            and shutdown_detail in {"socket_close_pending", "worker_stopping",
-                                                    "stopped", "none", "unknown"}
-                            and type(worker_alive) is bool
-                            and type(registered) is int and 0 <= registered <= 1024
-                            and type(pending) is int and 0 <= pending <= 1024):
-                        row["adapter_diagnostics"] = {
-                            "transport": "eventsub",
-                            "state": state,
-                            "worker_alive": worker_alive,
-                            "registered_socket_count": registered,
-                            "pending_socket_close_count": pending,
-                            "shutdown_detail": shutdown_detail,
-                        }
+            row["ownership_retained"] = ownership_retained
+            if detail is not None:
+                row["adapter_diagnostics"] = detail
             snapshots.append(row)
         return tuple(snapshots)
 
