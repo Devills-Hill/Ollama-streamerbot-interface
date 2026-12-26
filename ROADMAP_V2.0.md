@@ -6376,3 +6376,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native Action loop authorization polling
 - Long-running `logic.while` groups now revalidate runtime authorization on every iteration, not only at nested executable-step boundaries. Revocation therefore terminates even an empty or computation-light loop promptly. Added a focused regression proving the next iteration is not entered after revocation; tests not executed.
+
+
+## 2026-12-26 — Timer queue-admission lifecycle fence
+- Native timer trigger submission now shares a dedicated admission lock with shutdown. Stop cannot invalidate a timer generation between its final check and queue submission; diagnostics remain independent of this lock. Added a concurrency regression test.
