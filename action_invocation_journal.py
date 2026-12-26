@@ -1052,9 +1052,9 @@ class ActionInvocationJournal:
             raise ValueError("Archive history limit must be between 1 and 100.")
         if not isinstance(offset, int) or isinstance(offset, bool) or not 0 <= offset <= 1000000:
             raise ValueError("Archive history offset is invalid.")
-        if status_filter not in {"all", "ambiguous", "terminal"}:
+        if not isinstance(status_filter, str) or status_filter not in {"all", "ambiguous", "terminal"}:
             raise ValueError("Archive history status filter is invalid.")
-        if assessment_filter not in {"all", "assessed", "unassessed"}:
+        if not isinstance(assessment_filter, str) or assessment_filter not in {"all", "assessed", "unassessed"}:
             raise ValueError("Archive history assessment filter is invalid.")
         if assessment_filter != "all" and not callable(assessment_lookup):
             raise ValueError("Archive assessment lookup is unavailable.")
