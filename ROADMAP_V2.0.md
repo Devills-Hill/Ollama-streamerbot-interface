@@ -6408,3 +6408,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Redemption reconciliation outcome visibility
 - Helix reconciliation now reports same-status timestamp repairs separately from status transitions and exposes observations rejected as unordered. Operators can distinguish a repaired ordering watermark from a state transition, and identify records that still need a trustworthy timestamp. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-26 — Twitch ambiguous redemption recovery correctness
+- Fixed read-after-write recovery to validate Helix's canonical uppercase status and exact redemption/reward identity (the page adapter returns uppercase status). Recovery now distinguishes confirmed remote state from locally current state when a newer EventSub observation wins the timestamp fence, including unordered timestamps; it never repeats the PATCH.
+- Added focused recovery regressions for canonical response validation and preserving newer local state. Tests added but not executed.
