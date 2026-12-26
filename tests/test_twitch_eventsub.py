@@ -2038,6 +2038,40 @@ class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
 
 
 class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
+    def test_socket_close_exception_retains_ownership_and_is_reported_until_retry(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+                if self.close_count == 1:
+                    raise RuntimeError("sensitive provider detail")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+
+        self.assertFalse(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(diagnostic["registered_socket_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error"], "RuntimeError")
+        self.assertEqual(diagnostic["shutdown_detail"], "socket_close_failed")
+
+        self.assertTrue(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(sock.close_count, 2)
+        self.assertEqual(diagnostic["registered_socket_count"], 0)
+        self.assertEqual(diagnostic["socket_close_error_count"], 0)
+        self.assertEqual(diagnostic["socket_close_error"], "")
+        self.assertEqual(diagnostic["shutdown_detail"], "stopped")
+
     def test_close_worker_start_failure_retains_socket_for_shutdown_retry(self):
         class Socket:
             def __init__(self):
