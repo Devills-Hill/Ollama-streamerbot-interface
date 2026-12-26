@@ -98,3 +98,8 @@ A generic normalized event, generic chat notification, or broad subscription tri
 - Existing `TWITCH_SUBSCRIBER_SUBACTION_TRIGGER_CONTRACT_GAPS.md` and related Twitch sub-action gap audits.
 
 No runtime source changed and no tests/builds/browser/live-provider checks were run.
+
+
+## Chat message trigger reconciliation update — 2026-12-26
+
+The supported native Twitch `channel.chat.message` EventSub v1 path now preserves validated broadcaster login/display name, chat color, optional first-message flag and optional cheer bit count in addition to the existing message ID/text, chatter identity and badge-derived roles. The action router exposes the source-backed subset of `TwitchBroadcaster`, `TwitchUser` and `TwitchChat`: broadcaster/chatter identity, `userType=twitch`, `internal=false` (provider EventSub origin), `msgId`, `message`, `rawInput`, numeric `role` (broadcaster 4, moderator 3, VIP 2, viewer 1), color, firstMessage when supplied, and bits when supplied. No first-time status, emote parsing/stripping, reply metadata, shared-chat state, previous activity, groups, subscription state or affiliate/partner status is inferred. Implementation commits: EventSub normalization `1e0d16b6f0a0bd2e61ca389f2db3dee1cb94876d`; action routing `2980e92d2e880f4fff990daab67669fd82c2ceb9`. **Implemented — untested**; no tests, compilation, build, browser or live Twitch checks were run. Exact role mapping, optional-field behavior and variable visibility remain verification items.
