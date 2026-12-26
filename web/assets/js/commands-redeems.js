@@ -29,6 +29,22 @@ function renderDispatchHealth(snapshot){
  node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+"/"+capacity+" pending · dropped "+dropped+" · worker errors "+errors+" · output blocked "+blocked+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
  node.dataset.health=warnings.length?"degraded":"healthy";
 }
+function renderRedemptionReconciliationHealth(snapshot){
+ const node=$("commands-redeems-reconciliation-health");if(!node)return;
+ if(!snapshot||typeof snapshot!=="object"){node.textContent="Twitch redemption reconciliation health unavailable.";return;}
+ const states=["unavailable","stopped","waiting","syncing","healthy","degraded","stopping"];
+ const state=states.includes(snapshot.state)?snapshot.state:"unknown";
+ const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):"unknown";
+ const result=snapshot.last_result&&typeof snapshot.last_result==="object"?snapshot.last_result:{};
+ const checked=count(result.checked),changed=count(result.reconciled),refreshed=count(result.refreshed);
+ const stale=count(result.stale_ignored),unordered=count(result.unordered),misses=count(result.not_in_status_filter);
+ const failures=count(snapshot.consecutive_failures),runs=count(snapshot.runs_completed);
+ const next=typeof snapshot.next_run_at==="string"&&snapshot.next_run_at.length<=80?snapshot.next_run_at:"not scheduled";
+ const detail=state==="healthy"||state==="degraded"||state==="syncing"
+  ?" · last pass: "+checked+" checked, "+changed+" changed, "+refreshed+" refreshed, "+stale+" stale, "+unordered+" unordered, "+misses+" outside current status filter":"";
+ node.textContent="Twitch redemption reconciliation: "+state+" · runs "+runs+" · consecutive failures "+failures+detail+" · next run: "+next;
+ node.dataset.health=state==="degraded"||state==="unavailable"?"degraded":state==="healthy"?"healthy":"unknown";
+}
 const api=window.api;
 function profileId(item){
  if(typeof item.identity==="string"&&item.identity)return item.identity;
@@ -553,7 +569,7 @@ async function load(forceRewardRefresh=false){
   startRedemptionStatusPolling();
   initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
-  renderDispatchHealth(dispatchHealth);renderList();await loadMigrationInventory();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
+  renderDispatchHealth(dispatchHealth);renderRedemptionReconciliationHealth(data.redemption_reconciliation);renderList();await loadMigrationInventory();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
  }catch(error){status("Could not load profiles: "+error.message)}
 }
 async function loadMigrationInventory(){
