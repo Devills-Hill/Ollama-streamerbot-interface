@@ -1,3 +1,7 @@
+## 2026-12-26 — Validate archive assessment snapshots at the journal boundary
+- Archive-only history now rejects malformed, unsupported, or unrelated assessment digests and validates the complete audit assertion shape, digest formats, sequence bounds and UTC timestamp before using it for filtering or page rendering.
+- Added focused regressions for unrelated identities and incomplete assessment metadata. Tests were added but not executed.
+
 ## 2026-12-26 — Snapshot-consistent archive-only history
 - Archive-only history now returns a SHA-256 snapshot token bound to the verified archive checksum, source/current journal revisions and active filters. Follow-up page requests must present the same token; journal/archive changes invalidate the traversal rather than silently shifting offset pages.
 - Exposed the snapshot token through the history API and updated the dashboard to retain it across Previous/Next navigation, reset it when filters change, and offer a restart after a stale-snapshot response.
