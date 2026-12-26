@@ -5227,3 +5227,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Canonical Twitch redemption identity
 - Native reward dispatch now applies the same strict provider-identity validation to the Twitch redemption ID as to the EventSub delivery ID. Whitespace-padded, control-character, invalid-Unicode and oversized IDs are rejected instead of being silently trimmed into a different identity; valid opaque IDs are preserved byte-for-byte in dispatch context. Added focused admission and preservation regressions. Tests not run.
+
+## 2026-12-26 — Twitch redemption creation/status separation
+- The EventSub add normalizer now accepts only the initial unfulfilled state. Fulfilled and canceled states remain valid only through the distinct update normalizer, preventing a status-change notification from being admitted as a fresh command/redeem invocation. Added focused regression coverage. Tests not run.
