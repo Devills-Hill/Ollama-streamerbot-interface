@@ -468,6 +468,42 @@ class StreamerBotConnectionTests(unittest.TestCase):
 
 
 
+class StreamerBotHandshakeReadinessAndSubscriptionFenceTests(unittest.TestCase):
+    def test_preconnected_generation_fence_allows_handshake_send_before_ready(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        socket = Mock()
+        connection._socket = socket
+        connection._socket_generation = 2
+        connection.connected.clear()
+        connection._send({"request": "Authenticate"}, expected_socket=socket,
+                         expected_generation=2, require_connected=False)
+        socket.send.assert_called_once()
+
+    def test_subscription_update_does_not_publish_after_generation_changes(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        connection._socket = Mock()
+        connection._socket_generation = 5
+        connection.connected.set()
+        connection.discovered = {"GetEvents": {"status": "ok", "events": []}}
+        connection.request = Mock(return_value={"status": "ok"})
+
+        def replace_session(_response, _requested):
+            connection._socket = Mock()
+            connection._socket_generation = 6
+            raise ValueError("simulated reconnect before publication")
+
+        with patch.object(StreamerBotProtocol, "validate_subscription_response",
+                          side_effect=replace_session):
+            with self.assertRaisesRegex(ValueError, "simulated reconnect"):
+                connection.update_subscriptions({"Twitch": ["ChatMessage"]})
+
+        self.assertEqual(connection.subscriptions, {"Twitch": ["ChatMessage"]})
+
+
 if __name__ == "__main__":
     unittest.main()
 
