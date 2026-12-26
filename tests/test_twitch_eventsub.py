@@ -75,6 +75,10 @@ class TwitchAdBreakEventSubTests(unittest.TestCase):
         for overrides in (
             {"duration_seconds": True}, {"duration_seconds": 86401},
             {"is_automatic": "true"}, {"started_at": ""},
+            {"started_at": "not-a-timestamp"},
+            {"started_at": "2026-12-24T12:00:00"},
+            {"started_at": "2026-02-30T12:00:00Z"},
+            {"started_at": "2026-12-24T12:00:00Z\\n"},
         ):
             with self.subTest(overrides=overrides), self.assertRaises(TwitchEventSubError):
                 normalize_ad_break_begin_notification(
