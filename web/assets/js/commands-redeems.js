@@ -86,6 +86,7 @@ function renderList(){
 function initNativeRewardEditor(){
  const workspace=$("commands-redeems-workspace"),list=$("commands-redeems-list");
  if(!workspace||!list||$("commands-redeems-reward-manager"))return;
+ let rewardEditorToken=0;
  const section=document.createElement("section");section.id="commands-redeems-reward-manager";section.className="card";section.style.marginTop="12px";
  const heading=document.createElement("h3");heading.textContent="Native Twitch Channel Points reward manager";
  const help=document.createElement("p");help.className="muted";help.textContent="Create a new reward or edit a reward owned by this application. Changes are sent directly to Twitch and require the broadcaster channel:manage:redemptions grant. New rewards are disabled by default.";
@@ -120,6 +121,7 @@ function initNativeRewardEditor(){
  actions.append(create,update,clear);section.append(heading,help,grid,actions,state);
  list.parentElement.parentElement.parentElement.insertBefore(section,list.parentElement.parentElement);
  const setFields=reward=>{
+  rewardEditorToken++;
   nativeRewardId=reward?.id||"";
   title.value=reward?.title||"";cost.value=reward?.cost??100;prompt.value=reward?.prompt||"";
   color.value=reward?.background_color||"#9147FF";enabled.checked=reward?.is_enabled===true;
@@ -150,14 +152,16 @@ function initNativeRewardEditor(){
   if(!/^#[0-9A-Fa-f]{6}$/.test(color.value)){state.textContent="Background color must use #RRGGBB format.";return;}
   if(!Number.isSafeInteger(fields.max_per_stream)||fields.max_per_stream<1||!Number.isSafeInteger(fields.max_per_user_per_stream)||fields.max_per_user_per_stream<1||!Number.isSafeInteger(fields.global_cooldown_seconds)||fields.global_cooldown_seconds<1){state.textContent="Reward limits and cooldown must be positive whole numbers.";return;}
   const verb=action==="create"?"Create a new Twitch reward?":"Update this Twitch reward?";
+  const editorToken=rewardEditorToken,broadcasterId=nativeBroadcasterId,rewardId=nativeRewardId;
   if(!confirm(verb+" This change is applied directly to the connected channel."))return;
   busy=true;create.disabled=update.disabled=true;state.textContent="Waiting for Twitch confirmation…";
   try{
-   const body={action,fields};if(action==="update")body.reward_id=nativeRewardId;
+   const body={action,fields};if(action==="update")body.reward_id=rewardId;
    const result=await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify(body)});
-   const reward=result.reward;state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";
-   await load();setFields(reward);
-  }catch(error){state.textContent="Twitch did not confirm the reward change. Refresh discovery before retrying. "+error.message;}
+   const reward=result.reward;
+   await load();
+   if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId){state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";setFields(reward);}
+  }catch(error){if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId)state.textContent="Twitch did not confirm the reward change. Refresh discovery before retrying. "+error.message;}
   finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;}
  };
  create.onclick=()=>submit("create");update.onclick=()=>submit("update");clear.onclick=()=>setFields(null);
