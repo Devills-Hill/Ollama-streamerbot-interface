@@ -2635,6 +2635,16 @@ class NativeActionService:
             "file_tails": self.file_tail_scheduler.snapshot(),
         }
 
+    def interrupted_invocation_review_snapshot(self) -> dict[str, Any]:
+        if self._invocation_journal is None:
+            return {"status": "disabled", "records": [], "truncated": False, "replayed": False}
+        return self._invocation_journal.interrupted_review_snapshot()
+
+    def acknowledge_interrupted_invocations(self, references: list[str]) -> dict[str, Any]:
+        if self._invocation_journal is None:
+            raise RuntimeError("Durable invocation journal is unavailable.")
+        return self._invocation_journal.acknowledge_interrupted_references(references)
+
     def snapshot(self) -> dict[str, Any]:
         return self.scheduler.snapshot()
 
