@@ -1526,10 +1526,25 @@ class TwitchEventSubWebSocketClient:
             thread = self._thread
             if thread and thread is not threading.current_thread():
                 thread.join(max(0.0, deadline - time.monotonic()))
+            # Join every close worker already in flight, including workers
+            # published by _retire_socket() before stop() began. Each join uses
+            # the same absolute deadline; a slow first close cannot multiply
+            # the caller's shutdown budget by the number of sockets.
+            while True:
+                with self._socket_lock:
+                    pending_workers = tuple(
+                        item for item in self._pending_socket_closes
+                        if item is not threading.current_thread()
+                    )
+                if not pending_workers:
+                    break
+                for worker in pending_workers:
+                    worker.join(max(0.0, deadline - time.monotonic()))
+                if time.monotonic() >= deadline:
+                    break
             with self._socket_lock:
                 pending_closes = tuple(
                     item for item in self._pending_socket_closes if item.is_alive())
-            with self._socket_lock:
                 unclosed_sockets = bool(self._sockets)
                 close_failures = bool(self._socket_close_failures)
             stopped = ((thread is None or not thread.is_alive())
