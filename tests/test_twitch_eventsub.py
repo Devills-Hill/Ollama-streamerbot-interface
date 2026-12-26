@@ -3373,6 +3373,49 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(client._required_chat_retry_state["status"], "idle")
         self.assertEqual(client.diagnostics()["required_chat_recovery_history"], [])
 
+    def test_optional_provider_exception_releases_running_claim_and_schedules_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "MissingScope",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "MissingScope"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def fail_provider(*args, **kwargs):
+            raise RuntimeError("provider response contained sensitive details")
+
+        client._subscribe_optional = fail_provider
+        client._retry_unavailable_optional_subscriptions()
+
+        retry = client._optional_retry_state[("channel_follows", "channel.follow")]
+        self.assertEqual(retry["status"], "scheduled")
+        self.assertEqual(retry["attempts"], 1)
+        self.assertGreater(retry["next_retry_at"], 123.5)
+        history = client.diagnostics()["optional_recovery_history"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["result"], "failed")
+        self.assertEqual(history[0]["reason"], "RuntimeError")
+        self.assertNotIn("sensitive", str(history))
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["reason"],
+            "RuntimeError",
+        )
+
     def test_stale_optional_recovery_result_cannot_mutate_replacement_session(self):
         entered = threading.Event()
         release = threading.Event()
