@@ -1093,14 +1093,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         f"({type(exc).__name__})."
                     )
 
-        if normalized == "connected":
+        if normalized == "connected" and adapter is not None:
+            # Capability snapshotting calls provider adapters. Bind the result
+            # to the exact adapter that emitted this lifecycle callback, not
+            # merely to an account identity that a replacement may reuse.
+            identity = adapter.identity
             capability_rows = self.provider_registry.capability_snapshot()
             with self._lock:
                 if (generation is None or generation == self._connection_generation) and (
-                    self.native_twitch_adapter is not None
+                    self.native_twitch_adapter is adapter
                     and self.native_twitch_state == "connected"
                 ):
-                    identity = self.native_twitch_adapter.identity
                     matching = next((
                         row for row in capability_rows
                         if row.get("provider") == identity.provider
