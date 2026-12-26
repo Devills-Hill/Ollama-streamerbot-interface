@@ -70,6 +70,30 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
                 self.catalog,
             )
 
+    def test_noncanonical_subscription_names_fail_closed(self):
+        for catalog in (
+            {"Command": [" Triggered"]},
+            {"Command": ["Triggered "]},
+            {"Command": ["Triggered\\n"]},
+            {" Command": ["Triggered"]},
+        ):
+            with self.subTest(catalog=catalog):
+                self.assertEqual(
+                    plan_native_command_subscriptions(
+                        self.configured,
+                        [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+                        catalog,
+                    ),
+                    self.configured,
+                )
+        for configured in (
+            {"Command ": ["Triggered"]},
+            {"Command": ["Triggered\\n"]},
+        ):
+            with self.subTest(configured=configured):
+                with self.assertRaises(ValueError):
+                    plan_native_command_subscriptions(configured, [], self.catalog)
+
     def test_duplicate_configured_categories_are_rejected_case_insensitively(self):
         for configured in (
             {"Command": ["Triggered"], "command": ["Cooldown"]},
