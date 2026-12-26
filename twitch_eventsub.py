@@ -1603,12 +1603,9 @@ class TwitchEventSubWebSocketClient:
                 if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 2**31 - 1:
                     raise ValueError("invalid_document")
                 loaded_metrics[name] = value
-            self._connection_history = validated
-            self._connection_transition_count = min(transition_count, 2**31 - 1)
-            self._notification_admitted = loaded_metrics["admitted"]
-            self._notification_rejected = loaded_metrics["rejected"]
-            self._notification_callback_errors = loaded_metrics["callback_errors"]
-            self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
+            # Validate every persisted section before mutating live state. A
+            # corrupt later section must not leave earlier counters/history
+            # partially restored from a document we have rejected.
             fingerprints = document.get("delivery_fingerprints", []) if schema_version >= 3 else []
             if not isinstance(fingerprints, list) or len(fingerprints) > self._notification_persisted_deduplication_limit:
                 raise ValueError("invalid_document")
@@ -1646,6 +1643,15 @@ class TwitchEventSubWebSocketClient:
                     "result": result, "attempt": attempt, "reason": reason,
                     "at": float(at), "recorded_at": float(recorded_at), "duration_ms": float(duration),
                 })
+            self._connection_history = validated
+            self._connection_transition_count = min(transition_count, 2**31 - 1)
+            self._notification_admitted = loaded_metrics["admitted"]
+            self._notification_rejected = loaded_metrics["rejected"]
+            self._notification_callback_errors = loaded_metrics["callback_errors"]
+            self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
+            self._notification_persisted_fingerprints = OrderedDict(
+                (fingerprint, None) for fingerprint in validated_fingerprints
+            )
             self._optional_recovery_history_archive = validated_recovery_history
             # Rehydrate the session-facing window from durable records too.
             # The archive is the canonical cross-restart history; the smaller
