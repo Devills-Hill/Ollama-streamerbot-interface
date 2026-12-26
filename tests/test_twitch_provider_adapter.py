@@ -642,6 +642,54 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "123", "redemption-1")["status"], "fulfilled")
             self.assertTrue(response.closed)
 
+    def test_newer_eventsub_update_wins_during_redemption_patch(self):
+        import json
+        from unittest.mock import patch
+        class Response:
+            status_code = 200
+            def iter_content(self, chunk_size=4096):
+                yield json.dumps({"data": [{
+                    "id": "redemption-1", "reward": {"id": "456"},
+                    "status": "FULFILLED",
+                }]}).encode()
+            def close(self):
+                self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("123")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            received = []
+            adapter = self.make_adapter(root, broadcaster_user_id="123", callback=received.append)
+            adapter.broadcaster_oauth = oauth
+            response = Response()
+            response.closed = False
+
+            def patch_in_flight(*args, **kwargs):
+                adapter._receive_normalized_event(NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.reward_redemption_update",
+                    channel_id="123", account_id="123", actor_id="viewer-1",
+                    occurred_at="2999-01-01T00:00:00Z",
+                    delivery_id="eventsub-newer",
+                    data={
+                        "broadcaster_user_id": "123",
+                        "redemption_id": "redemption-1",
+                        "status": "canceled",
+                        "reward": {"id": "456", "title": "Bonus", "cost": 100},
+                    },
+                ))
+                return response
+
+            with patch("twitch_provider_adapter.requests.patch", side_effect=patch_in_flight):
+                result = adapter.update_custom_reward_redemption(
+                    "456", "redemption-1", "FULFILLED",
+                )
+
+            self.assertEqual(result["status"], "FULFILLED")
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "canceled")
+            self.assertEqual(received[0].delivery_id, "eventsub-newer")
+            self.assertTrue(response.closed)
+
     def test_redemption_admin_converts_interrupted_acknowledgement_to_connection_error(self):
         import requests
         from unittest.mock import patch
