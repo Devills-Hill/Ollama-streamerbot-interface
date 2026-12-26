@@ -5,6 +5,14 @@ import unittest
 
 
 class WebUIContractTests(unittest.TestCase):
+    def test_membership_group_management_actions_have_editor_forms_and_help(self):
+        for action_type in (
+            "membership.group.list", "membership.group.create",
+            "membership.group.rename", "membership.group.delete",
+        ):
+            self.assertIn(action_type, self.app_js)
+        self.assertIn("Membership group ID (from membership.group.list)", self.app_js)
+        self.assertIn("member counts only", self.app_js)
     @classmethod
     def setUpClass(cls):
         root = Path(__file__).resolve().parents[1] / "web"
