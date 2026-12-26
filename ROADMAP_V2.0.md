@@ -5504,3 +5504,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added a positive-path test proving valid nested JSON payloads still reach the callback with their generation metadata. Tests not run.
 
 - Native OBS runtime callbacks now verify the active manager connection ID and transport generation before normalization/Action dispatch, with regression coverage for stale identities, stale generations, and the valid delivery path.
+
+- Runtime health snapshots now expose bounded native OBS transport state, connection identity, generation and safe error class; diagnostics failures degrade to an unavailable summary without leaking exception messages.
