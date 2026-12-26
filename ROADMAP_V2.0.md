@@ -5641,3 +5641,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Redemption recovery reward/state fencing
 - Ambiguous redemption recovery now verifies the returned reward ID and status as well as the redemption ID before persisting a confirmed state. Added a regression test ensuring a cross-reward response cannot poison the durable status cache. Tests not run.
+
+
+## 2026-12-26 — Unique IDs in bounded redemption reconciliation batches
+- Fixed small tracked redemption sets being repeated to fill the configured batch size. Each Helix reconciliation request now contains each selected redemption ID exactly once while retaining rotating fairness. Added regression coverage for a one-record set with a maximum-size batch. Tests not run.
