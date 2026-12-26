@@ -486,7 +486,8 @@ class TwitchEventSubTests(unittest.TestCase):
             "metadata": {"message_id": "redeem-delivery-1", "message_type": "notification",
                          "subscription_type": REWARD_REDEMPTION_TYPE},
             "payload": {"event": {
-                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel_login",
+                "broadcaster_user_name": "Channel Display", "user_id": "viewer-1",
                 "user_login": "viewer", "user_name": "Viewer",
                 "id": "redemption-1", "status": "unfulfilled",
                 "user_input": "hello", "redeemed_at": "2026-12-23T12:15:00Z",
@@ -498,6 +499,15 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.actor_id, "viewer-1")
         self.assertEqual(event.delivery_id, "redeem-delivery-1")
         self.assertEqual(event.data["reward"]["title"], "Say hello")
+        self.assertEqual(event.data["broadcaster_user_login"], "channel_login")
+        self.assertEqual(event.data["broadcaster_user_name"], "Channel Display")
+        for field in ("broadcaster_user_login", "broadcaster_user_name"):
+            invalid_identity = json.loads(json.dumps(frame))
+            invalid_identity["payload"]["event"][field] = ""
+            with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(
+                    invalid_identity, broadcaster_user_id="channel-1",
+                )
         with self.assertRaises(TwitchEventSubError):
             normalize_reward_redemption_notification(frame, broadcaster_user_id="other")
         broken = dict(frame)
@@ -524,7 +534,8 @@ class TwitchEventSubTests(unittest.TestCase):
             "metadata": {"message_id": "update-delivery-1", "message_type": "notification",
                          "subscription_type": REWARD_REDEMPTION_UPDATE_TYPE},
             "payload": {"event": {
-                "broadcaster_user_id": "channel-1", "user_id": "viewer-1",
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel_login",
+                "broadcaster_user_name": "Channel Display", "user_id": "viewer-1",
                 "user_login": "viewer", "user_name": "Viewer",
                 "id": "redemption-1", "status": "fulfilled",
                 "user_input": "hello", "redeemed_at": "2026-12-24T12:15:00Z",
