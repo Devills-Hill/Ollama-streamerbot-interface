@@ -245,8 +245,18 @@ class StreamerBotConnection:
             self._send({"request": request_name, "id": request_id, **payload},
                        expected_generation=generation)
             if not waiter["event"].wait(float(timeout)):
-                raise TimeoutError(f"Streamer.bot request {request_name} timed out")
-            response = waiter["response"]
+                # Resolve the deadline race under the same lock used by
+                # response correlation. A response admitted before this
+                # decision wins; otherwise timeout becomes terminal and a
+                # late packet cannot revive the request.
+                with self._request_lock:
+                    if waiter["completed"]:
+                        response = waiter["response"]
+                    else:
+                        waiter["completed"] = True
+                        raise TimeoutError(f"Streamer.bot request {request_name} timed out")
+            else:
+                response = waiter["response"]
             if not isinstance(response, dict) or response.get("status") not in {"ok", "error"}:
                 raise RuntimeError(f"Streamer.bot returned an invalid response to {request_name}")
             if response["status"] == "error":
