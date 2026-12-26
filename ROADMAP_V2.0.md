@@ -1,3 +1,8 @@
+## 2026-12-26 — Single-flight Twitch EventSub dashboard retries
+- Retry controls now prevent duplicate submissions for the same required-chat, optional-family, or individual-event recovery scope; affected controls show a pending label and are restored after completion.
+- HTTP 409 retry conflicts are surfaced distinctly and the dashboard refreshes canonical runtime state after every attempt, including failures.
+- Added focused source-contract regressions. Tests were not executed in this GitHub-only workflow.
+
 **2026-12-26 P1 Twitch moderation capability reporting — implemented, untested:** capability snapshots now safely validate the dedicated moderator grant shape, ASCII-decimal identity and scope, and report moderation as unsupported when the credential store fails or returns malformed data instead of raising during provider health/capability inspection. Added focused regression coverage for malformed, disconnected, failing and valid grants.
 
 **2026-12-26 P2 Twitch moderation transport cleanup — implemented, untested:** response-close failures are now contained so cleanup exceptions cannot mask an already classified timeout/ban/unban result. Added focused regression coverage for verified success with a failing close operation.
