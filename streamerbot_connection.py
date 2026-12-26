@@ -227,7 +227,8 @@ class StreamerBotConnection:
         if generation != self._socket_generation:
             raise ConnectionError("Streamer.bot connection changed; retry on the current session.")
         request_id = "nr5-" + uuid.uuid4().hex
-        waiter = {"event": threading.Event(), "response": None, "completed": False, "transport_failed": False}
+        waiter = {"event": threading.Event(), "response": None, "completed": False,
+                  "transport_failed": False, "generation": generation}
         with self._request_lock:
             self._pending_requests[request_id] = waiter
         try:
@@ -251,22 +252,31 @@ class StreamerBotConnection:
 
     def _dispatch_packet(self, packet: dict[str, Any], *,
                          expected_generation: int | None = None) -> None:
-        # A packet belongs to the socket that produced it. Revalidate that
-        # ownership under the same lock used by stop() and socket replacement
-        # before it can complete a waiter or reach application callbacks.
+        # Correlation admission is atomic with socket retirement and stop:
+        # otherwise a packet could pass the generation check, lose the send
+        # lock, and complete its waiter after shutdown had already won.
+        request_id = str(packet.get("id", ""))
         if expected_generation is not None:
             with self._send_lock:
                 if (self.stop_event.is_set()
                         or expected_generation != self._socket_generation
                         or self._socket is None):
                     return
-        request_id = str(packet.get("id", ""))
-        if request_id:
+                if request_id:
+                    with self._request_lock:
+                        waiter = self._pending_requests.get(request_id)
+                        if (waiter is not None and not waiter["completed"]
+                                and waiter.get("generation") == expected_generation):
+                            waiter["response"] = packet
+                            waiter["completed"] = True
+                            waiter["event"].set()
+                            return
+        elif request_id:
+            # Compatibility callers without a socket token retain first-result
+            # semantics, but production receive dispatch always supplies one.
             with self._request_lock:
                 waiter = self._pending_requests.get(request_id)
                 if waiter is not None and not waiter["completed"]:
-                    # First terminal result wins. A late response must not
-                    # overwrite a disconnect/timeout completion (or vice versa).
                     waiter["response"] = packet
                     waiter["completed"] = True
                     waiter["event"].set()
