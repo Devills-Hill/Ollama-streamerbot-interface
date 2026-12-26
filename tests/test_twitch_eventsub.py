@@ -855,6 +855,29 @@ class TwitchEventSubTests(unittest.TestCase):
                         frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
                     )
 
+    def test_chat_message_rejects_unsafe_text_message_ids_and_badge_ids(self):
+        cases = (
+            ("message_text", "bad\ntext"),
+            ("message_text", "bad\ud800text"),
+            ("message_id", "bad\x00id"),
+            ("badge_set_id", "bad\nbadge"),
+            ("badge_set_id", "bad\udfffbadge"),
+        )
+        for field, invalid in cases:
+            with self.subTest(field=field, invalid=repr(invalid)):
+                frame = self.frame()
+                event = frame["payload"]["event"]
+                if field == "message_text":
+                    event["message"]["text"] = invalid
+                elif field == "message_id":
+                    event["message_id"] = invalid
+                else:
+                    event["badges"] = [{"set_id": invalid}]
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
+
     def test_chat_notification_rejects_malformed_delivery_timestamps(self):
         invalid_timestamps = (
             "", "not-a-date", "2026-12-23T12:00:00",
