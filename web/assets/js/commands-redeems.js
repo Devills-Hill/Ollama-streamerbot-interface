@@ -176,8 +176,10 @@ async function selectItem(item,existing){
  const previousHistoryPanel=$("commands-redeems-history");
  historyLoadToken++;
  if(previousHistoryPanel)previousHistoryPanel.textContent="Loading selected profile history…";
- if(item.kind!=="redeem"){
-  redemptionRewardId="";redemptionLoadToken++;
+ const nextRedemptionRewardId=item.kind==="redeem"?(item.reward?.id||item.id.split(":").pop()):"";
+ if(redemptionRewardId!==nextRedemptionRewardId){
+  redemptionRewardId="";redemptionLoadToken++;redemptionCursors=[null];redemptionPageIndex=0;
+  redemptionSyncRevision=null;redemptionSyncState="";redemptionLastListAt=0;
   if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}
  }
  selected={kind:item.kind,id:item.id,name:item.name};
