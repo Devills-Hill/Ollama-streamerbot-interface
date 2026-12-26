@@ -410,3 +410,8 @@ Persisted source selectors now validate against the legacy/default, reserved `An
 ### Watcher checkpoint selector canonicalization (2026-12-26)
 
 Aligned persisted checkpoint selector validation with the authoritative registry: non-reserved watcher names must already be whitespace-canonical, and case-insensitive spellings of reserved `Any` are rejected. Only exact `Any` remains valid as the selector wildcard. This prevents checkpoint evidence from encoding selector keys that registry validation would normalize or reject. Invalid evidence fails closed; no repair, replay or pruning. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher checkpoint filter contract correction (2026-12-26)
+
+Checkpoint filter validation now matches the registry and trigger-definition validators: it rejects empty/overlong values and ASCII control characters, but does not independently reject path-separator characters when those are valid configured filter characters. This corrects the earlier checkpoint-only restriction that could make a valid registry configuration fail on restart. The current scanner matches the glob against individual file names. No replay, repair or pruning. No tests/builds/compilation/browser checks were run.
