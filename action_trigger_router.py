@@ -29,6 +29,10 @@ EVENT_TRIGGER_TYPES = {
     "quote.shown": {"quote.shown"},
     "custom.event": {"custom.event"},
     "global.variable.changed": {"global.variable.changed"},
+    "global.variable.created": {"global.variable.changed"},
+    "global.variable.updated": {"global.variable.changed"},
+    "global.variable.deleted": {"global.variable.changed"},
+    "user.global.variable.updated": {"global.variable.changed"},
     "stream.online": {"stream.online"},
     "stream.offline": {"stream.offline"},
     "obs.connected": {"obs.connected"},
@@ -73,8 +77,10 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"command", "case_sensitive"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
-        elif trigger.get("type") == "global.variable.changed":
-            allowed = {"name", "scope", "operation", "persisted"}
+        elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
+                                     "global.variable.updated", "global.variable.deleted",
+                                     "user.global.variable.updated"}:
+            allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
@@ -173,7 +179,20 @@ class NativeActionTriggerRouter:
             expected = config.get(key)
             if expected is not None and expected != actual:
                 return False
-        if trigger.get("type") == "global.variable.changed":
+        if trigger.get("type") in {"global.variable.changed", "global.variable.created",
+                                   "global.variable.updated", "global.variable.deleted",
+                                   "user.global.variable.updated"}:
+            expected_scope = "user" if trigger.get("type") == "user.global.variable.updated" else "global"
+            expected_operation = {
+                "global.variable.created": "created",
+                "global.variable.updated": "updated",
+                "global.variable.deleted": "deleted",
+                "user.global.variable.updated": "updated",
+            }.get(trigger.get("type"))
+            if event.data.get("scope") != expected_scope:
+                return False
+            if expected_operation is not None and event.data.get("operation") != expected_operation:
+                return False
             if "persisted" in config and not isinstance(config["persisted"], bool):
                 return False
             if "name" in config and config["name"] != event.data.get("name"):
@@ -183,6 +202,16 @@ class NativeActionTriggerRouter:
             if "operation" in config and config["operation"] != event.data.get("operation"):
                 return False
             if "persisted" in config and config["persisted"] is not event.data.get("persisted"):
+                return False
+            identity = event.data.get("user_identity")
+            if trigger.get("type") == "user.global.variable.updated":
+                if not isinstance(identity, Mapping):
+                    return False
+                if "user_platform" in config and config["user_platform"] != identity.get("platform"):
+                    return False
+                if "user_id" in config and config["user_id"] != identity.get("actor_id"):
+                    return False
+            elif "user_platform" in config or "user_id" in config:
                 return False
         if trigger.get("type") == "custom.event" and config.get("event_name") != event.data.get("event_name"):
             return False
@@ -385,6 +414,24 @@ class NativeActionTriggerRouter:
                         key: global_fields[key] for key, source in global_argument_sources.items()
                         if source in event.data
                     })
+                    # Preserve historical Core trigger variable names as aliases.
+                    legacy_fields = {
+                        "global.name": event.data.get("name"),
+                        "global.persisted": event.data.get("persisted"),
+                        "global.lastWrite": event.occurred_at,
+                    }
+                    if "new_value" in event.data:
+                        legacy_fields["global.value"] = event.data.get("new_value")
+                        legacy_fields["global.newValue"] = event.data.get("new_value")
+                    if "old_value" in event.data:
+                        legacy_fields["global.oldValue"] = event.data.get("old_value")
+                    if isinstance(event.data.get("user_identity"), Mapping):
+                        legacy_identity = event.data["user_identity"]
+                        if legacy_identity.get("actor_id") is not None:
+                            legacy_fields["global.userId"] = legacy_identity["actor_id"]
+                        if legacy_identity.get("platform") is not None:
+                            legacy_fields["global.userType"] = legacy_identity["platform"]
+                    action_arguments.update(legacy_fields)
                 if event.provider == "obs":
                     obs_identity = {
                         "obsConnectionId": event.data.get("connection_id"),
