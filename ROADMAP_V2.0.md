@@ -5673,3 +5673,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Twitch EventSub redemption ordering
 - Durable redemption status synchronization now ignores older timestamped terminal updates while still recording their delivery IDs, preventing out-of-order EventSub notifications from regressing the latest known state. Untimestamped or unparsable legacy timestamps retain prior behavior.
 - Added regression coverage for stale update suppression and durable delivery deduplication. Tests not run.
+
+## 2026-12-26 — Twitch redemption reconciliation race protection
+- Helix reconciliation now compares its observation timestamp against the persisted redemption timestamp before applying a status. A response that was already stale when a concurrent EventSub update arrived is ignored instead of regressing the durable state.
+- Adapter reconciliation reports stale ignored outcomes separately; added regression coverage. Tests not run.
