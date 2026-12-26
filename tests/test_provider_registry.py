@@ -715,6 +715,76 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertNotIn("secret details", repr(results))
 
 
+    def test_overlapping_shutdown_requests_keep_fence_raised_and_retry_failures(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        first_entered = threading.Event()
+        first_release = threading.Event()
+        retry_entered = threading.Event()
+        retry_release = threading.Event()
+        calls = []
+
+        def disconnect_with_retry():
+            calls.append(len(calls) + 1)
+            if len(calls) == 1:
+                first_entered.set()
+                self.assertTrue(first_release.wait(2))
+                raise RuntimeError("first shutdown attempt failed")
+            retry_entered.set()
+            self.assertTrue(retry_release.wait(2))
+            adapter.is_connected = False
+
+        adapter.disconnect.side_effect = disconnect_with_retry
+        first_results = []
+        retry_results = []
+        first_thread = threading.Thread(
+            target=lambda: first_results.append(registry.disconnect_all())
+        )
+        retry_thread = threading.Thread(
+            target=lambda: retry_results.append(registry.disconnect_all())
+        )
+
+        first_thread.start()
+        self.assertTrue(first_entered.wait(2))
+        retry_thread.start()
+
+        # The queued retry publishes its shutdown generation before it can
+        # acquire the serializer held by the first invocation.
+        for _ in range(2000):
+            with registry._lock:
+                if registry._shutdown_generation == 2:
+                    break
+            threading.Event().wait(0.001)
+        with registry._lock:
+            self.assertEqual(registry._shutdown_requests, 2)
+            self.assertTrue(registry._shutdown_active)
+        with self.assertRaisesRegex(RuntimeError, "shutdown"):
+            registry.connect(identity)
+
+        first_release.set()
+        self.assertTrue(retry_entered.wait(2))
+        # Completion of the first invocation must not clear the queued
+        # invocation's fence while its retry is still performing cleanup.
+        with registry._lock:
+            self.assertEqual(registry._shutdown_requests, 1)
+            self.assertTrue(registry._shutdown_active)
+        with self.assertRaisesRegex(RuntimeError, "shutdown"):
+            registry.connect(identity)
+
+        retry_release.set()
+        first_thread.join(2)
+        retry_thread.join(2)
+        self.assertFalse(first_thread.is_alive())
+        self.assertFalse(retry_thread.is_alive())
+        self.assertEqual(first_results, [{identity: "failed:RuntimeError"}])
+        self.assertEqual(retry_results, [{identity: "stopped"}])
+        self.assertEqual(len(calls), 2)
+        with registry._lock:
+            self.assertEqual(registry._shutdown_requests, 0)
+            self.assertFalse(registry._shutdown_active)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "registered")
+
     def test_connect_all_started_before_shutdown_cannot_reconnect_after_it(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
