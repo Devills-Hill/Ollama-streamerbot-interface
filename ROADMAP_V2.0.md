@@ -1,3 +1,6 @@
+## 2026-12-26 — Required-chat recovery single-flight
+- Required Twitch chat recovery now claims a `running` state under the status lock before provider reconciliation. A concurrent manual retry is rejected as already in progress instead of replacing the active attempt and corrupting its retry accounting. Added a focused concurrency regression test. Tests not run.
+
 ## 2026-12-26 — Required-chat retry regression coverage
 - Added focused provider-registry tests for valid retry projection, invalid lifecycle states, attempt bounds, and out-of-range retry delays. Added a dashboard contract test for retry status, countdown, and recovery metadata. Tests were not executable through the connected GitHub interface and were not run.
 
