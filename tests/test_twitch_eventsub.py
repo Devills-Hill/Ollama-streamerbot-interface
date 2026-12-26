@@ -2654,6 +2654,33 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertFalse(recovered["storage_pending"])
             self.assertEqual(len(client.diagnostics()["connection_history"]), 2)
 
+    def test_directory_sync_failure_marks_history_storage_pending(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        if os.name != "posix":
+            self.skipTest("directory fsync is POSIX-specific")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            client = self.make_client(history_path=path)
+            real_fsync = os.fsync
+            calls = []
+            def fail_directory_sync(fd):
+                calls.append(fd)
+                if len(calls) == 2:
+                    raise OSError("directory sync unavailable")
+                return real_fsync(fd)
+            with patch("twitch_eventsub.os.fsync", side_effect=fail_directory_sync):
+                client._set_state("connecting")
+            diagnostic = client.diagnostics()["notifications"]
+            self.assertTrue(path.exists())
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(diagnostic["storage_status"], "degraded")
+            self.assertTrue(diagnostic["storage_pending"])
+            client._persist_connection_history()
+            self.assertFalse(client.diagnostics()["notifications"]["storage_pending"])
+
     def test_storage_failure_keeps_live_duplicate_suppression_until_retry(self):
         import tempfile
         from pathlib import Path
