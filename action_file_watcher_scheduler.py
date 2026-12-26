@@ -16,6 +16,7 @@ import hmac
 import json
 import secrets
 import logging
+import math
 import os
 import re
 import stat
@@ -1186,6 +1187,9 @@ class NativeActionFileWatcherScheduler:
                         self._snapshots = retained
 
     def stop(self, *, timeout: float = 2.0) -> bool:
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout) or timeout < 0):
+            raise ValueError("File watcher stop timeout must be a finite non-negative number.")
         with self._lock:
             thread = self._thread
             self._stop.set()
