@@ -7785,7 +7785,7 @@ void initialiseDashboardAccess();
   else if(type==="comment")config={text:value||""};
   else if(type==="variable.increment")config={name:value||"value",amount:1};
    else if(type==="argument.set")config={name:value||"argument",value:""};
-  else if(type==="twitch.user.profile")config={login:value||"",variable_name:"twitchUser"};
+  else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
   else if(type==="twitch.channel.info")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchChannel"};
   else if(type==="twitch.channel.viewer_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchViewer"};
   else if(type==="twitch.channel.subscriber_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchSubscribers"};
