@@ -1166,3 +1166,5 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 - Grouped recovery streak breakdowns now export filtered, sorted family/event aggregates to CSV or JSON without limiting output to the visible page.
 
 - Recovery streak aggregates now surface success/failure counts and average, median, minimum, and maximum duration metrics per family/event group.
+
+- EventSub recovery diagnostics now visualise timestamped outcomes as success-rate trends and attempt-volume buckets; chart data follows active date-range and provenance filters.
