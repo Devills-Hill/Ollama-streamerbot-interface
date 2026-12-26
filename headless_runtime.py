@@ -3053,7 +3053,24 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not answer:
             return False
         chunks = self._chat_chunks(answer)
-        settings = self.settings_provider()
+        try:
+            settings = self.settings_provider()
+        except BaseException:
+            # Settings are an authorization source. If they cannot be read,
+            # fail closed before selecting a destination or touching a provider.
+            self._record_output_diagnostic(
+                output_kind, "unknown", "permanent_failure", "authorization_blocked",
+            )
+            self._record_usage(record_delivery_failure, len(chunks))
+            self._log("Outbound chat suppressed because current output settings could not be verified.")
+            return False
+        if not isinstance(settings, dict):
+            self._record_output_diagnostic(
+                output_kind, "unknown", "permanent_failure", "authorization_blocked",
+            )
+            self._record_usage(record_delivery_failure, len(chunks))
+            self._log("Outbound chat suppressed because current output settings are invalid.")
+            return False
         platform = str(settings.get("send_platform") or "twitch")
         if platform not in {"twitch", "youtube", "kick"}:
             self._record_output_diagnostic(
