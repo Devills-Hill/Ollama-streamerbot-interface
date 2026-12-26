@@ -549,14 +549,26 @@ class NativeActionTriggerRouter:
                     # common identity variables on follow triggers. Populate
                     # only fields supplied and validated by EventSub; do not
                     # invent affiliation, subscription or moderation state.
+                    broadcaster_id = broadcaster_id if broadcaster_valid else None
+                    actor_id = actor_id if actor_valid and broadcaster_valid else None
+                    broadcaster_valid = (
+                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                        and len(broadcaster_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    actor_valid = (
+                        isinstance(actor_id, str) and actor_id.isdigit()
+                        and len(actor_id) <= 32
+                    )
                     follow_identity = {
-                        "broadcastUser": event.data.get("broadcaster_user_name"),
-                        "broadcastUserName": event.data.get("broadcaster_user_login"),
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
                         "broadcastUserId": event.data.get("broadcaster_user_id"),
-                        "user": event.data.get("user_name"),
-                        "userName": event.data.get("user_login"),
+                        "user": event.data.get("user_name") if actor_valid and broadcaster_valid else None,
+                        "userName": event.data.get("user_login") if actor_valid and broadcaster_valid else None,
                         "userId": event.data.get("user_id"),
-                        "userType": "twitch",
+                        "userType": "twitch" if actor_valid and broadcaster_valid else None,
                     }
                     action_arguments.update({
                         key: value for key, value in follow_identity.items()
@@ -569,14 +581,26 @@ class NativeActionTriggerRouter:
                     # Subscription EventSub records identify the broadcaster
                     # and, where Twitch supplies one, the subscriber/gifter.
                     # Anonymous gifts intentionally expose no fabricated user.
+                    broadcaster_id = broadcaster_id if broadcaster_valid else None
+                    actor_id = actor_id if actor_valid and broadcaster_valid else None
+                    broadcaster_valid = (
+                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                        and len(broadcaster_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    actor_valid = (
+                        isinstance(actor_id, str) and actor_id.isdigit()
+                        and len(actor_id) <= 32
+                    )
                     subscription_identity = {
-                        "broadcastUser": event.data.get("broadcaster_user_name"),
-                        "broadcastUserName": event.data.get("broadcaster_user_login"),
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
                         "broadcastUserId": event.data.get("broadcaster_user_id"),
-                        "user": event.data.get("user_name"),
-                        "userName": event.data.get("user_login"),
+                        "user": event.data.get("user_name") if actor_valid and broadcaster_valid else None,
+                        "userName": event.data.get("user_login") if actor_valid and broadcaster_valid else None,
                         "userId": event.data.get("user_id"),
-                        "userType": "twitch",
+                        "userType": "twitch" if actor_valid and broadcaster_valid else None,
                     }
                     action_arguments.update({
                         key: value for key, value in subscription_identity.items()
@@ -675,14 +699,26 @@ class NativeActionTriggerRouter:
                     # variables, with the destination as broadcaster and the
                     # source channel as the event user. The legacy trigger's
                     # page-local variable is the validated viewer count.
+                    destination_id = destination_id if destination_valid else None
+                    source_id = source_id if source_valid and destination_valid else None
+                    destination_valid = (
+                        isinstance(destination_id, str) and destination_id.isdigit()
+                        and len(destination_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == destination_id
+                    )
+                    source_valid = (
+                        isinstance(source_id, str) and source_id.isdigit()
+                        and len(source_id) <= 32
+                    )
                     raid_identity = {
-                        "broadcastUser": event.data.get("to_broadcaster_user_name"),
-                        "broadcastUserName": event.data.get("to_broadcaster_user_login"),
+                        "broadcastUser": event.data.get("to_broadcaster_user_name") if destination_valid else None,
+                        "broadcastUserName": event.data.get("to_broadcaster_user_login") if destination_valid else None,
                         "broadcastUserId": event.data.get("to_broadcaster_user_id"),
-                        "user": event.data.get("from_broadcaster_user_name"),
-                        "userName": event.data.get("from_broadcaster_user_login"),
+                        "user": event.data.get("from_broadcaster_user_name") if source_valid and destination_valid else None,
+                        "userName": event.data.get("from_broadcaster_user_login") if source_valid and destination_valid else None,
                         "userId": event.data.get("from_broadcaster_user_id"),
-                        "userType": "twitch",
+                        "userType": "twitch" if source_valid and destination_valid else None,
                         "viewers": event.data.get("viewers"),
                     }
                     action_arguments.update({
