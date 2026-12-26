@@ -625,3 +625,55 @@ class StreamerBotRequestAdmissionAtomicityTests(unittest.TestCase):
             connection.request("GetInfo", timeout=0.1)
 
         self.assertEqual(connection._pending_requests, {})
+
+
+class StreamerBotRequestTimeoutBoundaryTests(unittest.TestCase):
+    def make_connection(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        connection.connected.set()
+        connection._socket = Mock()
+        return connection
+
+    def test_response_admitted_at_timeout_boundary_wins(self):
+        connection = self.make_connection()
+
+        class BoundaryEvent:
+            def wait(self, _timeout):
+                request_id, waiter = next(iter(connection._pending_requests.items()))
+                connection._dispatch_packet(
+                    {"id": request_id, "status": "ok", "result": "arrived"},
+                    expected_generation=waiter["generation"],
+                )
+                return False
+
+        def send(_payload, **_kwargs):
+            next(iter(connection._pending_requests.values()))["event"] = BoundaryEvent()
+
+        connection._send = send
+        response = connection.request("GetInfo", timeout=0.01)
+
+        self.assertEqual(response["result"], "arrived")
+        self.assertEqual(connection._pending_requests, {})
+
+    def test_timeout_wins_and_late_response_cannot_complete_waiter(self):
+        connection = self.make_connection()
+        captured = {}
+
+        def send(payload, **_kwargs):
+            captured["request_id"] = payload["id"]
+            captured["waiter"] = connection._pending_requests[payload["id"]]
+
+        connection._send = send
+        with self.assertRaises(TimeoutError):
+            connection.request("GetInfo", timeout=0.01)
+
+        waiter = captured["waiter"]
+        connection._dispatch_packet(
+            {"id": captured["request_id"], "status": "ok"},
+            expected_generation=waiter["generation"],
+        )
+        self.assertTrue(waiter["completed"])
+        self.assertIsNone(waiter["response"])
+        self.assertEqual(connection._pending_requests, {})
