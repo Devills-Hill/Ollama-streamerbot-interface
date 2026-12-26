@@ -644,3 +644,10 @@ The native action editor now exposes the required exact `event_name` for `custom
 - Compatibility-provider capability discovery now revalidates the captured adapter at worker execution immediately before issuing the capability query, closing the delay-between-scheduling-and-execution stale-provider gap. It also revalidates ownership before accepting results.
 - A regression verifies a stale adapter is not queried. This is provider lifecycle safety/diagnostics; it does not add Core trigger parity or alter command cooldown semantics.
 - Source `99e98da96e3359dca49079beb61e35cb571ccec8`; regression `9933d541818f10c324803dbff6bc9c0d004f597a`. No tests/builds/compilation/browser checks were run.
+
+
+### Native capability snapshot ownership follow-up (2026-12-26)
+
+- Native Twitch connected-state handling now binds capability snapshot application to the exact adapter instance that reported the lifecycle transition. A replacement for the same provider/account cannot inherit a predecessor's capability inventory.
+- Regression covers same-identity replacement during registry capability snapshotting. This is provider lifecycle state correctness only; it does not claim additional native trigger parity.
+- Source `a5dcdc6b05280dd1eaa0e6e880c5d53cd5d4f173`; regression `93b21c97ec81f87987dafa50d9939df316530d72`. No tests/builds/compilation/browser checks were run.
