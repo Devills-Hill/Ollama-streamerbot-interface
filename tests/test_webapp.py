@@ -6104,3 +6104,56 @@ class TwitchEventSubRetryDashboardTests(unittest.TestCase):
         self.assertIn('"next in "', script)
         self.assertIn('latest.reason', script)
         self.assertIn('latest.at', script)
+
+
+class InterruptedInvocationReviewApiTests(unittest.TestCase):
+    def test_list_and_acknowledge_use_opaque_references_and_never_replay(self):
+        headers = {"Content-Type": "application/json"}
+        service = Mock()
+        service.interrupted_invocation_review_snapshot.return_value = {
+            "status": "healthy", "revision": 4,
+            "records": [{"reference": "a" * 64, "action_id": "welcome",
+                         "queue_id": "default", "created_at": "2026-12-26T10:00:00Z",
+                         "updated_at": "2026-12-26T10:01:00Z",
+                         "acknowledged": False, "acknowledged_at": None}],
+            "truncated": False, "replayed": False,
+        }
+        service.acknowledge_interrupted_invocations.return_value = {
+            "acknowledged_count": 1, "revision": 5,
+            "replayed": False, "state_changed": True,
+        }
+        runtime = Mock()
+        runtime.native_action_service = service
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "RUNTIME", runtime), \
+             patch.object(webapp, "append_audit_event") as audit:
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({"operation": "list"}).encode())
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            listed = json.loads(body)
+            self.assertEqual(listed["records"][0]["reference"], "a" * 64)
+            self.assertNotIn("job_id", body.decode())
+            self.assertFalse(listed["replayed"])
+
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({
+                    "operation": "acknowledge", "references": ["a" * 64],
+                }).encode())
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            self.assertFalse(json.loads(body)["replayed"])
+            service.acknowledge_interrupted_invocations.assert_called_once_with(["a" * 64])
+            audit.assert_called_once()
+
+    def test_invalid_operation_is_rejected_without_mutation(self):
+        headers = {"Content-Type": "application/json"}
+        runtime = Mock()
+        runtime.native_action_service = Mock()
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "RUNTIME", runtime):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({"operation": "replay"}).encode())
+        self.assertTrue(captured["status"].startswith("400 "), body.decode())
+        runtime.native_action_service.acknowledge_interrupted_invocations.assert_not_called()
