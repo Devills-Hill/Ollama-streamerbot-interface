@@ -93,6 +93,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"name": "temporary"}},
             {"id": "clear-variables", "type": "core.variables.clear", "enabled": True,
              "config": {}},
+            {"id": "copy-variable", "type": "core.variables.copy", "enabled": True,
+             "config": {"source_name": "source", "target_name": "destination"}},
             {"id": "set-argument", "type": "core.arguments.set-argument", "enabled": True,
              "config": {"name": "viewer", "value": "alice"}},
             {"id": "delete-argument", "type": "core.arguments.delete-argument", "enabled": True,
