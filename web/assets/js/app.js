@@ -5761,6 +5761,22 @@ void initialiseDashboardAccess();
     wrap.append(input);row.append(wrap);
     row.append(make("p","The watcher starts at the current end of the file when enabled. Only newly appended complete UTF-8 lines are dispatched; absolute paths, traversal and symlinks are rejected."));
     readConfig=()=>{const path=String(draft.path||"").trim();if(!path||path.length>512)throw new Error("Enter a sandbox-relative file path.");return {path}};
+   }else if(["file.folder.changed","file.folder.created","file.folder.deleted","file.folder.renamed"].includes(trigger.type)){
+    const draft={...trigger.config};
+    const field=(label,key,placeholder,max=512)=>{
+     const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.placeholder=placeholder;input.value=draft[key]||"";
+     input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);
+    };
+    field("Sandbox-relative file or folder path","path","watched-folder");
+    field("Watcher name (used by matching triggers)","watcher_name","default",80);
+    field("File name filter (glob)","filter","*.*",128);
+    row.append(make("p","Watches only beneath data/action-files. Existing files establish the initial baseline; later create, delete, rename and metadata/content changes are polled. Symlinks are ignored. Scans are limited to 8 directory levels and 2,000 files."));
+    readConfig=()=>{
+     const path=String(draft.path||"").trim();const watcher_name=String(draft.watcher_name||"default").trim();const filter=String(draft.filter||"*").trim();
+     if(!path||path.length>512||path.startsWith("/")||/^[A-Za-z]:/.test(path)||path.replaceAll("\\\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new Error("Enter a sandbox-relative path without traversal.");
+     if(!watcher_name||watcher_name.length>80||!filter||filter.length>128)throw new Error("Watcher name and filter are required and bounded.");
+     return {path:path.replaceAll("\\\\","/"),watcher_name,filter};
+    };
    }else if(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update"){
     const draft={...trigger.config};
     const field=(label,key,type="text",placeholder="")=>{
