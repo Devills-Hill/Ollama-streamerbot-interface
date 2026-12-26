@@ -1219,6 +1219,38 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             self.assertTrue(subscriber.closed)
             self.assertTrue(moderator_response.closed)
 
+    def test_moderator_status_does_not_imply_subscriber_or_vip(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = [
+                "channel:read:subscriptions", "channel:read:vips",
+            ]
+            moderator = FakeOAuth("moderator-account")
+            moderator.store.status.return_value["scopes"] = ["moderator:read:moderators"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+                moderation_oauth_client=moderator,
+            )
+            not_subscriber = self.Response(200, {"data": []})
+            not_vip = self.Response(200, {"data": []})
+            with patch("twitch_provider_adapter.requests.get",
+                       side_effect=[not_subscriber, not_vip]) as get:
+                self.assertFalse(adapter.resolve_reward_permission("subscriber", "viewer-1"))
+                self.assertFalse(adapter.resolve_reward_permission("vip", "viewer-1"))
+            self.assertEqual(get.call_count, 2)
+            self.assertTrue(not_subscriber.closed)
+            self.assertTrue(not_vip.closed)
+            self.assertTrue(all(
+                "moderation/moderators" not in call.args[0]
+                for call in get.call_args_list
+            ))
+
     def test_reward_discovery_uses_broadcaster_grant_and_caches_results(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
