@@ -1,3 +1,7 @@
+## 2026-12-26 — Native action event lifecycle admission fence
+- Routed native Twitch event-trigger submissions through a runtime-owned admission boundary that checks the captured session generation and Stop state while holding the lifecycle lock. Retired-session chat, follow, raid, subscription, redemption, and ad-break events can no longer enqueue action jobs after a lifecycle transition.
+- Added a focused stale-generation regression test. Tests not executed.
+
 ## 2026-12-26 — Twitch command/redeem lifecycle admission fence
 - Native chat-command and reward-redemption dispatch now recheck the runtime generation while holding the lifecycle lock immediately before durable queue admission. Events whose session was retired while profiles were being loaded can no longer claim dedupe identities or enter dispatch workers after Stop/restart.
 - Focused tests not executed.
