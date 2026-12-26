@@ -4774,3 +4774,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 native Twitch command-trigger grammar alignment — implemented, untested:** command/redeem dispatch admits only bang-prefixed ASCII command names (`![A-Za-z0-9_-]{1,120}`) and resolves them against account-scoped saved command profiles. Native Actions `chat.command` matching previously accepted arbitrary first tokens and command labels outside that grammar, so a trigger could fire for text that the command pipeline would reject. The shared router now validates both configured labels and incoming first tokens against the same grammar while retaining configured case-sensitivity behavior. Focused regression cases were added; no tests/builds/compilation/browser/live-provider checks were run.
+
+**2026-12-26 P1 native Twitch command actor boundary — implemented, untested:** native Twitch chat-command resolution already scoped saved profiles to the verified broadcaster/channel ID, but it admitted events without a valid actor ID. Such events could reach permission and per-user cooldown gates with an empty identity. The resolver now requires a numeric EventSub actor ID and validates the bounded role vocabulary before queue admission. Missing/malformed actors and roles fail closed. No tests/builds/compilation/browser/live-provider checks were run.
+
