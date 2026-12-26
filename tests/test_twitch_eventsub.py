@@ -2545,8 +2545,50 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             ])
             self.assertEqual(diagnostic["connection_history_storage"]["status"], "healthy")
             stored = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(stored["schema_version"], 1)
+            self.assertEqual(stored["schema_version"], 2)
             self.assertNotIn("private", path.read_text(encoding="utf-8"))
+
+    def test_notification_metrics_persist_across_client_recreation(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            events = []
+            first = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=events.append,
+                history_path=path,
+            )
+            frame = {
+                "metadata": {"message_type": "notification", "subscription_type": "channel.ad_break.begin", "message_id": "delivery-private"},
+                "payload": {"event": {
+                    "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
+                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_name": "Streamer",
+                }},
+            }
+            first._handle_frame(frame)
+            first._handle_frame(frame)
+            first.on_event = lambda event: False
+            rejected = dict(frame)
+            rejected["metadata"] = dict(frame["metadata"], message_id="delivery-rejected")
+            first._handle_frame(rejected)
+            second = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+                history_path=path,
+            )
+            metrics = second.diagnostics()["notifications"]
+            self.assertEqual(metrics["admitted"], 1)
+            self.assertEqual(metrics["duplicates_suppressed"], 1)
+            self.assertEqual(metrics["rejected"], 1)
+            self.assertEqual(metrics["callback_errors"], 0)
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["notification_metrics"]["duplicates_suppressed"], 1)
+            self.assertNotIn("delivery-private", path.read_text(encoding="utf-8"))
 
     def test_connection_history_corrupt_file_degrades_without_crashing(self):
         import tempfile
