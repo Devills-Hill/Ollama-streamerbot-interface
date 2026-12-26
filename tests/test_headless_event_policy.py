@@ -33172,3 +33172,51 @@ def test_shared_chat_raid_output_guard_rejects_unsupported_roles_and_gift_claims
     )
     assert event_reaction_output_is_safe("Twitch", "Raid", "Thanks for the raid!")
     assert not event_reaction_output_is_safe("Twitch", "SharedChatRaid", "")
+
+
+def test_compatibility_stable_ids_are_scoped_to_registered_instance_only():
+    payload = {"eventId": "sb-event-17", "message": {"text": "hello"}}
+    first = stable_event_key(
+        "Streamer.bot", "ChatMessage", payload,
+        provider_account_id="instance-one", require_stable_id=True,
+        allow_provider_delivery_id=False,
+    )
+    same = stable_event_key(
+        "streamer.bot", "chatmessage", payload,
+        provider_account_id="instance-one", require_stable_id=True,
+        allow_provider_delivery_id=False,
+    )
+    other_instance = stable_event_key(
+        "Streamer.bot", "ChatMessage", payload,
+        provider_account_id="instance-two", require_stable_id=True,
+        allow_provider_delivery_id=False,
+    )
+    assert first
+    assert first == same
+    assert first != other_instance
+
+
+def test_compatibility_dedup_requires_real_payload_id_not_delivery_or_fingerprint():
+    timestamp = "2026-12-26T09:00:00Z"
+    no_id = {
+        "meta": {"provider": "streamerbot", "delivery_id": "untrusted-delivery"},
+        "message": {"text": "same payload"},
+    }
+    assert stable_event_key(
+        "Streamer.bot", "ChatMessage", no_id, timestamp,
+        provider_account_id="instance-one", require_stable_id=True,
+        allow_provider_delivery_id=False,
+    ) is None
+    with_id = {**no_id, "eventId": "actual-event-42"}
+    first = stable_event_key(
+        "Streamer.bot", "ChatMessage", with_id, timestamp,
+        provider_account_id="instance-one", require_stable_id=True,
+        allow_provider_delivery_id=False,
+    )
+    later = stable_event_key(
+        "Streamer.bot", "ChatMessage", with_id, "2026-12-26T09:01:00Z",
+        provider_account_id="instance-one", require_stable_id=True,
+        allow_provider_delivery_id=False,
+    )
+    assert first
+    assert first == later

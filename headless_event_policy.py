@@ -15062,7 +15062,9 @@ def scene_name_from_event(data: dict) -> str:
 
 
 def stable_event_key(
-    source: str, event_type: str, data: dict, timestamp: object = None,
+    source: str, event_type: str, data: dict, timestamp: object = None, *,
+    provider_account_id: str | None = None, require_stable_id: bool = False,
+    allow_provider_delivery_id: bool = True,
 ) -> str | None:
     """Build a bounded duplicate key from a provider ID or the exact event envelope identity."""
     import hashlib
@@ -15075,14 +15077,21 @@ def stable_event_key(
     provider_account_id = None
     if (isinstance(meta, dict) and isinstance(meta.get("provider"), str)
             and meta["provider"].casefold() == str(source or "").casefold()):
-        provider_delivery_id = meta.get("delivery_id")
-        # Provider event IDs are scoped to the authenticated provider account.
-        # Keep accounts distinct when authoritative metadata is supplied; never
-        # substitute channel/resource IDs, which identify a target not an owner.
+        if allow_provider_delivery_id:
+            provider_delivery_id = meta.get("delivery_id")
+        # Explicit runtime scope is authoritative and kept separate from
+        # provider-controlled payload metadata. Otherwise use matching-provider
+        # account metadata, never a channel/resource ID.
         raw_account_id = meta.get("account_id")
         if (isinstance(raw_account_id, str) and raw_account_id.strip()
                 and len(raw_account_id.strip()) <= 256):
             provider_account_id = raw_account_id.strip()
+    if provider_account_id is not None:
+        if (not isinstance(provider_account_id, str)
+                or not provider_account_id.strip()
+                or len(provider_account_id.strip()) > 256):
+            return None
+        provider_account_id = provider_account_id.strip()
     candidates = [
         provider_delivery_id, data.get("eventId"), data.get("event_id"),
         data.get("messageId"), data.get("message_id"), data.get("id"),
@@ -15096,6 +15105,10 @@ def stable_event_key(
         if isinstance(value, (str, int)) and not isinstance(value, bool)
         and str(value).strip() and len(str(value).strip()) <= 256
     ), "")
+    if require_stable_id and not stable_id:
+        # Compatibility envelopes have no provider delivery ID guarantee;
+        # timestamp/payload fingerprints are not delivery identity.
+        return None
     account_scope = (
         "account:" + provider_account_id + "|"
         if provider_account_id is not None else ""

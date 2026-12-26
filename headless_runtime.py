@@ -3585,6 +3585,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "source": source,
                 "type": event.event_type,
                 "data": payload,
+                # Keep the authenticated local instance scope beside (not
+                # inside) provider payload data so payload metadata cannot
+                # impersonate or overwrite the runtime-owned identity.
+                "provider_scope": {
+                    "provider": identity.provider,
+                    "account_id": identity.account_id,
+                },
             }, connection_generation)
 
     def queue_normalized_provider_event(
@@ -3666,16 +3673,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     @staticmethod
     def _stable_event_key(
         source: str, event_type: str, data: dict[str, Any], timestamp: Any = None,
+        *, provider_account_id: str | None = None, require_stable_id: bool = False,
     ) -> str | None:
-        return build_headless_stable_event_key(source, event_type, data, timestamp)
+        return build_headless_stable_event_key(
+            source, event_type, data, timestamp,
+            provider_account_id=provider_account_id,
+            require_stable_id=require_stable_id,
+            allow_provider_delivery_id=provider_account_id is None,
+        )
 
     def _is_duplicate_event(
         self, source: str, event_type: str, data: dict[str, Any], timestamp: Any = None,
+        *, provider_account_id: str | None = None, require_stable_id: bool = False,
     ) -> bool:
         settings = self.settings_provider()
         if settings.get("deduplicate_events", True) is not True:
             return False
-        key = self._stable_event_key(source, event_type, data, timestamp)
+        key = self._stable_event_key(
+            source, event_type, data, timestamp,
+            provider_account_id=provider_account_id,
+            require_stable_id=require_stable_id,
+        )
         if key is None:
             return False
         window = self._bounded_int_setting(settings, "event_dedup_window_seconds", 10, 1, 3600)
@@ -3777,7 +3795,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # resurrect an old stream state or mutate the new session's context.
             if generation != self.session_generation:
                 return
-        if self._is_duplicate_event(source, event_type, data, event.get("timestamp")):
+        provider_scope = event.get("provider_scope")
+        compatibility_account_id = None
+        compatibility_requires_id = False
+        if provider_scope is not None:
+            if (source.casefold() != "streamerbot"
+                    or type(provider_scope) is not dict
+                    or set(provider_scope) != {"provider", "account_id"}
+                    or provider_scope.get("provider") != "streamerbot"
+                    or not isinstance(provider_scope.get("account_id"), str)
+                    or not provider_scope["account_id"].strip()
+                    or len(provider_scope["account_id"]) > 256):
+                self._log("Runtime rejected an invalid compatibility deduplication scope.")
+                return
+            compatibility_account_id = provider_scope["account_id"]
+            compatibility_requires_id = True
+        if self._is_duplicate_event(
+            source, event_type, data, event.get("timestamp"),
+            provider_account_id=compatibility_account_id,
+            require_stable_id=compatibility_requires_id,
+        ):
             self._log(f"Duplicate Streamer.bot event suppressed: {source}.{event_type}.")
             return
         if native_reward_event or native_reward_update_event:

@@ -5184,3 +5184,69 @@ if __name__ == "__main__":
         self.assertEqual(len(runtime.provider_registry.snapshot()), 1)
         self.assertIn("OSError", runtime.snapshot()["last_error"])
         self.assertNotIn("private disconnect detail", runtime.snapshot()["last_error"])
+
+
+class CompatibilityDeduplicationScopeTests(unittest.TestCase):
+    def test_compatibility_admission_preserves_trusted_scope_outside_payload(self):
+        from provider_contracts import NormalizedEvent
+        runtime, adapter = CompatibilityEventAdmissionTests._runtime_and_adapter()
+        payload = {
+            "eventId": "sb-event-17",
+            "meta": {"provider": "streamerbot", "account_id": "spoofed", "delivery_id": "fake"},
+        }
+        event = NormalizedEvent(
+            provider="streamerbot", platform="unknown",
+            account_id=adapter.identity.account_id, channel_id=None,
+            event_type="ChatMessage",
+            data={"source": "Streamer.bot", "payload": payload},
+        )
+        try:
+            self.assertTrue(runtime._queue_compatibility_normalized_event(
+                event, adapter=adapter,
+                connection_generation=runtime._connection_generation,
+            ))
+            queued, _generation = runtime.event_queue.get_nowait()
+            self.assertEqual(queued["provider_scope"], {
+                "provider": "streamerbot",
+                "account_id": adapter.identity.account_id,
+            })
+            self.assertEqual(queued["data"], payload)
+            account_one = runtime._stable_event_key(
+                queued["source"], queued["type"], queued["data"],
+                provider_account_id=queued["provider_scope"]["account_id"],
+                require_stable_id=True,
+            )
+            account_two = runtime._stable_event_key(
+                queued["source"], queued["type"], queued["data"],
+                provider_account_id="another-instance", require_stable_id=True,
+            )
+            self.assertNotEqual(account_one, account_two)
+            self.assertNotIn("fake", account_one)
+            runtime.event_queue.task_done()
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_compatibility_without_event_id_is_never_fingerprint_deduplicated(self):
+        from provider_contracts import NormalizedEvent
+        runtime, adapter = CompatibilityEventAdmissionTests._runtime_and_adapter()
+        event = NormalizedEvent(
+            provider="streamerbot", platform="unknown",
+            account_id=adapter.identity.account_id, channel_id=None,
+            event_type="ChatMessage",
+            data={"source": "Streamer.bot", "payload": {"message": "same"}},
+        )
+        try:
+            self.assertTrue(runtime._queue_compatibility_normalized_event(
+                event, adapter=adapter,
+                connection_generation=runtime._connection_generation,
+            ))
+            queued, _generation = runtime.event_queue.get_nowait()
+            self.assertIsNone(runtime._stable_event_key(
+                queued["source"], queued["type"], queued["data"],
+                timestamp=queued["timestamp"],
+                provider_account_id=queued["provider_scope"]["account_id"],
+                require_stable_id=True,
+            ))
+            runtime.event_queue.task_done()
+        finally:
+            runtime.native_action_service.shutdown()
