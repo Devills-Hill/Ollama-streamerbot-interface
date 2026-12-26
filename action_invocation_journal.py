@@ -1174,12 +1174,28 @@ class ActionInvocationJournal:
                 verification = self.verify_idempotency_archive(
                     archive, _journal_document=journal
                 )
+                # Bind continuation to one complete audit-assessment snapshot.
+                # This prevents assessed/unassessed membership or page metadata
+                # from shifting when an operator records a review between pages.
+                archived_keys = [item["idempotency_key"] for item in archive["records"]]
+                assessments = {}
+                if callable(assessment_lookup):
+                    assessments = assessment_lookup(archived_keys)
+                    if not isinstance(assessments, dict):
+                        raise ValueError("Archive assessment lookup returned an invalid snapshot.")
+                elif assessment_filter != "all":
+                    raise ValueError("Archive assessment lookup is unavailable.")
+                assessment_digest = hashlib.sha256(json.dumps(
+                    assessments, sort_keys=True, separators=(",", ":"),
+                    ensure_ascii=True, allow_nan=False,
+                ).encode("utf-8")).hexdigest()
                 snapshot_payload = {
                     "archive_sha256": archive.get("sha256"),
                     "source_journal_revision": archive.get("source_journal_revision"),
                     "current_journal_revision": journal.get("revision"),
                     "status_filter": status_filter,
                     "assessment_filter": assessment_filter,
+                    "assessment_sha256": assessment_digest,
                 }
                 snapshot_token = hashlib.sha256(json.dumps(
                     snapshot_payload, sort_keys=True, separators=(",", ":")
@@ -1218,19 +1234,16 @@ class ActionInvocationJournal:
                     history = [item for item in history if item.get("archived_status") in {"pending", "running"}]
                 elif status_filter == "terminal":
                     history = [item for item in history if item.get("archived_status") not in {"pending", "running"}]
-                if assessment_filter != "all":
-                    assessments = assessment_lookup(
-                        [item["idempotency_key"] for item in history]
-                    )
+                if callable(assessment_lookup):
                     for item in history:
                         digest = hashlib.sha256(
                             item["idempotency_key"].encode("utf-8")
                         ).hexdigest()
                         item["operator_assessment"] = assessments.get(digest)
-                    if assessment_filter == "assessed":
-                        history = [item for item in history if item.get("operator_assessment")]
-                    else:
-                        history = [item for item in history if not item.get("operator_assessment")]
+                if assessment_filter == "assessed":
+                    history = [item for item in history if item.get("operator_assessment")]
+                elif assessment_filter == "unassessed":
+                    history = [item for item in history if not item.get("operator_assessment")]
                 total = len(history)
                 page = history[offset:offset + limit]
                 return {
