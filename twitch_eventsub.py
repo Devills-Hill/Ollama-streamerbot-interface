@@ -2507,6 +2507,7 @@ class TwitchEventSubWebSocketClient:
                 continue
             before = dict(event_states)
             result = {}
+            recovery_started_at = self._clock()
             self._subscribe_optional(
                 name, None, result, desired_specs=due,
                 reconciliation_client=client, session_id=session_id,
@@ -2516,6 +2517,7 @@ class TwitchEventSubWebSocketClient:
             if isinstance(repaired, dict):
                 merged.update(repaired)
             completed_at = self._clock()
+            recovery_duration_ms = round(max(0.0, completed_at - recovery_started_at) * 1000.0, 1)
             for spec in due:
                 event_type = spec["type"]
                 key = (name, event_type)
@@ -2534,6 +2536,7 @@ class TwitchEventSubWebSocketClient:
                     ),
                     "at": round(completed_at, 3),
                     "recorded_at": round(time.time(), 3),
+                    "duration_ms": recovery_duration_ms,
                 }
                 self._optional_recovery_history.append(dict(recovery_record))
                 self._optional_recovery_history_archive.append(recovery_record)
