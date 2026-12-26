@@ -8940,3 +8940,63 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
 
+
+
+/* Read-only portable watcher outbox evidence verification. */
+(()=>{
+ const fileInput=document.getElementById("file-watchers-outbox-file");
+ const verifyButton=document.getElementById("file-watchers-outbox-verify");
+ const downloadButton=document.getElementById("file-watchers-outbox-download");
+ const status=document.getElementById("file-watchers-outbox-status");
+ const result=document.getElementById("file-watchers-outbox-result");
+ if(!fileInput||!verifyButton||!downloadButton||!status||!result)return;
+ const MAX_BYTES=2_000_000;
+ let selectedFile=null,busy=false;
+ const report=(message,data)=>{
+  status.textContent=message;
+  result.textContent=data?JSON.stringify(data,null,2):"";
+ };
+ fileInput.addEventListener("change",()=>{
+  selectedFile=fileInput.files&&fileInput.files.length?fileInput.files[0]:null;
+  verifyButton.disabled=!selectedFile||busy;
+  report(selectedFile?"Selected "+selectedFile.name+" ("+selectedFile.size+" bytes).":"No export selected.",null);
+ });
+ verifyButton.addEventListener("click",async()=>{
+  if(!selectedFile||busy)return;
+  if(selectedFile.size<=0||selectedFile.size>MAX_BYTES){
+   report("Export file must be non-empty and no larger than "+MAX_BYTES+" bytes.",null);return;
+  }
+  busy=true;verifyButton.disabled=true;downloadButton.disabled=true;
+  report("Reading and verifying export…",null);
+  try{
+   const text=await selectedFile.text();
+   let document;
+   try{document=JSON.parse(text)}catch(_){throw new Error("The selected file is not valid JSON.");}
+   const data=await api("/api/v1/actions/file-watchers/outbox/export/verify",{
+    method:"POST",body:JSON.stringify({document})
+   });
+   report("Export verified. This confirms schema and checksum only; provenance is not authenticated. No records were imported and no live state changed.",data);
+  }catch(error){
+   report("Export verification failed: "+(error.message||"Unknown error."),error.responseData||null);
+  }finally{busy=false;verifyButton.disabled=!selectedFile;downloadButton.disabled=false;}
+ });
+ downloadButton.addEventListener("click",async()=>{
+  if(busy)return;
+  busy=true;verifyButton.disabled=true;downloadButton.disabled=true;
+  report("Preparing current outbox export…",null);
+  try{
+   const data=await api("/api/v1/actions/file-watchers/outbox/export");
+   const blob=new Blob([JSON.stringify(data,null,2)+"\\n"],{type:"application/json"});
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement("a");link.href=url;
+   link.download="file-watcher-outbox-export-"+String(data.exported_at_ns||Date.now())+".json";
+   document.body.append(link);link.click();link.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+   report("Current watcher outbox export downloaded. Preserve a copy outside this runtime's storage failure domain.",{
+    record_count:data.record_count,source_revision:data.source_revision,sha256:data.sha256,
+    imported:false,state_changed:false,replay_authorized:false
+   });
+  }catch(error){report("Could not export current watcher outbox: "+(error.message||"Unknown error."),null);}
+  finally{busy=false;verifyButton.disabled=!selectedFile;downloadButton.disabled=false;}
+ });
+})();
