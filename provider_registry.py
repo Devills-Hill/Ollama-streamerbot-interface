@@ -419,47 +419,52 @@ class ProviderRegistry:
             )
         snapshots: list[dict[str, object]] = []
         for identity, adapter, lifecycle_lock in entries:
-            # Capability discovery is an adapter operation too. Serialize it
-            # with connect/disconnect/unregister so an adapter cannot be
-            # queried while its transport is being torn down or replaced.
-            with self._lifecycle_guard(self._key(identity), lifecycle_lock):
-                with self._lock:
-                    if self._adapters.get(self._key(identity)) is not adapter:
-                        continue
-                try:
-                    capabilities = adapter.capabilities()
-                    if type(capabilities) is not list or len(capabilities) > 128:
-                        raise ValueError("Invalid capability inventory.")
-                    normalized: list[dict[str, str]] = []
-                    seen: set[str] = set()
-                    for capability in capabilities:
-                        if type(capability) is not Capability:
-                            raise ValueError("Invalid capability contract.")
-                        if capability.name in seen:
-                            raise ValueError("Duplicate capability name.")
-                        seen.add(capability.name)
-                        normalized.append({
-                            "name": capability.name,
-                            "state": capability.state,
-                            "reason": capability.reason,
-                        })
-                    snapshots.append({
-                        "provider": identity.provider,
-                        "platform": identity.platform,
-                        "account_id": identity.account_id,
-                        "status": "available",
-                        "capabilities": normalized,
-                        "error": "",
+            key = self._key(identity)
+            # Adapter code must never execute while holding the lifecycle lock:
+            # capability discovery is observational and may be slow or re-enter
+            # runtime code. Snapshot first, then verify registration ownership.
+            with self._lock:
+                if self._adapters.get(key) is not adapter:
+                    continue
+            try:
+                capabilities = adapter.capabilities()
+                if type(capabilities) is not list or len(capabilities) > 128:
+                    raise ValueError("Invalid capability inventory.")
+                normalized: list[dict[str, str]] = []
+                seen: set[str] = set()
+                for capability in capabilities:
+                    if type(capability) is not Capability:
+                        raise ValueError("Invalid capability contract.")
+                    if capability.name in seen:
+                        raise ValueError("Duplicate capability name.")
+                    seen.add(capability.name)
+                    normalized.append({
+                        "name": capability.name,
+                        "state": capability.state,
+                        "reason": capability.reason,
                     })
-                except BaseException as exc:
-                    snapshots.append({
-                        "provider": identity.provider,
-                        "platform": identity.platform,
-                        "account_id": identity.account_id,
-                        "status": "failed",
-                        "capabilities": [],
-                        "error": type(exc).__name__,
-                    })
+                snapshot = {
+                    "provider": identity.provider,
+                    "platform": identity.platform,
+                    "account_id": identity.account_id,
+                    "status": "available",
+                    "capabilities": normalized,
+                    "error": "",
+                }
+            except BaseException as exc:
+                snapshot = {
+                    "provider": identity.provider,
+                    "platform": identity.platform,
+                    "account_id": identity.account_id,
+                    "status": "failed",
+                    "capabilities": [],
+                    "error": type(exc).__name__,
+                }
+            with self._lock:
+                if (self._adapters.get(key) is not adapter
+                        or self._identities.get(key) != identity):
+                    continue
+            snapshots.append(snapshot)
         return tuple(snapshots)
 
     def health_snapshot(self) -> tuple[dict[str, object], ...]:
