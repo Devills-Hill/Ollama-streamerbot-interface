@@ -821,6 +821,7 @@ class NativeActionFileWatcherScheduler:
         parts = self._parts(relative)
         fd, info = self._open_path(parts)
         result: dict[str, tuple[int, int, int, int]] = {}
+        scanned_entries = 0
         try:
             if stat.S_ISREG(info.st_mode):
                 if fnmatch.fnmatchcase(parts[-1], pattern):
@@ -834,8 +835,12 @@ class NativeActionFileWatcherScheduler:
                     for entry in entries:
                         if self._stop.is_set():
                             return
-                        if len(result) >= self.MAX_ENTRIES:
+                        # Bound all directory entries examined, not only
+                        # matching files; otherwise a directory containing
+                        # millions of non-matching names bypasses MAX_ENTRIES.
+                        if scanned_entries >= self.MAX_ENTRIES:
                             raise ValueError("Watcher scan exceeded its entry limit.")
+                        scanned_entries += 1
                         name = entry.name
                         if name in {".", ".."} or "/" in name or "\x00" in name:
                             continue
