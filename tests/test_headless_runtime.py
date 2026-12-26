@@ -3211,6 +3211,47 @@ class HeadlessRuntimeTests(unittest.TestCase):
             ))
             adapter.send_chat.assert_not_called()
 
+    def test_runtime_chat_rejects_malformed_provider_delivery_result(self):
+        runtime = self.make_runtime()
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        class Adapter:
+            is_connected = True
+            def send_chat(self, outbound):
+                return type("Result", (), {"status": "sent", "platform": "twitch"})()
+
+        runtime.native_twitch_adapter = Adapter()
+        self.assertFalse(runtime._send_runtime_message(
+            "must not be counted as sent", runtime.session_generation,
+        ))
+        entry = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual((entry["status"], entry["reason"]),
+                         ("unknown", "provider_invalid_delivery_result"))
+        runtime.native_action_service.shutdown()
+
+    def test_runtime_chat_rejects_mismatched_provider_platform_result(self):
+        from provider_contracts import DeliveryResult
+        runtime = self.make_runtime()
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+
+        class Adapter:
+            is_connected = True
+            def send_chat(self, outbound):
+                return DeliveryResult("twitch", "youtube", "sent")
+
+        runtime.native_twitch_adapter = Adapter()
+        self.assertFalse(runtime._send_runtime_message(
+            "must not be counted as sent", runtime.session_generation,
+        ))
+        entry = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual((entry["status"], entry["reason"]),
+                         ("unknown", "provider_invalid_delivery_result"))
+        runtime.native_action_service.shutdown()
+
     def test_native_chat_reply_rejects_non_twitch_destination_before_transport(self):
         with tempfile.TemporaryDirectory() as directory:
             settings = {
