@@ -2419,13 +2419,14 @@ class TwitchEventSubWebSocketClient:
                     "status": "scheduled" if attempts < 5 else "exhausted",
                 }
 
-    def _retry_unavailable_optional_subscriptions(self):
-        """Repair unavailable optional contracts with bounded exponential backoff."""
+    def _retry_unavailable_optional_subscriptions(self, max_families=1):
+        """Repair a bounded number of due optional families with exponential backoff."""
         session_id = self._session_id
         if not session_id or self._stop.is_set():
             return
         now = self._clock()
         max_attempts = 5
+        processed_families = 0
         for name, registration in tuple(self._optional_subscription_specs.items()):
             if self._stop.is_set():
                 return
@@ -2493,10 +2494,40 @@ class TwitchEventSubWebSocketClient:
                 "status": family_status, "reason": reasons[0] if reasons else "",
                 "events": merged,
             }
+            processed_families += 1
+            if processed_families >= max(1, int(max_families)):
+                return
+
+    def _optional_subscription_retry_due(self, now):
+        """Return whether any optional event contract is ready for recovery."""
+        for name, registration in tuple(self._optional_subscription_specs.items()):
+            current = self.optional_subscription_status.get(name, {})
+            events = current.get("events", {}) if isinstance(current, dict) else {}
+            for spec in registration[1]:
+                event_type = spec.get("type")
+                state = events.get(event_type)
+                if not isinstance(state, dict) or state.get("status") != "unavailable":
+                    continue
+                retry = self._optional_retry_state.get((name, event_type))
+                if retry is None or (
+                    retry.get("status") == "scheduled"
+                    and now >= retry.get("next_retry_at", now + 30.0)
+                ):
+                    return True
+        return False
+
+    def _required_chat_retry_due(self, now):
+        retry = self._required_chat_retry_state
+        return (
+            self.required_subscription_status.get("status") == "unavailable"
+            and retry.get("status") in {"manual_pending", "scheduled"}
+            and now >= retry.get("next_retry_at", 0.0)
+        )
 
     def _serve(self, sock):
         self._last_activity = self._clock()
-        next_optional_retry = self._clock() + 30.0
+        next_retry_check = self._clock() + 1.0
+        prefer_required = True
         while not self._stop.is_set():
             now = self._clock()
             if now - self._last_activity > self._keepalive_timeout:
@@ -2507,10 +2538,24 @@ class TwitchEventSubWebSocketClient:
             manual_retry = self._optional_retry_wakeup.is_set()
             if manual_retry:
                 self._optional_retry_wakeup.clear()
-            if manual_retry or (frame is None and now >= next_optional_retry):
+            now = self._clock()
+            required_due = self._required_chat_retry_due(now)
+            optional_due = self._optional_subscription_retry_due(now)
+            if not (manual_retry or required_due or optional_due or now >= next_retry_check):
+                continue
+            # One recovery unit per turn prevents a slow contract from starving
+            # the other queue. Optional turns process one family at a time.
+            if required_due and optional_due:
+                if prefer_required:
+                    self._retry_required_chat_subscription()
+                else:
+                    self._retry_unavailable_optional_subscriptions(max_families=1)
+                prefer_required = not prefer_required
+            elif required_due:
                 self._retry_required_chat_subscription()
-                self._retry_unavailable_optional_subscriptions()
-                next_optional_retry = self._clock() + 30.0
+            elif optional_due or manual_retry:
+                self._retry_unavailable_optional_subscriptions(max_families=1)
+            next_retry_check = self._clock() + 1.0
 
     def _run(self, on_status=None):
         self._worker_context.on_status = on_status or self.on_status
