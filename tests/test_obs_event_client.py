@@ -389,3 +389,30 @@ def test_obs_client_rejects_non_finite_timeout_and_backoff_values():
                     "localhost", 4455, "", connection_id="invalid-timeout",
                     on_event=lambda _event: None, **{option: value},
                 )
+
+
+def test_obs_connect_closes_socket_when_read_timeout_setup_fails():
+    import pytest
+
+    from obs_event_client import OBSWebSocketEventClient
+
+    class PartiallyConfiguredSocket:
+        closed = False
+
+        def settimeout(self, _timeout):
+            raise OSError("read timeout setup failed")
+
+        def close(self):
+            self.closed = True
+
+    connection = PartiallyConfiguredSocket()
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="timeout-setup",
+        on_event=lambda _event: None,
+        websocket_factory=lambda *_args, **_kwargs: connection,
+    )
+
+    with pytest.raises(OSError, match="read timeout setup failed"):
+        client._connect()
+
+    assert connection.closed is True

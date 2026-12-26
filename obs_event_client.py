@@ -180,7 +180,17 @@ class OBSWebSocketEventClient:
             f"ws://{url_host}:{self.port}", timeout=self.connect_timeout,
             enable_multithread=False, suppress_origin=True,
         )
-        connection.settimeout(self.read_timeout)
+        try:
+            connection.settimeout(self.read_timeout)
+        except Exception:
+            # _run() cannot clean up a socket until _connect() returns it.
+            # Retire partially configured transports here before propagating
+            # the original setup failure into the reconnect loop.
+            try:
+                connection.close()
+            except Exception:
+                pass
+            raise
         return connection
 
     def _identify(self, connection: Any) -> None:
