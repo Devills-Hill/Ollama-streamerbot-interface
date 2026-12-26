@@ -56,6 +56,45 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_message_required_roles_match_authoritative_twitch_roles(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-roles-1",
+            data={"text": "hello", "roles": ["moderator", "subscriber"]},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("moderator", "chat.message", config={"required_roles": ["moderator"]}),
+            action("both", "chat.message", config={"required_roles": ["moderator", "subscriber"]}),
+            action("vip", "chat.message", config={"required_roles": ["vip"]}),
+        ])), 2)
+        for invalid in ([], ["unknown"], ["vip", "vip"], ["moderator", 1],
+                        ["broadcaster", "moderator", "vip", "subscriber", "founder", "extra"]):
+            self.assertEqual(router.route(event, [
+                action("invalid", "chat.message", config={"required_roles": invalid}),
+            ]), [])
+        missing = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-roles-missing",
+            data={"text": "hello"},
+        )
+        self.assertEqual(router.route(missing, [
+            action("requires-moderator", "chat.message",
+                   config={"required_roles": ["moderator"]}),
+        ]), [])
+        malformed = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-roles-malformed",
+            data={"text": "hello", "roles": "moderator"},
+        )
+        self.assertEqual(router.route(malformed, [
+            action("requires-moderator", "chat.message",
+                   config={"required_roles": ["moderator"]}),
+        ]), [])
+
     def test_chat_message_first_message_filter_requires_authoritative_boolean(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
