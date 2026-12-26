@@ -1013,7 +1013,10 @@ function renderNativeTwitchEventSub(runtime){
  state.className="status "+(data.state==="connected"?"ok":(["authorization_error","authorization_revoked","stopped"].includes(data.state)?"bad":"loading"));
  const families=data.optional_subscription_status&&typeof data.optional_subscription_status==="object"?data.optional_subscription_status:{};
  const retryDetails=data.optional_subscription_retry_details&&typeof data.optional_subscription_retry_details==="object"?data.optional_subscription_retry_details:{};
- const recoveryHistory=Array.isArray(data.optional_recovery_history)?data.optional_recovery_history.slice(-32):[];
+ const sessionRecoveryHistory=Array.isArray(data.optional_recovery_history)?data.optional_recovery_history.slice(-32):[];
+ const lifetimeRecoveryHistory=Array.isArray(data.optional_recovery_history_archive)?data.optional_recovery_history_archive.slice(-128):sessionRecoveryHistory;
+ const historyScope=$("twitch-eventsub-history-scope");
+ const recoveryHistory=historyScope&&historyScope.value==="all"?lifetimeRecoveryHistory:sessionRecoveryHistory;
  const latestRecovery=new Map();
  recoveryHistory.forEach(entry=>{if(entry&&typeof entry.family==="string"&&typeof entry.event_type==="string")latestRecovery.set(entry.family+":"+entry.event_type,entry)});
  const fragments=document.createDocumentFragment();let unavailable=0;
@@ -1054,7 +1057,7 @@ function renderNativeTwitchEventSub(runtime){
    const list=document.createElement("ul");
    entries.forEach(item=>{
     const line=document.createElement("li");
-    const timestamp=Number(item.at)>0?new Date(Number(item.at)*1000).toLocaleTimeString():"time unavailable";
+    const recordedAt=Number(item.recorded_at);const timestamp=recordedAt>0?new Date(recordedAt*1000).toLocaleString():(Number(item.at)>0?new Date(Number(item.at)*1000).toLocaleTimeString():"time unavailable");
     line.textContent=(item.family||"unknown")+" / "+(item.event_type||"unknown")+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+" · "+timestamp+(item.reason?" · "+item.reason:"");
     list.appendChild(line);
    });
