@@ -980,3 +980,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 EventSub inventory contract:** each page is limited to 100 records; subscription IDs are unique across the full bounded traversal; metadata and cursors are bounded safe text; nested `*_user_id` condition values are numeric Twitch IDs; transport method is recognized and WebSocket session ownership is required. Unexpected pagination keys and inconsistent non-WebSocket session IDs are rejected. Verification deferred.
 
+
+**2026-12-26 EventSub conflict recovery contract:** `max_conflict_retries` applies independently to each desired subscription signature; `conflicts_recovered` remains the aggregate number of refresh/retry cycles across the call. A conflict is accepted only when a refreshed inventory contains the exact enabled contract; otherwise only that candidate consumes its bounded retry allowance.
+
