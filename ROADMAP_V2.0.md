@@ -4831,3 +4831,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 reconciliation outcomes — implemented, untested:** `reconcile_subscriptions()` now returns a per-desired-subscription `outcomes` ledger distinguishing already matched, newly created, recovered after a provider conflict, and still missing. A conflict is classified as recovered only from an exact enabled inventory match; ambiguous classification fails closed.
 
+
+
+**2026-12-26 P1 optional EventSub partial recovery — implemented, untested:** optional subscription setup now consumes the reconciliation outcome ledger per exact type/version/condition. Confirmed contracts are retained and never resubmitted; only an explicitly `missing` contract receives one bounded retry. Permanent failures remain isolated to that event type, while authentication, transient and shutdown failures still abort session setup. No tests/builds/compilation/browser/live-provider checks were run.
