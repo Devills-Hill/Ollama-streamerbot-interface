@@ -89,7 +89,7 @@ def _validate_provider_event_tree(value: Any) -> None:
 
 import requests
 
-from chat_message_utils import split_chat_message as split_chat_message_chunks
+from obs_event_client import OBSConnectionManager\n\nfrom chat_message_utils import split_chat_message as split_chat_message_chunks
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
 from personality import PersonalityEngine
 from character_continuity import load_curiosity_context, read_curiosity_store_file
