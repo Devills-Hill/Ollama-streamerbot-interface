@@ -5494,3 +5494,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS event envelope container validation
 - The native OBS event reader now rejects non-object WebSocket messages, missing/non-object event payloads, and missing eventData before field access or callback dispatch. Malformed protocol frames now fail through a deliberate validation error rather than incidental attribute/key errors.
 - Added malformed-container regression coverage. Tests not run.
+
+## 2026-12-26 — Bounded nested OBS event payloads
+- Native OBS ingress now validates nested dictionaries/lists iteratively with depth, node-count, per-container, key, string, integer and finite-float bounds before callback delivery.
+- Added malformed nested payload regression cases. Tests not run.
