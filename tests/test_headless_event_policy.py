@@ -800,6 +800,33 @@ def test_stable_event_key_uses_matching_provider_delivery_id():
     assert mismatched_provider is None
 
 
+def test_stable_event_key_scopes_native_provider_ids_to_authoritative_account():
+    account_a = stable_event_key("Twitch", "Follow", {
+        "meta": {"provider": "twitch", "account_id": "broadcaster-a", "delivery_id": "delivery-1"},
+    })
+    same_account = stable_event_key("twitch", "follow", {
+        "meta": {"provider": "Twitch", "account_id": "broadcaster-a", "delivery_id": "delivery-1"},
+    })
+    account_b = stable_event_key("Twitch", "Follow", {
+        "meta": {"provider": "twitch", "account_id": "broadcaster-b", "delivery_id": "delivery-1"},
+    })
+    assert account_a
+    assert account_a == same_account
+    assert account_a != account_b
+
+
+def test_stable_event_key_never_infers_provider_account_from_channel():
+    first = stable_event_key("Twitch", "Follow", {
+        "channel_id": "channel-a",
+        "meta": {"provider": "twitch", "delivery_id": "delivery-1"},
+    })
+    second = stable_event_key("Twitch", "Follow", {
+        "channel_id": "channel-b",
+        "meta": {"provider": "twitch", "delivery_id": "delivery-1"},
+    })
+    assert first == second
+
+
 def test_stable_event_key_falls_back_to_timestamp_and_canonical_payload():
     first = stable_event_key("Twitch", "Follow", {"userName": "Viewer"}, "2026-12-17T12:00:00Z")
     same = stable_event_key("twitch", "follow", {"userName": "Viewer"}, "2026-12-17T12:00:00Z")
