@@ -1,3 +1,7 @@
+## 2026-12-26 — Optional Twitch retry diagnostics projection
+- Exposed bounded per-event optional subscription retry state and recent/lifetime recovery outcomes through the adapter diagnostics and provider health API. The registry validates event/family identifiers, retry states, attempt counts, delays, safe failure categories, timestamps and durations before publishing; the dashboard's existing history renderer now receives the live data.
+- Tests not run.
+
 ## 2026-12-26 — Twitch recovery session-generation fencing
 - Required-chat recovery now captures its EventSub session ID and generation before reconciliation and rechecks ownership before applying either success or failure state. Results from a retired session are discarded, preventing stale provider responses from changing the replacement session's subscription health or retry history. Added a focused stale-session concurrency regression test. Tests not run.
 
