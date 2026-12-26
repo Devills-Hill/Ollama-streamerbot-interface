@@ -639,6 +639,12 @@ class ActionInvocationJournal:
                     raise ValueError("External idempotency archive identity conflicts with the journal.")
                 merged[key] = candidate
             records = sorted(merged.values(), key=lambda item: item["idempotency_key"])
+            # Historical archive-only tombstones survive local journal resets.
+            # Enforce the schema's record-count ceiling before publishing; a
+            # size-only check could otherwise write an archive that every
+            # subsequent strict reader rejects.
+            if len(records) > MAX_RECORDS:
+                raise ValueError("External idempotency archive exceeds its record limit.")
             exported_at = _now()
             archive_payload = {
                 "schema_version": 1,
