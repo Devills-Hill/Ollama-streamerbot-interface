@@ -724,6 +724,22 @@ class ActionStoreBackupRestoreTests(unittest.TestCase):
                 store.restore_backup(backup, 1)
             self.assertEqual(store.snapshot(), before)
 
+    def test_backup_size_limit_includes_integrity_envelope_on_export_and_restore(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            backup = store.export_backup()
+            full_size = len(json.dumps(backup, ensure_ascii=False, sort_keys=True,
+                                       separators=(",", ":"), allow_nan=False).encode("utf-8"))
+            with patch.object(action_definitions, "MAX_ACTION_STORE_BACKUP_BYTES", full_size - 1):
+                with self.assertRaisesRegex(ValueError, "exceeds the supported export size"):
+                    store.export_backup()
+                with self.assertRaisesRegex(ValueError, "exceeds the supported size"):
+                    store.preview_backup_restore(backup, 1)
+                with self.assertRaisesRegex(ValueError, "exceeds the supported size"):
+                    store.restore_backup(backup, 1)
+            self.assertEqual(store.snapshot()["revision"], 1)
+
 
 class ActionGroupImportPreviewTests(unittest.TestCase):
     def test_preview_reports_add_replace_skip_without_mutating_store(self):
