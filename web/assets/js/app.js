@@ -1259,7 +1259,20 @@ function renderNativeTwitchEventSub(runtime){
    pageSize.value=String([10,25,50,0].includes(savedPageSize)?savedPageSize:10);
    const previous=document.createElement("button");previous.type="button";previous.textContent="Previous";
    const next=document.createElement("button");next.type="button";next.textContent="Next";
-   controls.append(search,outcome,sort,pageSize,previous,next);section.appendChild(controls);
+   const exportCsv=document.createElement("button");exportCsv.type="button";exportCsv.textContent="Export CSV";
+   const exportJson=document.createElement("button");exportJson.type="button";exportJson.textContent="Export JSON";
+   const exportGroups=()=>{
+    const query=search.value.trim().toLocaleLowerCase();
+    const filtered=records.filter(group=>(!query||group.name.toLocaleLowerCase().includes(query))&&(outcome.value==="all"||group.trend?.result===outcome.value));
+    filtered.sort((a,b)=>sort.value==="name"?a.name.localeCompare(b.name):sort.value==="streak"?(b.trend?.current||0)-(a.trend?.current||0)||b.attempts-a.attempts:b.attempts-a.attempts||a.name.localeCompare(b.name));
+    return filtered.map(group=>({name:group.name,attempts:group.attempts,currentStreak:group.trend?.current??null,currentResult:group.trend?.result??null,previousStreak:group.trend?.previous??null,previousResult:group.trend?.previousResult??null,streakDelta:group.trend?.delta??null,successRatePercent:group.successRate,previousSuccessRatePercent:group.previousSuccessRate,averageDurationMs:group.averageDuration,previousAverageDurationMs:group.previousAverageDuration,previousPeriodAttempts:group.previousAttempts}));
+   };
+   const download=(payload,type,extension)=>{
+    const blob=new Blob([payload],{type});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="eventsub-recovery-"+pageKey+"-streaks-"+new Date().toISOString().slice(0,10)+"."+extension;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   };
+   exportCsv.addEventListener("click",()=>{const rows=exportGroups(),columns=["name","attempts","currentStreak","currentResult","previousStreak","previousResult","streakDelta","successRatePercent","previousSuccessRatePercent","averageDurationMs","previousAverageDurationMs","previousPeriodAttempts"];const csv=[columns,...rows.map(row=>columns.map(key=>row[key]??""))].map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\\r\\n");download(csv,"text/csv;charset=utf-8","csv")});
+   exportJson.addEventListener("click",()=>download(JSON.stringify({type:pageKey+"-streak-breakdown",generatedAt:new Date().toISOString(),filters:{query:search.value.trim(),outcome:outcome.value,sort:sort.value},groups:exportGroups()},null,2),"application/json;charset=utf-8","json"));
+   controls.append(search,outcome,sort,pageSize,previous,next,exportCsv,exportJson);section.appendChild(controls);
    const count=document.createElement("p");count.className="muted";count.setAttribute("role","status");section.appendChild(count);
    const list=document.createElement("ul");section.appendChild(list);
    const render=()=>{
