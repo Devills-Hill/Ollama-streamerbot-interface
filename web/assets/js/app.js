@@ -8166,46 +8166,64 @@ This overwrites saved policies with the live scheduler values. The running sched
     finally{archiveReviewButton.disabled=false}
    });
    archiveHistorySection.append(archiveReviewButton,archiveReviewStatus);
-   try{
-    const archiveHistory=await api("/api/v1/actions/invocations/idempotency-archive/history?limit=100");
-    if(archiveHistory.status==="not_configured"){
-     archiveHistoryNote.textContent="No external idempotency archive is configured; archive-only history is unavailable.";
-    }else{
+   const archiveFilters=document.createElement("div");archiveFilters.style.display="flex";archiveFilters.style.gap="8px";archiveFilters.style.flexWrap="wrap";
+   const statusFilter=document.createElement("select");
+   for(const [value,label] of [["all","All execution states"],["ambiguous","Ambiguous (pending/running)"],["terminal","Terminal archive records"]]){const option=document.createElement("option");option.value=value;option.textContent=label;statusFilter.append(option);}
+   const assessmentFilter=document.createElement("select");
+   for(const [value,label] of [["all","All assessment states"],["assessed","Previously assessed"],["unassessed","Not yet assessed"]]){const option=document.createElement("option");option.value=value;option.textContent=label;assessmentFilter.append(option);}
+   archiveFilters.append(statusFilter,assessmentFilter);archiveHistorySection.append(archiveFilters);
+   const archivePageSummary=document.createElement("p");archivePageSummary.className="muted";
+   const archiveRows=document.createElement("div");
+   const archivePager=document.createElement("div");archivePager.style.display="flex";archivePager.style.gap="8px";
+   const previousPageButton=document.createElement("button");previousPageButton.type="button";previousPageButton.textContent="Previous";
+   const nextPageButton=document.createElement("button");nextPageButton.type="button";nextPageButton.textContent="Next";
+   archivePager.append(previousPageButton,nextPageButton);
+   archiveHistorySection.append(archivePageSummary,archiveRows,archivePager);
+   let archiveOffset=0;let archiveLimit=50;let archiveTotal=0;
+   const loadArchiveHistory=async(offset)=>{
+    archiveRows.replaceChildren();archivePageSummary.textContent="Loading verified archive history…";
+    previousPageButton.disabled=true;nextPageButton.disabled=true;
+    const params=new URLSearchParams({limit:String(archiveLimit),offset:String(offset),status:statusFilter.value,assessment:assessmentFilter.value});
+    try{
+     const archiveHistory=await api("/api/v1/actions/invocations/idempotency-archive/history?"+params.toString());
+     if(archiveHistory.status==="not_configured"){archiveHistoryNote.textContent="No external idempotency archive is configured; archive-only history is unavailable.";archivePageSummary.textContent="Not configured.";return;}
+     archiveOffset=archiveHistory.offset||0;archiveTotal=archiveHistory.total||0;
      const archiveRecords=Array.isArray(archiveHistory.records)?archiveHistory.records:[];
-     const count=document.createElement("p");count.className="muted";
-     count.textContent=(archiveHistory.total??archiveRecords.length)+" archive-only identities · "+(archiveHistory.returned??archiveRecords.length)+" shown · verification "+archiveHistory.status+".";
-     archiveHistorySection.append(count);
+     archivePageSummary.textContent=archiveTotal+" matching identities · showing "+(archiveRecords.length?archiveOffset+1:0)+"–"+(archiveOffset+archiveRecords.length)+" · verification "+archiveHistory.status+".";
      for(const archived of archiveRecords){
-      const row=document.createElement("p");row.className="muted";
-      row.textContent="Event "+String(archived.idempotency_key||"").slice(0,32)+"… · "+archived.status+(archived.archived_status?" (archived "+archived.archived_status+")":"")+" · action "+archived.action_id+" · job "+archived.job_id+" · created "+archived.created_at;
-      archiveHistorySection.append(row);
+      const row=document.createElement("div");row.className="card";row.style.margin="8px 0";
+      const detail=document.createElement("p");detail.className="muted";
+      detail.textContent="Event "+String(archived.idempotency_key||"").slice(0,32)+"… · "+archived.status+(archived.archived_status?" (archived "+archived.archived_status+")":"")+" · action "+archived.action_id+" · job "+archived.job_id+" · created "+archived.created_at;
+      row.append(detail);
       if(archived.operator_assessment&&typeof archived.operator_assessment==="object"){
        const priorAssessment=document.createElement("p");priorAssessment.className="muted";
        priorAssessment.textContent="Previously assessed: "+String(archived.operator_assessment.assessment||"unknown")+" · audit sequence "+String(archived.operator_assessment.audit_sequence||"unknown")+" · "+String(archived.operator_assessment.recorded_at||"timestamp unavailable")+". Operator assertion; not independently verified. A new assessment is not offered for this identity.";
-       archiveHistorySection.append(priorAssessment);
+       row.append(priorAssessment);
       }else if(archived.archived_status==="pending"||archived.archived_status==="running"){
        const assessmentControls=document.createElement("div");assessmentControls.style.display="flex";assessmentControls.style.gap="8px";assessmentControls.style.alignItems="center";assessmentControls.style.flexWrap="wrap";
        const assessmentSelect=document.createElement("select");
-       for(const [value,label] of [["outcome_unknown","Outcome still unknown"],["operator_reports_completed","Operator reports completed"],["operator_reports_not_executed","Operator reports not executed"]]){
-        const option=document.createElement("option");option.value=value;option.textContent=label;assessmentSelect.append(option);
-       }
+       for(const [value,label] of [["outcome_unknown","Outcome still unknown"],["operator_reports_completed","Operator reports completed"],["operator_reports_not_executed","Operator reports not executed"]]){const option=document.createElement("option");option.value=value;option.textContent=label;assessmentSelect.append(option);}
        const assessButton=document.createElement("button");assessButton.type="button";assessButton.textContent="Record assessment";
        const assessmentStatus=document.createElement("span");assessmentStatus.className="muted";
        assessButton.addEventListener("click",async()=>{
         assessButton.disabled=true;assessmentSelect.disabled=true;assessmentStatus.textContent="Recording hash-chained assessment…";
-        try{
-         const result=await api("/api/v1/actions/invocations/idempotency-archive/assess",{method:"POST",body:JSON.stringify({confirmation:"ASSESS_ARCHIVE_ONLY_INVOCATION",idempotency_key:archived.idempotency_key,assessment:assessmentSelect.value})});
-         assessmentStatus.textContent="Recorded · audit sequence "+result.audit_sequence+" · identity SHA-256 "+result.identity_sha256+". Operator assertion only; not independently verified. Replay remains disabled.";
-        }catch(error){assessmentStatus.textContent="Assessment failed: "+error.message;assessButton.disabled=false;assessmentSelect.disabled=false;}
+        try{const result=await api("/api/v1/actions/invocations/idempotency-archive/assess",{method:"POST",body:JSON.stringify({confirmation:"ASSESS_ARCHIVE_ONLY_INVOCATION",idempotency_key:archived.idempotency_key,assessment:assessmentSelect.value})});assessmentStatus.textContent="Recorded · audit sequence "+result.audit_sequence+" · identity SHA-256 "+result.identity_sha256+". Operator assertion only; not independently verified. Replay remains disabled.";await loadArchiveHistory(archiveOffset);}
+        catch(error){assessmentStatus.textContent="Assessment failed: "+error.message;assessButton.disabled=false;assessmentSelect.disabled=false;}
        });
-       assessmentControls.append(assessmentSelect,assessButton,assessmentStatus);archiveHistorySection.append(assessmentControls);
+       assessmentControls.append(assessmentSelect,assessButton,assessmentStatus);row.append(assessmentControls);
       }
-     if(archiveHistory.truncated===true){const cap=document.createElement("p");cap.className="muted";cap.textContent="Showing the newest 100 archive-only identities. The full archive remains unchanged.";archiveHistorySection.append(cap);}
-     if(!archiveRecords.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No archive-only identities are currently present.";archiveHistorySection.append(empty);}
-    }
-   }catch(archiveError){
-    const unavailable=document.createElement("p");unavailable.className="muted";unavailable.textContent="Archive-only history unavailable: "+archiveError.message+" No recovery action was attempted.";archiveHistorySection.append(unavailable);
-   }
+      archiveRows.append(row);
+     }
+     if(!archiveRecords.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No archive-only identities match these filters.";archiveRows.append(empty);}
+     previousPageButton.disabled=archiveOffset<=0;nextPageButton.disabled=!archiveHistory.has_more;
+     archivePager.hidden=archiveTotal<=archiveLimit&&archiveOffset===0;
+    }catch(error){archivePageSummary.textContent="Archive-only history unavailable: "+error.message+" No recovery action was attempted.";}
+   };
+   statusFilter.addEventListener("change",()=>loadArchiveHistory(0));
+   assessmentFilter.addEventListener("change",()=>loadArchiveHistory(0));
+   previousPageButton.addEventListener("click",()=>loadArchiveHistory(Math.max(0,archiveOffset-archiveLimit)));
+   nextPageButton.addEventListener("click",()=>loadArchiveHistory(archiveOffset+archiveLimit));
+   await loadArchiveHistory(0);
    invocationRoot.append(archiveHistorySection);
    const capacity=data.capacity&&typeof data.capacity==="object"?data.capacity:{};
    const summary=document.createElement("p");summary.className="muted";
