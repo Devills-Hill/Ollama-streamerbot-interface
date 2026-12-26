@@ -7,6 +7,7 @@ its scan depth, entries, file reads and submitted events.
 from __future__ import annotations
 
 import fnmatch
+import fcntl
 import hashlib
 import hmac
 import json
@@ -57,10 +58,43 @@ class NativeActionFileWatcherScheduler:
         self._outbox_path = (self.file_root.parent / ".action-file-watcher-outbox.json") if self.file_root is not None else None
         self._outbox_revision = 0
         self._outbox_records: dict[str, dict[str, Any]] = {}
+        self._process_lock_fd: int | None = None
+        self._process_lock_path = (self.file_root.parent / ".action-file-watcher.lock") if self.file_root is not None else None
         self._outbox_recovered_unknown = 0
         self._last_error = ""
         self._events_submitted = 0
         self._events_rejected = 0
+
+    def _acquire_process_lock(self) -> None:
+        """Enforce one watcher owner per shared checkpoint/outbox directory."""
+        if self._process_lock_fd is not None or self._process_lock_path is None:
+            return
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+        fd = os.open(self._process_lock_path, flags, 0o600)
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or (os.name == "posix" and
+                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
+                raise RuntimeError("Watcher process lock file is unsafe.")
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError("Another process already owns this file-watcher state directory.") from exc
+            self._process_lock_fd = fd
+            fd = -1
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
+    def _release_process_lock(self) -> None:
+        fd = self._process_lock_fd
+        self._process_lock_fd = None
+        if fd is not None:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
 
     def _open_root(self) -> int:
         directory = getattr(os, "O_DIRECTORY", 0)
@@ -510,22 +544,30 @@ class NativeActionFileWatcherScheduler:
                 if self._stop.is_set():
                     raise RuntimeError("File watcher is still stopping.")
                 return
-            restored_snapshots = self._load_checkpoint()
-            self._load_outbox()
-            if self._root_fd is None:
-                self._root_fd = self._open_root()
-            self._generation += 1
-            self._stop.clear()
-            self._safety = safety_check
-            self._snapshots = restored_snapshots
-            self._thread = threading.Thread(target=self._run, name="native-action-file-watchers", daemon=True)
+            self._acquire_process_lock()
             try:
-                self._thread.start()
+                restored_snapshots = self._load_checkpoint()
+                self._load_outbox()
+                if self._root_fd is None:
+                    self._root_fd = self._open_root()
+                self._generation += 1
+                self._stop.clear()
+                self._safety = safety_check
+                self._snapshots = restored_snapshots
+                self._thread = threading.Thread(target=self._run, name="native-action-file-watchers", daemon=True)
+                try:
+                    self._thread.start()
+                except BaseException:
+                    self._thread = None
+                    self._stop.set()
+                    os.close(self._root_fd)
+                    self._root_fd = None
+                    raise
             except BaseException:
-                self._thread = None
-                self._stop.set()
-                os.close(self._root_fd)
-                self._root_fd = None
+                if self._root_fd is not None:
+                    os.close(self._root_fd)
+                    self._root_fd = None
+                self._release_process_lock()
                 raise
 
     @staticmethod
@@ -925,6 +967,7 @@ class NativeActionFileWatcherScheduler:
                 if self._root_fd is not None:
                     os.close(self._root_fd)
                     self._root_fd = None
+                self._release_process_lock()
         return stopped
 
     def snapshot(self) -> dict[str, Any]:
