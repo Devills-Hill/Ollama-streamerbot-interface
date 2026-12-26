@@ -402,10 +402,25 @@ class StreamerBotConnection:
             "raw": normalized.raw,
         })
 
+    def _retire_socket_generation(self, session_socket: Any,
+                                   session_generation: int | None) -> Any | None:
+        """Detach a socket only while its worker still owns the active generation."""
+        if session_generation is None:
+            return None
+        with self._send_lock:
+            if (self._socket is not session_socket
+                    or self._socket_generation != session_generation):
+                return None
+            self.connected.clear()
+            current, self._socket = self._socket, None
+            self._socket_generation += 1
+            return current
+
     def _run(self, on_status: Callable[[str], None] | None = None) -> None:
         delay = self.reconnect_min
         while not self.stop_event.is_set():
             session_generation = None
+            session_socket = None
             try:
                 self._status("Connecting", on_status)
                 new_socket = websocket.create_connection(
@@ -414,6 +429,7 @@ class StreamerBotConnection:
                 with self._send_lock:
                     self._socket_generation += 1
                     session_generation = self._socket_generation
+                    session_socket = new_socket
                     self._socket = new_socket
                 if self.stop_event.is_set():
                     raise ConnectionError("Streamer.bot connection was stopped during connect.")
@@ -434,8 +450,8 @@ class StreamerBotConnection:
                 if self.stop_event.is_set():
                     raise ConnectionError("Streamer.bot connection was stopped during subscription.")
                 self.connected.set()
-                session_socket = self._socket
-                session_generation = self._socket_generation
+                # Keep the socket and generation captured at installation;
+                # all handshake and receive work belongs to this worker token.
                 delay = self.reconnect_min
                 self._status("Connected", on_status)
                 self._log("Streamer.bot event subscriptions acknowledged")
@@ -462,19 +478,14 @@ class StreamerBotConnection:
                     self.stop_event.wait(delay)
                     delay = min(delay * 2, self.reconnect_max)
             finally:
-                self.connected.clear()
+                current = self._retire_socket_generation(
+                    session_socket, session_generation
+                )
                 if session_generation is not None:
                     self._fail_pending_requests(
                         "Streamer.bot disconnected",
                         expected_generation=session_generation,
                     )
-                with self._send_lock:
-                    if (session_generation is not None
-                            and self._socket_generation == session_generation):
-                        current, self._socket = self._socket, None
-                        self._socket_generation += 1
-                    else:
-                        current = None
                 if current is not None:
                     try:
                         current.close()
