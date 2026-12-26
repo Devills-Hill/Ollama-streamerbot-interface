@@ -4987,3 +4987,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 **2026-12-26 EventSub recovery-history pagination:** Added configurable 10/25/50/100-record pages with previous/next navigation, bounded page state, and a visible range/count indicator. Pagination affects the dashboard list only; CSV and JSON continue to export every filtered record, and JSON metadata records the selected page size.
 
 **2026-12-26 Grouped EventSub streak pagination:** Family and family/event streak breakdowns now paginate independently with 10/25/50/show-all page sizes, previous/next controls, range indicators and per-breakdown page state. Search, outcome and sort changes reset the relevant page; shrinking results clamp the page.
+
+- Grouped EventSub recovery streak breakdowns support filtered CSV and JSON exports across all matching groups, independent of pagination.
