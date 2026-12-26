@@ -130,6 +130,8 @@ def build_command_context(data: dict[str, Any], random_values: dict[str, Any] | 
         "event_type": "Command.Triggered",
         "command": event.get("command") or "",
         "user": user.get("display") or user.get("name") or "",
+        "user_name": user.get("name") or "",
+        "user_type": user.get("type") or "",
         "user_id": user.get("id") or "",
         "user_role": user.get("role"),
         "user_subscribed": user.get("subscribed"),
