@@ -3570,8 +3570,14 @@ class Handler(BaseHTTPRequestHandler):
                     ))
             except (ValueError, TypeError):
                 self.send_json(400, {"error": "History filters or pagination values are invalid."})
-        elif self.path == "/api/v1/commands-redeems":
+        elif request_target.path == "/api/v1/commands-redeems":
             try:
+                query = parse_qs(request_target.query, strict_parsing=True)
+                if set(query) - {"refresh_rewards"} or any(len(values) != 1 for values in query.values()):
+                    raise ValueError("Commands and redeems query is invalid.")
+                refresh_rewards = query.get("refresh_rewards", ["0"])[0]
+                if refresh_rewards not in {"0", "1"}:
+                    raise ValueError("Reward refresh flag is invalid.")
                 stored = COMMAND_REDEEM_PROFILE_STORE.snapshot()
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
@@ -3599,7 +3605,7 @@ class Handler(BaseHTTPRequestHandler):
                 reward_loader = getattr(native_adapter, "list_custom_rewards", None)
                 if callable(reward_loader):
                     try:
-                        discovered_redeems = reward_loader()
+                        discovered_redeems = reward_loader(force_refresh=refresh_rewards == "1")
                         redeem_discovery = "helix"
                         redeem_note = ""
                     except Exception as exc:
