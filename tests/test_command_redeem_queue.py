@@ -16,6 +16,25 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         self.assertEqual(dispatch.submit("", {}, {})[1], "provider_event_id_required")
         self.assertEqual(dispatch.submit(None, {}, {})[1], "provider_event_id_required")
 
+    def test_delivery_identity_must_be_canonical_bounded_plain_text(self):
+        dispatch = BoundedDispatchQueue()
+        class TextSubclass(str):
+            pass
+        invalid = (
+            " leading", "trailing ", "control\\n", "delete\\x7f",
+            "surrogate\\ud800", "x" * 257, TextSubclass("subclass-id"),
+        )
+        for event_id in invalid:
+            with self.subTest(event_id=repr(event_id)):
+                self.assertEqual(dispatch.submit(event_id, {}, {}),
+                                 (False, "provider_event_id_required"))
+        self.assertEqual(dispatch.size, 0)
+        self.assertEqual(dispatch.submit("canonical-id", {}, {}),
+                         (True, "queued"))
+        self.assertFalse(dispatch.release_event_id(" canonical-id"))
+        self.assertTrue(dispatch.run_one(lambda _: None))
+        self.assertTrue(dispatch.release_event_id("canonical-id"))
+
     def test_queue_is_bounded_and_producer_does_not_block(self):
         dispatch = BoundedDispatchQueue(maxsize=1)
         self.assertTrue(dispatch.submit("event-1", {"id": "p"}, {})[0])
