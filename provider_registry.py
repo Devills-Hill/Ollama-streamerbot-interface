@@ -608,6 +608,44 @@ class ProviderRegistry:
                             "socket_close_error_types": close_error_types,
                             "shutdown_detail": shutdown_detail,
                         }
+                        recovery_history = candidate.get("required_chat_recovery_history")
+                        if isinstance(recovery_history, list) and len(recovery_history) <= 32:
+                            safe_history = []
+                            valid_history = True
+                            for item in recovery_history:
+                                if not isinstance(item, dict):
+                                    valid_history = False
+                                    break
+                                generation = item.get("session_generation")
+                                event_type = item.get("event_type")
+                                outcome = item.get("result")
+                                attempt = item.get("attempt")
+                                reason = item.get("reason")
+                                recorded_at = item.get("at")
+                                if not (
+                                    type(generation) is int and 0 <= generation <= 1_000_000_000
+                                    and event_type == "channel.chat.message"
+                                    and outcome in {"recovered", "failed"}
+                                    and type(attempt) is int and 1 <= attempt <= 5
+                                    and isinstance(reason, str) and len(reason) <= 80
+                                    and (not reason or reason.isalnum())
+                                    and ((outcome == "recovered" and not reason)
+                                         or (outcome == "failed" and bool(reason)))
+                                    and type(recorded_at) in {int, float}
+                                    and 0 <= recorded_at <= 1_000_000_000_000
+                                ):
+                                    valid_history = False
+                                    break
+                                safe_history.append({
+                                    "session_generation": generation,
+                                    "event_type": event_type,
+                                    "result": outcome,
+                                    "attempt": attempt,
+                                    "reason": reason,
+                                    "at": recorded_at,
+                                })
+                            if valid_history:
+                                detail["required_chat_recovery_history"] = safe_history
             redemption_detail = None
             try:
                 reader = getattr(adapter, "redemption_reconciliation_health", None)
