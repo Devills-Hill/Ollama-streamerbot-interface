@@ -288,6 +288,7 @@ class NativeTwitchProviderAdapter:
         if type(redemption_reconcile_interval) is not int or not 30 <= redemption_reconcile_interval <= 86400:
             raise ValueError("Redemption reconciliation interval must be 30 to 86400 seconds.")
         self._redemption_reconcile_interval = redemption_reconcile_interval
+        self._redemption_reconcile_cursor = 0
         self._redemption_reconcile_stop = threading.Event()
         self._redemption_reconcile_thread = None
         self._redemption_reconcile_lock = threading.RLock()
@@ -920,14 +921,22 @@ class NativeTwitchProviderAdapter:
             raise PermissionError("The broadcaster grant lacks redemption-read authorization.")
         # Bound each scheduled pass to one API-sized work unit so shutdown and
         # subsequent passes remain responsive even with a large local history.
-        tracked = self._redemption_status_store.tracked()[:batch_size]
+        tracked = self._redemption_status_store.tracked()
         grouped = {}
         for item in tracked:
             grouped.setdefault(item["reward_id"], []).append(item["redemption_id"])
+        # One Helix request per pass; rotate reward IDs so a large catalog
+        # cannot monopolize the worker or delay clean shutdown.
+        reward_ids = sorted(grouped)
+        if reward_ids:
+            reward_id = reward_ids[self._redemption_reconcile_cursor % len(reward_ids)]
+            self._redemption_reconcile_cursor += 1
+            grouped = {reward_id: grouped[reward_id][:batch_size]}
+        else:
+            grouped = {}
         result = {"checked": 0, "reconciled": 0, "unchanged": 0, "missing": 0}
         for reward_id, redemption_ids in grouped.items():
-            for offset in range(0, len(redemption_ids), batch_size):
-                batch = redemption_ids[offset:offset + batch_size]
+            batch = redemption_ids[:batch_size]
                 params = [("broadcaster_id", self.broadcaster_user_id), ("reward_id", reward_id)]
                 params.extend(("id", redemption_id) for redemption_id in batch)
                 try:
@@ -987,7 +996,7 @@ class NativeTwitchProviderAdapter:
                         result["reconciled"] += 1
                     elif applied == "unchanged":
                         result["unchanged"] += 1
-                result["missing"] += len(set(batch) - found)
+            result["missing"] += len(set(batch) - found)
         return result
 
     def capabilities(self) -> list[Capability]:
