@@ -165,6 +165,8 @@ class NativeDispatchService:
             result = {"profiles": [dict(item) for item in items[:2000]],
                       "tracked_profiles": len(items),
                       "queue_depth": self.queue.size,
+                      "queue_capacity": self.queue.capacity,
+                      "queue_dropped": self.queue.dropped,
                       "worker_count": worker_count,
                       "worker_status": ("stopping" if worker_draining else
                                         "running" if worker_count else "stopped"),
