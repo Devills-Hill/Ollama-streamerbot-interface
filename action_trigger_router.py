@@ -1103,7 +1103,13 @@ class NativeActionTriggerRouter:
                      json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":")))
                     for action_id, context in matches
                 ]
-                new_keys = [claim_key for _, _, claim_key in candidates if claim_key not in self._seen]
+                # Multiple enabled definitions can share an action ID in
+                # a malformed/stale snapshot. Capacity is per delivery/action
+                # identity, not per duplicate definition row.
+                new_keys = list(dict.fromkeys(
+                    claim_key for _, _, claim_key in candidates
+                    if claim_key not in self._seen
+                ))
                 while len(self._seen) + len(new_keys) > self.max_seen_deliveries:
                     evictable = next((item for item in self._seen if item not in self._inflight), None)
                     if evictable is None:
