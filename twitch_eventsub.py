@@ -1255,6 +1255,12 @@ class TwitchEventSubSubscriptionClient:
         check_shutdown()
         plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
         created = []
+        outcomes = [
+            {"type": item["desired"]["type"], "version": item["desired"]["version"],
+             "condition": item["desired"]["condition"], "status": "matched",
+             "subscription_id": item["subscription_id"]}
+            for item in plan["matched"]
+        ]
         # Keep locally acknowledged creations authoritative during this call.
         # A concurrent provider inventory refresh may lag behind a successful
         # create; dropping those records could make the final plan report a
@@ -1286,6 +1292,11 @@ class TwitchEventSubSubscriptionClient:
                     }
                     confirmed_created_inventory.append(confirmed_record)
                     inventory.append(confirmed_record)
+                    outcomes.append({
+                        "type": candidate["type"], "version": candidate["version"],
+                        "condition": candidate["condition"], "status": "created",
+                        "subscription_id": result["subscription_id"],
+                    })
                     break
                 except TwitchEventSubShutdownError:
                     raise
@@ -1305,19 +1316,49 @@ class TwitchEventSubSubscriptionClient:
                     refreshed = plan_subscription_reconciliation(
                         desired, inventory, session_id=session_id,
                     )
+                    recovered_match = next((
+                        item for item in refreshed["matched"]
+                        if item["desired"]["type"] == candidate["type"]
+                        and item["desired"]["version"] == candidate["version"]
+                        and item["desired"]["condition"] == candidate["condition"]
+                    ), None)
+                    if recovered_match is not None:
+                        outcomes.append({
+                            "type": candidate["type"], "version": candidate["version"],
+                            "condition": candidate["condition"], "status": "matched_after_conflict",
+                            "subscription_id": recovered_match["subscription_id"],
+                        })
+                        break
+                    # A conflict without an exact enabled inventory match is
+                    # not success; retry only this candidate within its budget.
                     if any(item["type"] == candidate["type"]
                            and item["version"] == candidate["version"]
                            and item["condition"] == candidate["condition"]
                            for item in refreshed["missing"]):
-                        # The conflict was not resolved to an enabled exact match.
                         if candidate_conflicts >= max_conflict_retries:
                             raise
                         continue
-                    break
+                    raise TwitchEventSubError(
+                        "EventSub conflict recovery could not classify the desired subscription."
+                    )
         final_plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
+        outcome_keys = {
+            (item["type"], item["version"],
+             __import__("json").dumps(item["condition"], sort_keys=True, separators=(",", ":")))
+            for item in outcomes
+        }
+        for item in final_plan["missing"]:
+            key = (item["type"], item["version"],
+                   __import__("json").dumps(item["condition"], sort_keys=True, separators=(",", ":")))
+            if key not in outcome_keys:
+                outcomes.append({
+                    "type": item["type"], "version": item["version"],
+                    "condition": item["condition"], "status": "missing",
+                })
         return {"matched": final_plan["matched"], "missing": final_plan["missing"],
                 "stale": final_plan["stale"], "unrelated": final_plan["unrelated"],
-                "created": created, "conflicts_recovered": conflicts}
+                "created": created, "outcomes": outcomes,
+                "conflicts_recovered": conflicts}
 
     def subscribe_chat_messages(self, *, broadcaster_user_id: str, bot_user_id: str,
                                 session_id: str) -> dict[str, str]:
