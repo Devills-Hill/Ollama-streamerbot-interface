@@ -1,0 +1,92 @@
+# Twitch trigger contract gap audit — P3
+
+**Source:** supplied `streambot.web-main.zip`, `docs/streamerbot/3.api/2.triggers/twitch/`  
+**Review date:** 2026-12-26  
+**Scope:** 131 Twitch trigger Markdown pages. This is a page-level metadata census and native routing gap review, not runtime acceptance or exact provider-contract verification.
+
+## Source census
+
+The 131 pages declare 689 page-local variable entries, 229 common-variable references and 25 parameter declarations. The metadata parser found no YAML frontmatter parse errors. Five pages are explicitly marked removed in version 1.0.0 and must not be presented as current capabilities:
+
+- Ads / Ad Mid-Roll
+- Community Goal / Ended
+- Community Goal / Contribution
+- Connections / Broadcaster PubSub Disconnected
+- Connections / Broadcaster PubSub Connected
+
+The remaining 126 pages are not thereby all executable EventSub capabilities; some are local service, UI, extension, or lifecycle events, and documentation metadata alone does not establish a current provider transport.
+
+| Source category | Pages | Local variables | Common-variable references | Parameters |
+|---|---:|---:|---:|---:|
+| Ads | 3 | 10 | 3 | 0 |
+| Channel | 4 | 9 | 5 | 0 |
+| Channel Goal | 3 | 19 | 3 | 0 |
+| Channel Power-Ups | 1 | 0 | 2 | 1 |
+| Channel Reward | 3 | 31 | 7 | 3 |
+| Charity | 4 | 43 | 4 | 1 |
+| Chat | 20 | 23 | 33 | 5 |
+| Community Goal | 2 | 20 | 4 | 0 |
+| Connections | 9 | 0 | 9 | 0 |
+| Emotes | 4 | 8 | 4 | 0 |
+| General | 4 | 15 | 8 | 0 |
+| Guest Star | 4 | 21 | 5 | 1 |
+| Hype Train | 4 | 101 | 6 | 1 |
+| Moderation | 25 | 97 | 43 | 0 |
+| Polls | 5 | 93 | 5 | 0 |
+| Predictions | 5 | 61 | 5 | 0 |
+| Pyramid | 2 | 9 | 4 | 0 |
+| Raid | 4 | 18 | 5 | 1 |
+| Shared Chat | 17 | 71 | 57 | 1 |
+| Subscriptions | 8 | 40 | 17 | 10 |
+| **Total** | **131** | **689** | **229** | **25** |
+
+The 689 variable entries are declarations, not a guarantee that every value is present on every event. Preserve conditional/dynamic fields and common-variable dependencies separately. Missing page version is unknown, not version zero.
+
+## Current native trigger and EventSub evidence
+
+The current native trigger catalogue contains 16 trigger types. The normalized router accepts 16 event keys, but several are synthetic/local aliases rather than distinct Twitch provider subscriptions.
+
+Current provider-backed Twitch intake is bounded to:
+- Chat messages.
+- Structured chat notifications only for the supported raid notice variants.
+- Stream online/offline.
+- Follow.
+- Channel Points reward redemption and redemption update.
+- Incoming raid.
+- Ad break begin.
+- Four subscription EventSub families: subscribe, subscription gift, subscription message and subscription end.
+
+The router exposes corresponding native trigger families for chat message/command, follow, subscription, raid, reward redemption/update, ad-break begin and stream lifecycle. Quote added/shown and custom events are application-generated events, not Twitch EventSub coverage. Timer, file-tail and manual triggers are application-owned sources.
+
+## Major documented families without dedicated native parity
+
+The current trigger catalogue/router does not establish dedicated parity for the following documented Twitch trigger families:
+
+- Channel goals, charity campaigns, hype trains, polls and predictions.
+- Guest Star lifecycle.
+- Most moderation lifecycle events (timeouts, bans, VIP, suspicious users, unban requests, permitted terms, shield mode, warnings).
+- Detailed ads events beyond ad-break begin.
+- First Words, Watch Streak, Cheer, whispers and other chat subtypes beyond normalized chat messages.
+- Broadcaster/bot connection lifecycle and emote-provider events.
+- Community goals and channel power-ups.
+- Detailed shared-chat session, moderation and subscription events beyond the supported structured raid notice.
+- Granular subscription semantics such as gift bombs, paid/Prime upgrades, pay-it-forward and sub-counter rollover.
+- Raid send/start/cancel variants distinct from incoming raid.
+
+A generic normalized event, generic chat notification, or broad subscription trigger must not be treated as proof of the specific legacy trigger's variables, aggregation windows, filters or lifecycle semantics.
+
+## Required next work
+
+1. Review the 9 OBS Studio trigger pages and compare them with the current OBS integration/capability boundary.
+2. Build the per-page active trigger disposition matrix for Core + Twitch + OBS, retaining source path, title, version, parameter declarations, local variables, common-variable references, removed/WIP state and explicit gaps.
+3. For each supported provider family, reconcile documented fields against EventSub subscription type/version, authorization owner/scope, normalized event model, router, trigger schema and editor.
+4. Implement only the highest-priority supported gaps after the active trigger matrix is complete; unsupported host/third-party capabilities must remain explicitly unavailable.
+5. Keep tests, builds, browser checks and live-provider acceptance deferred until the owner authorizes verification.
+
+## Evidence inspected
+
+- All 131 Twitch trigger Markdown files and their YAML frontmatter in the supplied archive.
+- Current `trigger_catalogue.py`, `action_trigger_router.py` and `twitch_eventsub.py` on `develop`.
+- Existing `TWITCH_SUBSCRIBER_SUBACTION_TRIGGER_CONTRACT_GAPS.md` and related Twitch sub-action gap audits.
+
+No runtime source changed and no tests/builds/browser/live-provider checks were run.
