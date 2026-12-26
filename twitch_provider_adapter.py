@@ -293,7 +293,7 @@ class NativeTwitchProviderAdapter:
         self._redemption_reconcile_stop = threading.Event()
         self._redemption_reconcile_thread = None
         self._redemption_reconcile_lock = threading.RLock()
-        self._redemption_reconcile_health = {"state": "stopped", "last_run": None, "last_result": None}
+        self._redemption_reconcile_health = {"state": "stopped", "last_run": None, "last_successful_run": None, "last_result": None}
         self._redemption_status_store = redemption_status_store or TwitchRedemptionStatusStore(
             Path(data_dir) / "twitch_redemption_status.json"
         )
@@ -615,6 +615,7 @@ class NativeTwitchProviderAdapter:
                 with self._redemption_reconcile_lock:
                     self._redemption_reconcile_health.update(
                         state="healthy", last_run=datetime.now().astimezone().isoformat(),
+                        last_successful_run=datetime.now().astimezone().isoformat(),
                         last_result=dict(result),
                     )
                 try:
