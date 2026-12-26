@@ -5611,3 +5611,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Consistent retry reset on all persistence success paths
 - Successful atomic history writes now clear the retry deadline centrally, including writes triggered by normal lifecycle/notification updates (not only the background retry worker). Added a direct-write regression test.
 - Tests not run.
+
+## 2026-12-26 — Throttled durable-history write failures
+- Persistence now enforces the retry deadline for every dirty-state write, not just worker retries. A failed direct lifecycle/notification write establishes the five-second backoff, preventing repeated events from hammering a failing disk; the worker retries when due. Updated concurrency/backoff tests for the centralized deadline behavior.
+- Tests not run.
