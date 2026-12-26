@@ -18,7 +18,12 @@ class DockerImportInventoryError(RuntimeError):
 
 def _docker_copy_sources(dockerfile: Path) -> set[str]:
     """Collect normalized local COPY/ADD source paths; '.' represents the whole context."""
-    text = dockerfile.read_text(encoding="utf-8")
+    try:
+        text = dockerfile.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise DockerImportInventoryError(
+            f"Unable to read Dockerfile {dockerfile}: {exc}"
+        ) from exc
     logical_lines: list[str] = []
     pending = ""
     for line in text.splitlines():
@@ -43,8 +48,10 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
         flag_text = argument_text[:json_start].strip() if json_start >= 0 else argument_text
         try:
             flags = shlex.split(flag_text, comments=True)
-        except ValueError:
-            continue
+        except ValueError as exc:
+            raise DockerImportInventoryError(
+                f"Unable to parse COPY/ADD options in Dockerfile: {line}"
+            ) from exc
         json_operands = None
         if json_start >= 0:
             try:
@@ -68,8 +75,10 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
         else:
             try:
                 tokens = shlex.split(argument_text, comments=True)
-            except ValueError:
-                continue
+            except ValueError as exc:
+                raise DockerImportInventoryError(
+                    f"Unable to parse COPY/ADD operands in Dockerfile: {line}"
+                ) from exc
             # Docker instruction options are a prefix, not arbitrary tokens to remove
             # from the operand list. Preserve legitimate source names beginning
             # with "--" after the option prefix has ended.
