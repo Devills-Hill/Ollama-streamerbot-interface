@@ -1,3 +1,7 @@
+## 2026-12-26 — Cover uncertain durable dedupe rename outcomes
+- Added a POSIX regression for directory-fsync failure after atomic replacement. Although the first claim correctly raises because durability is uncertain, a subsequent claim observes the already-published fingerprint and refuses duplicate admission.
+- Focused test added; not executed.
+
 ## 2026-12-26 — Reject boolean durable dedupe schema versions
 - Durable dispatch store loading now validates the schema version as an actual integer, not merely an equal value; Python's True == 1 can no longer make a malformed persisted document appear current.
 - Added a fail-closed regression for boolean schema versions. Tests added, not executed.
