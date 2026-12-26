@@ -6271,3 +6271,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — EventSub revocation recovery regression coverage
 - Added focused tests for beta-maintenance retry scheduling, precise revocation receipt timestamps, and bounded revocation history retention. Tests added but not executed.
 - Corrected revocation receipt timestamps to use wall-clock time rather than the monotonic retry clock, ensuring dashboard timestamps render as real dates. Added deterministic timestamp assertions.
+
+## 2026-12-26 — EventSub inventory pagination bound alignment
+- Aligned reconciliation's accepted inventory size with the subscription client's maximum 20 pages of 100 records. Accounts with more than 1,000 subscriptions can now complete a bounded inventory/reconciliation pass instead of failing after a valid paginated response. Added a 2,000-record planner regression; test added, not executed.
