@@ -272,12 +272,26 @@ class TwitchRedemptionStatusStore:
                 raise ValueError("Redemption reward identity changed.")
             if previous["status"] == status:
                 return "unchanged"
+            # The Helix response may have been in flight while a newer
+            # EventSub update arrived. Its observation timestamp is captured
+            # before applying the response, so compare it before overwriting.
+            if updated_at and previous.get("updated_at"):
+                try:
+                    incoming_time = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+                    previous_time = datetime.fromisoformat(previous["updated_at"].replace("Z", "+00:00"))
+                    if (incoming_time.tzinfo is not None and incoming_time.utcoffset() is not None
+                            and previous_time.tzinfo is not None and previous_time.utcoffset() is not None
+                            and incoming_time < previous_time):
+                        return "stale"
+                except (TypeError, ValueError, OverflowError):
+                    pass
             data["redemptions"][key] = {
                 "reward_id": reward_id, "status": status, "updated_at": updated_at,
             }
             data["revision"] += 1
             self._write(data)
             return "reconciled"
+
 
     def record_confirmed_status(self, *, broadcaster_id: str, redemption_id: str,
                                 reward_id: str, status: str, updated_at: str) -> str:
