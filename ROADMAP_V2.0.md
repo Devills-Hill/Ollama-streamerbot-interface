@@ -5714,3 +5714,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Accurate redemption reconciliation diagnostics
 - Exposed the explicit `not_in_status_filter` count through the provider health projection and dashboard. Operators now see that a redemption was absent from the currently queried Helix status, rather than being told it was missing/deleted. The legacy `missing` counter remains internal compatibility only.
 - Updated provider projection regression coverage. Tests not run.
+
+
+## 2026-12-26 — Quiet Twitch reconciliation shutdown
+- Prevented background redemption reconciliation from emitting success/degraded status callbacks once provider shutdown has been requested. In-flight bounded work may finish and be joined cleanly, but it no longer publishes new status notifications during teardown.
+- Added a focused worker shutdown regression test. Tests not run.
