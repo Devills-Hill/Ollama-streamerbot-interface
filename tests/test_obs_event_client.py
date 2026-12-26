@@ -127,3 +127,48 @@ def test_obs_manager_serializes_concurrent_reconcile_transactions():
     assert errors == []
     assert created == ["first", "second"]
     assert manager.snapshot()["connection_id"] == "second"
+
+
+
+def test_obs_event_callback_runs_inside_socket_ownership_guard(monkeypatch):
+    import threading
+
+    import obs_event_client
+
+    lock_was_held = []
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="test",
+        on_event=lambda _event: None,
+    )
+    connection = object()
+    client._socket = connection
+    client._generation = 7
+
+    def callback(_event):
+        acquired = []
+
+        def try_acquire():
+            result = client._lock.acquire(timeout=0.05)
+            acquired.append(result)
+            if result:
+                client._lock.release()
+
+        contender = threading.Thread(target=try_acquire)
+        contender.start()
+        contender.join(1.0)
+        lock_was_held.append(acquired == [False])
+        client._stop.set()
+
+    client.on_event = callback
+    monkeypatch.setattr(obs_event_client, "_receive_json", lambda _connection: {
+        "op": 5,
+        "d": {
+            "eventType": "CurrentProgramSceneChanged",
+            "eventIntent": 4,
+            "eventData": {"sceneName": "Scene"},
+        },
+    })
+
+    client._read_events(connection, 7)
+
+    assert lock_was_held == [True]
