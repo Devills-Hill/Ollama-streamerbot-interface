@@ -1,3 +1,9 @@
+## 2026-12-26 — Stable interrupted-review traversal
+- Dashboard now traverses review records with keyset cursors rather than offset pages. Cursors carry the journal revision and sort anchor; if the journal changes while browsing (including a newly interrupted invocation), the API rejects the stale cursor instead of silently duplicating or skipping records.
+- Added a dashboard recovery action to restart from newest records after a stale-cursor response. Acknowledgement resets traversal to the first page because it changes the journal revision.
+- Kept bounded page-number API compatibility, added cursor validation/HTTP forwarding, and updated the unavailable-journal sentinel signature.
+- Added tests for disjoint cursor pages, invalidation on concurrent journal changes, and API cursor validation. Tests were not executed; no test runner is available through the GitHub connector.
+
 ## 2026-12-26 — Paginated interrupted invocation review
 - Added bounded page/page-size pagination to the journal and service, with total count and `has_more`; all retained interrupted records can now be inspected rather than only the newest 100. Page size is capped at 100 and invalid page inputs fail closed.
 - Exposed pagination through the review API and added Previous/Next controls in the dashboard. Acknowledgements return to the current page; opaque references and no-replay semantics are unchanged.
