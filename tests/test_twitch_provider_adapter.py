@@ -801,6 +801,56 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
         def close(self):
             self.closed = True
 
+    def test_redemption_page_maps_auth_rate_limit_and_server_errors(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            for code, error in ((401, PermissionError), (403, PermissionError),
+                                (429, ConnectionError), (503, ConnectionError)):
+                response = self.Response(code, {})
+                with self.subTest(status=code), patch(
+                    "twitch_provider_adapter.requests.get", return_value=response
+                ):
+                    with self.assertRaises(error):
+                        adapter.list_custom_reward_redemptions_page("reward-1")
+                self.assertTrue(response.closed)
+
+    def test_redemption_page_translates_transport_and_interrupted_body_failures(self):
+        import requests
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            with patch("twitch_provider_adapter.requests.get", side_effect=requests.Timeout):
+                with self.assertRaises(ConnectionError):
+                    adapter.list_custom_reward_redemptions_page("reward-1")
+            class Interrupted(self.Response):
+                def iter_content(self, chunk_size=4096):
+                    raise requests.ConnectionError("reset")
+                    yield b""
+            response = Interrupted(200, {})
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                with self.assertRaises(ConnectionError):
+                    adapter.list_custom_reward_redemptions_page("reward-1")
+            self.assertTrue(response.closed)
+
     def test_redemption_page_returns_validated_cursor_and_forwards_after(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
