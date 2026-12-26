@@ -6423,3 +6423,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Redemption reconciliation cursor lifecycle
 - Prune per-reward round-robin item cursors when a reward no longer has tracked unfulfilled redemptions, preventing stale cursor state from accumulating as reward catalogs churn. Added a focused regression; tests not executed.
+
+
+## 2026-12-27 — Twitch reconciliation operator visibility
+- Exposed the native adapter's bounded redemption reconciliation health snapshot in the Commands & Redeems workspace, including scheduler state, run/failure counts, next-run time and last-pass counters. Added a concise live status line; health-read failures remain isolated from profile loading.
