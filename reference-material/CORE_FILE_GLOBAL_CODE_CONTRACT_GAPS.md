@@ -76,3 +76,6 @@ Arbitrary C# execution and file-tail lifecycle remain unsupported because they r
 - Reference pages reviewed: **13**.
 - Exact behavioral matches: **0**; native analogues: **4**; unsupported categories remain documented.
 - No tests, builds, compilation, browser or runtime checks were run per owner direction.
+
+
+**2026-12-26 user-global event identity:** `global.variable.changed` emitted by native user-scoped `global.set` now includes the validated provider/platform/account/actor tuple. The trigger action context exposes it as `globalVariableUserIdentity`; delete and ephemeral-clear events already carry the equivalent identity metadata. This identity is sourced only from the shared validated `actor_identity` contract. No tests/builds/compilation were run.
