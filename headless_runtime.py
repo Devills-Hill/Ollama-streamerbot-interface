@@ -4167,17 +4167,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 delivery_id = event.get("delivery_id")
                 try:
                     profiles = self.command_redeem_profile_store.snapshot()["profiles"]
-                    accepted, reason = self.command_redeem_dispatch.submit_twitch_chat_command_event(
-                        delivery_id, message.get("text"),
-                        {
-                            "user_id": user.get("userId", ""),
-                            "user": user.get("userName") or user.get("userLogin") or "",
-                            "channel": meta.get("channel_id", ""),
-                            "roles": user.get("roles", []),
-                            "runtime_generation": generation,
-                        },
-                        profiles,
-                    )
+                    # Serialize the final dispatch admission with lifecycle generation
+                    # changes. Profile loading above may take time; without this fence an
+                    # event from a retired session could enter the durable dispatch queue.
+                    with self._lock:
+                        if generation != self.session_generation or self.stop_event.is_set():
+                            return
+                        accepted, reason = self.command_redeem_dispatch.submit_twitch_chat_command_event(
+                            delivery_id, message.get("text"),
+                            {
+                                "user_id": user.get("userId", ""),
+                                "user": user.get("userName") or user.get("userLogin") or "",
+                                "channel": meta.get("channel_id", ""),
+                                "roles": user.get("roles", []),
+                                "runtime_generation": generation,
+                            },
+                            profiles,
+                        )
                     if accepted:
                         self._log("Native Twitch command admitted to the command/redeem queue.")
                         return
@@ -4193,22 +4199,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if meta.get("provider") == "twitch":
                 try:
                     profiles = self.command_redeem_profile_store.snapshot()["profiles"]
-                    accepted, reason = self.command_redeem_dispatch.submit_twitch_reward_event(
-                        event.get("delivery_id"), reward,
-                        {
-                            "user_id": user.get("userId", ""),
-                            "user": user.get("userName") or user.get("userLogin") or "",
-                            "redeemer_user_id": user.get("userId", ""),
-                            "redeemer_login": user.get("userLogin", ""),
-                            "redeemer_display_name": user.get("userName", ""),
-                            "provider_redemption_id": redemption.get("id", ""),
-                            "redeemed_at": redemption.get("redeemed_at", ""),
-                            "channel": meta.get("channel_id", ""),
-                            "input": redemption.get("user_input", ""),
-                            "runtime_generation": generation,
-                        },
-                        profiles,
-                    )
+                    # Match command admission: no redemption from an old runtime
+                    # generation may be durably claimed after a Stop/restart fence.
+                    with self._lock:
+                        if generation != self.session_generation or self.stop_event.is_set():
+                            return
+                        accepted, reason = self.command_redeem_dispatch.submit_twitch_reward_event(
+                            event.get("delivery_id"), reward,
+                            {
+                                "user_id": user.get("userId", ""),
+                                "user": user.get("userName") or user.get("userLogin") or "",
+                                "redeemer_user_id": user.get("userId", ""),
+                                "redeemer_login": user.get("userLogin", ""),
+                                "redeemer_display_name": user.get("userName", ""),
+                                "provider_redemption_id": redemption.get("id", ""),
+                                "redeemed_at": redemption.get("redeemed_at", ""),
+                                "channel": meta.get("channel_id", ""),
+                                "input": redemption.get("user_input", ""),
+                                "runtime_generation": generation,
+                            },
+                            profiles,
+                        )
                     if accepted:
                         self._log("Native Twitch reward redemption admitted to the command/redeem queue.")
                         return
