@@ -5080,3 +5080,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native chat-command argument text selectors — implemented, untested:** command triggers now support exact, prefix and suffix matching of the complete argument string, alongside the existing substring selector. Selectors are case-insensitive, composable with aliases and positional/count filters, and reject empty, non-string or oversized values. Trigger catalogue and focused positive/negative/validation tests updated; tests not executed in this remote-edit session.
+
+
+**2026-12-26 P1 Twitch reward broadcaster identity canonicalization — implemented, untested:** native reward admission now enforces ASCII decimal broadcaster IDs at the service boundary, matching chat-command admission. Unicode decimal lookalikes can no longer enter reward profile identity resolution. Added a regression for a Unicode-numeric channel ID; tests not run.
