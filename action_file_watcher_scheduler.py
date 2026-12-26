@@ -381,13 +381,16 @@ class NativeActionFileWatcherScheduler:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self._outbox_path)
+            # Replacement is the point at which the new revision becomes
+            # visible. Advance memory before directory fsync so a later fsync
+            # error cannot make this process reuse the prior revision.
+            self._outbox_revision += 1
             if os.name == "posix":
                 directory_fd = os.open(self._outbox_path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
                 try:
                     os.fsync(directory_fd)
                 finally:
                     os.close(directory_fd)
-            self._outbox_revision += 1
         except BaseException:
             try:
                 os.unlink(temporary)
@@ -419,10 +422,15 @@ class NativeActionFileWatcherScheduler:
                 "change_type": change_type, "status": "pending", "job_id": None,
                 "created_at_ns": time.time_ns(), "reviewed_at_ns": None,
             }
+            previous_revision = self._outbox_revision
             try:
                 self._save_outbox()
             except BaseException:
-                self._outbox_records.pop(event_id, None)
+                # A failure after os.replace is an ambiguous durability result:
+                # retain the pending identity in memory if the visible ledger
+                # revision advanced, so this process cannot forget its intent.
+                if self._outbox_revision == previous_revision:
+                    self._outbox_records.pop(event_id, None)
                 raise
             return False
 
@@ -637,13 +645,15 @@ class NativeActionFileWatcherScheduler:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self._checkpoint_path)
+            # Keep the in-memory revision aligned with the visible pathname
+            # even if the following directory fsync reports an error.
+            self._checkpoint_revision += 1
             if os.name == "posix":
                 directory_fd = os.open(self._checkpoint_path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
                 try:
                     os.fsync(directory_fd)
                 finally:
                     os.close(directory_fd)
-            self._checkpoint_revision += 1
         except BaseException:
             try:
                 os.unlink(temporary)
