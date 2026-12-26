@@ -363,9 +363,26 @@ async function loadRedemptions(rewardId, requestedCursor){
   filterLabel.append(filter);filterWrap.append(filterLabel);
   const refresh=document.createElement("button");refresh.type="button";refresh.className="secondary";refresh.textContent="Refresh queue";
   refresh.onclick=()=>{if(!busy){refresh.disabled=true;loadRedemptions(rewardId).finally(()=>{refresh.disabled=false;});}};
+  const exportPage=document.createElement("button");exportPage.type="button";exportPage.className="secondary";exportPage.textContent="Export this page (CSV)";
+  exportPage.disabled=!Array.isArray(data.redemptions)||data.redemptions.length===0;
+  exportPage.onclick=()=>{
+   const columns=["reward_id","redemption_id","status","user_name","user_login","user_input","redeemed_at"];
+   const cell=value=>{
+    let text=String(value??"");
+    if(/^[\\s]*[=+@-]/.test(text))text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+   };
+   const csv="\\uFEFF"+[columns.join(","),...items.map(item=>[
+    rewardId,item.id,redemptionStatus,item.user_name,item.user_login,item.user_input,item.redeemed_at
+   ].map(cell).join(","))].join("\\r\\n");
+   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+   const link=document.createElement("a");link.href=url;
+   link.download="twitch-redemptions-"+rewardId.replace(/[^a-zA-Z0-9_-]/g,"_")+"-"+redemptionStatus.toLowerCase()+"-page-"+(redemptionPageIndex+1)+".csv";
+   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
   const refreshed=document.createElement("span");refreshed.className="muted";refreshed.setAttribute("aria-live","polite");
   refreshed.textContent="Updated "+new Date(redemptionLastListAt).toLocaleTimeString();
-  filterWrap.append(refresh,refreshed);panel.append(filterWrap);
+  filterWrap.append(refresh,exportPage,refreshed);panel.append(filterWrap);
   const items=data.redemptions||[];
   const selected=new Set();
   const toolbar=document.createElement("div");toolbar.className="grid";toolbar.style.margin="8px 0";
