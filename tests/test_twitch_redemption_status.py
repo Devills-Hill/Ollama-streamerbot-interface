@@ -7,6 +7,21 @@ from twitch_redemption_status import TwitchRedemptionStatusStore
 
 
 class TwitchRedemptionStatusStoreTests(unittest.TestCase):
+    def test_creation_tracking_is_deduplicated_and_reconcilable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            args = dict(broadcaster_id="123", redemption_id="r-1", reward_id="456",
+                        status="unfulfilled", delivery_id="add-1",
+                        created_at="2026-12-26T12:00:00Z")
+            self.assertEqual(store.record_creation(**args), "recorded")
+            self.assertEqual(store.record_creation(**args), "duplicate")
+            self.assertEqual(store.tracked(status="unfulfilled"), [{
+                "broadcaster_id": "123", "redemption_id": "r-1",
+                "reward_id": "456", "status": "unfulfilled",
+                "updated_at": "2026-12-26T12:00:00Z",
+            }])
+            self.assertEqual(store.snapshot()["revision"], 1)
+
     def test_status_update_survives_restart_and_duplicate_delivery_is_ignored(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "redemptions.json"
