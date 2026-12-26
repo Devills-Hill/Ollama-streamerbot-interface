@@ -5074,3 +5074,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 **2026-12-26 Native chat-command argument filter — implemented, untested:** command triggers can require a case-insensitive substring in the text following the command token. Argument matching composes with exact command and role filters; invalid/empty/oversized selectors fail closed. Trigger catalogue and focused regression added. Tests not executed.
 
 **2026-12-26 Native chat-command argument structure — implemented, untested:** command triggers support inclusive minimum/maximum argument counts and zero-based positional argument equality. Position filters require both index and expected value; invalid ranges, indices and values fail closed. Catalogue fields and focused regression coverage added. Tests not executed in this remote-edit session.
+
+
+**2026-12-26 Native chat-command aliases — implemented, untested:** command triggers now accept up to 25 unique command names through a new `commands` list while preserving the legacy singular `command` field. Alias matching respects case sensitivity and composes with argument-count and positional filters; ambiguous singular+plural configuration, malformed names, duplicates and oversized lists fail closed. Trigger catalogue and focused regression tests updated; tests not executed in this remote-edit session.
