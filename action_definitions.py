@@ -31,7 +31,7 @@ _ALLOWED_TRIGGER_TYPES = {
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
-    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.clear", "sub_counter.get", "sub_counter.set",
+    "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.clear", "sub_counter.get", "sub_counter.set",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -402,6 +402,24 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Twitch follower-count lookup contains unsupported configuration fields.")
             if broadcaster_id is not None:
                 config["broadcaster_id"] = broadcaster_id
+            config["variable_name"] = variable_name
+        if kind == "twitch.channel.follow_age":
+            broadcaster_id = config.get("broadcaster_id")
+            if broadcaster_id is not None:
+                broadcaster_id = _bounded_text(broadcaster_id, "Twitch broadcaster ID", 32)
+                if re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("Twitch broadcaster ID must be numeric.")
+            target_source = config.get("target_source", "invoking_user")
+            if target_source not in {"invoking_user", "input_token", "variable"}:
+                raise ValueError("Twitch follow-age target source is invalid.")
+            target_variable = _bounded_text(config.get("target_variable", "targetUser"), "Twitch follow-age target variable", 64)
+            variable_name = _bounded_text(config.get("variable_name", "followAge"), "Twitch follow-age output variable", 48)
+            if set(config) - {"broadcaster_id", "target_source", "target_variable", "variable_name"}:
+                raise ValueError("Twitch follow-age lookup contains unsupported configuration fields.")
+            if broadcaster_id is not None:
+                config["broadcaster_id"] = broadcaster_id
+            config["target_source"] = target_source
+            config["target_variable"] = target_variable
             config["variable_name"] = variable_name
         if kind == "twitch.channel.info":
             broadcaster_id = config.get("broadcaster_id")
