@@ -133,27 +133,34 @@ class ProviderContractTests(unittest.TestCase):
 
 
     def test_deduplication_key_encodes_provider_dimensions_without_delimiter_collisions(self):
-        first = NormalizedEvent(
-            provider="native:compat", platform="twitch", event_type="chat.message",
-            channel_id=None, actor_id=None, occurred_at=None, delivery_id="delivery",
-            data={},
-        )
-        second = NormalizedEvent(
-            provider="native", platform="compat:twitch", event_type="chat.message",
-            channel_id=None, actor_id=None, occurred_at=None, delivery_id="delivery",
-            data={},
-        )
+        common = dict(account_id="account-1", event_type="chat.message",
+                      channel_id=None, actor_id=None, occurred_at=None,
+                      delivery_id="delivery", data={})
+        first = NormalizedEvent(provider="native:compat", platform="twitch", **common)
+        second = NormalizedEvent(provider="native", platform="compat:twitch", **common)
         self.assertNotEqual(first.deduplication_key, second.deduplication_key)
-        self.assertEqual(first.deduplication_key, '["native:compat","twitch",null,"delivery"]')
+        self.assertEqual(
+            first.deduplication_key,
+            '["native:compat","twitch","account-1","delivery"]',
+        )
 
-    def test_deduplication_key_is_scoped_to_channel_resource(self):
-        common = dict(provider="native", platform="twitch", event_type="chat.message",
-                      actor_id=None, occurred_at=None, delivery_id="same-provider-id", data={})
+    def test_deduplication_key_uses_explicit_account_not_channel_resource(self):
+        common = dict(provider="native", platform="twitch", account_id="account-1",
+                      event_type="chat.message", actor_id=None, occurred_at=None,
+                      delivery_id="same-provider-id", data={})
         first = NormalizedEvent(channel_id="channel-a", **common)
         same_channel = NormalizedEvent(channel_id="channel-a", **common)
         other_channel = NormalizedEvent(channel_id="channel-b", **common)
         self.assertEqual(first.deduplication_key, same_channel.deduplication_key)
-        self.assertNotEqual(first.deduplication_key, other_channel.deduplication_key)
+        self.assertEqual(first.deduplication_key, other_channel.deduplication_key)
+
+    def test_deduplication_key_is_unavailable_without_explicit_account(self):
+        event = NormalizedEvent(
+            provider="native", platform="twitch", event_type="chat.message",
+            channel_id="channel-a", actor_id=None, occurred_at=None,
+            delivery_id="same-provider-id", data={},
+        )
+        self.assertIsNone(event.deduplication_key)
 
     def test_missing_delivery_id_does_not_fabricate_dedupe_key(self):
         event = NormalizedEvent(
