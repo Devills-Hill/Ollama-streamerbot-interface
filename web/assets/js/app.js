@@ -7168,6 +7168,24 @@ void initialiseDashboardAccess();
       row.append(make("label","Points definition ID"),definition,make("label","Application membership group (current provider account only; maximum 1000 members)"),group,
        make("label","Amount (integer or %variable%)"),amount,make("label","Output variable (number of recipients)"),variable);
       readStepConfig=()=>({definition_id:definition.value,group_id:group.value,amount:/^\d+$/.test(amount.value.trim())?Number(amount.value):amount.value,variable_name:variable.value});
+     }else if(step.type==="membership.group.list"){
+      row.append(make("p","Lists application-owned membership groups. The result contains group IDs, names and member counts only.","muted"));
+      readStepConfig=()=>({});
+     }else if(step.type==="membership.group.create"){
+      const name=make("input");name.maxLength=80;name.value=step.config.name||"";
+      row.append(make("label","New membership group name"),name);
+      readStepConfig=()=>({name:name.value.trim()});
+     }else if(step.type==="membership.group.rename"){
+      const group=make("input");group.maxLength=64;group.value=step.config.group_id||"";
+      const name=make("input");name.maxLength=80;name.value=step.config.name||"";
+      row.append(make("label","Membership group ID (from membership.group.list)"),group,
+       make("label","New group name"),name);
+      readStepConfig=()=>({group_id:group.value.trim(),name:name.value.trim()});
+     }else if(step.type==="membership.group.delete"){
+      const group=make("input");group.maxLength=64;group.value=step.config.group_id||"";
+      const warning=make("p","Destructive: permanently deletes the selected application-owned group and its members.","muted");
+      row.append(make("label","Membership group ID (from membership.group.list)"),group,warning);
+      readStepConfig=()=>({group_id:group.value.trim()});
      }else if(step.type==="membership.group.clear"){
       const group=make("select");group.setAttribute("aria-label","Membership group to clear");
       const configuredGroupId=typeof step.config.group_id==="string"?step.config.group_id:"";
@@ -7810,6 +7828,10 @@ void initialiseDashboardAccess();
   "twitch.channel.follower_count":{purpose:"Reads the broadcaster\u2019s aggregate follower total from Twitch Helix Get Channel Followers.",settings:"Optionally enter a numeric broadcaster ID in Step value; otherwise the action uses the broadcaster_id or channel_id execution argument. Writes the integer total to twitchFollowers, twitchFollowersCount and twitchFollowerCount. Only the aggregate total is retained; follower identities are never requested or stored.",requirements:"Requires Native Twitch viewer lookup to be enabled and a connected broadcaster OAuth grant for the same channel with moderator:read:followers. This is a read-only network lookup and is unavailable in offline-safe actions."},
   "twitch.channel.latest_follower":{purpose:"Reads the newest follower from Twitch Helix Get Channel Followers.",settings:"Optionally enter a numeric broadcaster ID; otherwise uses broadcaster_id or channel_id. Publishes a minimized twitchLatestFollower object and twitchLatestFollowerUserId, twitchLatestFollowerLogin, twitchLatestFollowerName and twitchLatestFollowerFollowedAt variables.",requirements:"Requires Native Twitch viewer lookup and the matching broadcaster OAuth grant with moderator:read:followers. Read-only network lookup; unavailable in offline-safe actions."},
   "twitch.channel.follow_age":{purpose:"Checks whether a target follows the configured Twitch broadcaster and calculates follow age.",settings:"Choose invoking user, first input token, or a named execution variable as the target source. Optionally enter a numeric broadcaster ID. Publishes followAge.isFollowing, followedAt, long, short, totalDays/totalMinutes/totalSeconds and age.years/months/days/hours/minutes/seconds, plus flattened followAge* variables.",requirements:"Requires Native Twitch viewer lookup and the matching broadcaster OAuth grant with moderator:read:followers. Uses the broadcaster-authorized Get Channel Followers user_id filter; non-following is distinct from lookup or authorization failure. Read-only; unavailable in offline-safe actions."},
+  "membership.group.list":{purpose:"Lists application-owned membership groups.",settings:"No settings. Publishes group IDs, names and member counts; member identities are not included.",requirements:"Reads only the local application membership store."},
+  "membership.group.create":{purpose:"Creates an application-owned membership group.",settings:"Enter a unique group name (up to 80 characters). The result publishes the new group ID and name.",requirements:"Requires runtime side-effect authorization; does not create or modify Streamer.bot groups."},
+  "membership.group.rename":{purpose:"Renames an application-owned membership group.",settings:"Enter a group ID from membership.group.list and the new name.",requirements:"Requires runtime side-effect authorization; group names must remain unique."},
+  "membership.group.delete":{purpose:"Deletes an application-owned membership group and all its members.",settings:"Enter a group ID from membership.group.list.",requirements:"Destructive and requires runtime side-effect authorization. This does not modify Streamer.bot-managed groups."},
   "sub_counter.get":{purpose:"Reads the durable application-owned subscription counter for a broadcaster/channel.",settings:"Optionally enter a broadcaster/channel ID; otherwise the explicit broadcaster_id or channel_id action argument is used. Publishes subCounter.count, subCounter.rollover and subCounter.rolloverCount.",requirements:"This is a local application counter, not Twitch's current subscriber total. It is not incremented automatically from subscription events."},
   "sub_counter.set":{purpose:"Sets the durable application-owned subscription counter count.",settings:"Enter an optional broadcaster/channel ID and a non-negative integer count or %variable% expression.",requirements:"Requires runtime side-effect authorization. Setting the count does not fabricate Twitch subscriber totals or reset rollover history."},
   "comment":{purpose:"Adds an editor-only annotation to explain an action or section.",settings:"Free-form text up to 2,000 characters.",requirements:"Never writes to logs, chat or external systems; excluded from execution budgets, progress and execution history."},
