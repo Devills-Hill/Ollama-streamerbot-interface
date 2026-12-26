@@ -56,6 +56,30 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_command_argument_contains_filter(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="command-arguments-1",
+            data={"text": "!song play Daft Punk"},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("argument-match", "chat.command", config={
+                "command": "!song", "arguments_contains": "DAFT"}),
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("argument-miss", "chat.command", config={
+                "command": "!song", "arguments_contains": "Taylor"}),
+            action("empty-arguments", "chat.command", config={
+                "command": "!song", "arguments_contains": "play"}),
+        ]), [])
+        for invalid in ("", None, 1, "x" * 501):
+            self.assertEqual(router.route(event, [
+                action("invalid", "chat.command", config={
+                    "command": "!song", "arguments_contains": invalid}),
+            ]), [])
+
     def test_chat_message_exact_and_exclusion_filters(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
