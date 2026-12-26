@@ -950,3 +950,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Native Actions chat identity scope:** EventSub chat compatibility identity is no longer projected from unscoped/malformed identity data. Actor and broadcaster IDs must be bounded numeric strings, broadcaster ID must equal normalized `channel_id`, and broadcaster role requires actor ID equality. Invalid identity yields no identity variables and baseline viewer role. Implemented; verification deferred.
 
+
+**2026-12-26 Native Actions reward identity scope:** EventSub reward-redemption action variables require bounded numeric actor and broadcaster IDs and broadcaster/channel equality. Invalid identity suppresses broadcaster/user identity fields and Twitch user type; reward metadata is not discarded. Implemented; verification deferred.
+
