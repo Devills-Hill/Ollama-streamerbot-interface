@@ -4172,6 +4172,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         adapter = self.native_twitch_adapter
         if adapter is None:
             raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter):
+            raise ConnectionError("The native Twitch provider changed during subscriber-count lookup; retry the request.")
         return adapter.get_subscriber_count(broadcaster_id)
 
     def get_twitch_channel_follower_count(self, broadcaster_id: str) -> int:
@@ -4182,6 +4184,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         adapter = self.native_twitch_adapter
         if adapter is None:
             raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter):
+            raise ConnectionError("The native Twitch provider changed during follower-count lookup; retry the request.")
         return adapter.get_follower_count(broadcaster_id)
 
     def get_twitch_latest_follower(self, broadcaster_id: str):
@@ -4192,6 +4196,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         adapter = self.native_twitch_adapter
         if adapter is None:
             raise ConnectionError("The native Twitch broadcaster connection is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter):
+            raise ConnectionError("The native Twitch provider changed during latest-follower lookup; retry the request.")
         return adapter.get_latest_follower(broadcaster_id)
 
     def get_twitch_follow_age(self, broadcaster_id: str, target: str) -> dict[str, Any]:
