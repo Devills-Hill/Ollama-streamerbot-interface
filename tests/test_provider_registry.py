@@ -21,6 +21,27 @@ class ProviderRegistryTests(unittest.TestCase):
         return adapter
 
 
+    def test_health_snapshot_includes_only_validated_adapter_diagnostics(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        adapter.diagnostics.return_value = {
+            "transport": "eventsub", "state": "stopping",
+            "worker_alive": False, "registered_socket_count": 0,
+            "pending_socket_close_count": 1,
+            "shutdown_detail": "socket_close_pending",
+            "secret": "must-not-escape",
+        }
+        registry.register(adapter)
+        row = registry.health_snapshot()[0]
+        self.assertEqual(row["adapter_diagnostics"], {
+            "transport": "eventsub", "state": "stopping",
+            "worker_alive": False, "registered_socket_count": 0,
+            "pending_socket_close_count": 1,
+            "shutdown_detail": "socket_close_pending",
+        })
+        adapter.diagnostics.return_value["pending_socket_close_count"] = -1
+        self.assertNotIn("adapter_diagnostics", registry.health_snapshot()[0])
+
     def test_capability_snapshot_exposes_valid_provider_neutral_inventory(self):
         from provider_contracts import Capability
 
