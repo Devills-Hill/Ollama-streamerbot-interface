@@ -1817,18 +1817,30 @@ class NativeActionService:
                     found = context.variables.lookup(config.get("target_variable", "targetUser"))
                     target = found.value if found.found else None
                 elif source == "input_token":
-                    for key in ("input", "input_text", "raw_input", "message"):
-                        found = context.arguments.lookup(key)
-                        if found.found and isinstance(found.value, str):
-                            text_value = found.value.strip()
-                            target = text_value.split()[0] if text_value else None
+                    event_lookup = context.arguments.lookup("event")
+                    event_data = event_lookup.value if event_lookup.found and isinstance(event_lookup.value, Mapping) else {}
+                    for candidate in (event_data.get("text"), event_data.get("message"),
+                                      context.arguments.lookup("input").value if context.arguments.lookup("input").found else None,
+                                      context.arguments.lookup("input_text").value if context.arguments.lookup("input_text").found else None,
+                                      context.arguments.lookup("raw_input").value if context.arguments.lookup("raw_input").found else None):
+                        if isinstance(candidate, str) and candidate.strip():
+                            tokens = candidate.strip().split()
+                            matched = context.arguments.lookup("matched_trigger_types")
+                            if (matched.found and isinstance(matched.value, list)
+                                    and "chat.command" in matched.value and len(tokens) > 1):
+                                tokens = tokens[1:]
+                            target = tokens[0] if tokens else None
                             break
                 else:
+                    event_lookup = context.arguments.lookup("event")
+                    event_data = event_lookup.value if event_lookup.found and isinstance(event_lookup.value, Mapping) else {}
                     actor = context.metadata.get("actor")
                     if isinstance(actor, Mapping):
                         target = actor.get("user_id") or actor.get("id") or actor.get("login") or actor.get("name")
                     if target is None:
-                        for key in ("user_id", "user_login", "username", "user_name", "user"):
+                        target = event_data.get("user_id") or event_data.get("user_login") or event_data.get("user_name")
+                    if target is None:
+                        for key in ("actor_id", "user_id", "user_login", "username", "user_name", "user"):
                             found = context.arguments.lookup(key)
                             if found.found and isinstance(found.value, str) and found.value.strip():
                                 target = found.value.strip()
