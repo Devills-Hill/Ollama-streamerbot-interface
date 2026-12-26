@@ -4849,3 +4849,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 optional EventSub retry controls — implemented, untested:** live-session recovery now starts after 30 seconds, then uses exponential delays (60, 120, 240, 480 seconds) and stops after five failed repair attempts per event type. Successful recovery clears that event's retry state. A new EventSub session resets retry budgets and re-evaluates desired contracts. Retry status/attempt counts are included in diagnostics. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 operator-triggered optional EventSub retry — implemented, untested:** added `retry_optional_subscriptions(family=None, event_type=None)`. It validates the active session and optional family/event selectors, resets retry budget only for currently unavailable contracts, and wakes the WebSocket worker to perform provider reconciliation on its own thread. Revocations are now recorded per event type and enter the normal bounded retry schedule. No tests/builds/compilation/browser/live-provider checks were run.
