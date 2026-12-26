@@ -2913,6 +2913,20 @@ class Handler(BaseHTTPRequestHandler):
                     "restart_required": bool(state.get("restart_required")),
                     "replayed": False,
                 })
+        elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint/history":
+            try:
+                if RECOVERY_AUDIT_ANCHOR is None:
+                    raise RecoveryAuditIntegrityError("Recovery checkpoint history is unavailable.")
+                history = RECOVERY_AUDIT_ANCHOR.export_history()
+                self.send_json(200, {
+                    **history,
+                    "retention_authorized": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                    "authenticity": "local_hash_chain_only",
+                })
+            except (OSError, ValueError, RecoveryAuditIntegrityError):
+                self.send_json(503, {"error": "Recovery checkpoint history is unavailable or failed integrity validation.", "replayed": False})
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery":
             self.send_json(200, {
                 "publisher": RECOVERY_CHECKPOINT_PUBLISHER.snapshot(),
