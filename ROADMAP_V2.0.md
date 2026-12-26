@@ -5669,3 +5669,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 - Twitch reward delivery idempotency
 - Native reward dispatch now claims a broadcaster-scoped redemption identity rather than the EventSub transport delivery ID. Twitch redelivery with a new transport ID therefore cannot execute the same channel-point redemption twice; the original transport ID remains in event context. Added a durable-dedupe regression test. Tests not run.
+
+## 2026-12-26 — Twitch EventSub redemption ordering
+- Durable redemption status synchronization now ignores older timestamped terminal updates while still recording their delivery IDs, preventing out-of-order EventSub notifications from regressing the latest known state. Untimestamped or unparsable legacy timestamps retain prior behavior.
+- Added regression coverage for stale update suppression and durable delivery deduplication. Tests not run.
