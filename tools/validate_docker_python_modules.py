@@ -32,9 +32,20 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
         if instruction.upper() != "COPY":
             continue
         argument_text = argument_text.strip()
-        if argument_text.startswith("["):
+        json_start = argument_text.find("[")
+        flag_text = argument_text[:json_start].strip() if json_start >= 0 else argument_text
+        try:
+            flags = shlex.split(flag_text, comments=True)
+        except ValueError:
+            continue
+        # A --from source belongs to another build stage/image, not this build
+        # context. Treating it as local can mask an omitted startup module.
+        if any(token == "--from" or token.startswith("--from=") for token in flags):
+            continue
+
+        if json_start >= 0:
             try:
-                operands = json.loads(argument_text)
+                operands = json.loads(argument_text[json_start:])
             except (TypeError, ValueError):
                 continue
             if not isinstance(operands, list) or len(operands) < 2 or any(
@@ -45,10 +56,6 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
             try:
                 tokens = shlex.split(argument_text, comments=True)
             except ValueError:
-                continue
-            # A --from source belongs to another build stage/image, not this build
-            # context. Treating it as local can accidentally mask an omitted module.
-            if any(token == "--from" or token.startswith("--from=") for token in tokens):
                 continue
             operands = [token for token in tokens if not token.startswith("--")]
         for source in operands[:-1]:
