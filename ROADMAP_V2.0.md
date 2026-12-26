@@ -5841,3 +5841,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native dispatch worker health recovery
 - Worker health now recovers after a subsequent successfully classified dispatch, while cumulative error count and last-error metadata remain available for diagnosis.
 - Added focused regression coverage for degraded-to-healthy transition without erasing historical failure evidence. Tests added; not executed.
+
+
+## 2026-12-26 — Clock-independent dispatch worker health
+- Replaced wall-clock timestamp ordering as the source of worker health with an explicit synchronized degraded flag. Clock adjustments can no longer leave a recovered worker incorrectly marked degraded; historical timestamps and error counts remain diagnostic only.
+- Added regression coverage simulating wall-clock rollback across a failed and successful dispatch. Tests added; not executed.
