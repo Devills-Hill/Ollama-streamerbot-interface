@@ -3163,12 +3163,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     ),
                 )
             return True
+        def read_delivery_settings() -> dict[str, Any] | None:
+            try:
+                current = self.settings_provider()
+            except BaseException:
+                return None
+            return current if isinstance(current, dict) else None
+
         if offline_test or settings.get("offline_mode") is True:
             # Offline Test Mode can change while an inference is finishing. Use
             # the same interlock as settings writes and public sends so a stale
             # caller snapshot cannot capture output after the mode was disabled.
             with OUTBOUND_EFFECT_LOCK:
-                current_settings = self.settings_provider()
+                current_settings = read_delivery_settings()
+                if current_settings is None:
+                    self._record_output_diagnostic(
+                        output_kind, platform, "permanent_failure", "authorization_blocked",
+                    )
+                    self._record_usage(record_delivery_failure, len(chunks))
+                    self._log("Outbound chat suppressed because current output settings could not be verified.")
+                    return False
                 if current_settings.get("offline_mode") is True:
                     if not offline_capture_allowed(current_settings):
                         self._record_usage(record_suppressed_output, len(chunks))
@@ -3205,7 +3219,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # Settings writers use the same interlock as this final delivery
                 # check. A saved permission change therefore cannot slip between
                 # the check and the public Streamer.bot request.
-                current_settings = self.settings_provider()
+                current_settings = read_delivery_settings()
+                if current_settings is None:
+                    self._record_output_diagnostic(
+                        output_kind, platform, "permanent_failure", "authorization_blocked",
+                    )
+                    self._record_usage(record_delivery_failure, len(chunks) - index)
+                    self._log("Remaining outbound chat suppressed because current output settings could not be verified.")
+                    return False
                 current_platform = str(current_settings.get("send_platform") or "twitch")
                 if current_settings.get("offline_mode") is True:
                     if not offline_capture_allowed(current_settings):
