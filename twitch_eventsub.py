@@ -1471,6 +1471,7 @@ class TwitchEventSubWebSocketClient:
         # Retain the desired optional contracts so a live session can repair
         # only unavailable event types without rebuilding the WebSocket.
         self._optional_subscription_specs = {}
+        self._optional_retry_state = {}
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
