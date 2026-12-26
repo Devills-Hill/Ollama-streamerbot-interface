@@ -186,6 +186,11 @@ class OBSWebSocketEventClient:
                     self._socket = connection
                 self._identify(connection)
                 with self._lock:
+                    # Stop/reconcile may have invalidated this socket while the
+                    # handshake was in progress. Never publish a stale connected
+                    # transition after ownership has been withdrawn.
+                    if self._stop.is_set() or self._socket is not connection:
+                        break
                     self._generation += 1
                     generation = self._generation
                 self._set_state("connected", generation=generation, event_subscriptions=OBS_EVENT_SUBSCRIPTIONS)
