@@ -814,10 +814,12 @@ class ActionInvocationJournal:
             except (UnicodeError, ValueError, TypeError) as exc:
                 raise ValueError("Configured idempotency archive is not valid strict JSON.") from exc
         finally:
-            if fd >= 0:
-                os.close(fd)
-            if owns_directory_fd:
-                os.close(directory_fd)
+            try:
+                if fd >= 0:
+                    os.close(fd)
+            finally:
+                if owns_directory_fd:
+                    os.close(directory_fd)
 
     def bootstrap_configured_idempotency_archive(self, archive: Any) -> dict[str, Any]:
         """Install a verified export exactly once while journal admissions are locked."""
