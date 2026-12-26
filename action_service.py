@@ -1740,8 +1740,8 @@ class NativeActionService:
             return None
 
         def twitch_user_profile(config, context, cancellation):
-            context.variables.set(config.get("variable_name", "twitchUser") + "Found", False)
             """Resolve one public Twitch profile through the runtime's gated Helix adapter."""
+            context.variables.set(config.get("variable_name", "twitchUser") + "Found", False)
             if cancellation.is_set() or not callable(self.twitch_user_profile_lookup):
                 return StepExecutionOutcome("Native Twitch user profile lookup is unavailable.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1784,8 +1784,8 @@ class NativeActionService:
             return None
 
         def twitch_channel_viewer_count(config, context, cancellation):
-            context.variables.set(config.get("variable_name", "twitchViewer") + "Found", False)
             """Read the current live viewer count; offline channels report zero and isLive=false."""
+            context.variables.set(config.get("variable_name", "twitchViewer") + "Found", False)
             if cancellation.is_set() or not callable(self.twitch_viewer_count_lookup):
                 return StepExecutionOutcome("Native Twitch viewer-count lookup is unavailable.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1863,8 +1863,8 @@ class NativeActionService:
             return None
 
         def twitch_channel_subscriber_count(config, context, cancellation):
-            context.variables.set(config.get("variable_name", "twitchSubscribers") + "Found", False)
             """Read the broadcaster-authorized total subscriber count into local variables."""
+            context.variables.set(config.get("variable_name", "twitchSubscribers") + "Found", False)
             if cancellation.is_set() or not callable(self.twitch_subscriber_count_lookup):
                 return StepExecutionOutcome("Native Twitch subscriber-count lookup is unavailable.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1902,8 +1902,8 @@ class NativeActionService:
 
 
         def twitch_channel_follower_count(config, context, cancellation):
-            context.variables.set(config.get("variable_name", "twitchFollowers") + "Found", False)
             """Read the authorized broadcaster's aggregate follower count."""
+            context.variables.set(config.get("variable_name", "twitchFollowers") + "Found", False)
             if cancellation.is_set() or not callable(self.twitch_follower_count_lookup):
                 return StepExecutionOutcome("Native Twitch follower-count lookup is unavailable.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1941,8 +1941,8 @@ class NativeActionService:
 
 
         def twitch_latest_follower(config, context, cancellation):
-            context.variables.set(config.get("variable_name", "twitchLatestFollower") + "Found", False)
             """Publish the latest follower's minimized public identity and timestamp."""
+            context.variables.set(config.get("variable_name", "twitchLatestFollower") + "Found", False)
             if cancellation.is_set() or not callable(self.twitch_latest_follower_lookup):
                 return StepExecutionOutcome("Native Twitch latest-follower lookup is unavailable.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1983,8 +1983,8 @@ class NativeActionService:
             return None
 
         def twitch_follow_age(config, context, cancellation):
-            context.variables.set(config.get("variable_name", "followAge") + "Found", False)
             """Resolve a target and publish deterministic Twitch follow-age outputs."""
+            context.variables.set(config.get("variable_name", "followAge") + "Found", False)
             if cancellation.is_set() or not callable(self.twitch_follow_age_lookup):
                 return StepExecutionOutcome("Native Twitch follow-age lookup is unavailable.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -2106,8 +2106,8 @@ class NativeActionService:
             return None
 
         def twitch_channel_info(config, context, cancellation):
-            context.variables.set(config.get("variable_name", "twitchChannel") + "Found", False)
             """Fetch public broadcaster channel metadata and publish execution-local outputs."""
+            context.variables.set(config.get("variable_name", "twitchChannel") + "Found", False)
             if cancellation.is_set() or not callable(self.twitch_channel_info_lookup):
                 return StepExecutionOutcome("Native Twitch channel information lookup is unavailable.")
             safety_check = context.metadata.get("_native_action_safety_check")
