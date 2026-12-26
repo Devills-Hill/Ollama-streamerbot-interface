@@ -235,6 +235,8 @@ def _read_schedule(path: Path) -> dict:
         payload = b"".join(chunks)
         if len(payload) > 64 * 1024:
             raise ValueError("Backup schedule exceeds the maximum supported size.")
+        if len(payload) != expected[2]:
+            raise ValueError("Backup schedule read was shorter than its pinned file size.")
         after = os.fstat(descriptor)
         after_identity = (
             after.st_dev, after.st_ino, after.st_size,
