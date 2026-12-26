@@ -344,6 +344,8 @@ class NativeTwitchProviderAdapter:
                 "worker_alive": False,
                 "registered_socket_count": 0,
                 "pending_socket_close_count": 0,
+                "socket_close_error_count": 0,
+                "socket_close_error": "",
                 "shutdown_detail": "none",
             }
         try:
@@ -355,6 +357,8 @@ class NativeTwitchProviderAdapter:
                 "worker_alive": False,
                 "registered_socket_count": 0,
                 "pending_socket_close_count": 0,
+                "socket_close_error_count": 0,
+                "socket_close_error": "",
                 "shutdown_detail": "diagnostics_unavailable",
             }
         if not isinstance(snapshot, dict):
@@ -365,7 +369,8 @@ class NativeTwitchProviderAdapter:
                          "authorization_revoked", "authorization_error"}:
             state = "unknown"
         shutdown_detail = snapshot.get("shutdown_detail")
-        if shutdown_detail not in {"socket_close_pending", "worker_stopping", "stopped", "none"}:
+        if shutdown_detail not in {"socket_close_pending", "socket_close_failed",
+                                   "worker_stopping", "stopped", "none"}:
             shutdown_detail = "unknown"
         def bounded_count(name):
             value = snapshot.get(name)
@@ -376,6 +381,14 @@ class NativeTwitchProviderAdapter:
             "worker_alive": snapshot.get("worker_alive") is True,
             "registered_socket_count": bounded_count("registered_socket_count"),
             "pending_socket_close_count": bounded_count("pending_socket_close_count"),
+            "socket_close_error_count": bounded_count("socket_close_error_count"),
+            "socket_close_error": (
+                snapshot.get("socket_close_error")
+                if isinstance(snapshot.get("socket_close_error"), str)
+                and len(snapshot.get("socket_close_error")) <= 80
+                and snapshot.get("socket_close_error").isalnum()
+                else ""
+            ),
             "shutdown_detail": shutdown_detail,
         }
 
