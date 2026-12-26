@@ -1285,6 +1285,8 @@ function renderNativeTwitchEventSub(runtime){
    document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   jsonExportButton.disabled=!entries.length;
+  const importMode=document.createElement("select");importMode.setAttribute("aria-label","Recovery history import mode");
+  [["merge","Merge and skip duplicates"],["replace","Replace imported history"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;importMode.appendChild(option)});
   const importInput=document.createElement("input");importInput.type="file";importInput.accept=".json,application/json";importInput.setAttribute("aria-label","Import EventSub recovery history JSON");importInput.style.maxWidth="230px";
   importInput.addEventListener("change",async()=>{
    const file=importInput.files&&importInput.files[0];if(!file)return;
@@ -1300,15 +1302,24 @@ function renderNativeTwitchEventSub(runtime){
      const number=(value,min,max)=>Number.isFinite(Number(value))&&Number(value)>=min&&Number(value)<=max?Number(value):null;
      return {recorded_at:number(record.recorded_at,0,4102444800),at:number(record.at,0,1e12),result:record.result,family:record.family.trim(),event_type:record.event_type.trim(),attempt:number(record.attempt,0,1e6),session_generation:number(record.session_generation,0,1e6),duration_ms:number(record.duration_ms,0,86400000),reason:typeof record.reason==="string"?record.reason.slice(0,500):""};
     });
-    window._eventSubImportedRecoveryHistory=clean.slice(-128);
-    window._eventSubRecoveryImportNotice="Imported "+clean.length+" records for dashboard viewing only; live server history was not changed.";
+    const fingerprint=record=>[Number(record.recorded_at)||Number(record.at)||0,record.result,record.family,record.event_type,Number(record.attempt)||0,Number(record.session_generation)||0].join("|");
+    const existing=Array.isArray(window._eventSubImportedRecoveryHistory)?window._eventSubImportedRecoveryHistory:[];
+    const mergeMode=importMode.value==="merge";
+    const seen=new Set(mergeMode?existing.map(fingerprint):[]);
+    const unique=[];
+    let duplicates=0;
+    clean.forEach(record=>{const key=fingerprint(record);if(seen.has(key)){duplicates++;return;}seen.add(key);unique.push(record);});
+    const combined=(mergeMode?existing.concat(unique):unique).sort((a,b)=>{const time=item=>Number(item.recorded_at)>0?Number(item.recorded_at):Number(item.at)||0;return time(a)-time(b);});
+    const dropped=Math.max(0,combined.length-128);
+    window._eventSubImportedRecoveryHistory=combined.slice(-128);
+    window._eventSubRecoveryImportNotice=(mergeMode?"Merged ":"Replaced with ")+unique.length+" new records; skipped "+duplicates+" duplicates"+(dropped?" and trimmed "+dropped+" oldest records":"")+". Live server history was not changed.";
     try{window.localStorage.setItem(importedHistoryStorageKey,JSON.stringify(window._eventSubImportedRecoveryHistory));}
     catch(_error){window._eventSubRecoveryImportNotice+=" Browser storage is unavailable or full; this import will last only until the page closes.";}
     renderNativeTwitchEventSub(runtime);
    }catch(error){window.alert("Could not import recovery history: "+(error&&error.message?error.message:"Invalid file."));}
    finally{importInput.value="";}
   });
-  const importLabel=document.createElement("label");importLabel.textContent="Import JSON ";importLabel.appendChild(importInput);
+  const importLabel=document.createElement("label");importLabel.textContent="Import JSON ";importLabel.append(importMode,importInput);
   const exportButton=document.createElement("button");exportButton.type="button";exportButton.textContent="Export recovery history CSV";
   exportButton.addEventListener("click",()=>{
    const columns=["recorded_at","result","family","event_type","attempt","session_generation","duration_ms","reason"];
