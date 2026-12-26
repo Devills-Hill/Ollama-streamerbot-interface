@@ -798,7 +798,13 @@ class ActionGroupImportPreviewTests(unittest.TestCase):
             store = ActionDefinitionStore(Path(directory) / "actions.json")
             store.save(sample_action(), 0)
             package = store.export_group("Chat")
-            with patch.object(action_definitions, "MAX_ACTION_GROUP_PACKAGE_BYTES", 100):
+            complete_size = len(json.dumps(
+                package, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8"))
+            with patch.object(
+                action_definitions, "MAX_ACTION_GROUP_PACKAGE_BYTES", complete_size - 1,
+            ):
                 with self.assertRaisesRegex(ValueError, "2 MiB size"):
                     store.preview_group_import(package)
                 with self.assertRaisesRegex(ValueError, "2 MiB export size"):
