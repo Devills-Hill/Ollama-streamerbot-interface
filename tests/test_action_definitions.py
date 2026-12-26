@@ -30,6 +30,14 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_store_read_rejects_files_over_configured_byte_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            path.write_bytes(b" " * (action_definitions.MAX_ACTION_STORE_FILE_BYTES + 1))
+            store = ActionDefinitionStore(path)
+            with self.assertRaisesRegex(ValueError, "64 MiB file size"):
+                store.snapshot()
+
     def test_sub_counter_increment_is_a_valid_native_step_type(self):
         action = sample_action()
         action["subactions"] = [{
