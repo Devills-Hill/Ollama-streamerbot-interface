@@ -70,6 +70,35 @@ class CommandSubscriptionPlannerTests(unittest.TestCase):
                 self.catalog,
             )
 
+    def test_case_variant_duplicate_event_categories_fail_closed(self):
+        catalog = {
+            "Command": [{"name": "Triggered"}],
+            "command": [{"name": "Cooldown"}],
+        }
+        self.assertEqual(
+            plan_native_command_subscriptions(
+                self.configured,
+                [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+                catalog,
+            ),
+            self.configured,
+        )
+
+    def test_oversized_catalog_and_configured_subscription_lists_are_bounded(self):
+        catalog = {"Command": ["Triggered"] * 1001}
+        self.assertEqual(
+            plan_native_command_subscriptions(
+                self.configured,
+                [{"kind": "command", "enabled": True, "mode": "fixed_template"}],
+                catalog,
+            ),
+            self.configured,
+        )
+        with self.assertRaises(ValueError):
+            plan_native_command_subscriptions(
+                {"Command": ["Triggered"] * 1001}, [], self.catalog
+            )
+
     def test_planner_does_not_mutate_input(self):
         configured = {"Twitch": ["ChatMessage"]}
         snapshot = {"Twitch": ["ChatMessage"]}
