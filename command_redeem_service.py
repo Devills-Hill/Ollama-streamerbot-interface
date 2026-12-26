@@ -195,6 +195,7 @@ class NativeDispatchService:
                 # beside a runtime whose startup transaction is being rolled
                 # back. Publish stop while holding the lock, then join outside
                 # it because worker entry acquires the same lock.
+                self._worker_draining = True
                 self._worker_stop.set()
                 started_workers = [item for item in starting_workers if item.is_alive()]
                 startup_failure = exc
@@ -207,6 +208,7 @@ class NativeDispatchService:
         with self._worker_lock:
             self._workers = [worker for worker in started_workers if worker.is_alive()]
             if not self._workers:
+                self._worker_draining = False
                 self._worker_handler = None
                 self._worker_permission_resolver = None
         raise startup_failure.with_traceback(startup_failure.__traceback__)
