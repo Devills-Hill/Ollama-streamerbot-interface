@@ -51,6 +51,10 @@ class StreamerBotProviderAdapter:
         self._lifecycle_reporter = None
 
         def worker_status(status: str) -> None:
+            # This callback is a shared lifecycle boundary: ignore malformed
+            # producer values before string operations or status publication.
+            if type(status) is not str or not status or len(status) > 128:
+                return
             self.handle_status(status)
             if reporter is None:
                 return
