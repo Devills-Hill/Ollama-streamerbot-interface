@@ -6277,3 +6277,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native Twitch chat acknowledgement cleanup
 - Made Helix chat response cleanup best-effort so an HTTP response close error cannot mask a confirmed delivery and trigger unsafe duplicate-send handling. Added a regression test for successful acknowledgement with a failing close operation; test added, not executed.
+
+## 2026-12-26 — Native Twitch chat authorization metadata validation
+- Helix chat delivery now fails closed unless bot authorization metadata is a valid object with an explicit connected state, bounded non-empty string user ID, and a real list/tuple of string scopes containing `user:write:chat`. Malformed scope strings and truthy non-boolean connection flags can no longer bypass the send permission gate. Added focused malformed-metadata regressions; tests added but not executed.
