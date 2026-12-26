@@ -490,22 +490,35 @@ async function save(){
   status("This legacy profile has no stable account identity. Keep it disabled and recreate/review it under a provider-scoped identity before enabling.");
   return;
  }
+ const currentSelection=selectionToken;
+ const profileIdAtSave=$("commands-redeems-id").value;
  busy=true;
- try{const data=await api("/api/v1/commands-redeems/profile/save",{method:"POST",body:JSON.stringify({profile:currentProfile(),expected_revision:revision})});
- revision=data.revision;profiles=data.profiles||[];$("commands-redeems-delete").hidden=false;renderList();status("Profile saved. New profiles remain disabled until you explicitly enable them.");}
- catch(error){status("Save failed; your editor draft remains visible. "+error.message)}
+ try{
+  const data=await api("/api/v1/commands-redeems/profile/save",{method:"POST",body:JSON.stringify({profile:currentProfile(),expected_revision:revision})});
+  revision=data.revision;profiles=data.profiles||[];renderList();
+  if(currentSelection===selectionToken&&selected?.id===profileIdAtSave){
+   $("commands-redeems-delete").hidden=false;
+   status("Profile saved. New profiles remain disabled until you explicitly enable them.");
+  }
+ }catch(error){if(currentSelection===selectionToken)status("Save failed; your editor draft remains visible. "+error.message)}
  finally{busy=false}
 }
 async function removeProfile(){
  if(busy||!selected)return;
- const profile=profiles.find(p=>p.kind===selected.kind&&p.id.toLowerCase()===selected.id.toLowerCase());
+ const target={kind:selected.kind,id:selected.id};
+ const profile=profiles.find(p=>p.kind===target.kind&&p.id.toLowerCase()===target.id.toLowerCase());
  if(!profile){status("This profile has not been saved yet.");return;}
  if(!confirm("Delete only this local response profile? The Streamer.bot command or reward will not be changed."))return;
+ const currentSelection=selectionToken;
  busy=true;
  try{
   const data=await api("/api/v1/commands-redeems/profile/delete",{method:"POST",body:JSON.stringify({kind:profile.kind,id:profile.id,expected_revision:revision})});
-  revision=data.revision;profiles=data.profiles||[];selected=null;$("commands-redeems-editor").hidden=true;renderList();status("Local profile deleted. The provider command/reward was not changed.");
- }catch(error){status("Delete failed; saved profile was not removed. "+error.message)}
+  revision=data.revision;profiles=data.profiles||[];renderList();
+  if(currentSelection===selectionToken&&selected?.kind===target.kind&&selected?.id===target.id){
+   selected=null;$("commands-redeems-editor").hidden=true;
+   status("Local profile deleted. The provider command/reward was not changed.");
+  }
+ }catch(error){if(currentSelection===selectionToken)status("Delete failed; saved profile was not removed. "+error.message)}
  finally{busy=false}
 }
 async function preview(){
