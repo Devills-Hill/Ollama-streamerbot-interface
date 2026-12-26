@@ -56,6 +56,11 @@ _SENSITIVE_EVENT_KEY_MARKERS = (
 )
 
 
+def _is_twitch_user_id(value: Any) -> bool:
+    """Accept only canonical ASCII decimal Twitch user identities."""
+    return type(value) is str and 1 <= len(value) <= 32 and all("0" <= char <= "9" for char in value)
+
+
 def _safe_event_data(value: Any) -> Any:
     """Detach event payloads while excluding credentials and diagnostic internals."""
     if isinstance(value, Mapping):
@@ -700,9 +705,8 @@ class NativeActionTriggerRouter:
                     # elevated roles when either numeric identity is malformed
                     # or the payload's broadcaster conflicts with that scope.
                     identity_valid = (
-                        isinstance(actor_id, str) and actor_id.isdigit() and len(actor_id) <= 32
-                        and isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
-                        and len(broadcaster_id) <= 32
+                        _is_twitch_user_id(actor_id)
+                        and _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
@@ -746,14 +750,12 @@ class NativeActionTriggerRouter:
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     actor_id = event.data.get("user_id")
                     broadcaster_valid = (
-                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
-                        and len(broadcaster_id) <= 32
+                        _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
                     actor_valid = (
-                        isinstance(actor_id, str) and actor_id.isdigit()
-                        and len(actor_id) <= 32
+                        _is_twitch_user_id(actor_id)
                     )
                     follow_identity = {
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
@@ -778,14 +780,12 @@ class NativeActionTriggerRouter:
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     actor_id = event.data.get("user_id")
                     broadcaster_valid = (
-                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
-                        and len(broadcaster_id) <= 32
+                        _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
                     actor_valid = (
-                        isinstance(actor_id, str) and actor_id.isdigit()
-                        and len(actor_id) <= 32
+                        _is_twitch_user_id(actor_id)
                     )
                     subscription_identity = {
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
@@ -857,14 +857,12 @@ class NativeActionTriggerRouter:
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     requester_id = event.data.get("requester_user_id")
                     broadcaster_valid = (
-                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
-                        and len(broadcaster_id) <= 32
+                        _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
                     requester_valid = (
-                        isinstance(requester_id, str) and requester_id.isdigit()
-                        and len(requester_id) <= 32
+                        _is_twitch_user_id(requester_id)
                     )
                     ad_break_identity = {
                         "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
@@ -890,8 +888,7 @@ class NativeActionTriggerRouter:
                     # a viewer actor, so only broadcaster/stream fields apply.
                     broadcaster_id = event.data.get("broadcaster_user_id")
                     broadcaster_valid = (
-                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
-                        and len(broadcaster_id) <= 32
+                        _is_twitch_user_id(broadcaster_id)
                         and isinstance(event.channel_id, str)
                         and event.channel_id == broadcaster_id
                     )
@@ -915,14 +912,12 @@ class NativeActionTriggerRouter:
                     destination_id = event.data.get("to_broadcaster_user_id")
                     source_id = event.data.get("from_broadcaster_user_id")
                     destination_valid = (
-                        isinstance(destination_id, str) and destination_id.isdigit()
-                        and len(destination_id) <= 32
+                        _is_twitch_user_id(destination_id)
                         and isinstance(event.channel_id, str)
                         and event.channel_id == destination_id
                     )
                     source_valid = (
-                        isinstance(source_id, str) and source_id.isdigit()
-                        and len(source_id) <= 32
+                        _is_twitch_user_id(source_id)
                     )
                     raid_identity = {
                         "broadcastUser": event.data.get("to_broadcaster_user_name") if destination_valid else None,
@@ -950,8 +945,8 @@ class NativeActionTriggerRouter:
                         actor_id = event.data.get("user_id")
                         broadcaster_id = event.data.get("broadcaster_user_id")
                         identity_valid = (
-                            isinstance(actor_id, str) and actor_id.isdigit() and len(actor_id) <= 32
-                            and isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                            _is_twitch_user_id(actor_id)
+                            and _is_twitch_user_id(broadcaster_id)
                             and len(broadcaster_id) <= 32
                             and isinstance(event.channel_id, str)
                             and event.channel_id == broadcaster_id
