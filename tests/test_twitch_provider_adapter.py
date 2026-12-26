@@ -2314,7 +2314,7 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
             adapter.list_custom_reward_redemptions_page = Mock(return_value={
                 "redemptions": [{
                     "id": "redemption-1", "reward_id": "other-reward",
-                    "status": "unfulfilled",
+                    "status": "UNFULFILLED",
                 }],
                 "next_cursor": "",
             })
@@ -2326,6 +2326,23 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
                 "reward-1", status="UNFULFILLED", first=1,
                 redemption_id="redemption-1",
             )
+
+
+    def test_recovery_rejects_duplicate_records_even_when_identity_matches(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="123",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            record = {"id": "redemption-1", "reward_id": "456", "status": "UNFULFILLED"}
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [record, dict(record)], "next_cursor": "",
+            })
+            adapter._redemption_status_store.record_confirmed_status = Mock()
+            with self.assertRaisesRegex(ConnectionError, "mismatched identity or state"):
+                adapter.recover_custom_reward_redemption("456", "redemption-1")
+            adapter._redemption_status_store.record_confirmed_status.assert_not_called()
 
     def test_stale_recovery_response_reports_newer_eventsub_state(self):
         with tempfile.TemporaryDirectory() as root:
@@ -2351,14 +2368,15 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
                 ))
                 return {"redemptions": [{
                     "id": "redemption-1", "reward_id": "456",
-                    "status": "unfulfilled",
+                    "status": "UNFULFILLED",
                 }], "next_cursor": ""}
             adapter.list_custom_reward_redemptions_page = Mock(side_effect=recovery_page)
 
             result = adapter.recover_custom_reward_redemption("456", "redemption-1")
 
             self.assertEqual(result["status"], "CANCELED")
-            self.assertFalse(result["confirmed"])
+            self.assertTrue(result["confirmed"])
+            self.assertFalse(result["state_current"])
             self.assertTrue(result["stale"])
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "canceled")
