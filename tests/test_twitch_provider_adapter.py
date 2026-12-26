@@ -106,7 +106,6 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertIsNone(health["next_run_at"])
             self.assertEqual(health["runs_completed"], 0)
             self.assertEqual(health["consecutive_failures"], 0)
-            adapter._redemption_reconciliation_loop = lambda: None
             with adapter._redemption_reconcile_lock:
                 adapter._redemption_reconcile_health.update(
                     state="degraded", last_run="2026-12-26T14:30:00+01:00",
