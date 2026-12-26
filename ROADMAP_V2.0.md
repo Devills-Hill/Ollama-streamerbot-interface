@@ -5621,3 +5621,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Direct-write backoff regression
 - Added focused coverage proving repeated direct Twitch EventSub history writes are suppressed during the five-second failure window and resume at the deadline, with failure counters advancing only on actual attempts.
 - Tests not run.
+
+## 2026-12-26 — Redemption mutation identity validation
+- Fulfil/cancel requests now apply the same printable-ASCII identity boundary as redemption listing and ambiguous-outcome recovery. Whitespace, control characters, and DEL are rejected before network access; removed an unused recovery accumulator.
+- Added focused pre-network regression cases. Tests not run.
