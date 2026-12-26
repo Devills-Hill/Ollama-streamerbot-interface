@@ -164,15 +164,17 @@ class NativeActionFileWatcherScheduler:
             os.close(directory_fd)
 
     def _acquire_process_lock(self) -> None:
-        """Enforce one watcher owner per shared checkpoint/outbox directory."""
+        """Enforce one watcher owner using a lock inode in the pinned state directory."""
         if self._process_lock_fd is not None or self._process_lock_path is None:
             return
-        self._validate_state_directory()
         if fcntl is None:
             raise RuntimeError("Cross-process watcher state locking is unavailable.")
-        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
-        fd = os.open(self._process_lock_path, flags, 0o600)
+        directory_fd = self._open_state_directory()
+        fd = -1
         try:
+            flags = (os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_CLOEXEC", 0))
+            fd = os.open(self._process_lock_path.name, flags, 0o600, dir_fd=directory_fd)
             info = os.fstat(fd)
             if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
                     or (os.name == "posix" and
@@ -182,10 +184,10 @@ class NativeActionFileWatcherScheduler:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 raise RuntimeError("Another process already owns this file-watcher state directory.") from exc
-            # Verify that the pathname still names the inode we actually locked.
-            # Otherwise an unlink/replace while waiting could split cooperating
-            # schedulers across two different lock inodes.
-            path_info = os.stat(self._process_lock_path, follow_symlinks=False)
+            # Verify the locked inode through the same pinned directory, not
+            # through a path that could resolve to a substituted parent.
+            path_info = os.stat(self._process_lock_path.name, dir_fd=directory_fd,
+                                follow_symlinks=False)
             locked_info = os.fstat(fd)
             if ((path_info.st_dev, path_info.st_ino) != (locked_info.st_dev, locked_info.st_ino)
                     or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1
@@ -197,6 +199,7 @@ class NativeActionFileWatcherScheduler:
         finally:
             if fd >= 0:
                 os.close(fd)
+            os.close(directory_fd)
 
     def _release_process_lock(self) -> None:
         fd = self._process_lock_fd
