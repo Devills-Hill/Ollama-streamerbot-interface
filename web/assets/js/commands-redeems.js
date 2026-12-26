@@ -123,8 +123,9 @@ function initNativeRewardEditor(){
  const create=document.createElement("button");create.type="button";create.id="native-reward-create";create.textContent="Create Twitch reward";
  const update=document.createElement("button");update.type="button";update.className="secondary";update.id="native-reward-update";update.textContent="Update selected reward";update.disabled=true;
  const clear=document.createElement("button");clear.type="button";clear.className="secondary";clear.textContent="New reward draft";
+ const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Delete selected app reward";remove.disabled=true;
  const state=document.createElement("p");state.id="native-reward-manager-status";state.className="muted";state.setAttribute("role","status");state.setAttribute("aria-live","polite");state.textContent="Connect the native broadcaster account to manage rewards.";
- actions.append(create,update,clear);section.append(heading,help,grid,actions,state);
+ actions.append(create,update,clear,remove);section.append(heading,help,grid,actions,state);
  list.parentElement.parentElement.parentElement.insertBefore(section,list.parentElement.parentElement);
  const setFields=(reward,force=false)=>{
   if(rewardDraftDirty&&!force&&!confirm("Discard unsaved Twitch reward changes?"))return false;
@@ -141,6 +142,7 @@ function initNativeRewardEditor(){
   cooldownEnabled.checked=cooldownSetting.is_enabled===true;cooldown.value=cooldownSetting.global_cooldown_seconds||60;
   update.disabled=!nativeRewardId;
   create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;
+  remove.disabled=!nativeBroadcasterId||!nativeRewardId;
   return true;
  };
  grid.addEventListener("input",()=>{rewardDraftDirty=true;});
@@ -177,6 +179,18 @@ function initNativeRewardEditor(){
   finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;}
  };
  create.onclick=()=>submit("create");update.onclick=()=>submit("update");clear.onclick=()=>setFields(null);
+ remove.onclick=async()=>{
+  if(busy||!nativeBroadcasterId||!nativeRewardId)return;
+  const rewardId=nativeRewardId,rewardTitle=title.value;
+  if(!confirm("Permanently delete the selected app-managed Twitch reward '"+rewardTitle+"'? This cannot be undone."))return;
+  busy=true;remove.disabled=true;state.textContent="Waiting for Twitch deletion confirmation…";
+  try{
+   await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify({action:"delete",reward_id:rewardId})});
+   rewardDraftDirty=false;nativeRewardId="";await load();
+   if(nativeRewardId===broadcasterId){setFields(null,true);state.textContent="Deleted Twitch reward "+rewardTitle+".";}
+  }catch(error){state.textContent="Twitch did not confirm reward deletion. Refresh discovery before retrying. "+error.message;}
+  finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;remove.disabled=!nativeBroadcasterId||!nativeRewardId;}
+ };
  section._setReward=setFields;
  section._canLeave=()=>{if(!rewardDraftDirty)return true;if(!confirm("Discard unsaved Twitch reward changes?"))return false;rewardDraftDirty=false;return true;};
 }
