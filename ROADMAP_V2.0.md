@@ -6390,3 +6390,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Native Action submissions now re-evaluate the safety interlock while holding the scheduler admission lock, immediately before queue insertion. This closes the gap between initial authorization/context preparation and actual admission. Added a focused revocation regression; tests not executed.
 - Twitch reward-status synchronization rejects malformed runtime-generation metadata before mutating redemption status storage.
 - Same-status Helix reconciliation now advances the persisted timestamp watermark, preventing later intermediate EventSub updates from overwriting a newer observation.
+
+- Twitch redemption status ordering now uses one timezone-aware timestamp comparator across EventSub updates and Helix reconciliation; offset-equivalence regression coverage added.
