@@ -2184,6 +2184,30 @@ class TwitchEventSubWebSocketClient:
                 "action": "Restart the native Twitch runtime; the connection state has no active worker.",
                 "retry_in": None,
             }
+        elif (state == "connected" and required_subscription_status.get("status") == "unavailable"
+              and required_chat_retry_state.get("status") == "blocked"):
+            connection_health = {
+                "status": "attention",
+                "issue": "required_chat_subscription_blocked",
+                "action": "Reconnect the Twitch accounts and grant the required chat EventSub permissions, then manually retry the chat subscription.",
+                "retry_in": None,
+            }
+        elif (state == "connected" and required_subscription_status.get("status") == "unavailable"
+              and required_chat_retry_state.get("status") == "exhausted"):
+            connection_health = {
+                "status": "degraded",
+                "issue": "required_chat_subscription_retries_exhausted",
+                "action": "Inspect the required chat subscription error, resolve the underlying issue, then manually retry.",
+                "retry_in": None,
+            }
+        elif (state == "connected" and required_subscription_status.get("status") == "unavailable"
+              and required_chat_retry_state.get("status") == "stopped"):
+            connection_health = {
+                "status": "attention",
+                "issue": "required_chat_subscription_retry_stopped",
+                "action": "Restart the native Twitch runtime to resume required chat subscription recovery.",
+                "retry_in": None,
+            }
         elif state == "connected" and required_subscription_status.get("status") == "unavailable":
             connection_health = {
                 "status": "degraded",
@@ -2269,6 +2293,7 @@ class TwitchEventSubWebSocketClient:
                 "required_queued": required_retry_queued,
                 "optional_queued": optional_retry_queued,
                 "required_next_retry_in": required_retry_in,
+                "required_status": required_chat_retry_state.get("status", "idle"),
                 "optional_next_retry_in": min(optional_retry_deadlines) if optional_retry_deadlines else None,
                 "metrics": retry_scheduler_metrics,
             },
