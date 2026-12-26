@@ -257,7 +257,8 @@ class DiagnosticsTests(unittest.TestCase):
                     "running": True,
                     "provider_registry": [{
                         "provider": "twitch", "platform": "twitch",
-                        "state": "connected", "last_operation": "connect",
+                        "state": "error", "last_operation": "unregister",
+                        "ownership_retained": True,
                         "adapter_diagnostics": {
                             "transport": "eventsub", "state": "stopping",
                             "worker_alive": False, "registered_socket_count": 0,
@@ -272,6 +273,7 @@ class DiagnosticsTests(unittest.TestCase):
                 data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
             )
             provider = result["native_providers"]["providers"][0]
+            self.assertTrue(provider["ownership_retained"])
             self.assertEqual(provider["transport_diagnostics"], {
                 "transport": "eventsub", "state": "stopping",
                 "worker_alive": False, "registered_socket_count": 0,
