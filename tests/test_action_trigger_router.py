@@ -713,6 +713,21 @@ class AdBreakTriggerRoutingTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(follow, definition), [])
 
 
+class RaidSourceChannelFilterValidationTests(unittest.TestCase):
+    def test_rejects_empty_oversized_and_control_character_source_channel_ids(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.raid",
+            channel_id="target-channel", account_id="target-channel", actor_id="source-channel",
+            occurred_at=None, delivery_id="raid-source-filter-validation",
+            data={"from_broadcaster_user_id": "source-channel", "viewers": 10},
+        )
+        for source_id in ("", "x" * 257, "source\\nchannel"):
+            with self.subTest(source_id=source_id):
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    event, [action("raid", "channel.raid", config={"source_channel_id": source_id})]
+                ), [])
+
+
 class RewardRedemptionUpdateTriggerRoutingTests(unittest.TestCase):
     def test_routes_status_update_with_shared_reward_filters(self):
         event = NormalizedEvent(
