@@ -1122,14 +1122,14 @@ class TwitchEventSubSubscriptionClient:
         intentionally read-only; callers must not infer that deletion or
         replacement is safe from an inventory snapshot alone.
         """
-        if status is not None and (not isinstance(status, str) or not status
-                                   or len(status) > 64):
+        if status is not None and not _safe_eventsub_text(status, maximum=64):
             raise ValueError("A valid EventSub status filter is required.")
         if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 20:
             raise ValueError("EventSub inventory page bound is invalid.")
         if should_stop is not None and not callable(should_stop):
             raise ValueError("EventSub shutdown callback is invalid.")
         records = []
+        seen_record_ids = set()
         cursor = None
         seen_cursors = set()
         for _ in range(max_pages):
@@ -1168,7 +1168,9 @@ class TwitchEventSubSubscriptionClient:
                         raise TwitchEventSubShutdownError("EventSub inventory stopped during shutdown.")
                     page = payload["data"]
                     pagination = payload.get("pagination", {})
-                    if not isinstance(page, list) or not isinstance(pagination, dict):
+                    if (not isinstance(page, list) or len(page) > 100
+                            or not isinstance(pagination, dict)
+                            or set(pagination) - {"cursor"}):
                         raise ValueError
                     for item in page:
                         if not isinstance(item, dict):
@@ -1184,22 +1186,29 @@ class TwitchEventSubSubscriptionClient:
                                 "session_id": transport.get("session_id"),
                             },
                         }
-                        if (not isinstance(record["id"], str) or not record["id"]
-                                or not isinstance(record["type"], str) or not record["type"]
-                                or not isinstance(record["version"], str) or not record["version"]
-                                or not isinstance(record["status"], str) or not record["status"]
+                        if (not _safe_eventsub_text(record["id"], maximum=256)
+                                or record["id"] in seen_record_ids
+                                or not _safe_eventsub_text(record["type"], maximum=128)
+                                or not _safe_eventsub_text(record["version"], maximum=32)
+                                or not _safe_eventsub_text(record["status"], maximum=64)
                                 or not isinstance(condition, dict)
-                                or not isinstance(record["transport"]["method"], str)):
+                                or not _validate_eventsub_condition_account_ids(condition)
+                                or record["transport"]["method"] not in {"websocket", "webhook", "conduit"}):
                             raise ValueError
-                        if record["transport"]["session_id"] is not None and not isinstance(
-                                record["transport"]["session_id"], str):
+                        seen_record_ids.add(record["id"])
+                        if (record["transport"]["session_id"] is not None
+                                and not _safe_eventsub_text(record["transport"]["session_id"], maximum=256)):
+                            raise ValueError
+                        if record["transport"]["method"] == "websocket" and not record["transport"]["session_id"]:
+                            raise ValueError
+                        if record["transport"]["method"] != "websocket" and record["transport"]["session_id"] is not None:
                             raise ValueError
                         records.append(record)
                     next_cursor = pagination.get("cursor")
                     if next_cursor is None:
                         return records
-                    if (not isinstance(next_cursor, str) or not next_cursor
-                            or len(next_cursor) > 2048 or next_cursor in seen_cursors):
+                    if (not _safe_eventsub_text(next_cursor, maximum=2048)
+                            or next_cursor in seen_cursors or next_cursor == cursor):
                         raise ValueError
                     seen_cursors.add(next_cursor)
                     cursor = next_cursor
