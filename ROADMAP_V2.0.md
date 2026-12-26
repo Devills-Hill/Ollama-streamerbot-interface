@@ -6558,3 +6558,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core JSON path lookup
 - Added `core.json.get-path` for bounded dot-separated traversal through JSON objects and zero-based array indexes. Missing paths leave the destination variable unchanged and publish structured found/value metadata.
 - Added strict source/path/destination validation, cancellation handling, persisted-definition support, dashboard picker/form/help and focused runtime/UI/definition regressions. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core JSON array append
+- Added `core.json.array-append` to append a JSON-compatible value into a new destination array while leaving the source array untouched. The action validates source/destination names, array type and JSON value, and publishes resulting length.
+- Added cancellation handling, persisted-definition support, dashboard picker/form/help and focused runtime/UI/definition regressions. Tests not executed in this connector-only session.
