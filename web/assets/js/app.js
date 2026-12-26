@@ -7788,6 +7788,8 @@ void initialiseDashboardAccess();
   else if(type==="twitch.user.profile")config={login:value||"",variable_name:"twitchUser"};
   else if(type==="twitch.channel.info")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchChannel"};
   else if(type==="twitch.channel.viewer_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchViewer"};
+  else if(type==="twitch.channel.subscriber_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchSubscribers"};
+  else if(type==="twitch.channel.follower_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchFollowers"};
   else if(type==="twitch.channel.latest_follower")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchLatestFollower"};
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
   else if(type==="folder.exists")config={path:value||"",variable_name:"folderExists"};
