@@ -336,9 +336,11 @@ class NativeActionFileWatcherScheduler:
                     or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
                     or (record["job_id"] is not None and
                         (not isinstance(record["job_id"], str) or not record["job_id"] or len(record["job_id"]) > 256))
-                    or type(record["created_at_ns"]) is not int or record["created_at_ns"] < 0
+                    or type(record["created_at_ns"]) is not int
+                    or not 0 <= record["created_at_ns"] <= (2**63 - 1)
                     or (record["reviewed_at_ns"] is not None and
-                        (type(record["reviewed_at_ns"]) is not int or record["reviewed_at_ns"] < record["created_at_ns"]))
+                        (type(record["reviewed_at_ns"]) is not int
+                         or not record["created_at_ns"] <= record["reviewed_at_ns"] <= (2**63 - 1)))
                     or (record["status"] == "reviewed_unknown") != (record["reviewed_at_ns"] is not None)
                     or (record["status"] == "admitted") != (record["job_id"] is not None)
                     or record["event_id"] in records):
@@ -442,7 +444,8 @@ class NativeActionFileWatcherScheduler:
             raise ValueError("Watcher outbox export schema is invalid.")
         if (type(document["schema_version"]) is not int or document["schema_version"] != 1
                 or type(document["source_revision"]) is not int or document["source_revision"] < 0
-                or type(document["exported_at_ns"]) is not int or document["exported_at_ns"] < 0
+                or type(document["exported_at_ns"]) is not int
+                or not 0 <= document["exported_at_ns"] <= (2**63 - 1)
                 or type(document["record_count"]) is not int or document["record_count"] < 0
                 or not isinstance(document["records"], list)
                 or len(document["records"]) > cls.MAX_OUTBOX_RECORDS
@@ -481,9 +484,11 @@ class NativeActionFileWatcherScheduler:
                     or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
                     or (record["job_id"] is not None and
                         (not isinstance(record["job_id"], str) or not record["job_id"] or len(record["job_id"]) > 256))
-                    or type(record["created_at_ns"]) is not int or record["created_at_ns"] < 0
+                    or type(record["created_at_ns"]) is not int
+                    or not 0 <= record["created_at_ns"] <= (2**63 - 1)
                     or (reviewed_at is not None and
-                        (type(reviewed_at) is not int or reviewed_at < record["created_at_ns"]))
+                        (type(reviewed_at) is not int
+                         or not record["created_at_ns"] <= reviewed_at <= (2**63 - 1)))
                     or (record["status"] == "reviewed_unknown") != (reviewed_at is not None)
                     or (record["status"] == "admitted") != (record["job_id"] is not None)
                     or record["event_id"] in seen):
