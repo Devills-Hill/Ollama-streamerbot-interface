@@ -8728,6 +8728,7 @@ $("twitch-broadcaster-oauth-connect")?.addEventListener("click",connectTwitchBro
 $("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBroadcasterOAuthStatus);
  $("twitch-eventsub-refresh")?.addEventListener("click",refreshRuntime);
  $("twitch-eventsub-history-filter")?.addEventListener("change",refreshRuntime);
+ $("twitch-eventsub-history-scope")?.addEventListener("change",refreshRuntime);
  $("twitch-eventsub-retry-all")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null));
  $("twitch-eventsub-retry-required")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null,true));
  $("twitch-eventsub-subscriptions")?.addEventListener("click",event=>{const button=event.target.closest("[data-eventsub-retry]");if(!button)return;void scheduleNativeEventSubRetry(button.dataset.family||null,button.dataset.eventsubRetry==="event"?button.dataset.eventType||null:null)});
