@@ -6302,3 +6302,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native Twitch adapter chat delivery boundary
 - The provider adapter now contains unexpected exceptions from injected/custom chat senders and rejects malformed sender return values as sanitized ambiguous outcomes. This preserves the DeliveryResult contract and prevents runtime retry logic from duplicating a potentially published message. Added focused exception/invalid-result regressions; tests added but not executed.
+
+
+## 2026-12-26 — Native action chat delivery contract validation
+- The runtime now accepts native action chat delivery only when the adapter returns a real DeliveryResult for the requested platform. Duck-typed success objects and mismatched-platform acknowledgements are treated as ambiguous unknown outcomes, never as confirmed delivery. Added focused regression tests; tests added but not executed.
