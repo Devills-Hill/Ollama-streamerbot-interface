@@ -14,7 +14,7 @@ except ImportError:
 import hashlib
 import hmac
 import json
-import tempfile
+import secrets
 import logging
 import os
 import re
@@ -404,6 +404,43 @@ class NativeActionFileWatcherScheduler:
         if changed:
             self._save_outbox()
 
+    @staticmethod
+    def _write_state_temp(directory_fd: int, prefix: str, encoded: bytes) -> str:
+        """Create and fsync a private temporary file relative to a pinned directory."""
+        flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0))
+        for _ in range(8):
+            name = prefix + secrets.token_hex(16) + ".tmp"
+            try:
+                fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
+            except FileExistsError:
+                continue
+            try:
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fd, 0o600)
+                view = memoryview(encoded)
+                while view:
+                    written = os.write(fd, view)
+                    if written <= 0:
+                        raise OSError("Short write while persisting watcher state.")
+                    view = view[written:]
+                os.fsync(fd)
+                info = os.fstat(fd)
+                if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                        or (os.name == "posix" and
+                            (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
+                    raise RuntimeError("Watcher state temporary file is unsafe.")
+                return name
+            except BaseException:
+                try:
+                    os.unlink(name, dir_fd=directory_fd)
+                except OSError:
+                    pass
+                raise
+            finally:
+                os.close(fd)
+        raise RuntimeError("Unable to allocate a unique watcher state temporary file.")
+
     def _save_outbox(self) -> None:
         if self._outbox_path is None:
             return
@@ -418,44 +455,31 @@ class NativeActionFileWatcherScheduler:
             raise ValueError("Watcher delivery outbox byte capacity is exhausted.")
         self._validate_state_directory()
         self._outbox_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        fd, temporary = tempfile.mkstemp(prefix=".action-file-watcher-outbox-", suffix=".tmp",
-                                         dir=str(self._outbox_path.parent))
+        directory_fd = self._open_state_directory()
+        temporary_name = ""
         try:
-            if hasattr(os, "fchmod"):
-                os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                fd = -1
-                stream.write(encoded)
-                stream.flush()
-                os.fsync(stream.fileno())
-            # Revalidate after the potentially slow write and immediately
-            # before replacement; the initial check alone leaves a window
-            # for a parent-directory substitution during the write.
-            directory_fd = self._open_state_directory()
-            try:
-                temporary_name = os.path.basename(temporary)
-                target_name = self._outbox_path.name
-                temp_info = os.stat(temporary_name, dir_fd=directory_fd, follow_symlinks=False)
-                if not stat.S_ISREG(temp_info.st_mode) or temp_info.st_nlink != 1:
-                    raise RuntimeError("Watcher outbox temporary file is unsafe.")
-                os.replace(temporary_name, target_name,
-                           src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
-                temporary = ""
-                # The pinned directory descriptor prevents pathname substitution
-                # from redirecting the atomic replacement to another directory.
-                self._outbox_revision += 1
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
+            # Creation, write, verification and replacement all stay relative
+            # to the same pinned directory descriptor; no pathname temp window.
+            temporary_name = self._write_state_temp(
+                directory_fd, ".action-file-watcher-outbox-", encoded)
+            target_name = self._outbox_path.name
+            temp_info = os.stat(temporary_name, dir_fd=directory_fd, follow_symlinks=False)
+            if not stat.S_ISREG(temp_info.st_mode) or temp_info.st_nlink != 1:
+                raise RuntimeError("Watcher outbox temporary file is unsafe.")
+            os.replace(temporary_name, target_name,
+                       src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+            temporary_name = ""
+            self._outbox_revision += 1
+            os.fsync(directory_fd)
         except BaseException:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass
+            if temporary_name:
+                try:
+                    os.unlink(temporary_name, dir_fd=directory_fd)
+                except OSError:
+                    pass
             raise
         finally:
-            if fd >= 0:
-                os.close(fd)
+            os.close(directory_fd)
 
     def _record_outbox_pending(self, event_id: str, action_id: str, trigger_id: str,
                                event_type: str, path: str, file_path: str, change_type: str) -> bool | None:
@@ -698,44 +722,29 @@ class NativeActionFileWatcherScheduler:
             raise ValueError("Watcher checkpoint exceeds its byte limit.")
         self._validate_state_directory()
         self._checkpoint_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        fd, temporary = tempfile.mkstemp(prefix=".action-file-watcher-", suffix=".tmp",
-                                         dir=str(self._checkpoint_path.parent))
+        directory_fd = self._open_state_directory()
+        temporary_name = ""
         try:
-            if hasattr(os, "fchmod"):
-                os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                fd = -1
-                stream.write(encoded)
-                stream.flush()
-                os.fsync(stream.fileno())
-            # Revalidate after the potentially slow write and immediately
-            # before replacement; the initial check alone leaves a window
-            # for a parent-directory substitution during the write.
-            directory_fd = self._open_state_directory()
-            try:
-                temporary_name = os.path.basename(temporary)
-                target_name = self._checkpoint_path.name
-                temp_info = os.stat(temporary_name, dir_fd=directory_fd, follow_symlinks=False)
-                if not stat.S_ISREG(temp_info.st_mode) or temp_info.st_nlink != 1:
-                    raise RuntimeError("Watcher checkpoint temporary file is unsafe.")
-                os.replace(temporary_name, target_name,
-                           src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
-                temporary = ""
-                # The pinned directory descriptor prevents pathname substitution
-                # from redirecting the atomic replacement to another directory.
-                self._checkpoint_revision += 1
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
+            temporary_name = self._write_state_temp(
+                directory_fd, ".action-file-watcher-", encoded)
+            target_name = self._checkpoint_path.name
+            temp_info = os.stat(temporary_name, dir_fd=directory_fd, follow_symlinks=False)
+            if not stat.S_ISREG(temp_info.st_mode) or temp_info.st_nlink != 1:
+                raise RuntimeError("Watcher checkpoint temporary file is unsafe.")
+            os.replace(temporary_name, target_name,
+                       src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+            temporary_name = ""
+            self._checkpoint_revision += 1
+            os.fsync(directory_fd)
         except BaseException:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass
+            if temporary_name:
+                try:
+                    os.unlink(temporary_name, dir_fd=directory_fd)
+                except OSError:
+                    pass
             raise
         finally:
-            if fd >= 0:
-                os.close(fd)
+            os.close(directory_fd)
 
     def start(self, safety_check: Callable[[], bool]) -> None:
         if self.file_root is None:
