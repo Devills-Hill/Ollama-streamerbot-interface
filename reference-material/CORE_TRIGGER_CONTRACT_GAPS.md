@@ -370,3 +370,8 @@ Persisted outbox loading now enforces `revision >= record_count`, matching the p
 ### Watcher checkpoint path/source binding (2026-12-26)
 
 Hardened persisted checkpoint validation: source paths must satisfy sandbox-relative path rules; filters reject NUL and path separators; each stored entry must be the source file itself or a descendant of the watched directory. Unsafe, traversal or out-of-source paths fail closed before becoming event candidates. This protects event-path integrity but does not authenticate checkpoint provenance. No replay, repair, pruning or deletion was added. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher checkpoint concurrent-read integrity (2026-12-26)
+
+The persisted scan checkpoint reader now checks descriptor metadata before and after its bounded read and requires exact size plus stable device/inode/mtime/ctime. A concurrent modification or torn read is rejected before parsing and startup fails closed. This narrows concurrent mutation ambiguity but is not a signature, provenance check or defense against hostile storage-directory mutation. No checkpoint repair, event replay or pruning is performed. No tests/builds/compilation/browser checks were run.
