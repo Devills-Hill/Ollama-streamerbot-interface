@@ -27,6 +27,38 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_local_signal_send_and_wait_publish_composable_results(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                metadata = {"_native_action_safety_check": lambda: True}
+                sender = ExecutionContext(metadata=metadata)
+                sent = service.executors.get("signal.send")(
+                    {"name": "workflow.ready", "arguments": {"count": 3}},
+                    sender, threading.Event(),
+                )
+                self.assertIsInstance(sent, __import__("action_execution").StepExecutionOutcome)
+                self.assertTrue(sent.has_result)
+                self.assertEqual(sent.result["name"], "workflow.ready")
+                self.assertTrue(sent.result["delivered"])
+
+                receiver = ExecutionContext(metadata=metadata)
+                received = service.executors.get("signal.wait")(
+                    {"name": "workflow.ready", "timeout_ms": 100},
+                    receiver, threading.Event(),
+                )
+                self.assertTrue(received.has_result)
+                self.assertEqual(received.result, {
+                    "name": "workflow.ready", "received": True, "payload": {"count": 3},
+                })
+                self.assertEqual(receiver.lookup("count").value, 3)
+            finally:
+                service.shutdown()
+
     def test_default_service_executes_core_scope_actions_from_saved_definition(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
