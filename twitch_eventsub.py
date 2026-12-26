@@ -2270,7 +2270,13 @@ class TwitchEventSubWebSocketClient:
                 if (delivery_key in self._notification_delivery_ids
                         or delivery_fingerprint in self._notification_persisted_fingerprints):
                     self._notification_duplicate_count += 1
+                    # A fingerprint restored from disk may not yet exist in the
+                    # current process LRU. Promote it into the live cache so later
+                    # duplicates take the fast path without another disk lookup.
+                    self._notification_delivery_ids[delivery_key] = None
                     self._notification_delivery_ids.move_to_end(delivery_key)
+                    while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
+                        self._notification_delivery_ids.popitem(last=False)
                     self._persist_connection_history()
                     return
                 try:
