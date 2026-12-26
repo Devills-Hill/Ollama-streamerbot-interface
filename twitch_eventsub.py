@@ -3131,6 +3131,35 @@ class TwitchEventSubWebSocketClient:
                 repaired = result.get(name, {})
                 if not isinstance(repaired, dict):
                     repaired = {}
+            except TwitchEventSubAuthenticationError as exc:
+                # Authorization failure is terminal for the current worker.
+                # Release every claimed event as blocked instead of swallowing
+                # the error into ordinary transient retry bookkeeping.
+                with self._status_lock:
+                    if (session_id == self._session_id
+                            and session_generation == self._session_generation):
+                        current = self.optional_subscription_status.get(name, {})
+                        events = dict(current.get("events", {})) if isinstance(current, dict) else {}
+                        for spec in due:
+                            event_type = spec["type"]
+                            previous = events.get(event_type, {})
+                            events[event_type] = {
+                                **(previous if isinstance(previous, dict) else {}),
+                                "status": "unavailable",
+                                "reason": type(exc).__name__,
+                            }
+                            key = (name, event_type)
+                            retry = self._optional_retry_state.get(key, {})
+                            self._optional_retry_state[key] = {
+                                **retry, "status": "blocked", "next_retry_at": 0.0,
+                            }
+                        self.optional_subscription_status[name] = {
+                            "status": "unavailable", "reason": type(exc).__name__,
+                            "events": events,
+                        }
+                raise
+            except TwitchEventSubShutdownError:
+                raise
             except Exception as exc:
                 # A provider failure must flow through the normal bounded
                 # retry bookkeeping below; never strand claimed events as
