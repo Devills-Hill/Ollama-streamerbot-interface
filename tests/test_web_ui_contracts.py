@@ -830,7 +830,7 @@ if __name__ == "__main__":
             "core.variables.clear",
             "core.variables.copy",
             "core.json.get-path",
-            "core.json.array-append", "core.json.array-insert", "core.json.set-path", "core.json.delete-path",
+            "core.json.array-append", "core.json.array-insert", "core.json.array-replace", "core.json.set-path", "core.json.delete-path",
             "core.variables.toggle",
             "core.variables.set", "core.variables.increment", "core.variables.delete",
             "core.arguments.set-argument", "core.arguments.delete-argument",
