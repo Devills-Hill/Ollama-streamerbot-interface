@@ -1176,7 +1176,7 @@ class ActionInvocationJournal:
                     key=lambda item: (item["created_at"], item["idempotency_key"]),
                     reverse=True,
                 )
-                return {
+                document = {
                     "schema_version": 1,
                     "exported_at": _now(),
                     "source_archive_sha256": archive["sha256"],
@@ -1196,10 +1196,133 @@ class ActionInvocationJournal:
                     "replayed": False,
                     "records_removed": 0,
                 }
+                canonical = json.dumps(
+                    document, sort_keys=True, separators=(",", ":"),
+                    ensure_ascii=True, allow_nan=False,
+                ).encode("utf-8")
+                if len(canonical) + 128 > MAX_BYTES:
+                    raise ValueError("Archive-only history export exceeds its size limit.")
+                document["export_sha256"] = hashlib.sha256(canonical).hexdigest()
+                return document
             finally:
                 closing_directory_fd = directory_fd
                 directory_fd = -1
                 os.close(closing_directory_fd)
+
+    def verify_archive_only_history_export(
+        self, document: Any, *, assessment_lookup: Any
+    ) -> dict[str, Any]:
+        """Verify a portable review export without importing or mutating state."""
+        fields = {
+            "schema_version", "exported_at", "source_archive_sha256",
+            "source_journal_revision", "current_journal_revision", "filter",
+            "record_count", "records", "operator_assessments", "integrity",
+            "retention_authorized", "replayed", "records_removed", "export_sha256",
+        }
+        if not isinstance(document, dict) or set(document) != fields:
+            raise ValueError("Review export fields are invalid.")
+        if (type(document["schema_version"]) is not int or document["schema_version"] != 1
+                or document["retention_authorized"] is not False
+                or document["replayed"] is not False
+                or type(document["records_removed"]) is not int or document["records_removed"] != 0
+                or type(document["record_count"]) is not int
+                or not isinstance(document["records"], list)
+                or len(document["records"]) != document["record_count"]
+                or not isinstance(document["operator_assessments"], list)
+                or not isinstance(document["filter"], dict)
+                or set(document["filter"]) != {"execution_status", "assessment_status"}
+                or document["filter"]["execution_status"] not in {"all", "ambiguous", "terminal"}
+                or document["filter"]["assessment_status"] not in {"all", "assessed", "unassessed"}
+                or not isinstance(document["integrity"], dict)
+                or document["integrity"] != {
+                    "archive_verified": True, "audit_chain_verified": True,
+                    "sha256_is_signature": False, "operator_assessments_are_assertions": True,
+                }):
+            raise ValueError("Review export metadata is invalid.")
+        _parse_utc_timestamp(document["exported_at"])
+        for name in ("source_archive_sha256", "export_sha256"):
+            value = document[name]
+            if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                raise ValueError("Review export digest is invalid.")
+        for name in ("source_journal_revision", "current_journal_revision"):
+            if type(document[name]) is not int or not 0 <= document[name] <= 2**63 - 1:
+                raise ValueError("Review export journal revision is invalid.")
+        unsigned = {key: value for key, value in document.items() if key != "export_sha256"}
+        canonical = json.dumps(
+            unsigned, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=True, allow_nan=False,
+        ).encode("utf-8")
+        if len(canonical) + 128 > MAX_BYTES or not hmac.compare_digest(
+            hashlib.sha256(canonical).hexdigest(), document["export_sha256"]
+        ):
+            raise ValueError("Review export checksum or size is invalid.")
+        archive_payload = {
+            "schema_version": 1,
+            "source_journal_revision": document["source_journal_revision"],
+            "exported_at": document["exported_at"],
+            "record_count": document["record_count"],
+            "records": document["records"],
+        }
+        archive_canonical = json.dumps(
+            archive_payload, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=True, allow_nan=False,
+        ).encode("utf-8")
+        archive_document = {
+            **archive_payload,
+            "sha256": hashlib.sha256(archive_canonical).hexdigest(),
+            "replayed": False,
+            "records_removed": 0,
+        }
+        self.verify_idempotency_archive(
+            archive_document, _journal_document={"revision": 0, "records": []}
+        )
+        if document["record_count"] > MAX_RECORDS or not callable(assessment_lookup):
+            raise ValueError("Review export exceeds its record limit or audit verifier is unavailable.")
+        keys = [item["idempotency_key"] for item in document["records"]]
+        current_assessments = assessment_lookup(keys)
+        seen = set()
+        for item in document["operator_assessments"]:
+            if not isinstance(item, dict) or set(item) != {
+                "identity_sha256", "assessment", "archive_sha256",
+                "audit_sequence", "audit_hash", "recorded_at", "assertion_verified",
+            }:
+                raise ValueError("Review export assessment fields are invalid.")
+            digest = item["identity_sha256"]
+            if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest) or digest in seen:
+                raise ValueError("Review export assessment identity is invalid.")
+            seen.add(digest)
+            if item["assessment"] not in {"outcome_unknown", "operator_reports_completed", "operator_reports_not_executed"}:
+                raise ValueError("Review export assessment value is invalid.")
+            if item["archive_sha256"] != document["source_archive_sha256"] or item["assertion_verified"] is not False:
+                raise ValueError("Review export assessment provenance is invalid.")
+            if type(item["audit_sequence"]) is not int or item["audit_sequence"] < 1:
+                raise ValueError("Review export audit sequence is invalid.")
+            if not isinstance(item["audit_hash"], str) or len(item["audit_hash"]) != 64 or any(ch not in "0123456789abcdef" for ch in item["audit_hash"]):
+                raise ValueError("Review export audit hash is invalid.")
+            _parse_utc_timestamp(item["recorded_at"])
+            current = current_assessments.get(digest)
+            if not current or any(current.get(key) != item.get(key) for key in (
+                "assessment", "archive_sha256", "audit_sequence", "audit_hash",
+                "recorded_at", "assertion_verified",
+            )):
+                raise ValueError("Review export assessment does not match the current verified audit chain.")
+            if digest not in {
+                hashlib.sha256(key.encode("utf-8")).hexdigest() for key in keys
+            }:
+                raise ValueError("Review export assessment refers to an absent identity.")
+        return {
+            "status": "verified",
+            "export_sha256": document["export_sha256"],
+            "source_archive_sha256": document["source_archive_sha256"],
+            "record_count": document["record_count"],
+            "assessment_count": len(document["operator_assessments"]),
+            "audit_chain_matched": True,
+            "source_archive_current_match": None,
+            "retention_authorized": False,
+            "replayed": False,
+            "records_removed": 0,
+            "imported": False,
+        }
 
     def record_archive_only_assessment(
         self, *, idempotency_key: str, assessment: str, audit_writer: Any
