@@ -6415,3 +6415,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added focused recovery regressions for canonical response validation and preserving newer local state. Tests added but not executed.
 
 - Follow-up regression coverage aligned older recovery-boundary tests with the confirmed-versus-current contract and uppercase Helix response schema; added duplicate-record rejection coverage. Tests not executed.
+
+
+## 2026-12-27 — Concurrent redemption reconciliation coverage
+- Added a two-thread regression that holds the first Helix request in flight while a second reconciliation call reserves its batch, proving the cursor lock assigns distinct tracked redemption IDs rather than duplicating work. Tests not executed.
