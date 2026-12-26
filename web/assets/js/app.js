@@ -7337,6 +7337,12 @@ void initialiseDashboardAccess();
       const value=make("textarea");value.rows=3;value.value=JSON.stringify(step.config.value??null,null,2);value.setAttribute("aria-label","JSON value to append");
       row.append(make("label","Source array variable"),sourceName,make("label","Store updated array in"),targetName,make("label","Value to append (valid JSON)"),value);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value,value:JSON.parse(value.value)});
+     }else if(step.type==="core.json.delete-path"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON variable");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"updatedPayload";targetName.setAttribute("aria-label","Destination variable");
+      const path=make("input");path.maxLength=256;path.value=step.config.path||"";path.setAttribute("aria-label","Object path to delete");
+      row.append(make("label","Source object/array variable"),sourceName,make("label","Store updated value in"),targetName,make("label","Path to delete (dot-separated keys/indexes)"),path);
+      readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value,path:path.value});
      }else if(step.type==="core.json.set-path"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON object variable");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"updatedPayload";targetName.setAttribute("aria-label","Destination variable");
@@ -7899,6 +7905,7 @@ void initialiseDashboardAccess();
   "core.variables.get":{purpose:"Reads a variable from the current or inherited execution scope.",settings:"Variable name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing value does not overwrite the destination."},
   "core.variables.copy":{purpose:"Copies a variable value into another execution variable.",settings:"Source variable name and target variable name.",requirements:"Reads current or inherited values and writes only to the current scope. Missing sources leave the target unchanged; publishes whether a value was copied."},
   "core.json.get-path":{purpose:"Reads a nested value from an object or array stored in an execution variable.",settings:"Source variable, dot-separated object keys/array indexes, and destination variable.",requirements:"Array indexes are zero-based. Missing paths do not overwrite the destination; publishes found/value metadata."},
+  "core.json.delete-path":{purpose:"Removes a nested object property or array item from a copied JSON value.",settings:"Source object/array variable, destination variable and dot-separated path.",requirements:"The path must identify an existing key or zero-based array index. Source remains unchanged; publishes deletion metadata."},
   "core.json.set-path":{purpose:"Sets a value at a nested path in a JSON object and stores the updated copy in a destination variable.",settings:"Source object variable, destination variable, dot-separated object path and JSON value.",requirements:"Creates missing intermediate object keys; parent segments must be objects. Source remains unchanged; publishes update metadata."},
   "core.json.array-append":{purpose:"Appends a JSON value to an existing array and stores the result in a destination variable.",settings:"Source array variable, destination variable and JSON value to append.",requirements:"The source must be an array. The source remains unchanged; publishes the resulting array length."},
   "core.variables.toggle":{purpose:"Toggles a boolean execution variable.",settings:"Variable name.",requirements:"A missing variable is initialized to true; existing values must be boolean. Publishes the resulting value."},
