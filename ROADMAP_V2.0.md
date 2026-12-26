@@ -156,7 +156,7 @@ The owner's current instruction is to finish outstanding functionality before te
 - Implement the highest-priority open functionality only.
 - Do not run tests, compilation, builds, browser checks or live-provider checks unless the owner explicitly changes this instruction.
 - Mark every change **Implemented — untested**. Adding tests is not evidence that they passed.
-- Do not mark a phase accepted or advance past its functional exit gate merely because source code was added.
+- Advance to the next phase only after every functional requirement and functional exit gate in the current phase is genuinely implemented; verification may remain deferred until the owner authorizes it. Never call that phase tested or accepted while verification is open.
 - Keep a concise verification backlog for the later dedicated test/acceptance phase. Security or data-integrity defects that make further implementation unsafe remain P0 and must be fixed first.
 
 ### Completion and anti-drift rules
