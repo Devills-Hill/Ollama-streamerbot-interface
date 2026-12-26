@@ -164,6 +164,14 @@ class CommandRedeemProfileTests(unittest.TestCase):
                 "type": "decimal", "precision": 1,
             }])
 
+    def test_event_roll_store_syncs_file_and_directory_once_each(self):
+        profile = self.profile()
+        with tempfile.TemporaryDirectory() as directory:
+            store = EventRollStore(Path(directory) / "rolls.json")
+            with patch("command_redeem_profiles.os.fsync", wraps=__import__("os").fsync) as sync:
+                store.values_for_event(profile, "provider-event-sync")
+            self.assertEqual(sync.call_count, 2)
+
     def test_retry_reuses_persisted_value_for_same_event(self):
         profile = self.profile()
         with tempfile.TemporaryDirectory() as directory:
