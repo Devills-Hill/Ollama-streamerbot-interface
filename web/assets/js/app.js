@@ -9288,7 +9288,9 @@ This overwrites saved policies with the live scheduler values. The running sched
    const loadArchiveHistory=async(offset)=>{
     archiveRows.replaceChildren();archivePageSummary.textContent="Loading verified archive history…";
     previousPageButton.disabled=true;nextPageButton.disabled=true;
-    if(offset===0)archiveSnapshotToken=null;\n    const params=new URLSearchParams({limit:String(archiveLimit),offset:String(offset),status:statusFilter.value,assessment:assessmentFilter.value});\n    if(archiveSnapshotToken)params.set("snapshot",archiveSnapshotToken);
+    if(offset===0)archiveSnapshotToken=null;
+    const params=new URLSearchParams({limit:String(archiveLimit),offset:String(offset),status:statusFilter.value,assessment:assessmentFilter.value});
+    if(archiveSnapshotToken)params.set("snapshot",archiveSnapshotToken);
     try{
      const archiveHistory=await api("/api/v1/actions/invocations/idempotency-archive/history?"+params.toString());
      if(archiveHistory.status==="not_configured"){archiveHistoryNote.textContent="No external idempotency archive is configured; archive-only history is unavailable.";archivePageSummary.textContent="Not configured.";return;}
