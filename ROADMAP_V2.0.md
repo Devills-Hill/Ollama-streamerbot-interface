@@ -5399,3 +5399,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native Twitch reward context isolation
 - Redemption dispatch now constructs a fresh allowlisted context containing only verified broadcaster/redeemer identity, reward metadata, redemption identity/time, viewer input and bounded runtime generation. Arbitrary provider payloads, tokens and diagnostics are discarded before templates, AI prompts, history or handlers.
 - Added strict validation for display metadata, viewer input, timestamp and runtime generation, with regression coverage for secret-field stripping and malformed values. Tests not run.
+
+
+## 2026-12-26 — Native action event context sanitization
+- Added a shared event-to-action boundary that recursively removes credential-bearing and provider-diagnostic fields (tokens, secrets, passwords, authorization, cookies, credentials, raw payloads, debug fields and headers) before normalized provider data enters action execution contexts.
+- Added regression coverage for nested secret stripping while preserving ordinary event metadata. Tests not run.
