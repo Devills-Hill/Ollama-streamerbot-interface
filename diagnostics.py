@@ -275,7 +275,7 @@ def build_diagnostics(
                     or not re.fullmatch(r"[A-Za-z0-9_.-]{1,96}", error_code)):
                 error_code = ""
             retryable = error_detail.get("retryable")
-            native_provider_states.append({
+            row = {
                 "provider": provider_name[:64],
                 "platform": provider.get("platform")[:64] if isinstance(provider.get("platform"), str) else "unknown",
                 "state": state,
@@ -284,7 +284,32 @@ def build_diagnostics(
                 "error_category": error_category,
                 "error_code": error_code,
                 "error_retryable": retryable if type(retryable) is bool else None,
-            })
+            }
+            transport = provider.get("adapter_diagnostics")
+            if isinstance(transport, dict) and transport.get("transport") == "eventsub":
+                transport_state = transport.get("state")
+                shutdown_detail = transport.get("shutdown_detail")
+                worker_alive = transport.get("worker_alive")
+                registered = transport.get("registered_socket_count")
+                pending = transport.get("pending_socket_close_count")
+                if (transport_state in {"connecting", "awaiting_welcome", "subscribing",
+                                        "connected", "reconnecting", "stopping", "stopped",
+                                        "authorization_revoked", "authorization_error",
+                                        "unavailable", "unknown"}
+                        and shutdown_detail in {"socket_close_pending", "worker_stopping",
+                                                "stopped", "none", "unknown"}
+                        and type(worker_alive) is bool
+                        and type(registered) is int and 0 <= registered <= 1024
+                        and type(pending) is int and 0 <= pending <= 1024):
+                    row["transport_diagnostics"] = {
+                        "transport": "eventsub",
+                        "state": transport_state,
+                        "worker_alive": worker_alive,
+                        "registered_socket_count": registered,
+                        "pending_socket_close_count": pending,
+                        "shutdown_detail": shutdown_detail,
+                    }
+            native_provider_states.append(row)
     native_provider_connected = any(item["state"] == "connected" for item in native_provider_states)
     native_provider_failures = [item for item in native_provider_states if item["state"] == "error"]
     provider_connected = native_provider_connected or streamerbot_reachable
