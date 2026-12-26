@@ -681,6 +681,11 @@ class ActionInvocationJournal:
                 )
                 if os.name == "posix":
                     os.fsync(directory_fd)
+                installed = self._read_configured_idempotency_archive(
+                    directory_fd=directory_fd
+                )
+                if installed != archive:
+                    raise OSError("External idempotency archive read-back did not match the committed snapshot.")
             except BaseException:
                 if fd >= 0:
                     os.close(fd)
