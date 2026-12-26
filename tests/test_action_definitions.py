@@ -30,6 +30,31 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_membership_group_management_actions_validate_persisted_configs(self):
+        item = sample_action()
+        item["subactions"] = [
+            {"id": "list-groups", "type": "membership.group.list", "enabled": True,
+             "config": {}},
+            {"id": "create-group", "type": "membership.group.create", "enabled": True,
+             "config": {"name": "VIP"}},
+            {"id": "rename-group", "type": "membership.group.rename", "enabled": True,
+             "config": {"group_id": "group_1", "name": "Founders"}},
+            {"id": "delete-group", "type": "membership.group.delete", "enabled": True,
+             "config": {"group_id": "group_1"}},
+        ]
+        normalized = validate_action_definition(item)
+        self.assertEqual(
+            [step["type"] for step in normalized["subactions"]],
+            [step["type"] for step in item["subactions"]],
+        )
+        invalid = sample_action()
+        invalid["subactions"] = [{
+            "id": "bad-group", "type": "membership.group.delete", "enabled": True,
+            "config": {"group_id": "group_1", "unexpected": True},
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
     def test_core_scope_action_types_are_valid_persisted_subactions(self):
         item = sample_action()
         item["subactions"] = [
