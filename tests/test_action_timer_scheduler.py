@@ -301,6 +301,37 @@ class NativeActionTimerSchedulerTests(unittest.TestCase):
             release.set()
             scheduler.stop()
 
+    def test_stop_during_submit_admission_fence_prevents_late_queue(self):
+        class Store:
+            def snapshot(self):
+                return {"actions": [action()]}
+        entered = threading.Event()
+        release = threading.Event()
+        submitted = []
+        scheduler = NativeActionTimerScheduler(
+            Store(),
+            lambda *args, **kwargs: (entered.set(), release.wait(1.0), submitted.append(args)),
+        )
+        scheduler._safety_check = lambda: True
+        scheduler._tick()
+        key = ("timer-action", "timer-trigger")
+        scheduler._deadlines[key] = time.monotonic() - 1
+        tick = threading.Thread(target=scheduler._tick)
+        tick.start()
+        self.assertTrue(entered.wait(1.0))
+        stopped = threading.Event()
+        stop_thread = threading.Thread(target=lambda: (scheduler.stop(), stopped.set()))
+        stop_thread.start()
+        time.sleep(0.02)
+        self.assertFalse(stopped.is_set(), "stop must wait for an in-flight atomic admission")
+        release.set()
+        tick.join(1.0)
+        stop_thread.join(1.0)
+        self.assertFalse(tick.is_alive())
+        self.assertFalse(stop_thread.is_alive())
+        self.assertTrue(stopped.is_set())
+        self.assertEqual(len(submitted), 1)
+
     def test_stop_joins_scheduler_thread(self):
         class Store:
             def snapshot(self):
