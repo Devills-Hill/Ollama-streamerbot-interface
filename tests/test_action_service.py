@@ -27,6 +27,41 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_points_lookup_and_award_publish_structured_results(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                service.points_store.get_balance = lambda *args: 42
+                context = ExecutionContext(arguments={"platform": "twitch", "actor_id": "viewer-a"})
+                lookup = service.executors.get("points.get")(
+                    {"definition_id": "credits"}, context, threading.Event(),
+                )
+                self.assertTrue(lookup.has_result)
+                self.assertEqual(lookup.result, {
+                    "definitionId": "credits", "platform": "twitch", "balance": 42,
+                })
+
+                service.points_store.award = lambda *args, **kwargs: 52
+                award_context = ExecutionContext(
+                    arguments={"platform": "twitch", "actor_id": "viewer-a"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                awarded = service.executors.get("points.award")(
+                    {"definition_id": "credits", "amount": 10},
+                    award_context, threading.Event(),
+                )
+                self.assertTrue(awarded.has_result)
+                self.assertEqual(awarded.result, {
+                    "definitionId": "credits", "operation": "award",
+                    "balance": 52, "success": True,
+                })
+            finally:
+                service.shutdown()
+
     def test_local_signal_send_and_wait_publish_composable_results(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
