@@ -519,7 +519,7 @@ class NativeDispatchService:
                 else:
                     envelope.context["random_values"] = {}
                 try:
-                    handler(envelope)
+                    handler_result = handler(envelope)
                 except BaseException:
                     # A fatal handler failure must not escape the dispatch boundary
                     # and terminate its consumer. The handler may already have caused
@@ -530,6 +530,9 @@ class NativeDispatchService:
                 if not self.gate.commit(reservation):
                     outcome["reason"] = "reservation_lost"
                     return "reservation_lost"
+                if handler_result is False:
+                    outcome["reason"] = "output_blocked"
+                    return "output_blocked"
                 outcome["reason"] = "dispatched_to_handler"
                 return "dispatched_to_handler"
             finally:
@@ -567,7 +570,7 @@ class NativeDispatchService:
             if self.history_store is not None and result != "empty":
                 try:
                     self.history_store.append(processed_profile, result_event_id or "", 
-                                              str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"} else "suppressed")
+                                              str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "output_blocked", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"} else "suppressed")
                 except BaseException:
                     self._history_error = True
         return result == "dispatched_to_handler", str(result)
