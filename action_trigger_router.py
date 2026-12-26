@@ -49,6 +49,28 @@ EVENT_TRIGGER_TYPES = {
 
 MAX_SEEN_DELIVERIES = 2048
 
+_SENSITIVE_EVENT_KEY_MARKERS = (
+    "token", "secret", "password", "authorization", "cookie",
+    "credential", "rawpayload", "providerdebug", "debug", "headers",
+)
+
+
+def _safe_event_data(value: Any) -> Any:
+    """Detach event payloads while excluding credentials and diagnostic internals."""
+    if isinstance(value, Mapping):
+        safe: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                continue
+            normalized = re.sub(r"[^a-z0-9]", "", key.casefold())
+            if any(marker in normalized for marker in _SENSITIVE_EVENT_KEY_MARKERS):
+                continue
+            safe[key] = _safe_event_data(item)
+        return safe
+    if isinstance(value, list):
+        return [_safe_event_data(item) for item in value]
+    return value
+
 
 class NativeActionTriggerRouter:
     """Match enabled action triggers and create bounded per-event contexts."""
@@ -515,6 +537,18 @@ class NativeActionTriggerRouter:
     def route(self, event: NormalizedEvent, definitions: list[dict[str, Any]]) -> list[tuple[str, ExecutionContext]]:
         if not isinstance(event, NormalizedEvent):
             raise ValueError("Only normalized provider events can be routed.")
+        # NormalizedEvent guarantees JSON shape, not that every provider field
+        # belongs in action templates. Strip credentials and adapter diagnostics
+        # once at the shared event-to-action boundary, including nested payloads.
+        safe_data = _safe_event_data(event.data)
+        if safe_data != event.data:
+            event = NormalizedEvent(
+                provider=event.provider, platform=event.platform,
+                event_type=event.event_type, channel_id=event.channel_id,
+                account_id=event.account_id, actor_id=event.actor_id,
+                occurred_at=event.occurred_at, delivery_id=event.delivery_id,
+                data=safe_data, version=event.version,
+            )
         if not isinstance(definitions, list):
             raise ValueError("Action definitions must be a list.")
         arguments = {
