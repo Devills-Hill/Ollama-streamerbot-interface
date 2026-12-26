@@ -107,7 +107,7 @@ class NativeActionFileWatcherScheduler:
                     raise ValueError("Watcher checkpoint entries are invalid.")
                 for entry in source["entries"]:
                     if (not isinstance(entry, list) or len(entry) != 5 or not isinstance(entry[0], str)
-                            or not entry[0] or len(entry[0]) > 1024
+                            or not entry[0] or len(entry[0]) > 4096
                             or any(type(value) is not int or value < 0 for value in entry[1:])):
                         raise ValueError("Watcher checkpoint entry is invalid.")
                     entries[entry[0]] = tuple(entry[1:])
