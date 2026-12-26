@@ -804,19 +804,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             on_log=self._log,
         )
         def enqueue_normalized_event(normalized_event: Any) -> None:
-            payload = normalized_event.data.get("payload")
-            source = normalized_event.data.get("source")
-            if not isinstance(payload, dict) or not isinstance(source, str):
-                self._log("Provider adapter emitted an invalid normalized event.")
+            adapter = adapter_holder.get("adapter")
+            if adapter is None:
                 return
-            # Reconstruct the legacy internal shape only at this compatibility
-            # boundary; downstream runtime behavior remains unchanged.
-            self._queue_event({
-                "timestamp": normalized_event.occurred_at,
-                "source": source,
-                "type": normalized_event.event_type,
-                "data": payload,
-            }, connection_generation)
+            self._queue_compatibility_normalized_event(
+                normalized_event, adapter=adapter,
+                connection_generation=connection_generation,
+            )
 
         adapter_holder: dict[str, StreamerBotProviderAdapter] = {}
         self.provider_adapter = StreamerBotProviderAdapter(
@@ -3547,6 +3541,51 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 if timeout <= 0 or remaining <= 0 or self.stop_event.is_set():
                     return None
                 self._event_admission_lock.wait(remaining)
+
+    def _queue_compatibility_normalized_event(
+        self, event: Any, *, adapter: StreamerBotProviderAdapter,
+        connection_generation: int,
+    ) -> bool:
+        """Admit a compatibility event only from the currently owned adapter instance."""
+        if type(event) is not NormalizedEvent:
+            self._log("Runtime rejected a compatibility event with an invalid normalized contract.")
+            return False
+        # The instance ID is the compatibility provider's account scope. Check
+        # every identity dimension before converting to the legacy event shape,
+        # which intentionally does not carry the shared contract object onward.
+        identity = adapter.identity
+        if (identity.provider != StreamerBotProviderAdapter.PROVIDER_KEY
+                or identity.platform != "unknown"
+                or event.provider != identity.provider
+                or event.platform != identity.platform
+                or event.account_id != identity.account_id
+                or event.channel_id is not None):
+            with self._lock:
+                self._dropped_events += 1
+            self._log("Runtime rejected a compatibility event outside its registered instance scope.")
+            return False
+        payload = event.data.get("payload")
+        source = event.data.get("source")
+        if not isinstance(payload, dict) or not isinstance(source, str):
+            with self._lock:
+                self._dropped_events += 1
+            self._log("Provider adapter emitted an invalid normalized event.")
+            return False
+        # Keep the owner check and queue admission atomic with respect to a
+        # provider replacement. The queue method uses the same reentrant
+        # admission lock and independently checks the connection generation.
+        with self._event_admission_lock:
+            with self._lock:
+                if (self.provider_adapter is not adapter
+                        or connection_generation != self._connection_generation):
+                    self._stale_connection_events += 1
+                    return False
+            return self._queue_event({
+                "timestamp": event.occurred_at,
+                "source": source,
+                "type": event.event_type,
+                "data": payload,
+            }, connection_generation)
 
     def queue_normalized_provider_event(
         self, event: NormalizedEvent, *, connection_generation: int | None = None,
