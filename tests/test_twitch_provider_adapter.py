@@ -1177,6 +1177,28 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                         adapter.list_custom_reward_redemptions_page("reward-1")
                 self.assertTrue(response.closed)
 
+    def test_redemption_page_rejects_non_printable_ascii_response_identity(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter.broadcaster_oauth = broadcaster
+            for redemption_id in ("redemption with-space", "redemption-\u00e9", "redemption-\x7f"):
+                response = self.Response(200, {
+                    "data": [{
+                        "id": redemption_id, "reward": {"id": "reward-1"},
+                        "user": {"display_name": "Viewer", "login": "viewer"},
+                        "status": "UNFULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
+                        "user_input": "",
+                    }],
+                    "pagination": {},
+                })
+                with patch("twitch_provider_adapter.requests.get", return_value=response):
+                    with self.assertRaises(ConnectionError):
+                        adapter.list_custom_reward_redemptions_page("reward-1")
+                self.assertTrue(response.closed)
+
     def test_redemption_page_rejects_malformed_user_fields(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
