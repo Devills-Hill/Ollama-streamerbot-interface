@@ -5270,3 +5270,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native Twitch redemption administration
 - Added broadcaster-authorized fulfillment/cancellation through Helix with strict tracked redemption/reward identity checks, manage-scope enforcement, response identity validation and persistence only after Twitch confirms the requested state.
 - Added focused tests for successful status persistence and missing management permission. Tests not run.
+
+## 2026-12-26 — Twitch reward workflow hardening
+- Corrected the new Helix reward test response fixture to provide the streamed JSON interface used by the production bounded reader, and hardened redemption status type validation against non-string/unhashable inputs.
+- Existing dashboard reward CRUD and paginated redemption queue already route through the established adapter methods; the new adapter helpers remain additional provider-level operations. Tests not run.
