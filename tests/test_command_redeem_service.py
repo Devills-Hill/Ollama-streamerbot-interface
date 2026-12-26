@@ -1080,6 +1080,28 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(invoked, [])
         self.assertEqual(service.queue.size, 0)
 
+    def test_history_diagnostics_recover_after_successful_write(self):
+        class RecoveringHistory:
+            def __init__(self):
+                self.fail = True
+                self.records = []
+            def append(self, *args):
+                if self.fail:
+                    self.fail = False
+                    raise OSError("temporary storage failure")
+                self.records.append(args)
+
+        history = RecoveringHistory()
+        service = NativeDispatchService(history_store=history)
+        profile = valid_profile()
+        self.assertEqual(service.submit("history-recovery-1", profile,
+                                        {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.diagnostics_snapshot()["history_status"], "degraded")
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(service.diagnostics_snapshot()["history_status"], "enabled")
+        self.assertEqual(len(history.records), 1)
+
     def test_fatal_history_write_failure_is_contained(self):
         class FatalHistory:
             def append(self, *_):
