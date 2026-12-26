@@ -1,3 +1,7 @@
+## 2026-12-26 — Strict Twitch EventSub history schema validation
+- Durable history loading now rejects boolean schema versions and non-ASCII/control-bearing recovery family, event-type and reason identifiers before state restoration.
+- Added regression coverage for malformed schema versions and unsafe persisted identifiers. Tests not run.
+
 ## 2026-12-26 — Serialized Twitch EventSub history writes
 - Added a dedicated persistence lock around each complete bounded snapshot, temporary-file write, atomic replacement and durability-status update. Concurrent lifecycle, notification and recovery persistence calls can no longer overlap their file replacement cycles.
 - Added a concurrent-writer regression test that verifies replacement operations remain single-flight and the resulting durable document remains valid. Tests not run.
