@@ -56,6 +56,44 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_message_length_and_word_count_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-length-words-1",
+            data={"text": "hello   brave world"},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("length-range", "chat.message", config={"minimum_length": 19, "maximum_length": 19}),
+            action("word-range", "chat.message", config={"minimum_words": 3, "maximum_words": 3}),
+            action("combined", "chat.message", config={"minimum_length": 10, "maximum_length": 30, "minimum_words": 2, "maximum_words": 4}),
+        ])), 3)
+        self.assertEqual(router.route(event, [
+            action("too-short", "chat.message", config={"minimum_length": 20}),
+            action("too-long", "chat.message", config={"maximum_length": 18}),
+            action("too-few-words", "chat.message", config={"minimum_words": 4}),
+            action("too-many-words", "chat.message", config={"maximum_words": 2}),
+        ]), [])
+        for key, invalid in (("minimum_length", True), ("maximum_length", -1),
+                             ("minimum_length", 4097), ("minimum_words", "3"),
+                             ("maximum_words", 2049)):
+            self.assertEqual(router.route(event, [
+                action("invalid", "chat.message", config={key: invalid}),
+            ]), [])
+        for config in ({"minimum_length": 20, "maximum_length": 10},
+                       {"minimum_words": 4, "maximum_words": 2}):
+            self.assertEqual(router.route(event, [action("reversed", "chat.message", config=config)]), [])
+        missing = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-length-missing",
+            data={},
+        )
+        self.assertEqual(router.route(missing, [
+            action("requires-text", "chat.message", config={"minimum_length": 1}),
+        ]), [])
+
     def test_chat_role_exclusions_filter_messages_and_commands(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
