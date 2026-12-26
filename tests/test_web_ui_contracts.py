@@ -67,6 +67,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("function unlockDashboard", bootstrap)
         self.assertNotIn("function refreshLiveDashboard", bootstrap)
 
+    def test_commands_redeems_selection_invalidates_stale_history_before_detail_fetch(self):
+        source = self.js_assets
+        selection = source[source.index("async function selectItem(item,existing)"):
+                           source.index("function startRedemptionReconciliation")]
+        self.assertIn("historyLoadToken++;", selection)
+        self.assertLess(selection.index("historyLoadToken++;"), selection.index("await api(\"/api/v1/commands-redeems/profile?"))
+        self.assertIn('previousHistoryPanel.textContent="Loading selected profile history…";', selection)
+
     def test_event_catalog_search_filter_and_source_bulk_controls_preserve_reaction_choices(self):
         for token in ("event-catalog-search", "event-catalog-source", "event-catalog-enabled-only", "Listen to all", "Stop all"):
             self.assertIn(token, self.event_subscriptions_js)
