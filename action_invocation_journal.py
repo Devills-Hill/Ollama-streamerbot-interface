@@ -589,6 +589,7 @@ class ActionInvocationJournal:
                     or current["source_journal_revision"] > doc["revision"]
                     or not isinstance(current.get("record_count"), int)
                     or isinstance(current.get("record_count"), bool)
+                    or not isinstance(current.get("records"), list)
                     or current["record_count"] != len(current["records"])
                     or current.get("replayed") is not False
                     or not isinstance(current.get("records_removed"), int)
