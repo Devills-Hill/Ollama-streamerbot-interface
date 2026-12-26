@@ -4887,3 +4887,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - P1 Twitch EventSub: dashboard recovery history now supports all/recovered/failed filtering and each subscription row shows its latest recovery outcome.
 
 **2026-12-26 P1 EventSub recovery history across reconnects — implemented, untested:** recovery outcomes now feed both the existing 32-entry session history and a separate 128-entry process-lifetime archive that survives fresh EventSub sessions. Records include a wall-clock `recorded_at` alongside the monotonic scheduler timestamp. Runtime diagnostics expose the archive separately; process restart naturally resets it. No tests/builds/compilation/browser/live-provider checks were run.
+
+**2026-12-26 P1 EventSub recovery history dashboard scope — implemented, untested:** the recovery history panel can now switch between the active session's 32 entries and the process-lifetime archive of up to 128 entries across reconnects. Archive timestamps use wall-clock `recorded_at` where available; outcome filtering remains available in either scope. No tests/builds/browser checks run.
