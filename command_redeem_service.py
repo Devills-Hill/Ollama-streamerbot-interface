@@ -346,6 +346,7 @@ class NativeDispatchService:
         if self.history_store is not None:
             try:
                 self.history_store.append(profile, provider_event_id, outcome)
+                self._history_error = False
             except BaseException:
                 self._history_error = True
         return accepted, reason
@@ -675,8 +676,9 @@ class NativeDispatchService:
             self._record_diagnostic(processed_profile, str(result))
             if self.history_store is not None and result != "empty":
                 try:
-                    self.history_store.append(processed_profile, result_event_id or "", 
+                    self.history_store.append(processed_profile, result_event_id or "",
                                               str(result) if str(result) in {"dispatched_to_handler", "handler_failed", "output_blocked", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"} else "suppressed")
+                    self._history_error = False
                 except BaseException:
                     self._history_error = True
         return result == "dispatched_to_handler", str(result)
