@@ -4801,3 +4801,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 Native Actions follow/subscription/raid identity scope — implemented, untested:** follow and subscription broadcaster identity now requires broadcaster/channel scope equality; user identity additionally requires bounded numeric actor ID. Raid destination must match channel scope and source identity must be numeric before projection. Anonymous subscription gift events retain valid broadcaster/reward context without fabricating a user. Verification deferred.
 
+
+**2026-12-26 P1 Twitch EventSub identity scope correction/completion — implemented, untested:** corrected follow/subscription/raid identity gates to validate raw IDs before projection (including the ID fields themselves), and applied equivalent broadcaster/channel validation to ad-break and stream lifecycle projections. Ad-break requester identity requires a bounded numeric requester ID and valid broadcaster scope. Verification deferred.
+
