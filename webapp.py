@@ -3674,8 +3674,9 @@ class Handler(BaseHTTPRequestHandler):
                         warnings.append("runtime_not_running")
                     if dispatch_diagnostics.get("worker_count", 0) < 1:
                         warnings.append("dispatch_workers_not_running")
-                    from command_redeem_service import dispatch_persistence_warnings
+                    from command_redeem_service import dispatch_persistence_warnings, dispatch_queue_warnings
                     warnings.extend(dispatch_persistence_warnings(dispatch_diagnostics))
+                    warnings.extend(dispatch_queue_warnings(dispatch_diagnostics))
                     if blockers:
                         readiness = "blocked"
                     elif not profile.get("enabled") or profile.get("mode") == "observe_only":
