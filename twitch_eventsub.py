@@ -2762,23 +2762,26 @@ class TwitchEventSubWebSocketClient:
                 self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
 
     def _subscribe(self, session_id):
-        # Generation is process-local and deliberately excludes provider session IDs.
-        self._session_generation += 1
-        # Invalidate the previous session's observations before attempting any
-        # work for this session. Even required-chat failure must not leave
-        # stale optional capabilities advertised as enabled.
-        self.optional_subscription_status = {}
-        self._optional_retry_state = {}
-        self.required_subscription_status = {"status": "enabled", "reason": ""}
-        self._required_chat_spec = None
-        self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
-        self._subscription_revocations = []
-        self._optional_recovery_history = []
-        self._required_chat_recovery_history = []
-        self.broadcaster_subscriptions_status = (
-            "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
-        )
-        self.broadcaster_subscriptions_error = ""
+        # Publish the new generation and reset all session-scoped observations
+        # as one transaction. Retry APIs and diagnostics use this same lock,
+        # so they cannot observe a new generation paired with stale session data.
+        with self._status_lock:
+            self._session_generation += 1
+            self._session_id = session_id
+            # Invalidate the previous session before attempting any work. Even
+            # required-chat failure must not leave stale capabilities advertised.
+            self.optional_subscription_status = {}
+            self._optional_retry_state = {}
+            self.required_subscription_status = {"status": "enabled", "reason": ""}
+            self._required_chat_spec = None
+            self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
+            self._subscription_revocations = []
+            self._optional_recovery_history = []
+            self._required_chat_recovery_history = []
+            self.broadcaster_subscriptions_status = (
+                "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
+            )
+            self.broadcaster_subscriptions_error = ""
         # Chat is the required transport subscription. Optional event families
         # are isolated so one missing scope/unsupported type cannot prevent
         # unrelated subscriptions from being attempted on this session.
@@ -2926,7 +2929,6 @@ class TwitchEventSubWebSocketClient:
                     "status": "partial" if any(state in {"enabled", "partial"} for state in states) else "unavailable",
                     "reason": self.broadcaster_subscriptions_error,
                 }
-        self._session_id = session_id
         return result
 
     def _retry_required_chat_subscription(self):
