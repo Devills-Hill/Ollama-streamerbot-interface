@@ -871,7 +871,7 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
     """
     import json
 
-    if not isinstance(session_id, str) or not session_id or len(session_id) > 256:
+    if not _safe_eventsub_text(session_id, maximum=256):
         raise ValueError("A valid EventSub session ID is required.")
     if not isinstance(desired, list) or not isinstance(inventory, list):
         raise ValueError("EventSub desired state and inventory must be lists.")
@@ -880,6 +880,23 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
 
     def canonical(value):
         return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+    def validate_condition(condition, label):
+        pending = [condition]
+        while pending:
+            current = pending.pop()
+            if isinstance(current, dict):
+                for key, value in current.items():
+                    if not isinstance(key, str) or not key or len(key) > 128:
+                        raise ValueError("An EventSub condition key is invalid.")
+                    if key.endswith("_user_id") and not _safe_twitch_user_id(value):
+                        raise ValueError("An EventSub account ID is invalid.")
+                    if isinstance(value, (dict, list)):
+                        pending.append(value)
+                    elif value is not None and not isinstance(value, (str, int, float, bool)):
+                        raise ValueError("An EventSub condition is not JSON-compatible.")
+            elif isinstance(current, list):
+                pending.extend(value for value in current if isinstance(value, (dict, list)))
 
     desired_by_key = {}
     for spec in desired:
@@ -896,6 +913,7 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
             raise ValueError("An EventSub desired transport contains unsupported fields.")
         if transport.get("session_id") != session_id:
             raise ValueError("An EventSub desired subscription targets another session.")
+        validate_condition(condition, "desired")
         try:
             condition_key = canonical(condition)
         except (TypeError, ValueError):
@@ -928,6 +946,7 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
         record_session = transport.get("session_id")
         if record_session is not None and not isinstance(record_session, str):
             raise ValueError("An EventSub inventory session is invalid.")
+        validate_condition(condition, "inventory")
         try:
             condition_key = canonical(condition)
         except (TypeError, ValueError):
@@ -956,6 +975,9 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
             stale.append({"id": record["id"], "type": record["type"],
                           "version": record["version"], "status": record["status"],
                           "session_id": session_id})
+        elif family not in desired_families:
+            unrelated.append({"id": record["id"], "type": record["type"],
+                              "status": record["status"], "session_id": session_id})
     matched.sort(key=lambda item: (item["desired"]["type"], item["desired"]["version"],
                                    canonical(item["desired"]["condition"])))
     missing.sort(key=lambda item: (item["type"], item["version"], canonical(item["condition"])))
