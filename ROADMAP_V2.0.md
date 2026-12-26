@@ -5214,3 +5214,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub identity-less delivery safety — implemented, tests not run:** notifications without an authoritative provider-scoped delivery key are no longer treated as sharing the same `None` identity. They are admitted independently and excluded from the deduplication cache; events with real delivery IDs retain bounded in-memory and persisted duplicate suppression. Added regression coverage.
+
+ 
+### Twitch outbound delivery ambiguity correction
+- Native chat and moderation transports now classify post-send HTTP 5xx responses as `unknown`, not retryable: Twitch may have committed the side effect before returning a server error, and automatic retries could duplicate public chat or moderation actions. Explicit HTTP 429 remains retryable; moderation HTTP 409 is a rejected conflict.
+- Added regression coverage for chat, timeout, permanent ban, and unban outcomes.
