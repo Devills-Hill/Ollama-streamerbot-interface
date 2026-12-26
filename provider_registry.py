@@ -51,6 +51,10 @@ class ProviderRegistry:
         identity = adapter.identity
         key = self._key(identity)
         with self._lock:
+            if self._shutdown_active:
+                raise RuntimeError(
+                    "Provider registry shutdown is in progress; registration is blocked."
+                )
             if key in self._adapters:
                 raise ValueError("A provider adapter is already registered for this account.")
             if len(self._adapters) >= MAX_REGISTERED_PROVIDERS:
