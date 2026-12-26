@@ -1467,3 +1467,30 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
             "scene_name": "Gameplay",
         })
         self.assertEqual(router.route(valid, [filtered]), [])
+
+
+    def test_obs_action_identity_projection_is_bounded_and_typed(self):
+        event = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.event",
+            channel_id=None, actor_id=None, occurred_at=None,
+            delivery_id="obs-projection",
+            data={
+                "event_name": "InputVolumeChanged",
+                "connection_id": "c" * 257,
+                "scene_name": "   ",
+                "scene_uuid": "scene-uuid",
+                "event_intent": True,
+                "obs_event": {},
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("obs-action", "obs.event", config={
+                "event_name": "InputVolumeChanged",
+            }),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertNotIn("obsConnectionId", arguments)
+        self.assertNotIn("obsSceneName", arguments)
+        self.assertNotIn("obsEventIntent", arguments)
+        self.assertEqual(arguments["obsSceneUuid"], "scene-uuid")
