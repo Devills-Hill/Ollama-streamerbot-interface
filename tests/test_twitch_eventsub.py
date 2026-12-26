@@ -2645,12 +2645,50 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(failed["storage_status"], "degraded")
             self.assertEqual(failed["storage_error"], "OSError")
             self.assertEqual(failed["storage_failures"], 1)
+            self.assertTrue(failed["storage_pending"])
             client._set_state("connected")
             recovered = client.diagnostics()["notifications"]
             self.assertEqual(recovered["storage_status"], "healthy")
             self.assertEqual(recovered["storage_error"], "")
             self.assertEqual(recovered["storage_failures"], 1)
+            self.assertFalse(recovered["storage_pending"])
             self.assertEqual(len(client.diagnostics()["connection_history"]), 2)
+
+    def test_storage_failure_keeps_live_duplicate_suppression_until_retry(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            delivered = []
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=delivered.append,
+                history_path=path,
+            )
+            frame = {
+                "metadata": {"message_type": "notification", "subscription_type": "channel.ad_break.begin",
+                             "message_id": "delivery-storage-failure"},
+                "payload": {"event": {
+                    "duration_seconds": 60, "started_at": "2026-12-24T12:00:00Z",
+                    "is_automatic": True, "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                    "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                    "requester_user_name": "Streamer",
+                }},
+            }
+            with patch("twitch_eventsub.os.replace", side_effect=OSError("disk unavailable")):
+                client._handle_frame(frame)
+                client._handle_frame(frame)
+            self.assertEqual(len(delivered), 1)
+            failed = client.diagnostics()["notifications"]
+            self.assertTrue(failed["storage_pending"])
+            self.assertEqual(failed["duplicates_suppressed"], 1)
+            client._persist_connection_history()
+            recovered = client.diagnostics()["notifications"]
+            self.assertFalse(recovered["storage_pending"])
+            self.assertEqual(recovered["storage_status"], "healthy")
+            self.assertEqual(len(delivered), 1)
 
     def test_connection_history_corrupt_file_degrades_without_crashing(self):
         import tempfile
