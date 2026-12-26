@@ -5313,3 +5313,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Reconciliation health now reports its next scheduled attempt, completed run count and consecutive failure streak. Each attempt transitions through a visible syncing state; successful runs reset the failure streak while failures preserve the last successful timestamp.
 - Provider diagnostics validates and exposes the new bounded health fields; dashboard lifecycle diagnostics renders next attempt and failure streak.
 - Worker start/stop publishes and clears the next-run timestamp. Added focused adapter and registry regression assertions. Tests not run.
+
+## 2026-12-26 — Explicit Twitch reward catalog refresh
+- The Commands & Redeems refresh control now requests a forced Helix reward catalog refresh rather than silently reusing the 60-second cache.
+- The authenticated discovery endpoint accepts only the bounded `refresh_rewards=0|1` query flag and passes it through to the adapter; ordinary page loads retain the short cache.
+- Added a UI contract regression assertion and refreshed the JavaScript cache version. Tests not run.
