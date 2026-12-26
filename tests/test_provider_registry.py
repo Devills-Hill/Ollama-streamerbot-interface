@@ -334,6 +334,58 @@ class ProviderRegistryTests(unittest.TestCase):
         registry.register(second)
         self.assertEqual(len(registry.snapshot()), 2)
 
+    def test_unregister_waiting_behind_bulk_shutdown_does_not_disconnect_twice(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        shutdown_entered = threading.Event()
+        shutdown_release = threading.Event()
+        unregister_waiting = threading.Event()
+        original_guard = registry._lifecycle_guard
+
+        def blocked_disconnect():
+            shutdown_entered.set()
+            self.assertTrue(shutdown_release.wait(2))
+            adapter.is_connected = False
+
+        adapter.disconnect.side_effect = blocked_disconnect
+
+        from contextlib import contextmanager
+
+        @contextmanager
+        def observed_guard(key, lifecycle_lock):
+            if threading.current_thread().name == "queued-unregister":
+                unregister_waiting.set()
+            with original_guard(key, lifecycle_lock):
+                yield
+
+        registry._lifecycle_guard = observed_guard
+        shutdown_results = []
+        unregister_results = []
+        shutdown_thread = threading.Thread(
+            target=lambda: shutdown_results.append(registry.disconnect_all()),
+            name="bulk-shutdown",
+        )
+        unregister_thread = threading.Thread(
+            target=lambda: unregister_results.append(registry.unregister(identity)),
+            name="queued-unregister",
+        )
+
+        shutdown_thread.start()
+        self.assertTrue(shutdown_entered.wait(2))
+        unregister_thread.start()
+        self.assertTrue(unregister_waiting.wait(2))
+        shutdown_release.set()
+        shutdown_thread.join(2)
+        unregister_thread.join(2)
+
+        self.assertFalse(shutdown_thread.is_alive())
+        self.assertFalse(unregister_thread.is_alive())
+        self.assertEqual(shutdown_results, [{identity: "stopped"}])
+        self.assertEqual(unregister_results, [True])
+        adapter.disconnect.assert_called_once_with()
+        self.assertIsNone(registry.get(identity))
+
     def test_unregister_disconnects_and_is_idempotent(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
