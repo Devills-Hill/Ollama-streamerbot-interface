@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from provider_contracts import Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderIdentity, ViewerIdentity
+from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, OutboundMessage,
+                                 ProviderIdentity, ProviderLifecycleState, ViewerIdentity)
 from command_redeem_subscriptions import plan_native_command_subscriptions
 from streamerbot_protocol import StreamerBotProtocol
 from streamerbot_connection import StreamerBotRequestRejected
@@ -33,16 +34,41 @@ class StreamerBotProviderAdapter:
         self.on_event = on_event
         self.on_status = on_status or (lambda _status: None)
         self.on_log = on_log or (lambda _message: None)
+        self._lifecycle_reporter = None
 
     @property
     def identity(self) -> ProviderIdentity:
         return self._identity
 
+    def set_lifecycle_reporter(self, reporter: Callable[[ProviderLifecycleState], bool]) -> None:
+        """Capture the registry's operation-bound reporter before transport work begins."""
+        if not callable(reporter):
+            raise TypeError("A callable operation-bound lifecycle reporter is required.")
+        self._lifecycle_reporter = reporter
+
     def connect(self) -> None:
-        self.connection.start()
+        reporter = self._lifecycle_reporter
+        self._lifecycle_reporter = None
+
+        def worker_status(status: str) -> None:
+            self.handle_status(status)
+            if reporter is None:
+                return
+            if status == "Connected":
+                reporter(ProviderLifecycleState.CONNECTED)
+            elif status == "Disconnected":
+                reporter(ProviderLifecycleState.REGISTERED)
+            elif status == "Connecting" or status.startswith("Reconnecting in "):
+                reporter(ProviderLifecycleState.CONNECTING)
+
+        self.connection.start(on_status=worker_status)
 
     def disconnect(self) -> None:
+        reporter = self._lifecycle_reporter
+        self._lifecycle_reporter = None
         self.connection.stop()
+        if reporter is not None:
+            reporter(ProviderLifecycleState.REGISTERED)
 
     @property
     def is_connected(self) -> bool:
