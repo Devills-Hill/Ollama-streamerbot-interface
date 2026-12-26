@@ -2768,6 +2768,15 @@ class Handler(BaseHTTPRequestHandler):
                 history = ACTION_INVOCATION_JOURNAL.list_archive_only_invocations(
                     limit=int(raw_limit)
                 )
+                if history.get("status") == "verified":
+                    assessments = RECOVERY_AUDIT_STORE.archive_only_assessments(
+                        [item["idempotency_key"] for item in history["records"]]
+                    )
+                    for item in history["records"]:
+                        digest = hashlib.sha256(
+                            item["idempotency_key"].encode("utf-8")
+                        ).hexdigest()
+                        item["operator_assessment"] = assessments.get(digest)
                 self.send_json(200, history)
             except (OSError, PermissionError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {
