@@ -1530,3 +1530,42 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         flat_keys = [key for key in arguments if key.startswith("obsEvent.")]
         self.assertLessEqual(len(flat_keys), 128)
         self.assertEqual(arguments["obsEventData"]["nested"], {"enabled": True})
+
+
+    def test_obs_vendor_data_projection_is_bounded_and_typed(self):
+        vendor_data = {
+            "vendor": "acme",
+            "settings": {"enabled": True, "bad key": "drop"},
+            "samples": [1, 2.5, "ok", {"secret": "drop"}, float("inf")],
+            "bad/key": "drop",
+            "x" * 129: "drop",
+        }
+        deep = {"leaf": "too-deep"}
+        for index in range(6):
+            deep = {f"level{index}": deep}
+        vendor_data["deep"] = deep
+        vendor_data.update({f"field_{index}": index for index in range(140)})
+        event = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.event",
+            channel_id=None, actor_id=None, occurred_at=None,
+            delivery_id="obs-vendor-projection",
+            data={
+                "event_name": "VendorEvent",
+                "vendor_name": "acme",
+                "vendor_event_type": "updated",
+                "vendor_data": vendor_data,
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("vendor-action", "obs.event", config={
+                "event_name": "VendorEvent",
+            }),
+        ])
+        self.assertEqual(len(matches), 1)
+        projected = matches[0][1].arguments.snapshot()["obsVendorData"]
+        self.assertEqual(projected["vendor"], "acme")
+        self.assertEqual(projected["settings"], {"enabled": True})
+        self.assertEqual(projected["samples"], [1, 2.5, "ok"])
+        self.assertNotIn("bad/key", projected)
+        self.assertNotIn("deep", projected)
+        self.assertLessEqual(len(projected), 128)
