@@ -5603,3 +5603,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Single-flight Twitch history persistence retries
 - Dirty-history retry eligibility and its five-second next-retry claim now run under the shared status lock. Concurrent worker ticks cannot schedule duplicate writes or race retry state with successful persistence. Added a six-thread regression test proving only one retry is claimed per interval.
 - Tests not run.
+
+## 2026-12-26 — Persistence retry recovery semantics
+- A successful dirty-history retry now clears its retry deadline. This prevents a stale deadline from shortening the retry window for a later independent storage failure. Added focused success-reset and failure-throttling regression tests.
+- Tests not run.
