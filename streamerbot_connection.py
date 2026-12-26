@@ -162,6 +162,10 @@ class StreamerBotConnection:
 
     def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None) -> None:
         with self._send_lock:
+            # Handshake writes are not yet connected/generation-bound, but
+            # they must still respect shutdown once stop has been published.
+            if self.stop_event.is_set():
+                raise ConnectionError("Streamer.bot connection is stopping; request was not sent.")
             if expected_generation is not None:
                 if expected_generation != self._socket_generation:
                     raise ConnectionError("Streamer.bot connection changed before the request could be sent.")
