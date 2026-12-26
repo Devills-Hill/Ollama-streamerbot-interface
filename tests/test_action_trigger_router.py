@@ -56,6 +56,30 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_message_prefix_and_suffix_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-prefix-suffix-1",
+            data={"text": "Hello brave world!"},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("prefix", "chat.message", config={"message_starts_with": "HELLO"}),
+            action("suffix", "chat.message", config={"message_ends_with": "WORLD!"}),
+            action("combined", "chat.message", config={
+                "message_starts_with": "hello", "message_ends_with": "world!"}),
+        ])), 3)
+        self.assertEqual(router.route(event, [
+            action("wrong-prefix", "chat.message", config={"message_starts_with": "brave"}),
+            action("wrong-suffix", "chat.message", config={"message_ends_with": "hello"}),
+        ]), [])
+        for key, value in (("message_starts_with", ""), ("message_ends_with", "x" * 501),
+                           ("message_starts_with", 1)):
+            self.assertEqual(router.route(event, [
+                action("invalid", "chat.message", config={key: value}),
+            ]), [])
+
     def test_chat_message_length_and_word_count_filters(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
