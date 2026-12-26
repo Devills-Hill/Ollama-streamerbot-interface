@@ -136,7 +136,7 @@ class NativeActionFileWatcherScheduler:
         result: dict[str, tuple[int, int, int, int]] = {}
         try:
             if stat.S_ISREG(info.st_mode):
-                result[parts[-1]] = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+                result["/".join(parts)] = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
                 return result
             base = "/".join(parts)
             def walk(dir_fd: int, prefix: str, depth: int) -> None:
@@ -287,9 +287,10 @@ class NativeActionFileWatcherScheduler:
                         current = self._scan(path, pattern)
                         with self._lock:
                             previous = self._snapshots.get(key)
-                            self._snapshots[key] = current
                         # Establish a baseline on first enable; never replay existing files.
                         if previous is None:
+                            with self._lock:
+                                self._snapshots[key] = current
                             continue
                         old_by_identity = {(v[0], v[1]): name for name, v in previous.items()}
                         new_by_identity = {(v[0], v[1]): name for name, v in current.items()}
@@ -309,12 +310,24 @@ class NativeActionFileWatcherScheduler:
                         for name, meta in previous.items():
                             if name not in current and name not in renamed_old:
                                 events.append(("file.folder.deleted", "Deleted", name, None, meta))
+                        admission_complete = True
                         for event_type, change, name, old, meta in events:
-                            if event_type != trigger_type or submitted >= self.MAX_EVENTS_PER_TICK:
+                            if event_type != trigger_type:
                                 continue
+                            if submitted >= self.MAX_EVENTS_PER_TICK:
+                                admission_complete = False
+                                break
                             if self._submit_event(action_id, trigger_id, trigger_type, config,
                                                   path, name, change, old, meta, safety, generation):
                                 submitted += 1
+                            else:
+                                # Keep the old snapshot so queue pressure or a
+                                # withdrawn safety gate causes this delta to retry.
+                                admission_complete = False
+                                break
+                        if admission_complete:
+                            with self._lock:
+                                self._snapshots[key] = current
                     except (OSError, RuntimeError, TypeError, ValueError) as exc:
                         with self._lock:
                             self._last_error = type(exc).__name__
