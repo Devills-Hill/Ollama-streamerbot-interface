@@ -4837,3 +4837,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 EventSub reconnect handoff reconciliation — implemented, untested:** after a replacement WebSocket receives its welcome, the client now reconciles required and optional subscription contracts against the new session before retiring the old socket. Twitch-transferred subscriptions are confirmed from inventory; missing contracts are restored through existing bounded reconciliation, and optional failures retain per-type isolation. A failed required reconciliation does not publish the replacement as connected. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 chained EventSub reconnect recovery — implemented, untested:** reconnect URLs carried forward when a replacement requests another handoff before welcoming now enter the normal subscription-reconciliation phase after their eventual welcome. The worker no longer marks such a session connected merely because the URL was a reconnect URL; required chat and optional families are reconciled first. No tests/builds/compilation/browser/live-provider checks were run.
