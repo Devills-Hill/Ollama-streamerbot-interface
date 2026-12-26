@@ -73,6 +73,7 @@ class NativeDispatchService:
         self._worker_lock = threading.RLock()
         self._workers: list[threading.Thread] = []
         self._worker_stop = threading.Event()
+        self._worker_draining = False
         self._worker_handler: Callable[[DispatchEnvelope], Any] | None = None
         self._worker_permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None
         self._diagnostic_lock = threading.RLock()
@@ -174,6 +175,7 @@ class NativeDispatchService:
             if any(worker.is_alive() for worker in self._workers):
                 raise RuntimeError("Command/redeem workers are already running.")
             self._worker_stop.clear()
+            self._worker_draining = False
             self._worker_handler = handler
             self._worker_permission_resolver = permission_resolver
             self._workers = [
@@ -244,6 +246,7 @@ class NativeDispatchService:
             workers = list(self._workers)
             if not workers:
                 return True
+            self._worker_draining = True
             self._worker_stop.set()
         deadline = time.monotonic() + float(timeout)
         for worker in workers:
@@ -252,11 +255,21 @@ class NativeDispatchService:
         with self._worker_lock:
             self._workers = [worker for worker in workers if worker.is_alive()]
             if stopped:
+                self._worker_draining = False
                 self._worker_handler = None
                 self._worker_permission_resolver = None
         return stopped
 
     def submit(self, provider_event_id: str, raw_profile: Any,
+               context: Any) -> tuple[bool, str]:
+        # Serialize admission against graceful shutdown. Once draining begins,
+        # no late event may be queued after the final worker observes an empty queue.
+        with self._worker_lock:
+            if self._worker_draining:
+                return False, "workers_stopping"
+            return self._submit_locked(provider_event_id, raw_profile, context)
+
+    def _submit_locked(self, provider_event_id: str, raw_profile: Any,
                context: Any) -> tuple[bool, str]:
         if not _valid_delivery_identity(provider_event_id):
             return False, "delivery_identity_missing"
