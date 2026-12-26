@@ -486,7 +486,21 @@ class NativeActionTriggerRouter:
                     # TwitchChat/TwitchBroadcaster/TwitchUser contracts. Values
                     # that require local history or unavailable message parsing
                     # are deliberately omitted rather than synthesized.
-                    chat_roles = event.data.get("roles", [])
+                    raw_chat_roles = event.data.get("roles", [])
+                    allowed_chat_roles = {
+                        "broadcaster", "moderator", "vip", "subscriber", "founder",
+                    }
+                    # Never use Python's generic membership semantics on
+                    # untrusted role data: a string such as "moderator" would
+                    # otherwise be treated as a collection containing itself.
+                    chat_roles = (
+                        set(raw_chat_roles)
+                        if isinstance(raw_chat_roles, list)
+                        and len(raw_chat_roles) <= 16
+                        and all(isinstance(item, str) and item in allowed_chat_roles
+                                for item in raw_chat_roles)
+                        else set()
+                    )
                     role = 4 if "broadcaster" in chat_roles else (
                         3 if "moderator" in chat_roles else (2 if "vip" in chat_roles else 1)
                     )
