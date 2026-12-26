@@ -517,6 +517,37 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             worker.join(1)
             self.assertTrue(completed.is_set())
 
+    def test_reconciliation_prunes_item_cursors_for_rewards_without_unfulfilled_records(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="active-redemption",
+                reward_id="active-reward", status="unfulfilled",
+                delivery_id="active-delivery",
+            )
+            adapter._redemption_reconcile_item_cursors.update({
+                "removed-reward": 17, "active-reward": 3,
+            })
+
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": []}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                adapter.reconcile_reward_redemptions(batch_size=1)
+
+            self.assertNotIn("removed-reward", adapter._redemption_reconcile_item_cursors)
+            self.assertIn("active-reward", adapter._redemption_reconcile_item_cursors)
+
     def test_reconciliation_does_not_duplicate_ids_when_tracked_set_is_smaller_than_batch(self):
         import json
         with tempfile.TemporaryDirectory() as root:
