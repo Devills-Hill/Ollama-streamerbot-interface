@@ -1812,7 +1812,24 @@ class NativeTwitchProviderAdapter:
         return False
 
     def send_chat(self, message: OutboundMessage) -> DeliveryResult:
-        return self._chat_sender.send_chat(message)
+        try:
+            result = self._chat_sender.send_chat(message)
+        except Exception:
+            # The adapter cannot know whether an injected/custom sender failed
+            # before or after publishing. Preserve the provider contract and
+            # avoid automatic retries that could duplicate a public message.
+            return DeliveryResult(
+                "twitch", "twitch", "unknown",
+                detail="Twitch chat sender failed; delivery outcome is unknown.",
+            )
+        if not isinstance(result, DeliveryResult):
+            # A malformed sender response is equally ambiguous: do not let an
+            # integration defect escape into the runtime retry machinery.
+            return DeliveryResult(
+                "twitch", "twitch", "unknown",
+                detail="Twitch chat sender returned an invalid delivery result.",
+            )
+        return result
 
 
     def timeout_user(self, user_id: str, duration_seconds: int, reason: str = "") -> DeliveryResult:
