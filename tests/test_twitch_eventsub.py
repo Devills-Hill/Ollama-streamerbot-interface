@@ -1304,6 +1304,17 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in plan["stale"]], ["follow-old"])
         self.assertEqual({item["id"] for item in plan["unrelated"]}, {"old-session", "other-type"})
 
+    def test_reconciliation_planner_accepts_full_bounded_two_thousand_record_inventory(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+        inventory = [{
+            "id": f"subscription-{index}", "type": "channel.raid",
+            "version": "1", "status": "enabled",
+            "condition": {"to_broadcaster_user_id": f"channel-{index}"},
+            "transport": {"method": "websocket", "session_id": "other-session"},
+        } for index in range(2000)]
+        plan = plan_subscription_reconciliation([], inventory, session_id="current-session")
+        self.assertEqual(len(plan["unrelated"]), 2000)
+
     def test_inventory_condition_validator_rejects_non_finite_numbers(self):
         from twitch_eventsub import _validate_eventsub_condition_account_ids
         for invalid in (float("nan"), float("inf"), float("-inf")):
