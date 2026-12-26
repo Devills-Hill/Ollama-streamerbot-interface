@@ -423,6 +423,10 @@ class NativeActionFileWatcherScheduler:
                 stream.write(encoded)
                 stream.flush()
                 os.fsync(stream.fileno())
+            # Revalidate after the potentially slow write and immediately
+            # before replacement; the initial check alone leaves a window
+            # for a parent-directory substitution during the write.
+            self._validate_state_directory()
             os.replace(temporary, self._outbox_path)
             # Replacement is the point at which the new revision becomes
             # visible. Advance memory before directory fsync so a later fsync
@@ -695,6 +699,10 @@ class NativeActionFileWatcherScheduler:
                 stream.write(encoded)
                 stream.flush()
                 os.fsync(stream.fileno())
+            # Revalidate after the potentially slow write and immediately
+            # before replacement; the initial check alone leaves a window
+            # for a parent-directory substitution during the write.
+            self._validate_state_directory()
             os.replace(temporary, self._checkpoint_path)
             # Keep the in-memory revision aligned with the visible pathname
             # even if the following directory fsync reports an error.
