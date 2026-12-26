@@ -1094,6 +1094,8 @@ class NativeActionServiceTests(unittest.TestCase):
                 service.scheduler.shutdown()
 
     def test_random_number_publishes_structured_integer_and_float_results(self):
+        import random
+        from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
@@ -1116,7 +1118,7 @@ class NativeActionServiceTests(unittest.TestCase):
                 self.assertEqual(floating.result["mode"], "float")
                 self.assertIsInstance(floating.result["value"], float)
             finally:
-                service.shutdown()
+                service.scheduler.shutdown()
 
     def test_random_number_preserves_integer_aliases(self):
         from action_execution import ExecutionContext
