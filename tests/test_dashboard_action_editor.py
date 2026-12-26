@@ -16,3 +16,9 @@ def test_sub_counter_increment_editor_round_trips_amount_and_rollover():
     assert 'step.config.rollover_at??0' in app
     assert 'amount:/^\\\\d+$/.test(amount.value.trim())?Number(amount.value):amount.value.trim()' in app
     assert 'rollover_at:/^\\\\d+$/.test(rollover.value.trim())?Number(rollover.value):rollover.value.trim()' in app
+
+def test_twitch_channel_count_actions_start_with_valid_broadcaster_configuration():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'type==="twitch.channel.subscriber_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchSubscribers"}' in app
+    assert 'type==="twitch.channel.follower_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchFollowers"}' in app
+    assert 'type==="twitch.channel.latest_follower")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchLatestFollower"}' in app
