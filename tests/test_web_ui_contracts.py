@@ -154,6 +154,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertNotIn("function unlockDashboard", bootstrap)
         self.assertNotIn("function refreshLiveDashboard", bootstrap)
 
+    def test_redemption_sync_poll_also_refreshes_reconciliation_health(self):
+        webapp = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        source = self.commands_redeems_js
+        self.assertIn('sync_snapshot["redemption_reconciliation"]', webapp)
+        self.assertIn('reconciliation_health = getattr(adapter, "redemption_reconciliation_health", None)', webapp)
+        self.assertIn('renderRedemptionReconciliationHealth(state.redemption_reconciliation)', source)
+        self.assertIn('action:"sync_status"', source)
+
     def test_commands_redeems_preview_result_is_bound_to_profile_selection(self):
         source = self.js_assets
         selection = source[source.index("async function selectItem(item,existing)"):
