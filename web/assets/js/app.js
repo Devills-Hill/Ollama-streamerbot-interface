@@ -968,6 +968,21 @@ function renderProviderRegistryHealth(runtime){
   ].filter(Boolean).join(" / "):"";
   const diagnostic=structuredError?"
   Failure detail: "+structuredError:"";
+  const transport=item.adapter_diagnostics&&typeof item.adapter_diagnostics==="object"?item.adapter_diagnostics:null;
+  let transportDetail="";
+  if(transport&&transport.transport==="eventsub"&&typeof transport.state==="string"){
+   const sockets=Number.isInteger(transport.registered_socket_count)&&Number.isInteger(transport.pending_socket_close_count)?
+    " · sockets "+transport.registered_socket_count+" registered / "+transport.pending_socket_close_count+" pending close":"";
+   const worker=typeof transport.worker_alive==="boolean"?" · worker "+(transport.worker_alive?"alive":"stopped"):"";
+   const shutdown=typeof transport.shutdown_detail==="string"&&transport.shutdown_detail!=="none"?" · shutdown "+transport.shutdown_detail:"";
+   const closeErrors=Number.isInteger(transport.socket_close_error_count)&&transport.socket_close_error_count>0?
+    " · socket close errors "+transport.socket_close_error_count+" ("+(typeof transport.socket_close_error==="string"?transport.socket_close_error:"unknown")+")":"";
+   const history=Array.isArray(transport.required_chat_recovery_history)?transport.required_chat_recovery_history:[];
+   const latest=history.length?history[history.length-1]:null;
+   const recovery=latest&&typeof latest.result==="string"&&Number.isInteger(latest.attempt)?
+    " · required chat recovery "+latest.result+" (attempt "+latest.attempt+")":"";
+   transportDetail="\\n  EventSub transport: "+transport.state+sockets+worker+shutdown+closeErrors+recovery;
+  }
   const reconciliation=item.redemption_reconciliation&&typeof item.redemption_reconciliation==="object"?item.redemption_reconciliation:null;
   let redemption="";
   if(reconciliation&&["stopped","waiting","syncing","healthy","degraded"].includes(reconciliation.state)){
@@ -982,7 +997,7 @@ function renderProviderRegistryHealth(runtime){
      "checked "+result.checked+", reconciled "+result.reconciled+", unchanged "+result.unchanged+", missing "+result.missing:"no result yet";
    redemption="\n  Twitch redemption reconciliation: "+reconciliation.state+" · "+outcome+lastRun+lastSuccess+nextRun+runs+failures;
   }
-  return identity+" · "+state+" · last operation: "+operation+error+diagnostic+redemption;
+  return identity+" · "+state+" · last operation: "+operation+error+diagnostic+transportDetail+redemption;
  }).join("
 ");
 }
