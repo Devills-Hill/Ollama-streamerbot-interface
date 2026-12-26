@@ -30,6 +30,7 @@ from provider_contracts import DeliveryResult, NormalizedEvent, OutboundMessage
 from execution_variables import interpolate_template, VariableLookup
 from action_timer_scheduler import NativeActionTimerScheduler
 from action_file_tail_scheduler import NativeActionFileTailScheduler
+from action_file_watcher_scheduler import NativeActionFileWatcherScheduler
 from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
 from action_local_signals import LocalSignalBroker
@@ -181,6 +182,7 @@ class NativeActionService:
         self.twitch_follow_age_lookup = twitch_follow_age_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
+        self.file_watcher_scheduler = NativeActionFileWatcherScheduler(self.definitions, self.file_root, self.submit)
 
     def _register_safe_native_executors(self) -> None:
         """Register native executors with shared runtime safety boundaries."""
@@ -2390,6 +2392,7 @@ class NativeActionService:
         with self._lifecycle_lock:
             self.timer_scheduler.stop(timeout=min(timeout, 2.0))
             self.file_tail_scheduler.stop(timeout=min(timeout, 2.0))
+            self.file_watcher_scheduler.stop(timeout=min(timeout, 2.0))
             self.local_signal_broker.clear()
             with self._scheduler_lock:
                 self._scheduler_stopped = True
@@ -2418,11 +2421,16 @@ class NativeActionService:
                 try:
                     self.timer_scheduler.start(timer_safety_check)
                     self.file_tail_scheduler.start(timer_safety_check)
+                    self.file_watcher_scheduler.start(timer_safety_check)
                 except BaseException:
                     # Timer and file-tail startup are part of the service
                     # lifecycle. Roll back either worker if startup is partial.
                     try:
                         self.file_tail_scheduler.stop(timeout=2.0)
+                    except BaseException:
+                        pass
+                    try:
+                        self.file_watcher_scheduler.stop(timeout=2.0)
                     except BaseException:
                         pass
                     try:
