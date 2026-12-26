@@ -1006,7 +1006,10 @@ function renderNativeTwitchEventSub(runtime){
  if(!data||typeof data!=="object"){
   state.textContent="Not available";state.className="status";root.textContent="Native Twitch EventSub diagnostics are not available. Start the native Twitch runtime.";retryAll.disabled=true;diagnostics.textContent="No EventSub diagnostics available.";return;
  }
- state.textContent=(data.state||"unknown")+" · "+(data.worker_alive?"worker active":"worker inactive");
+ const notificationMetrics=data.notifications&&typeof data.notifications==="object"?data.notifications:{};
+ const notificationCount=key=>Number.isSafeInteger(notificationMetrics[key])&&notificationMetrics[key]>=0?notificationMetrics[key]:0;
+ const notificationAdmitted=notificationCount("admitted"),notificationDuplicates=notificationCount("duplicates_suppressed");
+ state.textContent=(data.state||"unknown")+" · "+(data.worker_alive?"worker active":"worker inactive")+" · notifications "+notificationAdmitted+" · duplicates "+notificationDuplicates;
  const required=data.required_subscription_status&&typeof data.required_subscription_status==="object"?data.required_subscription_status:{};
  if(requiredBadge){requiredBadge.textContent="Required chat: "+(required.status||"unknown")+(required.reason?" · "+required.reason:"");requiredBadge.className="status "+(required.status==="enabled"?"ok":required.status==="unavailable"?"bad":"loading")}
  if(retryRequired)retryRequired.disabled=required.status!=="unavailable"||data.state!=="connected";
@@ -1691,7 +1694,13 @@ function renderNativeTwitchEventSub(runtime){
  const retryLines=Object.entries(retryState).slice(0,128).map(([key,value])=>key+" · "+(value.status||"unknown")+" · attempts "+(Number.isInteger(value.attempts)?value.attempts:0));
  diagnostics.textContent=[
   "Transport: "+(data.transport||"unknown"),"State: "+(data.state||"unknown"),
-  "Worker alive: "+(data.worker_alive?"yes":"no"),"Handoff failures: "+(data.handoff_failure_count||0),
+  "Worker alive: "+(data.worker_alive?"yes":"no"),
+  "Notifications admitted: "+notificationAdmitted,
+  "Notifications rejected: "+notificationCount("rejected"),
+  "Notification callback errors: "+notificationCount("callback_errors"),
+  "Duplicate notifications suppressed: "+notificationDuplicates,
+  "Deduplication cache: "+notificationCount("deduplication_cache_size")+" / "+notificationCount("deduplication_cache_limit"),
+  "Handoff failures: "+(data.handoff_failure_count||0),
   "Last handoff error: "+(data.last_handoff_error||"none"),
   "Broadcaster subscriptions: "+(data.broadcaster_subscriptions_status||"unknown"),
   "Broadcaster detail: "+(data.broadcaster_subscriptions_error||"none"),
