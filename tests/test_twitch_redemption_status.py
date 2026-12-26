@@ -122,6 +122,30 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                     status="fulfilled", delivery_id="d", updated_at="bad" + chr(0xD800),
                 )
 
+    def test_corrupt_nested_state_is_rejected_before_use(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            malformed_states = (
+                {"schema_version": 1, "revision": 0, "redemptions": {
+                    "１２３:r": {"reward_id": "456", "status": "fulfilled", "updated_at": ""}
+                }, "deliveries": []},
+                {"schema_version": 1, "revision": 0, "redemptions": {
+                    "123:r": {"reward_id": "４５６", "status": "fulfilled", "updated_at": ""}
+                }, "deliveries": []},
+                {"schema_version": 1, "revision": 0, "redemptions": {
+                    "123:r": {"reward_id": "456", "status": "pending", "updated_at": ""}
+                }, "deliveries": []},
+                {"schema_version": 1, "revision": 0, "redemptions": {}, "deliveries": ["d", "d"]},
+                {"schema_version": 1, "revision": 0, "redemptions": {
+                    "123:r": {"reward_id": "456", "status": "fulfilled"}
+                }, "deliveries": []},
+            )
+            for state in malformed_states:
+                with self.subTest(state=state):
+                    path.write_text(__import__("json").dumps(state), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        TwitchRedemptionStatusStore(path).snapshot()
+
     def test_add_state_is_not_accepted_as_an_update(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
