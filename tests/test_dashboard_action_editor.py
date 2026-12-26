@@ -67,3 +67,14 @@ def test_twitch_channel_editor_guides_numeric_broadcaster_ids():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'broadcaster.pattern="[0-9]*"' in app
     assert 'Enter a numeric Twitch broadcaster ID, or leave blank to use the event channel.' in app
+
+
+def test_twitch_eventsub_dashboard_exposes_required_retry_blocked_and_exhausted_states():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'const requiredRetry=data.required_chat_retry_state' in app
+    assert 'requiredRetryStatus==="blocked"?"Retry after authorization"' in app
+    assert 'requiredRetryStatus==="exhausted"?"Automatic retries are exhausted' not in app
+    assert 'requiredRetryStatus==="running"||requiredRetryStatus==="manual_pending"' in app
+    assert '"blocked","stopped"].includes(retryInfo.status)' in app
+    assert 'retryStatus==="blocked")detail.title' in app
+    assert 'retryStatus==="stopped")detail.title' in app
