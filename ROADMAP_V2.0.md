@@ -1,3 +1,7 @@
+## 2026-12-26 — Review timestamp monotonicity hardening
+- Acknowledgement timestamps now preserve the journal's UTC ordering invariant if the system clock moves backwards, avoiding a persisted document that would fail validation on the next read.
+- Added a regression test for backward-clock acknowledgement. Tests remain unexecuted in this GitHub-only workflow.
+
 ## 2026-12-26 — Interrupted invocation review verification coverage
 - Added journal regression tests for opaque references, privacy of job IDs, durable/idempotent acknowledgement, malformed/unknown/duplicate references, persistence failure and revision exhaustion. Tests assert interrupted statuses remain interrupted (no replay).
 - Added HTTP API tests for list/acknowledge responses, opaque reference handling, audit emission and invalid-operation rejection without mutation.
