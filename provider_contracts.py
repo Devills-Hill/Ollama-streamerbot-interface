@@ -350,6 +350,10 @@ class ProviderAdapter(Protocol):
 
     def capabilities(self) -> list[Capability]: ...
 
+    def send_chat(self, message: "OutboundMessage") -> DeliveryResult:
+        """Deliver one validated outbound chat request with an explicit outcome."""
+        ...
+
 
 
 @dataclass(frozen=True)
