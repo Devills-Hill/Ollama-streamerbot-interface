@@ -288,6 +288,46 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "copied": source.found,
         }, has_result=True)
 
+    def get_object_path(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "path", "variable_name"}:
+            return StepExecutionOutcome("Get Object Path configuration is invalid.")
+        source_name, path, variable_name = config.get("source_name"), config.get("path"), config.get("variable_name")
+        if not isinstance(source_name, str) or not source_name or len(source_name) > 64:
+            return StepExecutionOutcome("Source variable name must be 1-64 characters.")
+        if not isinstance(variable_name, str) or not variable_name or len(variable_name) > 64:
+            return StepExecutionOutcome("Result variable name must be 1-64 characters.")
+        if not isinstance(path, str) or not path or len(path) > 256 or any(not part for part in path.split(".")) or len(path.split(".")) > 32:
+            return StepExecutionOutcome("Object path must contain 1-32 non-empty segments.")
+        try:
+            source = context.variables.lookup(source_name)
+            value = source.value if source.found else None
+            found = source.found
+            if found:
+                for part in path.split("."):
+                    if isinstance(value, Mapping) and part in value:
+                        value = value[part]
+                    elif isinstance(value, list) and part.isdecimal() and (part == "0" or not part.startswith("0")):
+                        index = int(part)
+                        if index >= len(value):
+                            found = False
+                            break
+                        value = value[index]
+                    else:
+                        found = False
+                        break
+            if found:
+                context.variables.set(variable_name, value)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Object path lookup is invalid.")
+        return StepExecutionOutcome(result={
+            "source_name": source_name, "path": path,
+            "variable_name": variable_name, "found": found,
+            "value": value if found else None,
+        }, has_result=True)
+
     def set_variable(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -372,6 +412,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.arguments.delete-argument", delete_argument)
     registry.register("core.variables.get", get_variable)
     registry.register("core.variables.copy", copy_variable)
+    registry.register("core.json.get-path", get_object_path)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
