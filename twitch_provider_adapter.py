@@ -983,9 +983,13 @@ class NativeTwitchProviderAdapter:
             self._redemption_reconcile_cursor += 1
             redemption_ids = sorted(grouped[reward_id])
             offset = self._redemption_reconcile_item_cursors.get(reward_id, 0) % len(redemption_ids)
-            batch = redemption_ids[offset:offset + batch_size]
-            if len(batch) < batch_size:
-                batch.extend(redemption_ids[:batch_size - len(batch)])
+            # Never repeat IDs to fill a batch smaller than the requested
+            # limit: Helix expects each redemption ID only once per request.
+            batch_count = min(batch_size, len(redemption_ids))
+            batch = [
+                redemption_ids[(offset + index) % len(redemption_ids)]
+                for index in range(batch_count)
+            ]
             self._redemption_reconcile_item_cursors[reward_id] = (offset + len(batch)) % len(redemption_ids)
             grouped = {reward_id: batch}
         else:
