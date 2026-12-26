@@ -7337,6 +7337,11 @@ void initialiseDashboardAccess();
       const value=make("textarea");value.rows=3;value.value=JSON.stringify(step.config.value??null,null,2);value.setAttribute("aria-label","JSON value to append");
       row.append(make("label","Source array variable"),sourceName,make("label","Store updated array in"),targetName,make("label","Value to append (valid JSON)"),value);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value,value:JSON.parse(value.value)});
+     }else if(step.type==="core.json.array-reverse"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"items";sourceName.setAttribute("aria-label","Source array variable");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"reversedItems";targetName.setAttribute("aria-label","Destination variable");
+      row.append(make("label","Source array"),sourceName,make("label","Store reversed array in"),targetName);
+      readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
      }else if(step.type==="core.json.array-slice"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"items";sourceName.setAttribute("aria-label","Source array variable");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"slice";targetName.setAttribute("aria-label","Destination variable");
@@ -7940,6 +7945,7 @@ void initialiseDashboardAccess();
   "core.json.get-path":{purpose:"Reads a nested value from an object or array stored in an execution variable.",settings:"Source variable, dot-separated object keys/array indexes, and destination variable.",requirements:"Array indexes are zero-based. Missing paths do not overwrite the destination; publishes found/value metadata."},
   "core.json.delete-path":{purpose:"Removes a nested object property or array item from a copied JSON value.",settings:"Source object/array variable, destination variable and dot-separated path.",requirements:"The path must identify an existing key or zero-based array index. Source remains unchanged; publishes deletion metadata."},
   "core.json.set-path":{purpose:"Sets a value at a nested path in a JSON object and stores the updated copy in a destination variable.",settings:"Source object variable, destination variable, dot-separated object path and JSON value.",requirements:"Creates missing intermediate object keys; parent segments must be objects. Source remains unchanged; publishes update metadata."},
+  "core.json.array-reverse":{purpose:"Creates a reversed copy of a JSON array in a destination variable.",settings:"Source array variable and destination variable.",requirements:"Source must be an array and output must not exceed 16 KB. Source remains unchanged."},
   "core.json.array-slice":{purpose:"Copies a selected range from a JSON array into a destination array.",settings:"Source array variable, destination variable, start index and end index (exclusive).",requirements:"Indexes are zero-based, non-negative and end-exclusive; end must not exceed the source length. Source remains unchanged."},
   "core.json.array-concat":{purpose:"Combines two JSON arrays into a new destination array.",settings:"First source array variable, second source array variable and destination variable.",requirements:"Both sources must be arrays and the combined JSON output must not exceed 16 KB. Sources remain unchanged."},
   "core.json.array-remove":{purpose:"Removes one item from an array at an existing zero-based index and stores the updated copy.",settings:"Source array variable, destination variable and zero-based index.",requirements:"Index must identify an existing item. Source remains unchanged; publishes removal index and new array length."},
