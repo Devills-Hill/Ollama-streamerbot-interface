@@ -96,13 +96,28 @@ class TwitchRedemptionStatusStore:
         if len(raw.encode("utf-8")) > 2 * 1024 * 1024:
             raise ValueError("Redemption status state is oversized.")
         data = json.loads(raw)
-        if (type(data) is not dict or data.get("schema_version") != 1
+        if (type(data) is not dict or set(data) != {
+                "schema_version", "revision", "redemptions", "deliveries"}
+                or type(data.get("schema_version")) is not int or data["schema_version"] != 1
                 or type(data.get("revision")) is not int or data["revision"] < 0
                 or type(data.get("redemptions")) is not dict
                 or type(data.get("deliveries")) is not list
                 or len(data["redemptions"]) > self.max_redemptions
                 or len(data["deliveries"]) > self.max_deliveries):
             raise ValueError("Redemption status state is invalid.")
+        for key, record in data["redemptions"].items():
+            if (not self._identity(key) or ":" not in key
+                    or not self._numeric_identity(key.split(":", 1)[0])
+                    or type(record) is not dict
+                    or set(record) != {"reward_id", "status", "updated_at"}
+                    or not self._numeric_identity(record.get("reward_id"))
+                    or type(record.get("status")) is not str
+                    or record["status"] not in _STATUSES
+                    or not self._valid_timestamp(record.get("updated_at"))):
+                raise ValueError("Redemption status record is invalid.")
+        if (any(not self._identity(item) for item in data["deliveries"])
+                or len(set(data["deliveries"])) != len(data["deliveries"])):
+            raise ValueError("Redemption delivery history is invalid.")
         return data
 
     def _write(self, data):
@@ -208,7 +223,6 @@ class TwitchRedemptionStatusStore:
         with self._guard():
             data = self._read()
             result = []
-            prefix = ""
             for key, value in data["redemptions"].items():
                 broadcaster_id, redemption_id = key.split(":", 1)
                 if status is None or value["status"] == status:
