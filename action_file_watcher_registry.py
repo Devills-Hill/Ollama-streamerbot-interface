@@ -104,13 +104,19 @@ class FileWatcherRegistry:
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
             try:
-                directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
+                directory_fd = os.open(self.path.parent, directory_flags)
                 try:
                     os.fsync(directory_fd)
                 finally:
                     os.close(directory_fd)
-            except OSError:
-                pass
+            except OSError as exc:
+                # The replacement is already visible. Do not report a normal
+                # success when its directory entry durability is uncertain.
+                raise RuntimeError(
+                    "Watcher registry replacement is visible, but directory durability "
+                    "could not be confirmed; reload the registry before retrying."
+                ) from exc
         except BaseException:
             try:
                 os.unlink(temporary)
