@@ -1,5 +1,5 @@
 ## 2026-12-26 — Capture atomic audit boundaries in portable exports
-- Recovery-audit assessment lookup now exposes assessments and the verified chain head/sequence from the same locked read. Archive-history exports carry that boundary in their checksum-bound payload, preventing an export from implying an unspecified audit snapshot.
+- Recovery-audit assessment lookup now exposes assessments and the verified chain head/sequence from the same locked read. Archive-history exports carry that boundary in their checksum-bound payload; portable verification checks the supplied audit chain contains the exact exported boundary and rejects checkpoints that do not cover it.
 - Added a focused test for assessment/boundary consistency. Tests were added but not executed.
 
 ## 2026-12-26 — Bind operator assessments to the exact archive revision
