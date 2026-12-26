@@ -6274,3 +6274,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub inventory pagination bound alignment
 - Aligned reconciliation's accepted inventory size with the subscription client's maximum 20 pages of 100 records. Accounts with more than 1,000 subscriptions can now complete a bounded inventory/reconciliation pass instead of failing after a valid paginated response. Added a 2,000-record planner regression; test added, not executed.
+
+## 2026-12-26 — Native Twitch chat acknowledgement cleanup
+- Made Helix chat response cleanup best-effort so an HTTP response close error cannot mask a confirmed delivery and trigger unsafe duplicate-send handling. Added a regression test for successful acknowledgement with a failing close operation; test added, not executed.
