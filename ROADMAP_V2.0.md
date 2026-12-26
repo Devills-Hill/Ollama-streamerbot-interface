@@ -4991,3 +4991,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Grouped EventSub recovery streak breakdowns support filtered CSV and JSON exports across all matching groups, independent of pagination.
 
 - Grouped recovery streaks show recovered/failed totals, success rate, and average/median/minimum/maximum recovery durations; CSV/JSON exports include the expanded metrics.
+
+- EventSub recovery history includes an accessible SVG trend chart showing success rate over time alongside relative attempt volume, respecting the active date range and source filters.
