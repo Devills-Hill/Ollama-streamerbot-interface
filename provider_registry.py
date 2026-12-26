@@ -155,6 +155,30 @@ class ProviderRegistry:
                 return None
             return int(self._health[key].get("operation_generation", 0))
 
+    def lifecycle_reporter(
+        self, identity: ProviderIdentity, *, adapter: ProviderAdapter,
+        operation_generation: int,
+    ):
+        """Create a callback permanently bound to one lifecycle operation.
+
+        Adapters should capture this reporter when connect/disconnect starts
+        and retain it with that worker/session. A later operation receives a
+        different reporter; delayed callbacks must never consult the registry
+        for a fresh generation at callback time.
+        """
+        if type(operation_generation) is not int or operation_generation < 0:
+            raise TypeError("Lifecycle reporters require a non-negative operation generation.")
+        if self.lifecycle_generation(identity, adapter=adapter) != operation_generation:
+            raise ValueError("Lifecycle reporter generation is not current for this adapter.")
+
+        def report(state: ProviderLifecycleState) -> bool:
+            return self.report_lifecycle_state(
+                identity, state, adapter=adapter,
+                operation_generation=operation_generation,
+            )
+
+        return report
+
     def report_lifecycle_state(
         self, identity: ProviderIdentity, state: ProviderLifecycleState, *,
         adapter: ProviderAdapter, operation_generation: int,
