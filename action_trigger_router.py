@@ -47,6 +47,22 @@ EVENT_TRIGGER_TYPES = {
     "obs.vendor_event": {"obs.vendor_event"},
 }
 
+def _valid_obs_event_value(value: Any) -> bool:
+    """OBS event filters support bounded JSON scalar values with exact types."""
+    if type(value) is str:
+        return len(value) <= 500 and not any(
+            0xD800 <= ord(char) <= 0xDFFF for char in value
+        )
+    if type(value) is bool or value is None:
+        return True
+    if type(value) is int:
+        return -(2 ** 53) <= value <= 2 ** 53
+    if type(value) is float:
+        import math
+        return math.isfinite(value)
+    return False
+
+
 MAX_SEEN_DELIVERIES = 2048
 
 _SENSITIVE_EVENT_KEY_MARKERS = (
@@ -299,7 +315,7 @@ class NativeActionTriggerRouter:
                     return False
                 if ("event_property" in config) != ("event_value" in config):
                     return False
-                if "event_property" in config and not isinstance(config.get("event_value"), str):
+                if "event_property" in config and not _valid_obs_event_value(config.get("event_value")):
                     return False
                 if "event_property" in config:
                     path = config["event_property"]
@@ -308,7 +324,13 @@ class NativeActionTriggerRouter:
                                    for part in path.split("."))):
                         return False
                     properties = event.data.get("obs_event")
-                    if not isinstance(properties, Mapping) or properties.get(path) != config["event_value"]:
+                    if not isinstance(properties, Mapping) or path not in properties:
+                        return False
+                    actual_value = properties[path]
+                    expected_value = config["event_value"]
+                    # Python considers True == 1; event filters must preserve
+                    # the JSON scalar type rather than conflating booleans/numbers.
+                    if type(actual_value) is not type(expected_value) or actual_value != expected_value:
                         return False
             if trigger.get("type") == "obs.vendor_event":
                 if "vendor_name" in config and config["vendor_name"] != event.data.get("vendor_name"):
