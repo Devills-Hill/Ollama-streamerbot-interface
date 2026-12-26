@@ -605,7 +605,12 @@ class NativeTwitchProviderAdapter:
                     and self._redemption_reconcile_thread.is_alive()):
                 return
             self._redemption_reconcile_stop.clear()
-            self._redemption_reconcile_health["state"] = "waiting"
+            self._redemption_reconcile_health.update(
+                state="waiting",
+                next_run_at=(datetime.now().astimezone() + timedelta(
+                    seconds=self._redemption_reconcile_interval
+                )).isoformat(),
+            )
             worker = threading.Thread(
                 target=self._redemption_reconciliation_loop,
                 name="twitch-redemption-reconciliation", daemon=True,
@@ -668,7 +673,7 @@ class NativeTwitchProviderAdapter:
             if worker.is_alive():
                 raise RuntimeError("The Twitch redemption reconciliation worker did not stop cleanly.")
         with self._redemption_reconcile_lock:
-            self._redemption_reconcile_health["state"] = "stopped"
+            self._redemption_reconcile_health.update(state="stopped", next_run_at=None)
             if worker is self._redemption_reconcile_thread:
                 self._redemption_reconcile_thread = None
 
