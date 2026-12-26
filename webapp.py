@@ -6163,9 +6163,14 @@ class Handler(BaseHTTPRequestHandler):
                     for action in definitions.get("actions", []):
                         for trigger in action.get("triggers", []):
                             config = trigger.get("config", {}) if isinstance(trigger, dict) else {}
-                            if (isinstance(config, dict) and trigger.get("type") in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}
-                                    and config.get("watcher_name", "default").casefold() == previous["name"].casefold()):
-                                references.append({"action_id": action["id"], "action_name": action["name"], "trigger_id": trigger.get("id"), "trigger_type": trigger.get("type")})
+                            if isinstance(config, dict) and trigger.get("type") in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}:
+                                selector = config.get("watcher_name", "default")
+                                named_reference = isinstance(selector, str) and selector.casefold() == previous["name"].casefold()
+                                any_reference = (isinstance(selector, str) and selector.casefold() == "any"
+                                    and (not candidate.get("enabled", False) or candidate.get("path") != previous["path"]
+                                         or candidate.get("filter") != previous["filter"]))
+                                if named_reference or any_reference:
+                                    references.append({"action_id": action["id"], "action_name": action["name"], "trigger_id": trigger.get("id"), "trigger_type": trigger.get("type"), "selector": selector})
                 if references and not payload.get("confirm_references", False):
                     self.send_json(409, {"error": "This watcher change affects action trigger references. Confirm after reviewing the dependent actions.", "requires_confirmation": True, "references": references[:100], "reference_count": len(references)})
                     return
@@ -6194,9 +6199,13 @@ class Handler(BaseHTTPRequestHandler):
                 for action in definitions.get("actions", []):
                     for trigger in action.get("triggers", []):
                         config = trigger.get("config", {}) if isinstance(trigger, dict) else {}
-                        if (isinstance(config, dict) and trigger.get("type") in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}
-                                and config.get("watcher_name", "default").casefold() == target["name"].casefold()):
-                            references.append({"action_id": action["id"], "action_name": action["name"], "trigger_id": trigger.get("id"), "trigger_type": trigger.get("type")})
+                        if isinstance(config, dict) and trigger.get("type") in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}:
+                            selector = config.get("watcher_name", "default")
+                            if (isinstance(selector, str) and
+                                    (selector.casefold() == target["name"].casefold()
+                                     or (selector.casefold() == "any" and config.get("path") == target["path"]
+                                         and config.get("filter") == target["filter"]))):
+                                references.append({"action_id": action["id"], "action_name": action["name"], "trigger_id": trigger.get("id"), "trigger_type": trigger.get("type"), "selector": selector})
                 if references and not payload.get("confirm_references", False):
                     self.send_json(409, {"error": "Deleting this watcher affects action trigger references. Confirm after reviewing the dependent actions.", "requires_confirmation": True, "references": references[:100], "reference_count": len(references)})
                     return
