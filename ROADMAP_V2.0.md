@@ -5371,3 +5371,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Blocked command output does not consume dispatch limits
 - Corrected native command/redeem dispatch so a handler returning `False` records `output_blocked` but releases its cooldown/rate-limit reservation. Only confirmed handler completion commits the reservation. Added a regression proving a subsequent event can dispatch immediately after blocked output. Tests not run.
+
+
+## 2026-12-26 — Twitch reward permission role separation
+- Corrected native Twitch reward authorization so moderator membership no longer implicitly grants subscriber or VIP permission. Each configured role now requires evidence from its corresponding Helix endpoint and grant. Added regression coverage for non-subscriber/non-VIP moderators. Tests not run.
