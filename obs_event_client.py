@@ -309,6 +309,10 @@ class OBSWebSocketEventClient:
                 ):
                     break
                 connected_at = time.monotonic()
+                with self._lock:
+                    # A live socket has no pending retry scheduled. Keep the
+                    # attempt count until the session proves stable.
+                    self._reconnect_delay_seconds = 0.0
                 self._read_events(connection, generation)
                 if not self._stop.is_set():
                     raise ConnectionError("OBS WebSocket closed the event connection.")
