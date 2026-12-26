@@ -239,8 +239,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.broadcaster_oauth = oauth
             with patch("twitch_provider_adapter.requests.patch") as request:
                 for reward_id, redemption_id in [
-                    ("reward-1\\n", "redemption-1"),
-                    ("reward-1", "redemption-1\\x00"),
+                    ("reward-1\n", "redemption-1"),
+                    ("reward-1", "redemption-1\x00"),
                 ]:
                     with self.assertRaises(ValueError):
                         adapter.update_custom_reward_redemption(
