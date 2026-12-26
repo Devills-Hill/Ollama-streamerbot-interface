@@ -317,12 +317,15 @@ class OBSConnectionManager:
             if self._fingerprint == fingerprint and self._client is not None:
                 return False
             previous = self._client
-            self._client = None
-            self._fingerprint = None
         # Never join the client worker while holding the manager lock: state
-        # callbacks acquire this lock, and stop waits for those callbacks.
+        # callbacks acquire this lock, and stop waits for those callbacks. Keep
+        # ownership until stop succeeds so a failed shutdown remains retryable.
         if previous is not None:
             previous.stop(timeout=5.0)
+            with self._lock:
+                if self._client is previous:
+                    self._client = None
+                    self._fingerprint = None
         client = self.client_factory(
             host, port, password,
             connection_id=connection_id,
