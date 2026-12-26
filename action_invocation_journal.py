@@ -952,6 +952,63 @@ class ActionInvocationJournal:
             return {"acknowledged": [item["job_id"] for item in selected],
                     "revision": doc["revision"], "replayed": False}
 
+    def inspect_configured_idempotency_archive(self) -> dict[str, Any]:
+        """Inspect the installed external archive without changing either store."""
+        if self.idempotency_archive_path is None:
+            return {
+                "status": "not_configured",
+                "configured": False,
+                "retention_authorized": False,
+                "replayed": False,
+                "records_removed": 0,
+                "storage_independence_verified": False,
+            }
+        with self._guard():
+            journal = self._read()
+            directory_fd = self._open_configured_idempotency_archive_directory()
+            try:
+                archive = self._read_configured_idempotency_archive(
+                    directory_fd=directory_fd
+                )
+                verification = self.verify_idempotency_archive(
+                    archive, _journal_document=journal
+                )
+                stat_result = os.stat(
+                    self.idempotency_archive_path.name,
+                    dir_fd=directory_fd,
+                    follow_symlinks=False,
+                )
+                if not stat.S_ISREG(stat_result.st_mode) or stat_result.st_nlink != 1:
+                    raise ValueError("Configured idempotency archive is not a private regular file.")
+                if (os.name == "posix" and
+                        (stat_result.st_uid != os.geteuid()
+                         or stat.S_IMODE(stat_result.st_mode) & 0o077)):
+                    raise PermissionError("Configured idempotency archive permissions are too broad.")
+                archive_payload = {
+                    key: archive[key] for key in (
+                        "schema_version", "source_journal_revision", "exported_at",
+                        "record_count", "records",
+                    )
+                }
+                canonical = json.dumps(
+                    archive_payload, sort_keys=True, separators=(",", ":"),
+                    ensure_ascii=True, allow_nan=False,
+                ).encode("utf-8")
+                return {
+                    **verification,
+                    "configured": True,
+                    "file_size_bytes": stat_result.st_size,
+                    "file_sha256": hashlib.sha256(canonical).hexdigest(),
+                    "storage_independence_verified": False,
+                    "retention_authorized": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                }
+            finally:
+                closing_directory_fd = directory_fd
+                directory_fd = -1
+                os.close(closing_directory_fd)
+
     def export_idempotency_archive(self) -> dict[str, Any]:
         """Build a verifiable, read-only archive of retained idempotency tombstones.
 
