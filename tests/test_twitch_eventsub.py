@@ -7,7 +7,7 @@ import requests
 from twitch_user_oauth import TwitchUserOAuthTransientError
 
 from twitch_eventsub import (
-    EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,
+    EVENTSUB_URL, SUBSCRIPTIONS_URL, TwitchEventSubError, TwitchEventSubTransientError,\n    TwitchEventSubAuthenticationError,
     TwitchEventSubShutdownError,
     TwitchEventSubDeadlineError,
     TwitchEventSubSubscriptionClient, build_chat_message_subscription,
@@ -285,6 +285,31 @@ class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
                 desired, session_id="s", timeout_seconds=2,
             )
         self.assertEqual(session.posts, 0)
+
+
+class TwitchEventSubTokenValidationTests(unittest.TestCase):
+    def test_blank_access_token_is_rejected_before_subscription_request(self):
+        class BlankTokenProvider:
+            def get_valid_access_token(self):
+                return "  "
+        session = FakeSession(FakeResponse())
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", BlankTokenProvider(), session=session,
+        )
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._access_token()
+        self.assertEqual(getattr(session, "posts", 0), 0)
+
+    def test_unexpected_token_provider_failure_is_normalized(self):
+        class BrokenTokenProvider:
+            def get_valid_access_token(self):
+                raise RuntimeError("sensitive provider detail")
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", BrokenTokenProvider(), session=FakeSession(FakeResponse()),
+        )
+        with self.assertRaises(TwitchEventSubAuthenticationError) as raised:
+            client._access_token()
+        self.assertNotIn("sensitive provider detail", str(raised.exception))
 
 
 class TwitchEventSubTokenRefreshFailureTests(unittest.TestCase):
