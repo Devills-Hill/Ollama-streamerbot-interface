@@ -937,65 +937,65 @@ class NativeTwitchProviderAdapter:
         result = {"checked": 0, "reconciled": 0, "unchanged": 0, "missing": 0}
         for reward_id, redemption_ids in grouped.items():
             batch = redemption_ids[:batch_size]
-                params = [("broadcaster_id", self.broadcaster_user_id), ("reward_id", reward_id)]
-                params.extend(("id", redemption_id) for redemption_id in batch)
-                try:
-                    response = requests.get(
-                        "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
-                        params=params,
-                        headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
-                                 "Client-Id": self.client_id},
-                        timeout=(5, 15), stream=True,
-                    )
-                except requests.Timeout:
-                    raise RuntimeError("Twitch redemption reconciliation timed out.") from None
-                except requests.RequestException:
-                    raise RuntimeError("Twitch redemption reconciliation could not reach the API.") from None
-                try:
-                    if response.status_code == 401:
-                        raise PermissionError("Twitch rejected the broadcaster redemption authorization.")
-                    if response.status_code == 403:
-                        raise PermissionError("Twitch denied access to redemption history.")
-                    if response.status_code == 429:
-                        raise RuntimeError("Twitch redemption reconciliation is rate limited.")
-                    if response.status_code >= 500:
-                        raise RuntimeError("Twitch redemption service is temporarily unavailable.")
-                    if response.status_code != 200:
-                        raise RuntimeError("Twitch rejected the redemption reconciliation request.")
-                    payload = read_bounded_json(response, max_bytes=512 * 1024)
-                except (ValueError, TypeError):
-                    raise RuntimeError("Twitch redemption reconciliation returned invalid data.") from None
-                except requests.RequestException:
-                    raise RuntimeError("Twitch redemption response was interrupted.") from None
-                finally:
-                    response.close()
-                records = payload.get("data") if isinstance(payload, dict) else None
-                if not isinstance(records, list) or len(records) > batch_size:
-                    raise RuntimeError("Twitch redemption reconciliation response is invalid.")
-                found = set()
-                observed_at = datetime.now().astimezone().isoformat()
-                for item in records:
-                    if not isinstance(item, dict):
-                        raise RuntimeError("Twitch returned an invalid redemption record.")
-                    redemption_id = item.get("id")
-                    reward = item.get("reward")
-                    status = item.get("status")
-                    if (redemption_id not in batch or redemption_id in found
-                            or not isinstance(reward, dict) or reward.get("id") != reward_id
-                            or not isinstance(status, str)
-                            or status not in {"unfulfilled", "fulfilled", "canceled"}):
-                        raise RuntimeError("Twitch returned mismatched redemption identity or status.")
-                    found.add(redemption_id)
-                    applied = self._redemption_status_store.reconcile_status(
-                        broadcaster_id=self.broadcaster_user_id,
-                        redemption_id=redemption_id, reward_id=reward_id,
-                        status=status, updated_at=observed_at,
-                    )
-                    result["checked"] += 1
-                    if applied == "reconciled":
-                        result["reconciled"] += 1
-                    elif applied == "unchanged":
-                        result["unchanged"] += 1
+            params = [("broadcaster_id", self.broadcaster_user_id), ("reward_id", reward_id)]
+            params.extend(("id", redemption_id) for redemption_id in batch)
+            try:
+                response = requests.get(
+                    "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
+                    params=params,
+                    headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                             "Client-Id": self.client_id},
+                    timeout=(5, 15), stream=True,
+                )
+            except requests.Timeout:
+                raise RuntimeError("Twitch redemption reconciliation timed out.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch redemption reconciliation could not reach the API.") from None
+            try:
+                if response.status_code == 401:
+                    raise PermissionError("Twitch rejected the broadcaster redemption authorization.")
+                if response.status_code == 403:
+                    raise PermissionError("Twitch denied access to redemption history.")
+                if response.status_code == 429:
+                    raise RuntimeError("Twitch redemption reconciliation is rate limited.")
+                if response.status_code >= 500:
+                    raise RuntimeError("Twitch redemption service is temporarily unavailable.")
+                if response.status_code != 200:
+                    raise RuntimeError("Twitch rejected the redemption reconciliation request.")
+                payload = read_bounded_json(response, max_bytes=512 * 1024)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch redemption reconciliation returned invalid data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch redemption response was interrupted.") from None
+            finally:
+                response.close()
+            records = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(records, list) or len(records) > batch_size:
+                raise RuntimeError("Twitch redemption reconciliation response is invalid.")
+            found = set()
+            observed_at = datetime.now().astimezone().isoformat()
+            for item in records:
+                if not isinstance(item, dict):
+                    raise RuntimeError("Twitch returned an invalid redemption record.")
+                redemption_id = item.get("id")
+                reward = item.get("reward")
+                status = item.get("status")
+                if (redemption_id not in batch or redemption_id in found
+                        or not isinstance(reward, dict) or reward.get("id") != reward_id
+                        or not isinstance(status, str)
+                        or status not in {"unfulfilled", "fulfilled", "canceled"}):
+                    raise RuntimeError("Twitch returned mismatched redemption identity or status.")
+                found.add(redemption_id)
+                applied = self._redemption_status_store.reconcile_status(
+                    broadcaster_id=self.broadcaster_user_id,
+                    redemption_id=redemption_id, reward_id=reward_id,
+                    status=status, updated_at=observed_at,
+                )
+                result["checked"] += 1
+                if applied == "reconciled":
+                    result["reconciled"] += 1
+                elif applied == "unchanged":
+                    result["unchanged"] += 1
             result["missing"] += len(set(batch) - found)
         return result
 
