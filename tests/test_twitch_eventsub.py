@@ -742,6 +742,20 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["message_id"], "chat-message-1")
         self.assertEqual(event.data["user"], "viewer")
 
+    def test_chat_notification_rejects_malformed_delivery_timestamps(self):
+        invalid_timestamps = (
+            "", "not-a-date", "2026-12-23T12:00:00",
+            "2026-02-30T12:00:00Z", "2026-12-23T12:00:00Z\\n",
+        )
+        for timestamp in invalid_timestamps:
+            with self.subTest(timestamp=timestamp):
+                frame = self.frame()
+                frame["metadata"]["message_timestamp"] = timestamp
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
+
     def test_chat_notification_normalizes_only_documented_role_badges(self):
         frame = self.frame()
         frame["payload"]["event"]["badges"] = [
