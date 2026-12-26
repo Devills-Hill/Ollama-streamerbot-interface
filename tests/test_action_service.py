@@ -26,6 +26,33 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_duplicate_action_ids_in_snapshot_are_not_routed_or_claimed(self):
+        from unittest.mock import patch
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            first = definition()
+            first["triggers"] = [{"id": "follow-a", "type": "channel.follow",
+                                  "enabled": True, "config": {}}]
+            second = definition()
+            second["triggers"] = [{"id": "follow-b", "type": "channel.follow",
+                                   "enabled": True, "config": {}}]
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                channel_id="channel", actor_id="viewer", occurred_at=None,
+                delivery_id="ambiguous-action-id", data={},
+            )
+            try:
+                with patch.object(store, "snapshot", return_value={"actions": [first, second]}):
+                    self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), [])
+                self.assertEqual(service.trigger_router._seen, {})
+                self.assertEqual(service.snapshot()["jobs"], [])
+            finally:
+                service.shutdown()
+
     def test_inflight_delivery_claims_are_not_evicted_by_unrelated_traffic(self):
         from provider_contracts import NormalizedEvent
         from action_trigger_router import NativeActionTriggerRouter
