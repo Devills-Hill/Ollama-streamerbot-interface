@@ -217,6 +217,47 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertFalse(context.arguments.lookup("bad").found)
 
+    def test_core_variable_set_and_increment_execute_in_scope(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"counter": 4})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("set", "core.variables.set", {"name": "label", "value": "ready"}),
+            step("increment", "core.variables.increment", {"name": "counter", "amount": 3}),
+            step("increment-default", "core.variables.increment", {"name": "new_counter"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("label").value, "ready")
+        self.assertEqual(context.lookup("counter").value, 7)
+        self.assertEqual(context.lookup("new_counter").value, 1)
+
+    def test_core_variable_executors_reject_invalid_values_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"counter": 2})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("bad-set", "core.variables.set", {"name": "invalid", "value": object()}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("invalid").found)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("bad-increment", "core.variables.increment", {"name": "counter", "amount": "many"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("counter").value, 2)
+
+    def test_core_variable_executors_honor_cancellation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        cancellation = threading.Event()
+        cancellation.set()
+        context = ExecutionContext()
+        result = ActionExecutionEngine(registry).execute(action([
+            step("cancelled", "core.variables.set", {"name": "x", "value": 1}),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
+        self.assertFalse(context.lookup("x").found)
+
     def test_executor_registry_rejects_duplicate_registration(self):
         registry = SubActionExecutorRegistry()
         executor = lambda config, context, cancel: None
