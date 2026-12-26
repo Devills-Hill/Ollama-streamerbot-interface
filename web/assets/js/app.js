@@ -1017,6 +1017,15 @@ function renderNativeTwitchEventSub(runtime){
  const lifetimeRecoveryHistory=Array.isArray(data.optional_recovery_history_archive)?data.optional_recovery_history_archive.slice(-128):sessionRecoveryHistory;
  const historyScope=$("twitch-eventsub-history-scope");
  const recoveryHistory=historyScope&&historyScope.value==="all"?lifetimeRecoveryHistory:sessionRecoveryHistory;
+ const recoveryStreakTrend=entries=>{
+  if(!entries.length)return null;
+  const currentResult=entries[0].result;
+  let current=0;while(current<entries.length&&entries[current].result===currentResult)current++;
+  if(current>=entries.length)return {result:currentResult,current,previous:null,delta:null};
+  const previousResult=entries[current].result;
+  let previous=0;while(current+previous<entries.length&&entries[current+previous].result===previousResult)previous++;
+  return {result:currentResult,current,previous,previousResult,delta:current-previous};
+ };
  const latestRecovery=new Map(),recoveryPerformance=new Map(),familyRecoveryPerformance=new Map();
  recoveryHistory.forEach(entry=>{
   if(!entry||typeof entry!=="object"||typeof entry.family!=="string"||!entry.family||typeof entry.event_type!=="string"||!entry.event_type||(entry.result!=="recovered"&&entry.result!=="failed"))return;
@@ -1067,10 +1076,11 @@ function renderNativeTwitchEventSub(runtime){
    const latestDuration=Number(familyMetrics.latest.duration_ms);
    const format=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
    const familyOutcomes=recoveryHistory.slice().reverse().filter(entry=>entry&&typeof entry==="object"&&entry.family===family&&(entry.result==="recovered"||entry.result==="failed"));
-   const latestFamilyOutcome=familyOutcomes[0]?.result||null;
-   const familyStreakEnd=latestFamilyOutcome?familyOutcomes.findIndex(entry=>entry.result!==latestFamilyOutcome):0;
-   const familyStreakCount=latestFamilyOutcome?(familyStreakEnd<0?familyOutcomes.length:familyStreakEnd):0;
-   const familyStreakLabel=familyStreakCount?" · streak "+familyStreakCount+" "+latestFamilyOutcome:"";
+   const familyTrend=recoveryStreakTrend(familyOutcomes);
+   const latestFamilyOutcome=familyTrend?.result||null;
+   const familyStreakCount=familyTrend?.current||0;
+   const familyTrendLabel=familyTrend&&familyTrend.previous!==null?" · "+(familyTrend.delta>0?"↑":familyTrend.delta<0?"↓":"→")+Math.abs(familyTrend.delta)+" vs previous "+familyTrend.previousResult+" run ("+familyTrend.previous+")":"";
+   const familyStreakLabel=familyStreakCount?" · streak "+familyStreakCount+" "+latestFamilyOutcome+familyTrendLabel:"";
    const summary=document.createElement("p");summary.className="muted";summary.textContent="Family recovery · "+familyMetrics.attempts+" attempts · "+familyMetrics.recovered+" recovered · "+familyMetrics.failed+" failed · "+(familyMetrics.recovered/familyMetrics.attempts*100).toFixed(1)+"% success · avg "+format(average)+" · latest "+familyMetrics.latest.result+(Number.isInteger(Number(familyMetrics.latest.attempt))?" #"+Number(familyMetrics.latest.attempt):"")+(Number.isFinite(latestDuration)&&latestDuration>=0?" · "+format(latestDuration):"")+familyStreakLabel;
    if(familyStreakCount)summary.title=familyStreakCount+" consecutive "+latestFamilyOutcome+" outcomes for this family in the selected history scope.";
    card.appendChild(summary);
@@ -1082,10 +1092,11 @@ function renderNativeTwitchEventSub(runtime){
    const row=document.createElement("div");row.className="row";row.style.justifyContent="space-between";row.style.marginTop="8px";
    const recoveryKey=family+":"+type,lastRecovery=latestRecovery.get(recoveryKey),performance=recoveryPerformance.get(recoveryKey);
    const eventOutcomes=recoveryHistory.slice().reverse().filter(entry=>entry&&typeof entry==="object"&&entry.family===family&&entry.event_type===type&&(entry.result==="recovered"||entry.result==="failed"));
-   const latestEventOutcome=eventOutcomes[0]?.result||null;
-   const eventStreakEnd=latestEventOutcome?eventOutcomes.findIndex(entry=>entry.result!==latestEventOutcome):0;
-   const eventStreakCount=latestEventOutcome?(eventStreakEnd<0?eventOutcomes.length:eventStreakEnd):0;
-   const eventStreakLabel=eventStreakCount?" · streak "+eventStreakCount+" "+latestEventOutcome:"";
+   const eventTrend=recoveryStreakTrend(eventOutcomes);
+   const latestEventOutcome=eventTrend?.result||null;
+   const eventStreakCount=eventTrend?.current||0;
+   const eventTrendLabel=eventTrend&&eventTrend.previous!==null?" · "+(eventTrend.delta>0?"↑":eventTrend.delta<0?"↓":"→")+Math.abs(eventTrend.delta)+" vs previous "+eventTrend.previousResult+" run ("+eventTrend.previous+")":"";
+   const eventStreakLabel=eventStreakCount?" · streak "+eventStreakCount+" "+latestEventOutcome+eventTrendLabel:"";
    const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(lastRecovery?" · last recovery "+lastRecovery.result+" (attempt "+(Number(lastRecovery.attempt)||0)+")":"")+eventStreakLabel+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · attempt "+(Number(retryInfo.attempts)||0):"");
    if(eventStreakCount)detail.title=eventStreakCount+" consecutive "+latestEventOutcome+" outcomes for this event type in the selected history scope.";
    row.appendChild(detail);
