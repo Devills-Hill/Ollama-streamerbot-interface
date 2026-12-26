@@ -827,6 +827,7 @@ if __name__ == "__main__":
             "core.variables.get", "core.arguments.get-argument",
             "core.arguments.clear-arguments",
             "core.variables.clear",
+            "core.variables.copy",
             "core.variables.set", "core.variables.increment", "core.variables.delete",
             "core.arguments.set-argument", "core.arguments.delete-argument",
         ):
