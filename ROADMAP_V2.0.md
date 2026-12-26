@@ -1,3 +1,6 @@
+## 2026-12-26 — Redemption mutation confirmation semantics
+- Mutation acknowledgement and local-state freshness are now separate result signals. A valid Helix acknowledgement reports `confirmed=true`; if a newer EventSub state wins, `state_current=false` and the retained status is returned. Normal confirmed updates report both flags true. Focused tests updated; not executed.
+
 ## 2026-12-26 — Redemption mutation race outcome fidelity
 - PATCH acknowledgements no longer report the requested status as current when a newer EventSub update wins the local timestamp fence during the request. The mutation response now returns the retained authoritative status and marks confirmation as stale; focused regression updated. Tests added but not executed.
 
