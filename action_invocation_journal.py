@@ -710,6 +710,7 @@ class ActionInvocationJournal:
                 or isinstance(archive["source_journal_revision"], bool)
                 or archive["source_journal_revision"] < 0
                 or archive["source_journal_revision"] > 2**63 - 1
+                or archive["source_journal_revision"] < archive["record_count"]
                 or not isinstance(archive["record_count"], int)
                 or isinstance(archive["record_count"], bool)
                 or not 0 <= archive["record_count"] <= MAX_RECORDS
@@ -721,7 +722,7 @@ class ActionInvocationJournal:
                 or len(archive["sha256"]) != 64
                 or any(ch not in "0123456789abcdef" for ch in archive["sha256"])):
             raise ValueError("Idempotency archive metadata is invalid.")
-        _parse_utc_timestamp(archive["exported_at"])
+        exported_at = _parse_utc_timestamp(archive["exported_at"])
         fields = {"idempotency_key", "job_id", "action_id", "queue_id",
                   "status", "created_at", "updated_at"}
         seen: set[str] = set()
@@ -740,7 +741,7 @@ class ActionInvocationJournal:
             seen.add(item["idempotency_key"])
             seen_jobs.add(item["job_id"])
             created, updated = _parse_utc_timestamp(item["created_at"]), _parse_utc_timestamp(item["updated_at"])
-            if updated < created:
+            if updated < created or updated > exported_at:
                 raise ValueError("Idempotency archive record timestamps are out of order.")
         payload = {key: archive[key] for key in (
             "schema_version", "source_journal_revision", "exported_at", "record_count", "records"
