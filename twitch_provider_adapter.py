@@ -346,6 +346,7 @@ class NativeTwitchProviderAdapter:
                 "pending_socket_close_count": 0,
                 "socket_close_error_count": 0,
                 "socket_close_error": "",
+                "socket_close_error_types": [],
                 "shutdown_detail": "none",
             }
         try:
@@ -388,6 +389,12 @@ class NativeTwitchProviderAdapter:
                 and len(snapshot.get("socket_close_error")) <= 80
                 and snapshot.get("socket_close_error").isalnum()
                 else ""
+            ),
+            "socket_close_error_types": (
+                sorted({item for item in snapshot.get("socket_close_error_types", [])
+                        if isinstance(item, str) and item.isalnum() and len(item) <= 80})[:16]
+                if isinstance(snapshot.get("socket_close_error_types", []), (list, tuple))
+                else []
             ),
             "shutdown_detail": shutdown_detail,
         }
