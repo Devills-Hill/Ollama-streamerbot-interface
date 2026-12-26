@@ -5439,3 +5439,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Bounded OBS scene and Action identity context
 - Scene-change dispatch now rejects missing or malformed current-scene names and malformed previous-scene context.
 - OBS Action identity projection now bounds string identifiers and accepts event-intent values only as exact, bounded integers. Added regression tests for invalid scene payloads and projection of malformed identity fields. Tests not run.
+
+
+## 2026-12-26 — Bounded OBS event-property Action projection
+- Flattened `obsEvent.*` variables now accept only bounded ASCII property names and JSON scalar values, with a 128-property cap.
+- Nested objects and arrays remain available in the structured `obsEventData` map but are no longer expanded into individual template variables. Added regression coverage for malformed keys, structured values and property-count limits. Tests not run.
