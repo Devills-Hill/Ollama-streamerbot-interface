@@ -210,12 +210,12 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "Dockerfile").write_text(
-                "FROM python:3.12-slim\\n"
-                "COPY webapp.py [h]elper.py /app/\\n",
+                "FROM python:3.12-slim\n"
+                "COPY webapp.py [h]elper.py /app/\n",
                 encoding="utf-8",
             )
-            (root / "webapp.py").write_text("import helper\\n", encoding="utf-8")
-            (root / "helper.py").write_text("VALUE = 1\\n", encoding="utf-8")
+            (root / "webapp.py").write_text("import helper\n", encoding="utf-8")
+            (root / "helper.py").write_text("VALUE = 1\n", encoding="utf-8")
 
             self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
 
