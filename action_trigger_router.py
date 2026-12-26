@@ -312,7 +312,39 @@ class NativeActionTriggerRouter:
             })
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
-                if event.event_type == "channel.follow":
+                if event.event_type == "channel.chat.message":
+                    # EventSub v1 supplies a bounded subset of the documented
+                    # TwitchChat/TwitchBroadcaster/TwitchUser contracts. Values
+                    # that require local history or unavailable message parsing
+                    # are deliberately omitted rather than synthesized.
+                    chat_roles = event.data.get("roles", [])
+                    role = 4 if "broadcaster" in chat_roles else (
+                        3 if "moderator" in chat_roles else (2 if "vip" in chat_roles else 1)
+                    )
+                    chat_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name"),
+                        "broadcastUserName": event.data.get("broadcaster_user_login"),
+                        "broadcastUserId": event.data.get("broadcaster_user_id"),
+                        "user": event.data.get("user_name") or event.data.get("user"),
+                        "userName": event.data.get("user_login"),
+                        "userId": event.data.get("user_id"),
+                        "userType": "twitch",
+                        "internal": False,
+                        "msgId": event.data.get("message_id"),
+                        "message": event.data.get("message"),
+                        "rawInput": event.data.get("message"),
+                        "role": role,
+                        "color": event.data.get("color"),
+                        "firstMessage": event.data.get("first_message"),
+                        "bits": event.data.get("bits"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in chat_identity.items()
+                        if (isinstance(value, str) and value)
+                        or (key in {"internal", "firstMessage"} and type(value) is bool)
+                        or (key in {"role", "bits"} and type(value) is int and value >= 0)
+                    })
+                elif event.event_type == "channel.follow":
                     # Streamer.bot exposes TwitchBroadcaster and TwitchUser
                     # common identity variables on follow triggers. Populate
                     # only fields supplied and validated by EventSub; do not
