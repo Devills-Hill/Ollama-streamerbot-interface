@@ -1181,7 +1181,7 @@ class NativeTwitchProviderAdapter:
                     or not isinstance(user_name, str) or len(user_name) > 80
                     or not isinstance(user_login, str) or len(user_login) > 80
                     or not isinstance(user_input, str) or len(user_input) > 500
-                    or any(ord(char) < 32 and char not in "\\t\\n\\r" for char in user_input)
+                    or any(ord(char) < 32 and char not in "\t\n\r" for char in user_input)
                     or not isinstance(redeemed_at, str) or len(redeemed_at) > 64
                     or not redeemed_at or item.get("status") != status):
                 raise ConnectionError("Twitch redemption record failed validation.")
