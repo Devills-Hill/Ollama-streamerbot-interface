@@ -73,7 +73,7 @@ class NativeActionTriggerRouter:
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
         if trigger.get("type") == "chat.message":
-            allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
+            allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "case_sensitive", "required_roles", "excluded_roles"}
         elif trigger.get("type") == "custom.event":
@@ -113,7 +113,7 @@ class NativeActionTriggerRouter:
                     not isinstance(config[key], str) or not config[key] or len(config[key]) > 256
                     or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
                 return False
-        for key in ("message_contains", "message_starts_with", "message_ends_with"):
+        for key in ("message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains"):
             if key in config and (
                     not isinstance(config[key], str) or not config[key] or len(config[key]) > 500):
                 return False
@@ -253,7 +253,7 @@ class NativeActionTriggerRouter:
                     return False
                 if "vendor_event_type" in config and config["vendor_event_type"] != event.data.get("vendor_event_type"):
                     return False
-        message_filters = ("message_contains", "message_starts_with", "message_ends_with")
+        message_filters = ("message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains")
         if any(key in config for key in message_filters):
             text = event.data.get("text")
             if not isinstance(text, str):
@@ -264,6 +264,10 @@ class NativeActionTriggerRouter:
             if "message_starts_with" in config and not folded_text.startswith(config["message_starts_with"].casefold()):
                 return False
             if "message_ends_with" in config and not folded_text.endswith(config["message_ends_with"].casefold()):
+                return False
+            if "message_equals" in config and folded_text != config["message_equals"].casefold():
+                return False
+            if "message_not_contains" in config and config["message_not_contains"].casefold() in folded_text:
                 return False
         if trigger.get("type") in {"chat.message", "chat.command"}:
             if "required_roles" in config or "excluded_roles" in config:
