@@ -5120,3 +5120,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native Twitch redemption queue status views — implemented, untested:** the dashboard redemption panel now switches between Unfulfilled, Fulfilled and Canceled records using the existing bounded Twitch API status filter and cursor pagination. Fulfil/cancel actions are only offered for unfulfilled entries, preventing misleading mutation controls on completed records. Changing status resets pagination and loads the first page. Browser tests not run.
+
+
+**2026-12-26 Native Twitch redemption queue search and bulk actions — implemented, untested:** added current-page search across username, login, redemption input and timestamp, visible-row selection, and sequential bulk fulfil/cancel for selected unfulfilled redemptions. Each mutation is independently confirmed by the API; failures are counted without automatic retries, and the UI instructs operators to refresh and inspect uncertain items before retrying. Completed statuses remain read-only. Browser tests not run.
