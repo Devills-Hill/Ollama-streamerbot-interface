@@ -2163,6 +2163,9 @@ class TwitchEventSubWebSocketClient:
                 if not isinstance(state, dict) or state.get("status") != "unavailable":
                     continue
                 key = (name, candidate_type)
+                retry = self._optional_retry_state.get(key, {})
+                if retry.get("status") == "running":
+                    continue
                 self._optional_retry_state[key] = {
                     "attempts": 0, "next_retry_at": now, "status": "manual_pending",
                 }
@@ -2857,8 +2860,9 @@ class TwitchEventSubWebSocketClient:
                     del self._required_chat_recovery_history[:-32]
 
     def _retry_unavailable_optional_subscriptions(self, max_families=1):
-        """Repair a bounded number of due optional families with exponential backoff."""
+        """Repair due optional contracts with single-flight, session ownership."""
         session_id = self._session_id
+        session_generation = self._session_generation
         if not session_id or self._stop.is_set():
             return
         now = self._clock()
@@ -2868,26 +2872,34 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return
             client, specs = registration
-            current = self.optional_subscription_status.get(name, {})
-            event_states = current.get("events", {}) if isinstance(current, dict) else {}
-            due = []
-            for spec in specs:
-                event_type = spec.get("type")
-                event_state = event_states.get(event_type)
-                if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
-                    continue
-                key = (name, event_type)
-                retry = self._optional_retry_state.setdefault(key, {
-                    "attempts": 0, "next_retry_at": now + 30.0, "status": "scheduled",
-                })
-                if retry.get("attempts", 0) >= max_attempts:
-                    retry["status"] = "exhausted"
-                    continue
-                if now >= retry.get("next_retry_at", now + 30.0):
-                    due.append(spec)
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                current = self.optional_subscription_status.get(name, {})
+                event_states = current.get("events", {}) if isinstance(current, dict) else {}
+                due = []
+                for spec in specs:
+                    event_type = spec.get("type")
+                    event_state = event_states.get(event_type)
+                    if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
+                        continue
+                    key = (name, event_type)
+                    retry = self._optional_retry_state.setdefault(key, {
+                        "attempts": 0, "next_retry_at": now + 30.0, "status": "scheduled",
+                    })
+                    if retry.get("status") == "running":
+                        continue
+                    if retry.get("attempts", 0) >= max_attempts:
+                        retry["status"] = "exhausted"
+                        continue
+                    if (retry.get("status") in {"manual_pending", "scheduled"}
+                            and now >= retry.get("next_retry_at", now + 30.0)):
+                        retry["status"] = "running"
+                        due.append(spec)
+                before = dict(event_states)
             if not due:
                 continue
-            before = dict(event_states)
             result = {}
             recovery_started_at = self._clock()
             self._subscribe_optional(
@@ -2900,61 +2912,67 @@ class TwitchEventSubWebSocketClient:
                 merged.update(repaired)
             completed_at = self._clock()
             recovery_duration_ms = round(max(0.0, completed_at - recovery_started_at) * 1000.0, 1)
-            for spec in due:
-                event_type = spec["type"]
-                key = (name, event_type)
-                outcome = merged.get(event_type, {})
-                recovered = isinstance(outcome, dict) and outcome.get("status") == "enabled"
-                retry = self._optional_retry_state.get(key, {})
-                recovery_record = {
-                    "session_generation": self._session_generation,
-                    "family": name,
-                    "event_type": event_type,
-                    "result": "recovered" if recovered else "failed",
-                    "attempt": min(max_attempts, int(retry.get("attempts", 0)) + (0 if recovered else 1)),
-                    "reason": "" if recovered else (
-                        str(outcome.get("reason", "RecoveryUnavailable"))[:80]
-                        if isinstance(outcome, dict) else "RecoveryUnavailable"
-                    ),
-                    "at": round(completed_at, 3),
-                    "recorded_at": round(time.time(), 3),
-                    "duration_ms": recovery_duration_ms,
+            with self._status_lock:
+                # A retired worker must never publish recovery results into a
+                # replacement session's capability or retry state.
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                for spec in due:
+                    event_type = spec["type"]
+                    key = (name, event_type)
+                    outcome = merged.get(event_type, {})
+                    recovered = isinstance(outcome, dict) and outcome.get("status") == "enabled"
+                    retry = self._optional_retry_state.get(key, {})
+                    recovery_record = {
+                        "session_generation": session_generation,
+                        "family": name,
+                        "event_type": event_type,
+                        "result": "recovered" if recovered else "failed",
+                        "attempt": min(max_attempts, int(retry.get("attempts", 0)) + (0 if recovered else 1)),
+                        "reason": "" if recovered else (
+                            str(outcome.get("reason", "RecoveryUnavailable"))[:80]
+                            if isinstance(outcome, dict) else "RecoveryUnavailable"
+                        ),
+                        "at": round(completed_at, 3),
+                        "recorded_at": round(time.time(), 3),
+                        "duration_ms": recovery_duration_ms,
+                    }
+                    self._optional_recovery_history.append(dict(recovery_record))
+                    self._optional_recovery_history_archive.append(recovery_record)
+                    if len(self._optional_recovery_history) > 32:
+                        del self._optional_recovery_history[:-32]
+                    if len(self._optional_recovery_history_archive) > 128:
+                        del self._optional_recovery_history_archive[:-128]
+                    if recovered:
+                        self._optional_retry_state.pop(key, None)
+                        continue
+                    retry = self._optional_retry_state.setdefault(key, {
+                        "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
+                    })
+                    retry["attempts"] = min(max_attempts, retry.get("attempts", 0) + 1)
+                    if retry["attempts"] >= max_attempts:
+                        retry["status"] = "exhausted"
+                        retry["next_retry_at"] = 0.0
+                    else:
+                        delay = min(30.0 * (2 ** retry["attempts"]), 900.0)
+                        retry["status"] = "scheduled"
+                        retry["next_retry_at"] = completed_at + delay
+                states = [item.get("status") for item in merged.values() if isinstance(item, dict)]
+                family_status = (
+                    "enabled" if states and all(state == "enabled" for state in states)
+                    else "partial" if any(state == "enabled" for state in states)
+                    else "unavailable"
+                )
+                reasons = [
+                    item.get("reason") for item in merged.values()
+                    if isinstance(item, dict) and item.get("status") != "enabled"
+                    and isinstance(item.get("reason"), str)
+                ]
+                self.optional_subscription_status[name] = {
+                    "status": family_status, "reason": reasons[0] if reasons else "",
+                    "events": merged,
                 }
-                self._optional_recovery_history.append(dict(recovery_record))
-                self._optional_recovery_history_archive.append(recovery_record)
-                if len(self._optional_recovery_history) > 32:
-                    del self._optional_recovery_history[:-32]
-                if len(self._optional_recovery_history_archive) > 128:
-                    del self._optional_recovery_history_archive[:-128]
-                if recovered:
-                    self._optional_retry_state.pop(key, None)
-                    continue
-                retry = self._optional_retry_state.setdefault(key, {
-                    "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
-                })
-                retry["attempts"] = min(max_attempts, retry.get("attempts", 0) + 1)
-                if retry["attempts"] >= max_attempts:
-                    retry["status"] = "exhausted"
-                    retry["next_retry_at"] = 0.0
-                else:
-                    delay = min(30.0 * (2 ** retry["attempts"]), 900.0)
-                    retry["status"] = "scheduled"
-                    retry["next_retry_at"] = completed_at + delay
-            states = [item.get("status") for item in merged.values() if isinstance(item, dict)]
-            family_status = (
-                "enabled" if states and all(state == "enabled" for state in states)
-                else "partial" if any(state == "enabled" for state in states)
-                else "unavailable"
-            )
-            reasons = [
-                item.get("reason") for item in merged.values()
-                if isinstance(item, dict) and item.get("status") != "enabled"
-                and isinstance(item.get("reason"), str)
-            ]
-            self.optional_subscription_status[name] = {
-                "status": family_status, "reason": reasons[0] if reasons else "",
-                "events": merged,
-            }
             processed_families += 1
             if processed_families >= max(1, int(max_families)):
                 return
