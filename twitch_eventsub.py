@@ -6,6 +6,7 @@ exercise Twitch frames without a live socket or account authorization.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 import threading
 import time
 from typing import Any
@@ -137,8 +138,18 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
         raise TwitchEventSubError("EventSub follow notification is for a different broadcaster.")
     user_id, login, display, followed_at = event.get("user_id"), event.get("user_login"), event.get("user_name"), event.get("followed_at")
     values = ((user_id, 256), (login, 256), (display, 256), (followed_at, 80))
-    if not all(isinstance(value, str) and value.strip() and len(value) <= limit for value, limit in values):
+    if not all(isinstance(value, str) and value.strip() and len(value) <= limit
+               and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+               for value, limit in values):
         raise TwitchEventSubError("EventSub follow identity or timestamp is invalid.")
+    # EventSub v2's followed_at is an RFC3339 timestamp. A merely non-empty
+    # string is not a usable event time and must not reach trigger variables.
+    try:
+        parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub follow timestamp is invalid.") from None
+    if parsed_followed_at.tzinfo is None or parsed_followed_at.utcoffset() is None:
+        raise TwitchEventSubError("EventSub follow timestamp must include a timezone.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=FOLLOW_EVENT_TYPE,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=user_id, occurred_at=followed_at,
