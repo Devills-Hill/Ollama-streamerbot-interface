@@ -6189,3 +6189,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Action store backup size integrity
 - Backup export and restore validation now enforce the 40 MiB limit against the complete serialized backup, including its SHA-256 integrity envelope. Oversize failures retain a specific size-limit error rather than being reported as canonicalization failures. Added export, preview and restore boundary regression coverage; tests not executed.
+
+
+## 2026-12-26 — Bounded native action store reads
+- Native action store loading now reads at most 64 MiB plus one sentinel byte before decoding JSON, rejecting oversized/corrupt store files without unbounded file reads. Added a focused limit regression using a patched small threshold; tests not executed.
