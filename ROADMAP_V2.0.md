@@ -5633,3 +5633,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Redemption recovery identity fencing
 - Ambiguous redemption recovery now rejects malformed lookup pages and any returned redemption whose identity differs from the requested redemption, rather than silently treating an inconsistent Helix response as an unresolved state.
 - Added a focused mismatched-identity regression test. Tests not run.
+
+## 2026-12-26 — Redemption response identity validation
+- Tightened Helix redemption-list response validation to require printable ASCII redemption IDs, matching the boundary already applied to lookup and mutation inputs and the durable status store.
+- Added regression coverage for whitespace, non-ASCII and DEL characters in response identities. Tests not run.
