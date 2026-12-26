@@ -2586,11 +2586,31 @@ class NativeActionService:
                     recovery = journal_snapshot.get("recovery", {})
                     recovery = recovery if isinstance(recovery, dict) else {}
                     interrupted = status_counts.get("interrupted", 0)
+                    unacknowledged_ages = []
+                    acknowledged_interrupted = 0
+                    if isinstance(records, list):
+                        wall_now = datetime.now(timezone.utc)
+                        for record in records:
+                            if not isinstance(record, dict) or record.get("status") != "interrupted":
+                                continue
+                            if record.get("acknowledged_at"):
+                                acknowledged_interrupted += 1
+                                continue
+                            stamp = record.get("updated_at")
+                            if isinstance(stamp, str):
+                                try:
+                                    updated = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                                    if updated.tzinfo is not None:
+                                        unacknowledged_ages.append(max(0.0, (wall_now - updated.astimezone(timezone.utc)).total_seconds()))
+                                except ValueError:
+                                    pass
                     invocation_recovery = {
                         "status": journal_snapshot.get("status", "healthy"),
                         "revision": journal_snapshot.get("revision"),
                         "interrupted_count": interrupted,
-                        "unacknowledged_count": recovery.get("unacknowledged_count", interrupted),
+                        "unacknowledged_count": recovery.get("unacknowledged_count", interrupted - acknowledged_interrupted),
+                        "acknowledged_count": acknowledged_interrupted,
+                        "oldest_unacknowledged_age_seconds": round(max(unacknowledged_ages, default=0.0), 3),
                         "status_counts": status_counts,
                     }
                     if interrupted:
