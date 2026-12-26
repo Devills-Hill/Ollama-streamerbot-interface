@@ -4995,3 +4995,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - EventSub recovery history includes an accessible SVG trend chart showing success rate over time alongside relative attempt volume, respecting the active date range and source filters.
 
 - EventSub recovery trend chart now switches between success rate, failure rate and average valid recovery duration; attempt-volume bars remain visible and metric selection survives dashboard refreshes.
+
+- EventSub recovery trend now supports hourly, daily and weekly bucket granularity. The selection persists across dashboard rerenders; bucket spacing and bar widths adapt to the selected interval and active date range.
