@@ -2109,6 +2109,37 @@ class NativeTwitchChatHttpDeliveryClassificationTests(unittest.TestCase):
         self.assertTrue(response.closed)
 
 
+class NativeTwitchAdapterChatSenderBoundaryTests(unittest.TestCase):
+    def make_adapter(self, chat_sender):
+        root = tempfile.TemporaryDirectory()
+        Path(root.name, "twitch_credentials.json").write_text(
+            '{"client_id":"fixture","client_secret":"secret"}')
+        adapter = NativeTwitchProviderAdapter(
+            data_dir=root.name, broadcaster_user_id="channel-1",
+            on_event=lambda event: None, oauth_client=FakeOAuth(),
+            websocket_client=FakeSocket(), chat_sender=chat_sender,
+        )
+        self.addCleanup(root.cleanup)
+        return adapter
+
+    def test_unexpected_sender_exception_becomes_sanitized_unknown_result(self):
+        sender = Mock()
+        sender.send_chat.side_effect = RuntimeError("private sender internals")
+        adapter = self.make_adapter(sender)
+        result = adapter.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertNotIn("private sender internals", result.detail)
+        sender.send_chat.assert_called_once()
+
+    def test_invalid_sender_result_becomes_unknown(self):
+        sender = Mock()
+        sender.send_chat.return_value = {"status": "sent"}
+        adapter = self.make_adapter(sender)
+        result = adapter.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("invalid delivery result", result.detail)
+
+
 class NativeTwitchEventAccountBoundaryTests(unittest.TestCase):
     def test_adapter_rejects_events_without_exact_verified_account_identity(self):
         received = []
