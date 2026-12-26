@@ -94,7 +94,8 @@ class StreamerBotProviderAdapter:
             try:
                 identity = ViewerIdentity(
                     provider=self.identity.provider, platform=normalized_platform,
-                    user_id=user_id, login=login or None, display_name=display or None,
+                    account_id=self.identity.account_id, user_id=user_id,
+                    login=login or None, display_name=display or None,
                 )
             except ValueError:
                 continue
