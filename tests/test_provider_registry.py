@@ -621,6 +621,18 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.connect.assert_not_called()
 
 
+    def test_identity_for_adapter_uses_registration_identity_after_adapter_mutation(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter(account="original-account")
+        registered_identity = registry.register(adapter)
+
+        adapter.identity = ProviderIdentity("native", "twitch", "mutated-account")
+
+        self.assertEqual(registry.identity_for_adapter(adapter), registered_identity)
+        self.assertIs(registry.get(registered_identity), adapter)
+        self.assertIsNone(registry.identity_for_adapter(self.make_adapter()))
+
+
 if __name__ == "__main__":
     unittest.main()
 
