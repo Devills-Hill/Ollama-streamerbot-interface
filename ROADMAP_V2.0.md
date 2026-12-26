@@ -4822,3 +4822,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 EventSub create contract — implemented, untested:** subscription creation now validates the outgoing type/version/condition/transport envelope before network I/O, validates nested Twitch account IDs, and rejects malformed response subscription IDs or account conditions in addition to exact type/version/condition/session matching.
 
+
+**2026-12-26 P1 EventSub inventory validation — implemented, untested:** paginated inventory now bounds page size and status/type/version/ID/cursor fields, rejects duplicate subscription IDs across pages, validates nested Twitch account IDs and transport-method/session consistency, and rejects unexpected pagination fields or malformed cursors.
+
