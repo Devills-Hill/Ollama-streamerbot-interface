@@ -6380,3 +6380,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Timer queue-admission lifecycle fence
 - Native timer trigger submission now shares a dedicated admission lock with shutdown. Stop cannot invalidate a timer generation between its final check and queue submission; diagnostics remain independent of this lock. Added a concurrency regression test.
+
+
+## 2026-12-26 — File-trigger queue-admission lifecycle fences
+- File-watcher and file-tail trigger schedulers now serialize their final runtime-generation check and queue submission against Stop. Shutdown waits for any already-started admission and prevents a retired generation from submitting afterward. Added focused concurrency regressions for both schedulers; tests not executed.
