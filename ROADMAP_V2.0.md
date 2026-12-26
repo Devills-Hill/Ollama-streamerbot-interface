@@ -5548,3 +5548,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Optional Twitch retry scheduler wakeup reliability
 - Optional retry due checks now include ready `manual_pending` work, not only timed retries, and read retry/capability state under the status lock. A consumed or missed wakeup signal can no longer strand a manual request until another event arrives.
 - Added regression coverage for manual-pending readiness and future scheduled backoff. Tests not run.
+
+## 2026-12-26 — Atomic and deduplicated manual Twitch retries
+- Manual required-chat and optional subscription retry requests now validate active session state and update retry state under the shared status lock. Repeated requests no longer reset an already queued manual retry or replace in-flight work.
+- Added regression coverage for duplicate optional retry requests. Tests not run.
