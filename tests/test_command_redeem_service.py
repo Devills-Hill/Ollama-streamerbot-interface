@@ -277,6 +277,41 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["input"], "there viewer")
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-1")
 
+    def test_native_twitch_chat_context_is_allowlisted_before_dispatch(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        context = {
+            "user_id": "123456", "user": "Viewer", "channel": "12345",
+            "roles": ["subscriber", "subscriber"], "runtime_generation": 7,
+            "access_token": "must-not-enter-dispatch",
+            "provider_debug": {"secret": "must-not-enter-dispatch"},
+        }
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "eventsub-allowlist", "!hello world", context, [profile]), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        dispatched = received[0].context
+        self.assertEqual(dispatched["roles"], ["subscriber"])
+        self.assertEqual(dispatched["runtime_generation"], 7)
+        self.assertNotIn("access_token", dispatched)
+        self.assertNotIn("provider_debug", dispatched)
+
+    def test_native_twitch_chat_rejects_malformed_actor_metadata(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        base = {"user_id": "123456", "user": "Viewer", "channel": "12345"}
+        for update, expected in (
+            ({"user": "bad\\ud800"}, "invalid_actor_name"),
+            ({"runtime_generation": True}, "invalid_runtime_generation"),
+            ({"roles": ["moderator", "root"]}, "invalid_actor_roles"),
+        ):
+            context = {**base, **update}
+            with self.subTest(expected=expected):
+                self.assertEqual(service.submit_twitch_chat_command_event(
+                    "eventsub-invalid-" + expected, "!hello", context, [profile]),
+                    (False, expected))
+        self.assertEqual(service.queue.size, 0)
+
     def test_native_twitch_numeric_identities_require_ascii_digits(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
