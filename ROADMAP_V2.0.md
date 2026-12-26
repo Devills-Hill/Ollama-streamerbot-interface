@@ -1,3 +1,7 @@
+## 2026-12-26 — Reject boolean durable dedupe schema versions
+- Durable dispatch store loading now validates the schema version as an actual integer, not merely an equal value; Python's True == 1 can no longer make a malformed persisted document appear current.
+- Added a fail-closed regression for boolean schema versions. Tests added, not executed.
+
 ## 2026-12-26 — Enforce canonical identities in durable dispatch dedupe
 - Durable dedupe now rejects padded, control-bearing, DEL, surrogate, oversized and non-string delivery identities rather than silently trimming and hashing them. Its identity contract now matches the native queue/service boundary.
 - Added claim/release validation regression coverage. Tests not run.
