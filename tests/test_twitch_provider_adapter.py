@@ -1856,3 +1856,40 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
                 redemption_id="redemption-1",
             )
 
+    def test_stale_recovery_response_reports_newer_eventsub_state(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="123",
+                on_event=received.append, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(), chat_sender=Mock(),
+            )
+            def recovery_page(*args, **kwargs):
+                adapter._receive_normalized_event(NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.reward_redemption_update",
+                    channel_id="123", account_id="123", actor_id="viewer-1",
+                    occurred_at="2999-01-01T00:00:00Z",
+                    delivery_id="eventsub-newer",
+                    data={
+                        "broadcaster_user_id": "123",
+                        "redemption_id": "redemption-1",
+                        "status": "canceled",
+                        "reward": {"id": "456", "title": "Bonus", "cost": 100},
+                    },
+                ))
+                return {"redemptions": [{
+                    "id": "redemption-1", "reward_id": "456",
+                    "status": "unfulfilled",
+                }], "next_cursor": ""}
+            adapter.list_custom_reward_redemptions_page = Mock(side_effect=recovery_page)
+
+            result = adapter.recover_custom_reward_redemption("456", "redemption-1")
+
+            self.assertEqual(result["status"], "CANCELED")
+            self.assertFalse(result["confirmed"])
+            self.assertTrue(result["stale"])
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "canceled")
+
+
