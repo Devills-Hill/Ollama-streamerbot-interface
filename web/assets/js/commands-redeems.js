@@ -355,6 +355,7 @@ async function loadRedemptions(rewardId, requestedCursor){
   }
   redemptionLastListAt=Date.now();
   panel.replaceChildren();const heading=document.createElement("h3");heading.textContent=redemptionStatus.charAt(0)+redemptionStatus.slice(1).toLowerCase()+" reward redemptions";panel.append(heading);
+  const items=data.redemptions||[];
   const filterWrap=document.createElement("div");filterWrap.className="grid";
   const filterLabel=document.createElement("label");filterLabel.textContent="Status ";
   const filter=document.createElement("select");
@@ -369,7 +370,7 @@ async function loadRedemptions(rewardId, requestedCursor){
    const columns=["reward_id","redemption_id","status","user_name","user_login","user_input","redeemed_at"];
    const cell=value=>{
     let text=String(value??"");
-    if(/^[\\s]*[=+@-]/.test(text))text="'"+text;
+    const first=text.trimStart()[0];if(["=","+","@","-"].includes(first)||first==="\\t"||first==="\\r")text="'"+text;
     return '"'+text.replace(/"/g,'""')+'"';
    };
    const csv="\\uFEFF"+[columns.join(","),...items.map(item=>[
@@ -383,7 +384,6 @@ async function loadRedemptions(rewardId, requestedCursor){
   const refreshed=document.createElement("span");refreshed.className="muted";refreshed.setAttribute("aria-live","polite");
   refreshed.textContent="Updated "+new Date(redemptionLastListAt).toLocaleTimeString();
   filterWrap.append(refresh,exportPage,refreshed);panel.append(filterWrap);
-  const items=data.redemptions||[];
   const selected=new Set();
   const toolbar=document.createElement("div");toolbar.className="grid";toolbar.style.margin="8px 0";
   const searchWrap=document.createElement("label");searchWrap.textContent="Search this page ";
