@@ -7,6 +7,7 @@ import unittest
 from action_execution import (
     ActionExecutionEngine, ActionExecutionStatus, ExecutionContext,
     StepExecutionOutcome, StepExecutionStatus, SubActionExecutorRegistry,
+    register_core_scope_executors,
 )
 
 
@@ -182,6 +183,39 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         ])
         result = engine.execute(action([nested]))
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+
+    def test_core_set_argument_executor_updates_invocation_scope_only(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"viewer": "alice"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("set-viewer", "core.arguments.set-argument",
+                 {"name": "viewer", "value": "bob"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.arguments.lookup("viewer").value, "bob")
+
+    def test_core_set_argument_rejects_malformed_config_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"viewer": "alice"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("set-viewer", "core.arguments.set-argument",
+                 {"name": "viewer", "value": "bob", "unexpected": True}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.arguments.lookup("viewer").value, "alice")
+
+    def test_core_set_argument_rejects_non_json_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext()
+        result = ActionExecutionEngine(registry).execute(action([
+            step("set-invalid", "core.arguments.set-argument",
+                 {"name": "bad", "value": object()}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.arguments.lookup("bad").found)
 
     def test_executor_registry_rejects_duplicate_registration(self):
         registry = SubActionExecutorRegistry()
