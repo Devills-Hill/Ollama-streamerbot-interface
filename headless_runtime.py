@@ -1146,6 +1146,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self.capability_status = "disconnected"
         shutdown_pending = False
         try:
+            self.obs_connection_manager.stop()
+            with self._lock:
+                self._obs_pending_events.clear()
+        except BaseException as exc:
+            shutdown_pending = True
+            self._log(f"OBS event transport shutdown failed ({type(exc).__name__}); retry is required.")
+        try:
             dispatch_stopped = self.command_redeem_dispatch.stop_workers(timeout=3.0)
             if not dispatch_stopped:
                 shutdown_pending = True
