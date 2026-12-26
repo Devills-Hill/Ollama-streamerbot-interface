@@ -1174,3 +1174,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub trend granularity:** Operators can switch the recovery trend between hourly, daily and weekly aggregation. Granularity persists across rerenders and adapts to the selected date range with a 60-bucket display cap.
+
+
+**2026-12-26 EventSub recovery chart details:** Added keyboard-focusable and hover/click bucket details showing exact date boundaries, attempts, recovered/failed totals and rates, average recovery duration and sample count; selected details are announced in an accessible live status region.
