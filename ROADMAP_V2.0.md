@@ -4272,3 +4272,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 watcher checkpoint filter control-character validation correction — implemented, untested:** corrected the persisted filter validator to test for an actual NUL character and a single backslash, rather than the literal escape-text sequences. This closes a validation gap in malformed checkpoint filters. No schema migration, repair, replay or pruning. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 watcher checkpoint source-key validation alignment — implemented, untested:** persisted watcher selectors now accept only the legacy `default`, the reserved `Any` selector, or the registry's safe watcher-name character/length contract. Persisted filters now enforce the same 128-character limit and reject all ASCII control characters and path separators as the registry does. This prevents malformed checkpoint keys from bypassing the constraints applied to live registry entries. Invalid evidence fails closed; no repair, replay or pruning. No tests/builds/compilation/browser checks were run.
