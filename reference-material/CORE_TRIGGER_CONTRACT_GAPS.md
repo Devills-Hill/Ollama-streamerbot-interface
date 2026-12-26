@@ -1078,3 +1078,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Family recovery streaks are computed from valid outcomes for the same family only, in reverse chronological order within the selected session/lifetime history scope; unrelated families do not interrupt a streak.
+
+
+- Per-event recovery streaks use valid outcomes for the exact family/event-type key in reverse chronological order within the selected session/lifetime history scope; unrelated event records are ignored.
