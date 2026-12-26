@@ -1845,6 +1845,44 @@ class NativeTwitchAggregateLookupTokenTests(unittest.TestCase):
                         getattr(adapter, method)("123")
 
 
+class NativeTwitchRedemptionTokenSafetyTests(unittest.TestCase):
+    def make_adapter(self, root, oauth):
+        return NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="123",
+            on_event=lambda event: None, oauth_client=FakeOAuth(),
+            broadcaster_oauth_client=oauth, websocket_client=FakeSocket(),
+            chat_sender=Mock(),
+        )
+
+    def test_redemption_listing_rejects_token_provider_failure_before_http(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, "twitch-app-credentials.json").write_text(
+                '{"client_id":"client-1","client_secret":"secret"}')
+            oauth = FakeOAuth("123")
+            oauth.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            oauth.get_valid_access_token.side_effect = RuntimeError("secret")
+            adapter = self.make_adapter(root, oauth)
+            with patch("twitch_provider_adapter.requests.get") as get:
+                with self.assertRaisesRegex(PermissionError, "access token is unavailable"):
+                    adapter.list_custom_reward_redemptions_page("reward-1")
+            get.assert_not_called()
+
+    def test_redemption_mutation_rejects_invalid_token_before_http(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, "twitch-app-credentials.json").write_text(
+                '{"client_id":"client-1","client_secret":"secret"}')
+            oauth = FakeOAuth("123")
+            oauth.store.status.return_value["scopes"] = ["channel:manage:redemptions"]
+            oauth.get_valid_access_token.return_value = ""
+            adapter = self.make_adapter(root, oauth)
+            with patch("twitch_provider_adapter.requests.patch") as patch_request:
+                with self.assertRaisesRegex(PermissionError, "access token is unavailable"):
+                    adapter.update_custom_reward_redemption("reward-1", "redemption-1", "FULFILLED")
+            patch_request.assert_not_called()
+
+
 class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
     def test_eventsub_diagnostics_are_bounded_and_allowlisted(self):
         with tempfile.TemporaryDirectory() as root:
