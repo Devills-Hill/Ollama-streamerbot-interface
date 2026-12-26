@@ -821,3 +821,54 @@ if __name__ == "__main__":
         adapter.disconnect.assert_not_called()
         self.assertTrue(registry.unregister(identity, disconnect=False))
         adapter.disconnect.assert_not_called()
+
+
+class ProviderRegistryCloseDiagnosticSchemaTests(unittest.TestCase):
+    def make_diagnostics(self, **overrides):
+        result = {
+            "transport": "eventsub", "state": "stopping",
+            "shutdown_detail": "socket_close_failed", "worker_alive": False,
+            "registered_socket_count": 1, "pending_socket_close_count": 0,
+            "socket_close_error_count": 2, "socket_close_error": "OSError",
+            "socket_close_error_types": ["OSError", "RuntimeError"],
+        }
+        result.update(overrides)
+        return result
+
+    def test_health_snapshot_accepts_consistent_sorted_close_error_summary(self):
+        registry = ProviderRegistry()
+        adapter = ProviderRegistryTests().make_adapter()
+        adapter.diagnostics.return_value = self.make_diagnostics()
+        registry.register(adapter)
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertEqual(detail["socket_close_error_types"], ["OSError", "RuntimeError"])
+        self.assertEqual(detail["socket_close_error_count"], 2)
+
+    def test_health_snapshot_rejects_malformed_or_inconsistent_close_error_summaries(self):
+        invalid = (
+            {"socket_close_error_types": ["OSError", 7]},
+            {"socket_close_error_types": ["RuntimeError", "OSError"]},
+            {"socket_close_error_types": ["OSError", "OSError"]},
+            {"socket_close_error_count": 0, "socket_close_error": "OSError",
+             "socket_close_error_types": ["OSError"]},
+            {"socket_close_error_count": 1, "socket_close_error": "OSError",
+             "socket_close_error_types": []},
+            {"socket_close_error_count": 1, "socket_close_error": "RuntimeError",
+             "socket_close_error_types": ["OSError"]},
+        )
+        for overrides in invalid:
+            with self.subTest(overrides=overrides):
+                registry = ProviderRegistry()
+                adapter = ProviderRegistryTests().make_adapter()
+                adapter.diagnostics.return_value = self.make_diagnostics(**overrides)
+                registry.register(adapter)
+                self.assertNotIn("adapter_diagnostics", registry.health_snapshot()[0])
+
+    def test_diagnostics_reader_base_exception_does_not_break_health_snapshot(self):
+        registry = ProviderRegistry()
+        adapter = ProviderRegistryTests().make_adapter()
+        adapter.diagnostics.side_effect = SystemExit()
+        registry.register(adapter)
+        row = registry.health_snapshot()[0]
+        self.assertEqual(row["state"], "registered")
+        self.assertNotIn("adapter_diagnostics", row)
