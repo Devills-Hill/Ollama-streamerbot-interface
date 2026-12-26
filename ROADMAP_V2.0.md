@@ -4870,3 +4870,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 required-chat local recovery refinement — implemented, untested:** required chat subscription retry now treats transient provider/API failures as contract-local failures and schedules bounded backoff instead of propagating them into the WebSocket worker's transport reconnect loop. Required-chat `beta_maintenance` revocations now automatically schedule recovery; permission/configuration revocations remain manual. Authentication and shutdown errors retain terminal handling. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 coordinated EventSub retry scheduler — implemented, untested:** the live WebSocket worker now checks required-chat and optional-contract retry deadlines independently and dispatches one recovery unit per scheduler turn. When both queues are due, turns alternate; optional recovery processes one family per turn rather than sweeping every family in one blocking pass. This bounds queue monopolization while keeping all provider reconciliation serialized on the owning worker. Retry checks are scheduled at one-second intervals and manual wakeups remain supported. No tests/builds/compilation/browser/live-provider checks were run.
