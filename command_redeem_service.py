@@ -102,7 +102,8 @@ class NativeDispatchService:
         with self._diagnostic_lock:
             item = self._profile_diagnostics.setdefault(key, {
                 "kind": kind, "profile_id": profile_id, "admitted": 0,
-                "dispatched": 0, "suppressed": 0, "failed": 0,
+                "dispatched": 0, "output_blocked": 0,
+                "suppressed": 0, "failed": 0,
                 "last_outcome": "never", "last_seen_at": None,
             })
             if len(self._profile_diagnostics) > 2000:
@@ -118,6 +119,8 @@ class NativeDispatchService:
                 item["admitted"] += 1
             elif outcome == "dispatched_to_handler":
                 item["dispatched"] += 1
+            elif outcome == "output_blocked":
+                item["output_blocked"] += 1
             elif outcome in {"handler_failed", "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed"}:
                 item["failed"] += 1
             else:
