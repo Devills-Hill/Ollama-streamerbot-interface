@@ -460,6 +460,11 @@ class NativeTwitchProviderAdapter:
                     "metrics": {},
                 }
             ),
+            "optional_subscription_retry_details": {
+                str(key)[:256]: dict(value)
+                for key, value in list(snapshot.get("optional_subscription_retry_details", {}).items())[:128]
+                if isinstance(key, str) and isinstance(value, dict)
+            } if isinstance(snapshot.get("optional_subscription_retry_details"), dict) else {},
             "subscription_revocations": [
                 {
                     "type": item.get("type", "")[:160],
