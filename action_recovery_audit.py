@@ -457,6 +457,151 @@ class RecoveryAuditAnchorStore:
             return {"restored": True, "anchor": self.snapshot(), "evidence": evidence,
                     "restart_required": True, "replayed": False}
 
+    def _history_fingerprint_locked(self) -> dict:
+        try:
+            info = self.history_path.lstat()
+        except FileNotFoundError:
+            return {"exists": False, "sha256": None, "size_bytes": 0}
+        if (stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) & 0o077
+                or (os.name == "posix" and info.st_uid != os.geteuid())
+                or info.st_size > 2 * 1024 * 1024):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint history file is unsafe.")
+        fd = os.open(self.history_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint history changed before recovery.")
+            chunks = []
+            while True:
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+            payload = b"".join(chunks)
+            after = os.fstat(fd)
+            if len(payload) != opened.st_size or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint history changed during recovery.")
+        finally:
+            os.close(fd)
+        return {"exists": True, "sha256": hashlib.sha256(payload).hexdigest(),
+                "size_bytes": len(payload), "device": info.st_dev, "inode": info.st_ino}
+
+    def preview_interrupted_rotation(self, audit_store: "RecoveryAuditStore") -> dict:
+        """Create a deterministic, file-state-bound preview for a prepared rotation."""
+        with self._lock:
+            if self._degraded:
+                raise RecoveryAuditIntegrityError("Checkpoint anchor storage is degraded.")
+            records = self._read_history_locked()
+            if not records:
+                raise RecoveryAuditIntegrityError("There is no retained checkpoint history to recover.")
+            anchor = self._read_locked()
+            active = self._active_fingerprint()
+            history_fp = self._history_fingerprint_locked()
+        reconciliation = self.inspect_history(audit_store)
+        if reconciliation.get("status") not in {"prepared_rotation_pending_anchor_replace", "prepared_rotation_anchor_missing"}:
+            raise RecoveryAuditIntegrityError("Only a verified interrupted checkpoint rotation can be recovered.")
+        tail = records[-1]["checkpoint"]
+        verification = audit_store.verify_checkpoint(tail)
+        if verification.get("matched") is not True or verification.get("checkpoint_is_current") is not True:
+            raise RecoveryAuditIntegrityError("History tail is not the current verified audit-chain head.")
+        if anchor is not None:
+            current = anchor["checkpoint"]
+            if current["sequence"] >= tail["sequence"]:
+                raise RecoveryAuditIntegrityError("Active anchor is not older than the prepared history tail.")
+        material = {
+            "operation": "complete_prepared_checkpoint_rotation",
+            "active": {key: active.get(key) for key in ("exists", "sha256", "size_bytes", "device", "inode")},
+            "history": history_fp,
+            "history_head": records[-1]["hash"],
+            "history_entry_sequence": records[-1]["sequence"],
+            "checkpoint_id": tail["checkpoint_id"],
+            "audit_sequence": verification.get("current_sequence"),
+            "audit_head": verification.get("current_head"),
+        }
+        preview_id = hashlib.sha256(_canonical(material)).hexdigest()
+        return {
+            "preview_id": preview_id, "status": reconciliation["status"],
+            "checkpoint_sequence": tail["sequence"], "checkpoint_id": tail["checkpoint_id"],
+            "history_entry_sequence": records[-1]["sequence"], "history_head": records[-1]["hash"],
+            "active_anchor_exists": active["exists"], "active_anchor_sha256": active["sha256"],
+            "evidence_preservation_required": active["exists"],
+            "proposed_action": "preserve_existing_anchor_evidence_then_install_verified_history_tail",
+            "confirmation": "RECOVER_PREPARED_CHECKPOINT_ROTATION",
+            "restart_required": True, "replayed": False, "mutation_performed": False,
+        }
+
+    def recover_interrupted_rotation(self, preview_id: str, audit_store: "RecoveryAuditStore",
+                                     confirmed: bool = False) -> dict:
+        if confirmed is not True or not isinstance(preview_id, str) or not re.fullmatch(r"[0-9a-f]{64}", preview_id):
+            raise ValueError("Exact recovery confirmation and preview identifier are required.")
+        with self._lock:
+            preview = self.preview_interrupted_rotation(audit_store)
+            if not hmac.compare_digest(preview["preview_id"], preview_id):
+                raise RecoveryAuditIntegrityError("Prepared-rotation recovery preview is stale.")
+            records = self._read_history_locked()
+            checkpoint = dict(records[-1]["checkpoint"])
+            active = self._active_fingerprint()
+            evidence = {"status": "not_present"}
+            if active["exists"]:
+                evidence = preserve_unavailable_anchor_evidence(self.path)
+                if evidence.get("status") != "preserved":
+                    raise OSError("Original checkpoint anchor evidence could not be preserved.")
+            latest = self._active_fingerprint()
+            if (latest["exists"], latest["sha256"], latest["size_bytes"]) != (active["exists"], active["sha256"], active["size_bytes"]):
+                raise RecoveryAuditIntegrityError("Active checkpoint anchor changed during evidence preservation.")
+            # Recheck the audit head after evidence preservation and immediately before replacement.
+            verified = audit_store.verify_checkpoint(checkpoint)
+            if verified.get("matched") is not True or verified.get("checkpoint_is_current") is not True:
+                raise RecoveryAuditIntegrityError("Prepared checkpoint ceased to match the current audit head.")
+            document = {"schema_version": 1, "checkpoint": checkpoint,
+                        "pinned_at": datetime.now(timezone.utc).isoformat()}
+            encoded = _canonical(document) + b"\\n"
+            temp = None
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                parent_info = self.path.parent.lstat()
+                if stat.S_ISLNK(parent_info.st_mode) or not stat.S_ISDIR(parent_info.st_mode):
+                    raise OSError("Checkpoint anchor parent is unsafe.")
+                temp = self.path.with_name(self.path.name + "." + os.urandom(8).hex() + ".recover.tmp")
+                fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                try:
+                    view = memoryview(encoded)
+                    while view:
+                        written = os.write(fd, view)
+                        if written <= 0:
+                            raise OSError("Checkpoint anchor recovery write was incomplete.")
+                        view = view[written:]
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+                final_state = self._active_fingerprint()
+                if (final_state["exists"], final_state["sha256"], final_state["size_bytes"]) != (False, None, 0):
+                    raise RecoveryAuditIntegrityError("Checkpoint anchor path was recreated before recovery replacement.")
+                os.replace(temp, self.path)
+                temp = None
+                directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+                installed = self._read_locked()
+                if installed is None or installed["checkpoint"]["checkpoint_id"] != checkpoint["checkpoint_id"]:
+                    raise OSError("Recovered checkpoint anchor failed read-back verification.")
+            except OSError:
+                self._degraded = True
+                raise
+            finally:
+                if temp is not None:
+                    try:
+                        temp.unlink()
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        self._degraded = True
+            return {"recovered": True, "anchor": self.snapshot(), "evidence": evidence,
+                    "history_preserved": True, "restart_required": True, "replayed": False}
+
     def snapshot(self) -> dict:
         with self._lock:
             if self._degraded:
