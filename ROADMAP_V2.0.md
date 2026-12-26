@@ -4972,3 +4972,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 - EventSub recovery JSON import now reports validation failures, successful merge/replace counts, duplicate skips, retention trimming and browser-storage fallback through an accessible dashboard-native status notice instead of a browser alert.
+
+
+- Clearing browser-imported EventSub recovery history now reports the number of records cleared and warns if browser storage cannot be removed (including that records may reappear after reload); live server history remains untouched.
