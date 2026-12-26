@@ -385,3 +385,8 @@ After stable descriptor reads, both persisted watcher ledgers now re-resolve the
 ### Watcher persisted-ledger pathname permissions (2026-12-26)
 
 After reading checkpoint/outbox descriptors, the loader now also validates ownership and private POSIX mode on the current no-follow pathname, alongside same-inode, regular-file and single-link checks. This rejects a pathname that has been replaced with a file owned by another user or exposed through group/other permissions during the read window. This is a bounded load-time guard, not continuous directory protection. No repair/replay/pruning. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher checkpoint path canonicalization (2026-12-26)
+
+Persisted source and entry paths must now be canonical sandbox-relative strings, not merely strings that normalize into valid paths. Backslash aliases and whitespace-trimmed forms are rejected, keeping containment validation consistent with scanner path resolution. Invalid checkpoint evidence fails closed; no replay, repair or pruning. No tests/builds/compilation/browser checks were run.
