@@ -1,3 +1,6 @@
+
+## 2026-12-26 — Commands & Redeems blocked-output history visibility
+- Added `output_blocked` to the dashboard dispatch-history outcome filter and render it as a clear human-readable outcome. Creators can now find and distinguish events whose handler intentionally declined or could not deliver output, rather than seeing an opaque raw outcome token. Focused UI contract tests not run.
 ## 2026-12-26 — Native dispatch partial worker-start rollback fence
 - Partial consumer startup failure now publishes the same admission fence as graceful shutdown before stopping already-started workers. This closes the rollback window where new events could be admitted while the partial worker set was exiting. The fence is released only after all started workers have stopped; a still-live worker keeps admission closed. Added a focused partial-start rollback regression; tests not run.
 
