@@ -33,6 +33,19 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertEqual(context["input"], "hello there")
         self.assertEqual(context["random_values"], {"roll": 8})
 
+    def test_random_values_are_bounded_typed_and_copied(self):
+        source = {"roll_1": 8, "decimal": 1.25}
+        context = build_command_context(self.event(), source)
+        source["roll_1"] = 99
+        self.assertEqual(context["random_values"], {"roll_1": 8, "decimal": 1.25})
+        for invalid in (
+            {"bad-name": 1}, {"roll": True}, {"roll": float("inf")},
+            {"roll": float("nan")}, {"roll": 1_000_000_001},
+            {f"roll_{index}": index for index in range(33)},
+        ):
+            with self.subTest(invalid=repr(invalid)), self.assertRaises(ValueError):
+                build_command_context(self.event(), invalid)
+
     def test_nullable_user_is_not_replaced_with_another_identity(self):
         context = build_command_context(self.event(user=None))
         self.assertEqual(context["user"], "")
