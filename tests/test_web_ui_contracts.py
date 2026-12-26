@@ -825,6 +825,7 @@ if __name__ == "__main__":
     def test_core_scope_actions_are_discoverable_and_configurable_in_native_editor(self):
         for action_type in (
             "core.variables.get", "core.arguments.get-argument",
+            "core.variables.clear",
             "core.variables.set", "core.variables.increment", "core.variables.delete",
             "core.arguments.set-argument", "core.arguments.delete-argument",
         ):
