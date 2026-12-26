@@ -4825,3 +4825,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 EventSub inventory validation — implemented, untested:** paginated inventory now bounds page size and status/type/version/ID/cursor fields, rejects duplicate subscription IDs across pages, validates nested Twitch account IDs and transport-method/session consistency, and rejects unexpected pagination fields or malformed cursors.
 
+
+**2026-12-26 P1 reconciliation retry isolation — implemented, untested:** EventSub 409 conflict retries are now budgeted independently per desired subscription, so contention on one event family cannot consume the retry allowance for later subscriptions in the same reconciliation batch. Aggregate recovered-conflict diagnostics remain available.
+
