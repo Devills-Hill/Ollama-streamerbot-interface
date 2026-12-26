@@ -1,3 +1,7 @@
+## 2026-12-27 — Core scope actions available in the native editor
+- Added the five Core argument/variable action types to persisted action-definition validation, the editor's add-step picker, configuration forms, and contextual help. Operators can now create and edit scoped set, increment, and delete steps without hand-editing JSON.
+- Added persistence-validation and static editor-contract regressions. Tests not executed.
+
 ## 2026-12-27 — Core actions exercised through the runtime queue
 - Added an end-to-end service regression that persists a native action containing Core variable set/increment steps, submits it through the real bounded queue, and verifies completed execution plus durable step history.
 - The focused regression is added but has not been executed.
