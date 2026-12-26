@@ -4942,3 +4942,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub recovery CSV export — implemented, untested:** the history panel now exports individual recovery records as UTF-8 CSV with BOM, using the active session/lifetime scope, date range, and outcome filter. Export includes recorded time, result, family, event type, attempt, session generation, duration, and reason. Empty result sets disable export; generated object URLs are revoked after download. Verification remains deferred.
+
+
+**2026-12-26 EventSub recovery JSON backup/restore — implemented, untested:** history panel supports versioned JSON export and validated JSON import (1 MB/128-record limits). Imported records are sanitized and displayed as a browser-local overlay alongside live server history; import never mutates the server archive. CSV and JSON exports honor active scope/date/outcome filters. Verification remains deferred.
