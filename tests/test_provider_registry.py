@@ -724,8 +724,9 @@ class ProviderRegistryTests(unittest.TestCase):
         original_operation = registry._lifecycle_operation
 
         def delayed_operation(*args, **kwargs):
-            entered.set()
-            release.wait(2)
+            if len(args) > 1 and args[1] == "connect":
+                entered.set()
+                release.wait(2)
             return original_operation(*args, **kwargs)
 
         registry._lifecycle_operation = delayed_operation
