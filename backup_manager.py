@@ -82,6 +82,19 @@ def _source_files(data_dir: Path, backup_root: Path):
     return files
 
 
+def _unique_manifest_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Backup manifest contains duplicate JSON keys.")
+        result[key] = value
+    return result
+
+
+def _reject_manifest_constant(value: str):
+    raise ValueError("Backup manifest contains a non-standard JSON number.")
+
+
 def _validate_archive(path: Path | object) -> dict:
     if hasattr(path, "read") and hasattr(path, "seek"):
         source = path
@@ -110,7 +123,10 @@ def _validate_archive(path: Path | object) -> dict:
                 manifest_bytes = manifest_stream.read(_MAX_MANIFEST_BYTES + 1)
                 if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
                     raise ValueError("Backup manifest exceeds the safe inspection limit.")
-                manifest = json.loads(manifest_bytes)
+                manifest = json.loads(
+                    manifest_bytes, object_pairs_hook=_unique_manifest_object,
+                    parse_constant=_reject_manifest_constant,
+                )
                 if (not isinstance(manifest, dict)
                         or type(manifest.get("schema_version")) is not int
                         or manifest.get("schema_version") != _SCHEMA_VERSION
