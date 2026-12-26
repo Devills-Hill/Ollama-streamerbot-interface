@@ -266,6 +266,42 @@ class ProviderRegistryTests(unittest.TestCase):
 
         self.assertEqual(registry.snapshot(), ())
 
+
+    def test_register_is_blocked_during_registry_wide_shutdown(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        registry.register(adapter)
+        entered = threading.Event()
+        release = threading.Event()
+
+        def slow_disconnect():
+            entered.set()
+            release.wait(2)
+            adapter.is_connected = False
+
+        adapter.disconnect.side_effect = slow_disconnect
+        shutdown_results = []
+        shutdown_thread = threading.Thread(
+            target=lambda: shutdown_results.append(registry.disconnect_all())
+        )
+        shutdown_thread.start()
+        self.assertTrue(entered.wait(2))
+
+        late_adapter = self.make_adapter(account="channel-2")
+        try:
+            with self.assertRaisesRegex(RuntimeError, "shutdown is in progress"):
+                registry.register(late_adapter)
+        finally:
+            release.set()
+        shutdown_thread.join(2)
+        self.assertFalse(shutdown_thread.is_alive())
+        self.assertEqual(len(shutdown_results), 1)
+        self.assertEqual(len(registry.snapshot()), 1)
+
+        # Once the shutdown fence is released, ordinary registration resumes.
+        self.assertEqual(registry.register(late_adapter), late_adapter.identity)
+        self.assertEqual(len(registry.snapshot()), 2)
+
     def test_register_lookup_and_snapshot(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
