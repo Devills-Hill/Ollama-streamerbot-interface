@@ -745,6 +745,47 @@ class NativeActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_chat_and_moderation_executors_return_confirmed_delivery_results(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            sent = DeliveryResult("twitch", "twitch", "sent", "message-123")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                chat_sender=lambda message, safety: sent,
+                moderation_timeout=lambda user, duration, reason, safety: sent,
+                moderation_action=lambda operation, user, reason, safety: sent,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"actor_id": "viewer-42", "event_type": "channel.chat.message",
+                               "matched_trigger_types": ["chat.command"]},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                chat = service.executors.get("chat.send")(
+                    {"message": "Hello"}, context, threading.Event(),
+                )
+                self.assertTrue(chat.has_result)
+                self.assertEqual(chat.result["deliveryId"], "message-123")
+                timeout = service.executors.get("moderation.timeout")(
+                    {"duration_seconds": 60, "reason": "test"}, context, threading.Event(),
+                )
+                self.assertTrue(timeout.has_result)
+                self.assertEqual(timeout.result["operation"], "timeout")
+                ban = service.executors.get("moderation.ban")(
+                    {"reason": "rule", "operator_confirmed": True}, context, threading.Event(),
+                )
+                self.assertTrue(ban.has_result)
+                self.assertEqual(ban.result["operation"], "ban")
+                unban = service.executors.get("moderation.unban")(
+                    {}, context, threading.Event(),
+                )
+                self.assertTrue(unban.has_result)
+                self.assertEqual(unban.result["operation"], "unban")
+            finally:
+                service.shutdown()
+
     def test_native_chat_send_rejects_oversized_interpolated_twitch_message(self):
         from action_execution import ExecutionContext
         from provider_contracts import DeliveryResult
