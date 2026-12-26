@@ -279,3 +279,52 @@ class TwitchModerationGrantShapeTests(unittest.TestCase):
             oauth.store.status.side_effect = OSError("credential store unavailable")
             client = TwitchModerationClient(root, "1001", oauth, session=Mock())
             self.assertEqual(client.timeout_user("3003", 60).status, "permanent_failure")
+
+
+
+class TwitchModerationTokenAcquisitionTests(unittest.TestCase):
+    def test_token_provider_exception_fails_closed_before_request(self):
+        with tempfile.TemporaryDirectory() as root:
+            save_twitch_credentials(root, {"client_id": "client-id", "client_secret": "secret"})
+            for operation in ("timeout_user", "ban_user", "unban_user"):
+                oauth = Mock()
+                oauth.store.status.return_value = {
+                    "connected": True, "user_id": "2002", "scopes": [MODERATION_SCOPE]
+                }
+                oauth.get_valid_access_token.side_effect = RuntimeError("refresh subsystem failed")
+                session = Mock()
+                client = TwitchModerationClient(root, "1001", oauth, session=session)
+                if operation == "timeout_user":
+                    result = client.timeout_user("3003", 60)
+                elif operation == "ban_user":
+                    result = client.ban_user("3003")
+                else:
+                    result = client.unban_user("3003")
+                self.assertEqual(result.status, "permanent_failure")
+                session.post.assert_not_called()
+                session.delete.assert_not_called()
+
+    def test_empty_or_non_string_token_fails_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            save_twitch_credentials(root, {"client_id": "client-id", "client_secret": "secret"})
+            for invalid_token in ("", "   ", None, 123):
+                oauth = Mock()
+                oauth.store.status.return_value = {
+                    "connected": True, "user_id": "2002", "scopes": [MODERATION_SCOPE]
+                }
+                oauth.get_valid_access_token.return_value = invalid_token
+                session = Mock()
+                client = TwitchModerationClient(root, "1001", oauth, session=session)
+                self.assertEqual(client.ban_user("3003").status, "permanent_failure")
+                session.post.assert_not_called()
+
+
+class TwitchModerationGrantStoreFailureTests(unittest.TestCase):
+    def test_unexpected_status_store_exception_fails_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = Mock()
+            oauth.store.status.side_effect = RuntimeError("store plugin crashed")
+            session = Mock()
+            client = TwitchModerationClient(root, "1001", oauth, session=session)
+            self.assertEqual(client.ban_user("3003").status, "permanent_failure")
+            session.post.assert_not_called()
