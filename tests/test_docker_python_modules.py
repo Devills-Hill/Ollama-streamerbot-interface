@@ -370,6 +370,20 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Unable to parse JSON-form"):
                 missing_startup_modules(root, ("webapp.py",))
 
+    def test_fails_closed_on_unquoted_json_form_copy_operands(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\\n"
+                "COPY [webapp.py, helper.py, /app/]\\n",
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text("import helper\\n", encoding="utf-8")
+            (root / "helper.py").write_text("VALUE = 1\\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "Unable to parse JSON-form"):
+                missing_startup_modules(root, ("webapp.py",))
+
     def test_fails_closed_on_invalid_json_copy_operand_array(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
