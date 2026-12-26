@@ -166,6 +166,7 @@ function initNativeRewardEditor(){
   if(!Number.isSafeInteger(fields.max_per_stream)||fields.max_per_stream<1||!Number.isSafeInteger(fields.max_per_user_per_stream)||fields.max_per_user_per_stream<1||!Number.isSafeInteger(fields.global_cooldown_seconds)||fields.global_cooldown_seconds<1){state.textContent="Reward limits and cooldown must be positive whole numbers.";return;}
   const verb=action==="create"?"Create a new Twitch reward?":"Update this Twitch reward?";
   const editorToken=rewardEditorToken,broadcasterId=nativeBroadcasterId,rewardId=nativeRewardId;
+  const knownRewardIds=new Set(redeems.map(item=>item.id));
   if(!confirm(verb+" This change is applied directly to the connected channel."))return;
   busy=true;create.disabled=update.disabled=true;state.textContent="Waiting for Twitch confirmation…";
   try{
@@ -181,14 +182,19 @@ function initNativeRewardEditor(){
     try{
      await load(true);
      if(editorToken!==rewardEditorToken||broadcasterId!==nativeBroadcasterId)return;
-     const observed=redeems.find(item=>item.id===rewardId);
-     if(action==="update"&&observed&&observed.title===fields.title&&observed.cost===fields.cost
+     const matches=action==="create"?redeems.filter(item=>!knownRewardIds.has(item.id)
+       &&item.title===fields.title&&item.cost===fields.cost&&item.prompt===fields.prompt):[];
+     const observed=action==="update"?redeems.find(item=>item.id===rewardId):matches.length===1?matches[0]:null;
+     const confirmed=action==="update"&&observed&&observed.title===fields.title&&observed.cost===fields.cost
        &&observed.prompt===fields.prompt&&observed.background_color===fields.background_color
        &&observed.is_enabled===fields.is_enabled&&observed.is_user_input_required===fields.is_user_input_required
-       &&observed.should_redemptions_skip_request_queue===fields.should_redemptions_skip_request_queue){
-      setFields(observed,true);state.textContent="Twitch confirms the reward update despite the missing acknowledgement.";
+       &&observed.should_redemptions_skip_request_queue===fields.should_redemptions_skip_request_queue;
+     if(confirmed||(action==="create"&&matches.length===1)){
+      setFields(observed,true);state.textContent=action==="create"
+       ?"Twitch shows one newly discovered reward matching this creation request; verify its settings before proceeding."
+       :"Twitch confirms the reward update despite the missing acknowledgement.";
      }else{
-      state.textContent="Twitch's refreshed catalog does not confirm this change. Review the reward before attempting another update. "+error.message;
+      state.textContent="Twitch's refreshed catalog does not uniquely confirm this change. Review the reward before attempting another update. "+error.message;
       if(observed)setFields(observed,true);
      }
     }catch(recoveryError){state.textContent="Reward change outcome remains unknown; catalog verification failed. Do not retry blindly. "+recoveryError.message;}
