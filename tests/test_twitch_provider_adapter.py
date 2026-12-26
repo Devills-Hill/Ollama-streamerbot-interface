@@ -1991,7 +1991,7 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
                 adapter._moderation_oauth.store.status.return_value = grant
                 capability = next(item for item in adapter.capabilities()
                                   if item.name == "chat.moderation")
-                self.assertEqual(capability.status, "unsupported")
+                self.assertEqual(capability.state, "unsupported")
 
     def test_moderator_status_store_exception_reports_unsupported(self):
         with tempfile.TemporaryDirectory() as root:
@@ -2004,7 +2004,7 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
             )
             capability = next(item for item in adapter.capabilities()
                               if item.name == "chat.moderation")
-            self.assertEqual(capability.status, "unsupported")
+            self.assertEqual(capability.state, "unsupported")
 
     def test_valid_moderator_grant_reports_supported(self):
         with tempfile.TemporaryDirectory() as root:
@@ -2019,4 +2019,4 @@ class TwitchModerationCapabilityReportingTests(unittest.TestCase):
             }
             capability = next(item for item in adapter.capabilities()
                               if item.name == "chat.moderation")
-            self.assertEqual(capability.status, "supported")
+            self.assertEqual(capability.state, "supported")
