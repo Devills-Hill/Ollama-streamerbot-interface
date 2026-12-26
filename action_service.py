@@ -518,7 +518,13 @@ class NativeActionService:
                         context.variables.set(f"{variable}Number{suffix}", selected_indices[index])
             except (OSError, UnicodeError, RuntimeError, TypeError, ValueError):
                 return StepExecutionOutcome("Action file operation could not be completed safely.")
-            return None
+            return StepExecutionOutcome(result={
+                "kind": kind, "path": normalized, "found": True,
+                "lineCount": len(lines),
+                "selectedCount": len(selected_lines) if kind == "file.read_random_line" else (
+                    len(value) if kind == "file.read_lines" else 1
+                ),
+            }, has_result=True)
 
         def file_read_lines(config, context, cancellation):
             return file_operation("file.read_lines", config, context, cancellation)
