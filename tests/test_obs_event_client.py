@@ -21,3 +21,19 @@ def test_obs_handshake_does_not_publish_connected_after_stop():
 
     assert "connected" not in states
     assert states[-1] == "stopped"
+
+
+def test_obs_connected_notification_rejects_socket_after_stop():
+    states = []
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="test",
+        on_event=lambda _event: None,
+        on_state=lambda state, _details: states.append(state),
+    )
+    connection = object()
+    client._socket = connection
+    client._stop.set()
+
+    assert client._set_state_if_current("connected", connection, generation=1) is False
+    assert states == []
+    assert client.state == "stopped"
