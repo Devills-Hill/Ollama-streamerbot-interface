@@ -372,6 +372,39 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertTrue(context.lookup("keep").found)
 
+    def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"active": False})
+        observed = []
+        registry.register("test.capture", lambda config, ctx, cancel: observed.append(ctx.lookup("last_result").value))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("toggle", "core.variables.toggle", {"name": "active"}),
+            step("capture", "test.capture"),
+            step("initialize", "core.variables.toggle", {"name": "newFlag"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertTrue(context.lookup("active").value)
+        self.assertTrue(context.lookup("newFlag").value)
+        self.assertEqual(observed, [{"name": "active", "value": True}])
+
+    def test_core_variable_toggle_rejects_non_boolean_and_honors_cancellation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"count": 1})
+        invalid = ActionExecutionEngine(registry).execute(action([
+            step("toggle", "core.variables.toggle", {"name": "count"}),
+        ]), context=context)
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("count").value, 1)
+        cancellation = threading.Event()
+        cancellation.set()
+        cancelled = ActionExecutionEngine(registry).execute(action([
+            step("toggle", "core.variables.toggle", {"name": "missing"}),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+        self.assertFalse(context.lookup("missing").found)
+
     def test_core_variable_copy_copies_inherited_values_without_mutating_source(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
