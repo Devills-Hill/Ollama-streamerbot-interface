@@ -4798,3 +4798,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 Native Actions reward identity scope — implemented, untested:** Twitch reward-redemption compatibility variables now require bounded numeric actor/broadcaster IDs and broadcaster equality with normalized channel scope. Invalid identity suppresses user/broadcaster identity variables while retaining independently validated reward metadata. Verification deferred.
 
+
+**2026-12-26 P1 Native Actions follow/subscription/raid identity scope — implemented, untested:** follow and subscription broadcaster identity now requires broadcaster/channel scope equality; user identity additionally requires bounded numeric actor ID. Raid destination must match channel scope and source identity must be numeric before projection. Anonymous subscription gift events retain valid broadcaster/reward context without fabricating a user. Verification deferred.
+
