@@ -5693,3 +5693,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Redemption mutation/recovery ordering
 - Captured observation timestamps before Helix recovery and PATCH operations, rather than after their responses. Delayed confirmations therefore cannot outrank newer EventSub updates merely because network processing took longer. Tests not run.
+
+
+## 2026-12-26 — Redemption confirmation race coverage
+- Added a regression proving a newer EventSub state survives an in-flight redemption PATCH acknowledgement.
+- Recovery now reports the newer locally persisted status as stale/unconfirmed when an older Helix lookup returns after a newer EventSub update; it no longer reports the obsolete lookup as current truth.
+- Added focused recovery race coverage. Tests not run.
