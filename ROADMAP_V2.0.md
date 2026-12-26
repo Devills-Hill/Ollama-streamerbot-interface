@@ -4939,3 +4939,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Individual EventSub history period context — implemented, untested:** each individual recovery record now includes exact event-type context for the selected period: attempt count and success-rate movement versus the preceding equal-length period, plus current-versus-previous average duration when samples exist. Missing previous event data is stated explicitly. Verification remains deferred.
+
+
+**2026-12-26 EventSub recovery CSV export — implemented, untested:** the history panel now exports individual recovery records as UTF-8 CSV with BOM, using the active session/lifetime scope, date range, and outcome filter. Export includes recorded time, result, family, event type, attempt, session generation, duration, and reason. Empty result sets disable export; generated object URLs are revoked after download. Verification remains deferred.
