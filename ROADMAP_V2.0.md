@@ -5308,3 +5308,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added the required Helix `status` query parameter to the bounded reconciliation request and rotate through FULFILLED, CANCELED and UNFULFILLED so missed terminal transitions are discovered without exceeding one request per scheduled pass.
 - Validate returned enum values against the requested status and normalize uppercase Helix states only when writing the local lowercase ledger.
 - Added regression coverage for required status filters and rotation across multiple pending records. Tests not run.
+
+## 2026-12-26 — Twitch redemption scheduler operational health
+- Reconciliation health now reports its next scheduled attempt, completed run count and consecutive failure streak. Each attempt transitions through a visible syncing state; successful runs reset the failure streak while failures preserve the last successful timestamp.
+- Provider diagnostics validates and exposes the new bounded health fields; dashboard lifecycle diagnostics renders next attempt and failure streak.
+- Worker start/stop publishes and clears the next-run timestamp. Added focused adapter and registry regression assertions. Tests not run.
