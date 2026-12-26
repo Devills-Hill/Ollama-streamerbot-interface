@@ -6232,3 +6232,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native command/redeem queue pressure diagnostics
 - Exposed configured queue capacity and cumulative full-queue drops in service diagnostics alongside current queue depth. Added a regression proving pressure metrics are available without exposing provider delivery IDs. Tests added; not executed.
+
+
+## 2026-12-26 — Command/redeem dashboard queue pressure visibility
+- Extended the live dispatch-health panel to display queue depth against configured capacity and cumulative drops. Queue saturation (80% or higher) and any observed drops now mark dispatch health degraded and appear in operator attention guidance.
