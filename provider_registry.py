@@ -33,6 +33,10 @@ class ProviderRegistry:
         # on per-account locks when disconnect_all began.
         self._shutdown_generation = 0
         self._shutdown_active = False
+        # Count callers that have published shutdown intent, including callers
+        # queued behind the registry-wide shutdown serializer. The fence stays
+        # raised until the final queued shutdown request has completed.
+        self._shutdown_requests = 0
         self._shutdown_lock = threading.Lock()
 
     @staticmethod
@@ -628,14 +632,16 @@ class ProviderRegistry:
         return results
 
     def disconnect_all(self) -> dict[ProviderIdentity, str]:
-        # Publish shutdown intent before taking the snapshot. A connect call
-        # already queued behind an account lock observes the generation change
-        # and cannot run after this shutdown pass has completed.
-        with self._shutdown_lock:
-            with self._lock:
-                self._shutdown_generation += 1
-                self._shutdown_active = True
-            try:
+        # Publish intent before waiting for the serializer. A second shutdown
+        # request must fence connects/registrations even while the first pass
+        # still owns the serializer; otherwise a reconnect can slip between
+        # the two passes.
+        with self._lock:
+            self._shutdown_generation += 1
+            self._shutdown_requests += 1
+            self._shutdown_active = True
+        try:
+            with self._shutdown_lock:
                 identities = self.snapshot()
                 results: dict[ProviderIdentity, str] = {}
                 for identity in identities:
@@ -649,6 +655,7 @@ class ProviderRegistry:
                         # providers even if one adapter raises SystemExit-like errors.
                         results[identity] = f"failed:{type(exc).__name__}"
                 return results
-            finally:
-                with self._lock:
-                    self._shutdown_active = False
+        finally:
+            with self._lock:
+                self._shutdown_requests -= 1
+                self._shutdown_active = self._shutdown_requests > 0
