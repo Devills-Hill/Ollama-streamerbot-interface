@@ -388,6 +388,60 @@ class EventRollStore:
             return dict(generated)
 
 
+
+class CommandRedeemRateLimiter:
+    """Thread-safe in-process cooldown and rolling-minute limiter.
+
+    Call once after profile resolution and permission checks, immediately before
+    dispatch. Rejected events do not consume additional capacity.
+    """
+
+    MAX_TRACKED_KEYS = 20_000
+
+    def __init__(self, clock=None):
+        import time
+        self._clock = clock or time.monotonic
+        self._lock = threading.Lock()
+        self._last_global: dict[str, float] = {}
+        self._last_user: dict[tuple[str, str], float] = {}
+        self._events: dict[str, list[float]] = {}
+
+    def check_and_consume(self, profile: dict[str, Any], user_id: str = "") -> tuple[bool, float, str]:
+        validated = validate_profile(profile)
+        if not isinstance(user_id, str) or len(user_id) > 200 or any(ord(c) < 32 for c in user_id):
+            raise ValueError("A valid bounded viewer identity is required.")
+        now = self._clock()
+        if isinstance(now, bool) or not isinstance(now, (int, float)) or not Decimal(str(now)).is_finite():
+            raise ValueError("Rate-limit clock must return a finite number.")
+        key = validated["kind"] + ":" + validated["id"]
+        user_key = (key, user_id.casefold()) if user_id else None
+        with self._lock:
+            events = [stamp for stamp in self._events.get(key, []) if now - stamp < 60]
+            last_global = self._last_global.get(key)
+            last_user = self._last_user.get(user_key) if user_key else None
+            checks = (
+                (validated["cooldown_seconds"], last_global, "cooldown"),
+                (validated["per_user_cooldown_seconds"], last_user, "user_cooldown"),
+            )
+            for duration, last, reason in checks:
+                if duration and last is not None and now - last < duration:
+                    return False, max(0.0, duration - (now - last)), reason
+            limit = validated["rate_limit_per_minute"]
+            if len(events) >= limit:
+                return False, max(0.0, 60.0 - (now - events[0])), "rate_limit"
+            # Bound memory even if an attacker supplies many distinct profiles/users.
+            if key not in self._events and len(self._events) >= self.MAX_TRACKED_KEYS:
+                oldest = min(self._events, key=lambda item: self._events[item][-1] if self._events[item] else float("-inf"))
+                self._events.pop(oldest, None)
+                self._last_global.pop(oldest, None)
+                for tracked in [item for item in self._last_user if item[0] == oldest]:
+                    self._last_user.pop(tracked, None)
+            self._events[key] = events + [now]
+            self._last_global[key] = now
+            if user_key:
+                self._last_user[user_key] = now
+            return True, 0.0, "allowed"
+
 def render_template(template: str, context: dict[str, Any], random_values: dict[str, Any]) -> str:
     """Render only explicit safe placeholders; no Python formatting/evaluation."""
     if not isinstance(template, str) or len(template) > MAX_TEMPLATE_LENGTH:
