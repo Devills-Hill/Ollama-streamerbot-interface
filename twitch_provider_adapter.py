@@ -1359,14 +1359,19 @@ class NativeTwitchProviderAdapter:
         )["redemptions"]
 
     def list_custom_reward_redemptions_page(self, reward_id: str, *, status: str = "UNFULFILLED",
-                                            first: int = 50, after: str | None = None) -> dict:
+                                            first: int = 50, after: str | None = None,
+                                            redemption_id: str | None = None) -> dict:
         """List one bounded Helix redemption page and its opaque continuation cursor."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
                 or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
                 or not isinstance(status, str) or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
                 or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50
                 or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
-                    or any(ord(char) < 33 or ord(char) > 126 for char in after)))):
+                    or any(ord(char) < 33 or ord(char) > 126 for char in after)))
+                or (redemption_id is not None and (
+                    not isinstance(redemption_id, str) or not redemption_id
+                    or len(redemption_id) > 256
+                    or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)))):
             raise ValueError("Reward redemption query is invalid.")
         oauth = self.broadcaster_oauth
         grant = oauth.store.status() if oauth is not None else None
@@ -1374,7 +1379,7 @@ class NativeTwitchProviderAdapter:
         if (not isinstance(grant, dict) or not isinstance(scopes, list)
                 or any(not isinstance(scope, str) for scope in scopes)
                 or grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
-                or "channel:read:redemptions" not in scopes):
+                or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
             raise PermissionError("The broadcaster redemption-read grant is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
@@ -1383,7 +1388,9 @@ class NativeTwitchProviderAdapter:
             response = requests.get(
                 "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
                 params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
-                        "status": status, "first": first, **({"after": after} if after else {})},
+                        "status": status, "first": first,
+                        **({"after": after} if after else {}),
+                        **({"id": redemption_id} if redemption_id else {})},
                 headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
                          "Client-Id": credentials["client_id"]},
                 timeout=(5, 15), stream=True,
@@ -1477,7 +1484,7 @@ class NativeTwitchProviderAdapter:
         observed = []
         for state in ("UNFULFILLED", "FULFILLED", "CANCELED"):
             page = self.list_custom_reward_redemptions_page(
-                reward_id, status=state, first=50,
+                reward_id, status=state, first=1, redemption_id=redemption_id,
             )
             matches = [item for item in page["redemptions"] if item["id"] == redemption_id]
             if len(matches) > 1:
