@@ -372,6 +372,22 @@ class NativeActionTriggerRouter:
                         or (key == "duration" and type(value) is int and 0 <= value <= 86400)
                         or (key == "isAutomatic" and type(value) is bool)
                     })
+                elif event.event_type in {"stream.online", "stream.offline"}:
+                    # Stream lifecycle events identify the broadcaster and
+                    # carry the original stream metadata. They do not identify
+                    # a viewer actor, so only broadcaster/stream fields apply.
+                    stream_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name"),
+                        "broadcastUserName": event.data.get("broadcaster_user_login"),
+                        "broadcastUserId": event.data.get("broadcaster_user_id"),
+                        "streamId": event.data.get("id"),
+                        "streamType": event.data.get("type"),
+                        "startedAt": event.data.get("started_at"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in stream_identity.items()
+                        if isinstance(value, str) and value
+                    })
                 elif event.event_type == "channel.raid":
                     # Incoming raids use the same common Twitch identity
                     # variables, with the destination as broadcaster and the
