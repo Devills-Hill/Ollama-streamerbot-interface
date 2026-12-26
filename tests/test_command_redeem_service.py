@@ -1174,8 +1174,6 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.diagnostics_snapshot()["worker_health"], "healthy")
         self.assertEqual(service.diagnostics_snapshot()["worker_error_count"], 1)
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_unexpected_dispatch_processor_failure_is_reported_and_suppressed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1200,3 +1198,6 @@ if __name__ == "__main__":
                 "internal-failure", profile, {"kind": "command"}),
                 (False, "duplicate"))
             self.assertNotIn("private provider detail", repr(snapshot))
+
+if __name__ == "__main__":
+    unittest.main()
