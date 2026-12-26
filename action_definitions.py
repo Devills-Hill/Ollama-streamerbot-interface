@@ -570,10 +570,10 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                         raise ValueError("Points amount is outside the supported range.")
                     config["amount"] = amount
                     allowed.add("amount")
-                if kind == "points.check":
+                if kind in {"points.check", "points.spend"}:
                     break_on_failure = config.get("break_on_failure", True)
                     if not isinstance(break_on_failure, bool):
-                        raise ValueError("Points check break_on_failure must be boolean.")
+                        raise ValueError("Points operation break_on_failure must be boolean.")
                     config["break_on_failure"] = break_on_failure
                     allowed.add("break_on_failure")
             if set(config) - allowed:
