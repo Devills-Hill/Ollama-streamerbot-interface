@@ -1942,19 +1942,66 @@ class TwitchEventSubWebSocketClient:
                         }
                     break
                 try:
-                    if isinstance(reconciliation_client, TwitchEventSubSubscriptionClient):
-                        state = reconcile(
-                            [desired], session_id=kwargs["session_id"],
-                            should_stop=self._stop.is_set,
-                        )
-                    else:
-                        state = reconcile([desired], session_id=kwargs["session_id"])
-                    if state.get("missing"):
-                        raise TwitchEventSubError("Optional EventSub subscription remains missing.")
-                    confirmed = state.get("matched") or state.get("created") or []
-                    if len(confirmed) != 1:
-                        raise TwitchEventSubError("Optional EventSub subscription was not confirmed.")
-                    value[event_type] = {"status": "enabled"}
+                    # Reconcile one optional contract at a time: a permanent
+                    # rejection must not roll back siblings already confirmed.
+                    # If a provider adapter explicitly reports a still-missing
+                    # outcome, retry only this contract once; successful
+                    # outcomes are never submitted again.
+                    state = None
+                    for attempt in range(2):
+                        if self._stop.is_set():
+                            raise TwitchEventSubShutdownError(
+                                "EventSub optional subscription setup stopped."
+                            )
+                        if isinstance(reconciliation_client, TwitchEventSubSubscriptionClient):
+                            state = reconcile(
+                                [desired], session_id=kwargs["session_id"],
+                                should_stop=self._stop.is_set,
+                            )
+                        else:
+                            state = reconcile([desired], session_id=kwargs["session_id"])
+                        outcomes = state.get("outcomes")
+                        if isinstance(outcomes, list):
+                            matches = [
+                                item for item in outcomes
+                                if isinstance(item, dict)
+                                and item.get("type") == desired["type"]
+                                and item.get("version") == desired["version"]
+                                and item.get("condition") == desired["condition"]
+                            ]
+                            if len(matches) != 1:
+                                raise TwitchEventSubError(
+                                    "Optional EventSub outcome was not uniquely confirmed."
+                                )
+                            outcome_status = matches[0].get("status")
+                            if outcome_status in {
+                                "matched", "created", "matched_after_conflict",
+                            }:
+                                confirmed = state.get("matched") or state.get("created") or []
+                                if state.get("missing") or len(confirmed) != 1:
+                                    raise TwitchEventSubError(
+                                        "Optional EventSub subscription was not confirmed."
+                                    )
+                                value[event_type] = {"status": "enabled"}
+                                break
+                            if outcome_status == "missing" and attempt == 0:
+                                continue
+                            raise TwitchEventSubError(
+                                "Optional EventSub subscription remains missing."
+                            )
+                        if state.get("missing"):
+                            if attempt == 0:
+                                continue
+                            raise TwitchEventSubError(
+                                "Optional EventSub subscription remains missing."
+                            )
+                        confirmed = state.get("matched") or state.get("created") or []
+                        if len(confirmed) != 1:
+                            raise TwitchEventSubError(
+                                "Optional EventSub subscription was not confirmed."
+                            )
+                        value[event_type] = {"status": "enabled"}
+                        break
                 except (TwitchEventSubAuthenticationError, TwitchEventSubTransientError,
                         TwitchEventSubShutdownError):
                     raise
