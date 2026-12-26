@@ -1,3 +1,7 @@
+## 2026-12-27 — Local signal result integration
+- Native signal send/wait actions now publish composable results through the shared step-result contract. Send exposes the signal name, delivery state and payload keys; wait exposes the received payload while preserving existing variable assignments.
+- Added focused service regression coverage for queued send/receive result propagation; tests not executed.
+
 ## 2026-12-27 — Native file, random and quote results
 - Native random-number actions now publish the generated value and mode; file/folder checks and file read/write actions publish bounded operation metadata; quote add/get publish quote details (excluding internal author IDs) through the common step-result contract.
 - Added focused random-result regression coverage; tests not executed.
