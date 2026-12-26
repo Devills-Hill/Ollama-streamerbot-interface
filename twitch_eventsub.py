@@ -3037,6 +3037,14 @@ class TwitchEventSubWebSocketClient:
                     }
             raise
         except TwitchEventSubShutdownError:
+            # The worker is terminating; release the single-flight claim so
+            # shutdown diagnostics cannot leave a retry looking in progress.
+            with self._status_lock:
+                if (session_id == self._session_id
+                        and session_generation == self._session_generation):
+                    self._required_chat_retry_state = {
+                        **retry, "status": "stopped", "next_retry_at": 0.0,
+                    }
             raise
         except Exception as exc:
             # Provider timeouts, rate limits and temporary Helix failures are
@@ -3159,6 +3167,17 @@ class TwitchEventSubWebSocketClient:
                         }
                 raise
             except TwitchEventSubShutdownError:
+                # Shutdown is terminal for this worker. Release its claims
+                # without scheduling retries that can no longer run.
+                with self._status_lock:
+                    if (session_id == self._session_id
+                            and session_generation == self._session_generation):
+                        for spec in due:
+                            key = (name, spec["type"])
+                            retry = self._optional_retry_state.get(key, {})
+                            self._optional_retry_state[key] = {
+                                **retry, "status": "stopped", "next_retry_at": 0.0,
+                            }
                 raise
             except Exception as exc:
                 # A provider failure must flow through the normal bounded
