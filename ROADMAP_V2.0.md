@@ -1,3 +1,6 @@
+## 2026-12-26 — Twitch required-chat retry visibility
+- Extended the native adapter's bounded EventSub diagnostics with required-chat retry status, attempt count and remaining delay. The provider registry projects only the valid `idle`/`scheduled`/`exhausted` states, and the dashboard now shows retry timing plus the latest recovery reason and timestamp. Tests not run.
+
 ## 2026-12-26 — Twitch EventSub dashboard transport health
 - Native provider health cards now surface the bounded EventSub transport state, socket shutdown/cleanup counts, worker liveness, close-error summary, and latest required-chat recovery outcome. Uses only the closed diagnostic projection already emitted by the registry. Tests not run.
 
