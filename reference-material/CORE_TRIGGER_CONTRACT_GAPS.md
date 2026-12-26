@@ -880,3 +880,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 P1 EventSub close-diagnostic regression coverage — added, unexecuted:** added adapter regressions for mixed-type sanitization, legacy scalar fallback, zero-count stale-field clearing, positive-count `UnknownError` fallback and diagnostics-reader `BaseException`; added ProviderRegistry regressions for consistent summaries, malformed/unsorted/duplicate/inconsistent lists and diagnostics-reader exceptions. These tests are intentionally not executed in functionality-first mode. Adapter/runtime behavior is unchanged; P1 verification remains deferred.
+
+
+**2026-12-26 P1 Streamer.bot lifecycle callback input hardening — implemented, untested:** the compatibility adapter's asynchronous status callback now accepts only exact, non-empty strings within the existing 128-character status bound before applying lifecycle mapping. Previously a malformed value could reach `startswith()` or status consumers, and a string subclass could execute overridden behavior at this shared boundary; the transport callback wrapper swallowed resulting exceptions, silently losing status publication. Added regressions for `None`, non-string values, empty/oversized strings and string subclasses, plus a valid reconnect transition. No tests/builds/compilation/browser/runtime checks were run.
