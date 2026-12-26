@@ -417,6 +417,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(entry["platform"], "unknown")
         runtime.native_action_service.shutdown()
 
+    def test_usage_analytics_isolated_from_unavailable_or_invalid_settings(self):
+        for settings_provider in (
+            lambda: (_ for _ in ()).throw(SystemExit("private analytics settings detail")),
+            lambda: ["invalid", "settings"],
+        ):
+            with self.subTest(provider=settings_provider):
+                runtime = self.make_runtime()
+                runtime.settings_provider = settings_provider
+                callback = Mock()
+                runtime._record_usage(callback, 1)
+                callback.assert_not_called()
+                runtime.native_action_service.shutdown()
+
     def test_runtime_chat_fails_closed_when_initial_output_settings_are_unavailable(self):
         for settings_provider in (
             lambda: (_ for _ in ()).throw(SystemExit("private settings backend detail")),
