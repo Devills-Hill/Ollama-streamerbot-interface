@@ -4834,3 +4834,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 optional EventSub partial recovery — implemented, untested:** optional subscription setup now consumes the reconciliation outcome ledger per exact type/version/condition. Confirmed contracts are retained and never resubmitted; only an explicitly `missing` contract receives one bounded retry. Permanent failures remain isolated to that event type, while authentication, transient and shutdown failures still abort session setup. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 EventSub reconnect handoff reconciliation — implemented, untested:** after a replacement WebSocket receives its welcome, the client now reconciles required and optional subscription contracts against the new session before retiring the old socket. Twitch-transferred subscriptions are confirmed from inventory; missing contracts are restored through existing bounded reconciliation, and optional failures retain per-type isolation. A failed required reconciliation does not publish the replacement as connected. No tests/builds/compilation/browser/live-provider checks were run.
