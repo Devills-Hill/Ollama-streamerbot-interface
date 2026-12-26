@@ -55,7 +55,7 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
         json_operands = None
         if json_start >= 0:
             json_candidate = argument_text[json_start:].lstrip()
-            looks_like_json_form = bool(re.match(r'^\\[\\s*(?:["\\]]|$)', json_candidate))
+            looks_like_json_form = bool(re.match(r'^\[\s*(?:["\]]|$)', json_candidate))
             try:
                 parsed_operands = json.loads(json_candidate)
             except (TypeError, ValueError) as exc:
