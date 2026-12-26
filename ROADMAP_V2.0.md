@@ -5864,3 +5864,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native Action delivery claim capacity
 - Corrected router capacity accounting to count unique delivery/action claim keys rather than matching definition rows. Duplicate action IDs in a stale or malformed definition snapshot no longer cause false capacity exhaustion when the unique claim set fits.
 - Added a regression using duplicate definitions at the exact one-claim capacity boundary. Test execution pending.
+
+
+## 2026-12-26 — Native Action identity ambiguity fencing
+- Native event dispatch now excludes every action definition whose ID is duplicated in the captured snapshot. This keeps trigger matching and execution resolution bound to one unambiguous definition and prevents a matching row from accidentally dispatching a different row sharing its ID.
+- Added a service regression confirming ambiguous definitions produce no jobs and consume no delivery claims. Test added; not executed.
