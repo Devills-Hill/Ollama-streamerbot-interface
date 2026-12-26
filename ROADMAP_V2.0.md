@@ -1,3 +1,8 @@
+## 2026-12-26 — Operator review API for interrupted Native Actions
+- Added a bounded review snapshot exposing only opaque SHA-256 references plus safe action/queue/timestamp metadata; raw job IDs and provider delivery identities stay private.
+- Added durable, idempotent acknowledgement by opaque reference and a local API endpoint for listing/acknowledging. Acknowledgement changes review metadata only and never replays work; audit records contain counts only.
+- Focused tests not run; connected GitHub workflow does not provide a test runner.
+
 ## 2026-12-26 — Native Actions interrupted invocation visibility
 - NativeActionService health now summarizes durable invocation journal state counts and interrupted work, adds a degraded reason while interrupted invocations await review, and reports unavailable diagnostics without leaking job IDs or provider delivery identities.
 - Added regression coverage for restart reconciliation and unavailable-journal diagnostics. Tests were added but not executed.
