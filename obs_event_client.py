@@ -311,36 +311,45 @@ class OBSConnectionManager:
                 or len(connection_id) > 256):
             raise ValueError("OBS connection ID must be stable, non-empty text.")
         connection_id = connection_id.strip()
-        # Compare credentials without retaining a second plaintext copy.
         password_fingerprint = hashlib.sha256(password.encode("utf-8")).hexdigest()
         fingerprint = (host, port, password_fingerprint, connection_id)
         with self._lock:
             if self._fingerprint == fingerprint and self._client is not None:
                 return False
             previous = self._client
-            if previous is not None:
-                previous.stop(timeout=5.0)
-            client = self.client_factory(
-                host, port, password,
-                connection_id=connection_id,
-                on_event=self.on_event,
-                on_state=self._handle_state,
-            )
+            self._client = None
+            self._fingerprint = None
+        # Never join the client worker while holding the manager lock: state
+        # callbacks acquire this lock, and stop waits for those callbacks.
+        if previous is not None:
+            previous.stop(timeout=5.0)
+        client = self.client_factory(
+            host, port, password,
+            connection_id=connection_id,
+            on_event=self.on_event,
+            on_state=self._handle_state,
+        )
+        with self._lock:
             self._client = client
             self._fingerprint = fingerprint
             self._last_error = ""
-            try:
-                client.start()
-            except Exception:
-                self._client = None
-                self._fingerprint = None
-                raise
+        try:
+            client.start()
+        except Exception:
+            with self._lock:
+                if self._client is client:
+                    self._client = None
+                    self._fingerprint = None
+            raise
         return True
 
     def _handle_state(self, state: str, details: dict[str, Any]) -> None:
         if state == "reconnecting":
             with self._lock:
                 self._last_error = str(details.get("error", "ConnectionError"))[:80]
+                client = self._client
+                if client is not None and "generation" not in details:
+                    details = {**details, "generation": client.generation}
         elif state == "connected":
             with self._lock:
                 self._last_error = ""
@@ -356,6 +365,9 @@ class OBSConnectionManager:
             if client is None:
                 self._fingerprint = None
                 return
-            client.stop(timeout=5.0)
-            self._client = None
-            self._fingerprint = None
+        # The worker may be inside the state callback, which also needs _lock.
+        client.stop(timeout=5.0)
+        with self._lock:
+            if self._client is client:
+                self._client = None
+                self._fingerprint = None
