@@ -1010,3 +1010,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Manual EventSub recovery API contract:** expose `POST /api/v1/twitch/eventsub/retry` as an authenticated, mutation-origin-checked endpoint. Accept only optional `family` and `event_type` selectors with bounded allowlisted syntax. Route through runtime and provider adapter to the active WebSocket worker; return conflict for inactive sessions, not-found for unknown families and validation errors for malformed selectors. Emit an audit event for accepted scheduling. HTTP request threads must not perform provider reconciliation.
+
+
+**2026-12-26 EventSub dashboard contract:** runtime status must expose sanitized native EventSub diagnostics, including per-family/per-event optional subscription availability, retry state, handoff failure summary and broadcaster subscription state. Dashboard must provide individual, family and all-unavailable retry controls through the authenticated retry API; controls schedule work only and do not directly call Twitch or reconnect transport.
