@@ -972,11 +972,12 @@ function renderProviderRegistryHealth(runtime){
   let redemption="";
   if(reconciliation&&["stopped","waiting","healthy","degraded"].includes(reconciliation.state)){
    const result=reconciliation.last_result&&typeof reconciliation.last_result==="object"?reconciliation.last_result:null;
-   const lastRun=typeof reconciliation.last_run==="string"&&Number.isFinite(Date.parse(reconciliation.last_run))?" · last sync "+new Date(reconciliation.last_run).toLocaleString():"";
+   const lastRun=typeof reconciliation.last_run==="string"&&Number.isFinite(Date.parse(reconciliation.last_run))?" · last attempt "+new Date(reconciliation.last_run).toLocaleString():"";
+  const lastSuccess=typeof reconciliation.last_successful_run==="string"&&Number.isFinite(Date.parse(reconciliation.last_successful_run))?" · last successful sync "+new Date(reconciliation.last_successful_run).toLocaleString():" · no successful sync recorded";
    const outcome=result&&typeof result.error==="string"?result.error:
     result&&["checked","reconciled","unchanged","missing"].every(key=>Number.isInteger(result[key])&&result[key]>=0&&result[key]<=50)?
      "checked "+result.checked+", reconciled "+result.reconciled+", unchanged "+result.unchanged+", missing "+result.missing:"no result yet";
-   redemption="\n  Twitch redemption reconciliation: "+reconciliation.state+" · "+outcome+lastRun;
+   redemption="\n  Twitch redemption reconciliation: "+reconciliation.state+" · "+outcome+lastRun+lastSuccess;
   }
   return identity+" · "+state+" · last operation: "+operation+error+diagnostic+redemption;
  }).join("
