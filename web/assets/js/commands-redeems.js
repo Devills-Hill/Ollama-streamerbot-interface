@@ -14,6 +14,7 @@ function renderDispatchHealth(snapshot){
  const history=allowed(snapshot.history_status,["enabled","disabled","degraded"]);
  const dedupe=allowed(snapshot.dedupe_status,["healthy","degraded","disabled"]);
  const errors=count(snapshot.worker_error_count),depth=count(snapshot.queue_depth);
+ const capacity=count(snapshot.queue_capacity),dropped=count(snapshot.queue_dropped);
  const profiles=Array.isArray(snapshot.profiles)?snapshot.profiles:[];
  const blocked=profiles.reduce((total,item)=>total+(Number.isSafeInteger(item?.output_blocked)&&item.output_blocked>=0?item.output_blocked:0),0);
  const warnings=[];
@@ -22,7 +23,10 @@ function renderDispatchHealth(snapshot){
  if(history!=="enabled")warnings.push("history "+history);
  if(dedupe!=="healthy")warnings.push("dedupe "+dedupe);
  if(errors!=="0"&&errors!=="unknown")warnings.push(errors+" worker error(s)");
- node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+" pending · worker errors "+errors+" · output blocked "+blocked+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
+ if(dropped!=="0"&&dropped!=="unknown")warnings.push(dropped+" queue drop(s)");
+ const queuePressure=Number.isSafeInteger(snapshot.queue_depth)&&Number.isSafeInteger(snapshot.queue_capacity)&&snapshot.queue_capacity>0&&snapshot.queue_depth/snapshot.queue_capacity>=0.8;
+ if(queuePressure)warnings.push("queue near capacity");
+ node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+"/"+capacity+" pending · dropped "+dropped+" · worker errors "+errors+" · output blocked "+blocked+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
  node.dataset.health=warnings.length?"degraded":"healthy";
 }
 const api=window.api;
