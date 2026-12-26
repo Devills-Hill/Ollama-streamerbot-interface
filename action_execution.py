@@ -167,7 +167,40 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Argument value is invalid.")
         return None
 
+    def set_variable(config: Mapping[str, Any], context: ExecutionContext,
+                     cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "value"}:
+            return StepExecutionOutcome("Set Variable configuration is invalid.")
+        name = config.get("name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        try:
+            context.variables.set(name, config["value"])
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Variable value is invalid.")
+        return None
+
+    def increment_variable(config: Mapping[str, Any], context: ExecutionContext,
+                           cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) - {"name", "amount"} or "name" not in config:
+            return StepExecutionOutcome("Increment Variable configuration is invalid.")
+        name = config.get("name")
+        amount = config.get("amount", 1)
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        try:
+            context.variables.increment(name, amount)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Variable increment is invalid.")
+        return None
+
     registry.register("core.arguments.set-argument", set_argument)
+    registry.register("core.variables.set", set_variable)
+    registry.register("core.variables.increment", increment_variable)
 
 
 class ActionExecutionEngine:
