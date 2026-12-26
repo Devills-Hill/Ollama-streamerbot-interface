@@ -4183,6 +4183,22 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(client._session_generation, 2)
         self.assertFalse(client._session_ready)
 
+    def test_required_retry_due_reads_status_and_schedule_under_status_lock(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        class LockCheckedDict(dict):
+            def get(inner, key, default=None):
+                self.assertTrue(client._status_lock._is_owned())
+                return super(LockCheckedDict, inner).get(key, default)
+
+        client.required_subscription_status = LockCheckedDict({"status": "unavailable"})
+        client._required_chat_retry_state = LockCheckedDict({
+            "status": "scheduled", "next_retry_at": 10.0,
+        })
+        self.assertTrue(client._required_chat_retry_due(10.0))
+
     def test_subscribe_publishes_generation_and_session_before_provider_work(self):
         observed = []
         class BlockingSubscriptionClient:
