@@ -6605,7 +6605,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     if operation == "list" and set(payload).issubset({"operation", "page", "page_size", "cursor"}):
-                        if "cursor" in payload and ("page" in payload or "page_size" in payload):
+                        if "cursor" in payload and "page" in payload:
                             self.send_json(400, {"error": "Use either cursor traversal or page/page_size, not both."})
                             return
                         result = service.interrupted_invocation_review_snapshot(
