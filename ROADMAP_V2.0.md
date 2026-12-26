@@ -1,3 +1,7 @@
+## 2026-12-26 — Strict portable checkpoint verification
+- Removed the journal verifier's shallow checkpoint pre-check; portable assessment extraction is now the single validation gate for exact schema, timestamp, fingerprint, coverage and chain-prefix matching. Checkpoint mappings must be plain dictionaries, avoiding overridden mapping accessors during trust decisions.
+- Added regression coverage for a valid checkpoint beyond the exported assessment boundary, malformed fingerprints and a correctly re-fingerprinted but mismatched chain head. Checkpoint authenticity remains explicitly dependent on externally pinned provenance; a self-computed fingerprint is not a signature.
+
 ## 2026-12-26 — Fence portable assessments at the exported audit boundary
 - Portable audit assessment extraction now accepts an explicit verified sequence boundary. Export verification evaluates assessment membership and latest assertions only through the boundary captured in the export, so later audit entries cannot invalidate or rewrite the meaning of an older export.
 - Added regression coverage for post-export audit changes and invalid sequence bounds. Tests were added but not executed.
