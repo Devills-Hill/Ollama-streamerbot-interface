@@ -1,3 +1,7 @@
+## Subscription, reward-redemption and Shared Chat timestamp contract update — 2026-12-26
+
+A shared bounded EventSub timestamp validator now protects the native subscription, reward-redemption and Shared Chat raid paths. Subscription `metadata.message_timestamp` and reward `event.redeemed_at` remain required and must be parseable timezone-aware ISO-8601/RFC3339 values. Shared Chat `metadata.message_timestamp` remains optional for compatibility, but any supplied value is validated. All present values reject malformed dates, missing timezone offsets, control characters and unpaired surrogates. Regression cases were added but not executed. Commits: source `b737b2ecb20e746a4d8ddc9f46cffd8a3069fa50`; regression coverage `f2410940cc08bda57f1f88bdd401810160c65d9a`. Implemented — untested; exact-HEAD provider acceptance remains open.
+
 ## Ad-break start timestamp contract update — 2026-12-26
 
 The native `channel.ad_break.begin` normalizer now requires `started_at` to be a parseable timezone-aware ISO-8601 timestamp and rejects control characters/unpaired surrogates before exposing it as the normalized event time. Regression cases cover malformed, timezone-naive, impossible-calendar and control-character values; they were added but not executed. Commits: source `cff7753a74e0f145cf63d726c6783beb214943b1`; regression coverage `a6267633aabef3ea2089d465ada7dedc1f88c3bb`. Implemented — untested; exact-HEAD acceptance remains open.
