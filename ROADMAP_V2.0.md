@@ -1,3 +1,7 @@
+## 2026-12-26 — Commands & Redeems migration preview ownership
+- Migration previews now belong to the exact destination mapping and profile revision that initiated them. Editing a destination, refreshing inventory, or starting a newer preview invalidates older in-flight results and disables import until a fresh preview succeeds.
+- Added a focused UI contract regression test. Tests not run in this change.
+
 ## 2026-12-26 — Commands & Redeems mutation response ownership
 - Profile save/delete now always reconcile the authoritative backend revision and list, while editor visibility, selection state and status feedback are updated only if the initiating profile remains selected. Stale mutation errors no longer overwrite the newly selected profile's status.
 - Added a focused UI contract regression test. Tests not run in this change.
