@@ -1162,6 +1162,10 @@ class NativeTwitchProviderAdapter:
             and isinstance(moderation_scopes, list)
             and all(isinstance(scope, str) for scope in moderation_scopes)
             and MODERATION_SCOPE in moderation_scopes
+            and isinstance(moderation_grant.get("user_id"), str)
+            and moderation_grant["user_id"].isascii()
+            and moderation_grant["user_id"].isdecimal()
+            and 1 <= len(moderation_grant["user_id"]) <= 32
         )
 
         return [
