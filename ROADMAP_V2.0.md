@@ -5615,3 +5615,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Throttled durable-history write failures
 - Persistence now enforces the retry deadline for every dirty-state write, not just worker retries. A failed direct lifecycle/notification write establishes the five-second backoff, preventing repeated events from hammering a failing disk; the worker retries when due. Updated concurrency/backoff tests for the centralized deadline behavior.
 - Tests not run.
+
+- Follow-up: moved backoff ownership into the persistence writer itself. Both direct writes and worker retries now share the same deadline check; a failed write schedules the next attempt, while any successful atomic write clears it. Updated legacy cadence coverage to model real failed writes.
