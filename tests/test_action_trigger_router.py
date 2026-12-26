@@ -520,6 +520,55 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             self.event(text="!HELLO Ada", delivery_id="valid-native-command"), definition
         )), 1)
 
+
+    def test_chat_command_supports_multiple_aliases_and_preserves_legacy_command(self):
+        router = NativeActionTriggerRouter()
+        event = self.event(text="!summon Ada", delivery_id="command-alias-match")
+        self.assertEqual(len(router.route(event, [
+            action("aliases", "chat.command", config={"commands": ["!hello", "!summon"]}),
+        ])), 1)
+        self.assertEqual(len(router.route(
+            self.event(text="!HELLO Ada", delivery_id="command-alias-casefold"),
+            [action("aliases", "chat.command", config={"commands": ["!hello", "!summon"]})],
+        )), 1)
+        self.assertEqual(router.route(
+            self.event(text="!HELLO Ada", delivery_id="command-alias-sensitive"),
+            [action("aliases", "chat.command", config={
+                "commands": ["!hello", "!summon"], "case_sensitive": True,
+            })],
+        ), [])
+        self.assertEqual(len(router.route(
+            self.event(text="!Hello Ada", delivery_id="legacy-command-still-works"),
+            [action("legacy", "chat.command", config={"command": "!Hello"})],
+        )), 1)
+        self.assertEqual(len(router.route(
+            self.event(text="!summon Ada", delivery_id="alias-with-argument-filter"),
+            [action("alias-filtered", "chat.command", config={
+                "commands": ["!hello", "!summon"], "minimum_arguments": 1,
+                "argument_index": 0, "argument_equals": "Ada",
+            })],
+        )), 1)
+
+    def test_chat_command_aliases_reject_ambiguous_or_malformed_definitions(self):
+        invalid_configs = (
+            {"commands": []},
+            {"commands": ["!hello", "!hello"]},
+            {"commands": ["!hello", "!HELLO"]},
+            {"commands": ["!hello", "world"]},
+            {"commands": ["!hello", "!bad!"]},
+            {"commands": ["!hello"] * 26},
+            {"command": "!hello", "commands": ["!hi"]},
+            {"commands": "!hello"},
+        )
+        for index, config in enumerate(invalid_configs):
+            with self.subTest(config=config):
+                router = NativeActionTriggerRouter()
+                self.assertEqual(router.route(
+                    self.event(text="!hello Ada", delivery_id=f"invalid-alias-{index}"),
+                    [action("invalid-alias", "chat.command", config=config)],
+                ), [])
+                self.assertEqual(len(router._seen), 0)
+
     def test_chat_command_case_sensitive_and_message_filters_coexist(self):
         event = self.event(text="!Hello world")
         router = NativeActionTriggerRouter()
