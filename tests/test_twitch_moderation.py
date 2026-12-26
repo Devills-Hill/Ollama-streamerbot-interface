@@ -328,3 +328,24 @@ class TwitchModerationGrantStoreFailureTests(unittest.TestCase):
             client = TwitchModerationClient(root, "1001", oauth, session=session)
             self.assertEqual(client.ban_user("3003").status, "permanent_failure")
             session.post.assert_not_called()
+
+
+
+class TwitchModerationResponseCleanupTests(unittest.TestCase):
+    def test_close_exception_does_not_mask_verified_success(self):
+        with tempfile.TemporaryDirectory() as root:
+            save_twitch_credentials(root, {"client_id": "client-id", "client_secret": "secret"})
+            oauth = Mock()
+            oauth.store.status.return_value = {
+                "connected": True, "user_id": "2002", "scopes": [MODERATION_SCOPE]
+            }
+            oauth.get_valid_access_token.return_value = "access-token"
+            response = FakeResponse(200, {"data": [{
+                "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
+            }]})
+            response.close = Mock(side_effect=RuntimeError("transport cleanup failed"))
+            session = Mock()
+            session.post.return_value = response
+            client = TwitchModerationClient(root, "1001", oauth, session=session)
+            self.assertEqual(client.timeout_user("3003", 60).status, "sent")
+            response.close.assert_called_once()
