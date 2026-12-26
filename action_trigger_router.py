@@ -330,6 +330,26 @@ class NativeActionTriggerRouter:
                         key: value for key, value in follow_identity.items()
                         if isinstance(value, str) and value
                     })
+                elif event.event_type == "channel.raid":
+                    # Incoming raids use the same common Twitch identity
+                    # variables, with the destination as broadcaster and the
+                    # source channel as the event user. The legacy trigger's
+                    # page-local variable is the validated viewer count.
+                    raid_identity = {
+                        "broadcastUser": event.data.get("to_broadcaster_user_name"),
+                        "broadcastUserName": event.data.get("to_broadcaster_user_login"),
+                        "broadcastUserId": event.data.get("to_broadcaster_user_id"),
+                        "user": event.data.get("from_broadcaster_user_name"),
+                        "userName": event.data.get("from_broadcaster_user_login"),
+                        "userId": event.data.get("from_broadcaster_user_id"),
+                        "userType": "twitch",
+                        "viewers": event.data.get("viewers"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in raid_identity.items()
+                        if (isinstance(value, str) and value)
+                        or (key == "viewers" and type(value) is int and value >= 0)
+                    })
                 if event.event_type in {"quote.added", "quote.shown"}:
                     quote = event.data.get("quote")
                     if not isinstance(quote, Mapping):
