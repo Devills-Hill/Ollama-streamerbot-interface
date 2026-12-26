@@ -212,7 +212,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 self.closed = False
             def iter_content(self, chunk_size=4096):
                 yield json.dumps({"data": [{
-                    "id": "redemption-1", "reward_id": "another-reward",
+                    "id": "redemption-1", "reward": {"id": "another-reward"},
                     "status": "FULFILLED",
                 }]}).encode()
             def close(self):
