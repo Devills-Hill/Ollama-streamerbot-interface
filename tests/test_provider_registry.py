@@ -497,6 +497,34 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.disconnect.assert_not_called()
         self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
 
+    def test_removed_adapter_lifecycle_reporter_cannot_mutate_replacement(self):
+        from provider_contracts import ProviderLifecycleState
+
+        registry = ProviderRegistry()
+        original = self.make_adapter()
+        identity = registry.register(original)
+        original.is_connected = True
+        registry.connect(identity)
+        original_generation = registry.lifecycle_generation(identity, adapter=original)
+        stale_reporter = registry.lifecycle_reporter(
+            identity, adapter=original, operation_generation=original_generation,
+        )
+
+        self.assertTrue(registry.unregister(identity))
+        self.assertIsNone(registry.get(identity))
+
+        replacement = self.make_adapter()
+        replacement.identity = identity
+        replacement.is_connected = True
+        registry.register(replacement)
+        registry.connect(identity)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+
+        self.assertFalse(stale_reporter(ProviderLifecycleState.REGISTERED))
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+        self.assertIs(registry.get(identity), replacement)
+        replacement.disconnect.assert_not_called()
+
     def test_unregister_retains_registration_when_disconnect_fails(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
