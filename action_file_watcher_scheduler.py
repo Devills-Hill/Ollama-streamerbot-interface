@@ -203,10 +203,12 @@ class NativeActionFileWatcherScheduler:
                            for key in ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type"))
                     or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
                     or (record["job_id"] is not None and
-                        (not isinstance(record["job_id"], str) or len(record["job_id"]) > 256))
+                        (not isinstance(record["job_id"], str) or not record["job_id"] or len(record["job_id"]) > 256))
                     or type(record["created_at_ns"]) is not int or record["created_at_ns"] < 0
-                    or (record["reviewed_at_ns"] is not None and (type(record["reviewed_at_ns"]) is not int or record["reviewed_at_ns"] < 0))
+                    or (record["reviewed_at_ns"] is not None and
+                        (type(record["reviewed_at_ns"]) is not int or record["reviewed_at_ns"] < record["created_at_ns"]))
                     or (record["status"] == "reviewed_unknown") != (record["reviewed_at_ns"] is not None)
+                    or (record["status"] == "admitted") != (record["job_id"] is not None)
                     or record["event_id"] in records):
                 raise ValueError("Watcher delivery outbox record is invalid or duplicated.")
             records[record["event_id"]] = dict(record)
@@ -333,7 +335,8 @@ class NativeActionFileWatcherScheduler:
                     or (record["job_id"] is not None and
                         (not isinstance(record["job_id"], str) or not record["job_id"] or len(record["job_id"]) > 256))
                     or type(record["created_at_ns"]) is not int or record["created_at_ns"] < 0
-                    or (reviewed_at is not None and (type(reviewed_at) is not int or reviewed_at < 0))
+                    or (reviewed_at is not None and
+                        (type(reviewed_at) is not int or reviewed_at < record["created_at_ns"]))
                     or (record["status"] == "reviewed_unknown") != (reviewed_at is not None)
                     or (record["status"] == "admitted") != (record["job_id"] is not None)
                     or record["event_id"] in seen):
