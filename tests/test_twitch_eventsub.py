@@ -4152,6 +4152,28 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(client.required_subscription_status["status"], "unavailable")
 
 
+class TwitchEventSubSessionPublicationTests(unittest.TestCase):
+    def test_subscribe_publishes_generation_and_session_before_provider_work(self):
+        observed = []
+        class BlockingSubscriptionClient:
+            def subscribe_chat_messages(inner, **kwargs):
+                observed.append((client._session_id, client._session_generation))
+                raise RuntimeError("expected test interruption")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=BlockingSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 4
+        with self.assertRaises(RuntimeError):
+            client._subscribe("new-session")
+        self.assertEqual(observed, [("new-session", 5)])
+        self.assertEqual(client._session_id, "new-session")
+        self.assertEqual(client._session_generation, 5)
+        self.assertEqual(client.optional_subscription_status, {})
+
+
 class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
     def test_retirement_reports_close_exception_and_allows_retry(self):
         class FlakySocket:
