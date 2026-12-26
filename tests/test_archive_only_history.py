@@ -39,6 +39,11 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
                 limit=1, offset=1, expected_snapshot=first["snapshot_token"]
             )
             self.assertEqual(second["records"][0]["idempotency_key"], "provider:one")
+            with self.assertRaisesRegex(ValueError, "changed while browsing"):
+                journal.list_archive_only_invocations(
+                    limit=1, offset=1, status_filter="terminal",
+                    expected_snapshot=first["snapshot_token"]
+                )
 
     def test_archive_history_rejects_snapshot_after_journal_changes(self):
         with tempfile.TemporaryDirectory() as directory:
