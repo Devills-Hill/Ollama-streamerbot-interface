@@ -173,9 +173,27 @@ function initNativeRewardEditor(){
    const result=await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify(body)});
    const reward=result.reward;
    rewardDraftDirty=false;
-   await load();
+   await load(true);
    if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId){state.textContent=(action==="create"?"Created ":"Updated ")+reward.title+" ("+reward.id+").";setFields(reward);}
-  }catch(error){if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId)state.textContent="Twitch did not confirm the reward change. Refresh discovery before retrying. "+error.message;}
+  }catch(error){
+   if(editorToken===rewardEditorToken&&broadcasterId===nativeBroadcasterId){
+    state.textContent="Reward change acknowledgement was not confirmed. Checking Twitch's reward catalog…";
+    try{
+     await load(true);
+     if(editorToken!==rewardEditorToken||broadcasterId!==nativeBroadcasterId)return;
+     const observed=redeems.find(item=>item.id===rewardId);
+     if(action==="update"&&observed&&observed.title===fields.title&&observed.cost===fields.cost
+       &&observed.prompt===fields.prompt&&observed.background_color===fields.background_color
+       &&observed.is_enabled===fields.is_enabled&&observed.is_user_input_required===fields.is_user_input_required
+       &&observed.should_redemptions_skip_request_queue===fields.should_redemptions_skip_request_queue){
+      setFields(observed,true);state.textContent="Twitch confirms the reward update despite the missing acknowledgement.";
+     }else{
+      state.textContent="Twitch's refreshed catalog does not confirm this change. Review the reward before attempting another update. "+error.message;
+      if(observed)setFields(observed,true);
+     }
+    }catch(recoveryError){state.textContent="Reward change outcome remains unknown; catalog verification failed. Do not retry blindly. "+recoveryError.message;}
+   }
+  }
   finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;}
  };
  create.onclick=()=>submit("create");update.onclick=()=>submit("update");clear.onclick=()=>setFields(null);
@@ -186,9 +204,20 @@ function initNativeRewardEditor(){
   busy=true;remove.disabled=true;state.textContent="Waiting for Twitch deletion confirmation…";
   try{
    await api("/api/v1/commands-redeems/rewards",{method:"POST",body:JSON.stringify({action:"delete",reward_id:rewardId})});
-   rewardDraftDirty=false;nativeRewardId="";await load();
-   if(nativeRewardId===broadcasterId){setFields(null,true);state.textContent="Deleted Twitch reward "+rewardTitle+".";}
-  }catch(error){state.textContent="Twitch did not confirm reward deletion. Refresh discovery before retrying. "+error.message;}
+   rewardDraftDirty=false;nativeRewardId="";await load(true);
+   if(nativeBroadcasterId===broadcasterId){setFields(null,true);state.textContent="Deleted Twitch reward "+rewardTitle+".";}
+  }catch(error){
+   if(broadcasterId===nativeBroadcasterId){
+    state.textContent="Deletion acknowledgement was not confirmed. Checking Twitch's reward catalog…";
+    try{
+     await load(true);
+     if(broadcasterId!==nativeBroadcasterId)return;
+     const remaining=redeems.find(item=>item.id===rewardId);
+     if(remaining){setFields(remaining,true);state.textContent="Twitch still lists this reward. It was not confirmed deleted; review its current state before retrying. "+error.message;}
+     else{setFields(null,true);state.textContent="Twitch no longer lists reward "+rewardTitle+". Deletion is confirmed despite the missing acknowledgement.";}
+    }catch(recoveryError){state.textContent="Reward deletion outcome remains unknown; catalog verification failed. Do not retry blindly. "+recoveryError.message;}
+   }
+  }
   finally{busy=false;create.disabled=!nativeBroadcasterId;update.disabled=!nativeBroadcasterId||!nativeRewardId;remove.disabled=!nativeBroadcasterId||!nativeRewardId;}
  };
  section._setReward=setFields;
