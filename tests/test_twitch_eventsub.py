@@ -506,6 +506,14 @@ class TwitchEventSubTests(unittest.TestCase):
         })}
         with self.assertRaises(TwitchEventSubError):
             normalize_reward_redemption_notification(broken, broadcaster_user_id="channel-1")
+        for timestamp in ("not-a-timestamp", "2026-12-23T12:15:00",
+                          "2026-02-30T12:15:00Z", "2026-12-23T12:15:00Z\\n"):
+            invalid_timestamp = json.loads(json.dumps(frame))
+            invalid_timestamp["payload"]["event"]["redeemed_at"] = timestamp
+            with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(
+                    invalid_timestamp, broadcaster_user_id="channel-1",
+                )
 
     def test_reward_redemption_update_notification_is_normalized(self):
         from twitch_eventsub import (
@@ -714,6 +722,22 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["from_broadcaster_user_id"], "raider-1")
         self.assertEqual(event.data["viewers"], 37)
         self.assertNotIn("system_message", event.data)
+
+    def test_shared_chat_raid_rejects_malformed_optional_timestamp(self):
+        for timestamp in ("", "not-a-timestamp", "2026-12-25T12:00:00",
+                          "2026-02-30T12:00:00Z", "2026-12-25T12:00:00Z\\n"):
+            frame = {"metadata": {
+                "message_id": "shared-raid-delivery", "message_type": "notification",
+                "subscription_type": "channel.chat.notification", "message_timestamp": timestamp,
+            }, "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "notice_type": "shared_chat_raid",
+                "shared_chat_raid": {
+                    "user_id": "raider-1", "user_login": "raider",
+                    "user_name": "Raider", "viewer_count": 37,
+                },
+            }}}
+            with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
+                normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
 
     def test_shared_chat_raid_rejects_non_string_notice_type_without_type_error(self):
         for notice_type in (None, True, 1, [], {}):
@@ -1366,10 +1390,14 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_subscription_notification(invalid_tier, broadcaster_user_id="channel-1")
 
-        invalid_timestamp = json.loads(json.dumps(base))
-        invalid_timestamp["metadata"]["message_timestamp"] = "x" * 81
-        with self.assertRaises(TwitchEventSubError):
-            normalize_subscription_notification(invalid_timestamp, broadcaster_user_id="channel-1")
+        for timestamp in (
+            "x" * 81, "", "not-a-timestamp", "2026-12-24T12:10:00",
+            "2026-02-30T12:10:00Z", "2026-12-24T12:10:00Z\\n",
+        ):
+            invalid_timestamp = json.loads(json.dumps(base))
+            invalid_timestamp["metadata"]["message_timestamp"] = timestamp
+            with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
+                normalize_subscription_notification(invalid_timestamp, broadcaster_user_id="channel-1")
 
     def test_broadcaster_subscription_failure_does_not_break_bot_eventsub(self):
         class FailingBroadcasterSubscriptions:
