@@ -27,6 +27,9 @@ class NativeActionTimerScheduler:
         self.poll_seconds = float(poll_seconds)
         self._lock = threading.RLock()
         self._tick_lock = threading.Lock()
+        # Serializes final queue admission against stop/restart without holding
+        # the diagnostics/state lock across integration callbacks.
+        self._admission_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._deadlines: dict[tuple[str, str], float] = {}
@@ -193,8 +196,16 @@ class NativeActionTimerScheduler:
                             still_current = expected_generation == self._generation and not self._stop.is_set()
                         return still_current and allowed
                     try:
-                        if not self._stop.is_set():
-                            self.submit(action_id, safety_check=timer_safety_check, context=context)
+                        # Stop/restart must not race the final admission check.
+                        # Keep this lock separate from _lock so callbacks can
+                        # still inspect scheduler diagnostics while submitting.
+                        with self._admission_lock:
+                            with self._lock:
+                                admission_current = (
+                                    generation == self._generation and not self._stop.is_set()
+                                )
+                            if admission_current:
+                                self.submit(action_id, safety_check=timer_safety_check, context=context)
                     except BaseException as exc:
                         # Submission may have admitted the job before the
                         # integration raised. Treat the outcome as ambiguous:
@@ -219,9 +230,11 @@ class NativeActionTimerScheduler:
         # Python integers are arbitrary precision and always finite. Avoid
         # converting them to float before applying the existing join clamp:
         # sufficiently large integers otherwise raise OverflowError.
-        with self._lock:
-            thread = self._thread
-            self._stop.set()
+        # Fence the final submit boundary before invalidating this generation.
+        with self._admission_lock:
+            with self._lock:
+                thread = self._thread
+                self._stop.set()
         if thread and thread is not threading.current_thread():
             thread.join(max(0.0, min(numeric_timeout, 5.0)))
         with self._lock:
