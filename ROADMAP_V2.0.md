@@ -1,3 +1,6 @@
+## 2026-12-27 — Core JSON array concatenation
+- Added `core.json.array-concat` to combine two source arrays into a new destination with strict config/type validation, 16 KB output cap, cancellation and structured result. Integrated persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
+
 ## 2026-12-27 — Core JSON array removal
 - Added `core.json.array-remove` with strict existing-index validation, bounded JSON serialization, copy-on-write semantics, cancellation handling and structured results. Integrated persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
 
