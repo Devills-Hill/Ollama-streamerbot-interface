@@ -91,6 +91,7 @@ def _write(path: Path, schedule: dict) -> None:
         raise ValueError("Backup schedule parent must be a real directory.") from error
     temporary = f".backup-schedule-{secrets.token_hex(12)}.tmp"
     descriptor = -1
+    temporary_identity = None
     replaced = False
     try:
         pinned = os.fstat(directory_fd)
@@ -104,6 +105,10 @@ def _write(path: Path, schedule: dict) -> None:
             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
             0o600, dir_fd=directory_fd,
         )
+        temporary_stat = os.fstat(descriptor)
+        if not stat.S_ISREG(temporary_stat.st_mode) or temporary_stat.st_nlink != 1:
+            raise OSError("Backup schedule temporary file failed identity checks.")
+        temporary_identity = (temporary_stat.st_dev, temporary_stat.st_ino)
         payload = (json.dumps(
             {"schema_version": _SCHEMA_VERSION, **schedule},
             indent=2, sort_keys=True,
@@ -121,6 +126,12 @@ def _write(path: Path, schedule: dict) -> None:
         os.fsync(descriptor)
         os.close(descriptor)
         descriptor = -1
+        # Ensure the temporary name still identifies the descriptor that was
+        # written and synced before publishing it.
+        temporary_named = os.stat(temporary, dir_fd=directory_fd, follow_symlinks=False)
+        if (not stat.S_ISREG(temporary_named.st_mode) or temporary_named.st_nlink != 1
+                or (temporary_named.st_dev, temporary_named.st_ino) != temporary_identity):
+            raise RuntimeError("Backup schedule temporary file was substituted before publication.")
         # Detect a detached/replaced configured directory before publication.
         named = os.stat(path.parent, follow_symlinks=False)
         if (not stat.S_ISDIR(named.st_mode)
@@ -145,7 +156,12 @@ def _write(path: Path, schedule: dict) -> None:
                 except OSError:
                     pass
             try:
-                os.unlink(temporary, dir_fd=directory_fd)
+                temporary_named = os.stat(
+                    temporary, dir_fd=directory_fd, follow_symlinks=False
+                )
+                if (stat.S_ISREG(temporary_named.st_mode) and temporary_named.st_nlink == 1
+                        and (temporary_named.st_dev, temporary_named.st_ino) == temporary_identity):
+                    os.unlink(temporary, dir_fd=directory_fd)
             except OSError:
                 pass
             raise
