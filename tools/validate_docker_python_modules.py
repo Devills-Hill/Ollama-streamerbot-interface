@@ -55,6 +55,39 @@ def _is_copied(path: str, copied: set[str]) -> bool:
     )
 
 
+def _module_candidates(root: Path, module: str) -> tuple[str, ...]:
+    """Return local source files for a dotted module, including package initializers."""
+    parts = module.split(".")
+    candidates: list[str] = []
+    for end in range(1, len(parts) + 1):
+        dotted = ".".join(parts[:end])
+        stem = dotted.replace(".", "/")
+        module_file = stem + ".py"
+        package_init = stem + "/__init__.py"
+        candidate = module_file if (root / module_file).is_file() else (
+            package_init if (root / package_init).is_file() else None
+        )
+        if candidate is not None:
+            candidates.append(candidate)
+    return tuple(candidates)
+
+
+def _relative_import_name(source: str, level: int, module: str | None) -> str | None:
+    """Resolve an AST relative import against the source file's package."""
+    path = PurePosixPath(source)
+    package_parts = list(path.parent.parts)
+    if path.name == "__init__.py":
+        pass
+    elif package_parts:
+        package_parts.pop()
+    if level < 1 or level > len(package_parts) + 1:
+        return None
+    base = package_parts[: len(package_parts) - level + 1]
+    if module:
+        base.extend(module.split("."))
+    return ".".join(base) if base else None
+
+
 def missing_startup_modules(
     root: Path,
     startup: tuple[str, ...] = ("webapp.py", "headless_runtime.py"),
@@ -82,9 +115,18 @@ def missing_startup_modules(
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                modules.add(node.module)
-                if node.module != "*":
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    resolved = _relative_import_name(relative, node.level, node.module)
+                    if resolved:
+                        modules.add(resolved)
+                        modules.update(
+                            resolved + "." + alias.name
+                            for alias in node.names
+                            if alias.name != "*"
+                        )
+                elif node.module:
+                    modules.add(node.module)
                     modules.update(
                         node.module + "." + alias.name
                         for alias in node.names
@@ -92,16 +134,7 @@ def missing_startup_modules(
                     )
 
         for module in modules:
-            parts = module.split(".")
-            for end in range(1, len(parts) + 1):
-                dotted = ".".join(parts[:end])
-                module_file = dotted.replace(".", "/") + ".py"
-                package_init = dotted.replace(".", "/") + "/__init__.py"
-                candidate = module_file if (root / module_file).is_file() else (
-                    package_init if (root / package_init).is_file() else None
-                )
-                if candidate is None:
-                    continue
+            for candidate in _module_candidates(root, module):
                 if candidate not in visited:
                     pending.append(candidate)
                 if not _is_copied(candidate, copied):
