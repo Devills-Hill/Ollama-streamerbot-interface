@@ -4276,6 +4276,30 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
 
 
 class TwitchEventSubSessionPublicationTests(unittest.TestCase):
+    def test_manual_required_chat_retry_can_recover_blocked_authorization_state(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 456.0,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 4
+        client._session_ready = True
+        client._thread = object()
+        client._required_chat_spec = {"type": CHAT_MESSAGE_TYPE, "version": "1"}
+        client.required_subscription_status = {"status": "unavailable"}
+        client._required_chat_retry_state = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "blocked",
+        }
+        result = client.retry_optional_subscriptions(required_chat=True)
+        self.assertEqual(result, {
+            "scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": "",
+        })
+        self.assertEqual(client._required_chat_retry_state, {
+            "attempts": 0, "next_retry_at": 456.0, "status": "manual_pending",
+        })
+        self.assertTrue(client._optional_retry_wakeup.is_set())
+
     def test_manual_retry_is_rejected_until_session_subscriptions_finish(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
