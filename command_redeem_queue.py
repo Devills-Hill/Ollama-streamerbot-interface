@@ -47,12 +47,19 @@ class BoundedDispatchQueue:
     def submit(self, provider_event_id: str, profile: dict[str, Any],
                context: dict[str, Any]) -> tuple[bool, str]:
         """Never block the WebSocket reader; unknown IDs and full queues fail closed."""
-        if (not isinstance(provider_event_id, str) or not provider_event_id.strip()
-                or len(provider_event_id) > 256):
+        if (type(provider_event_id) is not str or not provider_event_id
+                or len(provider_event_id) > 256
+                or provider_event_id != provider_event_id.strip()
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in provider_event_id)):
             return False, "provider_event_id_required"
         if not isinstance(profile, dict) or not isinstance(context, dict):
             return False, "invalid_envelope"
-        event_id = provider_event_id.strip()
+        # Preserve the provider's canonical identity byte-for-byte. Trimming
+        # here could merge distinct malformed IDs or make release_event_id()
+        # address a different key from the one actually admitted.
+        event_id = provider_event_id
         with self._lock:
             if event_id in self._seen or event_id in self._pending:
                 return False, "duplicate"
@@ -76,7 +83,12 @@ class BoundedDispatchQueue:
 
     def release_event_id(self, provider_event_id: str) -> bool:
         """Allow a transiently failed delivery to be submitted again."""
-        if not isinstance(provider_event_id, str) or not provider_event_id:
+        if (type(provider_event_id) is not str or not provider_event_id
+                or len(provider_event_id) > 256
+                or provider_event_id != provider_event_id.strip()
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF
+                       for char in provider_event_id)):
             return False
         with self._lock:
             if provider_event_id not in self._seen:
