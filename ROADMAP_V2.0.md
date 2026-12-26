@@ -6144,3 +6144,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Optional subscription health visibility
 - Connected EventSub diagnostics now distinguish unavailable optional contracts with blocked authorization, exhausted retries, or no active retry from a healthy session. Blocked contracts surface an operator attention state; exhausted/unmanaged failures surface degraded health. Added regression coverage; tests not executed.
+
+
+## 2026-12-26 — Required chat recovery operator visibility
+- EventSub connection health now distinguishes required-chat authorization blocks, exhausted retry budgets and shutdown-stopped retries, with actionable operator guidance. Retry scheduler diagnostics expose the required-chat retry state directly, matching optional-subscription visibility.
+- Added focused regressions for blocked and exhausted required-chat health classification. Tests added; not executed.
