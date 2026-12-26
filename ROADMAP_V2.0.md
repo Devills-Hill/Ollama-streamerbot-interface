@@ -4945,3 +4945,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub recovery JSON backup/restore — implemented, untested:** history panel supports versioned JSON export and validated JSON import (1 MB/128-record limits). Imported records are sanitized and displayed as a browser-local overlay alongside live server history; import never mutates the server archive. CSV and JSON exports honor active scope/date/outcome filters. Verification remains deferred.
+\n\n**2026-12-26 Persistent imported EventSub history — implemented, untested:** validated imported recovery records now persist in browser localStorage across page reloads. Re-import replaces the existing imported set; a dedicated clear control removes only browser-imported records after confirmation. Storage errors degrade to page-session-only behavior with a visible notice. Live server history remains untouched. Verification remains deferred.\n
