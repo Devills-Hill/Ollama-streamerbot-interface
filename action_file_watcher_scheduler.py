@@ -86,6 +86,16 @@ class NativeActionFileWatcherScheduler:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 raise RuntimeError("Another process already owns this file-watcher state directory.") from exc
+            # Verify that the pathname still names the inode we actually locked.
+            # Otherwise an unlink/replace while waiting could split cooperating
+            # schedulers across two different lock inodes.
+            path_info = os.stat(self._process_lock_path, follow_symlinks=False)
+            locked_info = os.fstat(fd)
+            if ((path_info.st_dev, path_info.st_ino) != (locked_info.st_dev, locked_info.st_ino)
+                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1
+                    or (os.name == "posix" and
+                        (path_info.st_uid != os.geteuid() or stat.S_IMODE(path_info.st_mode) & 0o077))):
+                raise RuntimeError("Watcher process lock path changed or became unsafe during acquisition.")
             self._process_lock_fd = fd
             fd = -1
         finally:
