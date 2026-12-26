@@ -330,6 +330,26 @@ class NativeActionTriggerRouter:
                         key: value for key, value in follow_identity.items()
                         if isinstance(value, str) and value
                     })
+                elif event.event_type in {
+                    "channel.subscribe", "channel.subscription.gift",
+                    "channel.subscription.message", "channel.subscription.end",
+                }:
+                    # Subscription EventSub records identify the broadcaster
+                    # and, where Twitch supplies one, the subscriber/gifter.
+                    # Anonymous gifts intentionally expose no fabricated user.
+                    subscription_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name"),
+                        "broadcastUserName": event.data.get("broadcaster_user_login"),
+                        "broadcastUserId": event.data.get("broadcaster_user_id"),
+                        "user": event.data.get("user_name"),
+                        "userName": event.data.get("user_login"),
+                        "userId": event.data.get("user_id"),
+                        "userType": "twitch",
+                    }
+                    action_arguments.update({
+                        key: value for key, value in subscription_identity.items()
+                        if isinstance(value, str) and value
+                    })
                 elif event.event_type == "channel.raid":
                     # Incoming raids use the same common Twitch identity
                     # variables, with the destination as broadcaster and the
