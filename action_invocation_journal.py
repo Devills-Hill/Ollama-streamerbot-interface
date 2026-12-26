@@ -996,6 +996,54 @@ class ActionInvocationJournal:
             return {"acknowledged": [item["job_id"] for item in selected],
                     "revision": doc["revision"], "replayed": False}
 
+    def interrupted_review_snapshot(self) -> dict[str, Any]:
+        """Return bounded operator metadata keyed only by opaque, non-reversible references."""
+        with self._guard():
+            doc = self._read()
+            records = []
+            for item in doc["records"]:
+                if item["status"] != "interrupted":
+                    continue
+                reference = hashlib.sha256(("native-action-review:" + item["job_id"]).encode("utf-8")).hexdigest()
+                records.append({"reference": reference, "action_id": item["action_id"],
+                    "queue_id": item["queue_id"], "created_at": item["created_at"],
+                    "updated_at": item["updated_at"], "acknowledged": "acknowledged_at" in item,
+                    "acknowledged_at": item.get("acknowledged_at")})
+            records.sort(key=lambda item: (item["updated_at"], item["reference"]), reverse=True)
+            return {"status": "healthy", "revision": doc["revision"],
+                    "records": records[:100], "truncated": len(records) > 100, "replayed": False}
+
+    def acknowledge_interrupted_references(self, references: list[str]) -> dict[str, Any]:
+        """Acknowledge opaque review references; never schedules or replays work."""
+        if (not isinstance(references, list) or not 1 <= len(references) <= 100
+                or any(not isinstance(value, str) or len(value) != 64
+                       or any(ch not in "0123456789abcdef" for ch in value) for value in references)
+                or len(set(references)) != len(references)):
+            raise ValueError("Select between 1 and 100 unique valid review references.")
+        with self._guard():
+            doc = self._read()
+            by_reference = {hashlib.sha256(("native-action-review:" + item["job_id"]).encode("utf-8")).hexdigest(): item
+                for item in doc["records"] if item["status"] == "interrupted"}
+            selected = []
+            for reference in references:
+                item = by_reference.get(reference)
+                if item is None:
+                    raise ValueError("Only retained interrupted invocations can be acknowledged.")
+                selected.append(item)
+            changed = False
+            now = _now()
+            for item in selected:
+                if "acknowledged_at" not in item:
+                    item["acknowledged_at"] = now
+                    changed = True
+            if changed:
+                if doc["revision"] >= 2**63 - 1:
+                    raise OSError("Invocation journal revision is exhausted.")
+                doc["revision"] += 1
+                self._write(doc)
+            return {"acknowledged_count": len(selected), "revision": doc["revision"],
+                    "replayed": False, "state_changed": changed}
+
     def inspect_configured_idempotency_archive(self) -> dict[str, Any]:
         """Inspect the installed external archive without changing either store."""
         if self.idempotency_archive_path is None:
