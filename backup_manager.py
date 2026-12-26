@@ -327,6 +327,7 @@ def create_backup(data_dir: Path) -> dict:
     except OSError as error:
         raise ValueError("Backup destination must be a real directory, not a symbolic link.") from error
     temporary_name = None
+    temporary_identity = None
     archive_stream = None
     replaced = False
     try:
@@ -359,6 +360,11 @@ def create_backup(data_dir: Path) -> dict:
                 break
             else:
                 raise RuntimeError("Could not allocate a unique temporary backup archive.")
+            temporary_stat = os.fstat(descriptor)
+            if not stat.S_ISREG(temporary_stat.st_mode) or temporary_stat.st_nlink != 1:
+                os.close(descriptor)
+                raise RuntimeError("Temporary backup archive must be a singly-linked regular file.")
+            temporary_identity = (temporary_stat.st_dev, temporary_stat.st_ino)
             archive_stream = os.fdopen(descriptor, "w+b")
 
             class BoundedArchiveWriter:
@@ -447,14 +453,26 @@ def create_backup(data_dir: Path) -> dict:
                 info.mode = 0o600
                 archive.addfile(info, io.BytesIO(encoded))
             archive_stream.flush()
-            if not stat.S_ISREG(os.fstat(archive_stream.fileno()).st_mode):
-                raise ValueError("Temporary backup archive must be a regular file.")
+            completed_temp_stat = os.fstat(archive_stream.fileno())
+            if (not stat.S_ISREG(completed_temp_stat.st_mode)
+                    or completed_temp_stat.st_nlink != 1
+                    or (completed_temp_stat.st_dev, completed_temp_stat.st_ino) != temporary_identity):
+                raise ValueError("Temporary backup archive identity changed during preparation.")
             archive_stream.seek(0)
             _validate_archive(archive_stream)
             archive_stream.flush()
             os.fsync(archive_stream.fileno())
             archive_stream.close()
             archive_stream = None
+            # Bind the temporary name to the file descriptor that was written
+            # and validated before allowing that name to be published.
+            current_temp_stat = os.stat(
+                temporary_name, dir_fd=directory_descriptor, follow_symlinks=False
+            )
+            if (not stat.S_ISREG(current_temp_stat.st_mode)
+                    or current_temp_stat.st_nlink != 1
+                    or (current_temp_stat.st_dev, current_temp_stat.st_ino) != temporary_identity):
+                raise RuntimeError("Temporary backup archive name was substituted before publication.")
             # Recheck the directory name before descriptor-relative publication.
             current_path_stat = os.stat(backup_root, follow_symlinks=False)
             if (not stat.S_ISDIR(current_path_stat.st_mode)
@@ -488,7 +506,12 @@ def create_backup(data_dir: Path) -> dict:
                 pass
         if temporary_name is not None and not replaced:
             try:
-                os.unlink(temporary_name, dir_fd=directory_descriptor)
+                cleanup_stat = os.stat(
+                    temporary_name, dir_fd=directory_descriptor, follow_symlinks=False
+                )
+                if (stat.S_ISREG(cleanup_stat.st_mode) and cleanup_stat.st_nlink == 1
+                        and (cleanup_stat.st_dev, cleanup_stat.st_ino) == temporary_identity):
+                    os.unlink(temporary_name, dir_fd=directory_descriptor)
             except OSError:
                 pass
         if replaced:
