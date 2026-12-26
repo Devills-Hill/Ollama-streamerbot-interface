@@ -811,6 +811,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     "456", "redemption-1", "FULFILLED",
                 )
             self.assertEqual(result["status"], "FULFILLED")
+            self.assertTrue(result["confirmed"])
+            self.assertTrue(result["state_current"])
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "fulfilled")
             self.assertTrue(response.closed)
@@ -858,7 +860,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 )
 
             self.assertEqual(result["status"], "CANCELED")
-            self.assertFalse(result["confirmed"])
+            self.assertTrue(result["confirmed"])
+            self.assertFalse(result["state_current"])
             self.assertTrue(result["stale"])
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "canceled")
