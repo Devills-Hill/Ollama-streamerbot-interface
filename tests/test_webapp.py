@@ -6081,3 +6081,14 @@ class MembershipGroupsWebApiWiringTests(unittest.TestCase):
         self.assertIn("MembershipGroupStore(DATA_DIR / \"membership_groups.json\")", source)
         self.assertIn('payload["confirmation"] != "REPLACE MEMBERSHIP GROUPS"', source)
         self.assertIn("except MembershipConflict", source)
+
+
+class TwitchEventSubRetryDashboardTests(unittest.TestCase):
+    def test_provider_health_panel_renders_validated_required_chat_retry_details(self):
+        root = Path(webapp.__file__).parent
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('transport.required_chat_retry', script)
+        self.assertIn('"scheduled","exhausted"', script)
+        self.assertIn('"next in "', script)
+        self.assertIn('latest.reason', script)
+        self.assertIn('latest.at', script)
