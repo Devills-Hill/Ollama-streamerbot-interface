@@ -423,7 +423,9 @@ class NativeActionFileWatcherScheduler:
             if record["status"] != "outcome_unknown":
                 raise RuntimeError("Only unresolved unknown outcomes can be reviewed.")
             record["status"] = "reviewed_unknown"
-            record["reviewed_at_ns"] = time.time_ns()
+            # Wall-clock adjustments must never create evidence that violates
+            # the persisted invariant reviewed_at_ns >= created_at_ns.
+            record["reviewed_at_ns"] = max(time.time_ns(), record["created_at_ns"])
             try:
                 self._save_outbox()
             except BaseException:
@@ -439,9 +441,19 @@ class NativeActionFileWatcherScheduler:
             record = self._outbox_records.get(event_id)
             if record is None:
                 raise RuntimeError("Watcher outbox admission record disappeared.")
+            previous_status = record["status"]
+            previous_job_id = record["job_id"]
             record["status"] = "admitted"
             record["job_id"] = job_id
-            self._save_outbox()
+            try:
+                self._save_outbox()
+            except BaseException:
+                # Keep the in-memory view aligned with the last durable state.
+                # The queue admission itself may already have happened, so the
+                # caller must still treat a failed receipt as an ambiguous outcome.
+                record["status"] = previous_status
+                record["job_id"] = previous_job_id
+                raise
 
     def _save_checkpoint(self, snapshots):
         if self._checkpoint_path is None:
