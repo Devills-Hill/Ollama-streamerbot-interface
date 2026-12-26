@@ -111,6 +111,22 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
                     assessment_lookup=incomplete_lookup
                 )
 
+    def test_archive_history_rejects_assessment_for_different_archive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal = self._configured_journal(Path(directory))
+            lookup = lambda keys: {
+                hashlib.sha256("provider:one".encode("utf-8")).hexdigest(): {
+                    "assessment": "outcome_unknown",
+                    "archive_sha256": "0" * 64,
+                    "audit_sequence": 1,
+                    "audit_hash": "b" * 64,
+                    "recorded_at": "2026-12-26T00:00:00Z",
+                    "assertion_verified": False,
+                }
+            }
+            with self.assertRaisesRegex(ValueError, "invalid or unrelated"):
+                journal.list_archive_only_invocations(assessment_lookup=lookup)
+
     def test_assessment_filter_uses_one_snapshot_for_membership_and_page(self):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
