@@ -715,7 +715,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter = self.make_adapter(root, broadcaster_user_id="123")
             with patch.object(
                 adapter, "list_custom_reward_redemptions_page",
-                return_value={"redemptions": [{"id": "redemption-1"}], "next_cursor": None},
+                return_value={"redemptions": [{"id": "redemption-1", "reward_id": "456", "status": "UNFULFILLED"}], "next_cursor": None},
             ) as page:
                 result = adapter.recover_custom_reward_redemption("456", "redemption-1")
             self.assertTrue(result["confirmed"])
@@ -731,7 +731,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             calls = []
             def page(reward_id, *, status, first=50, after=None, redemption_id=None):
                 calls.append((status, first, redemption_id))
-                records = ([{"id": "redemption-1"}] if status == "CANCELED" else [])
+                records = ([{"id": "redemption-1", "reward_id": "456", "status": status}] if status == "CANCELED" else [])
                 return {"redemptions": records, "next_cursor": None}
             with patch.object(adapter, "list_custom_reward_redemptions_page", side_effect=page):
                 result = adapter.recover_custom_reward_redemption("456", "redemption-1")
@@ -749,7 +749,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter = self.make_adapter(root, broadcaster_user_id="123")
             with patch.object(
                 adapter, "list_custom_reward_redemptions_page",
-                return_value={"redemptions": [{"id": "different-redemption"}], "next_cursor": None},
+                return_value={"redemptions": [{"id": "different-redemption", "reward_id": "456", "status": "UNFULFILLED"}], "next_cursor": None},
             ):
                 with self.assertRaises(ConnectionError):
                     adapter.recover_custom_reward_redemption("456", "redemption-1")
@@ -786,6 +786,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                                             "next_cursor": None}):
                 with self.assertRaises(ValueError):
                     adapter.recover_custom_reward_redemption("456", "redemption-1")
+
+
+    def test_recover_ambiguous_redemption_reports_authoritative_state_without_overwriting_newer_event(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.record_creation(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", delivery_id="delivery-1",
+                created_at="2999-01-01T00:00:00Z",
+            )
+            with patch.object(
+                adapter, "list_custom_reward_redemptions_page",
+                return_value={"redemptions": [{
+                    "id": "redemption-1", "reward_id": "456", "status": "FULFILLED",
+                }], "next_cursor": None},
+            ):
+                result = adapter.recover_custom_reward_redemption("456", "redemption-1")
+            self.assertTrue(result["confirmed"])
+            self.assertFalse(result["state_current"])
+            self.assertTrue(result["stale"])
+            self.assertEqual(result["status"], "UNFULFILLED")
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "unfulfilled")
 
     def test_redemption_admin_persists_only_twitch_confirmed_state(self):
         import json
