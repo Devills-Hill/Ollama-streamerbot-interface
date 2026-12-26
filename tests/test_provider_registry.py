@@ -247,6 +247,40 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.disconnect.assert_called_once_with()
         self.assertFalse(registry.unregister(identity))
 
+    def test_connect_is_blocked_while_failed_unregister_retains_provider(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.disconnect.side_effect = [
+            RuntimeError("close pending"),
+            lambda: setattr(adapter, "is_connected", False),
+        ]
+
+        with self.assertRaises(RuntimeError):
+            registry.unregister(identity)
+
+        self.assertEqual(registry.health_snapshot()[0]["state"], "error")
+        with self.assertRaisesRegex(RuntimeError, "teardown is incomplete"):
+            registry.connect(identity)
+        adapter.connect.assert_not_called()
+
+        self.assertTrue(registry.unregister(identity))
+        self.assertIsNone(registry.get(identity))
+        self.assertEqual(adapter.disconnect.call_count, 2)
+
+    def test_connect_is_blocked_while_async_unregister_is_unconfirmed(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.is_connected = None
+        adapter.disconnect.side_effect = lambda: None
+
+        self.assertFalse(registry.unregister(identity))
+        self.assertEqual(registry.health_snapshot()[0]["state"], "disconnecting")
+        with self.assertRaisesRegex(RuntimeError, "teardown is incomplete"):
+            registry.connect(identity)
+        adapter.connect.assert_not_called()
+
     def test_unregister_retains_registration_when_disconnect_fails(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
