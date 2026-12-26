@@ -504,6 +504,48 @@ class StreamerBotHandshakeReadinessAndSubscriptionFenceTests(unittest.TestCase):
         self.assertEqual(connection.subscriptions, {"Twitch": ["ChatMessage"]})
 
 
+class StreamerBotSubscriptionFailureRecoveryTests(unittest.TestCase):
+    def make_connected(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["OldEvent"]}
+        )
+        socket = Mock()
+        connection._socket = socket
+        connection._socket_generation = 31
+        connection.connected.set()
+        connection._subscriptions_synchronized = True
+        connection.discovered["GetEvents"] = {"status": "ok", "events": []}
+        return connection, socket
+
+    def test_ambiguous_subscription_timeout_retires_session_and_keeps_committed_config(self):
+        connection, socket = self.make_connected()
+        connection.request = Mock(side_effect=TimeoutError("acknowledgement timed out"))
+
+        with self.assertRaisesRegex(TimeoutError, "timed out"):
+            connection.update_subscriptions({"Twitch": ["NewEvent"]})
+
+        self.assertEqual(connection.subscriptions, {"Twitch": ["OldEvent"]})
+        self.assertFalse(connection.connected.is_set())
+        self.assertFalse(connection._subscriptions_synchronized)
+        self.assertIsNone(connection._socket)
+        self.assertEqual(connection._socket_generation, 32)
+        socket.close.assert_called_once_with()
+
+    def test_explicit_rejection_also_retires_session_without_committing(self):
+        from streamerbot_connection import StreamerBotRequestRejected
+
+        connection, socket = self.make_connected()
+        connection.request = Mock(side_effect=StreamerBotRequestRejected("rejected"))
+
+        with self.assertRaises(StreamerBotRequestRejected):
+            connection.update_subscriptions({"Twitch": ["NewEvent"]})
+
+        self.assertEqual(connection.subscriptions, {"Twitch": ["OldEvent"]})
+        self.assertFalse(connection.connected.is_set())
+        self.assertFalse(connection._subscriptions_synchronized)
+        socket.close.assert_called_once_with()
+
+
 class StreamerBotSubscriptionRecoverySerializationTests(unittest.TestCase):
     def test_reconnect_snapshots_latest_subscriptions_after_update_lock(self):
         import threading
