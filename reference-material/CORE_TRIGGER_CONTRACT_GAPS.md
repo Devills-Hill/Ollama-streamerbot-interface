@@ -338,3 +338,8 @@ Implemented `NativeActionFileWatcherScheduler.verify_outbox_export()` and authen
 ### Watcher outbox evidence UI (2026-12-26)
 
 Added dashboard controls for selecting and verifying a portable watcher outbox export, displaying validation metadata, and downloading the current outbox snapshot. Verification is read-only and does not import data or alter the active ledger. The UI explicitly distinguishes checksum integrity from exporter authenticity and instructs operators to retain copies outside the local runtime failure domain. No restore/reconciliation/retention/deletion/replay behavior is exposed. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher cross-ledger reconciliation preview (2026-12-26)
+
+Implemented read-only cross-ledger comparison for a verified portable watcher export. The authenticated preview endpoint compares all event identities with a lock-consistent local snapshot and classifies identical, recognized local-forward-progress, export-only, local-only and conflicting records. The dashboard exposes the comparison after successful format/checksum verification. Bounded detail output prevents unbounded response growth. It does not authenticate the export, establish whether an action executed, import or merge records, alter either ledger, authorize replay or reclaim capacity. No tests/builds/compilation/browser checks were run.
