@@ -4244,3 +4244,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P3 watcher persisted-ledger/export validation parity — implemented, untested:** startup loading now rejects a ledger revision lower than its retained record count, matching portable export verification, and both paths explicitly require a string status before status-set membership validation. Malformed persisted state therefore fails closed consistently instead of surfacing a type error or accepting revision metadata the export verifier rejects. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 P3 watcher portable status-type validation parity — implemented, untested:** removed a redundant persisted-ledger string-type guard and added the same explicit string check to portable-export verification before status-set membership. Malformed unhashable status values now fail through the verifier's normal invalid-evidence path rather than leaking a `TypeError`; both local and portable validation consistently reject non-string statuses. No schema migration, repair, replay or state mutation was added. No tests/builds/compilation/browser checks were run.
