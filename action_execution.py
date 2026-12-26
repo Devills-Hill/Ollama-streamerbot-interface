@@ -467,6 +467,41 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "index": index, "length": len(updated), "replaced": True}, has_result=True)
 
+    def sort_array(config: Mapping[str, Any], context: ExecutionContext,
+                    cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name", "order"}:
+            return StepExecutionOutcome("Sort Array configuration is invalid.")
+        source_name, target_name, order = config.get("source_name"), config.get("target_name"), config.get("order")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if order not in ("ascending", "descending"):
+            return StepExecutionOutcome("Sort order must be ascending or descending.")
+        try:
+            source = context.variables.lookup(source_name)
+            if not source.found or not isinstance(source.value, list):
+                return StepExecutionOutcome("Source variable must contain an array.")
+            values = list(source.value)
+            if values:
+                if all(isinstance(item, str) for item in values):
+                    pass
+                elif all(isinstance(item, (int, float)) and not isinstance(item, bool)
+                         and math.isfinite(item) for item in values):
+                    pass
+                else:
+                    return StepExecutionOutcome("Array sorting supports homogeneous strings or finite numbers only.")
+            updated = sorted(values, reverse=order == "descending")
+            encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Sorted JSON array exceeds the supported size.")
+            context.variables.set(target_name, updated)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Source array cannot be sorted.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "order": order, "length": len(updated), "sorted": True}, has_result=True)
+
     def reverse_array(config: Mapping[str, Any], context: ExecutionContext,
                        cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -705,6 +740,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.array-concat", concatenate_arrays)
     registry.register("core.json.array-slice", slice_array)
     registry.register("core.json.array-reverse", reverse_array)
+    registry.register("core.json.array-sort", sort_array)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
