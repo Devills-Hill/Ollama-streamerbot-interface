@@ -953,3 +953,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Native Actions reward identity scope:** EventSub reward-redemption action variables require bounded numeric actor and broadcaster IDs and broadcaster/channel equality. Invalid identity suppresses broadcaster/user identity fields and Twitch user type; reward metadata is not discarded. Implemented; verification deferred.
 
+
+**2026-12-26 Native Actions EventSub identity scope:** follow/subscription identity fields are gated by numeric broadcaster ID equal to `event.channel_id`; user fields additionally require a bounded numeric actor ID. Raid destination broadcaster must match channel scope and source broadcaster identity must be numeric. Invalid identity fields are suppressed independently from event-specific metadata; anonymous gifts are not assigned fabricated actors. Implemented; verification deferred.
+
