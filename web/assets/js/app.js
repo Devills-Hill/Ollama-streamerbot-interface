@@ -9284,15 +9284,15 @@ This overwrites saved policies with the live scheduler values. The running sched
    const nextPageButton=document.createElement("button");nextPageButton.type="button";nextPageButton.textContent="Next";
    archivePager.append(previousPageButton,nextPageButton);
    archiveHistorySection.append(archivePageSummary,archiveRows,archivePager);
-   let archiveOffset=0;let archiveLimit=50;let archiveTotal=0;
+   let archiveOffset=0;let archiveLimit=50;let archiveTotal=0;let archiveSnapshotToken=null;
    const loadArchiveHistory=async(offset)=>{
     archiveRows.replaceChildren();archivePageSummary.textContent="Loading verified archive history…";
     previousPageButton.disabled=true;nextPageButton.disabled=true;
-    const params=new URLSearchParams({limit:String(archiveLimit),offset:String(offset),status:statusFilter.value,assessment:assessmentFilter.value});
+    if(offset===0)archiveSnapshotToken=null;\n    const params=new URLSearchParams({limit:String(archiveLimit),offset:String(offset),status:statusFilter.value,assessment:assessmentFilter.value});\n    if(archiveSnapshotToken)params.set("snapshot",archiveSnapshotToken);
     try{
      const archiveHistory=await api("/api/v1/actions/invocations/idempotency-archive/history?"+params.toString());
      if(archiveHistory.status==="not_configured"){archiveHistoryNote.textContent="No external idempotency archive is configured; archive-only history is unavailable.";archivePageSummary.textContent="Not configured.";return;}
-     archiveOffset=archiveHistory.offset||0;archiveTotal=archiveHistory.total||0;
+     archiveOffset=archiveHistory.offset||0;archiveTotal=archiveHistory.total||0;if(typeof archiveHistory.snapshot_token==="string")archiveSnapshotToken=archiveHistory.snapshot_token;
      const archiveRecords=Array.isArray(archiveHistory.records)?archiveHistory.records:[];
      archivePageSummary.textContent=archiveTotal+" matching identities · showing "+(archiveRecords.length?archiveOffset+1:0)+"–"+(archiveOffset+archiveRecords.length)+" · verification "+archiveHistory.status+".";
      for(const archived of archiveRecords){
@@ -9322,7 +9322,7 @@ This overwrites saved policies with the live scheduler values. The running sched
      if(!archiveRecords.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No archive-only identities match these filters.";archiveRows.append(empty);}
      previousPageButton.disabled=archiveOffset<=0;nextPageButton.disabled=!archiveHistory.has_more;
      archivePager.hidden=archiveTotal<=archiveLimit&&archiveOffset===0;
-    }catch(error){archivePageSummary.textContent="Archive-only history unavailable: "+error.message+" No recovery action was attempted.";}
+    }catch(error){archivePageSummary.textContent="Archive-only history unavailable: "+error.message+" No recovery action was attempted.";if(String(error.message).includes("changed while browsing")){archiveSnapshotToken=null;const restart=document.createElement("button");restart.type="button";restart.className="secondary";restart.textContent="Restart archive history";restart.addEventListener("click",()=>void loadArchiveHistory(0));archiveRows.append(restart);}}
    };
    statusFilter.addEventListener("change",()=>loadArchiveHistory(0));
    assessmentFilter.addEventListener("change",()=>loadArchiveHistory(0));
