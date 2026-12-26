@@ -6138,7 +6138,7 @@ class Handler(BaseHTTPRequestHandler):
                         local_records = local["records"]
                         common = min(len(portable_records), len(local_records))
                         divergence = next((index for index in range(common)
-                                            if _canonical(portable_records[index]) != _canonical(local_records[index])), None)
+                                            if json.dumps(portable_records[index], sort_keys=True, separators=(",", ":"), ensure_ascii=False) != json.dumps(local_records[index], sort_keys=True, separators=(",", ":"), ensure_ascii=False)), None)
                         if divergence is not None:
                             comparison = {"status": "conflicting_history", "first_conflicting_entry": divergence + 1,
                                           "portable_entries": len(portable_records), "local_entries": len(local_records)}
