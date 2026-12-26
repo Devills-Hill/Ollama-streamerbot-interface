@@ -1148,6 +1148,25 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(normalized.delivery_id, "follow-1")
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_lifecycle_reports_the_adapter_bound_to_accepted_generation(self):
+        runtime = self.make_runtime()
+        runtime._connection_generation = 5
+        original = Mock()
+        original.identity = Mock()
+        replacement = Mock()
+        replacement.identity = original.identity
+        runtime.native_twitch_adapter = original
+
+        def replace_during_report(*args, **kwargs):
+            runtime.native_twitch_adapter = replacement
+        runtime.provider_registry.report_lifecycle_state = Mock(side_effect=replace_during_report)
+
+        runtime._native_twitch_status("reconnecting", "transport reconnecting", generation=5)
+
+        runtime.provider_registry.report_lifecycle_state.assert_called_once()
+        self.assertIs(runtime.provider_registry.report_lifecycle_state.call_args.kwargs["adapter"], original)
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_stream_lifecycle_events_update_runtime_authority(self):
         from datetime import datetime, timezone
         runtime = self.make_runtime()
