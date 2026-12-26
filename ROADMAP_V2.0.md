@@ -6270,3 +6270,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub revocation recovery regression coverage
 - Added focused tests for beta-maintenance retry scheduling, precise revocation receipt timestamps, and bounded revocation history retention. Tests added but not executed.
+- Corrected revocation receipt timestamps to use wall-clock time rather than the monotonic retry clock, ensuring dashboard timestamps render as real dates. Added deterministic timestamp assertions.
