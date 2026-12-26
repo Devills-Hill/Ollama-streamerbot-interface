@@ -1805,6 +1805,69 @@ class TwitchEventSubWebSocketClient:
             shutdown_detail = "stopped"
         else:
             shutdown_detail = "none"
+        if state in {"authorization_error", "authorization_revoked"}:
+            connection_health = {
+                "status": "attention",
+                "issue": "authorization_required",
+                "action": "Reconnect the broadcaster Twitch account and grant the requested EventSub permissions.",
+                "retry_in": None,
+            }
+        elif state == "stopping" or shutdown_detail if False else False:
+            connection_health = {
+                "status": "recovering",
+                "issue": "shutdown_in_progress",
+                "action": "Wait for the EventSub worker and socket shutdown to finish before restarting.",
+                "retry_in": None,
+            }
+        elif state == "stopped":
+            connection_health = {
+                "status": "offline",
+                "issue": "runtime_stopped",
+                "action": "Start the native Twitch runtime to establish an EventSub connection.",
+                "retry_in": None,
+            }
+        elif state == "connected" and not worker_alive:
+            connection_health = {
+                "status": "attention",
+                "issue": "worker_not_running",
+                "action": "Restart the native Twitch runtime; the connection state has no active worker.",
+                "retry_in": None,
+            }
+        elif state == "connected" and required_subscription_status.get("status") == "unavailable":
+            connection_health = {
+                "status": "degraded",
+                "issue": "required_chat_subscription_unavailable",
+                "action": "Retry the required chat subscription; if it remains unavailable, re-authorize the broadcaster and bot accounts.",
+                "retry_in": required_retry_in,
+            }
+        elif state == "connected" and optional_retry_queued:
+            connection_health = {
+                "status": "degraded",
+                "issue": "optional_subscriptions_recovering",
+                "action": "EventSub is connected. Allow the scheduled optional-subscription retries to run.",
+                "retry_in": min(optional_retry_deadlines) if optional_retry_deadlines else None,
+            }
+        elif state == "connected":
+            connection_health = {
+                "status": "healthy",
+                "issue": "none",
+                "action": "No action required.",
+                "retry_in": None,
+            }
+        elif state in {"connecting", "awaiting_welcome", "subscribing", "reconnecting"}:
+            connection_health = {
+                "status": "recovering",
+                "issue": "connection_transition",
+                "action": "EventSub is establishing or restoring its session. Wait for the next connection update.",
+                "retry_in": None,
+            }
+        else:
+            connection_health = {
+                "status": "unknown",
+                "issue": "connection_state_unknown",
+                "action": "Inspect the Twitch connection state and runtime logs.",
+                "retry_in": None,
+            }
         return {
             "state": state,
             "worker_alive": worker_alive,
@@ -1814,6 +1877,7 @@ class TwitchEventSubWebSocketClient:
             "socket_close_error": close_failures[0][1] if close_failures else "",
             # Keep the full bounded set of failure classes: the legacy single\n            # value remains for compatibility, but must not hide independent\n            # socket failures from operator-facing diagnostics.\n            "socket_close_error_types": sorted({failure for _, failure in close_failures})[:16],
             "shutdown_detail": shutdown_detail,
+            "connection_health": connection_health,
             "last_handoff_error": handoff_error,
             "handoff_failure_count": handoff_failures,
             "optional_subscription_status": optional_status,
