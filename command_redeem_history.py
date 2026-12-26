@@ -251,9 +251,10 @@ class CommandRedeemHistoryStore:
             if document["revision"] >= MAX_REVISION:
                 raise OverflowError("Command/redeem history revision is exhausted.")
             document["retention_limit"] = limit
-            self.max_records = limit
             document["revision"] += 1
             self._write(document)
+            # Publish the live setting only after persistence reports success.
+            self.max_records = limit
             return {"revision": document["revision"], "retention_limit": limit,
                     "removed": removed, "retained": len(document["records"])}
 
