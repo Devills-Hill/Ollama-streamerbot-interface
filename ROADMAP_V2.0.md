@@ -6052,3 +6052,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Role lookup token safety
 - Subscription, VIP and moderator role lookups now reject token-provider exceptions and empty/non-string tokens before making Helix requests. Added focused regression coverage for thrown and blank tokens. Tests added but not executed.
+
+
+## 2026-12-26 — Twitch role lookup resilience
+- Hardened subscriber/VIP/moderator role lookup grant metadata validation (including strict scope element and numeric account-ID checks) and normalized Helix connection/timeout failures. Added focused malformed-scope and timeout regression tests. Tests added but not executed.
