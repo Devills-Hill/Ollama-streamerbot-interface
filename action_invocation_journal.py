@@ -1105,6 +1105,81 @@ class ActionInvocationJournal:
                 directory_fd = -1
                 os.close(closing_directory_fd)
 
+    def record_archive_only_assessment(
+        self, *, idempotency_key: str, assessment: str, audit_writer: Any
+    ) -> dict[str, Any]:
+        """Record an operator assertion about one ambiguous archive-only identity.
+
+        This is audit evidence only. It never changes the archive/journal or
+        changes admission, acknowledgement, retry, replay or retention state.
+        """
+        if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 128:
+            raise ValueError("A valid idempotency key is required.")
+        if assessment not in {
+            "outcome_unknown", "operator_reports_completed",
+            "operator_reports_not_executed",
+        }:
+            raise ValueError("Unsupported archive-only assessment.")
+        if not callable(audit_writer):
+            raise ValueError("Recovery audit writer is unavailable.")
+        if self.idempotency_archive_path is None:
+            raise ValueError("No external idempotency archive is configured.")
+        with self._guard():
+            journal = self._read()
+            directory_fd = self._open_configured_idempotency_archive_directory()
+            try:
+                archive = self._read_configured_idempotency_archive(
+                    directory_fd=directory_fd
+                )
+                verification = self.verify_idempotency_archive(
+                    archive, _journal_document=journal
+                )
+                if verification.get("status") != "verified":
+                    raise ValueError("Configured idempotency archive is incomplete.")
+                active_keys = {
+                    item.get("idempotency_key") for item in journal["records"]
+                    if item.get("idempotency_key")
+                }
+                record = next(
+                    (item for item in archive["records"]
+                     if item["idempotency_key"] == idempotency_key),
+                    None,
+                )
+                if record is None or idempotency_key in active_keys:
+                    raise ValueError("Invocation is not archive-only.")
+                if record["status"] not in {"pending", "running"}:
+                    raise ValueError("Only ambiguous archive-only invocations can be assessed.")
+                identity_digest = hashlib.sha256(
+                    idempotency_key.encode("utf-8")
+                ).hexdigest()
+                receipt = audit_writer(
+                    "native_action_invocation_archive_only_assessed",
+                    {
+                        "sha256": archive["sha256"],
+                        "candidate_sha256": identity_digest,
+                        "outcome": assessment,
+                        "replayed": False,
+                    },
+                )
+                if not isinstance(receipt, dict) or not isinstance(receipt.get("sequence"), int):
+                    raise OSError("Recovery audit writer did not return a durable receipt.")
+                return {
+                    "status": "assessed",
+                    "assessment": assessment,
+                    "identity_sha256": identity_digest,
+                    "archive_sha256": archive["sha256"],
+                    "audit_sequence": receipt["sequence"],
+                    "audit_hash": receipt["hash"],
+                    "assertion_verified": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                    "retention_authorized": False,
+                }
+            finally:
+                closing_directory_fd = directory_fd
+                directory_fd = -1
+                os.close(closing_directory_fd)
+
     def audit_archive_only_review(self, audit_store: Any) -> dict[str, Any]:
         """Append a review receipt for the current archive-only set without changing it."""
         if not callable(audit_store):
