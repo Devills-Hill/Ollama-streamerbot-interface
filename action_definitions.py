@@ -920,7 +920,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if set(config) - allowed:
             raise ValueError("File/folder watcher contains unsupported configuration fields.")
         path = _bounded_text(config.get("path"), "Watcher path", 512)
-        normalized = path.strip().replace("\\\\", "/")
+        normalized = path.strip().replace("\\", "/")
         if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in normalized.split("/")):
             raise ValueError("Watcher path must stay inside the action-files directory.")
         config["path"] = normalized
