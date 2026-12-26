@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from pathlib import Path, PurePosixPath
 import shlex
 
@@ -28,10 +29,12 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
 
     copied: set[str] = set()
     for line in logical_lines:
-        instruction, _, argument_text = line.partition(" ")
-        if instruction.upper() != "COPY":
+        # Dockerfile instructions are case-insensitive and may be indented;
+        # separate the instruction from its arguments on any whitespace.
+        match = re.match(r"^\s*([A-Za-z]+)\s+(.*?)\s*$", line)
+        if match is None or match.group(1).upper() != "COPY":
             continue
-        argument_text = argument_text.strip()
+        argument_text = match.group(2)
         json_start = argument_text.find("[")
         flag_text = argument_text[:json_start].strip() if json_start >= 0 else argument_text
         try:
