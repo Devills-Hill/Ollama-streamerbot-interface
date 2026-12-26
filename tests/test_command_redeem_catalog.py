@@ -26,6 +26,12 @@ class CommandCatalogTests(unittest.TestCase):
         self.assertIsNone(resolve_discovered_command_profile(
             {"id": "unknown-provider-id", "command": "!hello"}, catalog, profiles))
 
+    def test_profile_identity_matching_is_case_insensitive(self):
+        catalog = [{"id": "Provider-42", "name": "!hello"}]
+        profiles = [{"kind": "command", "id": "STREAMERBOT:COMMAND:PROVIDER-42"}]
+        self.assertEqual(resolve_discovered_command_profile(
+            {"id": "provider-42"}, catalog, profiles), profiles[0])
+
     def test_name_fallback_is_explicit_when_provider_id_absent(self):
         catalog = [{"name": "!hello"}]
         profiles = [{"kind": "command", "id": streamerbot_command_profile_id("", "!hello"),
