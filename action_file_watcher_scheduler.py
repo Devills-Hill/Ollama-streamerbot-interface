@@ -203,7 +203,6 @@ class NativeActionFileWatcherScheduler:
                     or any(not isinstance(record[key], str) or not record[key] or len(record[key]) > 4096
                            for key in ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type"))
                     or not isinstance(record["status"], str)
-                    or not isinstance(record["status"], str)
                     or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
                     or (record["job_id"] is not None and
                         (not isinstance(record["job_id"], str) or not record["job_id"] or len(record["job_id"]) > 256))
