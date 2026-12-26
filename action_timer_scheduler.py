@@ -212,12 +212,13 @@ class NativeActionTimerScheduler:
     def stop(self, *, timeout: float = 2.0) -> None:
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
             raise ValueError("Timer shutdown timeout must be a finite non-negative number.")
-        try:
-            numeric_timeout = float(timeout)
-        except (OverflowError, TypeError, ValueError):
-            raise ValueError("Timer shutdown timeout must be a finite non-negative number.") from None
-        if not math.isfinite(numeric_timeout) or numeric_timeout < 0:
+        if isinstance(timeout, float) and not math.isfinite(timeout):
             raise ValueError("Timer shutdown timeout must be a finite non-negative number.")
+        if timeout < 0:
+            raise ValueError("Timer shutdown timeout must be a finite non-negative number.")
+        # Python integers are arbitrary precision and always finite. Avoid
+        # converting them to float before applying the existing join clamp:
+        # sufficiently large integers otherwise raise OverflowError.
         with self._lock:
             thread = self._thread
             self._stop.set()
