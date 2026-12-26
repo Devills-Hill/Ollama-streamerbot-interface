@@ -288,6 +288,30 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "copied": source.found,
         }, has_result=True)
 
+    def append_array_item(config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name", "value"}:
+            return StepExecutionOutcome("Append Array Item configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        if not isinstance(source_name, str) or not source_name or len(source_name) > 64:
+            return StepExecutionOutcome("Source variable name must be 1-64 characters.")
+        if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
+            return StepExecutionOutcome("Target variable name must be 1-64 characters.")
+        try:
+            source = context.variables.lookup(source_name)
+            if not source.found or not isinstance(source.value, list):
+                return StepExecutionOutcome("Source variable must contain an array.")
+            updated = [*source.value, config["value"]]
+            context.variables.set(target_name, updated)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Array append value is invalid.")
+        return StepExecutionOutcome(result={
+            "source_name": source_name, "target_name": target_name,
+            "length": len(updated),
+        }, has_result=True)
+
     def get_object_path(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -413,6 +437,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.get", get_variable)
     registry.register("core.variables.copy", copy_variable)
     registry.register("core.json.get-path", get_object_path)
+    registry.register("core.json.array-append", append_array_item)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
