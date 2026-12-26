@@ -646,6 +646,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("await loadRedemptions(rewardId)", lifecycle)
 
 
+    def test_redemption_list_is_invalidated_immediately_when_reward_selection_changes(self):
+        source = (WEB_ASSETS / "commands-redeems.js").read_text(encoding="utf-8")
+        selection = source.split("async function selectItem(item,existing){", 1)[1].split("selected={kind:item.kind", 1)[0]
+        self.assertIn("nextRedemptionRewardId=item.kind===\"redeem\"", selection)
+        self.assertIn("redemptionLoadToken++", selection)
+        self.assertIn("redemptionCursors=[null];redemptionPageIndex=0", selection)
+        self.assertIn("if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}", selection)
+
     def test_redemption_connection_status_polling_ignores_stale_responses(self):
         source = self.commands_redeems_js
         start = source.index("async function refreshRedemptionStatus(){")
