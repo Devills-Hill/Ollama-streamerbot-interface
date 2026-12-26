@@ -639,6 +639,13 @@ class ActionInvocationJournal:
                     raise ValueError("External idempotency archive identity conflicts with the journal.")
                 merged[key] = candidate
             records = sorted(merged.values(), key=lambda item: item["idempotency_key"])
+            merged_job_ids: set[str] = set()
+            for item in records:
+                if item["job_id"] in merged_job_ids:
+                    raise ValueError(
+                        "External idempotency archive contains conflicting job identities."
+                    )
+                merged_job_ids.add(item["job_id"])
             # Historical archive-only tombstones survive local journal resets.
             # Enforce the schema's record-count ceiling before publishing; a
             # size-only check could otherwise write an archive that every
