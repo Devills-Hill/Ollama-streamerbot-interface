@@ -1509,8 +1509,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         def discover() -> None:
             try:
+                # The worker may not run until after refresh_capabilities()
+                # returns. Revalidate its captured adapter at execution time,
+                # before even issuing the provider capability query.
+                if (not self._active_provider_adapter_is_current(adapter)
+                        or not adapter.is_connected or self.stop_event.is_set()):
+                    self._log("Streamer.bot capability discovery skipped because the provider changed before the query.")
+                    return
                 result = adapter.discover_capabilities()
-                if (adapter is self.provider_adapter and adapter.is_connected
+                if (self._active_provider_adapter_is_current(adapter) and adapter.is_connected
                         and not self.stop_event.is_set()):
                     with self._lock:
                         self.capabilities = result
