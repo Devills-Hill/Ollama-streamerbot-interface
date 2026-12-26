@@ -5874,3 +5874,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native Action claim finalization failure safety
 - Queue admission and delivery-claim finalization are now treated as separate outcomes. If a durable job has already been admitted but claim finalization raises, the current delivery claim is retained rather than released; releasing it could allow a provider retry to enqueue a duplicate job. Unattempted claims are still released.
 - Added a regression that injects claim-finalization failure after admission and verifies a retry does not enqueue a duplicate. Test added; not executed.
+
+
+## 2026-12-26 — Native Action provider-delivery idempotency
+- Native provider-triggered jobs now pass a deterministic SHA-256 idempotency key derived from the authoritative provider/account delivery identity and action ID into queue admission. This connects EventSub delivery deduplication to the scheduler's durable invocation journal, so an already-admitted delivery is not silently replayed after process restart.
+- Events without an authoritative delivery identity retain the existing non-idempotent admission behavior. Added focused coverage for key derivation and scheduler admission mapping. Test added; not executed.
