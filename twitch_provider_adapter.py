@@ -759,17 +759,11 @@ class NativeTwitchProviderAdapter:
                 or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
                 or broadcaster_id != self.broadcaster_user_id):
             raise ValueError("A matching numeric Twitch broadcaster ID is required.")
-        oauth = self.broadcaster_oauth
-        if oauth is None:
-            raise PermissionError("The native Twitch broadcaster account is not connected.")
-        status = oauth.store.status()
-        scopes = status.get("scopes", []) if isinstance(status, dict) else []
-        if (not isinstance(status, dict) or status.get("connected") is not True
-                or status.get("user_id") != broadcaster_id
-                or "channel:read:subscriptions" not in scopes):
-            raise PermissionError("The broadcaster grant lacks subscriber-read authorization.")
+        token = self._broadcaster_access_token(
+            "channel:read:subscriptions",
+            "The broadcaster grant lacks subscriber-read authorization.",
+        )
         try:
-            token = oauth.get_valid_access_token()
             response = requests.get(
                 SUBSCRIPTIONS_URL,
                 params={"broadcaster_id": broadcaster_id, "first": 1},
@@ -812,17 +806,11 @@ class NativeTwitchProviderAdapter:
                 or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
                 or broadcaster_id != self.broadcaster_user_id):
             raise ValueError("A matching numeric Twitch broadcaster ID is required.")
-        oauth = self.broadcaster_oauth
-        if oauth is None:
-            raise PermissionError("The native Twitch broadcaster account is not connected.")
-        status = oauth.store.status()
-        scopes = status.get("scopes", []) if isinstance(status, dict) else []
-        if (not isinstance(status, dict) or status.get("connected") is not True
-                or status.get("user_id") != broadcaster_id
-                or "moderator:read:followers" not in scopes):
-            raise PermissionError("The broadcaster grant lacks follower-read authorization.")
+        token = self._broadcaster_access_token(
+            "moderator:read:followers",
+            "The broadcaster grant lacks follower-read authorization.",
+        )
         try:
-            token = oauth.get_valid_access_token()
             response = requests.get(
                 FOLLOWERS_URL, params={"broadcaster_id": broadcaster_id, "first": 1},
                 headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
@@ -1147,6 +1135,18 @@ class NativeTwitchProviderAdapter:
                 or not required_scopes.intersection(scopes)):
             return None
         return grant
+
+    def _broadcaster_access_token(self, required_scope: str, denial_message: str) -> str:
+        """Return a usable token only for the matching connected broadcaster grant."""
+        if self._broadcaster_grant_with_scope({required_scope}) is None:
+            raise PermissionError(denial_message)
+        try:
+            token = self.broadcaster_oauth.get_valid_access_token()
+        except Exception:
+            raise PermissionError("The Twitch broadcaster access token is unavailable.") from None
+        if not isinstance(token, str) or not token.strip():
+            raise PermissionError("The Twitch broadcaster access token is unavailable.")
+        return token
 
     def capabilities(self) -> list[Capability]:
         connected = self.is_connected
