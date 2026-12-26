@@ -1,11 +1,25 @@
 import unittest
 
 from provider_contracts import (
-    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState, ViewerIdentity,
+    Capability, DeliveryResult, NormalizedEvent, OutboundMessage, ProviderAdapter, ProviderError, ProviderHealth, ProviderIdentity, ProviderLifecycleState, ViewerIdentity,
 )
 
 
 class ProviderContractTests(unittest.TestCase):
+    def test_provider_adapter_protocol_includes_explicit_chat_delivery(self):
+        class Adapter:
+            identity = ProviderIdentity("test", "twitch", "account-1")
+            def connect(self): pass
+            def disconnect(self): pass
+            def capabilities(self): return []
+            def send_chat(self, message): return DeliveryResult("test", message.platform, "sent")
+
+        self.assertIsInstance(Adapter(), ProviderAdapter)
+        self.assertEqual(
+            Adapter().send_chat(OutboundMessage("twitch", "hello")).status,
+            "sent",
+        )
+
     def test_provider_health_preserves_reconnecting_and_handoff_states(self):
         for state in (ProviderLifecycleState.RECONNECTING, ProviderLifecycleState.HANDOFF):
             health = ProviderHealth(
