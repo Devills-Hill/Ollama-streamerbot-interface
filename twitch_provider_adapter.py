@@ -1733,10 +1733,10 @@ class NativeTwitchProviderAdapter:
             if (not isinstance(status, dict)
                     or status.get("connected") is not True
                     or not isinstance(scopes, list)
+                    or any(not isinstance(scope, str) for scope in scopes)
                     or required_scope not in scopes
                     or not isinstance(token_user_id, str)
-                    or not token_user_id.isdigit()
-                    or len(token_user_id) > 32
+                    or re.fullmatch(r"[0-9]{1,32}", token_user_id) is None
                     or (expected_user_id is not None and token_user_id != expected_user_id)):
                 raise PermissionError("The required Twitch role authorization is unavailable.")
             try:
@@ -1745,13 +1745,18 @@ class NativeTwitchProviderAdapter:
                 raise PermissionError("The required Twitch role access token is unavailable.") from None
             if not isinstance(token, str) or not token.strip():
                 raise PermissionError("The required Twitch role access token is unavailable.")
-            response = requests.get(
-                endpoint,
-                params={"broadcaster_id": self.broadcaster_user_id, "user_id": user_id},
-                headers={"Authorization": "Bearer " + token,
-                         "Client-Id": credentials["client_id"]},
-                timeout=(5, 15), stream=True,
-            )
+            try:
+                response = requests.get(
+                    endpoint,
+                    params={"broadcaster_id": self.broadcaster_user_id, "user_id": user_id},
+                    headers={"Authorization": "Bearer " + token,
+                             "Client-Id": credentials["client_id"]},
+                    timeout=(5, 15), stream=True,
+                )
+            except requests.Timeout:
+                raise ConnectionError("Twitch role lookup timed out.") from None
+            except requests.RequestException:
+                raise ConnectionError("Twitch role lookup could not reach the API.") from None
             try:
                 if response.status_code != 200:
                     raise ConnectionError("Twitch role lookup was not authorized or is unavailable.")
