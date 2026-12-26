@@ -130,6 +130,24 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.record_confirmed_status(**{**args, "status": "unfulfilled"})
 
+    def test_confirmed_helix_recovery_cannot_regress_newer_eventsub_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            store.apply_update(
+                broadcaster_id="123", redemption_id="r-1", reward_id="456",
+                status="canceled", delivery_id="eventsub-newer",
+                updated_at="2026-12-26T12:05:00Z",
+            )
+            self.assertEqual(store.record_confirmed_status(
+                broadcaster_id="123", redemption_id="r-1", reward_id="456",
+                status="fulfilled", updated_at="2026-12-26T12:04:00Z",
+            ), "stale")
+            self.assertEqual(store.get("123", "r-1"), {
+                "reward_id": "456", "status": "canceled",
+                "updated_at": "2026-12-26T12:05:00Z",
+            })
+            self.assertEqual(store.snapshot()["revision"], 1)
+
     def test_numeric_twitch_identities_require_ascii_digits_at_every_write_boundary(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
