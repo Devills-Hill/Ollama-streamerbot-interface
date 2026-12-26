@@ -713,6 +713,37 @@ class AdBreakTriggerRoutingTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(follow, definition), [])
 
 
+class TriggerFilterLengthValidationTests(unittest.TestCase):
+    def test_rejects_oversized_common_chat_and_reward_filters(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            occurred_at=None, delivery_id="oversized-trigger-filter",
+            data={"reward":{"id":"reward-1","title":"Reward","cost":10}, "user_input":"hello"},
+        )
+        cases = [
+            {"channel_id": "c" * 257},
+            {"actor_id": "a" * 257},
+            {"reward_title": "r" * 257},
+            {"user_input_contains": "u" * 501},
+        ]
+        for config in cases:
+            with self.subTest(config_key=next(iter(config))):
+                self.assertEqual(NativeActionTriggerRouter().route(
+                    event, [action("filtered", "channel.reward_redemption", config=config)]
+                ), [])
+
+    def test_rejects_oversized_chat_message_filter(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1", occurred_at=None,
+            delivery_id="oversized-chat-filter", data={"text":"hello"},
+        )
+        self.assertEqual(NativeActionTriggerRouter().route(
+            event, [action("chat", "chat.message", config={"message_contains":"x" * 501})]
+        ), [])
+
+
 class RaidSourceChannelFilterValidationTests(unittest.TestCase):
     def test_rejects_empty_oversized_and_control_character_source_channel_ids(self):
         event = NormalizedEvent(
