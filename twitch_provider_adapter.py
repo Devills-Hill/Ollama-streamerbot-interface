@@ -322,6 +322,52 @@ class NativeTwitchProviderAdapter:
     def state(self) -> str:
         return self._websocket.state if self._websocket is not None else "stopped"
 
+    def diagnostics(self) -> dict[str, object]:
+        """Expose only the EventSub client's bounded operational counters."""
+        websocket = self._websocket
+        diagnostic_reader = getattr(websocket, "diagnostics", None)
+        if not callable(diagnostic_reader):
+            return {
+                "transport": "eventsub",
+                "state": "unavailable",
+                "worker_alive": False,
+                "registered_socket_count": 0,
+                "pending_socket_close_count": 0,
+                "shutdown_detail": "none",
+            }
+        try:
+            snapshot = diagnostic_reader()
+        except BaseException:
+            return {
+                "transport": "eventsub",
+                "state": "unavailable",
+                "worker_alive": False,
+                "registered_socket_count": 0,
+                "pending_socket_close_count": 0,
+                "shutdown_detail": "diagnostics_unavailable",
+            }
+        if not isinstance(snapshot, dict):
+            snapshot = {}
+        state = snapshot.get("state")
+        if state not in {"connecting", "awaiting_welcome", "subscribing", "connected",
+                         "reconnecting", "stopping", "stopped",
+                         "authorization_revoked", "authorization_error"}:
+            state = "unknown"
+        shutdown_detail = snapshot.get("shutdown_detail")
+        if shutdown_detail not in {"socket_close_pending", "worker_stopping", "stopped", "none"}:
+            shutdown_detail = "unknown"
+        def bounded_count(name):
+            value = snapshot.get(name)
+            return value if type(value) is int and 0 <= value <= 1024 else 0
+        return {
+            "transport": "eventsub",
+            "state": state,
+            "worker_alive": snapshot.get("worker_alive") is True,
+            "registered_socket_count": bounded_count("registered_socket_count"),
+            "pending_socket_close_count": bounded_count("pending_socket_close_count"),
+            "shutdown_detail": shutdown_detail,
+        }
+
     def connect(self) -> None:
         status = self.oauth.store.status()
         bot_user_id = status.get("user_id") if isinstance(status, dict) else None
