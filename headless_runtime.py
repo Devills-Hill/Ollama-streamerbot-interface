@@ -1632,10 +1632,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 # Missing scopes, API failures and malformed role responses all
                 # fail closed at the permission boundary.
                 return False
-        roles = context.get("roles") if isinstance(context, dict) else None
-        if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles):
+        # Chat badge roles are trusted only on the active native Twitch
+        # session and only when the event belongs to its configured broadcaster.
+        # UI previews or stale/cross-account contexts cannot assert privileges.
+        if not isinstance(context, dict) or context.get("kind") != "command":
             return False
-        normalized = {role.casefold() for role in roles}
+        settings = self._runtime_start_settings
+        adapter = self.native_twitch_adapter
+        if (not isinstance(settings, dict)
+                or settings.get("provider_mode") != "native_twitch"
+                or adapter is None
+                or not getattr(adapter, "is_connected", False)):
+            return False
+        broadcaster_id = settings.get("twitch_broadcaster_user_id")
+        if (not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit()
+                or context.get("channel") != broadcaster_id):
+            return False
+        actor_id = context.get("user_id")
+        if not isinstance(actor_id, str) or not actor_id.isdigit():
+            return False
+        roles = context.get("roles")
+        allowed_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+        if (not isinstance(roles, list) or len(roles) > 16
+                or any(not isinstance(role, str) or role not in allowed_roles for role in roles)):
+            return False
+        normalized = set(roles)
         if permission == "subscriber":
             return bool(normalized & {"subscriber", "moderator", "broadcaster"})
         if permission == "vip":
