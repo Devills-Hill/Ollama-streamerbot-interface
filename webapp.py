@@ -3818,8 +3818,10 @@ class Handler(BaseHTTPRequestHandler):
                     result = runtime.retry_native_twitch_optional_subscriptions(
                         family=family, event_type=event_type, required_chat=required_chat,
                     )
-                    if result.get("reason") == "session_not_active":
-                        self.send_json(409, {"error": "Native Twitch EventSub session is not connected.", **result})
+                    if result.get("reason") in {"session_not_active", "session_not_ready", "session_changed"}:
+                        self.send_json(409, {"error": "Native Twitch EventSub session is not ready for recovery.", **result})
+                    elif result.get("reason") in {"required_chat_recovery_in_progress", "required_chat_recovery_already_scheduled"}:
+                        self.send_json(409, {"error": "Required chat recovery is already running or queued.", **result})
                     elif result.get("reason") == "required_chat_not_unavailable":
                         self.send_json(409, {"error": "Required chat recovery is only available while the chat subscription is unavailable.", **result})
                     elif result.get("reason") == "unknown_family":
