@@ -5230,3 +5230,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Twitch redemption creation/status separation
 - The EventSub add normalizer now accepts only the initial unfulfilled state. Fulfilled and canceled states remain valid only through the distinct update normalizer, preventing a status-change notification from being admitted as a fresh command/redeem invocation. Added focused regression coverage. Tests not run.
+
+## 2026-12-26 — Redemption status update normalization
+- Corrected the shared reward payload validation boundary so add notifications remain restricted to unfulfilled creation events while update notifications explicitly accept fulfilled/canceled status transitions. Added regression coverage for both terminal update states. Runtime routing still needs integration; tests not run.
