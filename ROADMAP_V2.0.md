@@ -4895,3 +4895,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 2026-12-26 P1 EventSub recovery duration metrics — implemented, untested: each optional recovery record now includes elapsed reconciliation duration in milliseconds, measured with the monotonic runtime clock; dashboard history formats it as milliseconds or seconds. No tests/builds/browser checks run.
 
 - Native Twitch EventSub dashboard now summarizes selected-scope recovery attempts, recovered/failed totals, success rate, and average available recovery duration; outcome filtering affects the history list, not the summary.
+
+- EventSub recovery history now compares the latest ten valid outcomes with the preceding ten, showing success-rate movement and average-duration change when comparable samples exist.
