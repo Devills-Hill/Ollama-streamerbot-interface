@@ -5709,3 +5709,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Redemption reconciliation diagnostics end-to-end
 - Projected the new stale-observation counter through the provider health snapshot with bounded validation, added a regression for the safe projection, and surfaced the count in the dashboard's Twitch reconciliation status line.
 - Tests not run.
+
+
+## 2026-12-26 — Accurate redemption reconciliation diagnostics
+- Exposed the explicit `not_in_status_filter` count through the provider health projection and dashboard. Operators now see that a redemption was absent from the currently queried Helix status, rather than being told it was missing/deleted. The legacy `missing` counter remains internal compatibility only.
+- Updated provider projection regression coverage. Tests not run.
