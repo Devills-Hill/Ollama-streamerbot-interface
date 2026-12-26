@@ -261,9 +261,15 @@ class NativeActionFileWatcherScheduler:
         with self._lock:
             existing = self._outbox_records.get(event_id)
             if existing is not None:
-                # A confirmed admission is already delivered; unresolved records
-                # must never be resubmitted automatically after restart.
-                return existing["status"] == "admitted"
+                if existing["status"] == "admitted":
+                    return True
+                if existing["status"] == "outcome_unknown":
+                    # The prior process may have admitted this event. Do not
+                    # replay it without an explicit operator reconciliation.
+                    return None
+                # A pending record created in this process may be retried with
+                # the same durable idempotency key after a known queue rejection.
+                return False
             if len(self._outbox_records) >= self.MAX_OUTBOX_RECORDS:
                 raise ValueError("Watcher delivery outbox record capacity is exhausted.")
             self._outbox_records[event_id] = {
@@ -530,9 +536,12 @@ class NativeActionFileWatcherScheduler:
             except BaseException:
                 return False
         try:
-            if self._record_outbox_pending(event_identity, action_id, trigger_id,
-                                           trigger_type, watcher_path, file_path, change_type):
+            outbox_state = self._record_outbox_pending(event_identity, action_id, trigger_id,
+                                                          trigger_type, watcher_path, file_path, change_type)
+            if outbox_state is True:
                 return True
+            if outbox_state is None:
+                return False
             job_id = self.submit(action_id, safety_check=guarded, context=ExecutionContext(arguments=args),
                                  idempotency_key=event_identity)
             self._mark_outbox_admitted(event_identity, job_id)
