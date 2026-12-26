@@ -402,6 +402,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("viewer payload", repr(entry))
         runtime.native_action_service.shutdown()
 
+    def test_output_diagnostics_preserve_delivery_contract_failure_reasons(self):
+        runtime = self.make_runtime()
+        for reason in (
+            "provider_invalid_delivery_result",
+            "provider_changed_before_delivery",
+        ):
+            runtime._record_output_diagnostic(
+                "chat", "twitch", "unknown", reason,
+            )
+        diagnostics = runtime.snapshot()["output_diagnostics"]
+        self.assertEqual(
+            [item["reason"] for item in diagnostics[-2:]],
+            ["provider_invalid_delivery_result", "provider_changed_before_delivery"],
+        )
+        self.assertTrue(all(item["status"] == "unknown" for item in diagnostics[-2:]))
+        runtime.native_action_service.shutdown()
+
     def test_command_redeem_chat_output_has_distinct_diagnostic_kind(self):
         from provider_contracts import DeliveryResult, OutboundMessage
         runtime = self.make_runtime()
