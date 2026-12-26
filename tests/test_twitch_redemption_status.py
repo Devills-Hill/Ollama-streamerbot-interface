@@ -60,6 +60,9 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                 "reconciled")
             self.assertEqual(store.get("123", "r-1")["status"], "canceled")
             self.assertEqual(store.reconcile_status(
+                broadcaster_id="123", redemption_id="r-1", reward_id="456",
+                status="canceled", updated_at="later-observation"), "unchanged")
+            self.assertEqual(store.reconcile_status(
                 broadcaster_id="123", redemption_id="unknown", reward_id="456",
                 status="fulfilled", updated_at="now"), "unknown")
 
