@@ -165,6 +165,11 @@ function initNativeRewardEditor(){
 }
 async function selectItem(item,existing){
  const currentSelection=++selectionToken;
+ // Invalidate an in-flight history response immediately, before profile detail
+ // loading can yield and let the previous selection repaint the shared panel.
+ const previousHistoryPanel=$("commands-redeems-history");
+ historyLoadToken++;
+ if(previousHistoryPanel)previousHistoryPanel.textContent="Loading selected profile history…";
  if(item.kind!=="redeem"){
   redemptionRewardId="";redemptionLoadToken++;
   if(redemptionSyncTimer){clearInterval(redemptionSyncTimer);redemptionSyncTimer=null;}
