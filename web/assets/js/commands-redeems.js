@@ -269,7 +269,7 @@ function startRedemptionReconciliation(rewardId){
   if(redemptionRewardId!==rewardId)return;
   const syncRewardId=rewardId,syncLoadToken=redemptionLoadToken;
   try{
-   const state=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"sync_status"})});
+   const state=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"sync_status",after_revision:redemptionSyncRevision===null?0:redemptionSyncRevision})});
    if(redemptionRewardId!==syncRewardId||redemptionLoadToken!==syncLoadToken)return;
    const stateKey=String(state.provider_state||"unknown");
    const revision=Number.isSafeInteger(state.revision)?state.revision:0;
@@ -279,8 +279,8 @@ function startRedemptionReconciliation(rewardId){
    const eventMarkers=Array.isArray(state.events)?state.events:[state.last_event].filter(item=>item&&typeof item==="object");
    const eventMatchesReward=eventMarkers.some(event=>event&&event.reward_id===rewardId
     &&Number.isSafeInteger(event.revision)&&event.revision>previousRevision);
-   const eventHistoryGap=eventMarkers.length>0&&Number.isSafeInteger(eventMarkers[0].revision)
-    &&eventMarkers[0].revision>previousRevision+1;
+   const eventHistoryGap=state.history_gap===true||(eventMarkers.length>0
+    &&Number.isSafeInteger(eventMarkers[0].revision)&&eventMarkers[0].revision>previousRevision+1);
    redemptionSyncRevision=revision;redemptionSyncState=stateKey;
    const periodicReconcile=Date.now()-redemptionLastListAt>=60000;
    if(changed&&(eventMatchesReward||eventHistoryGap)){
