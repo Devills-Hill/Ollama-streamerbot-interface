@@ -491,14 +491,16 @@ class NativeDispatchService:
         redeemer_login = context.get("redeemer_login", "")
         redeemer_name = context.get("redeemer_display_name", context.get("user", ""))
         user_input = context.get("input", "")
-        for value, maximum in ((redeemed_at, 64), (redeemer_login, 64),
-                               (redeemer_name, 120), (user_input, 500)):
+        for value, maximum, error in (
+            (redeemed_at, 64, "invalid_redemption_timestamp"),
+            (redeemer_login, 64, "invalid_redeemer_identity"),
+            (redeemer_name, 120, "invalid_redeemer_identity"),
+            (user_input, 500, "invalid_redemption_input"),
+        ):
             if (type(value) is not str or len(value) > maximum
                     or any(ord(char) < 32 or ord(char) == 127
                            or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
-                return False, ("invalid_redemption_timestamp" if value is redeemed_at
-                               else "invalid_redeemer_identity" if value in (redeemer_login, redeemer_name)
-                               else "invalid_redemption_input")
+                return False, error
 
         # Construct a fresh allowlisted context instead of copying provider
         # metadata. Tokens, raw payloads and adapter diagnostics must never
