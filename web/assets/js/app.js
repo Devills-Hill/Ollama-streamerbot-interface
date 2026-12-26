@@ -7301,6 +7301,19 @@ Each component replacement is individually atomic with its own evidence preserva
   }catch(error){if(auditArchiveStatus)auditArchiveStatus.textContent="Audit chain restore failed: "+error.message}
   finally{auditArchiveRestoreButton.disabled=true}
  });
+ const checkpointHistoryExportButton=$("actions-recovery-checkpoint-history-export");
+ checkpointHistoryExportButton?.addEventListener("click",async()=>{
+  checkpointHistoryExportButton.disabled=true;
+  const status=$("actions-recovery-checkpoint-export-status");
+  try{
+   const history=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/history");
+   const blob=new Blob([JSON.stringify(history,null,2)],{type:"application/json"});
+   const url=URL.createObjectURL(blob),link=document.createElement("a");
+   link.href=url;link.download="recovery-checkpoint-history.json";link.click();URL.revokeObjectURL(url);
+   if(status)status.textContent="Exported "+history.record_count+" checkpoint history entries · SHA-256 "+history.history_sha256+". Keep a copy outside this application's data directory. Hash-chain integrity is not authenticity.";
+  }catch(error){if(status)status.textContent="Checkpoint history export failed: "+error.message}
+  finally{checkpointHistoryExportButton.disabled=false}
+ });
  const checkpointExportButton=$("actions-recovery-checkpoint-export");
  const checkpointExportStatus=$("actions-recovery-checkpoint-export-status");
  const checkpointInput=$("actions-recovery-checkpoint-input");
