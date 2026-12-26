@@ -968,7 +968,17 @@ function renderProviderRegistryHealth(runtime){
   ].filter(Boolean).join(" / "):"";
   const diagnostic=structuredError?"
   Failure detail: "+structuredError:"";
-  return identity+" · "+state+" · last operation: "+operation+error+diagnostic;
+  const reconciliation=item.redemption_reconciliation&&typeof item.redemption_reconciliation==="object"?item.redemption_reconciliation:null;
+  let redemption="";
+  if(reconciliation&&["stopped","waiting","healthy","degraded"].includes(reconciliation.state)){
+   const result=reconciliation.last_result&&typeof reconciliation.last_result==="object"?reconciliation.last_result:null;
+   const lastRun=typeof reconciliation.last_run==="string"&&Number.isFinite(Date.parse(reconciliation.last_run))?" · last sync "+new Date(reconciliation.last_run).toLocaleString():"";
+   const outcome=result&&typeof result.error==="string"?result.error:
+    result&&["checked","reconciled","unchanged","missing"].every(key=>Number.isInteger(result[key])&&result[key]>=0&&result[key]<=50)?
+     "checked "+result.checked+", reconciled "+result.reconciled+", unchanged "+result.unchanged+", missing "+result.missing:"no result yet";
+   redemption="\n  Twitch redemption reconciliation: "+reconciliation.state+" · "+outcome+lastRun;
+  }
+  return identity+" · "+state+" · last operation: "+operation+error+diagnostic+redemption;
  }).join("
 ");
 }
