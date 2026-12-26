@@ -5678,13 +5678,31 @@ void initialiseDashboardAccess();
  const draftSnapshot=()=>{const action=selected();return action?JSON.stringify(action):null};
  const updateUndoRedo=()=>{byId("actions-undo").disabled=!selected()||state.undoStack.length===0;byId("actions-redo").disabled=!selected()||state.redoStack.length===0};
  const resetDraftHistory=()=>{state.undoStack=[];state.redoStack=[];state.lastSnapshot=draftSnapshot();updateUndoRedo()};
- const markDirty=()=>{
+ const markDirty=(historySnapshot=null)=>{
   const current=draftSnapshot();
-  if(current!==null&&state.lastSnapshot!==null&&current!==state.lastSnapshot){state.undoStack.push(state.lastSnapshot);if(state.undoStack.length>100)state.undoStack.shift();state.redoStack=[]}
+  if(historySnapshot!==null){state.undoStack.push(historySnapshot);if(state.undoStack.length>100)state.undoStack.shift();state.redoStack=[]}
+  else if(current!==null&&state.lastSnapshot!==null&&current!==state.lastSnapshot){state.undoStack.push(state.lastSnapshot);if(state.undoStack.length>100)state.undoStack.shift();state.redoStack=[]}
   state.lastSnapshot=current;state.dirty=true;byId("actions-run").disabled=true;updateUndoRedo();status("Unsaved changes. Save before manual execution.")
  };
  const restoreDraftSnapshot=(snapshot,source,destination)=>{
-  const action=selected();if(!action||!snapshot)return;
+  if(!snapshot)return;
+  if(snapshot&&typeof snapshot==="object"&&snapshot.scope==="all"&&typeof snapshot.value==="string"){
+   destination.push({scope:"all",value:JSON.stringify(state.actions)});if(destination.length>100)destination.shift();
+   const restored=JSON.parse(snapshot.value);if(!Array.isArray(restored))return;
+   state.actions=restored;
+   const actionIds=new Set(restored.map(item=>item.id));
+   state.selectedActionIds=new Set([...state.selectedActionIds].filter(id=>actionIds.has(id)));
+   const action=selected();
+   if(action){
+    const liveTriggers=new Set(collectIds(action.triggers||[],"trigger",[]));
+    state.selectedTriggerIds.forEach(id=>{if(!liveTriggers.has(id))state.selectedTriggerIds.delete(id)});
+    pruneSubactionSelections(action);validateInsertionTarget(action);
+   }
+   state.lastSnapshot=draftSnapshot();state.dirty=true;
+   refreshBulkControls();updateUndoRedo();render();status(source+" applied to the Actions draft. Save to persist the restored changes.");
+   return;
+  }
+  const action=selected();if(!action)return;
   destination.push(draftSnapshot());if(destination.length>100)destination.shift();
   const restored=JSON.parse(snapshot),index=state.actions.findIndex(item=>item.id===action.id);
   if(index<0)return;state.actions[index]=restored;
@@ -5698,7 +5716,7 @@ void initialiseDashboardAccess();
  const undoDraft=()=>{if(!state.undoStack.length)return;const snapshot=state.undoStack.pop();restoreDraftSnapshot(snapshot,"Undo",state.redoStack)};
  const redoDraft=()=>{if(!state.redoStack.length)return;const snapshot=state.redoStack.pop();restoreDraftSnapshot(snapshot,"Redo",state.undoStack)};
 
- const moveActionsToGroup=(ids,targetGroup)=>{const group=String(targetGroup||"").trim();if(!group||group.length>80)return false;const moving=state.actions.filter(a=>ids.includes(a.id));if(!moving.length||moving.every(a=>a.group===group))return false;moving.forEach(a=>a.group=group);state.selectedActionIds=new Set(ids.filter(id=>state.actions.some(a=>a.id===id)));markDirty();render();status("Moved "+moving.length+" action(s) to "+group+". Save to persist.");return true};
+ const moveActionsToGroup=(ids,targetGroup)=>{const group=String(targetGroup||"").trim();if(!group||group.length>80)return false;const moving=state.actions.filter(a=>ids.includes(a.id));if(!moving.length||moving.every(a=>a.group===group))return false;const before={scope:"all",value:JSON.stringify(state.actions)};moving.forEach(a=>a.group=group);state.selectedActionIds=new Set(ids.filter(id=>state.actions.some(a=>a.id===id)));markDirty(before);render();status("Moved "+moving.length+" action(s) to "+group+". Undo restores the entire move; save to persist.");return true};
  const actionDragPayload=event=>{try{const raw=event.dataTransfer.getData("application/x-native-action-ids");const ids=JSON.parse(raw);return Array.isArray(ids)&&ids.length&&ids.length<=500&&ids.every(id=>typeof id==="string"&&id.length<=80)?ids:null}catch(_){return null}};
  const render=()=>{
   const list=byId("actions-list");list.replaceChildren();
