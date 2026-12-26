@@ -81,6 +81,16 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertTrue(call["stream"])
         self.assertTrue(session.response.closed)
 
+    def test_close_failure_does_not_mask_confirmed_delivery(self):
+        class CloseFailureResponse(FakeResponse):
+            def close(self):
+                raise OSError("private close failure")
+        response = CloseFailureResponse()
+        sender, _, _ = self.make_sender(response)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(result.delivery_id, "msg-1")
+
     def test_sends_reply_parent_message_id_to_twitch(self):
         sender, session, _ = self.make_sender()
         result = sender.send_chat(OutboundMessage(
