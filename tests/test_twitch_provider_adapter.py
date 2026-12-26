@@ -853,3 +853,64 @@ class NativeTwitchEventAccountBoundaryTests(unittest.TestCase):
             adapter._receive_normalized_event(object())
             adapter._receive_normalized_event(valid)
         self.assertEqual(received, [valid])
+
+
+class NativeTwitchAdapterCloseDiagnosticNormalizationTests(unittest.TestCase):
+    def make_adapter(self, root):
+        Path(root, "twitch-app-credentials.json").write_text('{"client_id":"client-1","client_secret":"secret"}')
+        Path(root, "twitch-app-credentials.json").chmod(0o600)
+        return NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="channel-1",
+            on_event=lambda event: None, oauth_client=FakeOAuth(),
+            websocket_client=Mock(), chat_sender=Mock(),
+        )
+
+    def test_mixed_diagnostic_types_are_sanitized_and_sorted(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._websocket.diagnostics.return_value = {
+                "state": "stopping", "socket_close_error_count": 3,
+                "socket_close_error": "RuntimeError",
+                "socket_close_error_types": ["RuntimeError", 7, "OSError", "bad type", "OSError"],
+            }
+            result = adapter.diagnostics()
+            self.assertEqual(result["socket_close_error_types"], ["OSError", "RuntimeError"])
+            self.assertEqual(result["socket_close_error"], "RuntimeError")
+
+    def test_legacy_scalar_fills_missing_type_list_and_zero_count_clears_stale_fields(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._websocket.diagnostics.return_value = {
+                "state": "stopping", "socket_close_error_count": 1,
+                "socket_close_error": "OSError",
+            }
+            result = adapter.diagnostics()
+            self.assertEqual(result["socket_close_error_types"], ["OSError"])
+            adapter._websocket.diagnostics.return_value.update({
+                "socket_close_error_count": 0,
+                "socket_close_error": "OSError",
+                "socket_close_error_types": ["OSError"],
+            })
+            cleared = adapter.diagnostics()
+            self.assertEqual(cleared["socket_close_error"], "")
+            self.assertEqual(cleared["socket_close_error_types"], [])
+
+    def test_positive_count_without_valid_summary_uses_unknown_marker(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._websocket.diagnostics.return_value = {
+                "state": "stopping", "socket_close_error_count": 2,
+                "socket_close_error": "not a class!", "socket_close_error_types": [None, 4],
+            }
+            result = adapter.diagnostics()
+            self.assertEqual(result["socket_close_error"], "UnknownError")
+            self.assertEqual(result["socket_close_error_types"], ["UnknownError"])
+
+    def test_diagnostics_reader_base_exception_returns_complete_fallback_schema(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._websocket.diagnostics.side_effect = SystemExit()
+            result = adapter.diagnostics()
+            self.assertEqual(result["socket_close_error_count"], 0)
+            self.assertEqual(result["socket_close_error"], "")
+            self.assertEqual(result["socket_close_error_types"], [])
