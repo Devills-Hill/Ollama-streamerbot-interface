@@ -12,6 +12,13 @@ class WebUIContractTests(unittest.TestCase):
             "membership.group.add_member", "membership.group.remove_member",
         ):
             self.assertIn(action_type, self.app_js)
+        for action_type in (
+            "membership.group.list", "membership.group.create",
+            "membership.group.rename", "membership.group.add_member",
+            "membership.group.remove_member", "membership.group.delete",
+            "membership.group.clear",
+        ):
+            self.assertIn('value="' + action_type + '"', self.index_html)
         self.assertIn("Membership group ID (from membership.group.list)", self.app_js)
         self.assertIn("member counts only", self.app_js)
         self.assertIn("Member identity is taken from the authenticated event", self.app_js)
