@@ -198,7 +198,7 @@ class NativeActionFileWatcherScheduler:
     def _submit_event(self, action_id: str, trigger_id: str, trigger_type: str,
                       config: Mapping[str, Any], watcher_path: str, file_path: str,
                       change_type: str, old_path: str | None, metadata: tuple[int, int, int, int],
-                      safety: Callable[[], bool], generation: int) -> bool:
+                      safety: Callable[[], bool], generation: int, source_watcher_name: str) -> bool:
         if self._stop.is_set():
             return False
         try:
@@ -206,7 +206,7 @@ class NativeActionFileWatcherScheduler:
                 return False
         except BaseException:
             return False
-        watcher_name = config.get("watcher_name", trigger_id)
+        watcher_name = source_watcher_name
         pattern = config.get("filter", "*")
         args: dict[str, Any] = {
             "event_type": trigger_type, "matched_trigger_types": [trigger_type],
@@ -354,7 +354,7 @@ class NativeActionFileWatcherScheduler:
                                     admission_complete = False
                                     break
                                 if self._submit_event(target_action_id, target_id, event_type, target_config,
-                                                      path, name, change, old, meta, safety, generation):
+                                                      path, name, change, old, meta, safety, generation, source_selector):
                                     submitted += 1
                                 else:
                                     # Keep the old source snapshot so every matching
