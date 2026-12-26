@@ -59,10 +59,16 @@ def _valid_obs_identifier(value: Any, *, maximum: int = 256) -> bool:
 
 
 def _valid_obs_property_key(value: Any) -> bool:
-    return (
-        type(value) is str and 1 <= len(value) <= 128
-        and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", value, flags=re.ASCII))
-        and not value.startswith("obsEvent.")
+    if type(value) is not str or not 1 <= len(value) <= 128:
+        return False
+    if value.startswith("obsEvent."):
+        return False
+    # OBS properties may be nested paths. Validate every segment separately
+    # so empty segments and overlong components cannot create ambiguous paths.
+    return all(
+        1 <= len(segment) <= 64
+        and bool(re.fullmatch(r"[A-Za-z0-9_-]+", segment, flags=re.ASCII))
+        for segment in value.split(".")
     )
 
 
