@@ -1025,7 +1025,8 @@ function renderNativeTwitchEventSub(runtime){
    const event=events[type];if(!event||typeof event!=="object")return;
    const retryInfo=retryDetails[family+":"+type]&&typeof retryDetails[family+":"+type]==="object"?retryDetails[family+":"+type]:null;
    const row=document.createElement("div");row.className="row";row.style.justifyContent="space-between";row.style.marginTop="8px";
-   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · "+(Number(retryInfo.next_retry_in)||0).toFixed(1)+"s · attempt "+(Number(retryInfo.attempts)||0):"");row.appendChild(detail);
+   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · attempt "+(Number(retryInfo.attempts)||0):"");row.appendChild(detail);
+   if(retryInfo){const countdown=document.createElement("span");countdown.className="muted";countdown.dataset.eventsubDeadline=String(Date.now()+Math.max(0,Number(retryInfo.next_retry_in)||0)*1000);countdown.textContent=(Number(retryInfo.next_retry_in)||0).toFixed(1)+"s";row.appendChild(countdown);}
    if(event.status==="unavailable"){
     unavailable++;
     const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry";button.dataset.eventsubRetry="event";button.dataset.family=family;button.dataset.eventType=type;button.disabled=data.state!=="connected";button.title="Schedule an immediate retry for "+type+" without disconnecting Twitch.";row.appendChild(button);
@@ -1039,6 +1040,7 @@ function renderNativeTwitchEventSub(runtime){
  });
  if(!fragments.childNodes.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No optional subscription families have been reported for this session.";fragments.appendChild(empty)}
  root.replaceChildren(fragments);retryAll.disabled=unavailable===0||data.state!=="connected";
+ if(!window._eventSubRetryCountdownTimer)window._eventSubRetryCountdownTimer=setInterval(()=>document.querySelectorAll("[data-eventsub-deadline]").forEach(node=>{const left=Math.max(0,(Number(node.dataset.eventsubDeadline)||Date.now())-Date.now())/1000;node.textContent=left.toFixed(1)+"s";}),250);
  const retryState=data.optional_subscription_retry_state&&typeof data.optional_subscription_retry_state==="object"?data.optional_subscription_retry_state:{};
  const retryLines=Object.entries(retryState).slice(0,128).map(([key,value])=>key+" · "+(value.status||"unknown")+" · attempts "+(Number.isInteger(value.attempts)?value.attempts:0));
  diagnostics.textContent=[
