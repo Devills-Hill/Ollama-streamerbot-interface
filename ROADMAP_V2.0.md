@@ -5070,3 +5070,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native chat exact/exclusion filters — implemented, untested:** chat-message triggers now support case-insensitive exact-message matching and negative substring matching. Both compose with existing positive text selectors and message-size constraints; empty, malformed and oversized selectors fail closed. Catalogue and focused regression coverage added. Tests not executed in this remote-edit session.
+
+**2026-12-26 Native chat-command argument filter — implemented, untested:** command triggers can require a case-insensitive substring in the text following the command token. Argument matching composes with exact command and role filters; invalid/empty/oversized selectors fail closed. Trigger catalogue and focused regression added. Tests not executed.
