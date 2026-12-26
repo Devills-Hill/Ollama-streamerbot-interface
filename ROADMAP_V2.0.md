@@ -5150,3 +5150,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch redemption record field validation — implemented, untested:** Helix redemption mapping now validates display name, login, user input, redemption ID and timestamp types/lengths before exposing them to the dashboard. It no longer coerces unexpected provider objects into strings, and rejects control characters in identifiers and unsafe user-input controls. Added a malformed user-field regression test and response-close assertion. Tests not run.
+
+
+**2026-12-26 Twitch redemption mutation input validation — implemented, untested:** fulfil/cancel requests now reject control characters in reward and redemption identifiers before making a provider request. This complements the response identity checks and prevents malformed opaque identifiers from reaching Helix. Added a focused no-network regression test. Tests not run.
