@@ -219,3 +219,7 @@ The archive's `source_journal_revision` is a local counter, not a globally uniqu
 ### Archive-preserving export after local journal reset (2026-12-26)
 
 A fresh archive export previously serialized only the active journal. After local journal loss/reinitialization, this could omit historical keys still present in the external archive and produce a backup that accidentally discarded those duplicate guards. Export now reads and verifies the configured archive under the journal lock, merges active records over matching identities, retains archive-only historical keys and carries forward the maximum observed source revision. It fails closed if the configured archive is unavailable, incomplete or conflicts with current immutable identities. Export remains read-only; no job replay, outcome restoration, pruning or retention authorization is added. No tests/builds/compilation were run.
+
+### Merged external archive record-count ceiling (2026-12-26)
+
+Write-through now enforces the strict archive schema's `MAX_RECORDS` ceiling after merging historical archive-only tombstones and current journal identities, before publishing a replacement. Without this guard, the merged archive could exceed the reader's record-count limit while remaining under the byte-size limit, producing an archive that its next strict read rejected. Over-capacity refreshes now fail closed and leave the previous valid archive intact. No tombstones are pruned and no retention authorization is added. No tests/builds/compilation were run.
