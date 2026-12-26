@@ -1129,3 +1129,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - EventSub import scope selection now uses a DOM-built modal dialog rather than comma-separated prompt input. Each category is independently selectable, defaults to all values, supports bulk select/clear, and requires at least one selected value before continuing to the import preview.
+
+
+- Import preview is now rendered using DOM text nodes in a modal dialog rather than a browser confirm prompt. The summary includes file name, mode, selection totals, outcome counts, date range, families/event types, duplicates, additions, final retained count, and truncation. Persistence occurs only after explicit Import confirmation.
