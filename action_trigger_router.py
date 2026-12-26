@@ -75,7 +75,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
         elif trigger.get("type") == "chat.command":
-            allowed = common_keys | {"command", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains"}
+            allowed = common_keys | {"command", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
         elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
@@ -137,6 +137,23 @@ class NativeActionTriggerRouter:
                 not isinstance(config["arguments_contains"], str)
                 or not config["arguments_contains"] or len(config["arguments_contains"]) > 500):
             return False
+        if trigger.get("type") == "chat.command":
+            for key in ("minimum_arguments", "maximum_arguments", "argument_index"):
+                value = config.get(key)
+                limit = 99 if key == "argument_index" else 100
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int)
+                        or value < 0 or value > limit):
+                    return False
+            if ("minimum_arguments" in config and "maximum_arguments" in config
+                    and config["minimum_arguments"] > config["maximum_arguments"]):
+                return False
+            if ("argument_index" in config) != ("argument_equals" in config):
+                return False
+            if "argument_equals" in config and (
+                    not isinstance(config["argument_equals"], str)
+                    or not config["argument_equals"] or len(config["argument_equals"]) > 256):
+                return False
         if trigger.get("type") == "custom.event" and (
                 not isinstance(config.get("event_name"), str) or not config["event_name"]):
             return False
@@ -369,6 +386,16 @@ class NativeActionTriggerRouter:
             if "arguments_contains" in config:
                 arguments = text.strip()[len(actual):].strip()
                 if config["arguments_contains"].casefold() not in arguments.casefold():
+                    return False
+            argument_tokens = text.strip().split()[1:]
+            argument_count = len(argument_tokens)
+            if "minimum_arguments" in config and argument_count < config["minimum_arguments"]:
+                return False
+            if "maximum_arguments" in config and argument_count > config["maximum_arguments"]:
+                return False
+            if "argument_index" in config:
+                index = config["argument_index"]
+                if index >= argument_count or argument_tokens[index].casefold() != config["argument_equals"].casefold():
                     return False
         if trigger.get("type") == "channel.raid":
             source_id = event.data.get("from_broadcaster_user_id")
