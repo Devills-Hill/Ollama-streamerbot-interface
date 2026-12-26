@@ -212,7 +212,10 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     # Validate the distinct EventSub schemas instead of accepting a partially
     # populated envelope as a real subscription lifecycle event.
     tier = data.get("tier")
-    if tier not in {"1000", "2000", "3000"}:
+    # Validate the untrusted provider value's type before set membership:
+    # JSON arrays/objects are unhashable and must become a contained contract
+    # error, not leak TypeError out of the EventSub notification boundary.
+    if not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}:
         raise TwitchEventSubError("EventSub subscription tier is invalid.")
     if event_type == "channel.subscription.gift":
         if (not isinstance(data.get("is_anonymous"), bool)
