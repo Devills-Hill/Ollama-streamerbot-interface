@@ -637,3 +637,10 @@ The native action editor now exposes the required exact `event_name` for `custom
 - Streamer.bot command-subscription reconciliation now revalidates the captured adapter after reading the command-profile snapshot and immediately before the provider-side reconciliation call. If the active adapter changed, reconciliation is skipped rather than mutating the stale connection.
 - Regression coverage exercises replacement during profile snapshot acquisition. This is adapter lifecycle safety only; it does not establish additional Core command-trigger or cooldown parity.
 - Source `3253f37ea477c949e178e7b84fec2ca8e9452ed6`; regression `a21992539b130f0e3c12c09a60a333f634056787`. No tests/builds/compilation/browser checks were run.
+
+
+### Capability-discovery provider ownership follow-up (2026-12-26)
+
+- Compatibility-provider capability discovery now revalidates the captured adapter at worker execution immediately before issuing the capability query, closing the delay-between-scheduling-and-execution stale-provider gap. It also revalidates ownership before accepting results.
+- A regression verifies a stale adapter is not queried. This is provider lifecycle safety/diagnostics; it does not add Core trigger parity or alter command cooldown semantics.
+- Source `99e98da96e3359dca49079beb61e35cb571ccec8`; regression `9933d541818f10c324803dbff6bc9c0d004f597a`. No tests/builds/compilation/browser checks were run.
