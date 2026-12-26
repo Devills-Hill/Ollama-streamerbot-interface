@@ -1647,6 +1647,10 @@ class TwitchEventSubWebSocketClient:
                     "at": float(at), "recorded_at": float(recorded_at), "duration_ms": float(duration),
                 })
             self._optional_recovery_history_archive = validated_recovery_history
+            # Rehydrate the session-facing window from durable records too.
+            # The archive is the canonical cross-restart history; the smaller
+            # list remains the dashboard's recent-history view.
+            self._optional_recovery_history = [dict(item) for item in validated_recovery_history[-32:]]
             self._connection_history_storage_status = "healthy"
             self._connection_history_storage_error = ""
             self._connection_history_storage_dirty = False
