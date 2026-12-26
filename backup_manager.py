@@ -602,6 +602,19 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     for entry_name in os.listdir(directory_fd):
                         remove_tree_entry(directory_fd, entry_name, 1, budget)
 
+                def remove_extracted_file(parent_fd, file_name, identity):
+                    try:
+                        current = os.stat(file_name, dir_fd=parent_fd, follow_symlinks=False)
+                    except FileNotFoundError:
+                        return
+                    if (not stat.S_ISREG(current.st_mode)
+                            or (current.st_dev, current.st_ino) != identity):
+                        raise RuntimeError(
+                            "A staged restore file was replaced; refusing to remove the replacement."
+                        )
+                    os.unlink(file_name, dir_fd=parent_fd)
+                    os.fsync(parent_fd)
+
                 with os.fdopen(backup_descriptor, "rb") as backup_stream:
                     backup_descriptor = -1
                     manifest = _validate_archive(backup_stream)
@@ -640,11 +653,17 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                     | getattr(os, "O_CLOEXEC", 0)
                                 )
                                 file_fd = os.open(relative.parts[-1], flags, 0o600, dir_fd=parent_fd)
+                                opened_file = os.fstat(file_fd)
+                                if not stat.S_ISREG(opened_file.st_mode):
+                                    os.close(file_fd)
+                                    file_fd = -1
+                                    raise RuntimeError("Staged restore entry is not a regular file.")
+                                extracted_identity = (opened_file.st_dev, opened_file.st_ino)
                                 source = archive.extractfile(record["path"])
                                 if source is None:
                                     os.close(file_fd)
                                     file_fd = -1
-                                    os.unlink(relative.parts[-1], dir_fd=parent_fd)
+                                    remove_extracted_file(parent_fd, relative.parts[-1], extracted_identity)
                                     raise ValueError("A backup file could not be read.")
                                 try:
                                     with os.fdopen(file_fd, "wb") as output, source:
@@ -661,11 +680,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                 except Exception:
                                     if file_fd >= 0:
                                         os.close(file_fd)
-                                    try:
-                                        os.unlink(relative.parts[-1], dir_fd=parent_fd)
-                                        os.fsync(parent_fd)
-                                    except FileNotFoundError:
-                                        pass
+                                    remove_extracted_file(
+                                        parent_fd, relative.parts[-1], extracted_identity,
+                                    )
                                     raise
                                 restored_file_count += 1
                             finally:
