@@ -5689,3 +5689,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub/Helix in-flight race regression
 - Added an adapter-level regression that injects a newer EventSub redemption update from inside the mocked Helix request, then verifies the older in-flight Helix observation is ignored and the terminal EventSub state remains persisted. Tests not run.
+
+
+## 2026-12-26 — Redemption mutation/recovery ordering
+- Captured observation timestamps before Helix recovery and PATCH operations, rather than after their responses. Delayed confirmations therefore cannot outrank newer EventSub updates merely because network processing took longer. Tests not run.
