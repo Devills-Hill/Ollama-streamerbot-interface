@@ -146,6 +146,18 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         TwitchRedemptionStatusStore(path).snapshot()
 
+    def test_corrupt_state_rejects_empty_redemption_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            for key in ("123:", ":redemption", "１２３:redemption"):
+                state = {"schema_version": 1, "revision": 0, "redemptions": {
+                    key: {"reward_id": "456", "status": "fulfilled", "updated_at": ""}
+                }, "deliveries": []}
+                path.write_text(__import__("json").dumps(state), encoding="utf-8")
+                with self.subTest(key=key):
+                    with self.assertRaises(ValueError):
+                        TwitchRedemptionStatusStore(path).tracked()
+
     def test_add_state_is_not_accepted_as_an_update(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
