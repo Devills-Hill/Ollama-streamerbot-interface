@@ -3493,6 +3493,37 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             # Release the short-lived worker deterministically.
             worker.join(timeout=1)
 
+    def test_connected_session_surfaces_notification_consumer_failures(self):
+        client = self.make_client()
+        client._set_state("connected")
+        worker = threading.Thread(target=lambda: threading.Event().wait(1))
+        client._thread = worker
+        client._notification_callback_errors = 1
+        client._notification_rejected = 1
+        worker.start()
+        try:
+            diagnostic = client.diagnostics()["connection_health"]
+            self.assertEqual(diagnostic["status"], "degraded")
+            self.assertEqual(diagnostic["issue"], "notification_consumer_errors")
+            self.assertIn("not replayed", diagnostic["action"])
+        finally:
+            worker.join(timeout=1)
+
+    def test_connected_session_surfaces_queue_admission_rejections(self):
+        client = self.make_client()
+        client._set_state("connected")
+        worker = threading.Thread(target=lambda: threading.Event().wait(1))
+        client._thread = worker
+        client._notification_rejected = 2
+        worker.start()
+        try:
+            diagnostic = client.diagnostics()["connection_health"]
+            self.assertEqual(diagnostic["status"], "degraded")
+            self.assertEqual(diagnostic["issue"], "notification_admission_rejections")
+        finally:
+            worker.join(timeout=1)
+
+
 class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
     def test_blocked_connect_keeps_stopping_state_and_prevents_restart_until_exit(self):
         entered = threading.Event()
