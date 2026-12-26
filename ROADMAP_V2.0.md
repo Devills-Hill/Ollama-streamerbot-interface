@@ -6429,3 +6429,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Exposed the native adapter's bounded redemption reconciliation health snapshot in the Commands & Redeems workspace, including scheduler state, run/failure counts, next-run time and last-pass counters. Added a concise live status line; health-read failures remain isolated from profile loading. Added a UI contract regression; tests not executed.
 
 - Twitch redemption reconciliation health now refreshes through the lightweight 10-second redemption sync poll, without reloading command/redeem profiles or the reward catalog; the sync endpoint includes a defensive health snapshot. Added a UI contract regression (not executed in this connector-only session).
+
+- Redemption recovery UI now distinguishes a Helix-confirmed remote state from a state that is still current locally; stale or unordered confirmations are surfaced as superseded and are not counted as current bulk recoveries. Added a UI contract regression (not executed in this connector-only session).
