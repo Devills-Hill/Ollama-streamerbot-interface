@@ -940,9 +940,13 @@ class ActionInvocationJournal:
             # Never surface that ambiguous state as live work: report it as
             # interrupted to callers while leaving the external evidence untouched.
             recovered = dict(archived)
-            if recovered["status"] in {"pending", "running"}:
-                recovered["status"] = "interrupted"
             recovered["recovered_from_archive"] = True
+            if recovered["status"] in {"pending", "running"}:
+                # Preserve the exact archived state for audit while exposing a
+                # conservative effective state to duplicate/recovery callers.
+                recovered["archived_status"] = recovered["status"]
+                recovered["status"] = "interrupted"
+                recovered["recovery_reason"] = "archive_only_execution_outcome_unknown"
             return recovered
 
     def reconcile_startup(self) -> dict[str, Any]:
