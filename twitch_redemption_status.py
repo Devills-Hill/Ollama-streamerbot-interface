@@ -106,8 +106,9 @@ class TwitchRedemptionStatusStore:
                 or len(data["deliveries"]) > self.max_deliveries):
             raise ValueError("Redemption status state is invalid.")
         for key, record in data["redemptions"].items():
-            if (not self._identity(key) or ":" not in key
-                    or not self._numeric_identity(key.split(":", 1)[0])
+            parts = key.split(":", 1) if type(key) is str else []
+            if (len(parts) != 2 or not self._numeric_identity(parts[0])
+                    or not self._identity(parts[1])
                     or type(record) is not dict
                     or set(record) != {"reward_id", "status", "updated_at"}
                     or not self._numeric_identity(record.get("reward_id"))
