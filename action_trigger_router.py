@@ -366,7 +366,11 @@ class NativeActionTriggerRouter:
                            or 0xD800 <= ord(char) <= 0xDFFF for char in event_name)
                 ):
                     return False
-                if config["event_name"] != event.data.get("event_name"):
+                actual_event_name = event.data.get("event_name")
+                if actual_event_name is None:
+                    actual_event_name = event.data.get("obs_event_name")
+                if (not _valid_obs_identifier(actual_event_name)
+                        or config["event_name"] != actual_event_name):
                     return False
                 if ("event_property" in config) != ("event_value" in config):
                     return False
