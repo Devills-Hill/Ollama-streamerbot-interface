@@ -6014,3 +6014,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native Twitch follow-age output namespace parity — implemented, untested:** follow-age now publishes its success/failure flag under the configured output prefix (prefix + Found) as well as retaining the legacy followAgeFound alias. Added a focused runtime regression for a custom prefix. Test added; not executed.
+
+
+**2026-12-26 Native Twitch lookup status namespace consistency — implemented, untested:** profile, channel-info, viewer-count, subscriber-count and follower-count actions now publish `<configured output prefix>Found` on success and failure while preserving their legacy fixed-name flags. Added focused subscriber/follower runtime coverage. Tests added; not executed.
