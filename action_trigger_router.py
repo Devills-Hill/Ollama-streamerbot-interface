@@ -317,8 +317,15 @@ class NativeActionTriggerRouter:
         if trigger.get("type", "").startswith("obs."):
             if "connection_id" in config and config["connection_id"] != event.data.get("connection_id"):
                 return False
-            if trigger.get("type") == "obs.scene.changed" and "scene_name" in config and config["scene_name"] != event.data.get("scene_name"):
-                return False
+            if trigger.get("type") == "obs.scene.changed":
+                current_scene = event.data.get("scene_name")
+                if not _valid_obs_identifier(current_scene):
+                    return False
+                previous_scene = event.data.get("previous_scene_name")
+                if previous_scene is not None and not _valid_obs_identifier(previous_scene):
+                    return False
+                if "scene_name" in config and config["scene_name"] != current_scene:
+                    return False
             if trigger.get("type") == "obs.event":
                 event_name = config.get("event_name")
                 if (
