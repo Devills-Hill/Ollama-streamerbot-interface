@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import threading
+from datetime import datetime
 import stat
 from contextlib import contextmanager
 from pathlib import Path
@@ -200,15 +201,29 @@ class TwitchRedemptionStatusStore:
             previous = data["redemptions"].get(key)
             if previous is not None and previous["reward_id"] != reward_id:
                 raise ValueError("Redemption reward identity changed.")
-            data["redemptions"][key] = {
-                "reward_id": reward_id, "status": status,
-                "updated_at": updated_at,
-            }
-            data["redemptions"] = dict(list(data["redemptions"].items())[-self.max_redemptions:])
+            # EventSub notifications can arrive out of order. When both event
+            # timestamps are parseable, never let an older terminal update
+            # overwrite a newer status observed for this redemption.
+            stale = False
+            if previous is not None and updated_at and previous.get("updated_at"):
+                try:
+                    incoming_time = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+                    previous_time = datetime.fromisoformat(previous["updated_at"].replace("Z", "+00:00"))
+                    if (incoming_time.tzinfo is not None and incoming_time.utcoffset() is not None
+                            and previous_time.tzinfo is not None and previous_time.utcoffset() is not None):
+                        stale = incoming_time < previous_time
+                except (TypeError, ValueError, OverflowError):
+                    pass
+            if not stale:
+                data["redemptions"][key] = {
+                    "reward_id": reward_id, "status": status,
+                    "updated_at": updated_at,
+                }
             data["deliveries"] = (data["deliveries"] + [delivery_id])[-self.max_deliveries:]
             data["revision"] += 1
             self._write(data)
-            return "applied"
+            return "stale" if stale else "applied"
+
 
     def get(self, broadcaster_id: str, redemption_id: str) -> dict[str, Any] | None:
         if not self._identity(broadcaster_id) or not self._identity(redemption_id):
