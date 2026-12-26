@@ -1,3 +1,7 @@
+## 2026-12-26 — Unsupported outbound destination visibility
+- Invalid configured send-platform values now produce a bounded, privacy-safe permanent-failure diagnostic instead of silently incrementing delivery-failure analytics only.
+- Added a focused runtime regression for an unsupported destination. Tests added but not executed.
+
 ## 2026-12-26 — Outbound delivery diagnostic reason fidelity
 - Expanded the privacy-safe diagnostic reason allowlist so invalid/mismatched provider delivery results and provider changes before send remain distinguishable in runtime snapshots instead of collapsing to the generic rejection reason.
 - Added focused regression coverage for both reason codes. Tests added but not executed.
