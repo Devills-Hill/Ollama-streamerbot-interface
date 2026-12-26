@@ -4167,6 +4167,22 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(client._optional_retry_state, {})
 
 
+    def test_stale_subscription_completion_cannot_publish_readiness_for_same_session_id(self):
+        class GenerationChangingClient:
+            def subscribe_chat_messages(inner, **kwargs):
+                with client._status_lock:
+                    client._session_generation += 1
+                return {"status": "enabled"}
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=GenerationChangingClient(), on_event=lambda event: True,
+        )
+        client._subscribe("reused-session-id")
+        self.assertEqual(client._session_id, "reused-session-id")
+        self.assertEqual(client._session_generation, 2)
+        self.assertFalse(client._session_ready)
+
     def test_subscribe_publishes_generation_and_session_before_provider_work(self):
         observed = []
         class BlockingSubscriptionClient:
