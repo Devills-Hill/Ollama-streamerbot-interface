@@ -224,7 +224,7 @@ class OBSWebSocketEventClient:
                 connection = self._connect()
                 with self._lock:
                     if self._stop.is_set():
-                        connection.close()
+                        _close_quietly(connection)
                         break
                     self._socket = connection
                 self._identify(connection)
