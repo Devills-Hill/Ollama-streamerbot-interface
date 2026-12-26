@@ -282,6 +282,62 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.connect()
             self.assertIsNone(adapter._broadcaster_subscription_client)
 
+    def test_redemption_admin_persists_only_twitch_confirmed_state(self):
+        import json
+        from unittest.mock import patch
+        class Response:
+            status_code = 200
+            closed = False
+            def iter_content(self, chunk_size=4096):
+                yield json.dumps({"data": [{
+                    "id": "redemption-1", "reward": {"id": "456"},
+                    "status": "FULFILLED",
+                }]}).encode()
+            def close(self):
+                self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("123")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter.broadcaster_oauth = oauth
+            response = Response()
+            with patch("twitch_provider_adapter.requests.patch", return_value=response):
+                result = adapter.update_custom_reward_redemption(
+                    "456", "redemption-1", "FULFILLED",
+                )
+            self.assertEqual(result["status"], "FULFILLED")
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "fulfilled")
+            self.assertTrue(response.closed)
+
+    def test_redemption_admin_rejects_malformed_scope_snapshot(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("123")
+            oauth.store.status.return_value["scopes"] = "channel:manage:redemptions"
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.patch") as request:
+                with self.assertRaises(PermissionError):
+                    adapter.update_custom_reward_redemption(
+                        "456", "redemption-1", "FULFILLED",
+                    )
+                request.assert_not_called()
+
+    def test_redemption_admin_converts_transport_failures_to_connection_error(self):
+        import requests
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("123")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.patch", side_effect=requests.Timeout):
+                with self.assertRaises(ConnectionError):
+                    adapter.update_custom_reward_redemption(
+                        "456", "redemption-1", "FULFILLED",
+                    )
+
     def test_redemption_management_requires_explicit_broadcaster_scope(self):
         with tempfile.TemporaryDirectory() as root:
             oauth = FakeOAuth("channel-1")
