@@ -6167,6 +6167,13 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
             "status": "healthy", "records": [], "page": 2, "page_size": 25,
             "total": 60, "has_more": True, "replayed": False,
         }
+        def validate_review_page(*, page, page_size):
+            if (isinstance(page, bool) or not isinstance(page, int) or page < 1
+                    or isinstance(page_size, bool) or not isinstance(page_size, int)
+                    or not 1 <= page_size <= 100):
+                raise ValueError("Invalid review page.")
+            return service.interrupted_invocation_review_snapshot.return_value
+        service.interrupted_invocation_review_snapshot.side_effect = validate_review_page
         runtime = Mock()
         runtime.native_action_service = service
         with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
