@@ -171,6 +171,59 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     CommandRedeemHistoryStore(path).snapshot()
 
+    def test_history_rejects_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text(
+                '{"schema_version":1,"schema_version":1,"revision":0,'
+                '"retention_limit":10,"records":[]}', encoding="utf-8")
+            path.chmod(0o600)
+            with self.assertRaises(ValueError):
+                CommandRedeemHistoryStore(path).snapshot()
+
+    def test_history_revision_exhaustion_and_oversize_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            profile = {"kind": "command", "id": "command:one"}
+            store = CommandRedeemHistoryStore(path)
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": (1 << 63),
+                "retention_limit": 10, "records": []
+            }), encoding="utf-8")
+            path.chmod(0o600)
+            with self.assertRaises(ValueError):
+                store.append(profile, "event", "admitted")
+
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": (1 << 63) - 1,
+                "retention_limit": 10, "records": []
+            }), encoding="utf-8")
+            with self.assertRaises(OverflowError):
+                store.append(profile, "event", "admitted")
+            self.assertEqual(json.loads(path.read_text())["revision"], (1 << 63) - 1)
+
+    def test_history_directory_fsync_failure_is_reported_after_replace(self):
+        import os
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            store = CommandRedeemHistoryStore(path)
+            real_fsync = os.fsync
+            calls = 0
+
+            def fail_directory_sync(fd):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("directory sync failed")
+                return real_fsync(fd)
+
+            with patch("command_redeem_history.os.fsync", side_effect=fail_directory_sync):
+                with self.assertRaises(OSError):
+                    store.append({"kind": "command", "id": "command:one"},
+                                 "uncertain-history", "admitted")
+            self.assertEqual(store.snapshot()["retained"], 1)
+
     def test_history_append_rejects_surrogate_delivery_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             store = CommandRedeemHistoryStore(Path(directory) / "history.json")
