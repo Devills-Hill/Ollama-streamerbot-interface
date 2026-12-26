@@ -3343,10 +3343,20 @@ class Handler(BaseHTTPRequestHandler):
             with SETTINGS_LOCK:
                 config = obs_connection_config(safe_settings(), DATA_DIR)
                 credential_revision = obs_password_revision(DATA_DIR)
+            with RUNTIME_LOCK:
+                runtime = RUNTIME
+            try:
+                runtime_snapshot = runtime.snapshot() if runtime is not None else {}
+                transport = runtime_snapshot.get("obs_event_transport", {})
+                if not isinstance(transport, dict):
+                    transport = {"state": "unavailable", "configured": False}
+            except (OSError, ValueError, TypeError):
+                transport = {"state": "unavailable", "configured": False}
             self.send_json(200, {"host": config["host"], "port": config["port"],
                                  "password_configured": config["password_configured"],
                                  "password_source": config["password_source"], "source": config["source"],
-                                 "credential_revision": credential_revision})
+                                 "credential_revision": credential_revision,
+                                 "runtime_transport": transport})
         elif self.path == "/api/v1/events":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
