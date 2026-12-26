@@ -53,3 +53,77 @@ def test_obs_stop_suppresses_late_reconnecting_and_duplicate_stopped_callbacks()
 
     assert states == ["stopped"]
     assert client.state == "stopped"
+
+
+
+def test_obs_manager_serializes_concurrent_reconcile_transactions():
+    import threading
+    import time
+
+    from obs_event_client import OBSConnectionManager
+
+    stop_entered = threading.Event()
+    release_stop = threading.Event()
+    created = []
+    errors = []
+
+    class PreviousClient:
+        connection_id = "old"
+
+        def stop(self, timeout=5.0):
+            stop_entered.set()
+            assert release_stop.wait(2.0)
+
+    class ReplacementClient:
+        def __init__(self, host, port, password, **kwargs):
+            self.connection_id = kwargs["connection_id"]
+            self._state = "connecting"
+            created.append(host)
+
+        @property
+        def state(self):
+            return self._state
+
+        @property
+        def generation(self):
+            return 0
+
+        def start(self):
+            return None
+
+        def stop(self, timeout=5.0):
+            self._state = "stopped"
+
+    manager = OBSConnectionManager(
+        on_event=lambda _event: None,
+        client_factory=ReplacementClient,
+    )
+    manager._client = PreviousClient()
+    manager._fingerprint = ("old", 4455, "old-password-fingerprint", "old")
+
+    def reconcile(host):
+        try:
+            manager.reconcile({
+                "host": host, "port": 4455, "password": "",
+                "connection_id": host,
+            })
+        except Exception as exc:
+            errors.append(exc)
+
+    first = threading.Thread(target=reconcile, args=("first",))
+    second = threading.Thread(target=reconcile, args=("second",))
+    first.start()
+    assert stop_entered.wait(1.0)
+    second.start()
+    time.sleep(0.05)
+    assert created == []
+
+    release_stop.set()
+    first.join(2.0)
+    second.join(2.0)
+
+    assert not first.is_alive()
+    assert not second.is_alive()
+    assert errors == []
+    assert created == ["first", "second"]
+    assert manager.snapshot()["connection_id"] == "second"
