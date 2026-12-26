@@ -94,7 +94,7 @@ def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub delivery identity is missing.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "ad-break event")
-    if event.get("broadcaster_user_id") != broadcaster_user_id:
+    if not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(event.get("broadcaster_user_id")) or event.get("broadcaster_user_id") != broadcaster_user_id:
         raise TwitchEventSubError("EventSub ad-break notification is for a different broadcaster.")
     duration = event.get("duration_seconds")
     automatic = event.get("is_automatic")
@@ -166,9 +166,10 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
     user_id, login, display, followed_at = event.get("user_id"), event.get("user_login"), event.get("user_name"), event.get("followed_at")
     values = ((broadcaster_login, 256), (broadcaster_name, 256),
               (user_id, 256), (login, 256), (display, 256), (followed_at, 80))
-    if not all(isinstance(value, str) and value.strip() and len(value) <= limit
-               and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
-               for value, limit in values):
+    if (not _safe_twitch_user_id(user_id)
+            or not all(isinstance(value, str) and value.strip() and len(value) <= limit
+                       and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+                       for value, limit in values if value is not user_id)):
         raise TwitchEventSubError("EventSub follow broadcaster, follower identity or timestamp is invalid.")
     # EventSub v2's followed_at is an RFC3339 timestamp. A merely non-empty
     # string is not a usable event time and must not reach trigger variables.
@@ -297,8 +298,11 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
                 raise TwitchEventSubError("EventSub subscription message details are incomplete.")
 
     actor_id = data.get("user_id")
-    if actor_id is not None and not _safe_eventsub_text(actor_id, maximum=256):
+    if actor_id is not None and not _safe_twitch_user_id(actor_id):
         raise TwitchEventSubError("EventSub subscriber identity is invalid.")
+    gifter_id = data.get("gifter_user_id")
+    if gifter_id is not None and not _safe_twitch_user_id(gifter_id):
+        raise TwitchEventSubError("EventSub gifter identity is invalid.")
     occurred_at = _validated_eventsub_timestamp(
         metadata.get("message_timestamp"), "subscription",
     )
@@ -418,8 +422,9 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         event.get("to_broadcaster_user_id"), event.get("to_broadcaster_user_login"),
         event.get("to_broadcaster_user_name"),
     )
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
-           for value in (*source_values, *target_values)):
+    if (not all(_safe_twitch_user_id(value) for value in (source_values[0], target_values[0]))
+            or any(not isinstance(value, str) or not value.strip() or len(value) > 256
+                   for value in (source_values[1], source_values[2], target_values[1], target_values[2]))):
         raise TwitchEventSubError("EventSub raid broadcaster identity is incomplete.")
     viewers = event.get("viewers")
     if isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0 or viewers > 10000000:
@@ -553,6 +558,11 @@ def _safe_eventsub_text(value: Any, *, maximum: int, allow_empty: bool = False) 
         and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
     )
 
+
+
+def _safe_twitch_user_id(value: Any) -> bool:
+    """Twitch account IDs are bounded decimal strings, never arbitrary provider text."""
+    return isinstance(value, str) and value.isascii() and value.isdigit() and 1 <= len(value) <= 32
 
 def _reject_eventsub_json_constant(value: str):
     raise ValueError("Invalid JSON constant.")
