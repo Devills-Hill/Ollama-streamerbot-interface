@@ -260,7 +260,7 @@ def build_diagnostics(
         provider_name = provider.get("provider")
         state = provider.get("state")
         if (isinstance(provider_name, str) and provider_name.casefold() not in {"streamerbot", "streamer.bot", "compatibility"}
-                and isinstance(state, str) and state in {"registered", "connecting", "connected", "disconnecting", "error"}):
+                and isinstance(state, str) and state in {"registered", "connecting", "connected", "reconnecting", "handoff", "disconnecting", "error"}):
             error_detail = provider.get("last_error_detail")
             if not isinstance(error_detail, dict):
                 error_detail = {}
