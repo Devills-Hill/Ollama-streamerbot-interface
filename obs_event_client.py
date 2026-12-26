@@ -1,0 +1,250 @@
+"""Owned OBS WebSocket v5 event connection with bounded reconnect semantics.
+
+This transport emits only validated envelopes. Trigger normalization and action
+admission remain responsibilities of the runtime above this boundary.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import threading
+import time
+from typing import Any, Callable
+
+from obs_stream_status import _receive_json, _MAX_OBS_FRAME_BYTES
+
+# OBS WebSocket v5 event intents: Scenes, Outputs and Vendors. These cover
+# scene changes, stream/recording lifecycle, and vendor-specific events.
+OBS_EVENT_SUBSCRIPTIONS = (1 << 2) | (1 << 6) | (1 << 9)
+_MAX_BACKOFF_SECONDS = 30.0
+
+
+def _safe_callback(callback: Callable[..., Any] | None, *args: Any) -> None:
+    if callback is None:
+        return
+    try:
+        callback(*args)
+    except Exception:
+        # Application callbacks must not take ownership of the transport loop.
+        return
+
+
+def _authentication_response(password: str, authentication: Any) -> str | None:
+    if authentication is None:
+        return None
+    if not isinstance(authentication, dict):
+        raise ValueError("OBS supplied an invalid authentication challenge.")
+    challenge, salt = authentication.get("challenge"), authentication.get("salt")
+    if not password or not isinstance(challenge, str) or not challenge or not isinstance(salt, str) or not salt:
+        raise PermissionError("OBS WebSocket authentication is required but no valid password is configured.")
+    secret = base64.b64encode(hashlib.sha256((password + salt).encode("utf-8")).digest()).decode("ascii")
+    return base64.b64encode(hashlib.sha256((secret + challenge).encode("utf-8")).digest()).decode("ascii")
+
+
+class OBSWebSocketEventClient:
+    """One configured OBS connection, with generation-isolated event delivery."""
+
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        password: str,
+        *,
+        connection_id: str,
+        on_event: Callable[[dict[str, Any]], None],
+        on_state: Callable[[str, dict[str, Any]], None] | None = None,
+        websocket_factory: Callable[..., Any] | None = None,
+        connect_timeout: float = 5.0,
+        read_timeout: float = 1.0,
+        minimum_backoff: float = 1.0,
+        maximum_backoff: float = _MAX_BACKOFF_SECONDS,
+    ) -> None:
+        if not isinstance(connection_id, str) or not connection_id.strip() or len(connection_id) > 256:
+            raise ValueError("A stable configured OBS connection ID is required.")
+        if not isinstance(host, str) or not host.strip():
+            raise ValueError("OBS host is required.")
+        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise ValueError("OBS port must be between 1 and 65535.")
+        if not isinstance(password, str) or len(password.encode("utf-8")) > 4096:
+            raise ValueError("OBS password must be bounded text.")
+        for label, value in (("connect_timeout", connect_timeout), ("read_timeout", read_timeout),
+                             ("minimum_backoff", minimum_backoff), ("maximum_backoff", maximum_backoff)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0 or value > 60:
+                raise ValueError(f"{label} must be greater than zero and at most 60 seconds.")
+        if minimum_backoff > maximum_backoff:
+            raise ValueError("Minimum reconnect backoff cannot exceed maximum backoff.")
+        self.host = host.strip()
+        self.port = port
+        self.password = password
+        self.connection_id = connection_id.strip()
+        self.on_event = on_event
+        self.on_state = on_state
+        self.websocket_factory = websocket_factory
+        self.connect_timeout = float(connect_timeout)
+        self.read_timeout = float(read_timeout)
+        self.minimum_backoff = float(minimum_backoff)
+        self.maximum_backoff = float(maximum_backoff)
+        self._lock = threading.RLock()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._socket: Any = None
+        self._generation = 0
+        self._state = "stopped"
+
+    @property
+    def state(self) -> str:
+        with self._lock:
+            return self._state
+
+    @property
+    def generation(self) -> int:
+        with self._lock:
+            return self._generation
+
+    def start(self) -> None:
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._stop.clear()
+            self._thread = threading.Thread(
+                target=self._run, name=f"obs-events-{self.connection_id[:32]}", daemon=True
+            )
+            self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 30:
+            raise ValueError("OBS shutdown timeout must be greater than zero and at most 30 seconds.")
+        self._stop.set()
+        with self._lock:
+            connection = self._socket
+            thread = self._thread
+        if connection is not None:
+            try:
+                connection.close()
+            except Exception:
+                pass
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(float(timeout))
+            if thread.is_alive():
+                raise TimeoutError("OBS event client did not stop within the shutdown deadline.")
+        with self._lock:
+            if self._thread is thread:
+                self._thread = None
+            self._socket = None
+            self._state = "stopped"
+        _safe_callback(self.on_state, "stopped", {"connection_id": self.connection_id})
+
+    def _set_state(self, state: str, **details: Any) -> None:
+        with self._lock:
+            self._state = state
+        _safe_callback(self.on_state, state, {"connection_id": self.connection_id, **details})
+
+    def _connect(self) -> Any:
+        factory = self.websocket_factory
+        if factory is None:
+            import websocket
+            factory = websocket.create_connection
+        url_host = self.host
+        if ":" in url_host and not (url_host.startswith("[") and url_host.endswith("]")):
+            url_host = f"[{url_host}]"
+        connection = factory(
+            f"ws://{url_host}:{self.port}", timeout=self.connect_timeout,
+            enable_multithread=False, suppress_origin=True,
+        )
+        connection.settimeout(self.read_timeout)
+        return connection
+
+    def _identify(self, connection: Any) -> None:
+        hello = _receive_json(connection)
+        if hello.get("op") != 0:
+            raise ConnectionError("OBS did not send a WebSocket Hello.")
+        identify: dict[str, Any] = {
+            "rpcVersion": 1,
+            "eventSubscriptions": OBS_EVENT_SUBSCRIPTIONS,
+        }
+        authentication = _authentication_response(self.password, hello["d"].get("authentication"))
+        if authentication is not None:
+            identify["authentication"] = authentication
+        connection.send(json.dumps({"op": 1, "d": identify}, separators=(",", ":")))
+        identified = _receive_json(connection)
+        if identified.get("op") != 2:
+            raise ConnectionError("OBS WebSocket identification was not accepted.")
+
+    def _run(self) -> None:
+        backoff = self.minimum_backoff
+        while not self._stop.is_set():
+            connection = None
+            try:
+                self._set_state("connecting")
+                connection = self._connect()
+                with self._lock:
+                    if self._stop.is_set():
+                        connection.close()
+                        break
+                    self._socket = connection
+                self._identify(connection)
+                with self._lock:
+                    self._generation += 1
+                    generation = self._generation
+                self._set_state("connected", generation=generation, event_subscriptions=OBS_EVENT_SUBSCRIPTIONS)
+                backoff = self.minimum_backoff
+                self._read_events(connection, generation)
+                if not self._stop.is_set():
+                    raise ConnectionError("OBS WebSocket closed the event connection.")
+            except Exception as exc:
+                if not self._stop.is_set():
+                    self._set_state("reconnecting", error=type(exc).__name__)
+            finally:
+                with self._lock:
+                    if self._socket is connection:
+                        self._socket = None
+                if connection is not None:
+                    try:
+                        connection.close()
+                    except Exception:
+                        pass
+            if self._stop.is_set():
+                break
+            self._stop.wait(backoff)
+            backoff = min(self.maximum_backoff, backoff * 2)
+        self._set_state("stopped")
+
+    def _read_events(self, connection: Any, generation: int) -> None:
+        while not self._stop.is_set():
+            try:
+                message = _receive_json(connection)
+            except Exception as exc:
+                # A normal receive timeout is a poll tick, not a reconnect.
+                try:
+                    import websocket
+                    if isinstance(exc, websocket.WebSocketTimeoutException):
+                        continue
+                except ImportError:
+                    pass
+                raise
+            if message.get("op") != 5:
+                # Responses and request traffic are not event deliveries.
+                continue
+            data = message["d"]
+            event_type = data.get("eventType")
+            event_intent = data.get("eventIntent")
+            event_data = data.get("eventData", {})
+            if (not isinstance(event_type, str) or not event_type or len(event_type) > 128
+                    or isinstance(event_intent, bool) or not isinstance(event_intent, int)
+                    or event_intent < 0 or event_intent > 2047 or not isinstance(event_data, dict)):
+                raise ValueError("OBS sent an invalid event envelope.")
+            if not event_intent & OBS_EVENT_SUBSCRIPTIONS:
+                continue
+            with self._lock:
+                if self._stop.is_set() or self._socket is not connection or self._generation != generation:
+                    continue
+            event = {
+                "version": 1,
+                "connection_id": self.connection_id,
+                "generation": generation,
+                "event_type": event_type,
+                "event_intent": event_intent,
+                "event_data": event_data,
+            }
+            _safe_callback(self.on_event, event)
