@@ -198,7 +198,19 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     event = _object(payload.get("event"), "subscription event")
     if event.get("broadcaster_user_id") != broadcaster_user_id:
         raise TwitchEventSubError("EventSub subscription notification is for a different broadcaster.")
-    data = {"broadcaster_user_id": broadcaster_user_id}
+    broadcaster_login = event.get("broadcaster_user_login")
+    broadcaster_name = event.get("broadcaster_user_name")
+    if not all(
+        isinstance(value, str) and value.strip() and len(value) <= 256
+        and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+        for value in (broadcaster_login, broadcaster_name)
+    ):
+        raise TwitchEventSubError("EventSub subscription broadcaster identity is incomplete.")
+    data = {
+        "broadcaster_user_id": broadcaster_user_id,
+        "broadcaster_user_login": broadcaster_login,
+        "broadcaster_user_name": broadcaster_name,
+    }
     for key in (
         "user_id", "user_login", "user_name", "tier", "is_gift", "is_free_trial",
         "is_anonymous", "total", "cumulative_total", "is_prime", "gifter_is_sub_tenure",
