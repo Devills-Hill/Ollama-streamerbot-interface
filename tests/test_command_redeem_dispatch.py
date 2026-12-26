@@ -40,7 +40,7 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         self.assertEqual(context["random_values"], {"roll_1": 8, "decimal": 1.25})
         for invalid in (
             {"bad-name": 1}, {"roll": True}, {"roll": float("inf")},
-            {"roll": float("nan")}, {"roll": 1_000_000_001}, {"roll": 10 ** 10_000},
+            {"roll": float("nan")}, {"roll": 1_000_000_001}, {"roll": 10 ** 1_000},
             {f"roll_{index}": index for index in range(33)},
         ):
             with self.subTest(invalid=repr(invalid)), self.assertRaises(ValueError):
