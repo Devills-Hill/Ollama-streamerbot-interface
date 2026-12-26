@@ -4858,3 +4858,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 EventSub recovery dashboard — implemented, untested:** native Twitch EventSub diagnostics are now included in the runtime snapshot and adapter health response, including per-family/per-event availability, retry state, handoff failures and broadcaster subscription status. Added a Stream workspace panel showing unavailable event types with individual retry, family retry and retry-all controls backed by the authenticated retry API. App asset cache key updated. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 P1 live EventSub dashboard freshness — implemented, untested:** confirmed the existing authenticated `/api/v1/events` SSE stream already publishes changed runtime snapshots and the browser applies them through `renderRuntime`, which updates the EventSub panel without waiting for the five-second dashboard polling cycle. Added an explicit last-snapshot-received timestamp and live-stream explanation beside the EventSub status, and refreshed the app asset cache key. No tests/builds/compilation/browser checks were run.
