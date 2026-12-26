@@ -8,6 +8,28 @@ from diagnostics import build_diagnostics, _recent_audit_events, _memory_pressur
 
 
 class DiagnosticsTests(unittest.TestCase):
+    def test_native_provider_reconnecting_and_handoff_states_are_visible(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={"running": True, "connected": False, "provider_registry": [
+                    {"provider": "twitch", "platform": "twitch", "state": "reconnecting"},
+                    {"provider": "youtube", "platform": "youtube", "state": "handoff"},
+                    {"provider": "kick", "platform": "kick", "state": "registered"},
+                ]},
+                llama={"connected": False, "reachable": False, "state": "unavailable", "models": []},
+                streamerbot={"connected": False},
+                capabilities={"status": "unknown", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            providers = result["native_providers"]
+            self.assertEqual(
+                [(item["provider"], item["state"]) for item in providers["providers"]],
+                [("twitch", "reconnecting"), ("youtube", "handoff"), ("kick", "registered")],
+            )
+            self.assertEqual(providers["state"], "degraded")
+            self.assertEqual(providers["failures"]["count"], 0)
+
     def test_memory_pressure_threshold_uses_exact_integer_arithmetic(self):
         self.assertFalse(_memory_pressure_exceeded(9, 10))
         self.assertTrue(_memory_pressure_exceeded(10, 10))
