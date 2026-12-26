@@ -882,6 +882,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
         snapshot = service.diagnostics_snapshot()
         self.assertEqual(snapshot["profiles"][0]["last_outcome"], "output_blocked")
 
+
+    def test_service_applies_dispatch_gate_before_invoking_handler(self):
+        service = NativeDispatchService()
+        configured = valid_profile(cooldown_seconds=30, rate_limit_per_minute=5)
+        self.assertEqual(service.submit(
+            "gate-delivery-1", configured,
+            {"kind": "command", "user_id": "viewer-1"}), (True, "queued"))
+        invoked = []
+        self.assertEqual(service.run_one(lambda envelope: invoked.append(envelope) or True),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(len(invoked), 1)
+
+        self.assertEqual(service.submit(
+            "gate-delivery-2", configured,
+            {"kind": "command", "user_id": "viewer-2"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda envelope: invoked.append(envelope) or True),
+                         (False, "cooldown"))
+        self.assertEqual(len(invoked), 1)
+        self.assertEqual(service.diagnostics_snapshot()["profiles"][0]["last_outcome"],
+                         "cooldown")
+
     def test_handler_failure_releases_cooldown_reservation(self):
         service = NativeDispatchService()
         configured = valid_profile(cooldown_seconds=30)
