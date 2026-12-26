@@ -345,8 +345,23 @@ def create_backup(data_dir: Path) -> dict:
             else:
                 raise RuntimeError("Could not allocate a unique temporary backup archive.")
             archive_stream = os.fdopen(descriptor, "w+b")
+
+            class BoundedArchiveWriter:
+                """Reject compressed output before it exceeds the restore size limit."""
+                def __init__(self, target):
+                    self.target = target
+
+                def write(self, data):
+                    if self.target.tell() + len(data) > _MAX_ARCHIVE_BYTES:
+                        raise ValueError("Backup archive exceeds the maximum supported compressed size.")
+                    return self.target.write(data)
+
+                def __getattr__(self, name):
+                    return getattr(self.target, name)
+
+            bounded_archive_stream = BoundedArchiveWriter(archive_stream)
             manifest_files = []
-            with tarfile.open(fileobj=archive_stream, mode="w:gz") as archive:
+            with tarfile.open(fileobj=bounded_archive_stream, mode="w:gz") as archive:
                 for _path, relative, expected_size, expected_device, expected_inode in files:
                     digest = hashlib.sha256()
                     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
