@@ -1,3 +1,7 @@
+## 2026-12-26 — Enforce canonical identities in durable dispatch dedupe
+- Durable dedupe now rejects padded, control-bearing, DEL, surrogate, oversized and non-string delivery identities rather than silently trimming and hashing them. Its identity contract now matches the native queue/service boundary.
+- Added claim/release validation regression coverage. Tests not run.
+
 ## 2026-12-26 — Keep durable dispatch claims retryable after snapshot rejection
 - Added service-level regression proving an envelope snapshot failure releases the durable delivery claim and a corrected redelivery can enter the queue.
 - Queue and service regression coverage added; tests not run.
