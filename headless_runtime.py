@@ -3312,15 +3312,37 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     self._log("Outbound event/proactive message suppressed because the active provider changed before delivery.")
                     return False
+                from provider_contracts import DeliveryResult
+                outbound = OutboundMessage(
+                    platform=platform, bot=True, internal=False, message=chunk,
+                )
                 try:
-                    delivery = sender(OutboundMessage(
-                        platform=platform, bot=True, internal=False, message=chunk,
-                    ))
-                    self._record_output_diagnostic(output_kind, platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
-                    if delivery.status != "sent":
-                        raise RuntimeError(
-                            f"Chat delivery was not confirmed ({delivery.status})."
+                    delivery = sender(outbound)
+                    if (not isinstance(delivery, DeliveryResult)
+                            or delivery.platform.casefold() != platform.casefold()):
+                        self._record_output_diagnostic(
+                            output_kind, platform, "unknown",
+                            "provider_invalid_delivery_result",
                         )
+                        self._record_usage(record_delivery_failure)
+                        self._log(
+                            "Outbound event/proactive chat delivery returned an invalid or mismatched result; "
+                            "automatic retry suppressed."
+                        )
+                        return False
+                    if delivery.status != "sent":
+                        self._record_output_diagnostic(
+                            output_kind, platform, delivery.status, "provider_rejected",
+                        )
+                        self._record_usage(record_delivery_failure)
+                        self._log(
+                            "Outbound event/proactive chat delivery was not confirmed "
+                            f"({delivery.status}); automatic retry suppressed."
+                        )
+                        return False
+                    self._record_output_diagnostic(
+                        output_kind, platform, "sent", "provider_confirmed",
+                    )
                 except BaseException as exc:
                     self._record_output_diagnostic(output_kind, platform, "unknown", "provider_exception")
                     # A fatal transport failure may occur after the provider
