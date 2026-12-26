@@ -346,6 +346,25 @@ class NativeActionTriggerRouter:
             })
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
+                if event.provider == "obs":
+                    obs_identity = {
+                        "obsConnectionId": event.data.get("connection_id"),
+                        "obsEventName": event.data.get("event_name") or event.data.get("obs_event_name"),
+                        "obsEventIntent": event.data.get("event_intent"),
+                        "obsSceneName": event.data.get("scene_name"),
+                        "obsSceneUuid": event.data.get("scene_uuid"),
+                        "obsVendorName": event.data.get("vendor_name"),
+                        "obsVendorEventType": event.data.get("vendor_event_type"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in obs_identity.items()
+                        if (isinstance(value, str) and value)
+                        or (key == "obsEventIntent" and type(value) is int and value >= 0)
+                    })
+                    if isinstance(event.data.get("obs_event"), Mapping):
+                        action_arguments["obsEventData"] = dict(event.data["obs_event"])
+                    if isinstance(event.data.get("vendor_data"), Mapping):
+                        action_arguments["obsVendorData"] = dict(event.data["vendor_data"])
                 if event.event_type == "channel.chat.message":
                     # EventSub v1 supplies a bounded subset of the documented
                     # TwitchChat/TwitchBroadcaster/TwitchUser contracts. Values
