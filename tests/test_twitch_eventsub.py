@@ -2232,3 +2232,60 @@ class TwitchEventSubReentrantCallbackShutdownTests(unittest.TestCase):
         self.assertFalse(worker.is_alive())
         self.assertEqual(callback_results, [False])
         self.assertEqual(client.state, "stopped")
+
+
+class TwitchEventSubConcurrentCallbackStopTests(unittest.TestCase):
+    def test_callback_stop_and_external_stop_do_not_invert_lifecycle_locks(self):
+        callback_entered = threading.Event()
+        allow_callback_stop = threading.Event()
+        external_stop_started = threading.Event()
+        callback_results = []
+        external_results = []
+        client = None
+
+        def on_event(event):
+            callback_entered.set()
+            self.assertTrue(allow_callback_stop.wait(timeout=1))
+            callback_results.append(client.stop(timeout=0.01))
+            return True
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=on_event,
+            websocket_factory=lambda *args, **kwargs: FakeSocket(),
+        )
+        frame = {
+            "metadata": {"message_type": "notification", "subscription_type": "channel.chat.message",
+                         "message_id": "delivery-concurrent-stop", "message_timestamp": "2026-12-24T00:00:00Z"},
+            "payload": {"event": {"broadcaster_user_id": "channel-1", "chatter_user_id": "viewer-1",
+                        "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                        "message_id": "chat-concurrent-stop", "message": {"text": "hello"}}},
+        }
+
+        def serve(sock):
+            client._handle_frame(frame)
+
+        client._connect = lambda url: FakeSocket()
+        client._welcome = lambda sock, **kwargs: ("session-1", 10)
+        client._subscribe = lambda session_id: {}
+        client._serve = serve
+        self.assertTrue(client.start())
+        worker = client._thread
+        self.assertTrue(callback_entered.wait(timeout=1))
+
+        def external_stop():
+            external_stop_started.set()
+            external_results.append(client.stop(timeout=0.5))
+
+        stopper = threading.Thread(target=external_stop, daemon=True)
+        stopper.start()
+        self.assertTrue(external_stop_started.wait(timeout=1))
+        allow_callback_stop.set()
+        stopper.join(timeout=1)
+        worker.join(timeout=1)
+        self.assertFalse(stopper.is_alive())
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(callback_results, [False])
+        self.assertEqual(len(external_results), 1)
+        self.assertTrue(external_results[0])
+        self.assertEqual(client.state, "stopped")
