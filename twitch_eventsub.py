@@ -95,8 +95,8 @@ def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
     if metadata.get("subscription_version") != AD_BREAK_BEGIN_VERSION:
         raise TwitchEventSubError("EventSub ad-break version is unsupported.")
     delivery_id = metadata.get("message_id")
-    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
-        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "ad-break event")
     if not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(event.get("broadcaster_user_id")) or event.get("broadcaster_user_id") != broadcaster_user_id:
@@ -229,8 +229,8 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     if metadata.get("subscription_version") != "1":
         raise TwitchEventSubError("EventSub subscription version is unsupported.")
     delivery_id = metadata.get("message_id")
-    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
-        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "subscription event")
     if (not _safe_twitch_user_id(broadcaster_user_id)
@@ -368,8 +368,8 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     if metadata.get("subscription_version") != "1":
         raise TwitchEventSubError("EventSub reward redemption version is unsupported.")
     delivery_id = metadata.get("message_id")
-    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
-        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "reward redemption")
     if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(event.get("broadcaster_user_id")) or event.get("broadcaster_user_id") != broadcaster_user_id):
@@ -431,8 +431,8 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     if metadata.get("subscription_version") != RAID_EVENT_VERSION:
         raise TwitchEventSubError("EventSub raid version is unsupported.")
     delivery_id = metadata.get("message_id")
-    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
-        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "raid event")
     if event.get("to_broadcaster_user_id") != broadcaster_user_id:
@@ -490,8 +490,8 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
     if metadata.get("subscription_version") != "1":
         raise TwitchEventSubError("EventSub stream lifecycle version is unsupported.")
     delivery_id = metadata.get("message_id")
-    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
-        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "stream event")
     if (not _safe_twitch_user_id(broadcaster_user_id)
@@ -720,8 +720,8 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
     if metadata.get("subscription_version") != CHAT_NOTIFICATION_VERSION:
         raise TwitchEventSubError("EventSub chat notification version is unsupported.")
     delivery_id = metadata.get("message_id")
-    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
-        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "chat notification event")
     if event.get("broadcaster_user_id") != broadcaster_user_id:
@@ -795,8 +795,8 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     if metadata.get("subscription_version") != CHAT_MESSAGE_VERSION:
         raise TwitchEventSubError("EventSub chat message version is unsupported.")
     delivery_id = metadata.get("message_id")
-    if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
-        raise TwitchEventSubError("EventSub delivery identity is missing.")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "chat event")
     if (not _safe_twitch_user_id(broadcaster_user_id)
