@@ -935,3 +935,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 native Twitch command permission provenance:** chat role-based permission checks now require an active native Twitch connection, the configured broadcaster account, and a valid actor ID/role set. Stale, disconnected, preview and cross-account contexts fail closed. Reward permissions remain resolved through authenticated Helix lookups. Implemented; verification deferred.
 
+
+**2026-12-26 Twitch chat role normalization:** normalized chat payload mapping now enforces the supported role vocabulary, a 16-entry bound, and deterministic deduplication/order. Empty/missing roles remain empty and downstream permission checks fail closed. Implemented; verification deferred.
+
