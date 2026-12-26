@@ -1084,3 +1084,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Recovery streak trend comparisons use the current consecutive outcome run versus the immediately preceding opposite-result run for the same family or exact event type. Direction and absolute run-length delta are displayed only when a previous run exists.
+
+
+- The overall EventSub recovery streak trend uses valid outcomes in reverse chronological order for the selected history scope, comparing the newest run with the immediately preceding opposite-result run.
