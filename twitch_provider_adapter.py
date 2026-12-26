@@ -990,14 +990,10 @@ class NativeTwitchProviderAdapter:
         if type(batch_size) is not int or not 1 <= batch_size <= 50:
             raise ValueError("Redemption reconciliation batch size must be 1 to 50.")
         oauth = self.broadcaster_oauth
-        grant = oauth.store.status() if oauth is not None else None
-        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
-        if (not isinstance(grant, dict) or grant.get("connected") is not True
-                or grant.get("user_id") != self.broadcaster_user_id
-                or not isinstance(scopes, list)
-                or any(not isinstance(scope, str) for scope in scopes)
-                or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
-            raise PermissionError("The broadcaster grant lacks redemption-read authorization.")
+        token = self._broadcaster_access_token(
+            {"channel:read:redemptions", "channel:manage:redemptions"},
+            "The broadcaster grant lacks redemption-read authorization.",
+        )
         # Bound each scheduled pass to one API-sized work unit so shutdown and
         # subsequent passes remain responsive even with a large local history.
         # Only unresolved redemptions need reconciliation; terminal states
@@ -1057,7 +1053,7 @@ class NativeTwitchProviderAdapter:
                 response = requests.get(
                     "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
                     params=params,
-                    headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                    headers={"Authorization": "Bearer " + token,
                              "Client-Id": self.client_id},
                     timeout=(5, 15), stream=True,
                 )
@@ -1136,9 +1132,10 @@ class NativeTwitchProviderAdapter:
             return None
         return grant
 
-    def _broadcaster_access_token(self, required_scope: str, denial_message: str) -> str:
+    def _broadcaster_access_token(self, required_scope: str | set[str], denial_message: str) -> str:
         """Return a usable token only for the matching connected broadcaster grant."""
-        if self._broadcaster_grant_with_scope({required_scope}) is None:
+        required_scopes = {required_scope} if isinstance(required_scope, str) else required_scope
+        if self._broadcaster_grant_with_scope(required_scopes) is None:
             raise PermissionError(denial_message)
         try:
             token = self.broadcaster_oauth.get_valid_access_token()
@@ -1283,10 +1280,10 @@ class NativeTwitchProviderAdapter:
         ):
             raise ValueError("A valid reward ID is required.")
         body = self._validate_custom_reward_fields(fields, creating=method == "POST")
-        oauth = self.broadcaster_oauth
-        grant = self._broadcaster_grant_with_scope({"channel:manage:redemptions"})
-        if grant is None:
-            raise PermissionError("The broadcaster reward-management grant is unavailable.")
+        token = self._broadcaster_access_token(
+            "channel:manage:redemptions",
+            "The broadcaster reward-management grant is unavailable.",
+        )
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
@@ -1296,7 +1293,7 @@ class NativeTwitchProviderAdapter:
         response = requests.request(
             method, "https://api.twitch.tv/helix/channel_points/custom_rewards",
             params=params, json=body,
-            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+            headers={"Authorization": "Bearer " + token,
                      "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
             timeout=(5, 15), stream=True,
         )
@@ -1353,12 +1350,10 @@ class NativeTwitchProviderAdapter:
         rewards = self.list_custom_rewards(force_refresh=True)
         if not any(item.get("id") == reward_id for item in rewards):
             raise PermissionError("The reward is not manageable by this application.")
-        oauth = self.broadcaster_oauth
-        grant = oauth.store.status() if oauth is not None else {}
-        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
-        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
-                or "channel:manage:redemptions" not in scopes):
-            raise PermissionError("The broadcaster reward-management grant is unavailable.")
+        token = self._broadcaster_access_token(
+            "channel:manage:redemptions",
+            "The broadcaster reward-management grant is unavailable.",
+        )
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
@@ -1381,15 +1376,10 @@ class NativeTwitchProviderAdapter:
 
     def list_custom_rewards(self, *, force_refresh: bool = False) -> list[dict]:
         """Discover channel point rewards using the broadcaster's read grant."""
-        oauth = self.broadcaster_oauth
-        status = oauth.store.status() if oauth is not None else {}
-        scopes = status.get("scopes", []) if isinstance(status, dict) else None
-        if (not isinstance(status, dict) or status.get("connected") is not True
-                or status.get("user_id") != self.broadcaster_user_id
-                or not isinstance(scopes, list)
-                or any(not isinstance(scope, str) for scope in scopes)
-                or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
-            raise PermissionError("The broadcaster reward-discovery grant is unavailable.")
+        token = self._broadcaster_access_token(
+            {"channel:read:redemptions", "channel:manage:redemptions"},
+            "The broadcaster reward-discovery grant is unavailable.",
+        )
         with self._reward_catalog_lock:
             if (not force_refresh and self._reward_catalog_cached_at
                     and time.monotonic() - self._reward_catalog_cached_at < 60):
@@ -1397,7 +1387,6 @@ class NativeTwitchProviderAdapter:
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
-        token = oauth.get_valid_access_token()
         rewards = []
         seen = set()
         seen_cursors = set()
