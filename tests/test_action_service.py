@@ -26,6 +26,55 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_sub_counter_increment_updates_count_and_rollover_variables(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "channel-123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("sub_counter.increment")(
+                    {"amount": 3, "rollover_at": 5}, context, threading.Event(),
+                )
+                self.assertIsNone(outcome)
+                self.assertEqual(service.sub_counter_store.get("channel-123"),
+                                 {"count": 3, "rollover": 3, "rollover_count": 0})
+                self.assertEqual(context.variables.lookup("subCounter.count").value, 3)
+                outcome = service.executors.get("sub_counter.increment")(
+                    {"amount": 4, "rollover_at": 5}, context, threading.Event(),
+                )
+                self.assertIsNone(outcome)
+                self.assertEqual(service.sub_counter_store.get("channel-123"),
+                                 {"count": 2, "rollover": 2, "rollover_count": 1})
+                self.assertEqual(context.variables.lookup("subCounter.rolloverCount").value, 1)
+            finally:
+                service.shutdown()
+
+    def test_sub_counter_increment_fails_closed_without_safety_or_channel(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                executor = service.executors.get("sub_counter.increment")
+                denied = ExecutionContext(
+                    arguments={"broadcaster_id": "channel-123"},
+                    metadata={"_native_action_safety_check": lambda: False},
+                )
+                self.assertIsNotNone(executor({"amount": 1}, denied, threading.Event()))
+                self.assertEqual(service.sub_counter_store.get("channel-123")["count"], 0)
+                missing = ExecutionContext(metadata={"_native_action_safety_check": lambda: True})
+                self.assertIsNotNone(executor({"amount": 1}, missing, threading.Event()))
+                self.assertEqual(service.sub_counter_store.get("channel-123")["count"], 0)
+            finally:
+                service.shutdown()
     def test_provider_delivery_is_not_replayed_after_service_restart(self):
         from provider_contracts import NormalizedEvent
         from action_invocation_journal import ActionInvocationJournal
