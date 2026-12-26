@@ -197,7 +197,11 @@ def _build_unavailable_action_invocation_journal(
 
 
 try:
-    ACTION_INVOCATION_JOURNAL = ActionInvocationJournal(DATA_DIR / "native_action_invocations.json")
+    ACTION_IDEMPOTENCY_ARCHIVE_PATH = os.environ.get("ACTION_IDEMPOTENCY_ARCHIVE_PATH", "").strip() or None
+    ACTION_INVOCATION_JOURNAL = ActionInvocationJournal(
+        DATA_DIR / "native_action_invocations.json",
+        idempotency_archive_path=ACTION_IDEMPOTENCY_ARCHIVE_PATH,
+    )
 except OSError:
     # Storage/permission failures are distinct from a document that failed validation.
     ACTION_INVOCATION_JOURNAL = _build_unavailable_action_invocation_journal(
