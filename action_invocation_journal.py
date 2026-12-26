@@ -1107,8 +1107,8 @@ class ActionInvocationJournal:
 
     def audit_archive_only_review(self, audit_store: Any) -> dict[str, Any]:
         """Append a review receipt for the current archive-only set without changing it."""
-        if audit_store is None or not callable(getattr(audit_store, "append", None)):
-            raise ValueError("Recovery audit store is unavailable.")
+        if not callable(audit_store):
+            raise ValueError("Recovery audit writer is unavailable.")
         if self.idempotency_archive_path is None:
             raise ValueError("No external idempotency archive is configured.")
         with self._guard():
@@ -1131,7 +1131,7 @@ class ActionInvocationJournal:
                     1 for item in archive["records"]
                     if item["idempotency_key"] not in active_keys
                 )
-                receipt = audit_store.append(
+                receipt = audit_store(
                     "native_action_invocation_archive_only_reviewed",
                     {
                         "sha256": archive["sha256"],
