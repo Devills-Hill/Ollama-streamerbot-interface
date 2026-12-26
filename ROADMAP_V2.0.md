@@ -1,3 +1,7 @@
+## 2026-12-26 — Recover from EventSub socket-close worker construction failure
+- Socket-close worker construction failures are now handled like thread-start failures: socket ownership is retained, a safe retryable diagnostic is recorded, and shutdown can retry cleanup instead of allowing an exception to escape the retirement path.
+- Added a focused regression for constructor failure and successful later shutdown retry. Tests not run.
+
 ## 2026-12-26 — Recover cleanly from EventSub worker thread-start failure
 - EventSub now rolls back its worker reference and restores stopped transport state if the OS/runtime refuses to start its worker thread. This keeps the transport restartable and avoids a phantom worker.
 - Added a focused thread-start failure regression. Tests not run.
