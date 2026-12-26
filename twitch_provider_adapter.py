@@ -558,11 +558,17 @@ class NativeTwitchProviderAdapter:
         self._lifecycle_reporter = reporter
 
     def connect(self) -> None:
-        status = self.oauth.store.status()
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
         bot_user_id = status.get("user_id") if isinstance(status, dict) else None
-        scopes = status.get("scopes", []) if isinstance(status, dict) else []
-        if not status.get("connected") or not isinstance(bot_user_id, str) or not bot_user_id:
-            raise RuntimeError("A Twitch bot account must be connected before starting native chat.")
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or not isinstance(bot_user_id, str) or not bot_user_id.strip()
+                or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)):
+            raise RuntimeError("A valid Twitch bot account grant is required before starting native chat.")
         from twitch_user_oauth import REQUIRED_CHAT_SCOPES
         if not REQUIRED_CHAT_SCOPES.issubset(set(scopes)):
             raise RuntimeError("The Twitch bot account is missing required chat and follow permissions.")
