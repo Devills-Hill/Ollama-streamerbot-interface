@@ -193,7 +193,7 @@ class NativeActionFileWatcherScheduler:
                         raise ValueError("Non-canonical source path.")
                 except ValueError as exc:
                     raise ValueError("Watcher checkpoint source path is invalid.") from exc
-                if not source_filter or "\\x00" in source_filter or "/" in source_filter or "\\\\" in source_filter:
+                if not source_filter or "\x00" in source_filter or "/" in source_filter or "\\" in source_filter:
                     raise ValueError("Watcher checkpoint filter is invalid.")
                 key = key_values
                 entries = {}
