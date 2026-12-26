@@ -88,6 +88,15 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             chat_sender=sender or Mock(),
         )
 
+    def test_reconciliation_worker_starts_and_stops_with_provider_lifecycle(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._start_redemption_reconciliation()
+            self.assertEqual(adapter.redemption_reconciliation_health()["state"], "waiting")
+            adapter._stop_redemption_reconciliation()
+            self.assertEqual(adapter.redemption_reconciliation_health()["state"], "stopped")
+            self.assertIsNone(adapter._redemption_reconcile_thread)
+
     def test_new_redemption_is_tracked_before_callback_for_reconciliation(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
