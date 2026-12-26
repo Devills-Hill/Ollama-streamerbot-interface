@@ -390,3 +390,8 @@ After reading checkpoint/outbox descriptors, the loader now also validates owner
 ### Watcher checkpoint path canonicalization (2026-12-26)
 
 Persisted source and entry paths must now be canonical sandbox-relative strings, not merely strings that normalize into valid paths. Backslash aliases and whitespace-trimmed forms are rejected, keeping containment validation consistent with scanner path resolution. Invalid checkpoint evidence fails closed; no replay, repair or pruning. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher checkpoint metadata bounds (2026-12-26)
+
+Persisted file metadata validation now rejects booleans and values outside signed 64-bit bounds, requiring non-negative device/inode/size while permitting signed nanosecond modification times. This tightens malformed checkpoint rejection without excluding legitimate pre-epoch mtimes. Invalid evidence fails closed; no replay, repair or pruning. No tests/builds/compilation/browser checks were run.
