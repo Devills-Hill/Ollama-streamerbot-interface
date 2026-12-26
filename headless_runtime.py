@@ -481,13 +481,30 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._reward_redemption_events.append(event_marker)
             return self.reward_redemption_sync_snapshot()
 
-    def reward_redemption_sync_snapshot(self) -> dict[str, Any]:
-        """Return bounded, privacy-minimized EventSub markers for queue reconciliation."""
+    def reward_redemption_sync_snapshot(self, after_revision: int | None = None) -> dict[str, Any]:
+        """Return bounded EventSub markers newer than a caller's revision."""
+        if after_revision is not None and (
+            type(after_revision) is not int or after_revision < 0
+        ):
+            raise ValueError("Redemption sync revision is invalid.")
         with self._lock:
+            current_revision = self._reward_redemption_revision
+            retained = list(self._reward_redemption_events)
+            oldest_revision = retained[0]["revision"] if retained else current_revision + 1
+            history_gap = (
+                after_revision is not None
+                and current_revision > after_revision
+                and oldest_revision > after_revision + 1
+            )
+            events = [
+                dict(item) for item in retained
+                if after_revision is None or item["revision"] > after_revision
+            ]
             return {
-                "revision": self._reward_redemption_revision,
+                "revision": current_revision,
                 "last_event": dict(self._reward_redemption_last_event),
-                "events": [dict(item) for item in self._reward_redemption_events],
+                "events": events,
+                "history_gap": history_gap,
                 "provider_state": self.native_twitch_state,
             }
 
