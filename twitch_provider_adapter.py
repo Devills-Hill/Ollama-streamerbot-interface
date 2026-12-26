@@ -414,12 +414,17 @@ class NativeTwitchProviderAdapter:
         self._lifecycle_reporter = None
 
         def worker_status(state, detail=""):
-            self.on_status(state, detail)
+            try:
+                self.on_status(state, detail)
+            except BaseException:
+                pass
             if reporter is None:
                 return
             if state == "connected":
                 reporter(ProviderLifecycleState.CONNECTED)
-            elif state in {"connecting", "awaiting_welcome", "subscribing", "reconnecting"}:
+            elif state == "reconnecting":
+                reporter(ProviderLifecycleState.RECONNECTING)
+            elif state in {"connecting", "awaiting_welcome", "subscribing"}:
                 reporter(ProviderLifecycleState.CONNECTING)
             elif state in {"stopped", "authorization_revoked", "authorization_error"}:
                 reporter(ProviderLifecycleState.REGISTERED if state == "stopped"
