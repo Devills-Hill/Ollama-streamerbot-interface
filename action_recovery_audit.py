@@ -27,10 +27,18 @@ class RecoveryAuditIntegrityError(ValueError):
 
 class _AnchorStoreLock:
     """Re-entrant thread and process lock shared by all anchor-store instances."""
+    _registry_guard = threading.Lock()
+    _registry: dict[str, tuple[threading.RLock, threading.local]] = {}
+
     def __init__(self, path: Path):
         self.path = path
-        self._thread_lock = threading.RLock()
-        self._local = threading.local()
+        key = os.path.abspath(os.fspath(path))
+        with self._registry_guard:
+            state = self._registry.get(key)
+            if state is None:
+                state = (threading.RLock(), threading.local())
+                self._registry[key] = state
+        self._thread_lock, self._local = state
 
     def __enter__(self):
         self._thread_lock.acquire()
