@@ -71,6 +71,8 @@ class StreamerBotConnection:
         self._subscriptions_synchronized = False
         self._pending_requests: dict[str, dict[str, Any]] = {}
         self._lifecycle_lock = threading.Lock()
+        self._close_failure_lock = threading.Lock()
+        self._failed_close_sockets: dict[int, tuple[Any, str]] = {}
         self.discovered: dict[str, dict[str, Any]] = {}
 
     MAX_INBOUND_MESSAGE_BYTES = 1024 * 1024
@@ -134,15 +136,41 @@ class StreamerBotConnection:
             )
             self._thread.start()
 
-    @staticmethod
-    def _close_socket_best_effort(sock: Any) -> None:
-        """Contain socket-close failures so teardown can still join its worker."""
+    def _close_socket_best_effort(self, sock: Any) -> None:
+        """Close a socket while retaining failed handles for observable retry."""
         try:
             sock.close()
-        except BaseException:
-            # Socket close is a best-effort wake-up; worker liveness below is
-            # the authoritative shutdown result and must still be observed.
-            pass
+        except BaseException as exc:
+            error_type = type(exc).__name__
+            if not error_type.isalnum():
+                error_type = "SocketCloseError"
+            with self._close_failure_lock:
+                self._failed_close_sockets[id(sock)] = (sock, error_type[:80])
+        else:
+            with self._close_failure_lock:
+                self._failed_close_sockets.pop(id(sock), None)
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Return bounded close-failure and worker-shutdown diagnostics."""
+        with self._close_failure_lock:
+            error_types = sorted({item[1] for item in self._failed_close_sockets.values()})[:16]
+            failed_count = len(self._failed_close_sockets)
+        thread = self._thread
+        worker_alive = bool(thread is not None and thread.is_alive())
+        if failed_count:
+            detail = "socket_close_failed"
+        elif worker_alive:
+            detail = "worker_stopping"
+        elif self.stop_event.is_set():
+            detail = "stopped"
+        else:
+            detail = "none"
+        return {
+            "worker_alive": worker_alive,
+            "socket_close_error_count": min(failed_count, 1024),
+            "socket_close_error_types": error_types,
+            "shutdown_detail": detail,
+        }
 
     def stop(self, timeout: float = 5.0) -> None:
         # The outer event fence makes callback admission atomic with stop.
@@ -163,6 +191,18 @@ class StreamerBotConnection:
             if thread is not None and thread.is_alive():
                 raise RuntimeError(
                     "Streamer.bot connection worker is still shutting down; retry Stop shortly."
+                )
+            # A worker may have exited even though close() failed. Retain and
+            # retry those exact handles; a dead worker is not proof of cleanup.
+            with self._close_failure_lock:
+                failed_sockets = [item[0] for item in self._failed_close_sockets.values()]
+            for failed_socket in failed_sockets:
+                self._close_socket_best_effort(failed_socket)
+            snapshot = self.diagnostics()
+            if snapshot["socket_close_error_count"]:
+                error_type = snapshot["socket_close_error_types"][0]
+                raise RuntimeError(
+                    f"Streamer.bot socket cleanup failed ({error_type}); retry Stop to recover."
                 )
 
     def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None,
