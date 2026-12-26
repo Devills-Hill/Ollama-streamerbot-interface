@@ -6533,3 +6533,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core execution variable scope reset
 - Added `ExecutionVariableScope.clear()` and the `core.variables.clear` Native Action. It removes only the current invocation's local variables, preserves parent/inherited values, and publishes a bounded removal count.
 - Added cancellation/configuration, inheritance, persisted-definition and editor contract regressions; exposed the operation in the action picker and help. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core invocation argument frame reset
+- Added `ExecutionArgumentStack.clear_current()` and `core.arguments.clear-arguments`. The action clears only the newest invocation frame, revealing inherited values without mutating caller frames, and publishes a bounded removal count.
+- Added runtime, frame-isolation, cancellation/configuration, persisted-definition and editor contract regressions. Tests not executed in this connector-only session.
