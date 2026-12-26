@@ -126,52 +126,53 @@
 >
 > **Current release status:** NOT RELEASE-READY. Significant implementation exists, but exact-HEAD test execution, end-to-end acceptance, parity decisions, migration and clean-install proof remain outstanding. Historical checkboxes are not release evidence.
 
-## How to use this roadmap
+## How to use this roadmap — mandatory execution rules
 
-This document has two parts:
+This is a **strict, ordered execution queue**, not a suggestion list. The active phases below are ranked from highest to lowest priority. Work must proceed from the top down, and the next task is always the first incomplete, unblocked item in the highest-priority phase.
 
-1. **Active plan (Sections 1–9):** the only place where current priorities, task status, blockers and acceptance decisions are maintained.
-2. **Historical archive:** the previous V2.0 roadmap and all consolidated V1.x material, preserved verbatim for traceability. Archive entries are not active tasks and must not be copied back into the active plan.
+### Non-negotiable order
 
-Rules that prevent development churn:
+1. **P0 — Critical blockers and source baseline.** Fix any known security, data-loss, corruption, duplicate-output, broken-startup or shared-runtime defect that prevents safe progress. The P0 verification-only baseline is deferred until the owner ends the functionality-first implementation cycle; do not run tests/build/browser/live checks during that cycle.
+2. **P1 — Shared native runtime and provider foundation.** Complete the shared contracts, identity, lifecycle, queues, safety, persistence and diagnostics needed by every product capability.
+3. **P2 — Native Twitch end-to-end support.** Complete the native Twitch workflows and capability coverage without requiring Streamer.bot.
+4. **P3 — Native Actions parity.** Complete the agreed Streamer.bot Core sub-action, trigger, editor, execution and serialization parity.
+5. **P4 — Native Commands & Redeems.** Complete command/reward discovery, configuration, policy, dispatch, lifecycle and shared-engine integration.
+6. **P5 — Additional providers and selected integrations.** Only begin after P0–P4 exit gates are met.
+7. **P6 — Migration, security hardening and release.** Complete migration, operational proof and release acceptance after the replacement capabilities are complete.
 
-- Work from the first unblocked task in the current priority, not from whichever small issue is easiest.
-- Select one bounded work package with a user-visible or reliability outcome; finish its implementation, tests and documentation before starting another.
-- Inspect current source and exact branch/commit before editing. Do not assume an archived implementation note still describes current code.
-- A task is **implemented** only when source changes exist; **tested** only when the relevant command was actually run; **accepted** only when its stated acceptance evidence passes.
-- Never mark a task complete because tests were merely added, code was reviewed, or a previous roadmap said it was done.
-- Every work package records: commit SHA, files changed, behavior changed, exact test commands, pass/fail counts, build/runtime result, remaining risks and next task.
-- If a test cannot run, record the reason and keep the acceptance item open. Do not replace missing evidence with repeated source-only review.
-- Avoid duplicate work: search the active plan and archive, inspect implementation, then either extend the existing capability or record a specific gap.
-- Keep this active plan concise. Add detailed per-change notes to the development log in the archive only when useful; summarize the current state here.
-- Do not start a new work package while the previous one has unresolved failing tests, unsafe behavior or an unrecorded regression.
-- No cosmetic-only work should displace a release blocker unless it fixes a usability/accessibility defect that blocks acceptance.
+### Mandatory task-selection algorithm
 
-## Development acceleration strategy
+At the start of every work session:
+- Read this section, the current phase, its exit gate, the immediate-next-work-package section and `docs/V2.0_FEATURE_STATUS.md`.
+- Inspect the current `develop` branch and actual source before deciding whether an item is still open.
+- Start at P0 and scan downward. Select **only the first incomplete task** in the highest-priority phase that is not blocked by a documented dependency.
+- If that task is blocked, record the precise blocker and next action, then select only the earliest independent task that unblocks it. Do not jump to a lower-priority feature for convenience.
+- Finish that one bounded vertical slice before selecting another task. No parallel implementation tracks, no opportunistic side quests and no cosmetic work while higher-priority functionality remains.
+- After implementation, update the task's status and evidence, then recalculate the first incomplete task from the top. Never assume the previous session's next task is still next.
 
-The roadmap is dependency-ordered, not a rigid serial queue. Optimize for working, integrated user capability per unit of effort.
+### Functionality-first implementation mode
 
-### Vertical slices
-Deliver small end-to-end outcomes (entry/UI or event, validation, execution, persistence if needed, safe output, diagnostics and tests). Prefer one complete supported workflow over broad unfinished infrastructure. Each slice must reuse shared services, cover success/failure/invalid-input/safety paths, work offline first, and be reviewable without long-lived half-finished work.
+The owner's current instruction is to finish outstanding functionality before testing. During this mode:
+- Implement the highest-priority open functionality only.
+- Do not run tests, compilation, builds, browser checks or live-provider checks unless the owner explicitly changes this instruction.
+- Mark every change **Implemented — untested**. Adding tests is not evidence that they passed.
+- Do not mark a phase accepted or advance past its functional exit gate merely because source code was added.
+- Keep a concise verification backlog for the later dedicated test/acceptance phase. Security or data-integrity defects that make further implementation unsafe remain P0 and must be fixed first.
 
-### Three dependency lanes
-- **Foundation:** contracts, identity, provider lifecycle, queueing, safety, persistence and diagnostics. Stabilize shared contracts before multiple consumers depend on them.
-- **Product:** Native Actions, Commands & Redeems, Twitch workflows and integrations. Independent slices may proceed as soon as their own dependencies are stable; do not wait for an entire phase.
-- **Quality:** fast tests, regression, browser acceptance, build/startup, migration and operational hardening. Run continuously alongside product work.
+### Completion and anti-drift rules
 
-Allow parallel work only with explicit independent file/API boundaries. Limit work in progress to two implementation slices plus one quality task. Keep one integration owner. Never parallelize competing changes to the same core contract or the same status row.
+- A capability is complete only when its required UI/configuration, validation, execution, persistence, safe side effects, diagnostics and documentation are all present.
+- Inspect existing code and parity references before adding anything; extend existing shared services rather than creating duplicate engines.
+- Distinguish exact Streamer.bot parity, native analogue, unsupported and not-yet-implemented. Never label an analogue as exact parity.
+- Keep one active status row per capability. Detailed historical notes belong in the read-only archive, not in the active execution queue.
+- Record the changed files, behavior, commit, untested status, known limitations and the single next task.
+- Never use GitHub Actions. Work only in `Devills-Hill/Ollama-streamerbot-interface`.
 
-### Fast feedback gates
-For each change, run syntax/compile checks and the narrowest relevant tests, then the affected subsystem suite before integration. Run full regression at integration checkpoints and release candidates, not as a prerequisite for every independent edit. Run browser checks for changed workflows and controlled live-provider checks only where fakes cannot prove provider behavior. A failing full suite remains a visible integration blocker; isolated work may continue only when its focused gates pass and it cannot worsen the failure. Never use GitHub Actions.
+## Development method
 
-### Priority scoring
-Prioritize in this order: (1) security/data-loss/corruption/duplicate-output/startup blockers; (2) shared-runtime defects blocking multiple capabilities; (3) the smallest end-to-end workflow that unlocks user value; (4) high-value parity gaps backed by documented APIs; (5) usability blockers; (6) polish/speculative integrations. Split large tasks into S/M-sized slices before starting. Each backlog item records user value, dependencies, risk, size, acceptance evidence and next action.
+Deliver one end-to-end vertical slice at a time: configuration/editor, validation, shared execution, persistence where required, safe output boundary, diagnostics and documentation. Prefer finishing a supported workflow over adding many disconnected primitives. Reuse shared identity, variables, permissions, cooldowns, rate limits, RNG, safety, audit and output services.
 
-### One source of truth
-Keep one active status row per capability. Merge overlapping backlog items instead of creating duplicates. Historical appendices are traceability only, never an execution queue. Use the workflow **Ready → In progress → Implemented → Focused tests passed → Integrated → Accepted**; failed gates return to In progress or Blocked.
-
-### Delivery metrics
-At each integration checkpoint report newly working end-to-end workflows, focused/full-suite results, build/browser/live results where relevant, blockers and WIP. Do not use commit count, lines changed or checkbox count as progress metrics.
+The order is intentionally serial. Do not parallelize implementation. Within the selected task, make only the changes necessary to satisfy its acceptance criteria and avoid unrelated refactors.
 
 ## Dependency map and demonstrable milestones
 
@@ -298,7 +299,7 @@ The previous roadmap records substantial foundations in these areas:
 
 ## 4. Prioritized delivery plan
 
-Use the dependency lanes and work-in-progress limit above. Keep each active package to one vertical slice; independent slices may proceed in parallel only with explicit file/API boundaries. The order below is dependency-driven; a blocked task may be investigated, but do not skip its acceptance gate.
+Execute this section as a strict priority queue: P0, then P1, P2, P3, P4, P5 and P6. Within the active phase, complete the first incomplete task before touching later tasks. Do not parallelize or skip ahead. A blocked task may be bypassed only to complete the earliest independent prerequisite that unblocks it; document that dependency and return immediately to the blocked task. The current functionality-first instruction defers all verification execution until the owner authorizes the verification phase.
 
 ### P0 — Establish a trustworthy baseline
 
@@ -805,56 +806,21 @@ Implemented both documented Run Action modes. `run_immediately` defaults to true
 
 Added a read-only Native Actions workflow for the broadcaster's authoritative Twitch subscriber total. It uses the existing broadcaster OAuth grant and `channel:read:subscriptions`, requires the authenticated broadcaster ID to match the selected channel, requests only one record while reading the aggregate total, and discards individual subscriber records. The action is wired through the adapter, runtime, shared Native Actions executor, schema and editor. It is distinct from the application-owned sub-counter and does not infer totals from EventSub. Exact-HEAD, focused tests and live authorization remain unverified. Official contract: Twitch Helix Get Broadcaster Subscriptions; scope is already part of the required broadcaster grant.
 
-## 5. Immediate next work package
+## 5. Immediate next work package — recalculate every session
 
-**P0.1 — Fast reproducible baseline, followed by full-suite characterization (deferred by owner until functionality-first implementation is complete).**
+**The next work package is not a permanent manually chosen feature. It is determined mechanically by the mandatory task-selection algorithm above.**
 
-Owner direction for the current implementation cycle: prioritize remaining product functionality and defer test/build/browser/runtime execution. Keep all verification statuses untested; do not mark implementation accepted. Resume this baseline before release acceptance.
+At every continuation:
+1. Read the current P0 exit criteria and determine whether any critical implementation blocker remains.
+2. If P0 functionality is clear, move to the first incomplete item under P1. Do not run the deferred P0 verification-only baseline during functionality-first mode.
+3. Continue in phase order. Never work on P2 while P1 has an unblocked incomplete item; never work on P3 while P2 has an unblocked incomplete item; apply the same rule through P6.
+4. Within the active phase, work on the first unchecked or otherwise explicitly open requirement. Historical implementation notes do not outrank active requirements.
+5. If a requirement appears implemented, inspect the current source and update its status accurately; do not silently skip it or assume historical notes prove completion.
+6. Complete one vertical slice, update this roadmap and `docs/V2.0_FEATURE_STATUS.md`, then repeat the selection algorithm from P0.
 
-Establish a fast feedback loop first; do not freeze all product work for a lengthy full-suite run. It must:
+**Current operating mode:** functionality first; verification is deferred. All new source work must remain labelled **Implemented — untested** until the owner authorizes tests/builds/browser/live acceptance. A phase cannot be called accepted while its required verification gate is open.
 
-1. Record branch, exact commit SHA and clean/dirty worktree state.
-2. Identify fast smoke, focused subsystem and full-suite commands; run the fast smoke/compile checks first (never GitHub Actions).
-3. Run the full suite and build/startup checks; capture totals, failures, skips, duration and environment.
-4. Turn each failure into one deduplicated issue with reproduction, subsystem, severity, dependency impact and next action.
-5. Identify the first independent vertical slice that can safely proceed while unrelated failures are repaired.
-6. Update the feature-status document and this roadmap with observed results.
-
-If the current environment cannot execute the project (for example, repository tools expose source but no runnable checkout), state that limitation and do not claim tests/builds passed. Obtain a runnable checkout before claiming completion.
-
-### 2026-12-24 — Queue journal-health publication synchronization
-
-The queue worker now publishes running-transition and terminal-transition journal failures through a helper that acquires the scheduler condition lock. This serializes the degraded flag with submit() admission checks and lifecycle_snapshot() reads; a worker can no longer mutate journal health outside the lock while admission is in its critical section. Added tests/test_action_queue_journal_health.py to verify health publication blocks behind the scheduler condition and exposes both degraded and restart-required diagnostics after release.
-
-Commits: source d489025adc38a033b9601a004f03f72da9dc4ba4; regression 56a458c7d802977bb3f86c128089eb56c8499957. Test execution is pending: the connected GitHub source interface cannot run the Python suite and no runnable local checkout is available. P0.1 exact-HEAD compile, focused/full regression, clean container build and startup gates remain open.
-
-### 2026-12-24 — Queue worker isolation from fatal runner exceptions
-
-The scheduler now catches BaseException at the invocation boundary, marks the job failed using the existing bounded error surface, persists the terminal outcome where possible, releases queue/action bookkeeping, and keeps the worker loop alive. Previously, SystemExit or another BaseException from a trusted runner could terminate the worker thread while leaving the invocation marked running; a single-worker queue could then stop making progress. Added tests/test_action_queue_worker_isolation.py to verify a SystemExit runner is recorded as failed, all worker threads remain alive, and a subsequent job completes.
-
-Commits: source 18f0ba57a5561a74c2aaa2659b9bb98069325a69; regression 9f32c7dbd0defb2b1588077974b40282f2e448b1. Test execution is pending; no runnable current checkout is available through the connected GitHub source interface. P0 exact-HEAD compile, focused/full regression, clean container build and startup gates remain open.
-
-
-### 2026-12-24 — Action concurrency isolation across named queues
-
-Source review found that `allow_concurrent` invocations were not mutually exclusive with serial invocations, and active concurrent invocations were counted only within their own queue. Updated `ActionQueueScheduler._take_next_job_locked()` so serial invocations wait for every active invocation of the same action, while concurrent invocations wait for an active serial invocation and count active same-action work across all queues. Added `tests/test_action_queue_concurrency_isolation.py` with three event-gated regressions covering same-queue and cross-queue mode exclusion.
-
-Commits: implementation `161f08dc1c325eedfb785e4de40c53c9a4667562`; tests `8cdd8716bba9f0b504f9b2aefb480548fce579cc`; work log `f316df6d25a408389c3529d052bd9c5f38653872`. **Status: implemented — untested.** The current local attachment is an older `main` snapshot, and the connected GitHub source interface cannot execute tests. Do not mark the new tests passed. P0.1 remains open for exact-`develop` compile, focused queue/journal tests, full regression, clean container build and startup.
-
-
-### 2026-12-24 — Managed Commands & Redeems consumers
-
-Added an owned worker lifecycle to `NativeDispatchService`: bounded worker count (1–16), duplicate-start protection, non-blocking producer admission, cooperative shutdown and draining of already-admitted events. The consumer boundary retains the existing permission/cooldown/RNG/handler path, and fatal handler failures remain isolated by `run_one()`. Added regressions for dispatch through managed workers, graceful drain on shutdown, invalid worker counts and duplicate starts.
-
-Commits: service implementation `8f8111919274f39a441557b87707bd2d3b78b13c`, import correction `c097afb46f49e823108b2f179a02a52290a05ae3`; regression `52aa65722a746672cf7264c203e8b0673e89eef9`, test import correction `55729d5619cb485c7e7d0255de4627065fb12a7f`. Tests intentionally not run per owner instruction. This closes the missing owned-consumer lifecycle only; it does not supply a native output handler, wire provider callbacks, or complete Commands & Redeems acceptance. The follow-on event-wiring slice is present in headless_runtime.py: native Twitch chat/reward events enter the managed dispatch queue with provider delivery IDs and execute through the shared output safety boundary. Durable replay suppression across process restarts is already implemented through the bounded fingerprint store; this increment closes its operator-diagnostics gap by exposing separate dedupe health, revision, retained count and retention limit without exposing delivery IDs. Regression coverage is committed but intentionally unexecuted.
-
-
-
-**2026-12-24 Commands & Redeems durable-dedupe diagnostics — implemented, untested:** `NativeDispatchService.diagnostics_snapshot()` now reports a distinct `dedupe_status` (`disabled`, `healthy` or `degraded`) plus validated revision, retained-fingerprint count and retention limit from the durable store. Dedupe claim/release failures no longer contaminate `history_status`; diagnostic output contains no provider delivery IDs, fingerprints, filesystem paths or exception text. Added regressions for healthy bounded metrics, fatal claim separation and snapshot failure redaction. Tests, compilation, build, browser and live-provider checks remain deferred by owner direction. Files: `command_redeem_service.py`, `tests/test_command_redeem_service.py`. Durable replay suppression remains bounded by the configured FIFO retention window, not exactly-once execution.
-
-
-
-**2026-12-24 Commands & Redeems persistence readiness integration — implemented, untested:** per-profile readiness now includes stable warnings when dispatch history or durable delivery deduplication is degraded/unavailable. A profile can no longer be shown as ready solely because workers and history are healthy while the durable replay-suppression store is disabled or degraded. The warning helper fails closed for missing/malformed diagnostics and exposes only fixed reason codes. Regression coverage added for healthy, degraded, disabled and unavailable states. Tests remain deferred; no browser/runtime checks performed.
+**Session handoff must contain exactly one next task:** name its phase, requirement, intended user outcome, dependencies and likely files/modules. Do not provide a choice of unrelated next tasks.
 
 ## 6. Work-package definition of done
 
