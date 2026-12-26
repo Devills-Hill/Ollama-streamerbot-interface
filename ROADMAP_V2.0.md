@@ -5409,3 +5409,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native action credential-key coverage
 - Expanded recursive event-context filtering to remove generic auth/bearer fields, API/private/signing keys and signatures in addition to tokens, secrets, cookies and provider diagnostics.
 - Extended the action-router regression fixture to verify both sensitive keys and their values are excluded. Tests not run.
+
+
+## 2026-12-26 — Canonical Twitch identities in native Action contexts
+- Replaced Unicode-aware digit checks with a shared strict ASCII-decimal Twitch identity validator across chat, follow, subscription, raid and related identity projections.
+- Malformed or non-canonical IDs no longer populate trusted Twitch user/broadcaster variables; added a regression for Unicode decimal lookalikes. Tests not run.
