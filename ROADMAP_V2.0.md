@@ -1,3 +1,6 @@
+## 2026-12-26 — Twitch EventSub dashboard transport health
+- Native provider health cards now surface the bounded EventSub transport state, socket shutdown/cleanup counts, worker liveness, close-error summary, and latest required-chat recovery outcome. Uses only the closed diagnostic projection already emitted by the registry. Tests not run.
+
 ## 2026-12-26 — OBS retry-delay lifecycle accuracy
 - Clear the scheduled retry delay as soon as a socket reconnects, while retaining the attempt count until a sustained healthy session resets the backoff history. Prevents the dashboard from displaying a stale countdown during a live connection. Tests not run.
 
