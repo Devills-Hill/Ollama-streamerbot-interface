@@ -9,7 +9,11 @@ class MembershipGroupTests(unittest.TestCase):
  def test_crud_persistence_and_mutable_labels(self):
   g=self.store.create_group("Regulars",expected_revision=0);self.assertTrue(self.store.add_member(g["id"],self.member,expected_revision=1))
   self.assertTrue(MembershipGroupStore(self.store.path).contains(g["id"],{**self.member,"login":"new"}))
-  self.assertFalse(self.store.add_member(g["id"],{**self.member,"login":"new"}));self.assertTrue(self.store.remove_member(g["id"],self.member))
+  self.assertTrue(self.store.add_member(g["id"],{**self.member,"login":"new"}))
+  refreshed=next(row for row in self.store.snapshot()["groups"] if row["id"]==g["id"])
+  self.assertEqual(refreshed["members"][0]["login"],"new")
+  self.assertFalse(self.store.add_member(g["id"],{**self.member,"login":"new"}))
+  self.assertTrue(self.store.remove_member(g["id"],self.member))
  def test_identity_uses_provider_account_and_user_id(self):
   g=self.store.create_group("Regulars");self.store.add_member(g["id"],self.member)
   for change in ({"provider":"other"},{"account_id":"other"},{"user_id":"other"}):self.assertFalse(self.store.contains(g["id"],{**self.member,**change}))
