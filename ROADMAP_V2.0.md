@@ -5192,3 +5192,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub persistence failure diagnostics — implemented, untested:** corrected schema-v3 serialization so the persisted fingerprint count is a runtime diagnostic rather than an invalid extra field inside the notification metric schema. Exposes fingerprint count and durable-storage status/error/failure count in notification diagnostics. Atomic-write failures now increment a bounded counter and a later successful write clears the active error while retaining historical failure count. Added failure-and-recovery regression coverage. Tests not run.
+
+
+**2026-12-26 EventSub persistence dashboard health — implemented, untested:** Twitch EventSub diagnostics now display persisted delivery fingerprint count, durable notification storage status/error and cumulative write-failure count alongside admitted/rejected/duplicate metrics. Missing fields remain backward-compatible with older runtime snapshots. Added a dashboard UI contract regression. Tests not run.
