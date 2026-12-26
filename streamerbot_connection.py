@@ -161,7 +161,7 @@ class StreamerBotConnection:
             )
 
     def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None,
-              expected_socket: Any | None = None) -> None:
+              expected_socket: Any | None = None, require_connected: bool = True) -> None:
         with self._send_lock:
             # Handshake writes are not yet connected/generation-bound, but
             # they must still respect shutdown once stop has been published.
@@ -172,7 +172,7 @@ class StreamerBotConnection:
             if expected_generation is not None:
                 if expected_generation != self._socket_generation:
                     raise ConnectionError("Streamer.bot connection changed before the request could be sent.")
-                if self.stop_event.is_set() or not self.connected.is_set():
+                if self.stop_event.is_set() or (require_connected and not self.connected.is_set()):
                     raise ConnectionError("Streamer.bot connection is stopping; request was not sent.")
             current = self._socket
             if current is None:
@@ -197,7 +197,8 @@ class StreamerBotConnection:
         request_id = "nr5-" + uuid.uuid4().hex
         self._send({**payload, "id": request_id},
                    expected_socket=handshake_socket,
-                   expected_generation=handshake_generation)
+                   expected_generation=handshake_generation,
+                   require_connected=False)
         deadline = time.monotonic() + timeout
         while not self.stop_event.is_set() and time.monotonic() < deadline:
             current = handshake_socket
@@ -353,9 +354,14 @@ class StreamerBotConnection:
             response = self.request("Subscribe", timeout=10, _connection_generation=generation,
                                     events=normalized)
             StreamerBotProtocol.validate_subscription_response(response, normalized)
-            if generation != self._socket_generation or not self.connected.is_set():
-                raise ConnectionError("Streamer.bot connection changed while subscriptions were being updated.")
-            self.subscriptions = normalized
+            # Publish local subscription state only while the acknowledging
+            # session still owns the transport; reconnect cannot slip between
+            # the ownership check and the configuration update.
+            with self._send_lock:
+                if (self.stop_event.is_set() or generation != self._socket_generation
+                        or self._socket is None or not self.connected.is_set()):
+                    raise ConnectionError("Streamer.bot connection changed while subscriptions were being updated.")
+                self.subscriptions = normalized
             return response
 
     def discover_capabilities(self) -> dict[str, dict[str, Any]]:
