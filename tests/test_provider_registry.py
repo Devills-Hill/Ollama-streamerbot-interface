@@ -714,6 +714,39 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(results[bad.identity], "failed:RuntimeError")
         self.assertNotIn("secret details", repr(results))
 
+
+    def test_connect_all_started_before_shutdown_cannot_reconnect_after_it(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        entered = threading.Event()
+        release = threading.Event()
+        original_operation = registry._lifecycle_operation
+
+        def delayed_operation(*args, **kwargs):
+            entered.set()
+            release.wait(2)
+            return original_operation(*args, **kwargs)
+
+        registry._lifecycle_operation = delayed_operation
+        startup_results = []
+        startup_thread = threading.Thread(
+            target=lambda: startup_results.append(registry.connect_all())
+        )
+        startup_thread.start()
+        self.assertTrue(entered.wait(2))
+
+        shutdown_results = registry.disconnect_all()
+        self.assertEqual(shutdown_results, {identity: "stopped"})
+        self.assertFalse(adapter.is_connected)
+
+        release.set()
+        startup_thread.join(2)
+        self.assertFalse(startup_thread.is_alive())
+        self.assertEqual(startup_results[0][identity], "failed:RuntimeError")
+        self.assertFalse(adapter.is_connected)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "registered")
+
     def test_connect_all_contains_fatal_adapter_failure_and_continues(self):
         registry = ProviderRegistry()
         fatal = self.make_adapter(account="fatal")
