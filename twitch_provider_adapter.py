@@ -1573,11 +1573,21 @@ class NativeTwitchProviderAdapter:
             matches = records
             if matches:
                 confirmed = state.lower()
-                self._redemption_status_store.record_confirmed_status(
+                applied = self._redemption_status_store.record_confirmed_status(
                     broadcaster_id=self.broadcaster_user_id,
                     redemption_id=redemption_id, reward_id=reward_id,
                     status=confirmed, updated_at=observed_at,
                 )
+                if applied == "stale":
+                    current = self._redemption_status_store.get(
+                        self.broadcaster_user_id, redemption_id)
+                    return {
+                        "redemption_id": redemption_id, "reward_id": reward_id,
+                        "status": current["status"].upper() if current else "UNKNOWN",
+                        "confirmed": False, "stale": True,
+                        "resource_identity": _twitch_resource_key(
+                            self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                    }
                 return {
                     "redemption_id": redemption_id, "reward_id": reward_id,
                     "status": state, "confirmed": True,
