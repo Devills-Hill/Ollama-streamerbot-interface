@@ -446,6 +446,12 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
     # Match the scheduler's global order: application stores and schedule
     # metadata first, then the archive lock. create_backup() re-enters the
     # archive lock while producing the pre-restore safety checkpoint.
+    # Keep restore transaction moves anchored to pinned directory descriptors.
+    # Fail closed rather than falling back to pathname-based replacement.
+    required_dir_fd = (os.open, os.stat, os.rename)
+    if not all(operation in os.supports_dir_fd for operation in required_dir_fd):
+        raise RuntimeError("This platform cannot safely perform descriptor-relative backup restores.")
+
     from backup_scheduler import application_data_snapshot_lock
     with application_data_snapshot_lock():
         with _BACKUP_LOCK:
@@ -601,14 +607,17 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         f"Original data remains in recovery directory {rollback}; "
                         f"remaining entries: {', '.join(remaining)}"
                     ) from rollback_error
-                try:
-                    os.fsync(rollback_fd)
-                    os.fsync(data_fd)
-                except OSError as durability_error:
-                    raise RuntimeError(
-                        "Restore failed; original entries were moved back, but rollback "
-                        "directory durability is ambiguous. Inspect application data before retrying."
-                    ) from durability_error
+                if moved_old:
+                    try:
+                        # These descriptors are valid once the first original
+                        # entry has been moved into the rollback directory.
+                        os.fsync(rollback_fd)
+                        os.fsync(data_fd)
+                    except OSError as durability_error:
+                        raise RuntimeError(
+                            "Restore failed; original entries were moved back, but rollback "
+                            "directory durability is ambiguous. Inspect application data before retrying."
+                        ) from durability_error
                 raise restore_error
             finally:
                 for descriptor in (data_fd, stage_fd, rollback_fd):
