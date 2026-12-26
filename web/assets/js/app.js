@@ -1196,7 +1196,12 @@ function renderNativeTwitchEventSub(runtime){
    const section=document.createElement("section");section.className="eventsub-streak-breakdown";
    const heading=document.createElement("h4");heading.textContent=headingText;section.appendChild(heading);
    if(!groups.size){const empty=document.createElement("p");empty.className="muted";empty.textContent="No grouped recovery outcomes.";section.appendChild(empty);content.appendChild(section);return;}
-   const records=[...groups.entries()].map(([name,items])=>({name,trend:recoveryStreakTrend(items.slice().reverse()),attempts:items.length}));
+   const comparisonNow=Date.now(),comparisonStart=rangeMs===null?null:comparisonNow-rangeMs,comparisonPreviousStart=rangeMs===null?null:comparisonStart-rangeMs;
+   const timestampOf=item=>Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null;
+   const groupKey=item=>headingText==="Family streaks"?item.family:item.family+" / "+item.event_type;
+   const previousGroups=new Map();
+   if(rangeMs!==null)allOutcomes.forEach(item=>{const timestamp=timestampOf(item);if(timestamp===null||timestamp<comparisonPreviousStart||timestamp>=comparisonStart)return;const key=groupKey(item);if(!previousGroups.has(key))previousGroups.set(key,[]);previousGroups.get(key).push(item);});
+   const records=[...groups.entries()].map(([name,items])=>{const previous=previousGroups.get(name)||[];const durationAverage=values=>{const durations=values.map(item=>Number(item.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);return durations.length?durations.reduce((sum,value)=>sum+value,0)/durations.length:null};return {name,trend:recoveryStreakTrend(items.slice().reverse()),attempts:items.length,previousAttempts:previous.length,successRate:items.length?items.filter(item=>item.result==="recovered").length/items.length*100:null,previousSuccessRate:previous.length?previous.filter(item=>item.result==="recovered").length/previous.length*100:null,averageDuration:durationAverage(items),previousAverageDuration:durationAverage(previous)};});
    const controls=document.createElement("div");controls.className="row";controls.style.gap="8px";controls.style.flexWrap="wrap";
    const search=document.createElement("input");search.type="search";search.placeholder="Filter "+headingText.toLowerCase();search.setAttribute("aria-label","Filter "+headingText.toLowerCase());search.style.maxWidth="240px";
    const outcome=document.createElement("select");outcome.setAttribute("aria-label","Filter streak outcome");
@@ -1220,7 +1225,8 @@ function renderNativeTwitchEventSub(runtime){
      if(!group.trend){line.textContent=group.name+" · no streak data";fragment.appendChild(line);return;}
      const previous=group.trend.previous===null?"no previous run":group.trend.previous+" "+group.trend.previousResult;
      const movement=group.trend.previous===null?"":" · "+(group.trend.delta>0?"↑":group.trend.delta<0?"↓":"→")+Math.abs(group.trend.delta);
-     line.textContent=group.name+" · "+group.attempts+" attempts · streak "+group.trend.current+" "+group.trend.result+" · previous "+previous+movement;
+     const periodDelta=group.previousAttempts?" · period "+group.attempts+" vs "+group.previousAttempts+" attempts · success "+(group.successRate-group.previousSuccessRate>0?"+":"")+(group.successRate-group.previousSuccessRate).toFixed(1)+"pp"+(group.averageDuration!==null&&group.previousAverageDuration!==null?" · duration "+(group.averageDuration-group.previousAverageDuration>0?"+":"")+(group.averageDuration-group.previousAverageDuration).toFixed(1)+"ms":""):rangeMs!==null?" · no previous-period data":"";
+     line.textContent=group.name+" · "+group.attempts+" attempts · streak "+group.trend.current+" "+group.trend.result+" · previous "+previous+movement+periodDelta;
      fragment.appendChild(line);
     });
     if(!visible.length){const empty=document.createElement("li");empty.className="muted";empty.textContent="No groups match these filters.";fragment.appendChild(empty);}
