@@ -152,9 +152,15 @@ class NativeActionFileWatcherScheduler:
                     break
                 raw += part
             after = os.fstat(fd)
+            try:
+                path_info = os.stat(self._checkpoint_path, follow_symlinks=False)
+            except OSError as exc:
+                raise ValueError("Watcher checkpoint path changed while being read.") from exc
             if (len(raw) != info.st_size or len(raw) > 2_000_000
                     or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)):
+                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                    or (path_info.st_dev, path_info.st_ino) != (info.st_dev, info.st_ino)
+                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1):
                 raise ValueError("Watcher checkpoint changed while being read.")
             def unique_object(pairs):
                 result = {}
@@ -241,9 +247,15 @@ class NativeActionFileWatcherScheduler:
                     break
                 raw += part
             after = os.fstat(fd)
+            try:
+                path_info = os.stat(self._outbox_path, follow_symlinks=False)
+            except OSError as exc:
+                raise ValueError("Watcher delivery outbox path changed while being read.") from exc
             if (len(raw) != info.st_size or len(raw) > self.MAX_OUTBOX_BYTES
                     or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)):
+                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                    or (path_info.st_dev, path_info.st_ino) != (info.st_dev, info.st_ino)
+                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1):
                 raise ValueError("Watcher delivery outbox changed while being read.")
         finally:
             os.close(fd)
