@@ -310,3 +310,8 @@ Prepared-rotation recovery now preserves active-anchor evidence idempotently per
 ### Checkpoint anchor multi-process coordination (2026-12-26)
 
 Checkpoint anchor/history operations now share a re-entrant cross-process sidecar lock in addition to thread-level serialization. POSIX uses `flock`; Windows uses a one-byte `msvcrt` range lock. Store instances in one process share the same thread-lock state for a given lock path, allowing nested preview/apply paths without self-deadlock. Unsafe lock files are rejected. This serializes cooperating application processes but cannot defend against a hostile process able to mutate the trusted parent directory or bypass the lock. No tests/builds/compilation/browser checks were run.
+
+
+### Checkpoint lock pathname integrity (2026-12-26)
+
+After obtaining the OS sidecar lock, anchor-store operations now compare the locked descriptor's device/inode with a fresh no-follow pathname stat and revalidate file ownership, permissions and link count. A lock pathname replaced while waiting causes fail-closed behavior, avoiding continued operation under an unlinked lock inode. This is a narrow race reduction, not a defense against hostile storage-directory writers or non-cooperating processes. No tests/builds/compilation/browser checks were run.
