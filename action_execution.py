@@ -205,17 +205,37 @@ class ActionExecutionEngine:
                 status = "degraded"
             else:
                 status = "healthy"
-            return {
+            snapshot = {
                 "status": status,
                 "write_attempts": self._history_write_attempts,
                 "write_failures": self._history_write_failures,
                 "last_success_at": self._history_last_success_at,
                 "last_failure_at": self._history_last_failure_at,
                 "last_failure_category": self._history_last_failure_category,
-                "storage": (self.history_store.storage_health()
-                            if callable(getattr(self.history_store, "storage_health", None))
-                            else {"status": "unknown", "category": None}),
+                "storage": {"status": "not_configured" if self.history_store is None else "unknown",
+                            "category": None},
             }
+            storage_health = getattr(self.history_store, "storage_health", None)
+        # Storage diagnostics are extension code: never invoke them while
+        # holding the history-health lock or let a broken diagnostic provider
+        # take down the dashboard/status endpoint.
+        if callable(storage_health):
+            try:
+                storage = storage_health()
+                if isinstance(storage, Mapping):
+                    storage_status = storage.get("status")
+                    category = storage.get("category")
+                    snapshot["storage"] = {
+                        "status": storage_status if isinstance(storage_status, str) else "unknown",
+                        "category": category[:64] if isinstance(category, str) else None,
+                    }
+                else:
+                    snapshot["storage"] = {"status": "unknown", "category": "invalid_snapshot"}
+            except BaseException as exc:
+                snapshot["storage"] = {
+                    "status": "degraded", "category": type(exc).__name__[:64],
+                }
+        return snapshot
 
     def _append_history_safely(self, result: ActionExecutionResult) -> None:
         """History persistence must never disguise or reverse an action's real outcome."""
