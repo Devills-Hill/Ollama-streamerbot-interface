@@ -628,6 +628,24 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(item["dispatched"], 0)
         self.assertEqual(item["suppressed"], 0)
         self.assertEqual(item["failed"], 0)
+        self.assertEqual(
+            item["last_outcome_guidance"],
+            "The response was not confirmed delivered. Check the configured output destination, provider connection and transport status before retrying.",
+        )
+        self.assertNotIn("blocked-diagnostic", repr(item))
+
+    def test_handler_failure_guidance_warns_about_ambiguous_external_effects(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        service.submit("private-event", profile, {"kind": "command"})
+        self.assertEqual(service.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("private exception text"))),
+            (False, "handler_failed"))
+        item = service.diagnostics_snapshot()["profiles"][0]
+        self.assertIn("may have produced an external side effect",
+                      item["last_outcome_guidance"])
+        self.assertNotIn("private-event", repr(item))
+        self.assertNotIn("private exception text", repr(item))
 
     def test_dedupe_release_failure_marks_dedupe_not_history_degraded(self):
         class ReleaseFailureStore:
