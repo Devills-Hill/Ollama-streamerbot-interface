@@ -342,13 +342,12 @@ class ProviderRegistry:
         snapshots = []
         for key, identity, adapter in entries:
             detail = None
-            diagnostic_reader = getattr(adapter, "diagnostics", None)
-            if callable(diagnostic_reader):
-                try:
-                    candidate = diagnostic_reader()
-                except BaseException:
-                    candidate = None
-                if isinstance(candidate, dict):
+            try:
+                diagnostic_reader = getattr(adapter, "diagnostics", None)
+                candidate = diagnostic_reader() if callable(diagnostic_reader) else None
+            except BaseException:
+                candidate = None
+            if isinstance(candidate, dict):
                     # Only publish a bounded, closed diagnostic schema. Provider
                     # adapters cannot smuggle arbitrary exception or secret text
                     # into the shared runtime health endpoint.
