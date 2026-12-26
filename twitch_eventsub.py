@@ -1440,14 +1440,16 @@ class TwitchEventSubWebSocketClient:
 
         worker = threading.Thread(
             target=close, name="twitch-eventsub-socket-close", daemon=True)
+        # Registration and Thread.start() must be one socket-lock operation.
+        # Otherwise stop() can observe a registered-but-not-yet-started worker
+        # as not alive, report a clean shutdown, and let that close begin later.
         with self._socket_lock:
             self._pending_socket_closes.add(worker)
-        try:
-            worker.start()
-        except BaseException:
-            with self._socket_lock:
+            try:
+                worker.start()
+            except BaseException:
                 self._pending_socket_closes.discard(worker)
-            return False
+                return False
         worker.join(max(0.0, timeout))
         return not worker.is_alive()
 
