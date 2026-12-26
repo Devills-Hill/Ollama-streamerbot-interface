@@ -1170,21 +1170,31 @@ class NativeTwitchProviderAdapter:
             redemption_id = item.get("id")
             reward = item.get("reward")
             user = item.get("user")
+            user_name = user.get("display_name") if isinstance(user, dict) else None
+            user_login = user.get("login") if isinstance(user, dict) else None
+            user_input = item.get("user_input", "")
+            redeemed_at = item.get("redeemed_at")
             if (not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in redemption_id)
                     or redemption_id in seen or not isinstance(reward, dict)
                     or reward.get("id") != reward_id or not isinstance(user, dict)
-                    or item.get("status") != status):
+                    or not isinstance(user_name, str) or len(user_name) > 80
+                    or not isinstance(user_login, str) or len(user_login) > 80
+                    or not isinstance(user_input, str) or len(user_input) > 500
+                    or any(ord(char) < 32 and char not in "\\t\\n\\r" for char in user_input)
+                    or not isinstance(redeemed_at, str) or len(redeemed_at) > 64
+                    or not redeemed_at or item.get("status") != status):
                 raise ConnectionError("Twitch redemption record failed validation.")
             seen.add(redemption_id)
             result.append({
                 "id": redemption_id, "reward_id": reward_id,
                 "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
                 "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id),
-                "user_name": str(user.get("display_name", ""))[:80],
-                "user_login": str(user.get("login", ""))[:80],
-                "user_input": str(item.get("user_input", ""))[:500],
-                "status": str(item.get("status", ""))[:24],
-                "redeemed_at": str(item.get("redeemed_at", ""))[:64],
+                "user_name": user_name,
+                "user_login": user_login,
+                "user_input": user_input,
+                "status": status,
+                "redeemed_at": redeemed_at,
             })
         return {"redemptions": result, "next_cursor": next_cursor}
 
