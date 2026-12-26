@@ -582,22 +582,47 @@ class ActionInvocationJournal:
             )}
             canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
                                    ensure_ascii=True, allow_nan=False).encode("utf-8")
-            if (current.get("schema_version") != 1
+            if (current.get("schema_version") != 1 or isinstance(current.get("schema_version"), bool)
+                    or not isinstance(current.get("source_journal_revision"), int)
+                    or isinstance(current.get("source_journal_revision"), bool)
+                    or current["source_journal_revision"] < 0
+                    or current["source_journal_revision"] > doc["revision"]
+                    or not isinstance(current.get("record_count"), int)
+                    or isinstance(current.get("record_count"), bool)
+                    or current["record_count"] != len(current["records"])
                     or current.get("replayed") is not False
-                    or current.get("records_removed") != 0
-                    or current.get("sha256") != hashlib.sha256(canonical).hexdigest()
+                    or not isinstance(current.get("records_removed"), int)
+                    or isinstance(current.get("records_removed"), bool)
+                    or current["records_removed"] != 0
+                    or not isinstance(current.get("sha256"), str)
+                    or current["sha256"] != hashlib.sha256(canonical).hexdigest()
                     or not isinstance(current.get("records"), list)):
                 raise ValueError("External idempotency archive checksum or metadata is invalid.")
+            _parse_utc_timestamp(current.get("exported_at"))
             merged = {}
+            seen_jobs = set()
+            record_fields = {
+                "idempotency_key", "job_id", "action_id", "queue_id",
+                "status", "created_at", "updated_at",
+            }
             for item in current["records"]:
-                if not isinstance(item, dict) or set(item) != {
-                    "idempotency_key", "job_id", "action_id", "queue_id",
-                    "status", "created_at", "updated_at",
-                }:
+                if not isinstance(item, dict) or set(item) != record_fields:
                     raise ValueError("External idempotency archive record is invalid.")
-                key = item.get("idempotency_key")
-                if not isinstance(key, str) or not key or key in merged:
-                    raise ValueError("External idempotency archive contains duplicate or invalid keys.")
+                limits = {"idempotency_key": 256, "job_id": 64, "action_id": 128, "queue_id": 64}
+                for name, limit in limits.items():
+                    value = item.get(name)
+                    if not isinstance(value, str) or not 1 <= len(value) <= limit:
+                        raise ValueError("External idempotency archive record identity is invalid.")
+                key = item["idempotency_key"]
+                if (key in merged or item["job_id"] in seen_jobs
+                        or not isinstance(item["status"], str)
+                        or item["status"] not in {"pending", "running"} | TERMINAL):
+                    raise ValueError("External idempotency archive contains duplicate or invalid records.")
+                created = _parse_utc_timestamp(item["created_at"])
+                updated = _parse_utc_timestamp(item["updated_at"])
+                if updated < created or updated > _parse_utc_timestamp(current["exported_at"]):
+                    raise ValueError("External idempotency archive record timestamps are invalid.")
+                seen_jobs.add(item["job_id"])
                 merged[key] = dict(item)
             for item in doc["records"]:
                 key = item.get("idempotency_key")
