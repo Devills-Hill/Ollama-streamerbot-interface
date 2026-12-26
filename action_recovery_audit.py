@@ -550,7 +550,7 @@ class RecoveryAuditAnchorStore:
             active = self._active_fingerprint()
             evidence = {"status": "not_present"}
             if active["exists"]:
-                evidence = preserve_unavailable_anchor_evidence(self.path)
+                evidence = preserve_unavailable_anchor_evidence(self.path, evidence_key=preview_id)
                 if evidence.get("status") != "preserved":
                     raise OSError("Original checkpoint anchor evidence could not be preserved.")
             latest = self._active_fingerprint()
