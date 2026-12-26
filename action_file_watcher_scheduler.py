@@ -266,9 +266,8 @@ class NativeActionFileWatcherScheduler:
             if existing is not None:
                 if existing["status"] == "admitted":
                     return True
-                if existing["status"] == "outcome_unknown":
-                    # The prior process may have admitted this event. Do not
-                    # replay it without an explicit operator reconciliation.
+                if existing["status"] in {"outcome_unknown", "reviewed_unknown"}:
+                    # Reviewed unknown records remain permanent no-replay tombstones.
                     return None
                 # A pending record created in this process may be retried with
                 # the same durable idempotency key after a known queue rejection.
