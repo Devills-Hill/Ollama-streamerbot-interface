@@ -6044,3 +6044,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Broadcaster reward token safety
 - Reward discovery, create/update/delete, and background redemption reconciliation now share the centralized broadcaster grant and safe token acquisition boundary. Read operations accept either redemption-read or redemption-manage scope; mutations require redemption-manage. Token-provider exceptions and unusable tokens fail closed before Helix requests. Tests not run.
+
+
+## 2026-12-26 — Follower lookup token safety
+- Latest-follower and individual follow-relationship lookups now use the shared broadcaster grant/scope validation and safe token acquisition helper. Invalid grants and token-provider failures stop before Helix requests. Tests not run.
