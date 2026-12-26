@@ -161,3 +161,6 @@ Created watcher events now use the bounded content fingerprint described above w
 
 ### Renamed watcher delivery identity refinement (2026-12-26)
 Renamed events now include a bounded SHA-256 fingerprint of the destination file when the destination remains stable across the existing no-follow descriptor read (maximum 1 MB). The old path is never read. Oversized, unreadable or unstable destinations fall back to metadata-only identity; Deleted remains metadata-based. This reduces identity collisions for distinct renamed-to contents without retaining file data or permitting replay. No tests/builds/compilation/browser checks were run.
+
+### Protected watcher identity archive export (2026-12-26)
+Added a read-only authenticated export at `GET /api/v1/actions/invocations/idempotency-archive`. It contains each retained idempotency key and bounded invocation metadata, plus source journal revision, export timestamp, count and a SHA-256 checksum over canonical JSON. Export is non-destructive and does not authorize replay or delete/prune any identity. It provides an external archival artifact for operators, but does not yet reclaim bounded journal capacity; no restore/import or retention-deletion path is implemented. No tests/builds/compilation/browser checks were run.
