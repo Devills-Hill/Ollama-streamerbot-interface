@@ -253,6 +253,15 @@ async function selectItem(item,existing){
  loadHistory(profile.id,0);
  if(item.kind==="redeem"&&nativeBroadcasterId)loadRedemptions(item.reward?.id||item.id.split(":").pop());
 }
+function refreshVisibleRedemptionQueue(){
+ if(document.hidden||!redemptionRewardId||busy||Date.now()-redemptionLastListAt<30000)return;
+ const panel=$("commands-redeems-redemptions");
+ if(panel&&redemptionStatus==="UNFULFILLED")loadRedemptions(redemptionRewardId);
+}
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden)refreshVisibleRedemptionQueue();
+});
+window.addEventListener("focus",refreshVisibleRedemptionQueue);
 function startRedemptionReconciliation(rewardId){
  if(redemptionSyncTimer)clearInterval(redemptionSyncTimer);
  redemptionSyncTimer=setInterval(async()=>{
@@ -294,7 +303,12 @@ async function loadRedemptions(rewardId, requestedCursor){
   const filter=document.createElement("select");
   [["UNFULFILLED","Unfulfilled"],["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;filter.append(option);});
   filter.value=redemptionStatus;filter.onchange=()=>{redemptionStatus=filter.value;redemptionCursors=[null];redemptionPageIndex=0;loadRedemptions(rewardId,null);};
-  filterWrap.append(filter);panel.append(filterWrap);
+  filterWrap.append(filter);
+  const refresh=document.createElement("button");refresh.type="button";refresh.className="secondary";refresh.textContent="Refresh queue";
+  refresh.onclick=()=>{if(!busy){refresh.disabled=true;loadRedemptions(rewardId).finally(()=>{refresh.disabled=false;});}};
+  const refreshed=document.createElement("span");refreshed.className="muted";refreshed.setAttribute("aria-live","polite");
+  refreshed.textContent="Updated "+new Date(redemptionLastListAt).toLocaleTimeString();
+  filterWrap.append(refresh,refreshed);panel.append(filterWrap);
   const items=data.redemptions||[];
   const selected=new Set();
   const toolbar=document.createElement("div");toolbar.className="grid";toolbar.style.margin="8px 0";
