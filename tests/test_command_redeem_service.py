@@ -158,6 +158,40 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService()
         self.assertTrue(service.stop_workers(timeout=10 ** 1000))
 
+    def test_worker_shutdown_fences_new_admissions_until_restart(self):
+        service = NativeDispatchService()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def handler(_envelope):
+            entered.set()
+            release.wait(2)
+
+        service.start_workers(handler)
+        self.assertEqual(service.submit(
+            "drain-fence-first", valid_profile(), {"kind": "command"}), (True, "queued"))
+        self.assertTrue(entered.wait(1))
+        stopped = []
+        stopper = threading.Thread(target=lambda: stopped.append(service.stop_workers(timeout=2)))
+        stopper.start()
+        deadline = time.monotonic() + 1
+        while time.monotonic() < deadline:
+            with service._worker_lock:
+                draining = service._worker_draining
+            if draining:
+                break
+            time.sleep(0.005)
+        self.assertTrue(draining)
+        self.assertEqual(service.submit(
+            "drain-fence-late", valid_profile(), {"kind": "command"}), (False, "workers_stopping"))
+        release.set()
+        stopper.join(2)
+        self.assertEqual(stopped, [True])
+        self.assertEqual(service.submit(
+            "drain-fence-after-stop", valid_profile(), {"kind": "command"}), (True, "queued"))
+        service.start_workers(lambda _envelope: None)
+        self.assertTrue(service.stop_workers(timeout=2))
+
     def test_managed_worker_shutdown_drains_already_queued_events(self):
         service = NativeDispatchService()
         entered = threading.Event()
