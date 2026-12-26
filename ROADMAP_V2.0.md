@@ -5302,3 +5302,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Single-item fulfil/cancel now automatically queries Twitch's authoritative redemption state when the mutation acknowledgement is missing or ambiguous; it synchronizes confirmed state and explicitly blocks blind retries when unresolved.
 - Bulk fulfil/cancel now performs targeted recovery for each unacknowledged item and reports acknowledged, recovered and unresolved counts separately.
 - Added dashboard UI contract coverage for single and bulk recovery, and refreshed the asset cache version. Tests not run.
+- Bulk recovery reporting now distinguishes a confirmed state that conflicts with the requested action from genuinely unresolved state, avoiding misleading operator guidance.
