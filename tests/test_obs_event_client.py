@@ -853,3 +853,21 @@ def test_obs_event_transport_requires_exact_integer_intent(monkeypatch):
         with pytest.raises(ValueError, match="invalid event envelope"):
             client._read_events(connection, 1)
         assert delivered == []
+
+
+def test_obs_manager_snapshot_exposes_reconnect_backoff_diagnostics():
+    from obs_event_client import OBSConnectionManager
+
+    class ReconnectingClient:
+        connection_id = "reconnect-test"
+        state = "reconnecting"
+        generation = 4
+        _reconnect_attempt = 3
+        _reconnect_delay_seconds = 8.0
+
+    manager = OBSConnectionManager(on_event=lambda _event: None)
+    manager._client = ReconnectingClient()
+
+    snapshot = manager.snapshot()
+    assert snapshot["reconnect_attempt"] == 3
+    assert snapshot["reconnect_delay_seconds"] == 8.0
