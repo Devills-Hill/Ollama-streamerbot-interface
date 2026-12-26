@@ -280,6 +280,21 @@ class ProviderRegistry:
             # A retry advances operation_generation and receives a new reporter.
             if current == "error" and state is not ProviderLifecycleState.ERROR:
                 return False
+            # Terminal confirmations are monotonic within an operation
+            # generation. A delayed worker progress callback must not reopen a
+            # completed shutdown or move an established connection backwards
+            # to its initial CONNECTING phase.
+            if (operation in {"disconnect", "unregister"}
+                    and current == ProviderLifecycleState.REGISTERED.value
+                    and state in {
+                        ProviderLifecycleState.DISCONNECTING,
+                        ProviderLifecycleState.HANDOFF,
+                    }):
+                return False
+            if (operation == "connect"
+                    and current == ProviderLifecycleState.CONNECTED.value
+                    and state is ProviderLifecycleState.CONNECTING):
+                return False
             allowed_states = (
                 {
                     ProviderLifecycleState.CONNECTING,
