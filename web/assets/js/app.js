@@ -8010,6 +8010,90 @@ This overwrites saved policies with the live scheduler values. The running sched
     startup.setAttribute("role","alert");
    }
    invocationRoot.append(startup);
+   const idempotencyArchiveSection=document.createElement("section");
+   idempotencyArchiveSection.className="card";
+   idempotencyArchiveSection.style.margin="8px 0";
+   const archiveHeading=document.createElement("strong");
+   archiveHeading.textContent="External file-watcher idempotency archive";
+   idempotencyArchiveSection.append(archiveHeading);
+   const archiveHelp=document.createElement("p");
+   archiveHelp.className="muted";
+   archiveHelp.textContent="Export retained delivery identities and store the JSON backup outside this application's data directory. To test a backup, select a copy read back from that external storage and verify it against the current journal. Verification produces a fingerprinted receipt and never deletes identities or replays actions. A checksum is not a signature and this workflow cannot prove that storage is an independent failure domain.";
+   idempotencyArchiveSection.append(archiveHelp);
+   const archiveStatus=document.createElement("p");
+   archiveStatus.className="muted";
+   archiveStatus.setAttribute("role","status");
+   archiveStatus.setAttribute("aria-live","polite");
+   archiveStatus.textContent="Checking configured archive…";
+   idempotencyArchiveSection.append(archiveStatus);
+   const archiveControls=document.createElement("div");
+   archiveControls.className="row";
+   archiveControls.style.gap="8px";
+   archiveControls.style.flexWrap="wrap";
+   const archiveExportButton=document.createElement("button");
+   archiveExportButton.type="button";
+   archiveExportButton.className="secondary";
+   archiveExportButton.textContent="Export idempotency archive";
+   const archiveFile=document.createElement("input");
+   archiveFile.type="file";
+   archiveFile.accept="application/json,.json";
+   archiveFile.setAttribute("aria-label","Select an externally stored idempotency archive backup");
+   const archiveVerifyButton=document.createElement("button");
+   archiveVerifyButton.type="button";
+   archiveVerifyButton.className="secondary";
+   archiveVerifyButton.textContent="Verify selected backup";
+   archiveVerifyButton.disabled=true;
+   archiveFile.addEventListener("change",()=>{archiveVerifyButton.disabled=!archiveFile.files?.length;});
+   const archiveReceiptButton=document.createElement("button");
+   archiveReceiptButton.type="button";
+   archiveReceiptButton.className="secondary";
+   archiveReceiptButton.textContent="Download verification receipt";
+   archiveReceiptButton.disabled=true;
+   let verifiedArchiveReceipt=null;
+   archiveExportButton.addEventListener("click",async()=>{
+    archiveExportButton.disabled=true;
+    archiveStatus.textContent="Exporting retained idempotency identities…";
+    try{
+     const archive=await api("/api/v1/actions/invocations/idempotency-archive");
+     const blob=new Blob([JSON.stringify(archive,null,2)+"\\n"],{type:"application/json"});
+     const url=URL.createObjectURL(blob);const link=document.createElement("a");
+     link.href=url;link.download="action-idempotency-archive.json";link.click();
+     setTimeout(()=>URL.revokeObjectURL(url),1000);
+     archiveStatus.textContent="Exported "+archive.record_count+" identities · SHA-256 "+archive.sha256+". Store this file outside the application data directory.";
+    }catch(error){archiveStatus.textContent="Archive export failed: "+error.message;}
+    finally{archiveExportButton.disabled=false;}
+   });
+   archiveVerifyButton.addEventListener("click",async()=>{
+    const file=archiveFile.files?.[0];if(!file)return;
+    if(file.size>5*1024*1024){archiveStatus.textContent="Selected backup exceeds the 5 MB verification limit.";return;}
+    archiveVerifyButton.disabled=true;archiveReceiptButton.disabled=true;verifiedArchiveReceipt=null;
+    archiveStatus.textContent="Verifying the selected external backup against current retained identities…";
+    try{
+     let archive;
+     try{archive=JSON.parse(await file.text());}catch(_){throw new Error("Selected backup is not valid JSON.");}
+     const result=await api("/api/v1/actions/invocations/idempotency-archive/verify",{method:"POST",body:JSON.stringify(archive)});
+     verifiedArchiveReceipt=result.verification_receipt||null;
+     const receipt=result.verification_receipt||{};
+     archiveStatus.textContent=(result.status==="verified"?"Backup verified":"Backup is incomplete")+" · "+(result.archive_records??0)+" archived · "+(result.current_identities??0)+" current · SHA-256 "+(receipt.archive_sha256||"unavailable")+". Retention remains disabled; no identities were removed or replayed.";
+     archiveReceiptButton.disabled=!verifiedArchiveReceipt;
+    }catch(error){archiveStatus.textContent="Backup verification failed: "+error.message;}
+    finally{archiveVerifyButton.disabled=!archiveFile.files?.length;}
+   });
+   archiveReceiptButton.addEventListener("click",()=>{
+    if(!verifiedArchiveReceipt)return;
+    const blob=new Blob([JSON.stringify(verifiedArchiveReceipt,null,2)+"\\n"],{type:"application/json"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="action-idempotency-archive-verification-receipt.json";link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+   });
+   archiveControls.append(archiveExportButton,archiveFile,archiveVerifyButton,archiveReceiptButton);
+   idempotencyArchiveSection.append(archiveControls);
+   invocationRoot.append(idempotencyArchiveSection);
+   void api("/api/v1/actions/invocations/idempotency-archive/status").then(status=>{
+    if(status.status==="verified")archiveStatus.textContent="Configured archive verified · "+(status.archive_records??0)+" archived · "+(status.current_identities??0)+" current · SHA-256 "+(status.archive_sha256||"unavailable")+". Storage independence is not verified; retention remains disabled.";
+    else if(status.status==="not_configured")archiveStatus.textContent="No configured external archive. Export a backup and configure ACTION_IDEMPOTENCY_ARCHIVE_PATH before using archive-backed lookup.";
+    else archiveStatus.textContent="Configured archive status: "+String(status.status||"unavailable")+". New key lookups fail closed when configured archive integrity cannot be verified.";
+   }).catch(error=>{archiveStatus.textContent="Configured archive status unavailable: "+error.message;});
    renderPreRestoreBackupInventory(invocationRoot,recovery);
    const orphaned=recovery.orphaned_restore_temps||{};
    const orphanNotice=document.createElement("div");
