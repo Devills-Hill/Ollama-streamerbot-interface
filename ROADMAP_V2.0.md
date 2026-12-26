@@ -4930,3 +4930,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub recovery date-range filtering — implemented, untested:** the history panel now supports All available, Last 24 hours, Last 7 days, and Last 30 days. The selected range filters summary metrics, streak trends, grouped family/event breakdowns, and individual history entries. Selection is retained across runtime rerenders; records without usable timestamps are excluded from bounded ranges. Verification remains deferred.
+
+
+**2026-12-26 EventSub consecutive-period comparison — implemented, untested:** bounded date ranges now compare the selected current period with the immediately preceding equal-length period. The dashboard reports attempt counts, success-rate percentage-point movement, and average-duration movement where both periods have valid samples. All-history mode prompts users to select a bounded range. Verification remains deferred.
