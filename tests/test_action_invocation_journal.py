@@ -3094,3 +3094,46 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
             for page, page_size in ((0, 50), (True, 50), (1, 0), (1, 101), (1, True)):
                 with self.assertRaises(ValueError):
                     journal.interrupted_review_snapshot(page=page, page_size=page_size)
+
+
+    def test_cursor_traversal_does_not_repeat_or_skip_when_newer_records_arrive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "native_action_invocations.json"
+            records = []
+            for index in range(5):
+                stamp = f"2026-12-26T10:00:0{index}Z"
+                records.append({
+                    "job_id": f"cursor-job-{index}", "action_id": f"cursor-action-{index}",
+                    "queue_id": "default", "status": "interrupted",
+                    "created_at": stamp, "updated_at": stamp,
+                })
+            path.write_text(json.dumps({"schema_version": 1, "revision": 1, "records": records}),
+                            encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            first = journal.interrupted_review_snapshot(page_size=2)
+            first_refs = {item["reference"] for item in first["records"]}
+            self.assertTrue(first["has_more"])
+            self.assertIsInstance(first["next_cursor"], str)
+
+            doc = journal._read()
+            doc["revision"] += 1
+            doc["records"].append({
+                "job_id": "arrived-after-page-one", "action_id": "new-arrival",
+                "queue_id": "default", "status": "interrupted",
+                "created_at": "2026-12-26T11:00:00Z",
+                "updated_at": "2026-12-26T11:00:00Z",
+            })
+            journal._write(doc)
+
+            second = journal.interrupted_review_snapshot(page_size=2, cursor=first["next_cursor"])
+            second_refs = {item["reference"] for item in second["records"]}
+            self.assertEqual(len(second_refs), 2)
+            self.assertFalse(first_refs & second_refs)
+            self.assertNotIn("new-arrival", {item["action_id"] for item in second["records"]})
+            self.assertEqual(second["total"], 6)
+            self.assertTrue(second["has_more"])
+
+            with self.assertRaises(ValueError):
+                journal.interrupted_review_snapshot(cursor="invalid")
