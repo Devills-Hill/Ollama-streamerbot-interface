@@ -6257,3 +6257,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Twitch redemption delivery admission reliability
 - Native Twitch redemption deliveries are now recorded for deduplication only after the runtime callback successfully admits them. A failed callback leaves the EventSub delivery retryable, preventing queue/admission failures from permanently consuming redemption notifications. Delivery admission is serialized to prevent concurrent duplicate frames racing through the callback. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-26 — EventSub subscription inventory visibility
+- Added bounded aggregate desired/enabled/unavailable/unknown subscription counts, including the required chat contract and observed revocations, to native EventSub diagnostics. The dashboard technical diagnostics now show the inventory summary so operators can distinguish a connected socket from a fully subscribed session.
