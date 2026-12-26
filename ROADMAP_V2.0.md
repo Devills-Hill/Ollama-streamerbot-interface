@@ -1,3 +1,7 @@
+## 2026-12-26 — Close temporary dedupe descriptors on setup failures
+- Atomic durable-store writes now retain ownership of the temporary file descriptor until fdopen succeeds, and close it on pre-stream failures such as permission setup errors. This prevents descriptor leaks while preserving temporary-file cleanup and fail-closed writes.
+- Added a regression that forces fchmod failure and verifies the descriptor is closed and no store is published. Test added; not executed.
+
 ## 2026-12-26 — Cover uncertain durable dedupe rename outcomes
 - Added a POSIX regression for directory-fsync failure after atomic replacement. Although the first claim correctly raises because durability is uncertain, a subsequent claim observes the already-published fingerprint and refuses duplicate admission.
 - Focused test added; not executed.
