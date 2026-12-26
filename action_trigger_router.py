@@ -182,14 +182,15 @@ class NativeActionTriggerRouter:
         if trigger.get("type") in {"global.variable.changed", "global.variable.created",
                                    "global.variable.updated", "global.variable.deleted",
                                    "user.global.variable.updated"}:
-            expected_scope = "user" if trigger.get("type") == "user.global.variable.updated" else "global"
+            expected_scope = ("user" if trigger.get("type") == "user.global.variable.updated" else
+                              ("global" if trigger.get("type") in {"global.variable.created", "global.variable.updated", "global.variable.deleted"} else None))
             expected_operation = {
                 "global.variable.created": "created",
                 "global.variable.updated": "updated",
                 "global.variable.deleted": "deleted",
                 "user.global.variable.updated": "updated",
             }.get(trigger.get("type"))
-            if event.data.get("scope") != expected_scope:
+            if expected_scope is not None and event.data.get("scope") != expected_scope:
                 return False
             if expected_operation is not None and event.data.get("operation") != expected_operation:
                 return False
