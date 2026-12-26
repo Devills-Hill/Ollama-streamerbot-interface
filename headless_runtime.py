@@ -2171,9 +2171,15 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         "runtime", outbound.platform, "unknown",
                         detail="The chat provider returned an invalid or mismatched delivery result; do not retry automatically.",
                     )
+                delivery_reason = {
+                    "sent": "provider_confirmed",
+                    "rejected": "provider_rejected",
+                    "retryable_failure": "provider_retryable_failure",
+                    "permanent_failure": "provider_permanent_failure",
+                    "unknown": "provider_unknown_outcome",
+                }[delivery.status]
                 self._record_output_diagnostic(
-                    diagnostic_kind, outbound.platform, delivery.status,
-                    "provider_confirmed" if delivery.status == "sent" else "provider_rejected",
+                    diagnostic_kind, outbound.platform, delivery.status, delivery_reason,
                 )
             except BaseException as exc:
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, "unknown", "provider_exception")
