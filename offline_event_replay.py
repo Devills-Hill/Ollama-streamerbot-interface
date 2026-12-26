@@ -343,8 +343,8 @@ def execute_runtime_event_fixture(
             saved = runtime.action_definition_store.save(definition, revision)
             revision = saved["revision"]
 
-        for saved_action in runtime.action_definition_store.snapshot()["actions"]:
-            _reject_nondeterministic_steps(saved_action.get("subactions", []))
+        # The full-runtime replay path uses the same invocation-scoped seeded
+        # RNG as the isolated service replay path; random selectors stay reproducible.
 
         runtime.native_twitch_adapter = FakeConnectedAdapter()
         runtime.native_action_service.random_source_factory = _seeded_random_source_factory(seed)
