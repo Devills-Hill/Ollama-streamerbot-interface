@@ -305,3 +305,8 @@ The recovery workspace now exposes an explicit operator workflow for completing 
 ### Checkpoint recovery evidence crash-window handling (2026-12-26)
 
 Prepared-rotation recovery now preserves active-anchor evidence idempotently per preview token and source digest. Evidence is written to a private fsynced temporary file, atomically published without replacing an existing name, and directory-fsynced. Retries verify existing evidence byte-for-byte; the publication-before-temp-cleanup crash window is reconciled only when the remaining extra hard link is proven to be the matching temporary file. Conflicting evidence and unexplained links fail closed. This avoids duplicate backups on retry and never overwrites prior evidence. No tests/builds/compilation/browser checks were run.
+
+
+### Checkpoint anchor multi-process coordination (2026-12-26)
+
+Checkpoint anchor/history operations now share a re-entrant cross-process sidecar lock in addition to thread-level serialization. POSIX uses `flock`; Windows uses a one-byte `msvcrt` range lock. Store instances in one process share the same thread-lock state for a given lock path, allowing nested preview/apply paths without self-deadlock. Unsafe lock files are rejected. This serializes cooperating application processes but cannot defend against a hostile process able to mutate the trusted parent directory or bypass the lock. No tests/builds/compilation/browser checks were run.
