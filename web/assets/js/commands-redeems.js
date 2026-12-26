@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let selectionToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0, activeView="all";
+let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0, activeView="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 function renderDispatchHealth(snapshot){
  const node=$("commands-redeems-dispatch-health");if(!node)return;
@@ -165,6 +165,8 @@ function initNativeRewardEditor(){
 }
 async function selectItem(item,existing){
  const currentSelection=++selectionToken;
+ // A preview belongs to the profile that initiated it; selection changes invalidate it.
+ previewLoadToken++;
  // Invalidate an in-flight history response immediately, before profile detail
  // loading can yield and let the previous selection repaint the shared panel.
  const previousHistoryPanel=$("commands-redeems-history");
@@ -507,6 +509,8 @@ async function removeProfile(){
  finally{busy=false}
 }
 async function preview(){
+ const currentPreview=++previewLoadToken;
+ const currentSelection=selectionToken;
  try{
   const roles=Array.from($("commands-redeems-preview-roles").selectedOptions).map(option=>option.value);
   const context={
@@ -522,12 +526,13 @@ async function preview(){
    reward_cost:0,channel:"preview"
   };
   const data=await api("/api/v1/commands-redeems/preview",{method:"POST",body:JSON.stringify({profile:currentProfile(),context})});
+  if(currentPreview!==previewLoadToken||currentSelection!==selectionToken)return;
   $("commands-redeems-preview-result").textContent=
    "Eligibility (read-only): "+JSON.stringify(data.eligibility,null,2)+
    "\n\nGenerated response: "+JSON.stringify(data.result,null,2)+
    "\n\nSimulated random values: "+JSON.stringify(data.simulated_random_values)+
    "\nNothing was sent; preview does not reserve cooldown or rate-limit capacity.";
- }catch(error){$("commands-redeems-preview-result").textContent="Preview failed: "+error.message}
+ }catch(error){if(currentPreview===previewLoadToken&&currentSelection===selectionToken)$("commands-redeems-preview-result").textContent="Preview failed: "+error.message}
 }
 function init(){
  if(!$("commands-redeems-workspace")||typeof api!=="function")return;
