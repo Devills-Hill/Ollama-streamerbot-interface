@@ -5275,3 +5275,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Corrected the new Helix reward test response fixture to provide the streamed JSON interface used by the production bounded reader, and hardened redemption status type validation against non-string/unhashable inputs.
 - Existing dashboard reward CRUD and paginated redemption queue already route through the established adapter methods; the new adapter helpers remain additional provider-level operations. Tests not run.
 - Added regression coverage for non-string and unhashable redemption status values; tests remain unexecuted in this connector-only session.
+
+## 2026-12-26 — Twitch reward discovery authorization hardening
+- Consolidated reward discovery on the existing dashboard-integrated `list_custom_rewards` adapter path instead of retaining duplicate, unconnected Helix helpers.
+- Revalidate broadcaster identity and read/manage scopes before serving cached reward catalogs; return deep copies so nested reward settings cannot be mutated by callers.
+- Added regression coverage for revoked grants, nested cache isolation, and the actual paginated Helix query parameters. Tests not run.
