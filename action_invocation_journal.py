@@ -1105,6 +1105,55 @@ class ActionInvocationJournal:
                 directory_fd = -1
                 os.close(closing_directory_fd)
 
+    def audit_archive_only_review(self, audit_store: Any) -> dict[str, Any]:
+        """Append a review receipt for the current archive-only set without changing it."""
+        if audit_store is None or not callable(getattr(audit_store, "append", None)):
+            raise ValueError("Recovery audit store is unavailable.")
+        if self.idempotency_archive_path is None:
+            raise ValueError("No external idempotency archive is configured.")
+        with self._guard():
+            journal = self._read()
+            directory_fd = self._open_configured_idempotency_archive_directory()
+            try:
+                archive = self._read_configured_idempotency_archive(
+                    directory_fd=directory_fd
+                )
+                verification = self.verify_idempotency_archive(
+                    archive, _journal_document=journal
+                )
+                if verification.get("status") != "verified":
+                    raise ValueError("Configured idempotency archive is incomplete.")
+                active_keys = {
+                    item.get("idempotency_key") for item in journal["records"]
+                    if item.get("idempotency_key")
+                }
+                reviewed_count = sum(
+                    1 for item in archive["records"]
+                    if item["idempotency_key"] not in active_keys
+                )
+                receipt = audit_store.append(
+                    "native_action_invocation_archive_only_reviewed",
+                    {
+                        "sha256": archive["sha256"],
+                        "outcome": f"reviewed_{reviewed_count}_archive_only_records",
+                        "replayed": False,
+                    },
+                )
+                return {
+                    "status": "reviewed",
+                    "reviewed_count": reviewed_count,
+                    "archive_sha256": archive["sha256"],
+                    "audit_sequence": receipt["sequence"],
+                    "audit_hash": receipt["hash"],
+                    "replayed": False,
+                    "records_removed": 0,
+                    "retention_authorized": False,
+                }
+            finally:
+                closing_directory_fd = directory_fd
+                directory_fd = -1
+                os.close(closing_directory_fd)
+
     def export_idempotency_archive(self) -> dict[str, Any]:
         """Build a verifiable, read-only archive of retained idempotency tombstones.
 
