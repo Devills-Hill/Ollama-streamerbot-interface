@@ -1960,6 +1960,25 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
 
 
 
+class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
+    def test_stale_generation_cannot_publish_optional_capability_state(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        client._session_generation = 3
+        client.optional_subscription_status = {"existing": {"status": "enabled"}}
+        result = {}
+        client._subscribe_optional(
+            "stale-family",
+            lambda **_kwargs: {"status": "enabled"},
+            result,
+            expected_session_generation=2,
+        )
+        self.assertEqual(result["stale-family"], {"status": "enabled"})
+        self.assertNotIn("stale-family", client.optional_subscription_status)
+
+
 class TwitchEventSubBroadcasterAggregateStateTests(unittest.TestCase):
     def test_revocation_updates_aggregate_to_partial_when_sibling_family_remains_enabled(self):
         client = TwitchEventSubWebSocketClient(
