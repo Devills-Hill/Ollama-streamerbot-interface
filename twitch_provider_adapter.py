@@ -1464,22 +1464,30 @@ class NativeTwitchProviderAdapter:
             raise ValueError("Reward redemption update is invalid.")
         oauth = self.broadcaster_oauth
         grant = oauth.store.status() if oauth is not None else {}
-        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
-        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+        scopes = grant.get("scopes") if isinstance(grant, dict) else None
+        if (not isinstance(grant, dict) or grant.get("connected") is not True
+                or grant.get("user_id") != self.broadcaster_user_id
+                or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)
                 or "channel:manage:redemptions" not in scopes):
             raise PermissionError("The broadcaster redemption-management grant is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
-        response = requests.patch(
-            "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
-            params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
-                    "id": redemption_id},
-            json={"status": status},
-            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
-                     "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
-            timeout=(5, 15), stream=True,
-        )
+        try:
+            response = requests.patch(
+                "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
+                params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
+                        "id": redemption_id},
+                json={"status": status},
+                headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                         "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise ConnectionError("Twitch redemption update timed out; its outcome may be unknown.") from None
+        except requests.RequestException:
+            raise ConnectionError("Twitch redemption update could not reach the API; its outcome may be unknown.") from None
         try:
             if response.status_code != 200:
                 raise ConnectionError("Twitch redemption status update was not confirmed.")
@@ -1495,6 +1503,11 @@ class NativeTwitchProviderAdapter:
                 or records[0]["reward"].get("id") != reward_id
                 or records[0].get("status") != status):
             raise ConnectionError("Twitch redemption status update could not be confirmed.")
+        self._redemption_status_store.record_confirmed_status(
+            broadcaster_id=self.broadcaster_user_id, redemption_id=redemption_id,
+            reward_id=reward_id, status=status.lower(),
+            updated_at=datetime.now().astimezone().isoformat(),
+        )
         return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status,
                 "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
                 "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id)}
