@@ -1006,6 +1006,78 @@ class NativeTwitchProviderAdapter:
             self._reward_catalog_cached_at = time.monotonic()
         return [dict(item) for item in rewards]
 
+    def update_reward_redemption(self, *, reward_id: str, redemption_id: str,
+                                 status: str) -> dict[str, str]:
+        """Fulfill or cancel a tracked redemption through the broadcaster Helix grant."""
+        for value, label in ((reward_id, "reward"), (redemption_id, "redemption")):
+            if (not isinstance(value, str)
+                    or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value) is None):
+                raise ValueError("A valid Twitch " + label + " ID is required.")
+        if status not in {"fulfilled", "canceled"}:
+            raise ValueError("Redemption status must be fulfilled or canceled.")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else None
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (not isinstance(grant, dict) or grant.get("connected") is not True
+                or grant.get("user_id") != self.broadcaster_user_id
+                or not isinstance(scopes, list) or "channel:manage:redemptions" not in scopes):
+            raise PermissionError("The broadcaster grant lacks redemption-management authorization.")
+        tracked = self._redemption_status_store.get(self.broadcaster_user_id, redemption_id)
+        if not isinstance(tracked, dict) or tracked.get("reward_id") != reward_id:
+            raise ValueError("The redemption is not tracked for this broadcaster and reward.")
+        if tracked.get("status") == status:
+            return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status}
+        if tracked.get("status") != "unfulfilled":
+            raise ValueError("Only unfulfilled redemptions can be changed.")
+        try:
+            response = requests.patch(
+                "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
+                params={"broadcaster_id": self.broadcaster_user_id,
+                        "reward_id": reward_id, "id": redemption_id},
+                json={"status": status},
+                headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                         "Client-Id": self.client_id, "Content-Type": "application/json"},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise RuntimeError("Twitch redemption update timed out; its outcome may be unknown.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch redemption update could not reach the API; its outcome may be unknown.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the redemption-management authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied redemption management.")
+            if response.status_code == 404:
+                raise ValueError("Twitch could not find this redemption.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch redemption management is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch redemption update outcome is unknown.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the redemption update.")
+            payload = read_bounded_json(response, max_bytes=128 * 1024)
+        except (ValueError, TypeError):
+            raise RuntimeError("Twitch redemption update returned invalid data.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch redemption update response was interrupted.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise RuntimeError("Twitch redemption update response is invalid.")
+        item = records[0]
+        reward = item.get("reward")
+        if (item.get("id") != redemption_id or not isinstance(reward, dict)
+                or reward.get("id") != reward_id or item.get("status") != status):
+            raise RuntimeError("Twitch returned mismatched redemption identity or status.")
+        self._redemption_status_store.reconcile_status(
+            broadcaster_id=self.broadcaster_user_id, redemption_id=redemption_id,
+            reward_id=reward_id, status=status,
+            updated_at=datetime.now().astimezone().isoformat(),
+        )
+        return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status}
+
     def reconcile_reward_redemptions(self, *, batch_size: int = 50) -> dict[str, int]:
         """Reconcile locally tracked redemption states against authoritative Twitch Helix data."""
         if type(batch_size) is not int or not 1 <= batch_size <= 50:
