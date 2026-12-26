@@ -391,7 +391,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_native_action_rechecks_provider_ownership_after_final_settings_callback(self):
         from provider_contracts import DeliveryResult, OutboundMessage
 
-        for operation in ("chat", "timeout", "ban"):
+        for operation in ("chat", "timeout", "ban", "unban"):
             with self.subTest(operation=operation):
                 runtime = self.make_runtime()
                 sent = []
@@ -441,7 +441,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
                     )
                 else:
                     result = runtime._moderate_native_action_user(
-                        "ban", "viewer-1", "", lambda: True,
+                        operation, "viewer-1", "", lambda: True,
                     )
                 self.assertEqual(result.status, "retryable_failure")
                 self.assertIn("provider changed", result.detail)
