@@ -785,3 +785,10 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 .eventsub-import-scope-dialog [data-import-validation]:empty{display:none}
 .eventsub-import-scope-dialog [data-import-validation]:not(:empty){margin:0;padding:.65rem .8rem;border-left:3px solid var(--accent-color,#76a9fa);background:rgba(127,127,127,.08)}
 @media(max-width:34rem){.eventsub-import-scope-group{grid-template-columns:1fr;padding:.8rem}.eventsub-import-scope-group .eventsub-import-dialog__actions{flex-wrap:wrap}.eventsub-import-scope-group .eventsub-import-dialog__actions button{flex:1 1 7rem}}
+
+
+/* EventSub import operation feedback */
+.eventsub-import-notice{margin:.75rem 0 0;padding:.75rem 1rem;border:1px solid var(--border-color,rgba(255,255,255,.18));border-left:3px solid var(--accent-color,#76a9fa);border-radius:.5rem;background:rgba(127,127,127,.08);overflow-wrap:anywhere}
+.eventsub-import-notice--success{border-left-color:var(--success-color,#36b37e)}
+.eventsub-import-notice--warning{border-left-color:var(--warning-color,#e0a12f)}
+.eventsub-import-notice--error{border-left-color:var(--danger-color,#e05b65)}
