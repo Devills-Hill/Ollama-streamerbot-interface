@@ -2757,6 +2757,26 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(400, {"error": "Journal evidence could not be validated for restoration."})
             return
+        elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive/history":
+            try:
+                query = parse_qs(urlsplit(self.path).query)
+                raw_limit = query.get("limit", ["100"])[0]
+                if not isinstance(raw_limit, str) or not raw_limit.isdigit():
+                    raise ValueError("Archive history limit is invalid.")
+                history = ACTION_INVOCATION_JOURNAL.list_archive_only_invocations(
+                    limit=int(raw_limit)
+                )
+                self.send_json(200, history)
+            except (OSError, PermissionError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                self.send_json(503, {
+                    "status": "unavailable",
+                    "configured": True,
+                    "error": "Archive-only invocation history could not be safely verified.",
+                    "records": [],
+                    "retention_authorized": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive/status":
             try:
                 status = ACTION_INVOCATION_JOURNAL.inspect_configured_idempotency_archive()
