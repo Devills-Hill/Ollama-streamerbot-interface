@@ -988,6 +988,11 @@ function renderProviderRegistryHealth(runtime){
     " · chat retry "+retry.status+" (attempts "+(Number.isInteger(retry.attempts)?retry.attempts:0)+
      (Number.isFinite(retry.next_retry_in)?" · next in "+retry.next_retry_in.toFixed(1)+"s":"")+")":"";
    transportDetail="\n  EventSub transport: "+transport.state+sockets+worker+shutdown+closeErrors+retryDetail+recovery;
+   const health=transport.connection_health&&typeof transport.connection_health==="object"?transport.connection_health:null;
+   const healthDetail=health&&typeof health.status==="string"?"\\n  EventSub health: "+health.status+" · "+(typeof health.issue==="string"?health.issue:"unknown")+(typeof health.action==="string"&&health.action?" · "+health.action:""):"";
+   const notifications=transport.notifications&&typeof transport.notifications==="object"?transport.notifications:null;
+   const notificationDetail=notifications?"\\n  Notification delivery: "+(Number.isInteger(notifications.admitted)?notifications.admitted:0)+" admitted / "+(Number.isInteger(notifications.rejected)?notifications.rejected:0)+" rejected / "+(Number.isInteger(notifications.callback_errors)?notifications.callback_errors:0)+" consumer errors / "+(Number.isInteger(notifications.duplicates_suppressed)?notifications.duplicates_suppressed:0)+" duplicates suppressed"+(typeof notifications.storage_status==="string"?" · history storage "+notifications.storage_status:""):"";
+   transportDetail+=healthDetail+notificationDetail;
   }
   const reconciliation=item.redemption_reconciliation&&typeof item.redemption_reconciliation==="object"?item.redemption_reconciliation:null;
   let redemption="";
