@@ -232,6 +232,18 @@ class ActionQueueScheduler:
                     return existing.job_id
                 if existing_id is not None:
                     self._idempotency_keys.pop(idempotency_key, None)
+                if self._invocation_journal is not None:
+                    lookup = getattr(self._invocation_journal, "find_by_idempotency_key", None)
+                    if callable(lookup):
+                        retained = lookup(idempotency_key)
+                        if retained is not None:
+                            if retained.get("action_id") != action_id or retained.get("queue_id") != queue_id:
+                                raise QueueSchedulerError("Idempotency key is already bound to a different invocation.")
+                            # A journal record is a durable admission tombstone. Never silently replay an ambiguous outcome.
+                            raise QueueSchedulerError(
+                                "This event was already durably admitted or has an ambiguous prior outcome; "
+                                "automatic replay is blocked."
+                            )
             queue = self._queues[queue_id]
             while True:
                 queue_load = len(queue.pending) + len(queue.running)
@@ -260,7 +272,7 @@ class ActionQueueScheduler:
             if self._invocation_journal is not None:
                 # Persist admission before making the job visible to a worker.
                 try:
-                    self._invocation_journal.record(job_id, action_id, queue_id, "pending")
+                    self._invocation_journal.record(job_id, action_id, queue_id, "pending", idempotency_key=idempotency_key)
                 except BaseException:
                     # Even a process-control exception may follow a partial or
                     # ambiguous durable admission write; block future submissions.
