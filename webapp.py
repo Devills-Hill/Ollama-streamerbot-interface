@@ -3626,6 +3626,15 @@ class Handler(BaseHTTPRequestHandler):
                     if runtime and getattr(runtime, "command_redeem_dispatch", None)
                     else {"profiles": [], "tracked_profiles": 0, "queue_depth": 0, "worker_count": 0, "history_status": "unavailable", "dedupe_status": "unavailable"}
                 )
+                redemption_reconciliation = {"state": "unavailable"}
+                reconciliation_health = getattr(native_adapter, "redemption_reconciliation_health", None)
+                if callable(reconciliation_health):
+                    try:
+                        snapshot = reconciliation_health()
+                        if isinstance(snapshot, dict):
+                            redemption_reconciliation = snapshot
+                    except Exception:
+                        LOG.warning("Could not read Twitch redemption reconciliation health.")
                 dispatch_history = (
                     runtime.command_redeem_history.snapshot(limit=100)
                     if runtime and getattr(runtime, "command_redeem_history", None)
@@ -3707,6 +3716,7 @@ class Handler(BaseHTTPRequestHandler):
                     "profile_readiness": readiness_by_profile,
                     "dispatch_diagnostics": dispatch_diagnostics,
                     "dispatch_history": dispatch_history,
+                    "redemption_reconciliation": redemption_reconciliation,
                     "discovery": {
                         "status": capability_snapshot.get("status", "not_loaded"),
                         "native_broadcaster_id": getattr(getattr(native_adapter, "identity", None), "account_id", "") if native_adapter else "",
