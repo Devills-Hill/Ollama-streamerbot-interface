@@ -714,3 +714,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 P0 deployment inventory wildcard COPY follow-up — implemented, untested:** Docker startup import inventory now recognizes wildcard COPY source patterns when checking whether local Python modules are included. This is deployment tooling only; Core trigger contracts are unchanged. Regression and fixture correction are recorded in the roadmap. No tests or image builds were run.
+
+
+**2026-12-26 P0 deployment-tooling note — Docker COPY bracket-glob parsing:** the static Docker startup import inventory now falls back to shell-form parsing when a COPY argument containing '[' is not valid JSON-array syntax, with regression coverage for `[h]elper.py`. This is deployment tooling only; Core trigger contracts are unchanged. Tests and image builds remain deferred.
