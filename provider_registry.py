@@ -650,7 +650,7 @@ class ProviderRegistry:
                         retry_status = retry_state.get("status") if isinstance(retry_state, dict) else None
                         retry_attempts = retry_state.get("attempts") if isinstance(retry_state, dict) else None
                         next_retry_in = candidate.get("required_chat_next_retry_in")
-                        if (retry_status in {"idle", "queued", "retrying", "waiting", "stopped", "unknown"}
+                        if (retry_status in {"idle", "scheduled", "exhausted"}
                                 and type(retry_attempts) is int and 0 <= retry_attempts <= 5):
                             safe_retry = {"status": retry_status, "attempts": retry_attempts}
                             if type(next_retry_in) in {int, float} and 0 <= next_retry_in <= 3600:
