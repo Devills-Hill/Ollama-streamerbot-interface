@@ -7979,6 +7979,12 @@ void initialiseDashboardAccess();
    syncReviewInvocationButton();
   }catch(error){
    reviewInvocationRoot.textContent="Review list unavailable: "+error.message;
+   if(String(error.message).includes("changed while browsing")){
+    const restart=document.createElement("button");restart.type="button";restart.className="secondary";
+    restart.textContent="Restart from newest records";
+    restart.addEventListener("click",()=>{interruptedReviewCursors=[null];void refreshInterruptedInvocationReview(0);});
+    reviewInvocationRoot.append(restart);
+   }
    if(reviewInvocationStatus)reviewInvocationStatus.textContent="No review changes made.";
   }
  };
@@ -7991,7 +7997,8 @@ void initialiseDashboardAccess();
   try{
    const result=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify({operation:"acknowledge",references})});
    if(reviewInvocationStatus)reviewInvocationStatus.textContent=result.acknowledged_count+" acknowledgement(s) durably recorded · replayed: no.";
-   await refreshInterruptedInvocationReview(interruptedReviewPage);
+   interruptedReviewCursors=[null];
+   await refreshInterruptedInvocationReview(0);
   }catch(error){
    if(reviewInvocationStatus)reviewInvocationStatus.textContent="Acknowledgement failed: "+error.message+" · no replay attempted.";
    syncReviewInvocationButton();
