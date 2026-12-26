@@ -5223,3 +5223,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Canonical command/redeem queue delivery identity
 - Aligned the bounded queue's public admission and release boundaries with the dispatch service's provider-delivery identity contract: only plain, bounded, canonical strings without controls or unpaired surrogates are accepted. IDs are preserved exactly rather than silently trimmed, preventing normalization collisions and mismatched release keys. Added focused queue regression coverage. Tests not run.
+
+
+## 2026-12-26 — Canonical Twitch redemption identity
+- Native reward dispatch now applies the same strict provider-identity validation to the Twitch redemption ID as to the EventSub delivery ID. Whitespace-padded, control-character, invalid-Unicode and oversized IDs are rejected instead of being silently trimmed into a different identity; valid opaque IDs are preserved byte-for-byte in dispatch context. Added focused admission and preservation regressions. Tests not run.
