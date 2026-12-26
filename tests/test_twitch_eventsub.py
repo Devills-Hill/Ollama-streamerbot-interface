@@ -2855,7 +2855,9 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 "schema_version": 4, "records": [], "optional_recovery_history_archive": [record],
             }), encoding="utf-8")
             client = self.make_client(history_path=path)
-            self.assertEqual(client.diagnostics()["optional_recovery_history_archive"], [record])
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["optional_recovery_history_archive"], [record])
+            self.assertEqual(diagnostic["optional_recovery_history"], [record])
 
     def test_connection_history_records_sanitized_state_categories(self):
         client = self.make_client()
