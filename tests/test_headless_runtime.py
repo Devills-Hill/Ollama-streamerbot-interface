@@ -3854,6 +3854,86 @@ class NativeEventQueueShutdownContentionTests(unittest.TestCase):
 
 
 
+class CompatibilityProviderEventAdmissionTests(unittest.TestCase):
+    def _runtime_and_adapter(self):
+        from streamerbot_provider_adapter import StreamerBotProviderAdapter
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        adapter = StreamerBotProviderAdapter(
+            object(), instance_id="runtime-instance-1", on_event=lambda _event: None,
+        )
+        runtime.provider_adapter = adapter
+        return runtime, adapter
+
+    def test_compatibility_event_requires_exact_registered_instance_scope(self):
+        from provider_contracts import NormalizedEvent
+        runtime, adapter = self._runtime_and_adapter()
+        try:
+            for provider, platform, account_id in (
+                ("twitch", "unknown", adapter.identity.account_id),
+                ("streamerbot", "twitch", adapter.identity.account_id),
+                ("streamerbot", "unknown", "different-instance"),
+                ("streamerbot", "unknown", None),
+            ):
+                event = NormalizedEvent(
+                    provider=provider, platform=platform, account_id=account_id,
+                    channel_id=None, event_type="ChatMessage",
+                    data={"source": "Twitch", "payload": {"message": "hello"}},
+                )
+                self.assertFalse(runtime._queue_compatibility_normalized_event(
+                    event, adapter=adapter, connection_generation=runtime._connection_generation,
+                ))
+            self.assertTrue(runtime.event_queue.empty())
+            self.assertEqual(runtime.snapshot()["dropped_events"], 4)
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_compatibility_event_from_replaced_adapter_is_rejected(self):
+        from provider_contracts import NormalizedEvent
+        runtime, adapter = self._runtime_and_adapter()
+        replacement = type(adapter)(
+            object(), instance_id="runtime-instance-2", on_event=lambda _event: None,
+        )
+        runtime.provider_adapter = replacement
+        event = NormalizedEvent(
+            provider="streamerbot", platform="unknown",
+            account_id=adapter.identity.account_id, channel_id=None,
+            event_type="ChatMessage",
+            data={"source": "Twitch", "payload": {"message": "hello"}},
+        )
+        try:
+            self.assertFalse(runtime._queue_compatibility_normalized_event(
+                event, adapter=adapter, connection_generation=runtime._connection_generation,
+            ))
+            self.assertTrue(runtime.event_queue.empty())
+            self.assertEqual(runtime.snapshot()["stale_connection_events"], 1)
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_current_compatibility_instance_event_is_admitted(self):
+        from provider_contracts import NormalizedEvent
+        runtime, adapter = self._runtime_and_adapter()
+        event = NormalizedEvent(
+            provider="streamerbot", platform="unknown",
+            account_id=adapter.identity.account_id, channel_id=None,
+            event_type="ChatMessage",
+            data={"source": "Twitch", "payload": {"message": "hello"}},
+        )
+        try:
+            self.assertTrue(runtime._queue_compatibility_normalized_event(
+                event, adapter=adapter, connection_generation=runtime._connection_generation,
+            ))
+            queued, _generation = runtime.event_queue.get_nowait()
+            self.assertEqual(queued["type"], "ChatMessage")
+            self.assertEqual(queued["data"]["message"], "hello")
+            runtime.event_queue.task_done()
+        finally:
+            runtime.native_action_service.shutdown()
+
+
 class NativeTwitchStaleCallbackTests(unittest.TestCase):
     def test_native_runtime_intake_rejects_cross_account_and_unscoped_events(self):
         from types import SimpleNamespace
