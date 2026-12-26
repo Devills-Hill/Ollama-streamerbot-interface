@@ -6528,3 +6528,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core execution-scope lookup actions
 - Added `core.variables.get` and `core.arguments.get-argument` to the default native executor registry. Each lookup publishes a structured `{name, found, value}` result and optionally copies found values into a named invocation-local variable; missing lookups do not overwrite existing destination values.
 - Added persisted definition allowlisting, editor forms/help and picker entries, plus focused runtime, persistence and UI contract regressions. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core execution variable scope reset
+- Added `ExecutionVariableScope.clear()` and the `core.variables.clear` Native Action. It removes only the current invocation's local variables, preserves parent/inherited values, and publishes a bounded removal count.
+- Added cancellation/configuration, inheritance, persisted-definition and editor contract regressions; exposed the operation in the action picker and help. Tests not executed in this connector-only session.
