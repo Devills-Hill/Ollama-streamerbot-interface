@@ -234,6 +234,37 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         reporter.assert_called_once_with(ProviderLifecycleState.CONNECTING)
 
 
+class StreamerBotRegistryLifecycleIntegrationTests(unittest.TestCase):
+    def test_failed_socket_cleanup_retains_registry_then_retry_unregisters(self):
+        from provider_registry import ProviderRegistry
+
+        connection = Mock()
+        connection.connected = threading.Event()
+        connection.stop.side_effect = [
+            RuntimeError("socket cleanup failed"),
+            None,
+        ]
+        adapter = StreamerBotProviderAdapter(
+            connection, instance_id="cleanup-retry",
+            on_event=lambda _event: None,
+        )
+        registry = ProviderRegistry()
+        identity = registry.register(adapter)
+
+        with self.assertRaisesRegex(RuntimeError, "socket cleanup failed"):
+            registry.unregister(identity)
+
+        self.assertIs(registry.get(identity), adapter)
+        failed = registry.health_snapshot()[0]
+        self.assertEqual(failed["state"], "error")
+        self.assertEqual(failed["last_error"], "RuntimeError")
+
+        self.assertTrue(registry.unregister(identity))
+        self.assertIsNone(registry.get(identity))
+        self.assertEqual(registry.snapshot(), ())
+        self.assertEqual(connection.stop.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
 
