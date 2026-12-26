@@ -5141,3 +5141,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Bulk redemption operation progress — implemented, untested:** sequential fulfil/cancel operations now report live progress after every attempted redemption, including processed, confirmed and unconfirmed counts. This makes long batches observable while retaining per-item confirmation and no automatic retries. Browser tests not run.
+
+
+**2026-12-26 Twitch redemption mutation acknowledgement binding — implemented, untested:** a fulfil/cancel operation now requires Twitch's response to confirm the exact requested redemption ID, reward ID and target status. A response for a different reward can no longer be surfaced as a successful mutation. Added a focused adapter regression that verifies mismatched reward acknowledgements fail closed and the response stream is closed. Tests not run.
