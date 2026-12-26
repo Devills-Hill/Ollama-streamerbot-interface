@@ -4792,3 +4792,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 Native Actions role projection — implemented, untested:** the chat action-variable projection now accepts only a bounded list of known Twitch role strings before mapping Streamer.bot-compatible numeric roles. Malformed values (including a bare string such as `moderator`) safely project as viewer instead of gaining elevated role through substring membership. Founder remains subscriber-level and does not imply VIP. Verification deferred.
 
+
+**2026-12-26 P1 Native Actions chat identity scope — implemented, untested:** Twitch chat identity projection now requires numeric actor and broadcaster IDs and exact agreement between the EventSub broadcaster ID and normalized channel scope. Invalid/mismatched identity suppresses identity fields and elevated role evidence; broadcaster role additionally requires actor ID to equal broadcaster ID. Verification deferred.
+
