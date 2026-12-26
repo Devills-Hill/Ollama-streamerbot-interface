@@ -3263,3 +3263,46 @@ class TwitchEventSubDeliveryIdentityAllNormalizersTests(unittest.TestCase):
                 }
                 with self.assertRaises(TwitchEventSubError):
                     normalizer(frame, **kwargs)
+
+
+class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
+    def _client(self, outcome):
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Reconciler(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client._required_chat_retry_state = {
+            "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+        }
+        return client
+
+    def test_successful_required_chat_recovery_is_visible_in_diagnostics(self):
+        client = self._client({
+            "matched": [{"subscription_id": "chat-subscription"}],
+            "created": [], "missing": [],
+        })
+        client._retry_required_chat_subscription()
+        history = client.diagnostics()["required_chat_recovery_history"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["event_type"], "channel.chat.message")
+        self.assertEqual(history[0]["result"], "recovered")
+        self.assertEqual(history[0]["attempt"], 2)
+        self.assertEqual(client.required_subscription_status["status"], "enabled")
+
+    def test_failed_required_chat_recovery_records_safe_error_type(self):
+        client = self._client(RuntimeError("provider response included secret material"))
+        client._retry_required_chat_subscription()
+        history = client.diagnostics()["required_chat_recovery_history"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["result"], "failed")
+        self.assertEqual(history[0]["reason"], "RuntimeError")
+        self.assertNotIn("secret", str(history))
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
