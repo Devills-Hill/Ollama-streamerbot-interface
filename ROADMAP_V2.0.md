@@ -4786,3 +4786,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 EventSub badge provenance — implemented, untested:** native chat role extraction now maps only provider badge sets for subscriber/moderator/VIP/founder; broadcaster authority is derived exclusively from the authenticated chatter and configured broadcaster IDs, never from a badge. Badge IDs are validated before use. Verification deferred.
 
+
+**2026-12-26 P1 founder permission implication — implemented, untested:** Twitch `founder` badge now satisfies subscriber-level command permission, alongside subscriber/moderator/broadcaster. It does not grant VIP or moderator permissions. Verification deferred.
+
