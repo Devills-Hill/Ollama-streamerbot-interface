@@ -1488,8 +1488,8 @@ class NativeActionService:
                     if not execution_safety_check(context, cancellation, safety_check)():
                         return StepExecutionOutcome("Group multiplier change was blocked by runtime safety policy.")
                 if operation == "get":
-                    context.variables.set(config.get("variable_name", "groupMultiplier"),
-                                          self.points_store.get_group_multiplier(definition_id, group))
+                    multiplier = self.points_store.get_group_multiplier(definition_id, group)
+                    context.variables.set(config.get("variable_name", "groupMultiplier"), multiplier)
                 elif operation == "set":
                     multiplier = float(interpolate_template(str(config["multiplier"]), context.arguments, context.variables))
                     if not execution_safety_check(context, cancellation, safety_check)():
@@ -1499,9 +1499,10 @@ class NativeActionService:
                     if not execution_safety_check(context, cancellation, safety_check)():
                         return StepExecutionOutcome("Group multiplier change was blocked by runtime safety policy.")
                     self.points_store.remove_group_multiplier(definition_id, group)
+                    multiplier = None
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Group multiplier operation failed.")
-            return StepExecutionOutcome(result={"definitionId": definition_id, "group": group, "operation": operation, "multiplier": self.points_store.get_group_multiplier(definition_id, group) if operation != "remove" else None}, has_result=True)
+            return StepExecutionOutcome(result={"definitionId": definition_id, "group": group, "operation": operation, "multiplier": multiplier}, has_result=True)
 
         def membership_group_clear(config, context, cancellation):
             if cancellation.is_set():
@@ -1618,7 +1619,7 @@ class NativeActionService:
                 context.variables.set("pointsLeaderboardCount", len(rows))
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Points leaderboard is unavailable.")
-            return None
+            return StepExecutionOutcome(result={"definitionId": config["definition_id"], "count": len(rows), "entries": rows}, has_result=True)
 
         def points_define(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
