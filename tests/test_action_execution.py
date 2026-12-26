@@ -338,6 +338,42 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.lookup("saved").value, "keep")
         self.assertEqual(observed, [{"name": "absent", "found": False, "value": None}])
 
+    def test_core_variables_clear_removes_only_current_scope_and_publishes_count(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        parent = ExecutionContext(variables={"inherited": "parent", "shared": "parent"})
+        context = parent.child()
+        context.variables.set("shared", "child")
+        context.variables.set("temporary", True)
+        observed = []
+        registry.register("test.capture", lambda config, ctx, cancel: observed.append(ctx.lookup("last_result").value))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("clear", "core.variables.clear", {}),
+            step("capture", "test.capture"),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.snapshot(include_parent=False), {})
+        self.assertEqual(context.lookup("shared").value, "parent")
+        self.assertEqual(parent.lookup("shared").value, "parent")
+        self.assertEqual(observed, [{"operation": "clear", "removed": 2}])
+
+    def test_core_variables_clear_rejects_configuration_and_honors_cancellation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"keep": True})
+        invalid = ActionExecutionEngine(registry).execute(action([
+            step("clear", "core.variables.clear", {"name": "unexpected"}),
+        ]), context=context)
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+        self.assertTrue(context.lookup("keep").found)
+        cancellation = threading.Event()
+        cancellation.set()
+        cancelled = ActionExecutionEngine(registry).execute(action([
+            step("clear", "core.variables.clear", {}),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+        self.assertTrue(context.lookup("keep").found)
+
     def test_core_variable_delete_removes_local_shadow_only(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
