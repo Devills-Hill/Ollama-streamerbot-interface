@@ -328,3 +328,8 @@ An authenticated operator acknowledgement endpoint now transitions a specific ou
 ### Watcher outbox portable evidence export (2026-12-26)
 
 The authenticated watcher outbox now has a read-only export endpoint returning all retained event identity records, source revision, export time, record count and canonical-JSON SHA-256 checksum. Snapshot generation is serialized under the scheduler lock. Export does not modify the live ledger, delete identities, change delivery status, acknowledge ambiguous outcomes or permit replay. Off-host preservation remains an operator responsibility; the digest is an integrity checksum, not a signature or independent trust proof. Verified import/restore and retention/deletion are still open. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher portable outbox export verification (2026-12-26)
+
+Implemented `NativeActionFileWatcherScheduler.verify_outbox_export()` and authenticated POST `/api/v1/actions/file-watchers/outbox/export/verify`. The verifier is independent of the live scheduler state and rejects malformed/oversized exports, duplicate identities, invalid record status metadata, inconsistent counts/revisions and checksum mismatches. It returns only verification metadata and does not import or alter watcher state. A valid checksum is not a trusted signature or proof of provenance. Safe restore, cross-ledger reconciliation, retention and deletion remain unimplemented. Untested; no builds/runtime checks.
