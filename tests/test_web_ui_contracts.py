@@ -755,7 +755,7 @@ class WebUIContractTests(unittest.TestCase):
         backend = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         self.assertIn('"redemption_reconciliation": redemption_reconciliation', backend)
         self.assertIn('redemption_reconciliation_health', backend)
-        self.assertIn('id="commands-redeems-reconciliation-health"', self.html)
+        self.assertIn('id="commands-redeems-reconciliation-health"', self.index_html)
         self.assertIn("function renderRedemptionReconciliationHealth(snapshot)", self.commands_redeems_js)
         self.assertIn("data.redemption_reconciliation", self.commands_redeems_js)
         self.assertIn('snapshot.consecutive_failures', self.commands_redeems_js)
