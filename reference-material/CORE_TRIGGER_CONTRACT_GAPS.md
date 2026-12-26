@@ -63,3 +63,14 @@ The runtime separately observes and correlates Streamer.bot `Command.Triggered` 
 - Current `trigger_catalogue.py`, `action_trigger_router.py`, `action_timer_scheduler.py`, `headless_runtime.py` and targeted event/settings boundaries in `webapp.py` on `develop`.
 
 No runtime source changed and no tests were executed.
+
+
+## Global-variable sub-action/editor reconciliation (2026-12-26)
+
+- Native `global.get`, `global.set`, `global.delete`, `global.clear_non_persisted` and `global.clear_non_persisted_user` are available in the validated action schema/runtime; `global.delete` now also has a dedicated editor form and picker entry.
+- `global.variable.changed` currently covers native create/update and native deletion/ephemeral clear operations, with name/scope/operation filters and typed old/new values in the normalized event. Trigger action arguments expose the event's documented fields; null new values for deletion remain explicitly present in the event payload.
+- This is not parity for arbitrary external mutations of the global store. No external mutation notification boundary has been established, so do not claim cross-process/file-change observation.
+- The four archived Core global-variable trigger pages still need page-by-page reconciliation of their documented event semantics and variables. The available native changed-event trigger is an application-level consolidated contract, not proof that each historical reference trigger has identical semantics.
+- Clear fan-out is not transactional: values are removed before bounded queue admission, and partial admission is reported rather than silently represented as full delivery. Durable outbox/retry or atomic batch admission remains open.
+
+No tests, builds, compilation or browser checks were run.
