@@ -1,3 +1,7 @@
+## 2026-12-27 — Native Core argument deletion
+- Added layered argument deletion and the explicitly registered `core.arguments.delete-argument` executor. It removes the newest frame definition, revealing an inherited value when an override is removed; parent frames are not mutated.
+- Added focused tests for frame shadowing, no-op deletion, invalid names, and executor behavior. Tests not executed.
+
 ## 2026-12-27 — Native Core variable deletion
 - Added `core.variables.delete` and local-scope deletion semantics. Deleting a child override reveals the inherited parent value rather than mutating the parent scope; deleting a missing local value is a safe no-op.
 - Added focused scope and executor regressions, including parent isolation and invalid-name handling. Tests not executed.
