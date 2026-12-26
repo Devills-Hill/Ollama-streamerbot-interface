@@ -1276,13 +1276,20 @@ function renderNativeTwitchEventSub(runtime){
   appendStreakBreakdown("Family streaks",familyHistory);
   appendStreakBreakdown("Event streaks",eventHistory);
   const exportControls=document.createElement("div");exportControls.className="row";exportControls.style.gap="8px";exportControls.style.flexWrap="wrap";
+  const exportScope=historyScope&&historyScope.value==="all"?"lifetime":"session";
+  const exportSource=sourceValue==="all"?"live-imported":sourceValue;
+  const exportDate=new Date().toISOString().slice(0,10);
+  const exportFilename="eventsub-recovery-"+exportScope+"-"+exportSource+"-"+rangeValue+"-"+filter+"-"+exportDate;
+  const exportNotice=document.createElement("p");exportNotice.className="muted";exportNotice.setAttribute("role","status");exportNotice.setAttribute("aria-live","polite");
+  exportNotice.textContent="Export selection · "+entries.length+" records · "+exportScope+" · "+exportSource+" · "+rangeValue+" · "+filter;
+  const reportExport=(format)=>{exportNotice.textContent="Prepared "+format.toUpperCase()+" export of "+entries.length+" recovery "+(entries.length===1?"record":"records")+". Filename: "+exportFilename+"."+format+".";};
   const jsonExportButton=document.createElement("button");jsonExportButton.type="button";jsonExportButton.textContent="Export recovery history JSON";
   jsonExportButton.addEventListener("click",()=>{
-   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:historyScope&&historyScope.value==="all"?"lifetime":"session",date_range:rangeValue,outcome_filter:filter,records:entries.slice().reverse()};
+   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,records:entries.slice().reverse()};
    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
    const url=URL.createObjectURL(blob),link=document.createElement("a");
-   link.href=url;link.download="eventsub-recovery-"+rangeValue+"-"+filter+"-"+new Date().toISOString().slice(0,10)+".json";
-   document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+   link.href=url;link.download=exportFilename+".json";
+   document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);reportExport("json");
   });
   jsonExportButton.disabled=!entries.length;
   const importMode=document.createElement("select");importMode.setAttribute("aria-label","Recovery history import mode");
@@ -1409,9 +1416,9 @@ function renderNativeTwitchEventSub(runtime){
    const blob=new Blob(["\\uFEFF"+rows.join("\\r\\n")],{type:"text/csv;charset=utf-8"});
    const url=URL.createObjectURL(blob),link=document.createElement("a");
    const date=new Date().toISOString().slice(0,10);
-   link.href=url;link.download="eventsub-recovery-"+rangeValue+"-"+filter+"-"+date+".csv";
+   link.href=url;link.download=exportFilename+".csv";
    document.body.appendChild(link);link.click();link.remove();
-   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+   window.setTimeout(()=>URL.revokeObjectURL(url),1000);reportExport("csv");
   });
   exportButton.disabled=!entries.length;
   exportButton.title="Exports the currently selected session/lifetime scope, date range and outcome filter.";
@@ -1429,7 +1436,7 @@ function renderNativeTwitchEventSub(runtime){
    }
    renderNativeTwitchEventSub(runtime);
   });
-  exportControls.append(jsonExportButton,exportButton,importLabel,clearImportButton);content.appendChild(exportControls);
+  exportControls.append(jsonExportButton,exportButton,importLabel,clearImportButton);content.append(exportControls,exportNotice);
   if(window._eventSubRecoveryImportNotice){
    const importedNotice=document.createElement("p");
    importedNotice.className="eventsub-import-notice eventsub-import-notice--"+(window._eventSubRecoveryImportNoticeType||"info");
