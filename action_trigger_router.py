@@ -73,7 +73,7 @@ class NativeActionTriggerRouter:
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
         if trigger.get("type") == "chat.message":
-            allowed = common_keys | {"message_contains"}
+            allowed = common_keys | {"message_contains", "minimum_bits", "maximum_bits"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "case_sensitive"}
         elif trigger.get("type") == "custom.event":
@@ -258,6 +258,24 @@ class NativeActionTriggerRouter:
             needle = config["message_contains"]
             if not isinstance(text, str) or not isinstance(needle, str) or needle.casefold() not in text.casefold():
                 return False
+        if trigger.get("type") == "chat.message":
+            for key in ("minimum_bits", "maximum_bits"):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int)
+                        or value < 0 or value > 2_147_483_647):
+                    return False
+            if ("minimum_bits" in config and "maximum_bits" in config
+                    and config["minimum_bits"] > config["maximum_bits"]):
+                return False
+            if "minimum_bits" in config or "maximum_bits" in config:
+                bits = event.data.get("bits")
+                if isinstance(bits, bool) or not isinstance(bits, int) or bits < 0:
+                    return False
+                if "minimum_bits" in config and bits < config["minimum_bits"]:
+                    return False
+                if "maximum_bits" in config and bits > config["maximum_bits"]:
+                    return False
         if trigger.get("type") == "chat.command":
             text = event.data.get("text")
             command = config.get("command")
