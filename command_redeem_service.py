@@ -459,9 +459,10 @@ class NativeDispatchService:
         if event_context is None:
             return False, "invalid_context"
         redemption_id = event_context.get("provider_redemption_id")
-        if (not isinstance(redemption_id, str) or not redemption_id.strip()
-                or len(redemption_id) > 256
-                or any(ord(char) < 32 or ord(char) == 127 for char in redemption_id)):
+        # A redemption ID is an authoritative provider identity, not display
+        # text. Preserve it exactly and reject non-canonical input rather than
+        # trimming it into a potentially colliding dedupe key.
+        if not _valid_delivery_identity(redemption_id):
             return False, "redemption_identity_missing"
         redeemer_id = event_context.get("redeemer_user_id", event_context.get("user_id"))
         if (not isinstance(redeemer_id, str) or not re.fullmatch(r"[0-9]{1,32}", redeemer_id)):
@@ -488,7 +489,7 @@ class NativeDispatchService:
             "reward": " ".join(reward_title.strip().split()),
             "reward_cost": reward_cost,
             "provider_delivery_id": provider_delivery_id.strip(),
-            "provider_redemption_id": redemption_id.strip(),
+            "provider_redemption_id": redemption_id,
             "user_id": redeemer_id,
             "user": " ".join(redeemer_name.strip().split()),
             "redeemer_user_id": redeemer_id,
