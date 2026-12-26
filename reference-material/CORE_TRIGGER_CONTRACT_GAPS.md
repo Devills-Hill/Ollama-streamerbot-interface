@@ -300,3 +300,8 @@ The recovery workspace now exposes an explicit operator workflow for completing 
 
 
 **Checkpoint recovery file-identity hardening (2026-12-26):** recovery preview/apply now binds and rechecks anchor device/inode/mtime/ctime in addition to content digest and size. Anchor and preserved evidence sources are checked for runtime-user ownership, private permissions and single-link regular-file status. This improves stale-preview and hard-link resistance but does not eliminate races from a hostile process able to mutate the trusted storage directory. No tests/builds/compilation/browser checks were run.
+
+
+### Checkpoint recovery evidence crash-window handling (2026-12-26)
+
+Prepared-rotation recovery now preserves active-anchor evidence idempotently per preview token and source digest. Evidence is written to a private fsynced temporary file, atomically published without replacing an existing name, and directory-fsynced. Retries verify existing evidence byte-for-byte; the publication-before-temp-cleanup crash window is reconciled only when the remaining extra hard link is proven to be the matching temporary file. Conflicting evidence and unexplained links fail closed. This avoids duplicate backups on retry and never overwrites prior evidence. No tests/builds/compilation/browser checks were run.
