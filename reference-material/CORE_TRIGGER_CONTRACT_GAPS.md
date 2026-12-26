@@ -77,3 +77,6 @@ No tests, builds, compilation or browser checks were run.
 
 
 - **2026-12-26 user-global trigger identity parity:** create/update events emitted by `global.set` now include the same validated `user_identity` tuple used for user-global storage, and action contexts expose it as `globalVariableUserIdentity`. This aligns create/update with the identity metadata already emitted for user-global delete/clear. Application-global events do not include user identity. No tests/builds/compilation were run; reference-page variable mapping still requires page-by-page reconciliation.
+
+
+**2026-12-26 P3 global-variable persistence filtering — implemented, untested:** `global.variable.changed` trigger definitions now accept an optional strict boolean `persisted` filter. The router rejects non-boolean filter values and matches only events whose persistence flag is the same boolean; this distinguishes persistent from ephemeral mutations without inferring storage from scope. The native trigger catalogue exposes the filter in the editor. Existing name/scope/operation filters and typed event arguments are unchanged. This does not add external-store observation or transactional clear-event delivery. No tests, builds, compilation or browser checks were run.
