@@ -339,13 +339,18 @@ class ProviderRegistry:
         if type(disconnect) is not bool:
             raise TypeError("disconnect must be a boolean.")
         with self._lock:
+            adapter = self._adapters.get(key)
             lifecycle_lock = self._lifecycle_locks.get(key)
-        if lifecycle_lock is None:
+        if adapter is None or lifecycle_lock is None:
             return False
         with self._lifecycle_guard(key, lifecycle_lock):
             with self._lock:
-                adapter = self._adapters.get(key)
-                if adapter is None:
+                # The adapter and lifecycle lock are one registration
+                # generation. A queued unregister must not adopt a newer
+                # adapter registered for the same identity after the prior
+                # unregister removed its owner.
+                if (self._adapters.get(key) is not adapter
+                        or self._lifecycle_locks.get(key) is not lifecycle_lock):
                     return False
                 health = self._health[key]
                 health_state = health.get("state")
