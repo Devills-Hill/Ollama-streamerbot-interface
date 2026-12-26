@@ -308,32 +308,35 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
         context = ExecutionContext(arguments={"viewer": "alice"}, variables={"count": 7})
+        observed = []
+        registry.register("test.capture", lambda config, ctx, cancel: observed.append(ctx.lookup("last_result").value))
         result = ActionExecutionEngine(registry).execute(action([
             step("read-variable", "core.variables.get", {"name": "count", "variable_name": "savedCount"}),
+            step("capture-variable", "test.capture"),
             step("read-argument", "core.arguments.get-argument", {"name": "viewer", "variable_name": "savedViewer"}),
+            step("capture-argument", "test.capture"),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(context.lookup("savedCount").value, 7)
         self.assertEqual(context.lookup("savedViewer").value, "alice")
-        self.assertEqual(result.step_results["read-variable"]["result"], {
-            "name": "count", "found": True, "value": 7,
-        })
-        self.assertEqual(result.step_results["read-argument"]["result"], {
-            "name": "viewer", "found": True, "value": "alice",
-        })
+        self.assertEqual(observed, [
+            {"name": "count", "found": True, "value": 7},
+            {"name": "viewer", "found": True, "value": "alice"},
+        ])
 
     def test_core_lookup_reports_missing_without_overwriting_result_variable(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
         context = ExecutionContext(variables={"saved": "keep"})
+        observed = []
+        registry.register("test.capture", lambda config, ctx, cancel: observed.append(ctx.lookup("last_result").value))
         result = ActionExecutionEngine(registry).execute(action([
             step("missing", "core.variables.get", {"name": "absent", "variable_name": "saved"}),
+            step("capture", "test.capture"),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(context.lookup("saved").value, "keep")
-        self.assertEqual(result.step_results["missing"]["result"], {
-            "name": "absent", "found": False, "value": None,
-        })
+        self.assertEqual(observed, [{"name": "absent", "found": False, "value": None}])
 
     def test_core_variable_delete_removes_local_shadow_only(self):
         registry = SubActionExecutorRegistry()
