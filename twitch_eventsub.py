@@ -788,16 +788,21 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     badges = event.get("badges", [])
     if not isinstance(badges, list) or len(badges) > 100:
         raise TwitchEventSubError("EventSub chat badges are invalid.")
+    # Broadcaster authority comes from the authenticated EventSub channel
+    # identity, never from a badge attached to an arbitrary chatter.
     roles = {"broadcaster"} if actor_id == broadcaster_user_id else set()
-    recognized_badges = {"subscriber", "moderator", "vip", "broadcaster"}
+    recognized_badges = {"subscriber", "moderator", "vip", "founder"}
     for badge in badges:
         if not isinstance(badge, dict):
             raise TwitchEventSubError("EventSub chat badge is invalid.")
         set_id = badge.get("set_id")
-        if not _safe_eventsub_text(set_id, maximum=64):
+        badge_id = badge.get("id")
+        if (not _safe_eventsub_text(set_id, maximum=64)
+                or not _safe_eventsub_text(badge_id, maximum=64)):
             raise TwitchEventSubError("EventSub chat badge identity is invalid.")
-        if set_id.casefold() in recognized_badges:
-            roles.add(set_id.casefold())
+        normalized_badge = set_id.casefold()
+        if normalized_badge in recognized_badges:
+            roles.add(normalized_badge)
     timestamp = metadata.get("message_timestamp")
     if timestamp is not None:
         if (not isinstance(timestamp, str) or not timestamp.strip() or len(timestamp) > 80
