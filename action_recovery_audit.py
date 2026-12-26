@@ -936,7 +936,9 @@ class RecoveryAuditStore:
                     or trusted_checkpoint["schema_version"] != 1
                     or type(sequence) is not int or not 0 <= sequence <= validated["record_count"]
                     or not isinstance(trusted_checkpoint["head"], str)
-                    or not re.fullmatch(r"[0-9a-f]{64}", trusted_checkpoint["head"])):
+                    or not re.fullmatch(r"[0-9a-f]{64}", trusted_checkpoint["head"])
+                    or not isinstance(trusted_checkpoint["checkpoint_id"], str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", trusted_checkpoint["checkpoint_id"])):
                 raise ValueError("Trusted recovery checkpoint fields are invalid.")
             _parse_anchor_timestamp(trusted_checkpoint["created_at"])
             unsigned_checkpoint = {
