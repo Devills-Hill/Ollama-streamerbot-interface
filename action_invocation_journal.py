@@ -1464,7 +1464,9 @@ class ActionInvocationJournal:
             if boundary_head != document["audit_snapshot"]["head"]:
                 raise ValueError("Review export audit snapshot does not match the supplied audit archive.")
             if trusted_checkpoint is not None and (
-                trusted_checkpoint.get("sequence", -1) < boundary_sequence
+                not isinstance(trusted_checkpoint, dict)
+                or type(trusted_checkpoint.get("sequence")) is not int
+                or trusted_checkpoint.get("sequence", -1) < boundary_sequence
                 or (trusted_checkpoint.get("sequence") == boundary_sequence
                     and trusted_checkpoint.get("head") != boundary_head)
             ):
