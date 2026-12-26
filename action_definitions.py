@@ -993,6 +993,18 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 raise ValueError("User global-variable updated trigger has a fixed user scope and updated operation.")
             config["scope"] = "user"
             config["operation"] = "updated"
+        elif trigger_type in {"global.variable.created", "global.variable.updated", "global.variable.deleted"}:
+            expected_operation = {
+                "global.variable.created": "created",
+                "global.variable.updated": "updated",
+                "global.variable.deleted": "deleted",
+            }[trigger_type]
+            if config.get("scope", "global") != "global" or config.get("operation", expected_operation) != expected_operation:
+                raise ValueError("Application global-variable trigger has a fixed global scope and operation.")
+            config["scope"] = "global"
+            config["operation"] = expected_operation
+            if "user_platform" in config or "user_id" in config:
+                raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
         elif "user_platform" in config or "user_id" in config:
             raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
         return config
