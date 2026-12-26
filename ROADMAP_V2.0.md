@@ -4577,3 +4577,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P0 comma-character-class glob regression accuracy correction — implemented, untested:** source review caught that the comma-glob regression used `[a,b]elper.py` while asserting it copied `helper.py`; that character class cannot match the leading `h`, so the test did not represent a valid coverage case. Corrected the fixture to `[h,a]elper.py`, which genuinely matches `helper.py` while retaining the comma needed to exercise the shell-glob/JSON-intent distinction. Test commit `1c8a06a9a9e1dd0285a253b6dc447791633af057`. No tests, compilation or Docker build were run; P0 acceptance remains pending.
+
+
+**2026-12-26 P1 provider-neutral identity regression fixture correction — implemented, untested:** the provider contract suite's DEL-control-character case constructed `ViewerIdentity` with only three positional identity dimensions, omitting the required account ID/user ID pair. The call raised `TypeError` before exercising the intended `_bounded_text` validation, while the test expected `ValueError`. Corrected the fixture to provide explicit account and user identities so the regression reaches the shared text validator. No tests, compilation or runtime checks were run; P1 contract acceptance remains open.
