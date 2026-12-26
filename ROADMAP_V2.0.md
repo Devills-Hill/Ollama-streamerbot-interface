@@ -5064,3 +5064,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native chat message sizing filters — implemented, untested:** `chat.message` triggers support inclusive minimum/maximum character and whitespace-delimited word counts. Bounds are validated (0–4096 characters, 0–2048 words), reversed ranges and malformed/missing authoritative message text fail closed. Trigger catalogue exposes all four integer fields; focused boundary/validation regression added. Tests not executed in this remote-edit session.
+
+
+**2026-12-26 Native chat prefix/suffix matching — implemented, untested:** chat-message triggers now support case-insensitive `message_starts_with` and `message_ends_with` filters, composable with contains/length/word filters. Invalid, empty or oversized selectors fail closed; catalogue fields and focused regression added. Tests not executed.
