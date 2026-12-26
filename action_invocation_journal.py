@@ -1032,34 +1032,34 @@ class ActionInvocationJournal:
     def _verify_idempotency_archive_against_journal(
         self, archive: dict[str, Any], live: dict[str, Any]
     ) -> dict[str, Any]:
-            if archive["source_journal_revision"] > live["revision"]:
-                raise ValueError("Archive source revision is newer than the active journal.")
-            archived = {item["idempotency_key"]: item for item in archive["records"]}
-            missing = []
-            mismatched = []
-            for item in live["records"]:
-                key = item.get("idempotency_key")
-                if not key:
-                    continue
-                candidate = archived.get(key)
-                if candidate is None:
-                    missing.append(key)
-                elif any(candidate[name] != item[name] for name in ("idempotency_key", "job_id", "action_id", "queue_id", "created_at")):
-                    mismatched.append(key)
-            return {
-                "status": "verified" if not missing and not mismatched else "incomplete",
-                "checksum_valid": True,
-                "covers_current_identities": not missing and not mismatched,
-                "archive_records": len(archive["records"]),
-                "current_identities": sum(1 for item in live["records"] if item.get("idempotency_key")),
-                "missing_current_identities": len(missing),
-                "mismatched_current_identities": len(mismatched),
-                "source_journal_revision": archive["source_journal_revision"],
-                "current_journal_revision": live["revision"],
-                "replayed": False,
-                "records_removed": 0,
-                "retention_authorized": False,
-            }
+        if archive["source_journal_revision"] > live["revision"]:
+            raise ValueError("Archive source revision is newer than the active journal.")
+        archived = {item["idempotency_key"]: item for item in archive["records"]}
+        missing = []
+        mismatched = []
+        for item in live["records"]:
+            key = item.get("idempotency_key")
+            if not key:
+                continue
+            candidate = archived.get(key)
+            if candidate is None:
+                missing.append(key)
+            elif any(candidate[name] != item[name] for name in ("idempotency_key", "job_id", "action_id", "queue_id", "created_at")):
+                mismatched.append(key)
+        return {
+            "status": "verified" if not missing and not mismatched else "incomplete",
+            "checksum_valid": True,
+            "covers_current_identities": not missing and not mismatched,
+            "archive_records": len(archive["records"]),
+            "current_identities": sum(1 for item in live["records"] if item.get("idempotency_key")),
+            "missing_current_identities": len(missing),
+            "mismatched_current_identities": len(mismatched),
+            "source_journal_revision": archive["source_journal_revision"],
+            "current_journal_revision": live["revision"],
+            "replayed": False,
+            "records_removed": 0,
+            "retention_authorized": False,
+        }
 
     def snapshot(self) -> dict[str, Any]:
         with self._guard():
