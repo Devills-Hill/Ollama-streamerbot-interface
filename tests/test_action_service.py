@@ -2607,3 +2607,30 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 self.assertIsNone(captured[0].account_id)
             finally:
                 service.shutdown()
+
+    def test_twitch_follow_age_success_flag_uses_configured_output_prefix(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_follow_age_lookup=lambda broadcaster, target: {
+                    "is_following": False, "user_id": "42", "login": target,
+                    "name": target, "followed_at": None,
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "123"},
+                    metadata={"actor": {"user_id": "42", "login": "viewer"},
+                              "_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.follow_age")(
+                    {"variable_name": "customFollow", "target_source": "invoking_user"},
+                    context, threading.Event(),
+                )
+                self.assertIsNone(outcome)
+                self.assertTrue(context.variables.lookup("customFollowFound").value)
+                self.assertTrue(context.variables.lookup("followAgeFound").value)
+            finally:
+                service.shutdown()
