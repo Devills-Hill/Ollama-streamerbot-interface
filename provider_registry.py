@@ -646,6 +646,16 @@ class ProviderRegistry:
                                 })
                             if valid_history:
                                 detail["required_chat_recovery_history"] = safe_history
+                        retry_state = candidate.get("required_chat_retry_state")
+                        retry_status = retry_state.get("status") if isinstance(retry_state, dict) else None
+                        retry_attempts = retry_state.get("attempts") if isinstance(retry_state, dict) else None
+                        next_retry_in = candidate.get("required_chat_next_retry_in")
+                        if (retry_status in {"idle", "queued", "retrying", "waiting", "stopped", "unknown"}
+                                and type(retry_attempts) is int and 0 <= retry_attempts <= 5):
+                            safe_retry = {"status": retry_status, "attempts": retry_attempts}
+                            if type(next_retry_in) in {int, float} and 0 <= next_retry_in <= 3600:
+                                safe_retry["next_retry_in"] = round(float(next_retry_in), 1)
+                            detail["required_chat_retry"] = safe_retry
             redemption_detail = None
             try:
                 reader = getattr(adapter, "redemption_reconciliation_health", None)
