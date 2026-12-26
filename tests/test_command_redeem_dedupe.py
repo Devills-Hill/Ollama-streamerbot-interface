@@ -6,6 +6,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from command_redeem_dedupe import DurableDispatchDedupeStore
@@ -139,6 +140,30 @@ class DurableDispatchDedupeStoreTests(unittest.TestCase):
             self.assertTrue(store.claim("retryable"))
             self.assertTrue(store.release("retryable"))
             self.assertTrue(store.claim("retryable"))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory fsync")
+    def test_claim_after_directory_fsync_failure_observes_committed_rename(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            store = DurableDispatchDedupeStore(path)
+            real_fsync = os.fsync
+            calls = 0
+
+            def fail_directory_sync(fd):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("directory sync failed")
+                return real_fsync(fd)
+
+            with patch("command_redeem_dedupe.os.fsync", side_effect=fail_directory_sync):
+                with self.assertRaises(OSError):
+                    store.claim("uncertain-commit")
+
+            # os.replace already published the claim. A retry must read it
+            # rather than append a second claim or admit the delivery again.
+            self.assertFalse(store.claim("uncertain-commit"))
+            self.assertEqual(store.snapshot()["retained"], 1)
 
 
 if __name__ == "__main__":
