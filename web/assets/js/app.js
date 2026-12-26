@@ -7322,6 +7322,10 @@ void initialiseDashboardAccess();
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label","Increment amount");
       row.append(make("label","Variable name"),variableName,make("label","Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(step.type==="core.variables.toggle"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"enabled";variableName.setAttribute("aria-label","Boolean variable name");
+      row.append(make("label","Boolean variable to toggle"),variableName);
+      readStepConfig=()=>({name:variableName.value});
      }else if(step.type==="core.variables.copy"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"";sourceName.setAttribute("aria-label","Source variable name");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target variable name");
@@ -7870,6 +7874,7 @@ void initialiseDashboardAccess();
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
   "core.variables.get":{purpose:"Reads a variable from the current or inherited execution scope.",settings:"Variable name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing value does not overwrite the destination."},
   "core.variables.copy":{purpose:"Copies a variable value into another execution variable.",settings:"Source variable name and target variable name.",requirements:"Reads current or inherited values and writes only to the current scope. Missing sources leave the target unchanged; publishes whether a value was copied."},
+  "core.variables.toggle":{purpose:"Toggles a boolean execution variable.",settings:"Variable name.",requirements:"A missing variable is initialized to true; existing values must be boolean. Publishes the resulting value."},
   "core.arguments.get-argument":{purpose:"Reads an argument from the current or inherited invocation frame.",settings:"Argument name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing argument does not overwrite the destination."},
   "core.arguments.clear-arguments":{purpose:"Clears values from the current invocation argument frame.",settings:"No configuration.",requirements:"Inherited argument frames remain intact and become visible again. Publishes the number of values removed."},
   "core.variables.set":{purpose:"Sets a JSON-compatible execution variable.",settings:"Variable name and JSON value.",requirements:"Invocation-local only; no global storage is changed."},
