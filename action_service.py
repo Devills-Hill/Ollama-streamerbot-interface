@@ -7,6 +7,7 @@ against its safety interlocks at the transport boundary.
 from __future__ import annotations
 
 import logging
+import json
 import math
 import os
 import random
@@ -768,9 +769,38 @@ class NativeActionService:
                 if not execution_safety_check(context, cancellation, safety_check)():
                     return StepExecutionOutcome("Global clear was blocked by runtime safety policy.")
                 if user:
-                    self.global_variable_store.clear_non_persisted_user_globals()
+                    removed = self.global_variable_store.clear_non_persisted_user_globals_with_values()
+                    entries = []
+                    for user_key, name, old_value in removed:
+                        try:
+                            identity = json.loads(user_key)
+                        except (TypeError, ValueError):
+                            identity = None
+                        entries.append((name, "user", old_value, identity))
                 else:
-                    self.global_variable_store.clear_non_persisted_globals()
+                    removed = self.global_variable_store.clear_non_persisted_globals_with_values()
+                    entries = [(name, "global", old_value, None) for name, old_value in removed]
+                source_event_type = context.arguments.lookup("event_type")
+                if not (source_event_type.found and source_event_type.value == "global.variable.changed"):
+                    for name, scope, old_value, identity in entries:
+                        event_data = {
+                            "name": name, "scope": scope, "persisted": False,
+                            "operation": "deleted", "old_value": old_value, "new_value": None,
+                        }
+                        if identity is not None and isinstance(identity, list) and len(identity) == 4:
+                            event_data["user_identity"] = {
+                                "provider": identity[0], "platform": identity[1],
+                                "account_id": identity[2], "actor_id": identity[3],
+                            }
+                        event = NormalizedEvent(
+                            provider="native", platform="local", event_type="global.variable.changed",
+                            channel_id=None, actor_id=None, occurred_at=datetime.now(timezone.utc).isoformat(),
+                            delivery_id=f"global-variable:{uuid.uuid4().hex}", data=event_data,
+                        )
+                        self.dispatch_event(
+                            event,
+                            safety_check=execution_safety_check(context, cancellation, safety_check),
+                        )
             except (TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Non-persisted global variables could not be cleared.")
             return None
