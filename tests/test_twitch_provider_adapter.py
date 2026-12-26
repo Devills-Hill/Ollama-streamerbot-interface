@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from provider_contracts import NormalizedEvent, OutboundMessage, ProviderIdentity
 from twitch_provider_adapter import NativeTwitchProviderAdapter, normalized_twitch_event_to_runtime
@@ -111,6 +111,40 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(received, [event])
             adapter._receive_normalized_event(event)
             self.assertEqual(received, [event])
+
+    def test_helix_reconciliation_recovers_missed_redemption_status_update(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", status="unfulfilled", delivery_id="initial-delivery",
+            )
+
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [{
+                "id": "redemption-1", "status": "fulfilled",
+                "reward": {"id": "456"},
+            }]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as request:
+                result = adapter.reconcile_reward_redemptions()
+            self.assertEqual(result, {
+                "checked": 1, "reconciled": 1, "unchanged": 0, "missing": 0,
+            })
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "fulfilled")
+            self.assertEqual(request.call_args.kwargs["params"][-1], ("id", "redemption-1"))
+            response.close.assert_called_once()
 
     def test_identity_is_broadcaster_scoped_and_platform_neutral(self):
         with tempfile.TemporaryDirectory() as root:
