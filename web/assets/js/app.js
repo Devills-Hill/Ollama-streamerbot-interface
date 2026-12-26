@@ -1017,8 +1017,17 @@ function renderNativeTwitchEventSub(runtime){
  const lifetimeRecoveryHistory=Array.isArray(data.optional_recovery_history_archive)?data.optional_recovery_history_archive.slice(-128):sessionRecoveryHistory;
  const historyScope=$("twitch-eventsub-history-scope");
  const recoveryHistory=historyScope&&historyScope.value==="all"?lifetimeRecoveryHistory:sessionRecoveryHistory;
- const latestRecovery=new Map();
- recoveryHistory.forEach(entry=>{if(entry&&typeof entry.family==="string"&&typeof entry.event_type==="string")latestRecovery.set(entry.family+":"+entry.event_type,entry)});
+ const latestRecovery=new Map(),recoveryPerformance=new Map();
+ recoveryHistory.forEach(entry=>{
+  if(!entry||typeof entry!=="object"||typeof entry.family!=="string"||!entry.family||typeof entry.event_type!=="string"||!entry.event_type||(entry.result!=="recovered"&&entry.result!=="failed"))return;
+  const key=entry.family+":"+entry.event_type;
+  latestRecovery.set(key,entry);
+  if(!recoveryPerformance.has(key))recoveryPerformance.set(key,{attempts:0,recovered:0,failed:0,durations:[],latest:entry});
+  const metrics=recoveryPerformance.get(key);metrics.attempts++;
+  if(entry.result==="recovered")metrics.recovered++;else metrics.failed++;
+  const duration=Number(entry.duration_ms);if(Number.isFinite(duration)&&duration>=0)metrics.durations.push(duration);
+  metrics.latest=entry;
+ });
  const fragments=document.createDocumentFragment();let unavailable=0;
  Object.keys(families).sort().slice(0,32).forEach(family=>{
   const item=families[family];if(!item||typeof item!=="object")return;
@@ -1031,8 +1040,15 @@ function renderNativeTwitchEventSub(runtime){
    const event=events[type];if(!event||typeof event!=="object")return;
    const retryInfo=retryDetails[family+":"+type]&&typeof retryDetails[family+":"+type]==="object"?retryDetails[family+":"+type]:null;
    const row=document.createElement("div");row.className="row";row.style.justifyContent="space-between";row.style.marginTop="8px";
-   const lastRecovery=latestRecovery.get(family+":"+type);
+   const recoveryKey=family+":"+type,lastRecovery=latestRecovery.get(recoveryKey),performance=recoveryPerformance.get(recoveryKey);
    const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(lastRecovery?" · last recovery "+lastRecovery.result+" (attempt "+(Number(lastRecovery.attempt)||0)+")":"")+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · attempt "+(Number(retryInfo.attempts)||0):"");row.appendChild(detail);
+   if(performance){
+    const average=performance.durations.length?performance.durations.reduce((total,value)=>total+value,0)/performance.durations.length:null;
+    const latestDuration=Number(performance.latest.duration_ms);
+    const format=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
+    const metrics=document.createElement("small");metrics.className="muted";metrics.textContent="Recovery · "+performance.attempts+" attempts · "+performance.recovered+" recovered · "+performance.failed+" failed · "+(performance.recovered/performance.attempts*100).toFixed(1)+"% success · avg "+format(average)+" · latest "+performance.latest.result+(Number.isInteger(Number(performance.latest.attempt))?" #"+Number(performance.latest.attempt):"")+(Number.isFinite(latestDuration)&&latestDuration>=0?" · "+format(latestDuration):"");
+    metrics.style.display="block";metrics.style.flexBasis="100%";row.appendChild(metrics);
+   }
    if(retryInfo){const countdown=document.createElement("span");countdown.className="muted";countdown.dataset.eventsubDeadline=String(Date.now()+Math.max(0,Number(retryInfo.next_retry_in)||0)*1000);countdown.textContent=(Number(retryInfo.next_retry_in)||0).toFixed(1)+"s";row.appendChild(countdown);}
    if(event.status==="unavailable"){
     unavailable++;
