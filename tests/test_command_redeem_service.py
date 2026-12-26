@@ -1060,6 +1060,35 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertNotIn("metrics-queued", repr(snapshot))
         self.assertNotIn("metrics-dropped", repr(snapshot))
 
+
+    def test_dispatch_queue_readiness_warnings_report_drops_and_saturation(self):
+        from command_redeem_service import dispatch_queue_warnings
+
+        self.assertEqual(dispatch_queue_warnings({
+            "queue_depth": 4, "queue_capacity": 10, "queue_dropped": 0,
+        }), [])
+        self.assertEqual(dispatch_queue_warnings({
+            "queue_depth": 8, "queue_capacity": 10, "queue_dropped": 0,
+        }), ["dispatch_queue_near_capacity"])
+        self.assertEqual(dispatch_queue_warnings({
+            "queue_depth": 1, "queue_capacity": 10, "queue_dropped": 3,
+        }), ["dispatch_queue_events_dropped"])
+        self.assertEqual(dispatch_queue_warnings({
+            "queue_depth": 10, "queue_capacity": 10, "queue_dropped": 2,
+        }), ["dispatch_queue_events_dropped", "dispatch_queue_near_capacity"])
+
+    def test_dispatch_queue_readiness_rejects_malformed_metrics(self):
+        from command_redeem_service import dispatch_queue_warnings
+
+        for snapshot in (
+            None, {}, {"queue_depth": True, "queue_capacity": 10, "queue_dropped": 0},
+            {"queue_depth": 11, "queue_capacity": 10, "queue_dropped": 0},
+            {"queue_depth": 0, "queue_capacity": 0, "queue_dropped": 0},
+        ):
+            with self.subTest(snapshot=snapshot):
+                self.assertEqual(dispatch_queue_warnings(snapshot),
+                                 ["dispatch_queue_metrics_unavailable"])
+
     def test_dispatch_persistence_readiness_warnings_fail_closed(self):
         from command_redeem_service import dispatch_persistence_warnings
 
