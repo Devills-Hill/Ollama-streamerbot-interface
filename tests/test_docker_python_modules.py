@@ -39,7 +39,7 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             root = Path(temporary)
             (root / "Dockerfile").write_text(
                 "FROM python:3.12-slim\n"
-                "COPY \\n"
+                "COPY \\\n"
                 "  webapp.py helper.py transitive_dependency.py /app/\n",
                 encoding="utf-8",
             )
@@ -107,22 +107,22 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "Dockerfile").write_text(
-                "FROM python:3.12-slim\\n"
-                "COPY webapp.py local_package/__init__.py local_package/worker.py /app/\\n",
+                "FROM python:3.12-slim\n"
+                "COPY webapp.py local_package/__init__.py local_package/worker.py /app/\n",
                 encoding="utf-8",
             )
             (root / "webapp.py").write_text(
-                "from local_package.worker import start\\n",
+                "from local_package.worker import start\n",
                 encoding="utf-8",
             )
             package = root / "local_package"
             package.mkdir()
             (package / "__init__.py").write_text(
-                "from . import sibling\\n",
+                "from . import sibling\n",
                 encoding="utf-8",
             )
-            (package / "worker.py").write_text("def start(): pass\\n", encoding="utf-8")
-            (package / "sibling.py").write_text("VALUE = 1\\n", encoding="utf-8")
+            (package / "worker.py").write_text("def start(): pass\n", encoding="utf-8")
+            (package / "sibling.py").write_text("VALUE = 1\n", encoding="utf-8")
 
             self.assertEqual(
                 missing_startup_modules(root, ("webapp.py",)),
@@ -133,22 +133,22 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "Dockerfile").write_text(
-                "FROM python:3.12-slim\\n"
-                "COPY webapp.py local_package /app/\\n",
+                "FROM python:3.12-slim\n"
+                "COPY webapp.py local_package /app/\n",
                 encoding="utf-8",
             )
             (root / "webapp.py").write_text(
-                "from local_package.worker import start\\n",
+                "from local_package.worker import start\n",
                 encoding="utf-8",
             )
             package = root / "local_package"
             package.mkdir()
             (package / "__init__.py").write_text(
-                "from . import sibling\\n",
+                "from . import sibling\n",
                 encoding="utf-8",
             )
-            (package / "worker.py").write_text("def start(): pass\\n", encoding="utf-8")
-            (package / "sibling.py").write_text("VALUE = 1\\n", encoding="utf-8")
+            (package / "worker.py").write_text("def start(): pass\n", encoding="utf-8")
+            (package / "sibling.py").write_text("VALUE = 1\n", encoding="utf-8")
 
             self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
 
