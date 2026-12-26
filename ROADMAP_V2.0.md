@@ -6354,3 +6354,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Reconciliation now carries the accepted adapter reference and checks it both before and after the Helix request. A replaced adapter cannot trigger or receive stale stream-state updates even if the connection generation is reused. Added a focused regression; test not executed.
 
 - Native Twitch normalized-event intake now rechecks adapter ownership atomically after event mapping and immediately before queue admission, preventing callbacks from a replaced adapter from entering the active runtime queue.
+
+- Native Twitch runtime intake now fails closed when no active adapter owns the event, rather than accepting externally injected normalized events without an authenticated account scope.
