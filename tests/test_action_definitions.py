@@ -36,6 +36,32 @@ class ActionDefinitionTests(unittest.TestCase):
         }]
         validated = validate_action_definition(action)
         self.assertEqual(validated["subactions"][0]["type"], "sub_counter.increment")
+    def test_twitch_latest_follower_accepts_only_bounded_broadcaster_and_variable(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "latest-follower", "type": "twitch.channel.latest_follower",
+            "enabled": True, "name": "Latest follower",
+            "config": {"broadcaster_id": "12345", "variable_name": "latest"},
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(
+            validated["subactions"][0]["config"],
+            {"broadcaster_id": "12345", "variable_name": "latest"},
+        )
+
+        for config in (
+            {"broadcaster_id": "not-numeric"},
+            {"broadcaster_id": "123", "extra": True},
+            {"broadcaster_id": "123", "variable_name": ""},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "latest-follower", "type": "twitch.channel.latest_follower",
+                "enabled": True, "name": "Latest follower", "config": config,
+            }]
+            with self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_membership_group_clear_requires_stable_group_and_explicit_confirmation(self):
         action = sample_action()
         action["subactions"] = [{
