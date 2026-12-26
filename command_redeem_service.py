@@ -460,8 +460,10 @@ class NativeDispatchService:
             return False, "invalid_reward_cost"
         if not isinstance(profiles, list):
             return False, "invalid_profiles"
-        channel_id = context.get("channel") if isinstance(context, dict) else None
-        if not isinstance(channel_id, str) or not re.fullmatch(r"[0-9]{1,64}", channel_id):
+        if type(context) is not dict:
+            return False, "invalid_context"
+        channel_id = context.get("channel")
+        if type(channel_id) is not str or not re.fullmatch(r"[0-9]{1,64}", channel_id):
             return False, "account_identity_missing"
         canonical_id = f"twitch:{channel_id}:redeem:{reward_id}"
         matches = [
@@ -473,37 +475,37 @@ class NativeDispatchService:
             return False, "unmatched_or_ambiguous"
         if matches[0].get("mode") not in {"fixed_template", "ai_prompt", "built_in"}:
             return False, "unsupported_mode"
-        event_context = dict(context) if isinstance(context, dict) else None
-        if event_context is None:
-            return False, "invalid_context"
-        redemption_id = event_context.get("provider_redemption_id")
-        # A redemption ID is an authoritative provider identity, not display
-        # text. Preserve it exactly and reject non-canonical input rather than
-        # trimming it into a potentially colliding dedupe key.
+        redemption_id = context.get("provider_redemption_id")
+        # Preserve the provider's opaque redemption key exactly; it is also
+        # the idempotency identity for this side effect.
         if not _valid_delivery_identity(redemption_id):
             return False, "redemption_identity_missing"
-        redeemer_id = event_context.get("redeemer_user_id", event_context.get("user_id"))
-        if (not isinstance(redeemer_id, str) or not re.fullmatch(r"[0-9]{1,32}", redeemer_id)):
+        redeemer_id = context.get("redeemer_user_id", context.get("user_id"))
+        if type(redeemer_id) is not str or not re.fullmatch(r"[0-9]{1,32}", redeemer_id):
             return False, "redeemer_identity_missing"
-        # DispatchGate keys per-user cooldowns and permission checks from
-        # context.user_id. Normalize the verified redemption actor into that
-        # canonical slot as well, and reject contradictory aliases rather than
-        # silently charging cooldown to a different account.
-        context_user_id = event_context.get("user_id")
+        context_user_id = context.get("user_id")
         if context_user_id is not None and context_user_id != redeemer_id:
             return False, "redeemer_identity_mismatch"
-        redeemed_at = event_context.get("redeemed_at", "")
-        if (not isinstance(redeemed_at, str) or len(redeemed_at) > 64
-                or any(ord(char) < 32 or ord(char) == 127 for char in redeemed_at)):
-            return False, "invalid_redemption_timestamp"
-        redeemer_login = event_context.get("redeemer_login", "")
-        redeemer_name = event_context.get("redeemer_display_name", event_context.get("user", ""))
-        for value, maximum in ((redeemer_login, 64), (redeemer_name, 120)):
-            if (not isinstance(value, str) or len(value) > maximum
-                    or any(ord(char) < 32 or ord(char) == 127 for char in value)):
-                return False, "invalid_redeemer_identity"
-        event_context.update({
+
+        redeemed_at = context.get("redeemed_at", "")
+        redeemer_login = context.get("redeemer_login", "")
+        redeemer_name = context.get("redeemer_display_name", context.get("user", ""))
+        user_input = context.get("input", "")
+        for value, maximum in ((redeemed_at, 64), (redeemer_login, 64),
+                               (redeemer_name, 120), (user_input, 500)):
+            if (type(value) is not str or len(value) > maximum
+                    or any(ord(char) < 32 or ord(char) == 127
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+                return False, ("invalid_redemption_timestamp" if value is redeemed_at
+                               else "invalid_redeemer_identity" if value in (redeemer_login, redeemer_name)
+                               else "invalid_redemption_input")
+
+        # Construct a fresh allowlisted context instead of copying provider
+        # metadata. Tokens, raw payloads and adapter diagnostics must never
+        # enter command templates, AI prompts, history or action handlers.
+        event_context = {
             "kind": "redeem",
+            "channel": channel_id,
             "reward": " ".join(reward_title.strip().split()),
             "reward_cost": reward_cost,
             "provider_delivery_id": provider_delivery_id.strip(),
@@ -514,7 +516,13 @@ class NativeDispatchService:
             "redeemer_login": " ".join(redeemer_login.strip().split()),
             "redeemer_display_name": " ".join(redeemer_name.strip().split()),
             "redeemed_at": redeemed_at,
-        })
+            "input": user_input,
+        }
+        runtime_generation = context.get("runtime_generation")
+        if runtime_generation is not None:
+            if type(runtime_generation) is not int or not 0 <= runtime_generation <= 2_147_483_647:
+                return False, "invalid_runtime_generation"
+            event_context["runtime_generation"] = runtime_generation
         return self.submit(provider_delivery_id.strip(), matches[0], event_context)
 
     def sync_twitch_reward_status(self, provider_delivery_id: str, reward: Any,
