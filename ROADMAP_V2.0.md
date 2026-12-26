@@ -4983,3 +4983,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 **2026-12-26 EventSub recovery-history search:** Added a persistent-in-view search across family, event type, reason, outcome and provenance. Search composes with existing scope, date, source and outcome filters; empty states, export counts and JSON metadata reflect the matching set.
 - EventSub recovery history now filters by subscription family and event type; event choices follow the selected family, and CSV/JSON exports retain the exact filtered records and identify both selections.
 - EventSub recovery history can be sorted newest/oldest, by longest/shortest recovery duration, or highest/lowest attempt; sort order is included in JSON export metadata.
+
+**2026-12-26 EventSub recovery-history pagination:** Added configurable 10/25/50/100-record pages with previous/next navigation, bounded page state, and a visible range/count indicator. Pagination affects the dashboard list only; CSV and JSON continue to export every filtered record, and JSON metadata records the selected page size.
