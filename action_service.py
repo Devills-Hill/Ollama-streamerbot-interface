@@ -1435,7 +1435,7 @@ class NativeActionService:
                 context.variables.set("pointsStartingBalance", definition["starting_balance"])
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Points definition is unavailable.")
-            return None
+            return StepExecutionOutcome(result={"definition": definition}, has_result=True)
 
         def points_definition_reset(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
@@ -1452,7 +1452,7 @@ class NativeActionService:
             except (KeyError, TypeError, ValueError, OSError):
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Points definition could not be reset.")
-            return None
+            return StepExecutionOutcome(result={"definitionId": config["definition_id"], "affectedUsers": affected}, has_result=True)
 
         def points_user_multiplier_get(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
@@ -1462,7 +1462,7 @@ class NativeActionService:
                 context.variables.set(config.get("variable_name", "userMultiplier"), multiplier)
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("User multiplier is unavailable.")
-            return None
+            return StepExecutionOutcome(result={"definitionId": config["definition_id"], "multiplier": multiplier}, has_result=True)
         def points_user_multiplier_set(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
             safety_check = context.metadata.get("_native_action_safety_check")
@@ -1476,7 +1476,7 @@ class NativeActionService:
                 self.points_store.set_user_multiplier(config["definition_id"], platform, user_id, multiplier)
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("User multiplier could not be updated.")
-            return None
+            return StepExecutionOutcome(result={"definitionId": config["definition_id"], "multiplier": multiplier}, has_result=True)
 
         def points_group_multiplier(config, context, cancellation, operation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
@@ -1501,7 +1501,7 @@ class NativeActionService:
                     self.points_store.remove_group_multiplier(definition_id, group)
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Group multiplier operation failed.")
-            return None
+            return StepExecutionOutcome(result={"definitionId": definition_id, "group": group, "operation": operation, "multiplier": self.points_store.get_group_multiplier(definition_id, group) if operation != "remove" else None}, has_result=True)
 
         def membership_group_clear(config, context, cancellation):
             if cancellation.is_set():
@@ -1520,7 +1520,7 @@ class NativeActionService:
                 return StepExecutionOutcome("Membership group clear completed but its result could not be published because execution was cancelled or safety changed.")
             context.variables.set("membershipGroupCleared", True)
             context.variables.set("membershipGroupRemovedCount", removed)
-            return None
+            return StepExecutionOutcome(result={"groupId": group_id, "cleared": True, "removedCount": removed}, has_result=True)
 
         def sub_counter_get(config, context, cancellation):
             if cancellation.is_set():
@@ -1633,7 +1633,7 @@ class NativeActionService:
             except (KeyError, TypeError, ValueError, OSError):
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Points definition could not be created.")
-            return None
+            return StepExecutionOutcome(result=definition, has_result=True)
 
         def points_get(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
@@ -1644,7 +1644,7 @@ class NativeActionService:
                 context.variables.set("userPoints", balance)
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Points balance is unavailable.")
-            return None
+            return StepExecutionOutcome(result={"definitionId": config["definition_id"], "platform": platform, "balance": balance}, has_result=True)
 
         def points_mutation(config, context, cancellation, operation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
@@ -1701,7 +1701,7 @@ class NativeActionService:
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Points operation could not be completed.")
             context.variables.set("success", True)
-            return None
+            return StepExecutionOutcome(result={"definitionId": definition_id, "operation": operation, "balance": balance, "success": True}, has_result=True)
 
         def points_award_group(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
@@ -1751,7 +1751,7 @@ class NativeActionService:
             except (KeyError, TypeError, ValueError, OSError, PermissionError):
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Points group award could not be completed.")
-            return None
+            return StepExecutionOutcome(result={"definitionId": config["definition_id"], "awardedUsers": awarded, "amountPerUser": amount}, has_result=True)
 
         def points_transfer(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
@@ -1779,7 +1779,7 @@ class NativeActionService:
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Points transfer could not be completed.")
             context.variables.set("success", True)
-            return None
+            return StepExecutionOutcome(result={"definitionId": config["definition_id"], "sourceBalance": source, "targetBalance": target, "amount": amount}, has_result=True)
 
         def twitch_user_profile(config, context, cancellation):
             """Resolve one public Twitch profile through the runtime's gated Helix adapter."""
