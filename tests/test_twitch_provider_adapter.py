@@ -423,6 +423,21 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.connect()
             self.assertIsNone(adapter._broadcaster_subscription_client)
 
+    def test_recover_ambiguous_redemption_persists_unfulfilled_state(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            with patch.object(
+                adapter, "list_custom_reward_redemptions_page",
+                return_value={"redemptions": [{"id": "redemption-1"}], "next_cursor": None},
+            ) as page:
+                result = adapter.recover_custom_reward_redemption("456", "redemption-1")
+            self.assertTrue(result["confirmed"])
+            self.assertEqual(result["status"], "UNFULFILLED")
+            self.assertEqual(page.call_count, 1)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "unfulfilled")
+
     def test_recover_ambiguous_redemption_finds_and_persists_terminal_state(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
