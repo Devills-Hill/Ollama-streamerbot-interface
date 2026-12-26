@@ -527,9 +527,9 @@ class ProviderRegistry:
                             and type(close_errors) is int and 0 <= close_errors <= 1024
                             and isinstance(close_error, str) and len(close_error) <= 80
                             and isinstance(close_error_types, list) and len(close_error_types) <= 16
-                            and close_error_types == sorted(set(close_error_types))
                             and all(isinstance(item, str) and item.isalnum() and len(item) <= 80
                                     for item in close_error_types)
+                            and close_error_types == sorted(set(close_error_types))
                             and ((close_errors == 0 and not close_error and not close_error_types)
                                  or (close_errors > 0 and bool(close_error_types)
                                      and close_error in close_error_types
