@@ -23,8 +23,10 @@ def normalize_command_catalog(entries: Any) -> list[dict[str, str]]:
         if not isinstance(entry, dict):
             raise ValueError("GetCommands catalog contains a malformed entry.")
         name, provider_id = entry.get("name"), entry.get("id")
-        if not isinstance(name, str) or not name.strip() or len(name) > 256:
-            raise ValueError("GetCommands entry requires a bounded name.")
+        if not isinstance(name, str) or not name.strip() or len(name) > 140:
+            # Name-fallback profile IDs embed the command label directly.
+            # Do not silently truncate it into a different command identity.
+            raise ValueError("GetCommands entry requires a valid name of at most 140 characters.")
         if provider_id is not None and (
             not isinstance(provider_id, str) or not provider_id.strip() or len(provider_id) > 160
         ):
