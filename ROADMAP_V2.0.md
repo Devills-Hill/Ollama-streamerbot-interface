@@ -1,3 +1,7 @@
+## 2026-12-26 — Twitch command/redeem lifecycle admission fence
+- Native chat-command and reward-redemption dispatch now recheck the runtime generation while holding the lifecycle lock immediately before durable queue admission. Events whose session was retired while profiles were being loaded can no longer claim dedupe identities or enter dispatch workers after Stop/restart.
+- Focused tests not executed.
+
 ## 2026-12-26 — Native action delivery outcome diagnostics
 - Applied the same precise provider outcome classification to native action and command/redeem chat delivery, so their diagnostics distinguish rejection, retryable failure, permanent failure, and unknown outcomes.
 - Added focused regression coverage for all four non-sent statuses. Tests added but not executed.
