@@ -615,6 +615,9 @@ class ProviderRegistry:
                 if isinstance(raw, dict):
                     state, last_run, result = raw.get("state"), raw.get("last_run"), raw.get("last_result")
                     last_successful_run = raw.get("last_successful_run")
+                    next_run_at = raw.get("next_run_at")
+                    runs_completed = raw.get("runs_completed", 0)
+                    consecutive_failures = raw.get("consecutive_failures", 0)
                     valid_time = last_run is None
                     if isinstance(last_run, str) and len(last_run) <= 64:
                         try:
@@ -630,6 +633,17 @@ class ProviderRegistry:
                             valid_success_time = parsed_success.tzinfo is not None and parsed_success.utcoffset() is not None
                         except ValueError:
                             valid_success_time = False
+                    valid_next_time = next_run_at is None
+                    if isinstance(next_run_at, str) and len(next_run_at) <= 64:
+                        try:
+                            parsed_next = datetime.fromisoformat(next_run_at.replace("Z", "+00:00"))
+                            valid_next_time = parsed_next.tzinfo is not None and parsed_next.utcoffset() is not None
+                        except ValueError:
+                            valid_next_time = False
+                    valid_counters = (
+                        type(runs_completed) is int and 0 <= runs_completed <= 1_000_000_000
+                        and type(consecutive_failures) is int and 0 <= consecutive_failures <= 1_000_000_000
+                    )
                     safe_result = None
                     if isinstance(result, dict):
                         if set(result) == {"error"} and result.get("error") in {"PermissionError", "RuntimeError", "ValueError", "TimeoutError"}:
@@ -639,8 +653,15 @@ class ProviderRegistry:
                             counts = [result.get(key, 0) for key in keys]
                             if all(type(value) is int and 0 <= value <= 50 for value in counts):
                                 safe_result = dict(zip(keys, counts))
-                    if state in {"stopped", "waiting", "healthy", "degraded"} and valid_time and valid_success_time and (result is None or safe_result is not None):
-                        redemption_detail = {"state": state, "last_run": last_run, "last_successful_run": last_successful_run, "last_result": safe_result}
+                    if state in {"stopped", "waiting", "syncing", "healthy", "degraded"} and valid_time and valid_success_time and valid_next_time and valid_counters and (result is None or safe_result is not None):
+                        redemption_detail = {
+                            "state": state, "last_run": last_run,
+                            "last_successful_run": last_successful_run,
+                            "next_run_at": next_run_at,
+                            "runs_completed": runs_completed,
+                            "consecutive_failures": consecutive_failures,
+                            "last_result": safe_result,
+                        }
             except BaseException:
                 redemption_detail = None
             # Diagnostics may execute provider code and race with disconnect or
