@@ -143,6 +143,17 @@ class ExecutionVariableScope:
         _bounded_mapping(candidate, "Variables")
         self._values = candidate
 
+    def delete(self, name: str) -> bool:
+        """Remove a local value; inherited parent values remain visible."""
+        if not isinstance(name, str) or not name or len(name) > MAX_VARIABLE_NAME:
+            raise ValueError("Variable name must be 1-64 characters.")
+        if name not in self._values:
+            return False
+        candidate = dict(self._values)
+        del candidate[name]
+        self._values = candidate
+        return True
+
     def increment(self, name: str, amount: int | float = 1) -> int | float:
         current = self.lookup(name)
         if current.found and (isinstance(current.value, bool) or not isinstance(current.value, (int, float))):
