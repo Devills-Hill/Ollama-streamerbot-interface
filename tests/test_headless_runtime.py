@@ -3965,6 +3965,43 @@ class NativeTwitchStaleCallbackTests(unittest.TestCase):
 
 
 class NativeEventAdmissionLockTests(unittest.TestCase):
+    def test_waiting_event_admission_is_invalidated_by_emergency_stop(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        waiting = threading.Event()
+        original_wait = runtime._event_admission_lock.wait
+
+        def observed_wait(timeout=None):
+            waiting.set()
+            return original_wait(timeout)
+
+        runtime._event_admission_lock.wait = observed_wait
+        try:
+            for index in range(runtime.event_queue.maxsize):
+                runtime.event_queue.put_nowait(({"index": index}, runtime.session_generation))
+            result = []
+            producer = threading.Thread(target=lambda: result.append(runtime._queue_event(
+                {"source": "Twitch", "type": "Follow", "data": {}},
+                connection_generation=runtime._connection_generation,
+                admission_timeout=0.8,
+            )))
+            producer.start()
+            self.assertTrue(waiting.wait(timeout=1))
+            runtime.emergency_stop_activated()
+            producer.join(timeout=1)
+            self.assertFalse(producer.is_alive())
+            self.assertEqual(result, [False])
+            snapshot = runtime.snapshot()
+            self.assertEqual(snapshot["event_queue_depth"], 0)
+            self.assertEqual(snapshot["stale_connection_events"], 1)
+        finally:
+            runtime._discard_queued_events()
+            runtime.native_action_service.shutdown()
+
+
     def test_bounded_queue_wait_does_not_hold_runtime_state_lock(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {},
