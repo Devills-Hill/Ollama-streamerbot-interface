@@ -1,3 +1,7 @@
+## 2026-12-27 — Native Action step result data flow
+- Extended executor outcomes with an opt-in JSON result. Successful results are published to the invocation-local `last_result` variable and, for valid step IDs, `step.<id>.result`, allowing later and nested steps to consume provider/lookup output through the existing typed context and `${...}` interpolation.
+- Invalid or oversized/non-JSON results fail the producing step without partially replacing existing variables. Added focused sequencing and invalid-output regressions; tests not executed.
+
 ## 2026-12-27 — Core scope actions available in the native editor
 - Added the five Core argument/variable action types to persisted action-definition validation, the editor's add-step picker, configuration forms, and contextual help. Operators can now create and edit scoped set, increment, and delete steps without hand-editing JSON.
 - Added persistence-validation and static editor-contract regressions. Tests not executed.
