@@ -1,3 +1,5 @@
+**2026-12-26 P2 Twitch moderation transport cleanup — implemented, untested:** response-close failures are now contained so cleanup exceptions cannot mask an already classified timeout/ban/unban result. Added focused regression coverage for verified success with a failing close operation.
+
 **2026-12-26 P1 Twitch moderation credential failure handling — implemented, untested:** contain unexpected credential-store and OAuth token-provider exceptions; reject empty or non-string access tokens before issuing timeout, ban or unban requests. Added focused regression tests proving failures are closed before network side effects.
 
 **2026-12-26 P1 Twitch moderation identity and authorization hardening — implemented, untested:** require ASCII-decimal Twitch IDs for broadcaster, moderator and target identities; centralize grant validation so malformed status payloads, invalid scope containers, disconnected grants and status-store read failures fail closed before any moderation request. Added focused regression coverage for Unicode digits and malformed grants.
