@@ -346,7 +346,7 @@ class NativeActionFileWatcherScheduler:
                                     if target_config.get("path") != path or target_config.get("filter", "*") != pattern:
                                         continue
                                     selector = target_config.get("watcher_name", "default")
-                                    if selector not in {source_selector, "Any"}:
+                                    if source_selector != "Any" and selector not in {source_selector, "Any"}:
                                         continue
                                     targets.append((target_action_id, target_id, target_config))
                             for target_action_id, target_id, target_config in targets:
