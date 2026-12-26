@@ -2751,6 +2751,12 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(400, {"error": "Journal evidence could not be validated for restoration."})
             return
+        elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive":
+            try:
+                archive = ACTION_INVOCATION_JOURNAL.export_idempotency_archive()
+                self.send_json(200, archive)
+            except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                self.send_json(503, {"error": "Idempotency archive could not be exported from a healthy journal."})
         elif self.path == "/api/v1/actions/invocations":
             try:
                 snapshot = ACTION_INVOCATION_JOURNAL.snapshot()
