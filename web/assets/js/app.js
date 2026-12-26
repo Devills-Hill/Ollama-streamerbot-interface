@@ -8067,9 +8067,20 @@ This overwrites saved policies with the live scheduler values. The running sched
    }
    if(watcherEvents.length>100){const cap=document.createElement("p");cap.className="muted";cap.textContent="Showing the latest 100 retained watcher identities; journal retains "+watcherEvents.length+".";watcherSection.append(cap);}
    invocationRoot.append(watcherSection);
+   const capacity=data.capacity&&typeof data.capacity==="object"?data.capacity:{};
    const summary=document.createElement("p");summary.className="muted";
-   summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+watcherEvents.length+" watcher identities · "+(data.retained??records.length)+" retained. Automatic replay: disabled.";
+   summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+watcherEvents.length+" watcher identities · "+(data.retained??records.length)+" / "+(capacity.maximum_records??"unknown")+" journal records. Automatic replay: disabled.";
    invocationRoot.append(summary);
+   if(Number.isInteger(capacity.idempotency_limit)){
+    const quota=document.createElement("p");quota.className="muted";
+    quota.textContent="Durable idempotency quota: "+(capacity.idempotency_records??0)+" / "+capacity.idempotency_limit+" protected identities · ordinary-action reserve: "+(capacity.ordinary_available??0)+" free slot(s) of "+(capacity.ordinary_reserved??0)+".";
+    invocationRoot.append(quota);
+    if(capacity.idempotency_quota_exhausted===true){
+     const warning=document.createElement("p");warning.className="warning";warning.setAttribute("role","alert");
+     warning.textContent="The idempotency quota is full. New idempotent watcher deliveries are blocked, but reserved journal capacity remains available for ordinary native actions. Existing identities are retained and no event is replayed.";
+     invocationRoot.append(warning);
+    }
+   }
    for(const item of interrupted){
     const row=document.createElement("div");row.className="card";row.style.margin="8px 0";
     const heading=document.createElement("strong");heading.textContent="Action "+item.action_id;row.append(heading);
