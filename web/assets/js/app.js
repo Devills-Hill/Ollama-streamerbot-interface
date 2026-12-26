@@ -1796,16 +1796,34 @@ function renderNativeTwitchEventSub(runtime){
   "Optional retry state:",...(retryLines.length?retryLines:["  none"])
  ].join("\n");
 }
+const nativeEventSubRetryRequests=new Set();
+function nativeEventSubRetryKey(family,eventType,requiredChat){
+ return requiredChat?"required-chat":family?(eventType?"event:"+family+":"+eventType:"family:"+family):"all-optional";
+}
 async function scheduleNativeEventSubRetry(family,eventType,requiredChat=false){
- const status=$("twitch-eventsub-retry-status");if(status)status.textContent="Scheduling retry…";
+ const key=nativeEventSubRetryKey(family,eventType,requiredChat);
+ if(nativeEventSubRetryRequests.has(key))return;
+ nativeEventSubRetryRequests.add(key);
+ const status=$("twitch-eventsub-retry-status");
+ const controls=[$("twitch-eventsub-retry-all"),$("twitch-eventsub-retry-required"),...Array.from($("twitch-eventsub-subscriptions")?.querySelectorAll("[data-eventsub-retry]")||[])];
+ const matching=button=>requiredChat?button.id==="twitch-eventsub-retry-required":button.id==="twitch-eventsub-retry-all"||button.dataset.family===family&&(!eventType||button.dataset.eventType===eventType);
+ const affected=controls.filter(matching);
+ const prior=affected.map(button=>button.disabled);
+ affected.forEach(button=>{button.disabled=true;if(button.id==="twitch-eventsub-retry-required")button.textContent="Retry queued…";else if(button.dataset.eventsubRetry)button.textContent="Retry queued…";else button.textContent="Scheduling…";});
+ if(status)status.textContent="Scheduling retry…";
  try{
   const body={};if(family)body.family=family;if(eventType)body.event_type=eventType;if(requiredChat)body.required_chat=true;
   const result=await api("/api/v1/twitch/eventsub/retry",{method:"POST",body:JSON.stringify(body)});
   const retry=result&&result.retry;
   if(!retry||typeof retry.scheduled!=="number")throw new Error("The server returned an invalid retry result.");
   if(status)status.textContent=retry.scheduled?(requiredChat?"Scheduled required chat subscription recovery.":"Scheduled "+retry.scheduled+" optional subscription retry/ies."):(retry.reason||"No unavailable subscriptions matched.");
-  await refreshRuntime();
- }catch(error){if(status)status.textContent="Retry could not be scheduled: "+error.message}
+ }catch(error){
+  if(status)status.textContent=error.status===409?"Retry conflict: "+error.message+" Refreshing the current recovery state.":"Retry could not be scheduled: "+error.message;
+ }finally{
+  nativeEventSubRetryRequests.delete(key);
+  affected.forEach((button,index)=>{if(button.isConnected)button.disabled=prior[index]});
+  try{await refreshRuntime()}catch(error){if(status)status.textContent+=(status.textContent?" ":"")+"Could not refresh EventSub state: "+error.message}
+ }
 }
 function renderRuntime(runtime){renderNativeTwitchEventSub(runtime);renderOutputDiagnostics(runtime);renderProviderRegistryHealth(runtime);renderProviderCapabilities(runtime);const connected=runtime.connected;const running=runtime.running;lastRuntimeRunning=running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("
 
