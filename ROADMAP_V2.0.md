@@ -4263,3 +4263,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 watcher ledger pathname-permission revalidation — implemented, untested:** checkpoint and outbox readers now repeat POSIX runtime-user ownership and private-mode checks on the pathname object after the descriptor read, in addition to the existing no-follow inode-identity, regular-file and single-link checks. This ensures the pathname still identifies a private file at the end of validation, rather than relying only on metadata captured before reading. It remains a load-time check and cannot prevent later hostile directory mutation. No repair, replay or pruning. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 watcher checkpoint canonical-path validation — implemented, untested:** persisted checkpoint source and entry paths must now already be in canonical sandbox-relative form. The loader rejects backslash-separated aliases and paths that would be changed by whitespace trimming or separator normalization, rather than validating a normalized interpretation while retaining the original string for prefix comparisons. This keeps source containment checks and subsequent scan/event path identities aligned. Invalid evidence fails closed; no repair, replay or pruning. No tests/builds/compilation/browser checks were run.
