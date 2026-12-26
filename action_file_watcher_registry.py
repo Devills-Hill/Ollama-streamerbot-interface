@@ -149,7 +149,7 @@ class FileWatcherRegistry:
 
     def import_legacy_triggers(self, definitions: Any, expected_revision: Any) -> dict[str, Any]:
         """Import enabled trigger-derived watcher sources without changing actions."""
-        if type(expected_revision) is not int or expected_revision < 0:
+        if type(expected_revision) is not int or not 0 <= expected_revision <= MAX_REVISION:
             raise ValueError("Expected watcher registry revision is invalid.")
         if not isinstance(definitions, dict) or not isinstance(definitions.get("actions"), list):
             raise ValueError("Legacy action definitions are invalid.")
@@ -219,7 +219,7 @@ class FileWatcherRegistry:
                 imported += 1
             if imported == 0:
                 return {**document, "imported": 0, "skipped": skipped}
-            updated = {"schema_version": 1, "revision": document["revision"] + 1,
+            updated = {"schema_version": 1, "revision": self._next_revision(document["revision"]),
                        "watchers": sorted(watchers, key=lambda item: (item["name"].casefold(), item["id"]))}
             self._write_locked(updated)
             return {**updated, "imported": imported, "skipped": skipped}
@@ -227,7 +227,7 @@ class FileWatcherRegistry:
     def delete(self, watcher_id: Any, expected_revision: Any) -> dict[str, Any]:
         if not isinstance(watcher_id, str) or not _ID_RE.fullmatch(watcher_id):
             raise ValueError("Watcher ID is invalid.")
-        if type(expected_revision) is not int or expected_revision < 0:
+        if type(expected_revision) is not int or not 0 <= expected_revision <= MAX_REVISION:
             raise ValueError("Expected watcher registry revision is invalid.")
         with self._lock:
             document = self._read_locked()
@@ -236,6 +236,6 @@ class FileWatcherRegistry:
             watchers = [item for item in document["watchers"] if item["id"] != watcher_id]
             if len(watchers) == len(document["watchers"]):
                 raise KeyError(watcher_id)
-            updated = {"schema_version": 1, "revision": document["revision"] + 1, "watchers": watchers}
+            updated = {"schema_version": 1, "revision": self._next_revision(document["revision"]), "watchers": watchers}
             self._write_locked(updated)
             return updated
