@@ -751,11 +751,16 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     display_name = event.get("chatter_user_name")
     broadcaster_login = event.get("broadcaster_user_login")
     broadcaster_name = event.get("broadcaster_user_name")
-    if not isinstance(actor_id, str) or not actor_id or len(actor_id) > 256:
+    if (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in actor_id)):
         raise TwitchEventSubError("EventSub chatter identity is invalid.")
+    # Twitch's channel.chat.message v1 event contract requires both participant
+    # login/display-name pairs. Treating them as optional silently drops common
+    # Twitch identity variables and makes incomplete provider payloads look valid.
     for value in (login, display_name, broadcaster_login, broadcaster_name):
-        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
-            raise TwitchEventSubError("EventSub chat participant profile is invalid.")
+        if (not isinstance(value, str) or not value.strip() or len(value) > 256
+                or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+            raise TwitchEventSubError("EventSub chat participant profile is incomplete or invalid.")
     color = event.get("color")
     if color is not None and (not isinstance(color, str) or len(color) > 16
                               or (color and (len(color) != 7 or not color.startswith("#")
