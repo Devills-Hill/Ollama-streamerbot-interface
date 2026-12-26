@@ -343,11 +343,14 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
         normalized_frame, broadcaster_user_id=broadcaster_user_id,
         allow_status_updates=True,
     )
+    updated_at = _validated_eventsub_timestamp(
+        metadata.get("message_timestamp"), "reward redemption update",
+    )
     return NormalizedEvent(
         provider=event.provider, platform=event.platform,
         event_type="channel.reward_redemption_update",
         channel_id=event.channel_id, account_id=event.account_id, actor_id=event.actor_id,
-        occurred_at=event.occurred_at, delivery_id=event.delivery_id,
+        occurred_at=updated_at, delivery_id=event.delivery_id,
         data=dict(event.data),
     )
 
