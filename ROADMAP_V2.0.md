@@ -6011,3 +6011,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native Twitch user-profile quick-add schema parity — implemented, untested:** the dashboard quick-add now supplies a non-empty login default when Step value is blank, so a newly added profile lookup satisfies the strict exactly-one-login-or-user-ID schema instead of failing validation on save. Creators can replace the default with the intended Twitch login or numeric user ID. Added a focused editor regression. No tests, build, browser or live Twitch checks were run.
+
+
+**2026-12-26 Native Twitch follow-age output namespace parity — implemented, untested:** follow-age now publishes its success/failure flag under the configured output prefix (prefix + Found) as well as retaining the legacy followAgeFound alias. Added a focused runtime regression for a custom prefix. Test added; not executed.
