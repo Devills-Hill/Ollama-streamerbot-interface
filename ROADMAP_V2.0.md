@@ -6082,3 +6082,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Atomic EventSub session publication
 - Session generation, active session ID and session-scoped recovery/capability resets are now published under the status lock before subscription work begins. This prevents retry APIs and diagnostics from observing a partially transitioned session, including when required subscription setup fails. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-26 — EventSub subscription readiness gate
+- Manual recovery requests are now rejected until all initial session subscriptions have completed. Session transitions clear readiness atomically and publish readiness only after subscription setup succeeds, preventing retry scheduling against partially initialized session state. Focused regression added; tests not executed.
