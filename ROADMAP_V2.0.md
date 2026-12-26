@@ -1,4 +1,7 @@
 
+## 2026-12-26 — Twitch notification admission health
+- EventSub connection health now degrades when local notification callbacks fail or the bounded runtime queue rejects notifications. Callback failures take precedence over generic rejection counts, and the operator guidance explicitly notes Twitch does not replay these deliveries after reconnect. Added focused diagnostics regressions; tests added but not executed.
+
 ## 2026-12-26 — Event-roll atomic persistence cleanup
 - Removed a duplicate parent-directory fsync from event-roll cache writes. Each persisted event-roll update now syncs the temporary file once and the containing directory once after atomic replacement. Added a focused regression asserting exactly those two sync operations; test added but not executed.
 
