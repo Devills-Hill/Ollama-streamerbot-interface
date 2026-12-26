@@ -1042,6 +1042,69 @@ class ActionInvocationJournal:
                 directory_fd = -1
                 os.close(closing_directory_fd)
 
+    def list_archive_only_invocations(self, *, limit: int = 100) -> dict[str, Any]:
+        """Return a bounded, read-only view of verified archive-only invocation evidence."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 200:
+            raise ValueError("Archive history limit must be between 1 and 200.")
+        if self.idempotency_archive_path is None:
+            return {
+                "status": "not_configured", "configured": False,
+                "records": [], "total": 0, "returned": 0,
+                "retention_authorized": False, "replayed": False,
+                "records_removed": 0,
+            }
+        with self._guard():
+            journal = self._read()
+            directory_fd = self._open_configured_idempotency_archive_directory()
+            try:
+                archive = self._read_configured_idempotency_archive(
+                    directory_fd=directory_fd
+                )
+                verification = self.verify_idempotency_archive(
+                    archive, _journal_document=journal
+                )
+                if verification.get("status") != "verified":
+                    raise ValueError(
+                        "Configured idempotency archive is incomplete against the active journal."
+                    )
+                active_keys = {
+                    item.get("idempotency_key") for item in journal["records"]
+                    if item.get("idempotency_key")
+                }
+                history = []
+                for archived in archive["records"]:
+                    if archived["idempotency_key"] in active_keys:
+                        continue
+                    item = dict(archived)
+                    item["recovered_from_archive"] = True
+                    if item["status"] in {"pending", "running"}:
+                        item["archived_status"] = item["status"]
+                        item["status"] = "interrupted"
+                        item["recovery_reason"] = "archive_only_execution_outcome_unknown"
+                    history.append(item)
+                history.sort(
+                    key=lambda item: (item["created_at"], item["idempotency_key"]),
+                    reverse=True,
+                )
+                total = len(history)
+                return {
+                    "status": "verified",
+                    "configured": True,
+                    "records": history[:limit],
+                    "total": total,
+                    "returned": min(total, limit),
+                    "truncated": total > limit,
+                    "source_journal_revision": archive["source_journal_revision"],
+                    "current_journal_revision": journal["revision"],
+                    "retention_authorized": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                }
+            finally:
+                closing_directory_fd = directory_fd
+                directory_fd = -1
+                os.close(closing_directory_fd)
+
     def export_idempotency_archive(self) -> dict[str, Any]:
         """Build a verifiable, read-only archive of retained idempotency tombstones.
 
