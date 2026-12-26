@@ -1355,26 +1355,32 @@ function renderNativeTwitchEventSub(runtime){
     const recovered=selectedRecords.filter(record=>record.result==="recovered").length;
     const failed=selectedRecords.length-recovered;
     const families=[...new Set(selectedRecords.map(record=>record.family))].sort();
-    const preview=[
-     "Review EventSub recovery import",
-     "Mode: "+(mergeMode?"Merge and skip duplicates":"Replace imported history"),
-     "Records in file: "+clean.length,
-     "Records selected: "+selectedRecords.length,
-     "Recovered: "+recovered+" · Failed: "+failed,
-     "Date range: "+firstDate+" — "+lastDate,
-     "Families ("+families.length+"): "+(families.slice(0,8).join(", ")||"None")+(families.length>8?", …":""),
-     "Event types: "+[...new Set(selectedRecords.map(record=>record.event_type))].sort().join(", "),
-     "Outcomes: "+[...selectedOutcomes].join(", "),
-     "Duplicates to skip: "+duplicates,
-     "New records: "+unique.length,
-     "Final imported records: "+Math.min(128,combined.length),
-     "Oldest records trimmed by 128-record cap: "+dropped,
-     "",
-     "Live server history will not be changed.",
-     "",
-     "Import these records?"
-    ].join("\\n");
-    if(!window.confirm(preview))return;
+    const confirmed=await new Promise(resolve=>{
+     const dialog=document.createElement("dialog");dialog.className="eventsub-import-dialog";
+     const panel=document.createElement("section");panel.className="stack";
+     const title=document.createElement("h3");title.textContent="Review EventSub recovery import";panel.appendChild(title);
+     const subtitle=document.createElement("p");subtitle.className="muted";subtitle.textContent=(mergeMode?"Merge and skip duplicates":"Replace imported history")+" · "+file.name;panel.appendChild(subtitle);
+     const metrics=document.createElement("dl");metrics.className="eventsub-import-preview";
+     const metric=(label,value)=>{const term=document.createElement("dt");term.textContent=label;const detail=document.createElement("dd");detail.textContent=String(value);metrics.append(term,detail);};
+     metric("Records in file",clean.length);metric("Records selected",selectedRecords.length);
+     metric("Recovered / failed",recovered+" / "+failed);metric("Date range",firstDate+" — "+lastDate);
+     metric("Families",families.join(", ")||"None");
+     metric("Event types",[...new Set(selectedRecords.map(record=>record.event_type))].sort().join(", "));
+     metric("Outcomes",[...selectedOutcomes].join(", "));
+     metric("Duplicates to skip",duplicates);metric("New records",unique.length);
+     metric("Final imported records",Math.min(128,combined.length));metric("Oldest records trimmed",dropped);
+     panel.appendChild(metrics);
+     const warning=document.createElement("p");warning.className="muted";warning.textContent="Imported records remain browser-local. Live server history will not be changed.";panel.appendChild(warning);
+     const actions=document.createElement("div");actions.className="row";
+     const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancel";
+     const apply=document.createElement("button");apply.type="button";apply.textContent="Import "+unique.length+" records";apply.disabled=unique.length===0&&!(!mergeMode&&selectedRecords.length===0);
+     cancel.addEventListener("click",()=>dialog.close("cancel"));
+     apply.addEventListener("click",()=>dialog.close("apply"));
+     actions.append(cancel,apply);panel.appendChild(actions);dialog.appendChild(panel);document.body.appendChild(dialog);
+     dialog.addEventListener("close",()=>{const accepted=dialog.returnValue==="apply";dialog.remove();resolve(accepted);},{once:true});
+     if(typeof dialog.showModal==="function")dialog.showModal();else{dialog.setAttribute("open","");}
+    });
+    if(!confirmed)return;
     window._eventSubImportedRecoveryHistory=combined.slice(-128);
     window._eventSubRecoveryImportNotice=(mergeMode?"Merged ":"Replaced with ")+unique.length+" new records; skipped "+duplicates+" duplicates"+(dropped?" and trimmed "+dropped+" oldest records":"")+". Live server history was not changed.";
     try{window.localStorage.setItem(importedHistoryStorageKey,JSON.stringify(window._eventSubImportedRecoveryHistory));}
