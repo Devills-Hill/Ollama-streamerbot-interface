@@ -658,10 +658,11 @@ class NativeTwitchProviderAdapter:
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
                         consecutive_failures=0, last_result=dict(result),
                     )
-                try:
-                    self.on_status("redemption_reconciliation", result)
-                except BaseException:
-                    pass
+                if not self._redemption_reconcile_stop.is_set():
+                    try:
+                        self.on_status("redemption_reconciliation", result)
+                    except BaseException:
+                        pass
             except Exception as exc:
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
@@ -673,10 +674,11 @@ class NativeTwitchProviderAdapter:
                         consecutive_failures=min(1_000_000_000, health["consecutive_failures"] + 1),
                         last_result={"error": "PermissionError" if isinstance(exc, PermissionError) else type(exc).__name__},
                     )
-                try:
-                    self.on_status("redemption_reconciliation_degraded", type(exc).__name__)
-                except BaseException:
-                    pass
+                if not self._redemption_reconcile_stop.is_set():
+                    try:
+                        self.on_status("redemption_reconciliation_degraded", type(exc).__name__)
+                    except BaseException:
+                        pass
 
     def redemption_reconciliation_health(self) -> dict:
         with self._redemption_reconcile_lock:
