@@ -1070,6 +1070,18 @@ function renderNativeTwitchEventSub(runtime){
  }
  state.className="status "+(data.state==="connected"?"ok":(["authorization_error","authorization_revoked","stopped"].includes(data.state)?"bad":"loading"));
  const families=data.optional_subscription_status&&typeof data.optional_subscription_status==="object"?data.optional_subscription_status:{};
+ const inventory=data.subscription_inventory&&typeof data.subscription_inventory==="object"?data.subscription_inventory:{};
+ const inventoryRoot=$("twitch-eventsub-inventory");
+ if(inventoryRoot){
+  const desired=Number.isSafeInteger(inventory.desired)&&inventory.desired>=0?inventory.desired:0;
+  const enabled=Number.isSafeInteger(inventory.enabled)&&inventory.enabled>=0?inventory.enabled:0;
+  const unavailableCount=Number.isSafeInteger(inventory.unavailable)&&inventory.unavailable>=0?inventory.unavailable:0;
+  const unknown=Number.isSafeInteger(inventory.unknown)&&inventory.unknown>=0?inventory.unknown:0;
+  const revocations=Number.isSafeInteger(inventory.revocations_observed)&&inventory.revocations_observed>=0?inventory.revocations_observed:0;
+  inventoryRoot.textContent="Subscriptions: "+enabled+"/"+desired+" enabled · "+unavailableCount+" unavailable · "+unknown+" unknown";
+  inventoryRoot.className="status "+(unavailableCount>0?"bad":unknown>0?"warning":desired>0&&enabled===desired?"ok":"loading");
+  inventoryRoot.title=revocations+" revocations observed in the retained diagnostic window. "+(unavailableCount?"Retry unavailable subscriptions or resolve the reported authorization issue.":unknown?"Some desired subscription states have not yet been confirmed.":"All desired subscriptions are enabled.");
+ }
  const retryDetails=data.optional_subscription_retry_details&&typeof data.optional_subscription_retry_details==="object"?data.optional_subscription_retry_details:{};
  const sessionRecoveryHistory=Array.isArray(data.optional_recovery_history)?data.optional_recovery_history.slice(-32):[];
  const lifetimeRecoveryHistory=Array.isArray(data.optional_recovery_history_archive)?data.optional_recovery_history_archive.slice(-128):sessionRecoveryHistory;
