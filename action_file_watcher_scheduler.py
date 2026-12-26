@@ -287,6 +287,17 @@ class NativeActionFileWatcherScheduler:
                 raise
             return False
 
+    def export_outbox(self) -> dict[str, Any]:
+        """Return a checksummed, read-only snapshot for off-host retention."""
+        with self._lock:
+            records = [dict(self._outbox_records[key]) for key in sorted(self._outbox_records)]
+            payload = {"schema_version": 1, "source_revision": self._outbox_revision,
+                       "exported_at_ns": time.time_ns(), "record_count": len(records),
+                       "records": records}
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                   ensure_ascii=True).encode("utf-8")
+            return {**payload, "sha256": hashlib.sha256(canonical).hexdigest()}
+
     def review_unknown_outcome(self, event_id: str, confirmation: str) -> dict[str, Any]:
         """Record operator review without asserting delivery or authorizing replay."""
         if confirmation != "ACKNOWLEDGE_UNKNOWN_WITHOUT_REPLAY":
