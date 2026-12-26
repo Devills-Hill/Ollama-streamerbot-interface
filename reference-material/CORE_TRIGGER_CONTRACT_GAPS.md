@@ -1,3 +1,5 @@
+**2026-12-26 watcher scan descriptor inheritance hardening — implemented, untested:** descriptor-relative opens used while resolving sandbox paths and recursively scanning child directories now request close-on-exec. This limits unintended descriptor inheritance by subprocesses without changing Core watcher event semantics or filesystem scope. Code commit: 0151d36e79324c282d8883293d6eaa93f8db0909. Tests/builds remain deferred.
+
 **2026-12-26 watcher registry durability reporting — implemented, untested:** atomic registry replacement followed by a failed directory open/`fsync` is now reported as an ambiguous outcome rather than normal success. The replacement may already be visible, so callers are instructed to reload before retrying; no rollback or false durability guarantee is claimed. Code commit: 2f447464305c1d185a51b848e8f59ab02f848616.
 
 **2026-12-26 watcher registry revision-boundary completion — implemented, untested:** all three registry mutation paths (save, legacy import, delete) now share bounded expected-revision validation and overflow-safe revision increments. Follow-up commit: 4526dd36d28132a3ffd23aed1e33737a11482e2d.
