@@ -1,0 +1,1337 @@
+"""Native Twitch provider adapter composing EventSub input and Helix chat output."""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Callable
+import re
+import threading
+import time
+from urllib.parse import urlencode
+
+import requests
+
+from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, OutboundMessage,
+                                ProviderIdentity, ProviderLifecycleState, ProviderResourceIdentity)
+from twitch_chat_sender import TwitchChatSender
+from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
+                             STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE,
+                             AD_BREAK_BEGIN_TYPE)
+from twitch_user_oauth import TwitchUserOAuthClient
+from twitch_credentials import read_twitch_credentials
+from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
+from twitch_http import read_bounded_json
+
+SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/subscriptions"
+FOLLOWERS_URL = "https://api.twitch.tv/helix/channels/followers"
+
+
+def _twitch_resource_key(account_id: str, resource_type: str, resource_id: str) -> str:
+    """Return a canonical provider-neutral key for a Twitch-owned resource."""
+    return ProviderResourceIdentity(
+        provider="twitch", platform="twitch", account_id=account_id,
+        resource_type=resource_type, resource_id=resource_id,
+    ).key
+
+
+def _runtime_actor_identity(event: NormalizedEvent, expected_user_id: str) -> dict | None:
+    """Expose stable actor identity only when event and payload identities agree."""
+    identity = event.actor_identity
+    if identity is None or identity.user_id != expected_user_id:
+        return None
+    return {
+        "provider": identity.provider,
+        "platform": identity.platform,
+        "account_id": identity.account_id,
+        "actor_id": identity.user_id,
+        "key": identity.key,
+    }
+
+
+def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
+    """Map reviewed Twitch chat and lifecycle contracts into the runtime event envelope."""
+    if not isinstance(event, NormalizedEvent):
+        raise TypeError("event must be a NormalizedEvent.")
+    if event.provider != "twitch" or event.platform != "twitch":
+        raise ValueError("Only normalized Twitch events are supported.")
+    if event.account_id is not None and event.account_id != event.channel_id:
+        raise ValueError("Normalized Twitch event account does not match its broadcaster channel.")
+    if event.event_type == AD_BREAK_BEGIN_TYPE:
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch ad-break event has an invalid broadcaster identity.")
+        duration = data.get("duration_seconds")
+        automatic = data.get("is_automatic")
+        started_at = data.get("started_at")
+        if (isinstance(duration, bool) or not isinstance(duration, int)
+                or not 0 <= duration <= 86400 or not isinstance(automatic, bool)
+                or not isinstance(started_at, str) or not started_at.strip()):
+            raise ValueError("Normalized Twitch ad-break event is incomplete.")
+        requester = {
+            "id": data.get("requester_user_id"),
+            "login": data.get("requester_user_login"),
+            "name": data.get("requester_user_name"),
+        }
+        requester_identity = _runtime_actor_identity(event, requester.get("id"))
+        if requester_identity is not None:
+            requester["identity"] = requester_identity
+        broadcaster = {
+            "id": event.channel_id,
+            "login": data.get("broadcaster_user_login"),
+            "name": data.get("broadcaster_user_name"),
+        }
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "AdBreakStarting",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "lengthSeconds": duration, "isAutomatic": automatic,
+                "createdAt": started_at, "requestor": requester,
+                "broadcaster": broadcaster,
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id},
+            },
+        }
+    if event.event_type == "channel.follow":
+        data = event.data
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch follow event has an invalid broadcaster identity.")
+        user_id, login, display = data.get("user_id"), data.get("user_login"), data.get("user_name")
+        if not all(isinstance(value, str) and value.strip() for value in (user_id, login, display)):
+            raise ValueError("Normalized Twitch follow event has incomplete follower identity.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "Follow",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "user": {"userId": user_id, "userLogin": login, "userName": display, **({"identity": _runtime_actor_identity(event, user_id)} if _runtime_actor_identity(event, user_id) is not None else {})},
+                "followed_at": data.get("followed_at"),
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id},
+            },
+        }
+    if event.event_type == "channel.raid":
+        data = event.data
+        if data.get("to_broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch raid event has an invalid target broadcaster.")
+        source_id = data.get("from_broadcaster_user_id")
+        source_login = data.get("from_broadcaster_user_login")
+        source_name = data.get("from_broadcaster_user_name")
+        viewers = data.get("viewers")
+        if (not all(isinstance(value, str) and value.strip()
+                    for value in (source_id, source_login, source_name))
+                or isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0):
+            raise ValueError("Normalized Twitch raid event has incomplete source identity or viewer count.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "Raid",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "from_broadcaster": {"userId": source_id, "userLogin": source_login, "userName": source_name, **({"identity": _runtime_actor_identity(event, source_id)} if _runtime_actor_identity(event, source_id) is not None else {})},
+                "to_broadcaster": {
+                    "userId": event.channel_id,
+                    "userLogin": data.get("to_broadcaster_user_login"),
+                    "userName": data.get("to_broadcaster_user_name"),
+                },
+                "to_broadcaster_login": data.get("to_broadcaster_user_login"),
+                "to_broadcaster_name": data.get("to_broadcaster_user_name"),
+                "viewers": viewers,
+                "shared_chat": data.get("shared_chat", False) is True,
+                "raid_notice_type": data.get("raid_notice_type"),
+                "source_broadcaster": (
+                    {"userId": data.get("source_broadcaster_user_id"),
+                     "userLogin": data.get("source_broadcaster_user_login"),
+                     "userName": data.get("source_broadcaster_user_name")}
+                    if isinstance(data.get("source_broadcaster_user_id"), str)
+                    and isinstance(data.get("source_broadcaster_user_login"), str)
+                    and isinstance(data.get("source_broadcaster_user_name"), str)
+                    else None
+                ),
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id, "channel_id": event.channel_id, "account_id": event.account_id},
+            },
+        }
+    if event.event_type == "channel.reward_redemption_update":
+        mapped = normalized_twitch_event_to_runtime(NormalizedEvent(
+            provider=event.provider, platform=event.platform,
+            event_type="channel.reward_redemption", channel_id=event.channel_id,
+            account_id=event.account_id, actor_id=event.actor_id, occurred_at=event.occurred_at,
+            delivery_id=event.delivery_id, data=event.data,
+        ))
+        mapped["type"] = "RewardRedemptionUpdate"
+        mapped["data"]["meta"]["event_type"] = "channel.reward_redemption_update"
+        return mapped
+    if event.event_type == "channel.reward_redemption":
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch reward redemption has an invalid broadcaster identity.")
+        user_id, login, display = data.get("user_id"), data.get("user_login"), data.get("user_name")
+        reward = data.get("reward")
+        if (not all(isinstance(value, str) and value.strip() for value in (user_id, login, display))
+                or not isinstance(reward, dict)):
+            raise ValueError("Normalized Twitch reward redemption is incomplete.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "RewardRedemption",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "redemption": data,
+                "user": {
+                    "userId": user_id, "userLogin": login, "userName": display,
+                    **({"identity": _runtime_actor_identity(event, user_id)}
+                       if _runtime_actor_identity(event, user_id) is not None else {}),
+                },
+                "reward": dict(reward),
+                "user_input": data.get("user_input", ""),
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id},
+            },
+        }
+    if event.event_type in {
+        "channel.subscribe", "channel.subscription.gift",
+        "channel.subscription.message", "channel.subscription.end",
+    }:
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch subscription event has an invalid broadcaster identity.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": "Subscription",
+            "delivery_id": event.delivery_id,
+            "data": {
+                "subscription": {
+                    **data,
+                    **({"actor_identity": _runtime_actor_identity(event, data.get("user_id"))}
+                       if _runtime_actor_identity(event, data.get("user_id")) is not None else {}),
+                },
+                "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                         "channel_id": event.channel_id, "account_id": event.account_id, "event_type": event.event_type},
+            },
+        }
+    if event.event_type in STREAM_EVENT_TYPES:
+        expected = "StreamOnline" if event.event_type == STREAM_ONLINE_TYPE else "StreamOffline"
+        if event.data.get("broadcaster_user_id") != event.channel_id:
+            raise ValueError("Normalized Twitch lifecycle event has an invalid broadcaster identity.")
+        return {
+            "timestamp": event.occurred_at, "source": "Twitch", "type": expected,
+            "delivery_id": event.delivery_id,
+            "data": {"meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                              "channel_id": event.channel_id, "account_id": event.account_id},
+                     "stream": dict(event.data)},
+        }
+    if event.event_type != "channel.chat.message":
+        raise ValueError("Unsupported normalized Twitch event type.")
+    data = event.data
+    text = data.get("message")
+    user_id = data.get("user_id")
+    login = data.get("user_login")
+    display_name = data.get("user_name")
+    if not isinstance(text, str) or not text.strip() or not isinstance(user_id, str) or not user_id:
+        raise ValueError("Normalized Twitch chat event is incomplete.")
+    if login is not None and not isinstance(login, str):
+        raise ValueError("Normalized Twitch login is invalid.")
+    if display_name is not None and not isinstance(display_name, str):
+        raise ValueError("Normalized Twitch display name is invalid.")
+    user = {"userId": user_id}
+    if login:
+        user["userLogin"] = login
+    if display_name:
+        user["userName"] = display_name
+    roles = data.get("roles", [])
+    allowed_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+    if (not isinstance(roles, list) or len(roles) > 16
+            or any(not isinstance(role, str) or role not in allowed_roles for role in roles)):
+        raise ValueError("Normalized Twitch chat roles are invalid.")
+    # Canonicalize role evidence once at the provider boundary. Preserve only
+    # the supported lower-case Twitch role vocabulary and remove duplicates;
+    # absent roles remain an empty list and never imply subscriber privileges.
+    user["roles"] = sorted(set(roles))
+    actor_identity = _runtime_actor_identity(event, user_id)
+    if actor_identity is not None:
+        user["identity"] = actor_identity
+    return {
+        "timestamp": event.occurred_at,
+        "source": "Twitch",
+        "type": "ChatMessage",
+        "delivery_id": event.delivery_id,
+        "data": {
+            "message": {"text": text},
+            "user": user,
+            "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                     "channel_id": event.channel_id, "account_id": event.account_id},
+        },
+    }
+
+
+class NativeTwitchProviderAdapter:
+    """Provider lifecycle boundary; callbacks must enqueue and return promptly."""
+
+    PROVIDER_KEY = "twitch"
+
+    def __init__(
+        self,
+        *,
+        data_dir,
+        broadcaster_user_id: str,
+        on_event: Callable[[NormalizedEvent], None],
+        on_status=None,
+        oauth_client: TwitchUserOAuthClient | None = None,
+        broadcaster_oauth_client=None,
+        subscription_client=None,
+        websocket_client=None,
+        chat_sender=None,
+        moderation_oauth_client=None,
+        moderation_client=None,
+    ):
+        if not isinstance(broadcaster_user_id, str) or not broadcaster_user_id.strip() or len(broadcaster_user_id) > 256:
+            raise ValueError("A verified Twitch broadcaster user ID is required.")
+        if not callable(on_event):
+            raise ValueError("A normalized event callback is required.")
+        self.data_dir = data_dir
+        self.broadcaster_user_id = broadcaster_user_id.strip()
+        self.on_event = on_event
+        self.on_status = on_status or (lambda _state, _detail="": None)
+        self.oauth = oauth_client or TwitchUserOAuthClient(data_dir)
+        self.broadcaster_oauth = broadcaster_oauth_client
+        credentials = read_twitch_credentials(data_dir)
+        if credentials is None:
+            raise ValueError("Twitch application credentials are not configured.")
+        self.client_id = credentials["client_id"]
+        self._subscription_client = subscription_client or TwitchEventSubSubscriptionClient(
+            self.client_id, self.oauth
+        )
+        self._broadcaster_subscription_client = None
+        self._chat_sender = chat_sender or TwitchChatSender(
+            self.client_id, self.oauth, self.broadcaster_user_id
+        )
+        self._moderation_oauth = moderation_oauth_client
+        self._moderation_client = moderation_client or (
+            TwitchModerationClient(data_dir, self.broadcaster_user_id, moderation_oauth_client)
+            if moderation_oauth_client is not None else None
+        )
+        self._websocket = websocket_client
+        self._reward_catalog_lock = threading.RLock()
+        self._reward_catalog_cache: list[dict] = []
+        self._reward_catalog_cached_at = 0.0
+        self._lifecycle_reporter = None
+        self._identity = ProviderIdentity(
+            provider=self.PROVIDER_KEY,
+            platform="twitch",
+            account_id=self.broadcaster_user_id,
+        )
+
+    @property
+    def identity(self) -> ProviderIdentity:
+        return self._identity
+
+    def _receive_normalized_event(self, event: NormalizedEvent) -> None:
+        """Admit only events belonging to this adapter's verified broadcaster account."""
+        if (not isinstance(event, NormalizedEvent)
+                or event.provider != self.PROVIDER_KEY
+                or event.platform != "twitch"
+                or event.account_id != self.broadcaster_user_id
+                or event.channel_id != self.broadcaster_user_id):
+            return
+        self.on_event(event)
+
+    @property
+    def is_connected(self) -> bool:
+        # Lifecycle readiness is deliberately stricter than transport-worker
+        # liveness. Reconnecting/handoff means the worker still exists, but
+        # the provider is not currently ready to accept event/output work.
+        return self._websocket is not None and self._websocket.state == "connected"
+
+    @property
+    def state(self) -> str:
+        return self._websocket.state if self._websocket is not None else "stopped"
+
+    def diagnostics(self) -> dict[str, object]:
+        """Expose only the EventSub client's bounded operational counters."""
+        websocket = self._websocket
+        diagnostic_reader = getattr(websocket, "diagnostics", None)
+        if not callable(diagnostic_reader):
+            return {
+                "transport": "eventsub",
+                "state": "unavailable",
+                "worker_alive": False,
+                "registered_socket_count": 0,
+                "pending_socket_close_count": 0,
+                "socket_close_error_count": 0,
+                "socket_close_error": "",
+                "socket_close_error_types": [],
+                "shutdown_detail": "none",
+            }
+        try:
+            snapshot = diagnostic_reader()
+        except BaseException:
+            return {
+                "transport": "eventsub",
+                "state": "unavailable",
+                "worker_alive": False,
+                "registered_socket_count": 0,
+                "pending_socket_close_count": 0,
+                "socket_close_error_count": 0,
+                "socket_close_error": "",
+                "socket_close_error_types": [],
+                "shutdown_detail": "diagnostics_unavailable",
+            }
+        if not isinstance(snapshot, dict):
+            snapshot = {}
+        state = snapshot.get("state")
+        if state not in {"connecting", "awaiting_welcome", "subscribing", "connected",
+                         "reconnecting", "stopping", "stopped",
+                         "authorization_revoked", "authorization_error"}:
+            state = "unknown"
+        shutdown_detail = snapshot.get("shutdown_detail")
+        if shutdown_detail not in {"socket_close_pending", "socket_close_failed",
+                                   "worker_stopping", "stopped", "none"}:
+            shutdown_detail = "unknown"
+        def bounded_count(name):
+            value = snapshot.get(name)
+            return value if type(value) is int and 0 <= value <= 1024 else 0
+        close_error_count = bounded_count("socket_close_error_count")
+        raw_types = snapshot.get("socket_close_error_types", [])
+        if isinstance(raw_types, (list, tuple)):
+            close_error_types = sorted({
+                item for item in raw_types
+                if isinstance(item, str) and item.isalnum() and len(item) <= 80
+            })[:16]
+        else:
+            close_error_types = []
+        legacy_error = snapshot.get("socket_close_error")
+        if (not isinstance(legacy_error, str) or len(legacy_error) > 80
+                or not legacy_error.isalnum()):
+            legacy_error = ""
+        # A partial/older diagnostic producer may expose only the legacy
+        # scalar. Never let a positive failure count become an empty summary.
+        if close_error_count and not close_error_types:
+            close_error_types = [legacy_error or "UnknownError"]
+        if not close_error_count:
+            close_error_types = []
+            legacy_error = ""
+        elif legacy_error not in close_error_types:
+            legacy_error = close_error_types[0]
+        return {
+            "transport": "eventsub",
+            "state": state,
+            "worker_alive": snapshot.get("worker_alive") is True,
+            "registered_socket_count": bounded_count("registered_socket_count"),
+            "pending_socket_close_count": bounded_count("pending_socket_close_count"),
+            "socket_close_error_count": close_error_count,
+            "socket_close_error": legacy_error,
+            "socket_close_error_types": close_error_types,
+            "shutdown_detail": shutdown_detail,
+            "last_handoff_error": (
+                snapshot.get("last_handoff_error")
+                if isinstance(snapshot.get("last_handoff_error"), str)
+                and snapshot.get("last_handoff_error").isalnum()
+                and len(snapshot.get("last_handoff_error")) <= 80 else ""
+            ),
+            "handoff_failure_count": bounded_count("handoff_failure_count"),
+            "optional_subscription_status": (
+                snapshot.get("optional_subscription_status")
+                if isinstance(snapshot.get("optional_subscription_status"), dict) else {}
+            ),
+            "optional_subscription_retry_state": (
+                snapshot.get("optional_subscription_retry_state")
+                if isinstance(snapshot.get("optional_subscription_retry_state"), dict) else {}
+            ),
+            "broadcaster_subscriptions_status": (
+                snapshot.get("broadcaster_subscriptions_status")
+                if snapshot.get("broadcaster_subscriptions_status") in {
+                    "enabled", "partial", "unavailable", "not_configured"
+                } else "unknown"
+            ),
+            "broadcaster_subscriptions_error": (
+                snapshot.get("broadcaster_subscriptions_error")
+                if isinstance(snapshot.get("broadcaster_subscriptions_error"), str)
+                and len(snapshot.get("broadcaster_subscriptions_error")) <= 160 else ""
+            ),
+            "required_subscription_status": (
+                dict(snapshot.get("required_subscription_status"))
+                if isinstance(snapshot.get("required_subscription_status"), dict) else {
+                    "status": "unknown", "reason": "",
+                }
+            ),
+            "required_chat_retry_state": (
+                dict(snapshot.get("required_chat_retry_state"))
+                if isinstance(snapshot.get("required_chat_retry_state"), dict) else {
+                    "attempts": 0, "status": "unknown",
+                }
+            ),
+            "retry_scheduler": (
+                dict(snapshot.get("retry_scheduler"))
+                if isinstance(snapshot.get("retry_scheduler"), dict) else {
+                    "required_queued": 0, "optional_queued": 0,
+                    "required_next_retry_in": None, "optional_next_retry_in": None,
+                    "metrics": {},
+                }
+            ),
+            "optional_subscription_retry_details": {
+                str(key)[:256]: dict(value)
+                for key, value in list(snapshot.get("optional_subscription_retry_details", {}).items())[:128]
+                if isinstance(key, str) and isinstance(value, dict)
+            } if isinstance(snapshot.get("optional_subscription_retry_details"), dict) else {},
+            "subscription_revocations": [
+                {
+                    "type": item.get("type", "")[:160],
+                    "status": item.get("status", "")[:40],
+                    "family": item.get("family", "")[:80],
+                }
+                for item in snapshot.get("subscription_revocations", [])[-32:]
+                if isinstance(item, dict)
+                and isinstance(item.get("type"), str)
+                and isinstance(item.get("status"), str)
+                and isinstance(item.get("family"), str)
+            ] if isinstance(snapshot.get("subscription_revocations"), list) else [],
+        }
+
+    def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False) -> dict[str, object]:
+        """Schedule optional EventSub repair on the active socket worker."""
+        websocket = self._websocket
+        if websocket is None or websocket.state != "connected":
+            return {"scheduled": 0, "reason": "session_not_active"}
+        retry = getattr(websocket, "retry_optional_subscriptions", None)
+        if not callable(retry):
+            return {"scheduled": 0, "reason": "recovery_unavailable"}
+        result = retry(family=family, event_type=event_type, required_chat=required_chat)
+        return result if isinstance(result, dict) else {
+            "scheduled": 0, "reason": "recovery_unavailable",
+        }
+
+    def set_lifecycle_reporter(self, reporter: Callable[[ProviderLifecycleState], bool]) -> None:
+        """Capture the registry reporter for the next provider lifecycle operation."""
+        if not callable(reporter):
+            raise TypeError("A callable operation-bound lifecycle reporter is required.")
+        self._lifecycle_reporter = reporter
+
+    def connect(self) -> None:
+        status = self.oauth.store.status()
+        bot_user_id = status.get("user_id") if isinstance(status, dict) else None
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if not status.get("connected") or not isinstance(bot_user_id, str) or not bot_user_id:
+            raise RuntimeError("A Twitch bot account must be connected before starting native chat.")
+        from twitch_user_oauth import REQUIRED_CHAT_SCOPES
+        if not REQUIRED_CHAT_SCOPES.issubset(set(scopes)):
+            raise RuntimeError("The Twitch bot account is missing required chat and follow permissions.")
+        broadcaster_subscription_client = None
+        if self.broadcaster_oauth is not None:
+            broadcaster_status = self.broadcaster_oauth.store.status()
+            if (broadcaster_status.get("connected")
+                    and broadcaster_status.get("user_id") == self.broadcaster_user_id
+                    and not broadcaster_status.get("missing_required_scopes")):
+                broadcaster_subscription_client = TwitchEventSubSubscriptionClient(
+                    self.client_id, self.broadcaster_oauth
+                )
+        # Re-evaluate the optional broadcaster grant on every start. The
+        # WebSocket worker is reused after disconnect, so its subscription
+        # client must not retain a grant that has since been revoked or changed.
+        self._broadcaster_subscription_client = broadcaster_subscription_client
+        if self._websocket is None:
+            self._websocket = TwitchEventSubWebSocketClient(
+                broadcaster_user_id=self.broadcaster_user_id,
+                bot_user_id=bot_user_id,
+                subscription_client=self._subscription_client,
+                broadcaster_subscription_client=broadcaster_subscription_client,
+                on_event=self._receive_normalized_event,
+                on_status=self.on_status,
+            )
+        elif self._websocket.bot_user_id != bot_user_id:
+            raise RuntimeError("The authorized Twitch bot identity changed; rebuild the provider adapter.")
+        else:
+            self._websocket.broadcaster_subscription_client = broadcaster_subscription_client
+        reporter = self._lifecycle_reporter
+        self._lifecycle_reporter = None
+
+        def worker_status(state, detail=""):
+            try:
+                self.on_status(state, detail)
+            except BaseException:
+                pass
+            if reporter is None:
+                return
+            if state == "connected":
+                reporter(ProviderLifecycleState.CONNECTED)
+            elif state == "reconnecting":
+                reporter(ProviderLifecycleState.RECONNECTING)
+            elif state in {"connecting", "awaiting_welcome", "subscribing"}:
+                reporter(ProviderLifecycleState.CONNECTING)
+            elif state in {"stopped", "authorization_revoked", "authorization_error"}:
+                reporter(ProviderLifecycleState.REGISTERED if state == "stopped"
+                         else ProviderLifecycleState.ERROR)
+
+        self._websocket.start(on_status=worker_status)
+
+    def disconnect(self) -> None:
+        reporter = self._lifecycle_reporter
+        self._lifecycle_reporter = None
+        if self._websocket is not None and not self._websocket.stop():
+            # ProviderRegistry must retain this adapter when a worker has not
+            # exited, so shutdown can be diagnosed and retried.
+            raise RuntimeError("The Twitch EventSub worker did not stop cleanly.")
+        if reporter is not None:
+            reporter(ProviderLifecycleState.REGISTERED)
+
+    def get_subscriber_count(self, broadcaster_id: str) -> int:
+        """Read the authorized broadcaster's total subscriber count without retaining user records."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or broadcaster_id != self.broadcaster_user_id):
+            raise ValueError("A matching numeric Twitch broadcaster ID is required.")
+        oauth = self.broadcaster_oauth
+        if oauth is None:
+            raise PermissionError("The native Twitch broadcaster account is not connected.")
+        status = oauth.store.status()
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or "channel:read:subscriptions" not in scopes):
+            raise PermissionError("The broadcaster grant lacks subscriber-read authorization.")
+        try:
+            token = oauth.get_valid_access_token()
+            response = requests.get(
+                SUBSCRIPTIONS_URL,
+                params={"broadcaster_id": broadcaster_id, "first": 1},
+                headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise RuntimeError("Twitch subscriber lookup timed out.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch subscriber lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to subscriber information.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch subscriber lookup is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch subscriber service is temporarily unavailable.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the subscriber lookup.")
+            try:
+                payload = read_bounded_json(response, max_bytes=1_048_576)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch subscriber lookup returned invalid or oversized data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch subscriber lookup response was interrupted.") from None
+        finally:
+            response.close()
+        if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
+                or len(payload["data"]) > 1 or type(payload.get("total")) is not int
+                or not 0 <= payload["total"] <= 100_000_000
+                or payload["total"] < len(payload["data"])):
+            raise RuntimeError("Twitch subscriber lookup returned an invalid response.")
+        return payload["total"]
+
+    def get_follower_count(self, broadcaster_id: str) -> int:
+        """Read only Twitch's aggregate follower total using the broadcaster's own grant."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or broadcaster_id != self.broadcaster_user_id):
+            raise ValueError("A matching numeric Twitch broadcaster ID is required.")
+        oauth = self.broadcaster_oauth
+        if oauth is None:
+            raise PermissionError("The native Twitch broadcaster account is not connected.")
+        status = oauth.store.status()
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or "moderator:read:followers" not in scopes):
+            raise PermissionError("The broadcaster grant lacks follower-read authorization.")
+        try:
+            token = oauth.get_valid_access_token()
+            response = requests.get(
+                FOLLOWERS_URL, params={"broadcaster_id": broadcaster_id, "first": 1},
+                headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise RuntimeError("Twitch follower lookup timed out.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch follower lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster follower authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to follower information.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch follower lookup is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch follower service is temporarily unavailable.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the follower lookup.")
+            try:
+                payload = read_bounded_json(response, max_bytes=1_048_576)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch follower lookup returned invalid or oversized data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch follower lookup response was interrupted.") from None
+        finally:
+            response.close()
+        if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
+                or len(payload["data"]) > 1 or type(payload.get("total")) is not int
+                or not 0 <= payload["total"] <= 100_000_000
+                or payload["total"] < len(payload["data"])):
+            raise RuntimeError("Twitch follower lookup returned an invalid response.")
+        return payload["total"]
+
+    def get_latest_follower(self, broadcaster_id: str) -> dict[str, str] | None:
+        """Return the newest follower's minimized public identity and follow timestamp."""
+        if (not isinstance(broadcaster_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or broadcaster_id != self.broadcaster_user_id):
+            raise ValueError("A matching numeric Twitch broadcaster ID is required.")
+        oauth = self.broadcaster_oauth
+        if oauth is None:
+            raise PermissionError("The native Twitch broadcaster account is not connected.")
+        status = oauth.store.status()
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or "moderator:read:followers" not in scopes):
+            raise PermissionError("The broadcaster grant lacks follower-read authorization.")
+        try:
+            token = oauth.get_valid_access_token()
+            response = requests.get(
+                FOLLOWERS_URL, params={"broadcaster_id": broadcaster_id, "first": 1},
+                headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
+                timeout=(5, 15), stream=True,
+            )
+        except requests.Timeout:
+            raise RuntimeError("Twitch latest-follower lookup timed out.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch latest-follower lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster follower authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to follower information.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch follower lookup is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch follower service is temporarily unavailable.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the follower lookup.")
+            try:
+                payload = read_bounded_json(response, max_bytes=1_048_576)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch follower lookup returned invalid or oversized data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch follower lookup response was interrupted.") from None
+        finally:
+            response.close()
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list) or len(payload["data"]) > 1:
+            raise RuntimeError("Twitch follower lookup returned an invalid response.")
+        if not payload["data"]:
+            return None
+        item = payload["data"][0]
+        followed_at = item.get("followed_at") if isinstance(item, dict) else None
+        if (not isinstance(item, dict)
+                or not isinstance(item.get("user_id"), str)
+                or re.fullmatch(r"[0-9]{1,32}", item["user_id"]) is None
+                or not isinstance(item.get("user_login"), str)
+                or re.fullmatch(r"[A-Za-z0-9_]{1,25}", item["user_login"]) is None
+                or not isinstance(item.get("user_name"), str)
+                or not 1 <= len(item["user_name"]) <= 100
+                or any(ord(char) < 32 or 0x7f <= ord(char) <= 0x9f
+                       or 0xd800 <= ord(char) <= 0xdfff for char in item["user_name"])
+                or not isinstance(followed_at, str) or len(followed_at) > 64):
+            raise RuntimeError("Twitch follower lookup returned an invalid record.")
+        try:
+            parsed_followed_at = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise RuntimeError("Twitch follower timestamp is invalid.") from None
+        if parsed_followed_at.tzinfo is None:
+            raise RuntimeError("Twitch follower timestamp has no timezone.")
+        return {"user_id": item["user_id"], "login": item["user_login"],
+                "name": item["user_name"], "followed_at": followed_at}
+
+    def get_follow_info(self, broadcaster_id: str, user_id: str) -> dict[str, str] | None:
+        """Return one user's follow relationship using the matching broadcaster grant."""
+        if (not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
+                or broadcaster_id != self.broadcaster_user_id or not isinstance(user_id, str)
+                or re.fullmatch(r"[0-9]{1,32}", user_id) is None):
+            raise ValueError("Matching numeric Twitch broadcaster and target IDs are required.")
+        oauth = self.broadcaster_oauth
+        if oauth is None:
+            raise PermissionError("The native Twitch broadcaster account is not connected.")
+        status = oauth.store.status()
+        scopes = status.get("scopes", []) if isinstance(status, dict) else []
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id or "moderator:read:followers" not in scopes):
+            raise PermissionError("The broadcaster grant lacks follower-read authorization.")
+        try:
+            token = oauth.get_valid_access_token()
+            response = requests.get(FOLLOWERS_URL,
+                params={"broadcaster_id": broadcaster_id, "user_id": user_id, "first": 1},
+                headers={"Authorization": "Bearer " + token, "Client-Id": self.client_id},
+                timeout=(5, 15), stream=True)
+        except requests.Timeout:
+            raise RuntimeError("Twitch follow relationship lookup timed out.") from None
+        except requests.RequestException:
+            raise RuntimeError("Twitch follow relationship lookup could not reach the API.") from None
+        try:
+            if response.status_code == 401:
+                raise PermissionError("Twitch rejected the broadcaster follower authorization.")
+            if response.status_code == 403:
+                raise PermissionError("Twitch denied access to follower information.")
+            if response.status_code == 429:
+                raise RuntimeError("Twitch follower lookup is rate limited.")
+            if response.status_code >= 500:
+                raise RuntimeError("Twitch follower service is temporarily unavailable.")
+            if response.status_code != 200:
+                raise RuntimeError("Twitch rejected the follow relationship lookup.")
+            try:
+                payload = read_bounded_json(response, max_bytes=1_048_576)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch follow relationship lookup returned invalid data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch follow relationship response was interrupted.") from None
+        finally:
+            response.close()
+        if (not isinstance(payload, dict) or not isinstance(payload.get("data"), list)
+                or len(payload["data"]) > 1 or type(payload.get("total")) is not int
+                or not 0 <= payload["total"] <= 100_000_000 or payload["total"] < len(payload["data"])):
+            raise RuntimeError("Twitch follow relationship lookup returned an invalid response.")
+        if not payload["data"]:
+            # Helix total is the channel-wide follower total, not the count
+            # matching the optional user_id filter. An empty filtered page
+            # therefore means this target is not following even when total > 0.
+            return None
+        item = payload["data"][0]
+        followed_at = item.get("followed_at") if isinstance(item, dict) else None
+        if (not isinstance(item, dict) or item.get("user_id") != user_id
+                or not isinstance(item.get("user_login"), str)
+                or re.fullmatch(r"[A-Za-z0-9_]{1,25}", item["user_login"]) is None
+                or not isinstance(item.get("user_name"), str) or not 1 <= len(item["user_name"]) <= 100
+                or not isinstance(followed_at, str) or len(followed_at) > 64):
+            raise RuntimeError("Twitch follow relationship record is invalid.")
+        try:
+            parsed = datetime.fromisoformat(followed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise RuntimeError("Twitch follow timestamp is invalid.") from None
+        if parsed.tzinfo is None:
+            raise RuntimeError("Twitch follow timestamp has no timezone.")
+        return {"user_id": user_id, "login": item["user_login"], "name": item["user_name"], "followed_at": followed_at}
+
+    def capabilities(self) -> list[Capability]:
+        connected = self.is_connected
+        broadcaster_subscription_state = (
+            getattr(self._websocket, "broadcaster_subscriptions_status", "not_configured")
+            if self._websocket is not None else "not_configured"
+        )
+        optional_status = (
+            getattr(self._websocket, "optional_subscription_status", {})
+            if self._websocket is not None else {}
+        )
+        def subscription_capability(name):
+            item = optional_status.get(name) if isinstance(optional_status, dict) else None
+            state = item.get("status") if isinstance(item, dict) else None
+            if state == "enabled":
+                return "supported"
+            if state == "unavailable":
+                return "unsupported"
+            return "unknown"
+
+        return [
+            Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
+            Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
+            Capability("chat.reply", "supported", "Helix Send Chat Message replies to the verified triggering chat message ID."),
+            Capability("chat.notifications", subscription_capability("chat_notifications"), "Structured Twitch chat notices are subscribed separately; Shared Chat raid notices become raid events, not AI chat input."),
+            Capability("stream.lifecycle", subscription_capability("stream_lifecycle"), "Availability reflects the latest EventSub stream lifecycle subscription attempt."),
+            Capability("channel.follow", subscription_capability("follows"), "Availability reflects the latest EventSub follow subscription attempt."),
+            Capability("channel.raid", subscription_capability("raids"), "Availability reflects the latest EventSub raid subscription attempt."),
+            Capability("channel.ad_break.begin", subscription_capability("ad_breaks"), "Requires the broadcaster Twitch grant with channel:read:ads; availability reflects the latest EventSub ad-break subscription attempt. Reconnect the broadcaster grant if this scope is missing."),
+            Capability("channel.subscription", subscription_capability("channel_subscriptions"), "Availability reflects the latest broadcaster channel-subscription EventSub attempt and matching broadcaster grant."),
+            Capability("channel.subscriber_count", "supported" if (self.broadcaster_oauth is not None and self.broadcaster_oauth.store.status().get("connected") is True and self.broadcaster_oauth.store.status().get("user_id") == self.broadcaster_user_id and "channel:read:subscriptions" in self.broadcaster_oauth.store.status().get("scopes", [])) else "unsupported", "Reads only Twitch Helix total; requires the connected broadcaster grant with channel:read:subscriptions. Individual subscriber records are not retained."),
+            Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
+            Capability("chat.moderation",
+                       "supported" if (self._moderation_client is not None
+                           and self._moderation_oauth is not None
+                           and self._moderation_oauth.store.status().get("connected") is True
+                           and MODERATION_SCOPE in self._moderation_oauth.store.status().get("scopes", []))
+                       else "unsupported",
+                       "Timeout, permanent ban and unban require the separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
+        ]
+
+    @staticmethod
+    def _validate_custom_reward_fields(fields: dict, *, creating: bool) -> dict:
+        """Validate the deliberately supported, side-effecting custom reward fields."""
+        if not isinstance(fields, dict):
+            raise ValueError("Reward fields must be an object.")
+        allowed = {
+            "title", "cost", "prompt", "is_enabled", "is_user_input_required",
+            "is_paused", "background_color", "should_redemptions_skip_request_queue",
+            "is_max_per_stream_enabled", "max_per_stream",
+            "is_max_per_user_per_stream_enabled", "max_per_user_per_stream",
+            "is_global_cooldown_enabled", "global_cooldown_seconds",
+        }
+        if creating:
+            allowed.discard("is_paused")
+        if not fields or set(fields) - allowed:
+            raise ValueError("Reward fields are empty or contain unsupported properties.")
+        result = dict(fields)
+        if creating and not {"title", "cost"}.issubset(result):
+            raise ValueError("Creating a reward requires a title and point cost.")
+        if "title" in result and (
+            not isinstance(result["title"], str) or not result["title"].strip()
+            or len(result["title"]) > 45
+        ):
+            raise ValueError("Reward title must contain 1 to 45 characters.")
+        if "cost" in result and (
+            isinstance(result["cost"], bool) or not isinstance(result["cost"], int)
+            or not 1 <= result["cost"] <= 1_000_000_000
+        ):
+            raise ValueError("Reward cost must be between 1 and 1,000,000,000 points.")
+        if "prompt" in result and (
+            not isinstance(result["prompt"], str) or len(result["prompt"]) > 200
+        ):
+            raise ValueError("Reward prompt must be at most 200 characters.")
+        for key in ("is_enabled", "is_user_input_required", "is_paused",
+                    "should_redemptions_skip_request_queue"):
+            if key in result and not isinstance(result[key], bool):
+                raise ValueError(f"{key} must be a boolean.")
+        for enabled_key in ("is_max_per_stream_enabled", "is_max_per_user_per_stream_enabled",
+                            "is_global_cooldown_enabled"):
+            if enabled_key in result and not isinstance(result[enabled_key], bool):
+                raise ValueError(f"{enabled_key} must be a boolean.")
+        for enabled_key, value_key in (
+            ("is_max_per_stream_enabled", "max_per_stream"),
+            ("is_max_per_user_per_stream_enabled", "max_per_user_per_stream"),
+            ("is_global_cooldown_enabled", "global_cooldown_seconds"),
+        ):
+            if (enabled_key in result) != (value_key in result):
+                raise ValueError(f"{enabled_key} and {value_key} must be updated together.")
+            if value_key in result and (
+                isinstance(result[value_key], bool) or not isinstance(result[value_key], int)
+                or result[value_key] < 1 or result[value_key] > 1_000_000_000
+            ):
+                raise ValueError(f"{value_key} must be a positive whole number.")
+        if "background_color" in result and (
+            not isinstance(result["background_color"], str)
+            or not re.fullmatch(r"#[0-9A-Fa-f]{6}", result["background_color"])
+        ):
+            raise ValueError("Reward background color must be a six-digit hex color.")
+        if result.get("is_user_input_required") is True and not result.get("prompt", "").strip():
+            raise ValueError("A prompt is required when viewer input is enabled.")
+        return result
+
+    def _mutate_custom_reward(self, method: str, fields: dict, reward_id: str | None = None) -> dict:
+        if method not in {"POST", "PATCH"}:
+            raise ValueError("Unsupported reward operation.")
+        if method == "PATCH" and (
+            not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+        ):
+            raise ValueError("A valid reward ID is required.")
+        body = self._validate_custom_reward_fields(fields, creating=method == "POST")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else {}
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+                or "channel:manage:redemptions" not in scopes):
+            raise PermissionError("The broadcaster reward-management grant is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+        params = {"broadcaster_id": self.broadcaster_user_id}
+        if reward_id is not None:
+            params["id"] = reward_id
+        response = requests.request(
+            method, "https://api.twitch.tv/helix/channel_points/custom_rewards",
+            params=params, json=body,
+            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                     "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+            timeout=(5, 15), stream=True,
+        )
+        try:
+            expected_status = 200
+            if response.status_code != expected_status:
+                raise ConnectionError("Twitch reward change was not confirmed.")
+            payload = read_bounded_json(response, max_bytes=128 * 1024)
+        except (ValueError, TypeError):
+            raise ConnectionError("Twitch reward change returned an invalid acknowledgement.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+            raise ConnectionError("Twitch reward change could not be confirmed.")
+        item = records[0]
+        confirmed_id, title, cost = item.get("id"), item.get("title"), item.get("cost")
+        if (not isinstance(confirmed_id, str) or not confirmed_id or len(confirmed_id) > 256
+                or (reward_id is not None and confirmed_id != reward_id)
+                or not isinstance(title, str) or not title.strip()
+                or isinstance(cost, bool) or not isinstance(cost, int) or cost < 1):
+            raise ConnectionError("Twitch reward acknowledgement failed identity validation.")
+        with self._reward_catalog_lock:
+            self._reward_catalog_cached_at = 0.0
+            self._reward_catalog_cache = []
+        return {
+            "id": confirmed_id, "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{confirmed_id}",
+            "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", confirmed_id),
+            "title": title[:45], "cost": cost,
+            "is_enabled": item.get("is_enabled") is True,
+            "is_user_input_required": item.get("is_user_input_required") is True,
+            "prompt": item.get("prompt", "")[:200] if isinstance(item.get("prompt", ""), str) else "",
+            "is_paused": item.get("is_paused") is True,
+            "is_in_stock": item.get("is_in_stock") is True,
+            "background_color": item.get("background_color", "#9147FF")[:7] if isinstance(item.get("background_color", "#9147FF"), str) else "#9147FF",
+            "should_redemptions_skip_request_queue": item.get("should_redemptions_skip_request_queue") is True,
+            "max_per_stream_setting": item.get("max_per_stream_setting") if isinstance(item.get("max_per_stream_setting"), dict) else {"is_enabled": False, "max_per_stream": 0},
+            "max_per_user_per_stream_setting": item.get("max_per_user_per_stream_setting") if isinstance(item.get("max_per_user_per_stream_setting"), dict) else {"is_enabled": False, "max_per_user_per_stream": 0},
+            "global_cooldown_setting": item.get("global_cooldown_setting") if isinstance(item.get("global_cooldown_setting"), dict) else {"is_enabled": False, "global_cooldown_seconds": 0},
+        }
+
+    def create_custom_reward(self, fields: dict) -> dict:
+        """Create a reward using the connected broadcaster's manage grant."""
+        return self._mutate_custom_reward("POST", fields)
+
+    def update_custom_reward(self, reward_id: str, fields: dict) -> dict:
+        """Update a reward created by this application; Twitch enforces ownership."""
+        return self._mutate_custom_reward("PATCH", fields, reward_id)
+
+    def delete_custom_reward(self, reward_id: str) -> bool:
+        """Delete a reward only after confirming it belongs to this application."""
+        if not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256:
+            raise ValueError("A valid reward ID is required.")
+        rewards = self.list_custom_rewards(force_refresh=True)
+        if not any(item.get("id") == reward_id for item in rewards):
+            raise PermissionError("The reward is not manageable by this application.")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else {}
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+                or "channel:manage:redemptions" not in scopes):
+            raise PermissionError("The broadcaster reward-management grant is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+        response = requests.request(
+            "DELETE", "https://api.twitch.tv/helix/channel_points/custom_rewards",
+            params={"broadcaster_id": self.broadcaster_user_id, "id": reward_id},
+            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                     "Client-Id": credentials["client_id"]},
+            timeout=(5, 15), stream=True,
+        )
+        try:
+            if response.status_code != 204:
+                raise ConnectionError("Twitch reward deletion was not confirmed.")
+        finally:
+            response.close()
+        with self._reward_catalog_lock:
+            self._reward_catalog_cached_at = 0.0
+            self._reward_catalog_cache = []
+        return True
+
+    def list_custom_rewards(self, *, force_refresh: bool = False) -> list[dict]:
+        """Discover channel point rewards using the broadcaster's read grant."""
+        with self._reward_catalog_lock:
+            if (not force_refresh and self._reward_catalog_cached_at
+                    and time.monotonic() - self._reward_catalog_cached_at < 60):
+                return [dict(item) for item in self._reward_catalog_cache]
+            oauth = self.broadcaster_oauth
+            status = oauth.store.status() if oauth is not None else {}
+            scopes = status.get("scopes", []) if isinstance(status, dict) else []
+            if (not isinstance(status, dict) or status.get("connected") is not True
+                    or status.get("user_id") != self.broadcaster_user_id
+                    or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
+                raise PermissionError("The broadcaster reward-discovery grant is unavailable.")
+            credentials = read_twitch_credentials(self.data_dir)
+            if credentials is None:
+                raise ConnectionError("Twitch application credentials are unavailable.")
+            token = oauth.get_valid_access_token()
+            rewards = []
+            seen = set()
+            seen_cursors = set()
+            cursor = None
+            # Twitch returns at most 50 rewards per page. Follow its opaque
+            # cursor rather than silently presenting only the first page.
+            for _page in range(20):
+                params = {
+                    "broadcaster_id": self.broadcaster_user_id,
+                    "only_manageable_rewards": "true",
+                    "first": 50,
+                }
+                if cursor is not None:
+                    params["after"] = cursor
+                response = requests.get(
+                    "https://api.twitch.tv/helix/channel_points/custom_rewards",
+                    params=params,
+                    headers={"Authorization": "Bearer " + token,
+                             "Client-Id": credentials["client_id"]},
+                    timeout=(5, 15), stream=True,
+                )
+                try:
+                    if response.status_code != 200:
+                        raise ConnectionError("Twitch reward discovery was not authorized or is unavailable.")
+                    payload = read_bounded_json(response, max_bytes=1024 * 1024)
+                except (ValueError, TypeError):
+                    raise ConnectionError("Twitch reward discovery returned invalid data.") from None
+                finally:
+                    response.close()
+                records = payload.get("data") if isinstance(payload, dict) else None
+                pagination = payload.get("pagination", {}) if isinstance(payload, dict) else None
+                next_cursor = pagination.get("cursor") if isinstance(pagination, dict) else None
+                if (not isinstance(records, list) or len(records) > 50
+                        or not isinstance(pagination, dict)
+                        or (next_cursor is not None and (
+                            not isinstance(next_cursor, str) or not next_cursor
+                            or len(next_cursor) > 512
+                            or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)
+                        ))):
+                    raise ConnectionError("Twitch reward discovery returned an invalid result set.")
+                for item in records:
+                    if not isinstance(item, dict):
+                        raise ConnectionError("Twitch reward discovery returned a malformed record.")
+                    reward_id, title, cost = item.get("id"), item.get("title"), item.get("cost")
+                    if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                            or reward_id in seen or not isinstance(title, str) or not title.strip()
+                            or len(title) > 256 or isinstance(cost, bool) or not isinstance(cost, int)
+                            or cost < 1):
+                        raise ConnectionError("Twitch reward discovery returned an invalid reward.")
+                    seen.add(reward_id)
+                    rewards.append({
+                        "id": reward_id, "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{reward_id}",
+                        "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id),
+                        "title": title[:160], "cost": cost,
+                        "is_enabled": item.get("is_enabled") is True,
+                        "is_user_input_required": item.get("is_user_input_required") is True,
+                        "prompt": item.get("prompt", "")[:500] if isinstance(item.get("prompt", ""), str) else "",
+                        "is_paused": item.get("is_paused") is True,
+                        "is_in_stock": item.get("is_in_stock") is True,
+                        "background_color": item.get("background_color", "#9147FF")[:7] if isinstance(item.get("background_color", "#9147FF"), str) else "#9147FF",
+                        "should_redemptions_skip_request_queue": item.get("should_redemptions_skip_request_queue") is True,
+                        "max_per_stream_setting": item.get("max_per_stream_setting") if isinstance(item.get("max_per_stream_setting"), dict) else {"is_enabled": False, "max_per_stream": 0},
+                        "max_per_user_per_stream_setting": item.get("max_per_user_per_stream_setting") if isinstance(item.get("max_per_user_per_stream_setting"), dict) else {"is_enabled": False, "max_per_user_per_stream": 0},
+                        "global_cooldown_setting": item.get("global_cooldown_setting") if isinstance(item.get("global_cooldown_setting"), dict) else {"is_enabled": False, "global_cooldown_seconds": 0},
+                    })
+                if next_cursor is None:
+                    break
+                if next_cursor in seen_cursors or len(rewards) >= 1000:
+                    raise ConnectionError("Twitch reward discovery pagination exceeded its safety bound.")
+                seen_cursors.add(next_cursor)
+                cursor = next_cursor
+            else:
+                raise ConnectionError("Twitch reward discovery exceeded its page limit.")
+            self._reward_catalog_cache = rewards
+            self._reward_catalog_cached_at = time.monotonic()
+            return [dict(item) for item in rewards]
+
+    def list_custom_reward_redemptions(self, reward_id: str, *, status: str = "UNFULFILLED",
+                                       first: int = 50) -> list[dict]:
+        """Backward-compatible first-page list of bounded reward redemptions."""
+        return self.list_custom_reward_redemptions_page(
+            reward_id, status=status, first=first,
+        )["redemptions"]
+
+    def list_custom_reward_redemptions_page(self, reward_id: str, *, status: str = "UNFULFILLED",
+                                            first: int = 50, after: str | None = None) -> dict:
+        """List one bounded Helix redemption page and its opaque continuation cursor."""
+        if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                or not isinstance(status, str) or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50
+                or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in after)))):
+            raise ValueError("Reward redemption query is invalid.")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else {}
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+                or "channel:read:redemptions" not in scopes):
+            raise PermissionError("The broadcaster redemption-read grant is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+        response = requests.get(
+            "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
+            params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
+                    "status": status, "first": first, **({"after": after} if after else {})},
+            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                     "Client-Id": credentials["client_id"]},
+            timeout=(5, 15), stream=True,
+        )
+        try:
+            if response.status_code != 200:
+                raise ConnectionError("Twitch redemption lookup is unavailable.")
+            payload = read_bounded_json(response, max_bytes=512 * 1024)
+        except (ValueError, TypeError):
+            raise ConnectionError("Twitch redemption lookup returned invalid data.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        pagination = payload.get("pagination", {}) if isinstance(payload, dict) else None
+        next_cursor = pagination.get("cursor") if isinstance(pagination, dict) else None
+        if (not isinstance(records, list) or len(records) > first
+                or not isinstance(pagination, dict)
+                or (next_cursor is not None and (not isinstance(next_cursor, str)
+                    or not next_cursor or len(next_cursor) > 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)))):
+            raise ConnectionError("Twitch redemption lookup returned an invalid result set.")
+        result = []
+        seen = set()
+        for item in records:
+            if not isinstance(item, dict):
+                raise ConnectionError("Twitch redemption record is malformed.")
+            redemption_id = item.get("id")
+            reward = item.get("reward")
+            user = item.get("user")
+            if (not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+                    or redemption_id in seen or not isinstance(reward, dict)
+                    or reward.get("id") != reward_id or not isinstance(user, dict)):
+                raise ConnectionError("Twitch redemption record failed validation.")
+            seen.add(redemption_id)
+            result.append({
+                "id": redemption_id, "reward_id": reward_id,
+                "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id),
+                "user_name": str(user.get("display_name", ""))[:80],
+                "user_login": str(user.get("login", ""))[:80],
+                "user_input": str(item.get("user_input", ""))[:500],
+                "status": str(item.get("status", ""))[:24],
+                "redeemed_at": str(item.get("redeemed_at", ""))[:64],
+            })
+        return {"redemptions": result, "next_cursor": next_cursor}
+
+    def update_custom_reward_redemption(self, reward_id: str, redemption_id: str,
+                                        status: str) -> dict:
+        """Fulfil or cancel one redemption; never retries an ambiguous mutation."""
+        if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+                or not isinstance(status, str) or status not in {"FULFILLED", "CANCELED"}):
+            raise ValueError("Reward redemption update is invalid.")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else {}
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
+                or "channel:manage:redemptions" not in scopes):
+            raise PermissionError("The broadcaster redemption-management grant is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+        response = requests.patch(
+            "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
+            params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
+                    "id": redemption_id},
+            json={"status": status},
+            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                     "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+            timeout=(5, 15), stream=True,
+        )
+        try:
+            if response.status_code != 200:
+                raise ConnectionError("Twitch redemption status update was not confirmed.")
+            payload = read_bounded_json(response, max_bytes=128 * 1024)
+        except (ValueError, TypeError):
+            raise ConnectionError("Twitch redemption update returned an invalid acknowledgement.") from None
+        finally:
+            response.close()
+        records = payload.get("data") if isinstance(payload, dict) else None
+        if (not isinstance(records, list) or len(records) != 1
+                or not isinstance(records[0], dict) or records[0].get("id") != redemption_id
+                or not isinstance(records[0].get("reward"), dict)
+                or records[0]["reward"].get("id") != reward_id
+                or records[0].get("status") != status):
+            raise ConnectionError("Twitch redemption status update could not be confirmed.")
+        return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status,
+                "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id)}
+
+    def resolve_reward_permission(self, permission: str, user_id: str) -> bool:
+        """Resolve redemption roles against Twitch's authenticated Helix role APIs.
+
+        The reward EventSub payload itself carries no badge/role evidence. This
+        method therefore uses the broadcaster grant for subscription/VIP checks
+        and the separately authorized moderator grant for moderator checks.
+        Any missing grant, malformed response or API failure fails closed.
+        """
+        if (permission not in {"subscriber", "vip", "moderator", "broadcaster"}
+                or not isinstance(user_id, str) or not user_id.isdigit()
+                or len(user_id) > 32):
+            return False
+        if user_id == self.broadcaster_user_id:
+            return True
+
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            raise ConnectionError("Twitch application credentials are unavailable.")
+
+        def lookup(oauth, required_scope: str, endpoint: str, *,
+                   expected_user_id: str | None = None) -> bool:
+            if oauth is None:
+                raise PermissionError("The required Twitch role authorization is unavailable.")
+            status = oauth.store.status()
+            scopes = status.get("scopes", []) if isinstance(status, dict) else []
+            token_user_id = status.get("user_id") if isinstance(status, dict) else None
+            if (not isinstance(status, dict)
+                    or status.get("connected") is not True
+                    or not isinstance(scopes, list)
+                    or required_scope not in scopes
+                    or not isinstance(token_user_id, str)
+                    or not token_user_id.isdigit()
+                    or len(token_user_id) > 32
+                    or (expected_user_id is not None and token_user_id != expected_user_id)):
+                raise PermissionError("The required Twitch role authorization is unavailable.")
+            token = oauth.get_valid_access_token()
+            response = requests.get(
+                endpoint,
+                params={"broadcaster_id": self.broadcaster_user_id, "user_id": user_id},
+                headers={"Authorization": "Bearer " + token,
+                         "Client-Id": credentials["client_id"]},
+                timeout=(5, 15), stream=True,
+            )
+            try:
+                if response.status_code != 200:
+                    raise ConnectionError("Twitch role lookup was not authorized or is unavailable.")
+                payload = read_bounded_json(response, max_bytes=256 * 1024)
+            except (ValueError, TypeError):
+                raise ConnectionError("Twitch role lookup returned invalid data.") from None
+            finally:
+                response.close()
+            records = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(records, list) or len(records) > 1:
+                raise ConnectionError("Twitch role lookup returned an invalid result set.")
+            if not records:
+                return False
+            record = records[0]
+            return isinstance(record, dict) and record.get("user_id") == user_id
+
+        if permission in {"subscriber", "vip"}:
+            scope = ("channel:read:subscriptions" if permission == "subscriber"
+                     else "channel:read:vips")
+            endpoint = ("https://api.twitch.tv/helix/subscriptions" if permission == "subscriber"
+                        else "https://api.twitch.tv/helix/channels/vips")
+            # Subscription/VIP evidence must be queried with the broadcaster's
+            # own grant. A valid token for another account is not sufficient,
+            # even if it happens to carry the requested scope.
+            if lookup(
+                self.broadcaster_oauth, scope, endpoint,
+                expected_user_id=self.broadcaster_user_id,
+            ):
+                return True
+        if permission in {"subscriber", "vip", "moderator"}:
+            if self._moderation_oauth is None:
+                raise PermissionError("Moderator role authorization is unavailable.")
+            moderator_scope = "moderator:read:moderators"
+            if lookup(
+                self._moderation_oauth, moderator_scope,
+                "https://api.twitch.tv/helix/moderation/moderators",
+            ):
+                return True
+        return False
+
+    def send_chat(self, message: OutboundMessage) -> DeliveryResult:
+        return self._chat_sender.send_chat(message)
+
+
+    def timeout_user(self, user_id: str, duration_seconds: int, reason: str = "") -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.timeout_user(user_id, duration_seconds, reason)
+
+
+    def ban_user(self, user_id: str, reason: str = "") -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Dedicated moderation authorization is not connected.")
+        return self._moderation_client.ban_user(user_id, reason)
+
+    def unban_user(self, user_id: str) -> DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Dedicated moderation authorization is not connected.")
+        return self._moderation_client.unban_user(user_id)
