@@ -916,17 +916,45 @@ class RecoveryAuditStore:
 
     @staticmethod
     def archive_only_assessments_from_archive(
-        archive: dict, idempotency_keys: list[str]
+        archive: dict, idempotency_keys: list[str], *,
+        trusted_checkpoint: dict | None = None,
     ) -> dict[str, dict]:
-        """Verify a portable audit-chain export and extract latest assertions."""
+        """Verify a portable chain and extract assertions no later than a trusted checkpoint."""
         validated = _validate_recovery_archive(archive)
         if (not isinstance(idempotency_keys, list) or len(idempotency_keys) > 50000
                 or any(not isinstance(key, str) or not 1 <= len(key) <= 128
                        for key in idempotency_keys)):
             raise ValueError("Archive assessment lookup identities are invalid.")
+        trusted_sequence = None
+        if trusted_checkpoint is not None:
+            if not isinstance(trusted_checkpoint, dict) or set(trusted_checkpoint) != {
+                "schema_version", "sequence", "head", "created_at", "checkpoint_id"
+            }:
+                raise ValueError("Trusted recovery checkpoint schema is invalid.")
+            sequence = trusted_checkpoint["sequence"]
+            if (type(trusted_checkpoint["schema_version"]) is not int
+                    or trusted_checkpoint["schema_version"] != 1
+                    or type(sequence) is not int or not 0 <= sequence <= validated["record_count"]
+                    or not isinstance(trusted_checkpoint["head"], str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", trusted_checkpoint["head"])):
+                raise ValueError("Trusted recovery checkpoint fields are invalid.")
+            _parse_anchor_timestamp(trusted_checkpoint["created_at"])
+            unsigned_checkpoint = {
+                key: trusted_checkpoint[key]
+                for key in ("schema_version", "sequence", "head", "created_at")
+            }
+            expected_id = hashlib.sha256(_canonical(unsigned_checkpoint)).hexdigest()
+            if not hmac.compare_digest(expected_id, trusted_checkpoint["checkpoint_id"]):
+                raise RecoveryAuditIntegrityError("Trusted recovery checkpoint fingerprint is invalid.")
+            observed_head = GENESIS if sequence == 0 else validated["records"][sequence - 1]["hash"]
+            if not hmac.compare_digest(observed_head, trusted_checkpoint["head"]):
+                raise RecoveryAuditIntegrityError("Portable audit archive does not contain the trusted checkpoint prefix.")
+            trusted_sequence = sequence
         digests = {hashlib.sha256(key.encode("utf-8")).hexdigest() for key in idempotency_keys}
         latest = {}
         for record in validated["records"]:
+            if trusted_sequence is not None and record["sequence"] > trusted_sequence:
+                break
             if record["event"] != "native_action_invocation_archive_only_assessed":
                 continue
             metadata = record["metadata"]
