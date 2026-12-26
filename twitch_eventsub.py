@@ -1420,8 +1420,9 @@ class TwitchEventSubWebSocketClient:
     def _retire_socket(self, sock):
         """Claim socket retirement once, then close outside the ownership lock.
 
-        stop() atomically claims every remaining socket from the same registry.
-        Whichever path removes an identity first owns its sole close attempt.
+        Stop and worker retirement share one identity-based close claim.
+        Socket ownership remains registered until the close worker confirms
+        success, so shutdown can discover pending or retryable cleanup.
         """
         with self._socket_lock:
             if not any(item is sock for item in self._sockets):
@@ -1517,8 +1518,9 @@ class TwitchEventSubWebSocketClient:
             self._request_stop()
             import time
             deadline = time.monotonic() + max(0.1, min(float(timeout), 10.0))
-            # Claim the complete handoff set atomically. Worker cleanup can
-            # no longer race this snapshot and issue duplicate close calls.
+            # Snapshot owned sockets without releasing ownership. The
+            # per-socket in-flight identity fence arbitrates with retirement;
+            # close workers stay published until completion updates ownership.
             with self._socket_lock:
                 sockets = tuple(self._sockets)
             for sock in sockets:
@@ -2076,8 +2078,9 @@ class TwitchEventSubWebSocketClient:
                     replacement = None
                     self._session_id = new_id
                     self._keepalive_timeout = timeout
-                    # Retire through the shared ownership claim. If stop()
-                    # already claimed the socket, its snapshot owns the close.
+                    # Retire through the shared close fence. If stop() has
+                    # already started closing this socket, it observes that
+                    # in-flight attempt and does not issue a duplicate close.
                     self._retire_socket(old)
                     self._set_state("connected")
                     backoff = 1.0
