@@ -5685,3 +5685,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Helix reconciliation observation timing
 - Moved the Helix observation timestamp to immediately before the network request. This makes the existing stale-result fence effective when EventSub delivers a newer update while the Helix request is in flight; timestamps generated after the response incorrectly made stale data appear newer. Tests not run.
+
+
+## 2026-12-26 — EventSub/Helix in-flight race regression
+- Added an adapter-level regression that injects a newer EventSub redemption update from inside the mocked Helix request, then verifies the older in-flight Helix observation is ignored and the terminal EventSub state remains persisted. Tests not run.
