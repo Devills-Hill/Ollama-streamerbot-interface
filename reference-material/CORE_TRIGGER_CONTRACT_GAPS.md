@@ -1177,3 +1177,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub recovery chart details:** Added keyboard-focusable and hover/click bucket details showing exact date boundaries, attempts, recovered/failed totals and rates, average recovery duration and sample count; selected details are announced in an accessible live status region.
+
+
+**2026-12-26 EventSub trend export:** Added CSV/JSON downloads for the complete currently rendered trend bucket set. Exports contain exact interval boundaries, attempt/outcome totals and rates, average valid recovery duration and sample count; JSON includes active filter and chart settings.
