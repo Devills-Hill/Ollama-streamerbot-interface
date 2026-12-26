@@ -5135,3 +5135,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Incremental Twitch redemption EventSub sync — implemented, untested:** the runtime snapshot now accepts a validated caller revision and returns only newer retained markers plus an explicit history-gap flag. The API validates the revision and the dashboard advances its cursor on each poll, avoiding retransmission of the full 64-event journal every ten seconds while retaining safe Helix reconciliation when the journal has rolled over. Added focused runtime tests for incremental reads, gap detection, current cursors and boolean rejection. Tests not run.
+
+
+**2026-12-26 Redemption reconciliation polling scope — implemented, untested:** the 10-second incremental EventSub sync poll now skips work while the browser tab is hidden or the operator is viewing fulfilled/canceled history. Existing focus/visibility refresh and periodic Helix reconciliation resume when the unfulfilled queue is active. This reduces unnecessary API traffic without weakening the authoritative refresh path. Browser tests not run.
