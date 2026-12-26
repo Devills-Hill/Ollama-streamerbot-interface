@@ -136,7 +136,8 @@ class NativeActionFileWatcherScheduler:
         result: dict[str, tuple[int, int, int, int]] = {}
         try:
             if stat.S_ISREG(info.st_mode):
-                result["/".join(parts)] = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+                if fnmatch.fnmatchcase(parts[-1], pattern):
+                    result["/".join(parts)] = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
                 return result
             base = "/".join(parts)
             def walk(dir_fd: int, prefix: str, depth: int) -> None:
@@ -258,8 +259,12 @@ class NativeActionFileWatcherScheduler:
             snapshot = self.definitions.snapshot()
             active: set[tuple[str, str]] = set()
             submitted = 0
+            budget_exhausted = False
             for action in snapshot.get("actions", []):
-                if self._stop.is_set() or submitted >= self.MAX_EVENTS_PER_TICK:
+                if self._stop.is_set():
+                    break
+                if submitted >= self.MAX_EVENTS_PER_TICK:
+                    budget_exhausted = True
                     break
                 if not isinstance(action, Mapping) or action.get("enabled") is not True:
                     continue
@@ -270,7 +275,10 @@ class NativeActionFileWatcherScheduler:
                 if not isinstance(action_id, str):
                     continue
                 for trigger in action.get("triggers", []):
-                    if self._stop.is_set() or submitted >= self.MAX_EVENTS_PER_TICK:
+                    if self._stop.is_set():
+                        break
+                    if submitted >= self.MAX_EVENTS_PER_TICK:
+                        budget_exhausted = True
                         break
                     if not isinstance(trigger, Mapping) or trigger.get("enabled") is not True:
                         continue
@@ -334,7 +342,7 @@ class NativeActionFileWatcherScheduler:
                         with self._lock:
                             self._last_error = type(exc).__name__
             with self._lock:
-                if not self._stop.is_set():
+                if not self._stop.is_set() and not budget_exhausted:
                     self._snapshots = {key: value for key, value in self._snapshots.items() if key in active}
 
     def stop(self, *, timeout: float = 2.0) -> bool:
