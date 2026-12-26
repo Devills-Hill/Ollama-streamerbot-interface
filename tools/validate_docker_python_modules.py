@@ -6,6 +6,7 @@ packages and runtime-only import paths still require clean-image acceptance.
 from __future__ import annotations
 
 import ast
+import json
 from pathlib import Path, PurePosixPath
 import shlex
 
@@ -27,17 +28,29 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
 
     copied: set[str] = set()
     for line in logical_lines:
-        try:
-            tokens = shlex.split(line, comments=True)
-        except ValueError:
+        instruction, _, argument_text = line.partition(" ")
+        if instruction.upper() != "COPY":
             continue
-        if not tokens or tokens[0].upper() != "COPY" or len(tokens) < 3:
-            continue
-        # A --from source belongs to another build stage/image, not this build
-        # context. Treating it as local can accidentally mask an omitted module.
-        if any(token == "--from" or token.startswith("--from=") for token in tokens[1:]):
-            continue
-        operands = [token for token in tokens[1:] if not token.startswith("--")]
+        argument_text = argument_text.strip()
+        if argument_text.startswith("["):
+            try:
+                operands = json.loads(argument_text)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(operands, list) or len(operands) < 2 or any(
+                not isinstance(item, str) for item in operands
+            ):
+                continue
+        else:
+            try:
+                tokens = shlex.split(argument_text, comments=True)
+            except ValueError:
+                continue
+            # A --from source belongs to another build stage/image, not this build
+            # context. Treating it as local can accidentally mask an omitted module.
+            if any(token == "--from" or token.startswith("--from=") for token in tokens):
+                continue
+            operands = [token for token in tokens if not token.startswith("--")]
         for source in operands[:-1]:
             normalized = str(PurePosixPath(source))
             if normalized.startswith("../") or normalized == "..":
