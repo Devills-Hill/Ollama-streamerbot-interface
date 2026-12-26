@@ -2942,6 +2942,33 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             self.assertEqual(sum(outcomes), 1)
 
+    def test_successful_history_retry_resets_retry_deadline(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._connection_history_storage_dirty = True
+            def persist():
+                client._connection_history_storage_dirty = False
+            with patch.object(client, "_persist_connection_history", side_effect=persist):
+                self.assertTrue(client._retry_pending_connection_history(10.0))
+            self.assertEqual(client._next_history_storage_retry, 0.0)
+            self.assertFalse(client._retry_pending_connection_history(10.1))
+
+    def test_failed_history_retry_keeps_bounded_retry_deadline(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._connection_history_storage_dirty = True
+            with patch.object(client, "_persist_connection_history"):
+                self.assertTrue(client._retry_pending_connection_history(10.0))
+                self.assertFalse(client._retry_pending_connection_history(14.9))
+                self.assertTrue(client._retry_pending_connection_history(15.0))
+            self.assertEqual(client._next_history_storage_retry, 20.0)
+
     def test_optional_recovery_archive_is_restored_from_durable_history(self):
         import json
         import tempfile
