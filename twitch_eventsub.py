@@ -1768,10 +1768,10 @@ class TwitchEventSubWebSocketClient:
 
 
     def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False):
-        """Schedule an immediate retry for exhausted/unavailable optional contracts.
+        """Schedule required-chat or unavailable optional-contract recovery.
 
-        Returns a bounded summary; actual provider work remains on the WebSocket
-        worker so callers never race subscription reconciliation themselves.
+        Returns a bounded summary; reconciliation always runs on the WebSocket
+        worker so callers never race provider subscription state themselves.
         """
         if self._stop.is_set() or not self._session_id or not self._thread:
             return {"scheduled": 0, "reason": "session_not_active"}
