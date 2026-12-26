@@ -5760,3 +5760,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Reconciliation stopping-state accuracy
 - Redemption reconciliation health now transitions to `stopping` as soon as shutdown begins, clears its next-run timestamp, and remains `stopping` while an in-flight reconciliation completes or fails. The worker no longer briefly reports healthy/degraded after teardown has started; final join transitions health to `stopped`.
 - Added a threaded regression test covering the in-flight shutdown window. Tests not run.
+
+
+## 2026-12-26 — EventSub close failure result accuracy
+- Socket retirement now distinguishes a terminated close worker from a successfully closed socket. A `close()` exception retains ownership and correctly returns failure, allowing shutdown to retry instead of reporting false success.
+- Added a regression covering failed close, safe diagnostics, and successful retry. Tests not run.
