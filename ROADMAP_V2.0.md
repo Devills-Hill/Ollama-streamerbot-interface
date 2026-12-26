@@ -4783,3 +4783,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 Twitch chat role normalization — implemented, untested:** the native EventSub-to-runtime chat mapper previously passed arbitrary role strings through unchanged. It now accepts only the bounded supported vocabulary (`broadcaster`, `moderator`, `vip`, `subscriber`, `founder`), canonicalizes ordering and removes duplicates. Missing roles remain empty and grant no privilege. Verification deferred.
 
+
+**2026-12-26 P1 EventSub badge provenance — implemented, untested:** native chat role extraction now maps only provider badge sets for subscriber/moderator/VIP/founder; broadcaster authority is derived exclusively from the authenticated chatter and configured broadcaster IDs, never from a badge. Badge IDs are validated before use. Verification deferred.
+
