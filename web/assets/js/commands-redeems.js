@@ -299,11 +299,12 @@ async function loadRedemptions(rewardId, requestedCursor){
   if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
   redemptionLastListAt=Date.now();
   panel.replaceChildren();const heading=document.createElement("h3");heading.textContent=redemptionStatus.charAt(0)+redemptionStatus.slice(1).toLowerCase()+" reward redemptions";panel.append(heading);
-  const filterWrap=document.createElement("label");filterWrap.textContent="Status ";
+  const filterWrap=document.createElement("div");filterWrap.className="grid";
+  const filterLabel=document.createElement("label");filterLabel.textContent="Status ";
   const filter=document.createElement("select");
   [["UNFULFILLED","Unfulfilled"],["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;filter.append(option);});
   filter.value=redemptionStatus;filter.onchange=()=>{redemptionStatus=filter.value;redemptionCursors=[null];redemptionPageIndex=0;loadRedemptions(rewardId,null);};
-  filterWrap.append(filter);
+  filterLabel.append(filter);filterWrap.append(filterLabel);
   const refresh=document.createElement("button");refresh.type="button";refresh.className="secondary";refresh.textContent="Refresh queue";
   refresh.onclick=()=>{if(!busy){refresh.disabled=true;loadRedemptions(rewardId).finally(()=>{refresh.disabled=false;});}};
   const refreshed=document.createElement("span");refreshed.className="muted";refreshed.setAttribute("aria-live","polite");
