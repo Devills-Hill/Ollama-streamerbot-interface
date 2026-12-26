@@ -6993,7 +6993,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(502, {"error": "Twitch did not confirm the reward change. Refresh reward discovery before retrying."})
                 return
             if self.path == "/api/v1/commands-redeems/redemptions":
-                if not isinstance(payload, dict) or payload.get("action") not in {"list", "update", "sync_status"}:
+                if not isinstance(payload, dict) or payload.get("action") not in {"list", "update", "recover", "sync_status"}:
                     raise ValueError("Redemption operation is invalid.")
                 with RUNTIME_LOCK:
                     runtime = RUNTIME
@@ -7022,6 +7022,16 @@ class Handler(BaseHTTPRequestHandler):
                             first=payload.get("first", 50), after=payload.get("after"),
                         )
                         self.send_json(200, page)
+                    elif payload["action"] == "recover":
+                        if set(payload) != {"action", "reward_id", "redemption_id"}:
+                            raise ValueError("Redemption recovery fields are invalid.")
+                        result = adapter.recover_custom_reward_redemption(
+                            payload["reward_id"], payload["redemption_id"],
+                        )
+                        append_audit_event("twitch_reward_redemption_recovery_checked", {
+                            "status": result["status"], "confirmed": result["confirmed"],
+                        })
+                        self.send_json(200, result)
                     else:
                         if set(payload) != {"action", "reward_id", "redemption_id", "status"}:
                             raise ValueError("Redemption update fields are invalid.")
@@ -7033,7 +7043,8 @@ class Handler(BaseHTTPRequestHandler):
                         })
                         self.send_json(200, {"updated": True, **result})
                 except PermissionError:
-                    required_scope = "channel:read:redemptions" if payload.get("action") == "list" else "channel:manage:redemptions"
+                    required_scope = ("channel:manage:redemptions" if payload.get("action") == "update"
+                                      else "channel:read:redemptions")
                     self.send_json(403, {"error": "The broadcaster account lacks the required redemption scope. Reconnect it to grant " + required_scope + "."})
                 except (ConnectionError, OSError):
                     self.send_json(502, {"error": "Twitch did not confirm the redemption operation. Check its current status before retrying."})
