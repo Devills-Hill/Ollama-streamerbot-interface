@@ -2565,6 +2565,40 @@ class NativeActionService:
         if lifecycle["last_shutdown_wait_timed_out"]: degraded_reasons.append("shutdown_wait_timed_out")
         if lifecycle.get("invocation_journal_degraded"): degraded_reasons.append("invocation_journal_degraded")
         if lifecycle.get("invocation_journal_recovery_requires_restart"): degraded_reasons.append("invocation_journal_recovery_requires_restart")
+        invocation_recovery = {
+            "status": "disabled" if self._invocation_journal is None else "unavailable",
+            "revision": None,
+            "interrupted_count": 0,
+            "unacknowledged_count": 0,
+            "status_counts": {},
+        }
+        if self._invocation_journal is not None:
+            try:
+                journal_snapshot = self._invocation_journal.snapshot()
+                if isinstance(journal_snapshot, dict):
+                    records = journal_snapshot.get("records", [])
+                    status_counts: dict[str, int] = {}
+                    if isinstance(records, list):
+                        for record in records:
+                            if isinstance(record, dict) and isinstance(record.get("status"), str):
+                                state = record["status"]
+                                status_counts[state] = status_counts.get(state, 0) + 1
+                    recovery = journal_snapshot.get("recovery", {})
+                    recovery = recovery if isinstance(recovery, dict) else {}
+                    interrupted = status_counts.get("interrupted", 0)
+                    invocation_recovery = {
+                        "status": journal_snapshot.get("status", "healthy"),
+                        "revision": journal_snapshot.get("revision"),
+                        "interrupted_count": interrupted,
+                        "unacknowledged_count": recovery.get("unacknowledged_count", interrupted),
+                        "status_counts": status_counts,
+                    }
+                    if interrupted:
+                        degraded_reasons.append("interrupted_invocations_pending_review")
+            except Exception:
+                # Diagnostics must not expose journal contents or block queue health.
+                invocation_recovery["status"] = "unavailable"
+                degraded_reasons.append("invocation_journal_diagnostics_unavailable")
         if pending_ages and max(pending_ages) >= 120: degraded_reasons.append("pending_jobs_over_120_seconds")
         if running_ages and max(running_ages) >= 300: degraded_reasons.append("running_jobs_over_300_seconds")
         if workers_alive < len(self.scheduler._workers) and scheduler_status == "running": degraded_reasons.append("worker_threads_unavailable")
@@ -2589,6 +2623,7 @@ class NativeActionService:
                 "invocation_journal_enabled": lifecycle.get("invocation_journal_enabled", False),
                 "invocation_journal_degraded": lifecycle.get("invocation_journal_degraded", False),
                 "invocation_journal_recovery_requires_restart": lifecycle.get("invocation_journal_recovery_requires_restart", False),
+                "invocation_recovery": invocation_recovery,
                 "draining": lifecycle["draining"],
                 "retained_job_records": retained,
                 "retention_capacity": 2000,
