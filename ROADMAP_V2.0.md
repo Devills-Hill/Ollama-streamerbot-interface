@@ -5001,3 +5001,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - EventSub recovery trend bars and data points now expose keyboard-focusable, hover/click tooltips with exact bucket boundaries, attempts, recovered/failed counts and rates, average duration and sample count. A live status line mirrors the selected bucket details.
 
 - Added CSV and JSON exports for the currently filtered EventSub recovery trend. Exports include every displayed time bucket, exact interval boundaries, attempts, recovered/failed counts and rates, average valid duration and sample count; JSON records active date/source/family/event/outcome/search/metric/granularity filters.
+
+- Added EventSub recovery period comparison: fixed 24h/7d/30d views compare the active window with the immediately preceding equal-length window, showing attempts, recovered/failed totals, success/failure rates, average valid duration and percentage-point/millisecond changes. All existing source/family/event/outcome/search filters apply to both periods; all-history mode explains how to enable comparison.
