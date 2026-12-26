@@ -1784,6 +1784,7 @@ function renderNativeTwitchEventSub(runtime){
   "Deduplication cache: "+notificationCount("deduplication_cache_size")+" / "+notificationCount("deduplication_cache_limit"),
   "Handoff failures: "+(data.handoff_failure_count||0),
   "Last handoff error: "+(data.last_handoff_error||"none"),
+  "Subscription inventory: "+(data.subscription_inventory&&Number.isInteger(data.subscription_inventory.enabled)?data.subscription_inventory.enabled:0)+" / "+(data.subscription_inventory&&Number.isInteger(data.subscription_inventory.desired)?data.subscription_inventory.desired:0)+" enabled · "+(data.subscription_inventory&&Number.isInteger(data.subscription_inventory.unavailable)?data.subscription_inventory.unavailable:0)+" unavailable · "+(data.subscription_inventory&&Number.isInteger(data.subscription_inventory.unknown)?data.subscription_inventory.unknown:0)+" unknown · "+(data.subscription_inventory&&Number.isInteger(data.subscription_inventory.revocations_observed)?data.subscription_inventory.revocations_observed:0)+" revocations observed",
   "Broadcaster subscriptions: "+(data.broadcaster_subscriptions_status||"unknown"),
   "Broadcaster detail: "+(data.broadcaster_subscriptions_error||"none"),
   "Required chat subscription: "+((data.required_subscription_status&&data.required_subscription_status.status)||"unknown")+" · "+((data.required_subscription_status&&data.required_subscription_status.reason)||"none"),
