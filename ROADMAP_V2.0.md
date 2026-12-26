@@ -4279,3 +4279,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 watcher checkpoint source-key validation alignment — implemented, untested:** persisted watcher selectors now accept only the legacy `default`, the reserved `Any` selector, or the registry's safe watcher-name character/length contract. Persisted filters now enforce the same 128-character limit and reject all ASCII control characters and path separators as the registry does. This prevents malformed checkpoint keys from bypassing the constraints applied to live registry entries. Invalid evidence fails closed; no repair, replay or pruning. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 P3 watcher outbox descriptor inheritance hardening — implemented, untested:** the durable watcher outbox now opens its read descriptor with close-on-exec where supported, matching the checkpoint reader. This prevents the sensitive ledger descriptor from unintentionally surviving an exec boundary while preserving no-follow opening, bounded stable reads and private-file checks. No schema or delivery semantics changed. No tests/builds/compilation/browser checks were run. Code commit: 3b7e31d0050fe0593e43a12ef35575ef4704a7b0.
