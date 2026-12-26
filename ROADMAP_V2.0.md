@@ -1,3 +1,7 @@
+## 2026-12-26 — Make history restoration atomic
+- Delayed applying a persisted retention setting until every history record has passed schema validation. A malformed record can no longer leave the live store partially reconfigured after a failed read.
+- Added a regression proving invalid persisted records preserve the configured retention limit. Test added; not executed.
+
 ## 2026-12-26 — Align dispatch history durability with fail-closed persistence
 - History writes now propagate POSIX directory-fsync failures instead of claiming durability after an uncertain rename, and temporary descriptors are closed on pre-stream setup errors. Persisted history rejects duplicate JSON keys and revisions above a signed 64-bit bound; append, retention and deletion mutations stop before revision overflow.
 - Added focused regressions for duplicate keys, revision bounds and uncertain post-rename directory sync. Tests added; not executed.
