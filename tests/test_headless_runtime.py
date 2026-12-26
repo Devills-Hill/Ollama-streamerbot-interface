@@ -402,6 +402,21 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertNotIn("viewer payload", repr(entry))
         runtime.native_action_service.shutdown()
 
+    def test_unsupported_outbound_destination_is_visible_in_diagnostics(self):
+        runtime = self.make_runtime()
+        runtime.settings_provider = lambda: {
+            "send_platform": "discord",
+            "chat_output_enabled": True,
+        }
+
+        self.assertFalse(runtime._send_runtime_message("hello", runtime.session_generation))
+
+        entry = runtime.snapshot()["output_diagnostics"][-1]
+        self.assertEqual(entry["status"], "permanent_failure")
+        self.assertEqual(entry["reason"], "provider_unsupported")
+        self.assertEqual(entry["platform"], "unknown")
+        runtime.native_action_service.shutdown()
+
     def test_output_diagnostics_preserve_delivery_contract_failure_reasons(self):
         runtime = self.make_runtime()
         for reason in (
