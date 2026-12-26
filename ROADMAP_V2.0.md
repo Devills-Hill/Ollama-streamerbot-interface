@@ -5474,3 +5474,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Strict OBS transport event identifiers
 - The OBS WebSocket reader now accepts only bounded ASCII alphanumeric event type names beginning with a letter, exact integer event-intent bitmasks, and exact dictionary payloads. Malformed envelopes are rejected before callback delivery.
 - Added regression coverage for whitespace/control/unicode/punctuation event names and boolean/float/string/out-of-range intent values. Tests not run.
+
+## 2026-12-26 — Bounded OBS transport event properties
+- OBS WebSocket event envelopes now reject root event-data maps exceeding 512 properties and malformed property names (non-ASCII, control characters, empty or oversized keys) before callback delivery.
+- Added transport regression coverage for oversized maps and invalid property identifiers. Tests not run.
