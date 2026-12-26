@@ -5469,3 +5469,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Bounded OBS normalizer traversal
 - OBS event flattening now caps total source properties at 512 across all nested maps and caps generated dotted paths at 256 characters. This avoids eagerly materializing arbitrarily large nested mappings before the existing flattened-field limit is applied.
 - Added dedicated normalizer regression tests for root/nested scan limits, path bounds and normal nested-field behavior. Tests not run.
+
+
+## 2026-12-26 — Strict OBS transport event identifiers
+- The OBS WebSocket reader now accepts only bounded ASCII alphanumeric event type names beginning with a letter, exact integer event-intent bitmasks, and exact dictionary payloads. Malformed envelopes are rejected before callback delivery.
+- Added regression coverage for whitespace/control/unicode/punctuation event names and boolean/float/string/out-of-range intent values. Tests not run.
