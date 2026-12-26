@@ -5034,3 +5034,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 bulk-start shutdown rejection visibility — implemented, untested:** `connect_all()` previously returned an empty mapping when registry-wide shutdown was already active, making a deliberately fenced startup indistinguishable from an empty provider registry. It now returns `failed:RegistryShuttingDown` for every provider in the captured registry snapshot and does not invoke adapters. Added a regression covering multiple registered providers and unchanged lifecycle health. Focused test not run in this remote-edit session.
+
+
+- [x] Bind native Twitch redemption sync and fulfil/cancel responses to the currently selected reward, preventing late requests from overwriting another reward's UI state.
