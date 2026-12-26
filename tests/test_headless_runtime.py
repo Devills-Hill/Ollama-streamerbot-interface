@@ -718,6 +718,27 @@ class HeadlessRuntimeTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_reward_redemption_sync_snapshot_retains_bounded_event_markers(self):
+        runtime = self.make_runtime()
+        try:
+            for index in range(70):
+                runtime.record_twitch_reward_redemption_event(
+                    "channel.reward_redemption",
+                    {"id": "private-redemption-" + str(index), "status": "unfulfilled",
+                     "redeemed_at": "2026-12-26T12:00:00Z",
+                     "reward": {"id": "123", "title": "Private reward"}},
+                )
+            snapshot = runtime.reward_redemption_sync_snapshot()
+            self.assertEqual(snapshot["revision"], 70)
+            self.assertEqual(len(snapshot["events"]), 64)
+            self.assertEqual(snapshot["events"][0]["revision"], 7)
+            self.assertEqual(snapshot["events"][-1]["revision"], 70)
+            self.assertEqual(snapshot["events"][-1]["reward_id"], "123")
+            self.assertNotIn("private-redemption", repr(snapshot))
+            self.assertNotIn("Private reward", repr(snapshot))
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_reward_redemption_dispatches_to_action_triggers(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
