@@ -593,5 +593,19 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("revision=data.revision;profiles=data.profiles||[];renderList();", handlers)
 
 
+
+    def test_commands_redeems_migration_preview_is_invalidated_by_mapping_changes(self):
+        source = self.commands_redeems_js
+        start = source.index("function invalidateMigrationPreview(){")
+        end = source.index("async function applyMigration(){", start)
+        preview = source[start:end]
+        self.assertIn("migrationPreviewToken++", preview)
+        self.assertIn('mappingRows.addEventListener("change"', source)
+        self.assertIn("currentPreview!==migrationPreviewToken", preview)
+        self.assertIn("fingerprint!==JSON.stringify(selectedMigrationMappings())", preview)
+        self.assertIn("expectedRevision!==migrationRevision", preview)
+        self.assertIn("migrationPreview=null", preview)
+
+
 if __name__ == "__main__":
     unittest.main()
