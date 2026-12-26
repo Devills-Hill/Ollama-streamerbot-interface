@@ -1362,6 +1362,7 @@ class TwitchEventSubWebSocketClient:
         self._notification_admitted = 0
         self._notification_rejected = 0
         self._notification_callback_errors = 0
+        self._worker_context = threading.local()
 
     def _wait(self, delay):
         """Wait for a retry/poll interval, waking immediately on shutdown."""
@@ -1388,7 +1389,8 @@ class TwitchEventSubWebSocketClient:
                     return
                 self._state = state
             try:
-                self.on_status(state, detail[:160] if isinstance(detail, str) else "")
+                callback = getattr(self._worker_context, "on_status", self.on_status)
+                callback(state, detail[:160] if isinstance(detail, str) else "")
             except BaseException:
                 # Status observers are optional integrations and must never
                 # terminate the transport worker or corrupt lifecycle cleanup.
@@ -1449,7 +1451,7 @@ class TwitchEventSubWebSocketClient:
         worker.join(max(0.0, timeout))
         return not worker.is_alive()
 
-    def start(self):
+    def start(self, *, on_status=None):
         with self._lifecycle_lock:
             if self._thread and self._thread.is_alive():
                 if self._stop.is_set():
@@ -1460,7 +1462,9 @@ class TwitchEventSubWebSocketClient:
                     raise RuntimeError("A previous Twitch EventSub socket is still closing.")
             with self._state_lock:
                 self._stop.clear()
-            thread = threading.Thread(target=self._run, name="twitch-eventsub", daemon=True)
+            thread = threading.Thread(
+                target=self._run, args=(on_status,), name="twitch-eventsub", daemon=True
+            )
             self._thread = thread
             thread.start()
             return True
@@ -1963,7 +1967,8 @@ class TwitchEventSubWebSocketClient:
             if frame is not None:
                 self._handle_frame(frame)
 
-    def _run(self):
+    def _run(self, on_status=None):
+        self._worker_context.on_status = on_status or self.on_status
         import random
         backoff = 1.0
         next_url = EVENTSUB_URL
