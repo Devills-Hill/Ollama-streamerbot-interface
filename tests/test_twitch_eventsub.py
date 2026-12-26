@@ -324,6 +324,16 @@ class TwitchEventSubTokenValidationTests(unittest.TestCase):
             client._access_token()
         self.assertEqual(getattr(session, "posts", 0), 0)
 
+    def test_reconciliation_rejects_non_finite_timeout_before_network(self):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            session = FakeSession(FakeResponse())
+            client = TwitchEventSubSubscriptionClient(
+                "client-id", FakeTokenProvider(), session=session,
+            )
+            with self.assertRaises(ValueError):
+                client.reconcile_subscriptions([], session_id="s", timeout_seconds=invalid)
+            self.assertEqual(session.calls, [])
+
     def test_expired_deadline_keeps_deadline_error_classification(self):
         client = TwitchEventSubSubscriptionClient(
             "client-id", FakeTokenProvider(), session=FakeSession(FakeResponse()),
@@ -1292,6 +1302,17 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual([item["type"] for item in plan["missing"]], ["channel.follow"])
         self.assertEqual([item["id"] for item in plan["stale"]], ["follow-old"])
         self.assertEqual({item["id"] for item in plan["unrelated"]}, {"old-session", "other-type"})
+
+    def test_reconciliation_planner_rejects_non_finite_condition_numbers(self):
+        from twitch_eventsub import plan_subscription_reconciliation
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            desired = [{
+                "type": "channel.raid", "version": "1",
+                "condition": {"threshold": invalid},
+                "transport": {"method": "websocket", "session_id": "s"},
+            }]
+            with self.assertRaises(ValueError):
+                plan_subscription_reconciliation(desired, [], session_id="s")
 
     def test_reconciliation_planner_is_deterministic_and_rejects_bad_inputs(self):
         from twitch_eventsub import plan_subscription_reconciliation
