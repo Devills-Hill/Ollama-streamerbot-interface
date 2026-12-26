@@ -1478,6 +1478,7 @@ class TwitchEventSubWebSocketClient:
         self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
         self._subscription_revocations = []
         self._optional_recovery_history = []
+        self._optional_recovery_history_archive = []
         self._retry_scheduler_metrics = {"required_runs": 0, "optional_runs": 0, "alternations": 0, "last_queue": ""}
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
@@ -1735,6 +1736,7 @@ class TwitchEventSubWebSocketClient:
             required_chat_retry_state = dict(self._required_chat_retry_state)
             subscription_revocations = [dict(item) for item in self._subscription_revocations[-32:]]
             optional_recovery_history = [dict(item) for item in self._optional_recovery_history[-32:]]
+            optional_recovery_history_archive = [dict(item) for item in self._optional_recovery_history_archive[-128:]]
             optional_retry_state = {
                 str(key): dict(value)
                 for key, value in self._optional_retry_state.items()
@@ -1810,6 +1812,7 @@ class TwitchEventSubWebSocketClient:
             },
             "subscription_revocations": subscription_revocations,
             "optional_recovery_history": optional_recovery_history,
+            "optional_recovery_history_archive": optional_recovery_history_archive,
         }
 
 
@@ -2514,7 +2517,7 @@ class TwitchEventSubWebSocketClient:
                 outcome = merged.get(event_type, {})
                 recovered = isinstance(outcome, dict) and outcome.get("status") == "enabled"
                 retry = self._optional_retry_state.get(key, {})
-                self._optional_recovery_history.append({
+                recovery_record = {
                     "family": name,
                     "event_type": event_type,
                     "result": "recovered" if recovered else "failed",
@@ -2524,9 +2527,14 @@ class TwitchEventSubWebSocketClient:
                         if isinstance(outcome, dict) else "RecoveryUnavailable"
                     ),
                     "at": round(completed_at, 3),
-                })
+                    "recorded_at": round(time.time(), 3),
+                }
+                self._optional_recovery_history.append(dict(recovery_record))
+                self._optional_recovery_history_archive.append(recovery_record)
                 if len(self._optional_recovery_history) > 32:
                     del self._optional_recovery_history[:-32]
+                if len(self._optional_recovery_history_archive) > 128:
+                    del self._optional_recovery_history_archive[:-128]
                 if recovered:
                     self._optional_retry_state.pop(key, None)
                     continue
