@@ -6084,6 +6084,15 @@ class MembershipGroupsWebApiWiringTests(unittest.TestCase):
 
 
 class TwitchEventSubRetryDashboardTests(unittest.TestCase):
+    def test_optional_event_rows_render_retry_lifecycle_and_countdown(self):
+        root = Path(webapp.__file__).parent
+        script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('retryInfo.status', script)
+        self.assertIn('"manual_pending","running","exhausted"', script)
+        self.assertIn('"Next retry in "', script)
+        self.assertIn('Recovery is currently running.', script)
+        self.assertIn('Automatic retries are exhausted', script)
+
     def test_provider_health_panel_renders_validated_required_chat_retry_details(self):
         root = Path(webapp.__file__).parent
         script = (root / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
