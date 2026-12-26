@@ -15074,7 +15074,6 @@ def stable_event_key(
     message = data.get("message")
     meta = data.get("meta")
     provider_delivery_id = None
-    provider_account_id = None
     if (isinstance(meta, dict) and isinstance(meta.get("provider"), str)
             and meta["provider"].casefold() == str(source or "").casefold()):
         if allow_provider_delivery_id:
