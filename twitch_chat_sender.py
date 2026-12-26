@@ -108,6 +108,12 @@ class TwitchChatSender:
             # transport exception as ambiguous; retrying could publish a duplicate.
             return DeliveryResult("twitch", "twitch", "unknown",
                                   detail="Twitch chat transport failed after send began; delivery outcome is unknown.")
+        except Exception:
+            # Custom sessions/adapters may raise outside requests' exception
+            # hierarchy. The POST may already have reached Twitch, so contain
+            # the error as ambiguous rather than inviting a duplicate retry.
+            return DeliveryResult("twitch", "twitch", "unknown",
+                                  detail="Twitch chat transport failed after send began; delivery outcome is unknown.")
 
         try:
             status_code = response.status_code
