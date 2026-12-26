@@ -191,10 +191,10 @@ class TwitchChatSenderTests(unittest.TestCase):
                 sender, _, _ = self.make_sender(FakeResponse(status=status))
                 self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status, expected)
 
-    def test_server_failure_is_retryable(self):
+    def test_server_failure_is_unknown_to_prevent_duplicate_posts(self):
         sender, _, _ = self.make_sender(FakeResponse(status=503))
         self.assertEqual(sender.send_chat(OutboundMessage("twitch", "hello")).status,
-                         "retryable_failure")
+                         "unknown")
 
     def test_ambiguous_or_malformed_acknowledgement_is_unknown(self):
         for payload in ({}, {"data": []}, {"data": [{"is_sent": "true"}]}):
