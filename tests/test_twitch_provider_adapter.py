@@ -519,6 +519,19 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.disconnect()
             self.assertEqual(socket.stopped, 1)
 
+    def test_connect_stops_eventsub_when_reconciliation_worker_fails_to_start(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            with patch.object(adapter, "_start_redemption_reconciliation",
+                              side_effect=RuntimeError("reconciliation startup failed")):
+                with self.assertRaisesRegex(RuntimeError, "reconciliation startup failed"):
+                    adapter.connect()
+            self.assertEqual(socket.started, 1)
+            self.assertEqual(socket.stopped, 1)
+            self.assertFalse(adapter.is_connected)
+            self.assertIsNone(adapter._redemption_reconcile_thread)
+
     def test_eventsub_worker_reports_through_captured_operation_reporter(self):
         from provider_contracts import ProviderLifecycleState
         with tempfile.TemporaryDirectory() as root:
