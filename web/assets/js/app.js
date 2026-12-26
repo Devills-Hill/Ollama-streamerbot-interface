@@ -5860,6 +5860,33 @@ void initialiseDashboardAccess();
     subtype.addEventListener("change",()=>{draft.event_types=Array.from(subtype.selectedOptions).map(option=>option.value)});
     subtypeWrap.append(subtype);row.append(subtypeWrap);
     readConfig=()=>{const result={};["platform","channel_id","actor_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});if(draft.tier)result.tier=draft.tier;if(typeof draft.is_gift==="boolean")result.is_gift=draft.is_gift;if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...new Set(draft.event_types)];return result};
+   }else if(trigger.type.startsWith("obs.")){
+    const draft={...trigger.config};
+    const field=(label,key,max=256)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);return input};
+    field("OBS connection ID (optional; blank matches any configured connection)","connection_id");
+    if(trigger.type==="obs.scene.changed")field("Scene name (optional, exact)","scene_name");
+    if(trigger.type==="obs.event"){
+     field("OBS event name (required, exact)","event_name");
+     field("Flattened event property path (optional)","event_property");
+     field("Property value (exact string; optional)","event_value",512);
+     row.append(make("p","Property path uses the bounded dotted obsEvent property name, for example inputName. Empty values are valid; configure both property and value or neither."));
+    }
+    if(trigger.type==="obs.vendor_event"){
+     field("Vendor name (optional, exact)","vendor_name");
+     field("Vendor event type (optional, exact)","vendor_event_type");
+    }
+    readConfig=()=>{
+     const result={};
+     ["connection_id","scene_name","event_name","vendor_name","vendor_event_type"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});
+     if(trigger.type==="obs.event"){
+      if(!result.event_name)throw new Error("Enter the exact OBS event name.");
+      const property=typeof draft.event_property==="string"?draft.event_property.trim():"";
+      const hasValue=typeof draft.event_value==="string";
+      if(Boolean(property)!==Boolean(hasValue&&draft.event_value!==undefined&&draft.event_value!==""))throw new Error("Configure both an event property path and its exact value, or leave both blank.");
+      if(property){result.event_property=property;result.event_value=String(draft.event_value);}
+     }
+     return result;
+    };
    }else if(trigger.type==="chat.message"||trigger.type==="chat.command"){
     const draft={...trigger.config};
     const field=(label,key,placeholder="")=>{
