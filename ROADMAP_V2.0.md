@@ -5303,3 +5303,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Bulk fulfil/cancel now performs targeted recovery for each unacknowledged item and reports acknowledged, recovered and unresolved counts separately.
 - Added dashboard UI contract coverage for single and bulk recovery, and refreshed the asset cache version. Tests not run.
 - Bulk recovery reporting now distinguishes a confirmed state that conflicts with the requested action from genuinely unresolved state, avoiding misleading operator guidance.
+
+## 2026-12-26 — Twitch redemption reconciliation Helix compatibility
+- Added the required Helix `status` query parameter to the bounded reconciliation request and rotate through FULFILLED, CANCELED and UNFULFILLED so missed terminal transitions are discovered without exceeding one request per scheduled pass.
+- Validate returned enum values against the requested status and normalize uppercase Helix states only when writing the local lowercase ledger.
+- Added regression coverage for required status filters and rotation across multiple pending records. Tests not run.
