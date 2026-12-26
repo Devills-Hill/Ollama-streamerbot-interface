@@ -32,6 +32,50 @@ def _valid_connection_id(value: Any) -> bool:
     )
 
 
+def _valid_obs_event_data(value: Any) -> bool:
+    """Bound nested OBS payload work before it reaches runtime consumers."""
+    if type(value) is not dict or len(value) > 512:
+        return False
+    pending: list[tuple[Any, int]] = [(value, 0)]
+    visited = 0
+    while pending:
+        current, depth = pending.pop()
+        visited += 1
+        if visited > 4096 or depth > 8:
+            return False
+        if type(current) is dict:
+            if len(current) > 512:
+                return False
+            for key, child in current.items():
+                if (
+                    type(key) is not str
+                    or not key
+                    or len(key) > 256
+                    or not key.isascii()
+                    or any(ord(char) < 32 or ord(char) == 127 for char in key)
+                ):
+                    return False
+                pending.append((child, depth + 1))
+        elif type(current) is list:
+            if len(current) > 512:
+                return False
+            pending.extend((child, depth + 1) for child in current)
+        elif type(current) is str:
+            if len(current) > 65536 or any(0xD800 <= ord(char) <= 0xDFFF for char in current):
+                return False
+        elif current is None or type(current) is bool:
+            continue
+        elif type(current) is int:
+            if not -(2 ** 53) <= current <= 2 ** 53:
+                return False
+        elif type(current) is float:
+            if not math.isfinite(current):
+                return False
+        else:
+            return False
+    return True
+
+
 def _safe_callback(callback: Callable[..., Any] | None, *args: Any) -> None:
     if callback is None:
         return
@@ -315,16 +359,7 @@ class OBSWebSocketEventClient:
                 or not event_type.isalnum()
                 or type(event_intent) is not int
                 or not 0 <= event_intent <= 2047
-                or type(event_data) is not dict
-                or len(event_data) > 512
-                or any(
-                    type(key) is not str
-                    or not key
-                    or len(key) > 256
-                    or not key.isascii()
-                    or any(ord(char) < 32 or ord(char) == 127 for char in key)
-                    for key in event_data
-                )
+                or not _valid_obs_event_data(event_data)
             ):
                 raise ValueError("OBS sent an invalid event envelope.")
             if not event_intent & OBS_EVENT_SUBSCRIPTIONS:
