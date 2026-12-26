@@ -30,6 +30,15 @@ EVENT_TRIGGER_TYPES = {
     "custom.event": {"custom.event"},
     "stream.online": {"stream.online"},
     "stream.offline": {"stream.offline"},
+    "obs.connected": {"obs.connected"},
+    "obs.disconnected": {"obs.disconnected"},
+    "obs.streaming.started": {"obs.streaming.started"},
+    "obs.streaming.stopped": {"obs.streaming.stopped"},
+    "obs.recording.started": {"obs.recording.started"},
+    "obs.recording.stopped": {"obs.recording.stopped"},
+    "obs.scene.changed": {"obs.scene.changed"},
+    "obs.event": {"obs.event"},
+    "obs.vendor_event": {"obs.vendor_event"},
 }
 
 MAX_SEEN_DELIVERIES = 2048
@@ -56,6 +65,7 @@ class NativeActionTriggerRouter:
             return False
         config = trigger.get("config", {})
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
+        obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains"}
         elif trigger.get("type") == "chat.command":
@@ -70,6 +80,14 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
             allowed = common_keys
+        elif trigger.get("type", "").startswith("obs."):
+            allowed = {"connection_id"}
+            if trigger.get("type") == "obs.scene.changed":
+                allowed |= {"scene_name"}
+            elif trigger.get("type") == "obs.event":
+                allowed |= {"event_name"}
+            elif trigger.get("type") == "obs.vendor_event":
+                allowed |= {"vendor_name", "vendor_event_type"}
         elif trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
                            "maximum_cost", "user_input_contains"}
@@ -105,6 +123,10 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "custom.event" and (
                 not isinstance(config.get("event_name"), str) or not config["event_name"]):
             return False
+        if trigger.get("type", "").startswith("obs."):
+            for key in ("connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"):
+                if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 256):
+                    return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
             return False
@@ -150,6 +172,18 @@ class NativeActionTriggerRouter:
                 return False
         if trigger.get("type") == "custom.event" and config.get("event_name") != event.data.get("event_name"):
             return False
+        if trigger.get("type", "").startswith("obs."):
+            if "connection_id" in config and config["connection_id"] != event.data.get("connection_id"):
+                return False
+            if trigger.get("type") == "obs.scene.changed" and "scene_name" in config and config["scene_name"] != event.data.get("scene_name"):
+                return False
+            if trigger.get("type") == "obs.event" and "event_name" in config and config["event_name"] != event.data.get("event_name"):
+                return False
+            if trigger.get("type") == "obs.vendor_event":
+                if "vendor_name" in config and config["vendor_name"] != event.data.get("vendor_name"):
+                    return False
+                if "vendor_event_type" in config and config["vendor_event_type"] != event.data.get("vendor_event_type"):
+                    return False
         if "message_contains" in config:
             text = event.data.get("text")
             needle = config["message_contains"]
