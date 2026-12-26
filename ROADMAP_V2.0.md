@@ -4330,3 +4330,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P3 native timer shutdown argument validation — implemented, untested:** `NativeActionTimerScheduler.stop()` now rejects booleans, non-numeric values, NaN, infinities and negative timeouts before attempting a thread join. Previously malformed values could produce runtime type errors or non-deterministic join behavior during shutdown. Valid finite timeouts retain the existing 0–5 second clamp and stop semantics. Code commit: 304e9044b069ae276733aa854b6a9421c0b09033. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 P3 native timer shutdown integer-boundary correction — implemented, untested:** `NativeActionTimerScheduler.stop()` now checks finiteness only for float inputs and validates non-negativity without converting arbitrary-precision integers to float. This prevents a very large non-negative integer timeout from raising `OverflowError`; the existing 0–5 second join clamp remains authoritative. Boolean and non-numeric inputs remain rejected, as do non-finite floats and negative values. Code commit: `5d9fe625e8ec9b08f384283bb3cb0cb55df7c31a`. No tests/builds/compilation/browser checks were run.
