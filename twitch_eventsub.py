@@ -925,7 +925,7 @@ def plan_subscription_reconciliation(desired: list[dict[str, Any]],
         raise ValueError("A valid EventSub session ID is required.")
     if not isinstance(desired, list) or not isinstance(inventory, list):
         raise ValueError("EventSub desired state and inventory must be lists.")
-    if len(desired) > 1000 or len(inventory) > 1000:
+    if len(desired) > 1000 or len(inventory) > 2000:
         raise ValueError("EventSub reconciliation input exceeds its bound.")
 
     def canonical(value):
