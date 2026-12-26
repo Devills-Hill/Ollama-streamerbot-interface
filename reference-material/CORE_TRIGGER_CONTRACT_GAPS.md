@@ -415,3 +415,6 @@ Aligned persisted checkpoint selector validation with the authoritative registry
 ### Watcher checkpoint filter contract correction (2026-12-26)
 
 Checkpoint filter validation now matches the registry and trigger-definition validators: it rejects empty/overlong values and ASCII control characters, but does not independently reject path-separator characters when those are valid configured filter characters. This corrects the earlier checkpoint-only restriction that could make a valid registry configuration fail on restart. The current scanner matches the glob against individual file names. No replay, repair or pruning. No tests/builds/compilation/browser checks were run.
+
+
+**Watcher persistence security note (2026-12-26):** the outbox reader now requests `O_CLOEXEC` where available so its ledger descriptor is not inherited across exec. This is a descriptor-lifecycle hardening only; it does not improve delivery guarantees or change the documented polling/outbox limitations. Source commit `3b7e31d0050fe0593e43a12ef35575ef4704a7b0`; untested.
