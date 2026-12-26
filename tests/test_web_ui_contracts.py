@@ -29,6 +29,21 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_twitch_eventsub_dashboard_renders_notification_delivery_metrics(self):
+        renderer = self.app_js[
+            self.app_js.index("function renderNativeTwitchEventSub"):
+            self.app_js.index("async function scheduleNativeEventSubRetry")
+        ]
+        self.assertIn('data.notifications&&typeof data.notifications==="object"', renderer)
+        self.assertIn('notificationMetrics["duplicates_suppressed"]', renderer)
+        self.assertIn('"Notifications admitted: "+notificationAdmitted', renderer)
+        self.assertIn('"Notifications rejected: "+notificationCount("rejected")', renderer)
+        self.assertIn('"Notification callback errors: "+notificationCount("callback_errors")', renderer)
+        self.assertIn('"Duplicate notifications suppressed: "+notificationDuplicates', renderer)
+        self.assertIn('"Deduplication cache: "+notificationCount("deduplication_cache_size")', renderer)
+        self.assertIn('· duplicates "+notificationDuplicates', renderer)
+        self.assertIn("Number.isSafeInteger", renderer)
+
     def test_provider_lifecycle_dashboard_renders_structured_failure_diagnostics(self):
         renderer = self.app_js[
             self.app_js.index("function renderProviderRegistryHealth"):
