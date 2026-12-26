@@ -55,6 +55,24 @@ def dispatch_persistence_warnings(diagnostics: Any) -> list[str]:
     return warnings
 
 
+def dispatch_queue_warnings(diagnostics: Any) -> list[str]:
+    """Explain queue pressure using only bounded aggregate counters."""
+    if not isinstance(diagnostics, dict):
+        return ["dispatch_queue_metrics_unavailable"]
+    depth = diagnostics.get("queue_depth")
+    capacity = diagnostics.get("queue_capacity")
+    dropped = diagnostics.get("queue_dropped")
+    valid_count = lambda value: type(value) is int and value >= 0
+    if not all(valid_count(value) for value in (depth, capacity, dropped)) or capacity < 1 or depth > capacity:
+        return ["dispatch_queue_metrics_unavailable"]
+    warnings = []
+    if dropped:
+        warnings.append("dispatch_queue_events_dropped")
+    if depth * 100 >= capacity * 80:
+        warnings.append("dispatch_queue_near_capacity")
+    return warnings
+
+
 class NativeDispatchService:
     def __init__(self, *, queue_size: int = 128, dedupe_entries: int = 5000,
                  gate: DispatchGate | None = None,
