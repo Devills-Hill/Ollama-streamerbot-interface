@@ -325,8 +325,10 @@ class RecoveryAuditAnchorStore:
             return {"exists": False, "sha256": None, "size_bytes": 0}
         if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
             raise RecoveryAuditIntegrityError("Recovery checkpoint anchor path is unsafe.")
-        if stat.S_IMODE(before.st_mode) & 0o077 or before.st_size > 8192:
-            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor permissions or size are unsafe.")
+        if (stat.S_IMODE(before.st_mode) & 0o077 or before.st_size > 8192
+                or before.st_nlink != 1
+                or (os.name == "posix" and before.st_uid != os.geteuid())):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor ownership, permissions or size are unsafe.")
         fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         try:
             opened = os.fstat(fd)
@@ -990,8 +992,10 @@ def preserve_unavailable_anchor_evidence(path: str | Path) -> dict:
             source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
             try:
                 before = os.fstat(source_fd)
-                if not stat.S_ISREG(before.st_mode) or before.st_size > 8192:
-                    raise ValueError("Anchor source is not a bounded regular file.")
+                if (not stat.S_ISREG(before.st_mode) or before.st_size > 8192
+                        or before.st_nlink != 1
+                        or (os.name == "posix" and (before.st_uid != os.geteuid() or stat.S_IMODE(before.st_mode) & 0o077))):
+                    raise ValueError("Anchor source is not a private, owned, bounded regular file.")
                 if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
                     raise PermissionError("Anchor source permissions are unsafe.")
                 chunks = []
