@@ -1468,6 +1468,36 @@ class NativeTwitchProviderAdapter:
             })
         return {"redemptions": result, "next_cursor": next_cursor}
 
+    def recover_custom_reward_redemption(self, reward_id: str, redemption_id: str) -> dict:
+        """Resolve an ambiguous mutation by querying each authoritative Helix state."""
+        for value in (reward_id, redemption_id):
+            if (not isinstance(value, str) or not value or len(value) > 256
+                    or any(ord(char) < 33 or ord(char) > 126 for char in value)):
+                raise ValueError("Reward redemption identity is invalid.")
+        observed = []
+        for state in ("UNFULFILLED", "FULFILLED", "CANCELED"):
+            page = self.list_custom_reward_redemptions_page(
+                reward_id, status=state, first=50,
+            )
+            matches = [item for item in page["redemptions"] if item["id"] == redemption_id]
+            if len(matches) > 1:
+                raise ConnectionError("Twitch returned duplicate redemption records.")
+            if matches:
+                confirmed = state.lower()
+                self._redemption_status_store.record_confirmed_status(
+                    broadcaster_id=self.broadcaster_user_id,
+                    redemption_id=redemption_id, reward_id=reward_id,
+                    status=confirmed, updated_at=datetime.now().astimezone().isoformat(),
+                )
+                return {
+                    "redemption_id": redemption_id, "reward_id": reward_id,
+                    "status": state, "confirmed": True,
+                    "resource_identity": _twitch_resource_key(
+                        self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                }
+        return {"redemption_id": redemption_id, "reward_id": reward_id,
+                "status": "UNKNOWN", "confirmed": False}
+
     def update_custom_reward_redemption(self, reward_id: str, redemption_id: str,
                                         status: str) -> dict:
         """Fulfil or cancel one redemption; never retries an ambiguous mutation."""
