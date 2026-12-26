@@ -1011,6 +1011,23 @@ class HeadlessRuntimeTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+    def test_native_action_event_admission_rejects_retired_generation(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.native_action_service.dispatch_event = Mock()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="channel-1", account_id="channel-1", actor_id="viewer-1",
+            data={"user_id": "viewer-1"},
+        )
+        runtime.session_generation += 1
+        result = runtime._dispatch_native_action_event(
+            event, safety_check=lambda: True, generation=runtime.session_generation - 1,
+        )
+        self.assertEqual(result, [])
+        runtime.native_action_service.dispatch_event.assert_not_called()
+        runtime.native_action_service.shutdown()
+
     def test_native_reward_redemption_dispatches_to_action_triggers(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
