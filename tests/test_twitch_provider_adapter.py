@@ -646,6 +646,24 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             self.assertEqual(get.call_args.kwargs["params"]["after"], "previous-page")
             self.assertTrue(response.closed)
 
+    def test_redemption_page_rejects_control_characters_in_query_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter.broadcaster_oauth = broadcaster
+            with patch("twitch_provider_adapter.requests.get") as request:
+                for reward_id, cursor in [
+                    ("reward-1\\n", None),
+                    ("reward-1", "cursor\\x7f"),
+                ]:
+                    with self.assertRaises(ValueError):
+                        adapter.list_custom_reward_redemptions_page(
+                            reward_id, after=cursor,
+                        )
+                request.assert_not_called()
+
     def test_redemption_page_rejects_malformed_user_fields(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
