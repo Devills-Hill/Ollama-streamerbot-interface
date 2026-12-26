@@ -6336,3 +6336,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Usage analytics now treats settings reads, malformed settings values and analytics callback failures as best-effort failures. It cannot interrupt a safety suppression or turn an unavailable settings backend into a runtime worker failure. Added focused regression coverage for fatal settings-read errors and invalid settings values; tests not executed.
 
 - Follow-up hardening: analytics callback failures are now silently contained without invoking logging callbacks, keeping the analytics path non-authoritative even when UI/log hooks are faulty.
+
+
+## 2026-12-26 — Offline output settings revalidation
+- Offline Test Mode now revalidates the current settings through a fail-closed boundary before capturing output and before each remaining chunk. Raised or malformed settings-provider results suppress capture with a sanitized authorization diagnostic rather than escaping into the runtime worker. Added focused regression tests; not executed.
