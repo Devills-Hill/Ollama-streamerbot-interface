@@ -1741,6 +1741,7 @@ class TwitchEventSubWebSocketClient:
         now = self._clock()
         optional_retry_deadlines = []
         optional_retry_queued = 0
+        optional_retry_details = {}
         for family, registration in tuple(self._optional_subscription_specs.items()):
             family_state = optional_status.get(family, {})
             event_states = family_state.get("events", {}) if isinstance(family_state, dict) else {}
@@ -1753,9 +1754,15 @@ class TwitchEventSubWebSocketClient:
                 if retry.get("status") == "exhausted":
                     continue
                 optional_retry_queued += 1
-                optional_retry_deadlines.append(
-                    max(0.0, float(retry.get("next_retry_at", now)) - now)
-                )
+                retry_in = max(0.0, float(retry.get("next_retry_at", now)) - now)
+                optional_retry_deadlines.append(retry_in)
+                optional_retry_details[f"{family}:{event_type}"] = {
+                    "family": family,
+                    "event_type": event_type,
+                    "status": retry.get("status", "scheduled"),
+                    "attempts": int(retry.get("attempts", 0)),
+                    "next_retry_in": round(retry_in, 2),
+                }
         required_retry_queued = int(
             required_subscription_status.get("status") == "unavailable"
             and required_chat_retry_state.get("status") in {"manual_pending", "scheduled"}
@@ -1791,6 +1798,7 @@ class TwitchEventSubWebSocketClient:
             "broadcaster_subscriptions_error": broadcaster_error,
             "required_subscription_status": required_subscription_status,
             "required_chat_retry_state": required_chat_retry_state,
+            "optional_subscription_retry_details": optional_retry_details,
             "retry_scheduler": {
                 "required_queued": required_retry_queued,
                 "optional_queued": optional_retry_queued,
