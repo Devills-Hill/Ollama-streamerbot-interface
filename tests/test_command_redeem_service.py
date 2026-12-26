@@ -704,6 +704,13 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (True, "queued"))
         self.assertEqual(service.run_one(lambda _: False),
                          (False, "output_blocked"))
+        # A declined delivery must roll back the reservation; a subsequent
+        # event can proceed immediately rather than consuming the cooldown.
+        self.assertEqual(service.submit(
+            "blocked-diagnostic-retry", profile, {"kind": "command"}),
+            (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
         item = service.diagnostics_snapshot()["profiles"][0]
         self.assertEqual(item["output_blocked"], 1)
         self.assertEqual(item["dispatched"], 0)
