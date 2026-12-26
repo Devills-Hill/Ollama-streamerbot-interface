@@ -29,7 +29,7 @@ class ProviderContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             DeliveryResult("native", "twitch", "unknown", delivery_id="delivery\x7fid")
         with self.assertRaises(ValueError):
-            ViewerIdentity("native", "twitch", "user-1", login="bad\x7fname")
+            ViewerIdentity("native", "twitch", "account-1", "user-1", login="bad\x7fname")
 
     def test_identity_requires_all_stable_dimensions(self):
         identity = ProviderIdentity("native", "twitch", "broadcaster-1")
