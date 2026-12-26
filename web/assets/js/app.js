@@ -7791,6 +7791,7 @@ void initialiseDashboardAccess();
   else if(type==="twitch.channel.subscriber_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchSubscribers"};
   else if(type==="twitch.channel.follower_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchFollowers"};
   else if(type==="twitch.channel.latest_follower")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchLatestFollower"};
+  else if(type==="twitch.channel.follow_age")config={...(value?{broadcaster_id:value}:{}),target_source:"invoking_user",target_variable:"targetUser",variable_name:"followAge"};
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
   else if(type==="folder.exists")config={path:value||"",variable_name:"folderExists"};
   else config={message:value};
