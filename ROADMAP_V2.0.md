@@ -6090,3 +6090,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub readiness generation fencing
 - Session readiness publication now checks both session ID and the generation captured when subscription setup began. Late completion from a superseded generation cannot mark a replacement generation ready, even if a transport reuses the same session identifier. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-26 — Atomic required-chat retry scheduling
+- Required-chat retry eligibility now reads subscription status and retry timing under the same status lock used by retry publication and recovery completion, preventing decisions from mixed state snapshots. Added a lock-ownership regression test; tests not executed.
