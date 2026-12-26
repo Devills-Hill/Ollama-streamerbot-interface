@@ -651,11 +651,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             pass
 
     def _record_usage(self, callback: Callable[..., None], *args: Any, **kwargs: Any) -> None:
-        if not self.settings_provider().get("usage_analytics_enabled", False):
+        # Analytics is strictly best-effort. Settings storage can be unavailable
+        # precisely when a safety interlock is suppressing output; it must never
+        # turn that safe suppression into a worker failure or mask the real result.
+        try:
+            settings = self.settings_provider()
+        except BaseException:
+            return
+        if not isinstance(settings, dict) or settings.get("usage_analytics_enabled", False) is not True:
             return
         try:
             callback(self.data_dir, *args, **kwargs)
-        except Exception:
+        except BaseException:
             self._log("Usage analytics update failed; runtime operation continues.")
 
     def _llama_inference(self, *args: Any, analytics_kind: str = "chat", **kwargs: Any) -> dict:
