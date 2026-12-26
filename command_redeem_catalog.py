@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from command_redeem_dispatch import validate_command_triggered
+from command_redeem_profiles import streamerbot_command_profile_id
 
 
 def normalize_command_catalog(entries: Any) -> list[dict[str, str]]:
@@ -40,7 +41,7 @@ def normalize_command_catalog(entries: Any) -> list[dict[str, str]]:
             if folded_id in seen_ids:
                 raise ValueError("GetCommands catalog contains duplicate provider IDs.")
             seen_ids.add(folded_id)
-        profile_id = ("streamerbot:command:" + clean_id[:160]) if clean_id else ("streamerbot:command-name:" + clean_name[:140])
+        profile_id = ("streamerbot:command:" + clean_id) if clean_id else streamerbot_command_profile_id("", clean_name)
         if profile_id.casefold() in seen_profile_ids:
             raise ValueError("GetCommands entries collide after canonical profile identity normalization.")
         seen_profile_ids.add(profile_id.casefold())
