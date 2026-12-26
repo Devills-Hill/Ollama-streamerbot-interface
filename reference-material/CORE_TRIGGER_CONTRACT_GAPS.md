@@ -480,3 +480,6 @@ The archived Core reference defines a selected Commands parameter and seven valu
 
 
 **2026-12-26 P3 scheduled-backup metadata crash durability — implemented, untested:** `backup_scheduler._write()` now applies mode `0600` before syncing the temporary schedule file, atomically replaces the target, then opens and fsyncs the containing directory so the rename is included in the durability boundary. A failure after replacement is surfaced as an explicit ambiguous-durability `RuntimeError`; cleanup is attempted only before replacement, and callers are instructed to reload before retrying rather than assuming the old schedule remains installed. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 P3 scheduled-backup metadata parser hardening — implemented, untested:** `backup_scheduler._read_schedule()` now rejects duplicate object keys and non-standard JSON numeric constants (`NaN`, `Infinity`, `-Infinity`) instead of silently accepting Python's permissive JSON extensions or last-key-wins ambiguity. The parser uses a dedicated duplicate-key object hook and explicit constant rejection before the existing exact schema/type validation. Code commit: `6cc1a9a01ee51b2e8a3daa6dd9f6d10913457750`. No tests/builds/compilation/browser checks were run.
