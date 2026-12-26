@@ -2060,6 +2060,7 @@ class TwitchEventSubWebSocketClient:
                        if item.get("status") != "enabled" and item.get("reason")]
             self.optional_subscription_status[name] = {
                 "status": family_status, "reason": reasons[0] if reasons else "",
+                "events": dict(value),
             }
         else:
             self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
@@ -2232,14 +2233,15 @@ class TwitchEventSubWebSocketClient:
                 return
             client, specs = registration
             current = self.optional_subscription_status.get(name, {})
+            event_states = current.get("events", {}) if isinstance(current, dict) else {}
             failed = [
                 spec for spec in specs
-                if isinstance(current.get(spec.get("type")), dict)
-                and current[spec["type"]].get("status") == "unavailable"
+                if isinstance(event_states.get(spec.get("type")), dict)
+                and event_states[spec["type"]].get("status") == "unavailable"
             ]
             if not failed:
                 continue
-            before = dict(current)
+            before = dict(event_states)
             result = {}
             self._subscribe_optional(
                 name, None, result, desired_specs=failed,
@@ -2262,8 +2264,8 @@ class TwitchEventSubWebSocketClient:
             ]
             self.optional_subscription_status[name] = {
                 "status": family_status, "reason": reasons[0] if reasons else "",
+                "events": merged,
             }
-            self.optional_subscription_status[name]["events"] = merged
 
     def _serve(self, sock):
         self._last_activity = self._clock()
