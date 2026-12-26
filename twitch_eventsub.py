@@ -252,14 +252,14 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
                     isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > 10000000):
                 raise TwitchEventSubError("EventSub subscription numeric field is invalid.")
             if key not in boolean_fields | numeric_fields and value is not None and (
-                    not isinstance(value, str) or len(value) > 512):
+                    not _safe_eventsub_text(value, maximum=512)):
                 raise TwitchEventSubError("EventSub subscription text field is invalid.")
             data[key] = value
     message = event.get("message")
     if message is not None:
         message = _object(message, "subscription message")
         text_value = message.get("text")
-        if not isinstance(text_value, str) or len(text_value) > 5000:
+        if not _safe_eventsub_text(text_value, maximum=5000, allow_empty=True):
             raise TwitchEventSubError("EventSub subscription message is invalid.")
         data["message"] = {"text": text_value}
 
@@ -280,11 +280,11 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
         # Twitch omits gifter identity for anonymous gifts; non-anonymous gifts
         # must carry all three stable/display identity fields.
         if not data["is_anonymous"] and not all(
-                isinstance(data.get(key), str) and data[key].strip() and len(data[key]) <= 256
+                _safe_eventsub_text(data.get(key), maximum=256)
                 for key in ("user_id", "user_login", "user_name")):
             raise TwitchEventSubError("EventSub gifter identity is incomplete.")
     else:
-        if not all(isinstance(data.get(key), str) and data[key].strip() and len(data[key]) <= 256
+        if not all(_safe_eventsub_text(data.get(key), maximum=256)
                    for key in ("user_id", "user_login", "user_name")):
             raise TwitchEventSubError("EventSub subscriber identity is incomplete.")
         if event_type in {"channel.subscribe", "channel.subscription.end"}:
@@ -297,7 +297,7 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
                 raise TwitchEventSubError("EventSub subscription message details are incomplete.")
 
     actor_id = data.get("user_id")
-    if actor_id is not None and (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256):
+    if actor_id is not None and not _safe_eventsub_text(actor_id, maximum=256):
         raise TwitchEventSubError("EventSub subscriber identity is invalid.")
     occurred_at = _validated_eventsub_timestamp(
         metadata.get("message_timestamp"), "subscription",
@@ -542,6 +542,16 @@ def _object(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise TwitchEventSubError(f"EventSub {label} is invalid.")
     return value
+
+
+def _safe_eventsub_text(value: Any, *, maximum: int, allow_empty: bool = False) -> bool:
+    """Return whether provider text is bounded, UTF-8-safe and free of controls."""
+    return (
+        isinstance(value, str)
+        and len(value) <= maximum
+        and (allow_empty or bool(value.strip()))
+        and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
+    )
 
 
 def _reject_eventsub_json_constant(value: str):
