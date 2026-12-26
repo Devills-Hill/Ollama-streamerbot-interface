@@ -468,3 +468,6 @@ The archived Core reference defines a selected Commands parameter and seven valu
 
 
 **Native timer lifecycle hardening (2026-12-26):** timer scheduler shutdown now rejects boolean, non-numeric, non-finite and negative timeout arguments before thread join; valid finite values retain the established 0–5 second clamp. This is input validation only and does not change interval cadence, first-fire delay, overlap suppression, missed-tick policy or restart behavior. Code commit: 304e9044b069ae276733aa854b6a9421c0b09033. Tests/builds remain deferred.
+
+
+**2026-12-26 P3 native timer shutdown integer-boundary correction — implemented, untested:** `NativeActionTimerScheduler.stop()` now checks finiteness only for float inputs and validates non-negativity without converting arbitrary-precision integers to float. This prevents a very large non-negative integer timeout from raising `OverflowError`; the existing 0–5 second join clamp remains authoritative. Boolean and non-numeric inputs remain rejected, as do non-finite floats and negative values. Code commit: `5d9fe625e8ec9b08f384283bb3cb0cb55df7c31a`. No tests/builds/compilation/browser checks were run.
