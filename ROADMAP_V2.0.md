@@ -5394,3 +5394,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native Twitch chat command context isolation
 - Twitch chat command admission now projects only channel, verified actor, display name, allowlisted badge roles and runtime generation into dispatch context; arbitrary provider metadata is discarded before templates, AI prompts, history or handlers can receive it.
 - Added strict actor metadata validation and regression coverage for secret-field stripping, duplicate-role normalization and malformed metadata rejection. Tests not run.
+
+
+## 2026-12-26 — Native Twitch reward context isolation
+- Redemption dispatch now constructs a fresh allowlisted context containing only verified broadcaster/redeemer identity, reward metadata, redemption identity/time, viewer input and bounded runtime generation. Arbitrary provider payloads, tokens and diagnostics are discarded before templates, AI prompts, history or handlers.
+- Added strict validation for display metadata, viewer input, timestamp and runtime generation, with regression coverage for secret-field stripping and malformed values. Tests not run.
