@@ -35,8 +35,106 @@ class RecoveryAuditAnchorStore:
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
+        self.history_path = self.path.with_name(self.path.name + ".history.jsonl")
         self._lock = threading.RLock()
         self._degraded = False
+
+    def _read_history_locked(self) -> list[dict]:
+        try:
+            info = self.history_path.lstat()
+        except FileNotFoundError:
+            return []
+        if (stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) & 0o077
+                or info.st_size > 2 * 1024 * 1024):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint history file is unsafe or oversized.")
+        fd = os.open(self.history_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint history changed before reading.")
+            payload = b""
+            while len(payload) <= 2 * 1024 * 1024:
+                part = os.read(fd, 65536)
+                if not part:
+                    break
+                payload += part
+            after = os.fstat(fd)
+            if len(payload) != opened.st_size or len(payload) > 2 * 1024 * 1024 or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns):
+                raise RecoveryAuditIntegrityError("Recovery checkpoint history changed during reading.")
+        finally:
+            os.close(fd)
+        if payload and not payload.endswith(b"\\n"):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint history has an incomplete final record.")
+        records, previous = [], GENESIS
+        for sequence, line in enumerate(payload.splitlines(), 1):
+            try:
+                entry = json.loads(line)
+                if not isinstance(entry, dict) or set(entry) != {"sequence", "previous_hash", "pinned_at", "checkpoint", "hash"}:
+                    raise ValueError
+                if type(entry["sequence"]) is not int or entry["sequence"] != sequence or entry["previous_hash"] != previous:
+                    raise ValueError
+                _parse_anchor_timestamp(entry["pinned_at"])
+                checkpoint = entry["checkpoint"]
+                if not isinstance(checkpoint, dict) or set(checkpoint) != {"schema_version", "sequence", "head", "created_at", "checkpoint_id"}:
+                    raise ValueError
+                unsigned_checkpoint = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
+                if (type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1
+                        or type(checkpoint["sequence"]) is not int or not 0 <= checkpoint["sequence"] <= MAX_RECORDS
+                        or not re.fullmatch(r"[0-9a-f]{64}", checkpoint["head"])
+                        or not re.fullmatch(r"[0-9a-f]{64}", checkpoint["checkpoint_id"])
+                        or hashlib.sha256(_canonical(unsigned_checkpoint)).hexdigest() != checkpoint["checkpoint_id"]):
+                    raise ValueError
+                unsigned = {key: entry[key] for key in ("sequence", "previous_hash", "pinned_at", "checkpoint")}
+                digest = hashlib.sha256(_canonical(unsigned)).hexdigest()
+                if entry["hash"] != digest or (records and checkpoint["sequence"] <= records[-1]["checkpoint"]["sequence"]):
+                    raise ValueError
+            except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+                raise RecoveryAuditIntegrityError(f"Recovery checkpoint history failed at entry {sequence}.") from exc
+            records.append(entry)
+            previous = digest
+        return records
+
+    def export_history(self) -> dict:
+        with self._lock:
+            records = self._read_history_locked()
+        document = {"schema_version": 1, "record_count": len(records), "head": records[-1]["hash"] if records else GENESIS, "records": records}
+        document["history_sha256"] = hashlib.sha256(_canonical(document)).hexdigest()
+        return document
+
+    def _append_history_locked(self, checkpoint: dict) -> None:
+        records = self._read_history_locked()
+        if records and checkpoint["sequence"] <= records[-1]["checkpoint"]["sequence"]:
+            if checkpoint["sequence"] == records[-1]["checkpoint"]["sequence"] and checkpoint["checkpoint_id"] == records[-1]["checkpoint"]["checkpoint_id"]:
+                return
+            raise RecoveryAuditIntegrityError("Checkpoint history cannot move backwards or fork.")
+        if len(records) >= 4096:
+            raise OSError("Recovery checkpoint history capacity reached; export and archive history before rotation.")
+        previous = records[-1]["hash"] if records else GENESIS
+        entry = {"sequence": len(records) + 1, "previous_hash": previous,
+                 "pinned_at": datetime.now(timezone.utc).isoformat(), "checkpoint": dict(checkpoint)}
+        entry["hash"] = hashlib.sha256(_canonical(entry)).hexdigest()
+        encoded = _canonical(entry) + b"\\n"
+        self.history_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(self.history_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or (os.name == "posix" and (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077)):
+                raise OSError("Recovery checkpoint history ownership or permissions are unsafe.")
+            view = memoryview(encoded)
+            while view:
+                written = os.write(fd, view)
+                if written <= 0:
+                    raise OSError("Recovery checkpoint history append was incomplete.")
+                view = view[written:]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        directory_fd = os.open(self.history_path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
 
     def _read_locked(self) -> dict | None:
         if self._degraded:
@@ -287,6 +385,9 @@ class RecoveryAuditAnchorStore:
                     if checkpoint["head"] != previous["head"]:
                         raise RecoveryAuditIntegrityError("A checkpoint anchor cannot fork at the same sequence.")
                     return self.snapshot()
+            # Preserve the new checkpoint in the append-only history before
+            # replacing the single-current-anchor document.
+            self._append_history_locked(checkpoint)
             document = {
                 "schema_version": 1,
                 "checkpoint": dict(checkpoint),
