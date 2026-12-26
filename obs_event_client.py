@@ -14,9 +14,10 @@ from typing import Any, Callable
 
 from obs_stream_status import _receive_json, _MAX_OBS_FRAME_BYTES
 
-# OBS WebSocket v5 event intents: Scenes, Outputs and Vendors. These cover
-# scene changes, stream/recording lifecycle, and vendor-specific events.
-OBS_EVENT_SUBSCRIPTIONS = (1 << 2) | (1 << 6) | (1 << 9)
+# OBS WebSocket v5 event intents: subscribe to all documented categories so
+# the Core OBS Event trigger can select any event type. Payloads remain bounded
+# and trigger routing requires an exact configured event name.
+OBS_EVENT_SUBSCRIPTIONS = (1 << 11) - 1
 _MAX_BACKOFF_SECONDS = 30.0
 
 
