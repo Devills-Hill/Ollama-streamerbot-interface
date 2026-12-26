@@ -1120,3 +1120,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Import merge identity is based on timestamp, result, family, event type, attempt number, and session generation. Merged data is chronologically ordered and capped at 128 records; duplicate and truncation counts are reported. Replace mode affects only browser-imported records, never live server history.
+
+
+- EventSub JSON import now calculates and displays a pre-commit preview for merge/replace mode, outcome counts, timestamp range, distinct families, duplicates, additions, and retention-cap truncation. Cancel aborts before updating localStorage or in-memory imported history.
