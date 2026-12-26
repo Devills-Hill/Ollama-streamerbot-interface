@@ -246,6 +246,19 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("counter").value, 2)
 
+    def test_core_variable_delete_removes_local_shadow_only(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        parent = ExecutionContext(variables={"shared": "parent"})
+        context = parent.child()
+        context.variables.set("shared", "child")
+        result = ActionExecutionEngine(registry).execute(action([
+            step("delete", "core.variables.delete", {"name": "shared"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("shared").value, "parent")
+        self.assertEqual(parent.lookup("shared").value, "parent")
+
     def test_core_variable_executors_honor_cancellation(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
