@@ -4226,6 +4226,15 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
             "running",
         )
 
+    def test_authorization_failure_blocks_required_chat_retry_without_stuck_claim(self):
+        client = self._client(TwitchEventSubAuthenticationError("authorization revoked"))
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_required_chat_subscription()
+        self.assertEqual(client.required_subscription_status["status"], "unavailable")
+        self.assertEqual(client.required_subscription_status["reason"], "TwitchEventSubAuthenticationError")
+        self.assertEqual(client._required_chat_retry_state["status"], "blocked")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+
     def test_failed_required_chat_recovery_records_safe_error_type(self):
         client = self._client(RuntimeError("provider response included secret material"))
         client._retry_required_chat_subscription()
