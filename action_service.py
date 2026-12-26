@@ -1786,7 +1786,7 @@ class NativeActionService:
                 context.variables.set(config.get("variable_name", "twitchUser") + "Found", False)
                 context.variables.set("twitchUserFound", False)
                 return StepExecutionOutcome("Twitch user profile could not be resolved.")
-            return None
+            return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_channel_viewer_count(config, context, cancellation):
             """Read the current live viewer count; offline channels report zero and isLive=false."""
@@ -1865,7 +1865,7 @@ class NativeActionService:
                 context.variables.set(config.get("variable_name", "twitchViewer") + "Found", False)
                 context.variables.set("twitchViewerCountFound", False)
                 return StepExecutionOutcome("Twitch viewer count could not be resolved.")
-            return None
+            return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_channel_subscriber_count(config, context, cancellation):
             """Read the broadcaster-authorized total subscriber count into local variables."""
@@ -1903,7 +1903,7 @@ class NativeActionService:
                 context.variables.set(config.get("variable_name", "twitchSubscribers") + "Found", False)
                 context.variables.set("twitchSubscriberCountFound", False)
                 return StepExecutionOutcome("Twitch subscriber count could not be resolved.")
-            return None
+            return StepExecutionOutcome(result=count, has_result=True)
 
 
         def twitch_channel_follower_count(config, context, cancellation):
@@ -1942,7 +1942,7 @@ class NativeActionService:
                 context.variables.set(config.get("variable_name", "twitchFollowers") + "Found", False)
                 context.variables.set("twitchFollowerCountFound", False)
                 return StepExecutionOutcome("Twitch follower count could not be resolved.")
-            return None
+            return StepExecutionOutcome(result=count, has_result=True)
 
 
         def twitch_latest_follower(config, context, cancellation):
@@ -1985,7 +1985,7 @@ class NativeActionService:
                 context.variables.set(config.get("variable_name", "twitchLatestFollower") + "Found", False)
                 context.variables.set("twitchLatestFollowerFound", False)
                 return StepExecutionOutcome("Twitch latest follower could not be resolved.")
-            return None
+            return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_follow_age(config, context, cancellation):
             """Resolve a target and publish deterministic Twitch follow-age outputs."""
@@ -2108,7 +2108,7 @@ class NativeActionService:
                 context.variables.set(base + "Found", False)
                 context.variables.set("followAgeFound", False)
                 return StepExecutionOutcome("Twitch follow age could not be resolved.")
-            return None
+            return StepExecutionOutcome(result=values, has_result=True)
 
         def twitch_channel_info(config, context, cancellation):
             """Fetch public broadcaster channel metadata and publish execution-local outputs."""
@@ -2156,7 +2156,7 @@ class NativeActionService:
                 context.variables.set(config.get("variable_name", "twitchChannel") + "Found", False)
                 context.variables.set("twitchChannelFound", False)
                 return StepExecutionOutcome("Twitch channel information could not be resolved.")
-            return None
+            return StepExecutionOutcome(result=values, has_result=True)
 
         def quote_count(config, context, cancellation):
             if cancellation.is_set():
