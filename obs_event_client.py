@@ -190,7 +190,8 @@ class OBSWebSocketEventClient:
             # the original setup failure into the reconnect loop.
             try:
                 connection.close()
-            except Exception:
+            except BaseException:
+                # Cleanup must not mask the original setup interruption.
                 pass
             raise
         return connection
