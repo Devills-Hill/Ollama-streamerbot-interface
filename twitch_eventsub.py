@@ -2764,9 +2764,12 @@ class TwitchEventSubWebSocketClient:
     def _retry_required_chat_subscription(self):
         """Repair the required chat contract on the live socket worker."""
         session_id = self._session_id
+        session_generation = self._session_generation
         if not session_id or self._stop.is_set() or not isinstance(self._required_chat_spec, dict):
             return
         with self._status_lock:
+            if session_id != self._session_id or session_generation != self._session_generation:
+                return
             retry = dict(self._required_chat_retry_state)
             if retry.get("status") not in {"manual_pending", "scheduled"}:
                 return
@@ -2790,12 +2793,16 @@ class TwitchEventSubWebSocketClient:
                 result = reconcile([self._required_chat_spec], session_id=session_id)
             if self._stop.is_set():
                 return
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
             confirmed = result.get("matched") or result.get("created") or []
             if result.get("missing") or len(confirmed) != 1:
                 raise TwitchEventSubError("Required chat subscription remains missing.")
             completed_at = self._clock()
             recovery_record = {
-                "session_generation": self._session_generation,
+                "session_generation": session_generation,
                 "event_type": CHAT_MESSAGE_TYPE,
                 "result": "recovered",
                 "attempt": min(5, int(retry.get("attempts", 0)) + 1),
@@ -2803,6 +2810,9 @@ class TwitchEventSubWebSocketClient:
                 "at": round(completed_at, 3),
             }
             with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
                 self.required_subscription_status = {"status": "enabled", "reason": ""}
                 self._required_chat_retry_state = {
                     "attempts": 0, "next_retry_at": 0.0, "status": "idle",
@@ -2816,10 +2826,14 @@ class TwitchEventSubWebSocketClient:
             # Provider timeouts, rate limits and temporary Helix failures are
             # isolated to this contract; do not tear down the healthy socket.
             completed_at = self._clock()
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
             attempts = min(5, int(retry.get("attempts", 0)) + 1)
             delay = min(30.0 * (2 ** attempts), 900.0)
             recovery_record = {
-                "session_generation": self._session_generation,
+                "session_generation": session_generation,
                 "event_type": CHAT_MESSAGE_TYPE,
                 "result": "failed",
                 "attempt": attempts,
@@ -2827,6 +2841,9 @@ class TwitchEventSubWebSocketClient:
                 "at": round(completed_at, 3),
             }
             with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
                 self.required_subscription_status = {
                     "status": "unavailable", "reason": type(exc).__name__,
                 }
