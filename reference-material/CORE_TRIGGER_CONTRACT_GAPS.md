@@ -956,3 +956,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Native Actions EventSub identity scope:** follow/subscription identity fields are gated by numeric broadcaster ID equal to `event.channel_id`; user fields additionally require a bounded numeric actor ID. Raid destination broadcaster must match channel scope and source broadcaster identity must be numeric. Invalid identity fields are suppressed independently from event-specific metadata; anonymous gifts are not assigned fabricated actors. Implemented; verification deferred.
 
+
+**2026-12-26 Twitch EventSub identity projection:** validated broadcaster IDs are now the only IDs exposed for follow, subscription, ad-break and stream lifecycle events, and must equal `event.channel_id`. Follow/subscription actors and ad-break requesters require bounded numeric IDs plus valid broadcaster scope. Incoming raid destination must match event scope and source identity must be numeric; raw invalid IDs are never copied into compatibility variables. Implementation correction included after detecting self-referential validation initialization in the prior change. Verification deferred.
+
