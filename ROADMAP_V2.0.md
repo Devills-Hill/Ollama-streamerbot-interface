@@ -6392,3 +6392,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Same-status Helix reconciliation now advances the persisted timestamp watermark, preventing later intermediate EventSub updates from overwriting a newer observation.
 
 - Twitch redemption status ordering now uses one timezone-aware timestamp comparator across EventSub updates and Helix reconciliation; offset-equivalence regression coverage added.
+
+- Redemption status writes now preserve an established timestamp-ordered state when a later EventSub or Helix observation has an unparseable/absent timestamp; delivery dedupe remains recorded for rejected unordered EventSub updates.
