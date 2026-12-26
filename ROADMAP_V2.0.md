@@ -5180,3 +5180,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch connection recovery history — implemented, untested:** EventSub now records the last 64 state transitions with UTC timestamps and stable failure categories (authorization, connection, recovered, lifecycle, transport, or generic state change). Diagnostics expose the transition count and most recent 32 entries without retaining callback detail, OAuth responses, socket URLs, tokens or event payloads. The Twitch dashboard displays the latest eight transitions and category labels. Added bounded-history, sanitization and UI contract regressions. Tests not run.
+
+
+**2026-12-26 Persistent Twitch connection recovery history — implemented, untested:** native Twitch provider now stores bounded, sanitized EventSub connection transitions in `twitch_eventsub_connection_history.json` under its data directory. Writes use owner-only temporary files and atomic replacement; startup validates schema, record fields and size before loading. Corrupt or unavailable history degrades diagnostics without preventing EventSub startup, and a later transition can recover storage. Added restart/reload and corrupt-file recovery regressions. Tests not run.
