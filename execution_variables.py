@@ -176,6 +176,12 @@ class ExecutionVariableScope:
         self._values = candidate
         return True
 
+    def clear(self) -> int:
+        """Remove every local variable while preserving inherited parent values."""
+        removed = len(self._values)
+        self._values = {}
+        return removed
+
     def increment(self, name: str, amount: int | float = 1) -> int | float:
         current = self.lookup(name)
         if current.found and (isinstance(current.value, bool) or not isinstance(current.value, (int, float))):
