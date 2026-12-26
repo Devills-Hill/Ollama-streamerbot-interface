@@ -372,11 +372,18 @@ class OBSConnectionManager:
         # callbacks acquire this lock, and stop waits for those callbacks. Keep
         # ownership until stop succeeds so a failed shutdown remains retryable.
         if previous is not None:
-            previous.stop(timeout=5.0)
+            try:
+                previous.stop(timeout=5.0)
+            except Exception as stop_error:
+                with self._lock:
+                    if self._client is previous:
+                        self._last_error = f"stop:{type(stop_error).__name__}"[:80]
+                raise
             with self._lock:
                 if self._client is previous:
                     self._client = None
                     self._fingerprint = None
+                    self._last_error = ""
         client = self.client_factory(
             host, port, password,
             connection_id=connection_id,
@@ -440,8 +447,15 @@ class OBSConnectionManager:
                 self._fingerprint = None
                 return
         # The worker may be inside the state callback, which also needs _lock.
-        client.stop(timeout=5.0)
+        try:
+            client.stop(timeout=5.0)
+        except Exception as stop_error:
+            with self._lock:
+                if self._client is client:
+                    self._last_error = f"stop:{type(stop_error).__name__}"[:80]
+            raise
         with self._lock:
             if self._client is client:
                 self._client = None
                 self._fingerprint = None
+                self._last_error = ""
