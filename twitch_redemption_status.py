@@ -310,6 +310,16 @@ class TwitchRedemptionStatusStore:
             previous = data["redemptions"].get(key)
             if previous is not None and previous["reward_id"] != reward_id:
                 raise ValueError("Redemption reward identity changed.")
+            if previous is not None and previous.get("updated_at") and updated_at:
+                try:
+                    incoming_time = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+                    previous_time = datetime.fromisoformat(previous["updated_at"].replace("Z", "+00:00"))
+                    if (incoming_time.tzinfo is not None and incoming_time.utcoffset() is not None
+                            and previous_time.tzinfo is not None and previous_time.utcoffset() is not None
+                            and incoming_time < previous_time):
+                        return "stale"
+                except (TypeError, ValueError, OverflowError):
+                    pass
             if previous is not None and previous["status"] == status:
                 return "unchanged"
             data["redemptions"][key] = {
