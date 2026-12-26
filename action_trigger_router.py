@@ -717,8 +717,9 @@ class NativeActionTriggerRouter:
                     }
                     action_arguments.update({
                         key: value for key, value in obs_identity.items()
-                        if (isinstance(value, str) and value)
-                        or (key == "obsEventIntent" and type(value) is int and value >= 0)
+                        if (key == "obsEventIntent"
+                            and type(value) is int and 0 <= value <= 2_147_483_647)
+                        or (key != "obsEventIntent" and _valid_obs_identifier(value))
                     })
                     if isinstance(event.data.get("obs_event"), Mapping):
                         flattened_obs = event.data["obs_event"]
