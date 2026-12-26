@@ -166,9 +166,17 @@ class NativeActionFileWatcherScheduler:
             for source in doc["sources"]:
                 if not isinstance(source, dict) or set(source) != {"selector", "path", "filter", "entries"}:
                     raise ValueError("Watcher checkpoint source is invalid.")
-                key = (source["selector"], source["path"], source["filter"])
-                if not all(isinstance(part, str) and part and len(part) <= 512 for part in key):
+                key_values = (source["selector"], source["path"], source["filter"])
+                if not all(isinstance(part, str) and part and len(part) <= 512 for part in key_values):
                     raise ValueError("Watcher checkpoint key is invalid.")
+                selector, source_path, source_filter = key_values
+                try:
+                    self._parts(source_path)
+                except ValueError as exc:
+                    raise ValueError("Watcher checkpoint source path is invalid.") from exc
+                if not source_filter or "\\x00" in source_filter or "/" in source_filter or "\\\\" in source_filter:
+                    raise ValueError("Watcher checkpoint filter is invalid.")
+                key = key_values
                 entries = {}
                 if not isinstance(source["entries"], list):
                     raise ValueError("Watcher checkpoint entries are invalid.")
@@ -177,7 +185,14 @@ class NativeActionFileWatcherScheduler:
                             or not entry[0] or len(entry[0]) > 4096
                             or any(type(value) is not int or value < 0 for value in entry[1:])):
                         raise ValueError("Watcher checkpoint entry is invalid.")
-                    if entry[0] in entries:
+                    relative_entry = entry[0]
+                    try:
+                        self._parts(relative_entry)
+                    except ValueError as exc:
+                        raise ValueError("Watcher checkpoint entry path is invalid.") from exc
+                    if relative_entry != source_path and not relative_entry.startswith(source_path.rstrip("/") + "/"):
+                        raise ValueError("Watcher checkpoint entry is outside its source path.")
+                    if relative_entry in entries:
                         raise ValueError("Watcher checkpoint contains duplicate file paths.")
                     entries[entry[0]] = tuple(entry[1:])
                 count += len(entries)
