@@ -2804,7 +2804,12 @@ class TwitchEventSubWebSocketClient:
                 broadcaster_user_id=self.broadcaster_user_id,
                 bot_user_id=self.bot_user_id, session_id=session_id,
             )
-            self._required_chat_spec = dict(desired_chat)
+            with self._status_lock:
+                if (self._session_id != session_id
+                        or self._session_generation != session_generation
+                        or self._stop.is_set()):
+                    return {}
+                self._required_chat_spec = copy.deepcopy(desired_chat)
             if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
                 reconciliation = reconcile(
                     [desired_chat], session_id=session_id, should_stop=self._stop.is_set,
