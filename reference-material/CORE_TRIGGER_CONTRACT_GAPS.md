@@ -630,3 +630,10 @@ The native action editor now exposes the required exact `event_name` for `custom
 **2026-12-26 final-boundary provider ownership revalidation — implemented, untested:** Native Actions chat and moderation now validate adapter ownership after the final settings/emergency-stop authorization callback, preventing a callback that replaces the active adapter from leaving the transport bound to a stale provider. Regression covers chat, timeout and ban replacement scenarios. This is shared runtime safety hardening, not a Core trigger contract change. Source `0aafd5f0b6e054ebde7fd765ae8e7f6f8ec8aaf5`; regression `ea989a40282301fe454405b3413184298698b3d6`. Acceptance remains unverified.
 
 **Runtime provider-boundary follow-up (2026-12-26):** the compatibility path used by native command actions to resolve a Twitch viewer ID now checks that the selected adapter remains the active provider immediately before `resolve_viewer()`. If ownership changed, the lookup fails closed. This is adapter lifecycle safety, not a change to the Core command trigger contract or proof of Streamer.bot `Command.Triggered` parity. Regression coverage was added but not executed; concurrent replacement after the identity check remains a narrow race.
+
+
+### Provider ownership boundary follow-up (2026-12-26)
+
+- Streamer.bot command-subscription reconciliation now revalidates the captured adapter after reading the command-profile snapshot and immediately before the provider-side reconciliation call. If the active adapter changed, reconciliation is skipped rather than mutating the stale connection.
+- Regression coverage exercises replacement during profile snapshot acquisition. This is adapter lifecycle safety only; it does not establish additional Core command-trigger or cooldown parity.
+- Source `3253f37ea477c949e178e7b84fec2ca8e9452ed6`; regression `a21992539b130f0e3c12c09a60a333f634056787`. No tests/builds/compilation/browser checks were run.
