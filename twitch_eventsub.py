@@ -398,19 +398,29 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub stream notification is for a different broadcaster.")
     login = event.get("broadcaster_user_login")
     display = event.get("broadcaster_user_name")
-    for value in (login, display):
-        if value is not None and (not isinstance(value, str) or len(value) > 256):
-            raise TwitchEventSubError("EventSub broadcaster profile is invalid.")
-    timestamp = event.get("started_at") if event_type == STREAM_ONLINE_TYPE else metadata.get("message_timestamp")
-    if timestamp is not None and (not isinstance(timestamp, str) or len(timestamp) > 80):
-        raise TwitchEventSubError("EventSub stream timestamp is invalid.")
+    # Twitch's stream.online/offline event schemas require the stream identity,
+    # broadcaster profile and original stream start timestamp. Do not silently
+    # downgrade malformed required fields into a partially populated event:
+    # trigger consumers must see either the documented contract or no event.
+    stream_id = event.get("id")
+    stream_type = event.get("type")
+    timestamp = event.get("started_at")
+    if (not isinstance(stream_id, str) or not stream_id.strip() or len(stream_id) > 256
+            or not isinstance(stream_type, str) or not stream_type.strip() or len(stream_type) > 64
+            or not isinstance(login, str) or not login.strip() or len(login) > 256
+            or not isinstance(display, str) or not display.strip() or len(display) > 256
+            or not isinstance(timestamp, str) or not timestamp.strip() or len(timestamp) > 80):
+        raise TwitchEventSubError("EventSub stream identity or metadata is incomplete.")
+    if any(ord(char) < 32 for value in (stream_id, stream_type, login, display, timestamp)
+           for char in value):
+        raise TwitchEventSubError("EventSub stream metadata contains invalid characters.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None, occurred_at=timestamp,
         delivery_id=delivery_id,
         data={"broadcaster_user_id": broadcaster_user_id,
               "broadcaster_user_login": login, "broadcaster_user_name": display,
-              "stream_id": event.get("id") if isinstance(event.get("id"), str) else None},
+              "stream_id": stream_id, "stream_type": stream_type, "started_at": timestamp},
     )
 
 
