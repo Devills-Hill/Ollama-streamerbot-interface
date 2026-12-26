@@ -978,12 +978,16 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         ) from durability_error
                 raise restore_error
             finally:
+                stage_cleanup_error = None
                 if stage_fd >= 0:
                     try:
                         remove_directory_contents(stage_fd)
                         os.fsync(stage_fd)
-                    except OSError:
-                        pass
+                    except Exception as error:
+                        # Preserve the staging directory for inspection rather
+                        # than allowing a cleanup guard failure to silently
+                        # replace the primary restore outcome.
+                        stage_cleanup_error = error
                 # Preserve any rollback directory that may contain original data.
                 if rollback_fd >= 0:
                     try:
@@ -992,6 +996,20 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             os.fsync(data_fd)
                     except OSError:
                         pass
+                close_error = None
                 for descriptor in (data_fd, stage_fd, rollback_fd):
                     if descriptor >= 0:
-                        os.close(descriptor)
+                        try:
+                            os.close(descriptor)
+                        except OSError as error:
+                            if close_error is None:
+                                close_error = error
+                if stage_cleanup_error is not None:
+                    raise RuntimeError(
+                        "Restore staging cleanup could not be confirmed; inspect the "
+                        "preserved restore staging directory before retrying."
+                    ) from stage_cleanup_error
+                if close_error is not None:
+                    raise RuntimeError(
+                        "Restore transaction descriptors could not all be closed cleanly."
+                    ) from close_error
