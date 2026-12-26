@@ -6427,3 +6427,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Twitch reconciliation operator visibility
 - Exposed the native adapter's bounded redemption reconciliation health snapshot in the Commands & Redeems workspace, including scheduler state, run/failure counts, next-run time and last-pass counters. Added a concise live status line; health-read failures remain isolated from profile loading. Added a UI contract regression; tests not executed.
+
+- Twitch redemption reconciliation health now refreshes through the lightweight 10-second redemption sync poll, without reloading command/redeem profiles or the reward catalog; the sync endpoint includes a defensive health snapshot. Added a UI contract regression (not executed in this connector-only session).
