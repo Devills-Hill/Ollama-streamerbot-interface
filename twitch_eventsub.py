@@ -1860,8 +1860,18 @@ class TwitchEventSubWebSocketClient:
                         self._socket_close_failures[socket_id] = (sock, failure)
                     self._pending_socket_closes.discard(threading.current_thread())
 
-        worker = threading.Thread(
-            target=close, name="twitch-eventsub-socket-close", daemon=True)
+        try:
+            worker = threading.Thread(
+                target=close, name="twitch-eventsub-socket-close", daemon=True)
+        except BaseException:
+            # Thread construction can fail before start() is reached (for
+            # example, resource exhaustion). Keep socket ownership intact and
+            # publish the same retryable diagnostic as a start failure.
+            with self._socket_lock:
+                if not any(item is sock for item in self._sockets):
+                    self._sockets.append(sock)
+                self._socket_close_failures[id(sock)] = (sock, "ThreadCreateError")
+            return False
         # Registration and Thread.start() must be one socket-lock operation.
         # Otherwise stop() can observe a registered-but-not-yet-started worker
         # as not alive, report a clean shutdown, and let that close begin later.
