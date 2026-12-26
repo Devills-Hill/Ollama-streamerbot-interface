@@ -799,11 +799,11 @@ class NativeActionFileWatcherScheduler:
             owned = False
             try:
                 for part in parts[:-1]:
-                    nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+                    nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0), dir_fd=parent)
                     if owned:
                         os.close(parent)
                     parent, owned = nxt, True
-                fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=parent)
+                fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0), dir_fd=parent)
             finally:
                 if owned:
                     os.close(parent)
@@ -846,7 +846,7 @@ class NativeActionFileWatcherScheduler:
                             if fnmatch.fnmatchcase(name, pattern):
                                 result[rel] = (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns)
                         elif stat.S_ISDIR(meta.st_mode) and depth < self.MAX_DEPTH:
-                            child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+                            child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0), dir_fd=dir_fd)
                             try:
                                 walk(child, rel, depth + 1)
                             finally:
