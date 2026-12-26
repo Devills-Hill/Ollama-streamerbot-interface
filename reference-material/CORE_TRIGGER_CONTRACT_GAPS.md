@@ -170,3 +170,6 @@ Added `POST /api/v1/actions/invocations/idempotency-archive/verify`. The verifie
 
 ### Archive verifier hardening and retention blocker (2026-12-26)
 The archive verifier now rejects duplicate job IDs as well as duplicate idempotency keys, enforces the journal's 4 MB canonical archive bound, and rejects out-of-range source revisions. Retention is deliberately not implemented: `ActionQueueScheduler` currently consults the active journal for durable duplicate admission checks. If archived keys were removed without making the archive a durable, fail-closed lookup source, an old event could be admitted and its side effects repeated. The next prerequisite is an independently durable archive index integrated into queue admission; only then can a crash-safe archive-first migration be designed. No tests/builds/compilation/browser checks were run.
+
+### Archive chronology validation (2026-12-26)
+The idempotency archive verifier now checks that the source journal revision is at least the number of exported keyed records and that each record's `updated_at` is no later than `exported_at`, in addition to the existing creation/update ordering. These consistency checks do not prove external storage durability and do not authorize retention or deletion. No tests/builds/compilation/browser checks were run.
