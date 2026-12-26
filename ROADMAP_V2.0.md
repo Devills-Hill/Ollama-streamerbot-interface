@@ -5251,5 +5251,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Scheduled redemption recovery
 - Newly received redemption EventSub events are now durably indexed before downstream dispatch, including initial unfulfilled state and delivery deduplication.
-- The provider starts a lifecycle-bound background Helix reconciliation worker on connect and stops it during disconnect. Each pass is bounded to one batch (maximum 50), with configurable 30-second to 24-hour interval, degraded/healthy status callbacks, and a health snapshot exposed through provider capability reporting.
+- The provider starts a lifecycle-bound background Helix reconciliation worker on connect and stops it during disconnect. Each pass makes at most one Helix request (up to 50 IDs), rotating across reward IDs to keep shutdown responsive, with configurable 30-second to 24-hour interval, degraded/healthy status callbacks, and a health snapshot exposed through provider capability reporting.
 - Added store and adapter regression coverage. Tests not run. Dashboard presentation beyond provider capability/status reporting remains follow-up work.
