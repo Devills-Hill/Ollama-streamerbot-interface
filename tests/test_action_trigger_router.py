@@ -51,7 +51,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(payload["text"], "hello")
         self.assertEqual(payload["user"]["user_name"], "Viewer")
         self.assertEqual(payload["user"]["profile"]["colour"], "blue")
-        self.assertEqual(payload["raw_payload"]["message_id"], "m1")
+        self.assertNotIn("raw_payload", payload)
         self.assertEqual(payload["safe_metadata"]["badge"], "subscriber")
         rendered = repr(payload)
         for secret in ("top-secret", "refresh-secret", "internal trace",
