@@ -352,6 +352,44 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "value": value if found else None,
         }, has_result=True)
 
+    def set_object_path(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "path", "value", "target_name"}:
+            return StepExecutionOutcome("Set Object Path configuration is invalid.")
+        source_name, target_name, path = config.get("source_name"), config.get("target_name"), config.get("path")
+        if not isinstance(source_name, str) or not source_name or len(source_name) > 64:
+            return StepExecutionOutcome("Source variable name must be 1-64 characters.")
+        if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
+            return StepExecutionOutcome("Target variable name must be 1-64 characters.")
+        if not isinstance(path, str) or not path or len(path) > 256 or any(not part for part in path.split(".")) or len(path.split(".")) > 32:
+            return StepExecutionOutcome("Object path must contain 1-32 non-empty segments.")
+        try:
+            source = context.variables.lookup(source_name)
+            if not source.found or not isinstance(source.value, Mapping):
+                return StepExecutionOutcome("Source variable must contain a JSON object.")
+            updated = json.loads(json.dumps(source.value, ensure_ascii=False, allow_nan=False))
+            current = updated
+            parts = path.split(".")
+            for part in parts[:-1]:
+                child = current.get(part)
+                if child is None:
+                    child = {}
+                    current[part] = child
+                if not isinstance(child, dict):
+                    return StepExecutionOutcome("Every parent path segment must be an object.")
+                current = child
+            current[parts[-1]] = config["value"]
+            encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Updated JSON object exceeds the supported size.")
+            context.variables.set(target_name, updated)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Object path update is invalid.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "path": path, "updated": True}, has_result=True)
+
     def set_variable(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -437,6 +475,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.get", get_variable)
     registry.register("core.variables.copy", copy_variable)
     registry.register("core.json.get-path", get_object_path)
+    registry.register("core.json.set-path", set_object_path)
     registry.register("core.json.array-append", append_array_item)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
