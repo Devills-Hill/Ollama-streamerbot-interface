@@ -7926,6 +7926,62 @@ void initialiseDashboardAccess();
  };
  const recoveryAuditRoot=$("actions-invocation-recovery-audit-list");
  const recoveryAuditStatus=$("actions-invocation-recovery-audit-status");
+ const reviewInvocationRoot=$("actions-invocation-review-list");
+ const reviewInvocationStatus=$("actions-invocation-review-status");
+ const reviewInvocationAcknowledge=$("actions-invocation-review-acknowledge");
+ const syncReviewInvocationButton=()=>{
+  if(reviewInvocationAcknowledge&&reviewInvocationRoot)
+   reviewInvocationAcknowledge.disabled=!reviewInvocationRoot.querySelector('input[data-review-reference]:checked');
+ };
+ const refreshInterruptedInvocationReview=async()=>{
+  if(!reviewInvocationRoot)return;
+  if(reviewInvocationStatus)reviewInvocationStatus.textContent="Loading review records…";
+  reviewInvocationRoot.textContent="Loading…";
+  if(reviewInvocationAcknowledge)reviewInvocationAcknowledge.disabled=true;
+  try{
+   const data=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify({operation:"list"})});
+   reviewInvocationRoot.replaceChildren();
+   if(data.status==="disabled"){reviewInvocationRoot.textContent="Durable invocation journal is disabled.";return;}
+   const records=Array.isArray(data.records)?data.records:[];
+   for(const item of records){
+    const row=document.createElement("article");row.className="card";row.style.margin="8px 0";
+    const title=document.createElement("strong");title.textContent=String(item.action_id||"Unknown action");
+    const detail=document.createElement("p");detail.className="muted";
+    detail.textContent="Queue: "+String(item.queue_id||"unknown")+" · Created: "+String(item.created_at||"unknown")+" · Last updated: "+String(item.updated_at||"unknown")+" · "+(item.acknowledged?"Acknowledged":"Awaiting review");
+    row.append(title,detail);
+    if(!item.acknowledged&&typeof item.reference==="string"){
+     const label=document.createElement("label");label.style.display="block";
+     const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.dataset.reviewReference=item.reference;
+     checkbox.addEventListener("change",syncReviewInvocationButton);
+     label.append(checkbox,document.createTextNode(" I reviewed the external outcome for this invocation."));
+     row.append(label);
+    }
+    reviewInvocationRoot.append(row);
+   }
+   if(!records.length)reviewInvocationRoot.textContent="No interrupted invocations are retained for operator review.";
+   if(data.truncated===true){const note=document.createElement("p");note.className="muted";note.textContent="Showing the newest 100 interrupted records. Refresh after acknowledging these to inspect earlier retained records.";reviewInvocationRoot.append(note);}
+   if(reviewInvocationStatus)reviewInvocationStatus.textContent=records.length+" interrupted record(s) · revision "+String(data.revision??"unknown")+" · replay disabled.";
+   syncReviewInvocationButton();
+  }catch(error){
+   reviewInvocationRoot.textContent="Review list unavailable: "+error.message;
+   if(reviewInvocationStatus)reviewInvocationStatus.textContent="No review changes made.";
+  }
+ };
+ $("actions-invocation-review-refresh")?.addEventListener("click",()=>void refreshInterruptedInvocationReview());
+ reviewInvocationAcknowledge?.addEventListener("click",async()=>{
+  const references=[...reviewInvocationRoot.querySelectorAll('input[data-review-reference]:checked')].map(input=>input.dataset.reviewReference);
+  if(!references.length)return;
+  if(!window.confirm("Acknowledge "+references.length+" reviewed interruption(s)? This only records operator review. It does NOT retry, resume or replay actions."))return;
+  reviewInvocationAcknowledge.disabled=true;
+  try{
+   const result=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify({operation:"acknowledge",references})});
+   if(reviewInvocationStatus)reviewInvocationStatus.textContent=result.acknowledged_count+" acknowledgement(s) durably recorded · replayed: no.";
+   await refreshInterruptedInvocationReview();
+  }catch(error){
+   if(reviewInvocationStatus)reviewInvocationStatus.textContent="Acknowledgement failed: "+error.message+" · no replay attempted.";
+   syncReviewInvocationButton();
+  }
+ });
  const refreshInvocationRecoveryAudit=async()=>{
   if(!recoveryAuditRoot)return;
   if(recoveryAuditStatus)recoveryAuditStatus.textContent="Loading…";
