@@ -1065,3 +1065,8 @@ The dashboard groups valid recovery history by subscription family and event typ
 ## EventSub family recovery metrics
 
 Each subscription-family card aggregates valid recovery outcomes across its event types for the selected session/lifetime scope, including attempts, recovered/failed totals, success rate, average valid duration, and latest result. Invalid outcomes are excluded and invalid duration samples do not affect averages.
+
+
+## EventSub overall status recovery indicator
+
+The EventSub status row exposes aggregate optional recovery attempts, success rate, and average valid duration for the selected session/lifetime history scope. Only valid recovered/failed outcomes contribute to the denominator; only finite nonnegative durations contribute to the average. Empty scopes display an explicit no-attempts state.
