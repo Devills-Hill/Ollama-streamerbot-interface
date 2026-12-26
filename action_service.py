@@ -759,6 +759,51 @@ class NativeActionService:
                 return StepExecutionOutcome("Global variable could not be updated; verify scope, identity and store health.")
             return None
 
+        def global_delete(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            scope = config.get("scope", "global")
+            persisted = config.get("persisted", True)
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if persisted and not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Persistent global deletion was blocked by runtime safety policy.")
+            try:
+                identity = global_user_identity(context) if scope == "user" else None
+                found, previous = self.global_variable_store.delete(
+                    config["name"], scope=scope, persisted=persisted, user_identity=identity,
+                )
+                if found:
+                    if persisted and not execution_safety_check(context, cancellation, safety_check)():
+                        # The delete is already committed; report the state change rather than implying rollback.
+                        return StepExecutionOutcome("Global variable was deleted, but trigger delivery was blocked by runtime safety policy.")
+                    source_event_type = context.arguments.lookup("event_type")
+                    if not (source_event_type.found and source_event_type.value == "global.variable.changed"):
+                        event_data = {
+                            "name": config["name"], "scope": scope, "persisted": persisted,
+                            "operation": "deleted", "old_value": previous, "new_value": None,
+                        }
+                        if identity is not None:
+                            event_data["user_identity"] = identity
+                        event = NormalizedEvent(
+                            provider="native", platform="local", event_type="global.variable.changed",
+                            channel_id=None, actor_id=None, occurred_at=datetime.now(timezone.utc).isoformat(),
+                            delivery_id=f"global-variable:{uuid.uuid4().hex}", data=event_data,
+                        )
+                        try:
+                            self.dispatch_event(
+                                event,
+                                safety_check=execution_safety_check(context, cancellation, safety_check),
+                            )
+                        except (QueueSchedulerError, PermissionError, OSError) as exc:
+                            return StepExecutionOutcome(
+                                f"Global variable was deleted, but its trigger event was not fully admitted: {type(exc).__name__}."
+                            )
+                if config.get("found_variable"):
+                    context.variables.set(config["found_variable"], found)
+                return None
+            except (KeyError, TypeError, ValueError, OSError, OverflowError):
+                return StepExecutionOutcome("Global variable could not be deleted; verify scope, identity and store health.")
+
         def global_clear(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event, *, user: bool = False):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -2057,6 +2102,7 @@ class NativeActionService:
             ("input.get", get_operator_input),
             ("global.get", global_get),
             ("global.set", global_set),
+            ("global.delete", global_delete),
             ("global.clear_non_persisted", lambda config, context, cancellation: global_clear(config, context, cancellation)),
             ("global.clear_non_persisted_user", lambda config, context, cancellation: global_clear(config, context, cancellation, user=True)),
             ("variable.set", set_variable),
