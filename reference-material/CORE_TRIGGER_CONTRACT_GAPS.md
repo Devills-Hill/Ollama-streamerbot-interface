@@ -1048,3 +1048,7 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 EventSub recovery session attribution contract:** increment a process-local generation whenever a new EventSub session is prepared; attach it to every optional recovery record and expose the current generation in diagnostics. Do not expose raw Twitch session identifiers. Dashboard history identifies the originating generation.
+
+
+
+**2026-12-26 EventSub recovery-duration contract:** measure elapsed optional recovery reconciliation time using the monotonic clock and include bounded numeric `duration_ms` in both session and process-lifetime recovery records. Display duration in recovery history; retain wall-clock timestamp for operator chronology.
