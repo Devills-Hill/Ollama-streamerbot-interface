@@ -343,3 +343,8 @@ Added dashboard controls for selecting and verifying a portable watcher outbox e
 ### Watcher cross-ledger reconciliation preview (2026-12-26)
 
 Implemented read-only cross-ledger comparison for a verified portable watcher export. The authenticated preview endpoint compares all event identities with a lock-consistent local snapshot and classifies identical, recognized local-forward-progress, export-only, local-only and conflicting records. The dashboard exposes the comparison after successful format/checksum verification. Bounded detail output prevents unbounded response growth. It does not authenticate the export, establish whether an action executed, import or merge records, alter either ledger, authorize replay or reclaim capacity. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher outbox persisted-state validation hardening (2026-12-26)
+
+Startup loading now enforces the same status/job-ID and review-time ordering invariants as portable export verification. Admitted records require a non-empty bounded queue job ID; non-admitted states require a null job ID; review time cannot precede creation time. Malformed persisted evidence fails closed instead of being accepted locally while rejected by the portable verifier. No automatic repair, replay or state migration is performed. No tests/builds/compilation/browser checks were run.
