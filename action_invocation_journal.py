@@ -1034,7 +1034,13 @@ class ActionInvocationJournal:
             now = _now()
             for item in selected:
                 if "acknowledged_at" not in item:
-                    item["acknowledged_at"] = now
+                    # Preserve the journal's monotonic timestamp invariant if the
+                    # system clock moved backwards after the invocation was recorded.
+                    item["acknowledged_at"] = (
+                        item["updated_at"]
+                        if _parse_utc_timestamp(now) < _parse_utc_timestamp(item["updated_at"])
+                        else now
+                    )
                     changed = True
             if changed:
                 if doc["revision"] >= 2**63 - 1:
