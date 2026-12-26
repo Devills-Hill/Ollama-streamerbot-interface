@@ -6086,3 +6086,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub subscription readiness gate
 - Manual recovery requests are now rejected until all initial session subscriptions have completed. Session transitions clear readiness atomically and publish readiness only after subscription setup succeeds, preventing retry scheduling against partially initialized session state. Focused regression added; tests not executed.
+
+
+## 2026-12-26 — EventSub readiness generation fencing
+- Session readiness publication now checks both session ID and the generation captured when subscription setup began. Late completion from a superseded generation cannot mark a replacement generation ready, even if a transport reuses the same session identifier. Added focused regression coverage; tests not executed.
