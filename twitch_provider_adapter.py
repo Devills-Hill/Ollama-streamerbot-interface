@@ -1547,9 +1547,12 @@ class NativeTwitchProviderAdapter:
             )
             records = page.get("redemptions") if isinstance(page, dict) else None
             if not isinstance(records, list) or any(
-                    not isinstance(item, dict) or item.get("id") != redemption_id
+                    not isinstance(item, dict)
+                    or item.get("id") != redemption_id
+                    or item.get("reward_id") != reward_id
+                    or item.get("status") != state.lower()
                     for item in records):
-                raise ConnectionError("Twitch redemption recovery returned a mismatched identity.")
+                raise ConnectionError("Twitch redemption recovery returned a mismatched identity or state.")
             if len(records) > 1:
                 raise ConnectionError("Twitch returned duplicate redemption records.")
             matches = records
