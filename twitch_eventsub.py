@@ -2313,7 +2313,7 @@ class TwitchEventSubWebSocketClient:
                     return
                 try:
                     admitted = self.on_event(event)
-                except BaseException:
+                except Exception:
                     # A local consumer failure is not a transport failure. Twitch
                     # does not replay notifications after reconnect, so reconnecting
                     # cannot recover this delivery and would amplify local overload.
