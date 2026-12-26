@@ -5280,3 +5280,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Consolidated reward discovery on the existing dashboard-integrated `list_custom_rewards` adapter path instead of retaining duplicate, unconnected Helix helpers.
 - Revalidate broadcaster identity and read/manage scopes before serving cached reward catalogs; return deep copies so nested reward settings cannot be mutated by callers.
 - Added regression coverage for revoked grants, nested cache isolation, and the actual paginated Helix query parameters. Tests not run.
+
+## 2026-12-26 — Confirmed Twitch redemption administration recovery
+- After Helix confirms a fulfillment/cancellation response with matching redemption and reward IDs, persist the terminal status into the local redemption ledger. Existing records retain reward identity; confirmed historical records can be recovered into the ledger.
+- Validate broadcaster scope snapshots strictly and translate HTTP timeout/transport failures into the API's safe connection-error path, explicitly warning that mutation outcomes may be unknown.
+- Added focused store and adapter regression tests for persistence, duplicate confirmations, reward reassignment, malformed scopes and transport timeouts. Tests not run.
