@@ -6212,3 +6212,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Bounded native action store reads
 - Native action store loading now reads at most 64 MiB plus one sentinel byte before decoding JSON, rejecting oversized/corrupt store files without unbounded file reads. Added a focused limit regression using a patched small threshold; tests not executed.
+
+
+## 2026-12-26 — Event-roll cache permission setup cleanup
+- Removed a duplicate file-mode syscall during atomic event-roll cache writes; the temporary file is still set to owner-only permissions before data is written. Added a focused regression asserting exactly one permission-setting call. Test added; not executed.
