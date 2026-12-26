@@ -5286,3 +5286,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Validate broadcaster scope snapshots strictly and translate HTTP timeout/transport failures into the API's safe connection-error path, explicitly warning that mutation outcomes may be unknown.
 - Added focused store and adapter regression tests for persistence, duplicate confirmations, reward reassignment, malformed scopes and transport timeouts. Tests not run.
 - Extended the redemption mutation failure path to handle interrupted streamed acknowledgements and added a regression test; the API explicitly treats the result as potentially unknown rather than retrying the mutation.
+
+## 2026-12-26 — Twitch redemption queue pagination reliability
+- Hardened paginated Helix redemption reads against authorization failures, rate limits, server errors, request timeouts and interrupted response streams, with bounded response parsing and safe errors.
+- Dashboard queue now validates page response shape and stops on a repeated opaque cursor instead of allowing an endless pagination loop.
+- Added focused adapter regression tests and refreshed the dashboard asset cache version. Tests not run.
