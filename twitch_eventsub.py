@@ -1521,6 +1521,7 @@ class TwitchEventSubWebSocketClient:
         self._connection_history_storage_error = ""
         self._connection_history_storage_failures = 0
         self._connection_history_storage_dirty = False
+        self._next_history_storage_retry = 0.0
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
@@ -1621,6 +1622,16 @@ class TwitchEventSubWebSocketClient:
                 str(exc) if str(exc) in {"unsafe_file", "file_too_large", "invalid_document", "invalid_record"}
                 else type(exc).__name__
             )
+
+    def _retry_pending_connection_history(self, now):
+        """Retry dirty durable state at a bounded cadence while the socket is live."""
+        if (not self._connection_history_storage_dirty
+                or now < self._next_history_storage_retry):
+            return False
+        # Avoid a tight write loop during persistent disk failures.
+        self._next_history_storage_retry = now + 5.0
+        self._persist_connection_history()
+        return True
 
     def _persist_connection_history(self):
         """Atomically persist bounded state-only history with owner-only permissions."""
@@ -2909,6 +2920,7 @@ class TwitchEventSubWebSocketClient:
         prefer_required = True
         while not self._stop.is_set():
             now = self._clock()
+            self._retry_pending_connection_history(now)
             if now - self._last_activity > self._keepalive_timeout:
                 raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
             frame = self._read_json(sock)
