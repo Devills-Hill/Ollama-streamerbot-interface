@@ -348,3 +348,8 @@ Implemented read-only cross-ledger comparison for a verified portable watcher ex
 ### Watcher outbox persisted-state validation hardening (2026-12-26)
 
 Startup loading now enforces the same status/job-ID and review-time ordering invariants as portable export verification. Admitted records require a non-empty bounded queue job ID; non-admitted states require a null job ID; review time cannot precede creation time. Malformed persisted evidence fails closed instead of being accepted locally while rejected by the portable verifier. No automatic repair, replay or state migration is performed. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher outbox admission receipt failure semantics (2026-12-26)
+
+Hardened the post-submission receipt path: if the durable `admitted` receipt cannot be saved, the in-memory ledger is restored to the last durable status/job ID and the persistence error propagates. Since the queue may already have accepted the job, this remains an ambiguous outcome and must not trigger automatic replay. Operator acknowledgement timestamps cannot precede event creation time even after a backwards wall-clock adjustment. No tests/builds/compilation/browser checks were run; runtime acceptance remains unverified.
