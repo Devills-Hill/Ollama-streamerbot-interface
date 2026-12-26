@@ -1014,6 +1014,10 @@ class NativeTwitchProviderAdapter:
                 ("status", query_status),
             ]
             params.extend(("id", redemption_id) for redemption_id in batch)
+            # Timestamp the observation before issuing the request. If an
+            # EventSub update lands while Helix is in flight, its newer event
+            # timestamp must win when this response is eventually applied.
+            observed_at = datetime.now().astimezone().isoformat()
             try:
                 response = requests.get(
                     "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
@@ -1048,7 +1052,6 @@ class NativeTwitchProviderAdapter:
             if not isinstance(records, list) or len(records) > batch_size:
                 raise RuntimeError("Twitch redemption reconciliation response is invalid.")
             found = set()
-            observed_at = datetime.now().astimezone().isoformat()
             for item in records:
                 if not isinstance(item, dict):
                     raise RuntimeError("Twitch returned an invalid redemption record.")
