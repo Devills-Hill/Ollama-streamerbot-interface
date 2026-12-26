@@ -1729,7 +1729,8 @@ class NativeTwitchProviderAdapter:
             return {
                 "redemption_id": redemption_id, "reward_id": reward_id,
                 "status": current["status"].upper() if current else "UNKNOWN",
-                "confirmed": False, "stale": applied == "stale",
+                "confirmed": True, "state_current": False,
+                "stale": applied == "stale",
                 "unordered": applied == "unordered",
                 "resource_identity": _twitch_resource_key(
                     self.broadcaster_user_id, "channel_point_redemption", redemption_id),
@@ -1737,7 +1738,7 @@ class NativeTwitchProviderAdapter:
                     self.broadcaster_user_id, "channel_point_reward", reward_id),
             }
         return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status,
-                "confirmed": True,
+                "confirmed": True, "state_current": True,
                 "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
                 "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id)}
 
