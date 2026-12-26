@@ -183,8 +183,9 @@ class OBSWebSocketEventClient:
         )
         try:
             connection.settimeout(self.read_timeout)
-        except Exception:
-            # _run() cannot clean up a socket until _connect() returns it.
+        except BaseException:
+            # Setup may be interrupted by process-control exceptions too; _run()
+            # cannot clean up this socket until _connect() returns it.
             # Retire partially configured transports here before propagating
             # the original setup failure into the reconnect loop.
             try:
