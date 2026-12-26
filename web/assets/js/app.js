@@ -7301,6 +7301,37 @@ Each component replacement is individually atomic with its own evidence preserva
   }catch(error){if(auditArchiveStatus)auditArchiveStatus.textContent="Audit chain restore failed: "+error.message}
   finally{auditArchiveRestoreButton.disabled=true}
  });
+ let preparedRotationRecoveryPreview=null;
+ const rotationRecoveryPreviewButton=$("actions-recovery-rotation-preview");
+ const rotationRecoveryApplyButton=$("actions-recovery-rotation-apply");
+ rotationRecoveryPreviewButton?.addEventListener("click",async()=>{
+  const status=$("actions-recovery-checkpoint-export-status");
+  rotationRecoveryPreviewButton.disabled=true;
+  rotationRecoveryApplyButton&&(rotationRecoveryApplyButton.disabled=true);
+  preparedRotationRecoveryPreview=null;
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/rotation/recover/preview",{method:"POST",body:"{}"});
+   preparedRotationRecoveryPreview=result.preview;
+   if(rotationRecoveryApplyButton)rotationRecoveryApplyButton.disabled=false;
+   if(status)status.textContent="Verified prepared rotation · checkpoint sequence "+result.preview.checkpoint_sequence+" · active anchor "+(result.preview.active_anchor_exists?"will be preserved as evidence before replacement":"is missing")+" · preview "+result.preview.preview_id+". Recovery is explicit and requires confirmation.";
+  }catch(error){if(status)status.textContent="No safely recoverable interrupted rotation: "+error.message}
+  finally{rotationRecoveryPreviewButton.disabled=false}
+ });
+ rotationRecoveryApplyButton?.addEventListener("click",async()=>{
+  const status=$("actions-recovery-checkpoint-export-status");
+  if(!preparedRotationRecoveryPreview){if(status)status.textContent="Create a fresh recovery preview first.";return}
+  const phrase=prompt('This preserves the existing anchor as evidence, then installs the verified history tail. Type RECOVER_PREPARED_CHECKPOINT_ROTATION to proceed.');
+  if(phrase!=="RECOVER_PREPARED_CHECKPOINT_ROTATION"){if(status)status.textContent="Recovery cancelled; no change was requested.";return}
+  rotationRecoveryApplyButton.disabled=true;
+  try{
+   const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/rotation/recover",{method:"POST",body:JSON.stringify({confirmation:phrase,preview_id:preparedRotationRecoveryPreview.preview_id})});
+   preparedRotationRecoveryPreview=null;
+   if(status)status.textContent="Prepared checkpoint rotation recovered · sequence "+(result.anchor?.sequence??"unknown")+" · original anchor evidence "+(result.evidence?.filename||result.evidence?.status||"not present")+". Restart the backend before resuming.";
+   const checkpointResult=$("actions-recovery-checkpoint-result");
+   if(checkpointResult)checkpointResult.textContent=JSON.stringify(result,null,2);
+  }catch(error){if(status)status.textContent="Checkpoint rotation recovery failed: "+error.message}
+  finally{rotationRecoveryApplyButton.disabled=true}
+ });
  const checkpointHistoryExportButton=$("actions-recovery-checkpoint-history-export");
  checkpointHistoryExportButton?.addEventListener("click",async()=>{
   checkpointHistoryExportButton.disabled=true;
