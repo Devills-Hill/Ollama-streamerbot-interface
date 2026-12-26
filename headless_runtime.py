@@ -2158,7 +2158,20 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             try:
                 delivery = sender(outbound)
-                self._record_output_diagnostic(diagnostic_kind, outbound.platform, getattr(delivery, "status", "unknown"), "provider_confirmed" if getattr(delivery, "status", None) == "sent" else "provider_rejected")
+                if (not isinstance(delivery, DeliveryResult)
+                        or delivery.platform.casefold() != outbound.platform.casefold()):
+                    self._record_output_diagnostic(
+                        diagnostic_kind, outbound.platform, "unknown",
+                        "provider_invalid_delivery_result",
+                    )
+                    return DeliveryResult(
+                        "runtime", outbound.platform, "unknown",
+                        detail="The chat provider returned an invalid or mismatched delivery result; do not retry automatically.",
+                    )
+                self._record_output_diagnostic(
+                    diagnostic_kind, outbound.platform, delivery.status,
+                    "provider_confirmed" if delivery.status == "sent" else "provider_rejected",
+                )
             except BaseException as exc:
                 self._record_output_diagnostic(diagnostic_kind, outbound.platform, "unknown", "provider_exception")
                 # Once the transport call begins, even a fatal adapter error
