@@ -793,3 +793,16 @@ class WebUIContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_core_scope_actions_are_discoverable_and_configurable_in_native_editor(self):
+        for action_type in (
+            "core.variables.set", "core.variables.increment", "core.variables.delete",
+            "core.arguments.set-argument", "core.arguments.delete-argument",
+        ):
+            with self.subTest(action_type=action_type):
+                self.assertIn(f'<option value="{action_type}">', self.index_html)
+                self.assertIn(f'"{action_type}":{{purpose:', self.app_js)
+        self.assertIn('step.type==="core.variables.set"', self.app_js)
+        self.assertIn('step.type==="core.arguments.set-argument"', self.app_js)
+        self.assertIn('step.type==="core.variables.delete"', self.app_js)
+        self.assertIn('step.type==="core.arguments.delete-argument"', self.app_js)
