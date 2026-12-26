@@ -76,22 +76,38 @@ def _clean(value: object) -> dict:
 
 def _write(path: Path, schedule: dict) -> None:
     fd, temporary = tempfile.mkstemp(prefix=".backup-schedule-", suffix=".tmp", dir=path.parent)
+    replaced = False
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump({"schema_version": _SCHEMA_VERSION, **schedule}, handle, indent=2, sort_keys=True)
             handle.write("\n")
             handle.flush()
-            os.fsync(handle.fileno())
-            # Set permissions on the already-open temporary file rather than
-            # resolving its pathname after closing the descriptor.
+            # Persist the restrictive mode together with the file contents.
             os.fchmod(handle.fileno(), 0o600)
+            os.fsync(handle.fileno())
         os.replace(temporary, path)
-    except Exception:
+        replaced = True
+        # The rename is not crash-durable until its containing directory is
+        # synced. Report a post-replace failure as ambiguous; do not pretend
+        # the previous schedule is still installed or try to roll it back.
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
+        directory_fd = os.open(path.parent, flags)
         try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
+            if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+                raise OSError("Backup schedule parent is not a directory.")
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except Exception as error:
+        if not replaced:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+        raise RuntimeError(
+            "Backup schedule replacement completed, but directory durability is ambiguous; reload before retrying."
+        ) from error
 
 
 def _read_schedule(path: Path) -> dict:
