@@ -283,10 +283,21 @@ def create_backup(data_dir: Path) -> dict:
             os.replace(temp_path, final_path)
             replaced = True
             # Persist the directory entry as well as the archive contents.
-            directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
+            directory_flags = (
+                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+            )
             directory_descriptor = os.open(backup_root, directory_flags)
             try:
-                if not stat.S_ISDIR(os.fstat(directory_descriptor).st_mode):
+                descriptor_stat = os.fstat(directory_descriptor)
+                try:
+                    pathname_stat = os.stat(backup_root, follow_symlinks=False)
+                except OSError as error:
+                    raise RuntimeError("Backup directory changed during publication.") from error
+                if (not stat.S_ISDIR(descriptor_stat.st_mode)
+                        or not stat.S_ISDIR(pathname_stat.st_mode)
+                        or (descriptor_stat.st_dev, descriptor_stat.st_ino)
+                        != (pathname_stat.st_dev, pathname_stat.st_ino)):
                     raise RuntimeError("Backup directory changed during publication.")
                 os.fsync(directory_descriptor)
             finally:
