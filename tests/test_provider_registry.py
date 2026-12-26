@@ -1241,3 +1241,39 @@ class ProviderRegistryCloseDiagnosticSchemaTests(unittest.TestCase):
         row = registry.health_snapshot()[0]
         self.assertEqual(row["state"], "registered")
         self.assertNotIn("adapter_diagnostics", row)
+
+    def test_health_snapshot_exposes_only_validated_required_chat_recovery_history(self):
+        history = [{
+            "session_generation": 3, "event_type": "channel.chat.message",
+            "result": "failed", "attempt": 2, "reason": "TimeoutError", "at": 123.5,
+        }]
+        registry = ProviderRegistry()
+        adapter = ProviderRegistryTests().make_adapter()
+        adapter.diagnostics.return_value = self.make_diagnostics(
+            required_chat_recovery_history=history,
+        )
+        registry.register(adapter)
+        detail = registry.health_snapshot()[0]["adapter_diagnostics"]
+        self.assertEqual(detail["required_chat_recovery_history"], history)
+
+        invalid_history = [
+            {**history[0], "reason": "provider secret text"},
+            {**history[0], "attempt": 0},
+            {**history[0], "event_type": "channel.follow"},
+            {**history[0], "result": "pending"},
+            {**history[0], "at": float("inf")},
+        ]
+        for invalid in invalid_history:
+            with self.subTest(invalid=invalid):
+                registry = ProviderRegistry()
+                adapter = ProviderRegistryTests().make_adapter()
+                adapter.diagnostics.return_value = self.make_diagnostics(
+                    required_chat_recovery_history=[invalid],
+                )
+                registry.register(adapter)
+                row = registry.health_snapshot()[0]
+                self.assertNotIn(
+                    "required_chat_recovery_history",
+                    row["adapter_diagnostics"],
+                )
+
