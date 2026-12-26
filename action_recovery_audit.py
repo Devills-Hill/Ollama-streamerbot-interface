@@ -556,7 +556,7 @@ class RecoveryAuditAnchorStore:
                 raise RecoveryAuditIntegrityError("Prepared checkpoint ceased to match the current audit head.")
             document = {"schema_version": 1, "checkpoint": checkpoint,
                         "pinned_at": datetime.now(timezone.utc).isoformat()}
-            encoded = _canonical(document) + b"\\n"
+            encoded = _canonical(document) + b"\n"
             temp = None
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
