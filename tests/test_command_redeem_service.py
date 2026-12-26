@@ -1130,6 +1130,15 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(snapshot["profiles"][0]["profile_id"], "safe")
         self.assertEqual(snapshot["profiles"][0]["admitted"], 1)
 
+    def test_diagnostics_snapshot_reads_worker_lifecycle_once_without_property_reentry(self):
+        service = NativeDispatchService()
+        with patch.object(NativeDispatchService, "worker_count",
+                          new_callable=PropertyMock,
+                          side_effect=AssertionError("snapshot must use locked lifecycle snapshot")):
+            snapshot = service.diagnostics_snapshot()
+        self.assertEqual(snapshot["worker_count"], 0)
+        self.assertEqual(snapshot["worker_status"], "stopped")
+
     def test_worker_health_recovers_after_classified_dispatch(self):
         service = NativeDispatchService()
         profile = valid_profile()
