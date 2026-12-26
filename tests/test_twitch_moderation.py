@@ -187,3 +187,32 @@ class TwitchModerationStreamingBoundsTests(unittest.TestCase):
         self.session.delete.return_value = response
         self.assertEqual(self.client.unban_user("target-1").status, "permanent_failure")
         self.assertTrue(response.closed)
+
+
+class TwitchModerationAmbiguousServerFailureTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "moderator-1", "scopes": [MODERATION_SCOPE]
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "broadcaster-1", self.oauth, session=self.session)
+
+    def test_timeout_server_error_is_unknown_not_retryable(self):
+        self.session.post.return_value = FakeResponse(503)
+        self.assertEqual(self.client.timeout_user("target-1", 60).status, "unknown")
+
+    def test_permanent_ban_server_error_is_unknown_not_retryable(self):
+        self.session.post.return_value = FakeResponse(503)
+        self.assertEqual(self.client.ban_user("target-1").status, "unknown")
+
+    def test_unban_server_error_is_unknown_not_retryable(self):
+        self.session.delete.return_value = FakeResponse(503)
+        self.assertEqual(self.client.unban_user("target-1").status, "unknown")
+
+    def test_explicit_rate_limit_remains_retryable(self):
+        self.session.post.return_value = FakeResponse(429)
+        self.assertEqual(self.client.ban_user("target-1").status, "retryable_failure")
