@@ -203,6 +203,33 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 adapter.update_custom_reward_redemption("reward-1", "redemption-1", "FULFILLED")
 
+    def test_redemption_update_rejects_acknowledgement_for_different_reward(self):
+        import json
+        from unittest.mock import patch
+        class Response:
+            status_code = 200
+            def __init__(self):
+                self.closed = False
+            def iter_content(self, chunk_size=4096):
+                yield json.dumps({"data": [{
+                    "id": "redemption-1", "reward_id": "another-reward",
+                    "status": "FULFILLED",
+                }]}).encode()
+            def close(self):
+                self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            response = Response()
+            with patch("twitch_provider_adapter.requests.patch", return_value=response):
+                with self.assertRaises(ConnectionError):
+                    adapter.update_custom_reward_redemption(
+                        "reward-1", "redemption-1", "FULFILLED",
+                    )
+            self.assertTrue(response.closed)
+
     def test_redemption_management_rejects_invalid_status_before_network(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
