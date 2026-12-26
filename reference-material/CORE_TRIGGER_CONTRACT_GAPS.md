@@ -741,3 +741,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 delivery identity test alignment:** updated stale normalized-event deduplication tests to match the explicit account-scoped contract: channel IDs do not substitute for provider account IDs, channel changes do not alter an account-scoped delivery key, and missing account identity yields no deduplication key. The delimiter-collision test now uses explicit account identity so it exercises canonical tuple encoding. No Core trigger event shape changed. Tests remain deferred.
+
+
+**2026-12-26 compatibility delivery ambiguity:** Streamer.bot `SendMessage` connection loss or timeout after request invocation is now classified as `unknown`, not retryable. Once the call begins, the adapter cannot prove the message was not accepted; retrying could duplicate chat output. A provider already known to be disconnected before invocation remains safely retryable. Regression coverage added; tests remain deferred. No Core trigger event shape changed.
