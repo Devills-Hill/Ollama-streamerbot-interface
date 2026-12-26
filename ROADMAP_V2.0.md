@@ -5591,3 +5591,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Atomic and deduplicated manual Twitch retries
 - Manual required-chat and optional subscription retry requests now validate active session state and update retry state under the shared status lock. Repeated requests no longer reset an already queued manual retry or replace in-flight work.
 - Added regression coverage for duplicate optional retry requests. Tests not run.
+
+## 2026-12-26 — Consistent Twitch EventSub history snapshots
+- Durable history persistence now holds the shared status lock while constructing and atomically writing its bounded snapshot. Concurrent lifecycle, notification, and recovery updates cannot produce mixed-generation documents or have their dirty-state marker cleared by an older write. Persistence remains serialized by its dedicated lock.
+- Tests not run.
