@@ -29,6 +29,16 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_twitch_eventsub_dashboard_renders_notification_persistence_health(self):
+        renderer = self.app_js[
+            self.app_js.index("function renderNativeTwitchEventSub"):
+            self.app_js.index("async function scheduleNativeEventSubRetry")
+        ]
+        self.assertIn('"Persisted delivery fingerprints: "+notificationCount("persisted_fingerprints")', renderer)
+        self.assertIn('"Notification persistence: "+(typeof notificationMetrics.storage_status==="string"', renderer)
+        self.assertIn('"Persistence write failures: "+notificationCount("storage_failures")', renderer)
+        self.assertIn('notificationMetrics.storage_error', renderer)
+
     def test_twitch_eventsub_dashboard_renders_connection_recovery_history(self):
         renderer = self.app_js[
             self.app_js.index("function renderNativeTwitchEventSub"):
