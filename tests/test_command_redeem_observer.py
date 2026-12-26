@@ -29,6 +29,22 @@ class CommandEventObserverTests(unittest.TestCase):
         self.assertNotIn("output_performed", result)
         self.assertNotIn("delivery_identity", result)
 
+
+    def test_identity_provenance_comes_from_catalog_not_profile_id_shape(self):
+        legacy_profile = dict(self.profile, id="legacy-command-draft")
+        result = observe_command_event(
+            {"command": "!hello"}, [{"name": "!hello"}], [legacy_profile]
+        )
+        self.assertEqual(result["status"], "matched")
+        self.assertEqual(result["catalog_identity_source"], "name_fallback")
+
+    def test_provider_id_event_uses_provider_id_provenance(self):
+        result = observe_command_event(
+            {"id": "provider-1", "command": "!different"}, self.catalog, [self.profile]
+        )
+        self.assertEqual(result["status"], "matched")
+        self.assertEqual(result["catalog_identity_source"], "provider_id")
+
     def test_missing_command_label_fails_closed(self):
         self.assertEqual(
             observe_command_event({}, self.catalog, [self.profile])["status"],
