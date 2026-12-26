@@ -6,6 +6,9 @@ exercise Twitch frames without a live socket or account authorization.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
+from pathlib import Path
 from collections import OrderedDict
 from datetime import datetime, timezone
 import threading
@@ -1458,7 +1461,7 @@ class TwitchEventSubWebSocketClient:
                  subscription_client: TwitchEventSubSubscriptionClient,
                  on_event, broadcaster_subscription_client=None,
                  on_status=None, websocket_factory=None,
-                 clock=None, sleeper=None):
+                 clock=None, sleeper=None, history_path=None):
         import time
         if not callable(on_event):
             raise ValueError("An event callback is required.")
@@ -1512,6 +1515,11 @@ class TwitchEventSubWebSocketClient:
         self._state = "stopped"
         self._connection_history = []
         self._connection_transition_count = 0
+        self._connection_history_path = Path(history_path) if history_path is not None else None
+        self._connection_history_storage_status = "disabled" if history_path is None else "ready"
+        self._connection_history_storage_error = ""
+        if self._connection_history_path is not None:
+            self._load_connection_history()
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
@@ -1539,6 +1547,87 @@ class TwitchEventSubWebSocketClient:
     def state(self):
         with self._state_lock:
             return self._state
+
+    def _load_connection_history(self):
+        """Load only validated, sanitized connection transitions from disk."""
+        path = self._connection_history_path
+        try:
+            if path.is_symlink():
+                raise ValueError("unsafe_file")
+            raw = path.read_bytes()
+            if len(raw) > 65536:
+                raise ValueError("file_too_large")
+            document = json.loads(raw.decode("utf-8"))
+            records = document.get("records") if isinstance(document, dict) else None
+            if (not isinstance(document, dict) or document.get("schema_version") != 1
+                    or not isinstance(records, list) or len(records) > 64):
+                raise ValueError("invalid_document")
+            validated = []
+            for item in records:
+                if not isinstance(item, dict):
+                    raise ValueError("invalid_record")
+                timestamp, previous, current, category = (
+                    item.get("at"), item.get("from"), item.get("to"), item.get("category"))
+                if (not all(isinstance(value, str) for value in (timestamp, previous, current, category))
+                        or len(timestamp) > 40 or len(previous) > 64 or len(current) > 64
+                        or category not in {"authorization", "connection", "recovered", "lifecycle", "transport", "state_change"}):
+                    raise ValueError("invalid_record")
+                validated.append({"at": timestamp, "from": previous, "to": current, "category": category})
+            self._connection_history = validated
+            self._connection_transition_count = max(0, min(
+                int(document.get("transition_count", len(validated))), 2**31 - 1))
+            self._connection_history_storage_status = "healthy"
+            self._connection_history_storage_error = ""
+        except FileNotFoundError:
+            self._connection_history_storage_status = "ready"
+        except (OSError, UnicodeError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            self._connection_history_storage_status = "degraded"
+            self._connection_history_storage_error = (
+                str(exc) if str(exc) in {"unsafe_file", "file_too_large", "invalid_document", "invalid_record"}
+                else type(exc).__name__
+            )
+
+    def _persist_connection_history(self):
+        """Atomically persist bounded state-only history with owner-only permissions."""
+        path = self._connection_history_path
+        if path is None:
+            return
+        temporary = None
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if path.is_symlink():
+                raise ValueError("unsafe_file")
+            document = {
+                "schema_version": 1,
+                "transition_count": self._connection_transition_count,
+                "records": self._connection_history[-64:],
+            }
+            encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
+            if len(encoded) > 65536:
+                raise ValueError("file_too_large")
+            fd, temporary = tempfile.mkstemp(prefix=".twitch-eventsub-history-", suffix=".tmp", dir=str(path.parent))
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+            temporary = None
+            self._connection_history_storage_status = "healthy"
+            self._connection_history_storage_error = ""
+        except (OSError, ValueError, TypeError) as exc:
+            self._connection_history_storage_status = "degraded"
+            self._connection_history_storage_error = (
+                str(exc) if str(exc) in {"unsafe_file", "file_too_large"}
+                else type(exc).__name__
+            )
+        finally:
+            if temporary is not None:
+                try:
+                    os.unlink(temporary)
+                except OSError:
+                    pass
 
     @staticmethod
     def _connection_failure_category(state):
@@ -1578,6 +1667,7 @@ class TwitchEventSubWebSocketClient:
                     })
                     if len(self._connection_history) > 64:
                         del self._connection_history[:-64]
+                    self._persist_connection_history()
             try:
                 callback = getattr(self._worker_context, "on_status", self.on_status)
                 callback(state, detail[:160] if isinstance(detail, str) else "")
@@ -1908,6 +1998,10 @@ class TwitchEventSubWebSocketClient:
             "connection_health": connection_health,
             "connection_transition_count": self._connection_transition_count,
             "connection_history": [dict(item) for item in self._connection_history[-32:]],
+            "connection_history_storage": {
+                "status": self._connection_history_storage_status,
+                "error": self._connection_history_storage_error,
+            },
             "last_handoff_error": handoff_error,
             "handoff_failure_count": handoff_failures,
             "optional_subscription_status": optional_status,
