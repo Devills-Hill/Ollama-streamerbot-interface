@@ -8545,6 +8545,15 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
   el("file-watchers-list").dataset.bound="1";
   el("file-watchers-new").addEventListener("click",reset);
   el("file-watchers-refresh").addEventListener("click",load);
+  el("file-watchers-import").addEventListener("click",async()=>{
+   if(!window.confirm("Import enabled legacy file/folder trigger watcher definitions into the shared registry? Existing actions will not be modified. Conflicting names receive a suffix."))return;
+   status("Importing legacy watcher definitions…");
+   try{const data=await api("/api/v1/actions/file-watchers/import-legacy",{method:"POST",body:JSON.stringify({expected_revision:revision})});
+    revision=data.revision;watchers=Array.isArray(data.watchers)?data.watchers:[];render();
+    status("Legacy import complete: "+(data.imported||0)+" imported, "+(data.skipped||0)+" already represented. Reload trigger editors to use the imported names.");
+   }catch(error){status("Legacy import failed: "+error.message+(error.status===409?" Reload the registry before retrying.":""));}
+  });
+
   el("file-watchers-save").addEventListener("click",save);
   el("file-watchers-delete").addEventListener("click",remove);
   document.querySelectorAll('[data-workspace-panel-link="file-watchers-workspace"]').forEach(b=>b.addEventListener("click",load));
