@@ -106,6 +106,14 @@ class ExecutionArgumentStack:
                 return True
         return False
 
+    def clear_current(self) -> int:
+        """Remove only the newest argument frame's values."""
+        if not self._frames:
+            return 0
+        removed = len(self._frames[-1])
+        self._frames[-1] = {}
+        return removed
+
     def lookup(self, name: str) -> VariableLookup:
         if not isinstance(name, str):
             raise ValueError("Argument name must be text.")
