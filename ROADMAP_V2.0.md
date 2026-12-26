@@ -6413,3 +6413,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Twitch ambiguous redemption recovery correctness
 - Fixed read-after-write recovery to validate Helix's canonical uppercase status and exact redemption/reward identity (the page adapter returns uppercase status). Recovery now distinguishes confirmed remote state from locally current state when a newer EventSub observation wins the timestamp fence, including unordered timestamps; it never repeats the PATCH.
 - Added focused recovery regressions for canonical response validation and preserving newer local state. Tests added but not executed.
+
+- Follow-up regression coverage aligned older recovery-boundary tests with the confirmed-versus-current contract and uppercase Helix response schema; added duplicate-record rejection coverage. Tests not executed.
