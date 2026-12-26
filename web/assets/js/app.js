@@ -5768,7 +5768,7 @@ void initialiseDashboardAccess();
      input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);
     };
     field("Sandbox-relative file or folder path","path","watched-folder");
-    field("Watcher name (used by matching triggers)","watcher_name","default",80);
+    field("Watcher name (label for this trigger)","watcher_name","default",80);
     field("File name filter (glob)","filter","*.*",128);
     row.append(make("p","Watches only beneath data/action-files. Existing files establish the initial baseline; later create, delete, rename and metadata/content changes are polled. Symlinks are ignored. Scans are limited to 8 directory levels and 2,000 files."));
     readConfig=()=>{
