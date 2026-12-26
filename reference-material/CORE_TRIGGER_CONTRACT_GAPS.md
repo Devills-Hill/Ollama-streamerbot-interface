@@ -1044,3 +1044,7 @@ The native action editor now exposes the required exact `event_name` for `custom
 **2026-12-26 EventSub recovery history lifetime contract:** maintain two distinct bounded views: 32 most recent outcomes for the active session (cleared on fresh session) and 128 process-lifetime outcomes (preserved across reconnects, reset only by process restart). Each record carries monotonic `at` for scheduler correlation and wall-clock `recorded_at` for operator display. Expose both separately; never persist raw provider payloads or secrets.
 
 **2026-12-26 Dashboard recovery-history scope contract:** expose separate current-session and process-lifetime history scopes. Keep outcome filtering functional in either scope; prefer wall-clock `recorded_at` for display while preserving monotonic `at` for runtime correlation.
+
+
+
+**2026-12-26 EventSub recovery session attribution contract:** increment a process-local generation whenever a new EventSub session is prepared; attach it to every optional recovery record and expose the current generation in diagnostics. Do not expose raw Twitch session identifiers. Dashboard history identifies the originating generation.
