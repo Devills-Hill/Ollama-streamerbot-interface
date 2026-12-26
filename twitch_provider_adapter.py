@@ -580,8 +580,9 @@ class NativeTwitchProviderAdapter:
                 or not 0 <= payload["total"] <= 100_000_000 or payload["total"] < len(payload["data"])):
             raise RuntimeError("Twitch follow relationship lookup returned an invalid response.")
         if not payload["data"]:
-            if payload["total"] != 0:
-                raise RuntimeError("Twitch follow relationship response is inconsistent.")
+            # Helix total is the channel-wide follower total, not the count
+            # matching the optional user_id filter. An empty filtered page
+            # therefore means this target is not following even when total > 0.
             return None
         item = payload["data"][0]
         followed_at = item.get("followed_at") if isinstance(item, dict) else None
