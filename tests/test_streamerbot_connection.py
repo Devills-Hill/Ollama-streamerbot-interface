@@ -638,6 +638,38 @@ class StreamerBotInboundGenerationFenceTests(unittest.TestCase):
         }, expected_generation=7)
         self.assertEqual(received, [])
 
+    def test_event_from_current_but_unsynchronized_session_is_not_delivered(self):
+        received = []
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]},
+            on_event=received.append,
+        )
+        connection._socket = Mock()
+        connection._socket_generation = 8
+        connection.connected.set()
+        connection._subscriptions_synchronized = False
+        connection._dispatch_packet({
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "before subscribe acknowledgement"},
+        }, expected_generation=8)
+        self.assertEqual(received, [])
+
+    def test_event_from_acknowledged_current_session_is_delivered(self):
+        received = []
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]},
+            on_event=received.append,
+        )
+        connection._socket = Mock()
+        connection._socket_generation = 8
+        connection.connected.set()
+        connection._subscriptions_synchronized = True
+        connection._dispatch_packet({
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "current session"},
+        }, expected_generation=8)
+        self.assertEqual(len(received), 1)
+
     def test_stale_generation_response_cannot_complete_pending_request(self):
         import threading
 
