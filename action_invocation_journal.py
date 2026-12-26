@@ -973,17 +973,6 @@ class ActionInvocationJournal:
                 verification = self.verify_idempotency_archive(
                     archive, _journal_document=journal
                 )
-                stat_result = os.stat(
-                    self.idempotency_archive_path.name,
-                    dir_fd=directory_fd,
-                    follow_symlinks=False,
-                )
-                if not stat.S_ISREG(stat_result.st_mode) or stat_result.st_nlink != 1:
-                    raise ValueError("Configured idempotency archive is not a private regular file.")
-                if (os.name == "posix" and
-                        (stat_result.st_uid != os.geteuid()
-                         or stat.S_IMODE(stat_result.st_mode) & 0o077)):
-                    raise PermissionError("Configured idempotency archive permissions are too broad.")
                 archive_payload = {
                     key: archive[key] for key in (
                         "schema_version", "source_journal_revision", "exported_at",
@@ -997,8 +986,8 @@ class ActionInvocationJournal:
                 return {
                     **verification,
                     "configured": True,
-                    "file_size_bytes": stat_result.st_size,
-                    "file_sha256": hashlib.sha256(canonical).hexdigest(),
+                    "archive_payload_bytes": len(canonical),
+                    "archive_sha256": hashlib.sha256(canonical).hexdigest(),
                     "storage_independence_verified": False,
                     "retention_authorized": False,
                     "replayed": False,
