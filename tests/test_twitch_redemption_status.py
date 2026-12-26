@@ -114,6 +114,27 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             self.assertEqual(store.get("123", "r-1")["status"], "canceled")
             self.assertEqual(store.snapshot()["revision"], 1)
 
+    def test_timestamp_ordering_normalizes_timezone_offsets_across_write_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            common = dict(broadcaster_id="123", redemption_id="r-1", reward_id="456")
+            self.assertEqual(store.apply_update(
+                **common, status="canceled", delivery_id="newer",
+                updated_at="2026-12-26T13:05:00+01:00"), "applied")
+            self.assertEqual(store.apply_update(
+                **common, status="fulfilled", delivery_id="older",
+                updated_at="2026-12-26T12:04:00Z"), "stale")
+            self.assertEqual(store.reconcile_status(
+                **common, status="fulfilled",
+                updated_at="2026-12-26T12:04:00+00:00"), "stale")
+            self.assertEqual(store.record_confirmed_status(
+                **common, status="fulfilled",
+                updated_at="2026-12-26T12:04:00Z"), "stale")
+            self.assertEqual(store.get("123", "r-1"), {
+                "reward_id": "456", "status": "canceled",
+                "updated_at": "2026-12-26T13:05:00+01:00",
+            })
+
     def test_same_status_reconciliation_advances_timestamp_watermark(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
