@@ -8183,6 +8183,19 @@ This overwrites saved policies with the live scheduler values. The running sched
    });
    archiveHistorySection.append(archiveExportButton,archiveExportStatus);
    const reviewExportFile=document.createElement("input");reviewExportFile.type="file";reviewExportFile.accept="application/json,.json";reviewExportFile.setAttribute("aria-label","Select an archive-only review evidence export to verify");
+   const auditEvidenceFile=document.createElement("input");auditEvidenceFile.type="file";auditEvidenceFile.accept="application/json,.json";auditEvidenceFile.setAttribute("aria-label","Select a separately exported recovery audit chain");
+   const auditEvidenceExportButton=document.createElement("button");auditEvidenceExportButton.type="button";auditEvidenceExportButton.className="secondary";auditEvidenceExportButton.textContent="Export recovery audit evidence";
+   auditEvidenceExportButton.addEventListener("click",async()=>{
+    auditEvidenceExportButton.disabled=true;reviewExportVerifyStatus.textContent="Exporting the verified recovery audit chain…";
+    try{
+     const response=await api("/api/v1/actions/invocations/recovery-audit/archive");
+     const archive=response.archive;
+     const blob=new Blob([JSON.stringify(archive,null,2)+"\\n"],{type:"application/json"});
+     const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="recovery-audit-chain-evidence.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+     reviewExportVerifyStatus.textContent="Exported "+archive.record_count+" audit records. Keep this file with the review export; it is hash-chain evidence, not a trusted signature.";
+    }catch(error){reviewExportVerifyStatus.textContent="Audit evidence export failed: "+error.message;}
+    finally{auditEvidenceExportButton.disabled=false;}
+   });
    const reviewExportVerifyButton=document.createElement("button");reviewExportVerifyButton.type="button";reviewExportVerifyButton.textContent="Verify review export (preview)";reviewExportVerifyButton.disabled=true;
    const reviewExportVerifyStatus=document.createElement("p");reviewExportVerifyStatus.className="muted";
    reviewExportFile.addEventListener("change",()=>{reviewExportVerifyButton.disabled=!reviewExportFile.files?.length;reviewExportVerifyStatus.textContent="Selected file has not been verified. Verification is read-only and does not import it.";});
@@ -8193,12 +8206,19 @@ This overwrites saved policies with the live scheduler values. The running sched
     try{
      const raw=await file.text();let document;
      try{document=JSON.parse(raw);}catch(_){throw new Error("Selected file is not valid JSON.");}
-     const result=await api("/api/v1/actions/invocations/idempotency-archive/history/export/verify",{method:"POST",body:raw});
-     reviewExportVerifyStatus.textContent="Preview verified · "+result.record_count+" records · "+result.assessment_count+" assessments · export SHA-256 "+result.export_sha256+" · matching current audit chain. This file was not imported; no journal, archive or audit records were changed.";
+     const auditFile=auditEvidenceFile.files?.[0];
+     let requestBody=raw;
+     if(auditFile){
+      if(auditFile.size>4*1024*1024)throw new Error("Recovery audit evidence exceeds the 4 MB limit.");
+      let auditArchive;try{auditArchive=JSON.parse(await auditFile.text());}catch(_){throw new Error("Selected audit evidence is not valid JSON.");}
+      requestBody=JSON.stringify({review_export:document,audit_archive:auditArchive});
+     }
+     const result=await api("/api/v1/actions/invocations/idempotency-archive/history/export/verify",{method:"POST",body:requestBody});
+     reviewExportVerifyStatus.textContent="Preview verified · "+result.record_count+" records · "+result.assessment_count+" assessments · export SHA-256 "+result.export_sha256+" · audit evidence: "+result.audit_verification_mode+". This file was not imported; no journal, archive or audit records were changed.";
     }catch(error){reviewExportVerifyStatus.textContent="Review export verification failed: "+error.message+" No import or recovery action was attempted.";}
     finally{reviewExportVerifyButton.disabled=!reviewExportFile.files?.length;}
    });
-   archiveHistorySection.append(reviewExportFile,reviewExportVerifyButton,reviewExportVerifyStatus);
+   archiveHistorySection.append(auditEvidenceExportButton,auditEvidenceFile,reviewExportFile,reviewExportVerifyButton,reviewExportVerifyStatus);
 
 
    const archiveFilters=document.createElement("div");archiveFilters.style.display="flex";archiveFilters.style.gap="8px";archiveFilters.style.flexWrap="wrap";
