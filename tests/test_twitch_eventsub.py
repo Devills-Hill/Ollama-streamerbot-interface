@@ -2901,6 +2901,29 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [record])
             self.assertEqual(diagnostic["optional_recovery_history"], [record])
 
+    def test_durable_history_rejects_boolean_schema_and_unsafe_recovery_identifiers(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        invalid_documents = [
+            {"schema_version": True, "records": []},
+            {"schema_version": 4, "records": [], "optional_recovery_history_archive": [{
+                "session_generation": 1, "family": "stream\n_lifecycle",
+                "event_type": "stream.online", "result": "failed", "attempt": 1,
+                "reason": "", "at": 1.0, "recorded_at": 1.0, "duration_ms": 1.0,
+            }]},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            for document in invalid_documents:
+                path.write_text(json.dumps(document), encoding="utf-8")
+                client = self.make_client(history_path=path)
+                self.assertEqual(
+                    client.diagnostics()["connection_history_storage"]["status"],
+                    "degraded",
+                )
+                self.assertEqual(client.diagnostics()["optional_recovery_history_archive"], [])
+
     def test_corrupt_recovery_archive_does_not_partially_restore_history(self):
         import json
         import tempfile
