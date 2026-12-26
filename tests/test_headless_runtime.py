@@ -417,6 +417,37 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(entry["platform"], "unknown")
         runtime.native_action_service.shutdown()
 
+    def test_runtime_chat_fails_closed_when_initial_output_settings_are_unavailable(self):
+        for settings_provider in (
+            lambda: (_ for _ in ()).throw(SystemExit("private settings backend detail")),
+            lambda: ["not", "a", "settings", "mapping"],
+        ):
+            with self.subTest(provider=settings_provider):
+                runtime = self.make_runtime()
+                runtime.settings_provider = settings_provider
+
+                class FakeAdapter:
+                    is_connected = True
+                    def send_chat(self, outbound):
+                        raise AssertionError("unverified settings must block provider delivery")
+
+                runtime.native_twitch_adapter = FakeAdapter()
+                self.assertFalse(runtime._send_runtime_message(
+                    "must not be sent", runtime.session_generation,
+                ))
+                entry = runtime.snapshot()["output_diagnostics"][-1]
+                self.assertEqual(
+                    (entry["status"], entry["reason"]),
+                    ("permanent_failure", "authorization_blocked"),
+                )
+                self.assertEqual(entry["platform"], "unknown")
+                self.assertNotIn("private settings backend detail", repr(entry))
+                self.assertTrue(any(
+                    "output settings" in line
+                    for line in runtime.snapshot()["recent_logs"]
+                ))
+                runtime.native_action_service.shutdown()
+
     def test_output_diagnostics_preserve_delivery_contract_failure_reasons(self):
         runtime = self.make_runtime()
         for reason in (
