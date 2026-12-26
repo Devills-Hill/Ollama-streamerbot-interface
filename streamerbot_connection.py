@@ -107,13 +107,13 @@ class StreamerBotConnection:
     def _log(self, message: str) -> None:
         self._notify(self.on_log, message)
 
-    def _status(self, status: str) -> None:
-        self._notify(self.on_status, status)
+    def _status(self, status: str, callback: Callable[[str], None] | None = None) -> None:
+        self._notify(callback or self.on_status, status)
 
     def _event(self, event: dict[str, Any]) -> None:
         self._notify(self.on_event, event)
 
-    def start(self) -> None:
+    def start(self, *, on_status: Callable[[str], None] | None = None) -> None:
         with self._lifecycle_lock:
             if self._thread and self._thread.is_alive():
                 if not self.stop_event.is_set():
@@ -122,7 +122,10 @@ class StreamerBotConnection:
                 if self._thread.is_alive():
                     raise RuntimeError("Previous Streamer.bot connection is still shutting down; retry Start shortly.")
             self.stop_event.clear()
-            self._thread = threading.Thread(target=self._run, name="nr5-streamerbot-ws", daemon=True)
+            self._thread = threading.Thread(
+                target=self._run, args=(on_status,),
+                name="nr5-streamerbot-ws", daemon=True,
+            )
             self._thread.start()
 
     def stop(self, timeout: float = 5.0) -> None:
@@ -134,7 +137,7 @@ class StreamerBotConnection:
             thread = self._thread
             # Publish the stopped state before releasing the lifecycle lock so
             # a concurrent Start cannot be overwritten by a late status update.
-            self._status("Disconnected")
+            self._status("Disconnected", on_status)
         if current is not None:
             try:
                 current.close()
@@ -332,11 +335,11 @@ class StreamerBotConnection:
             "raw": normalized.raw,
         })
 
-    def _run(self) -> None:
+    def _run(self, on_status: Callable[[str], None] | None = None) -> None:
         delay = self.reconnect_min
         while not self.stop_event.is_set():
             try:
-                self._status("Connecting")
+                self._status("Connecting", on_status)
                 new_socket = websocket.create_connection(
                     self.url, timeout=2, enable_multithread=True
                 )
@@ -363,7 +366,7 @@ class StreamerBotConnection:
                     raise ConnectionError("Streamer.bot connection was stopped during subscription.")
                 self.connected.set()
                 delay = self.reconnect_min
-                self._status("Connected")
+                self._status("Connected", on_status)
                 self._log("Streamer.bot event subscriptions acknowledged")
                 while not self.stop_event.is_set():
                     try:
@@ -379,7 +382,7 @@ class StreamerBotConnection:
                 self.connected.clear()
                 if not self.stop_event.is_set():
                     self._log(f"Streamer.bot connection error ({type(exc).__name__}): {exc}")
-                    self._status(f"Reconnecting in {delay:g}s")
+                    self._status(f"Reconnecting in {delay:g}s", on_status)
                     self.stop_event.wait(delay)
                     delay = min(delay * 2, self.reconnect_max)
             finally:
