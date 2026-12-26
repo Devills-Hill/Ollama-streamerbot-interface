@@ -962,3 +962,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Twitch chat projection:** invalid chat identity scope suppresses all identity compatibility fields including `userType`, and omits role rather than manufacturing a viewer role. With valid identity, role derives only from validated badge evidence and defaults to viewer when no elevated badge exists. Verification deferred.
 
+
+**2026-12-26 Twitch EventSub numeric identity contract:** normalized follow, subscription, raid, ad-break and stream lifecycle events now require numeric bounded broadcaster/participant account IDs where applicable. Ad-break requester IDs are validated when supplied. This closes the gap where arbitrary text could pass the generic safe-text check and become a Twitch account identifier. Verification deferred.
+
