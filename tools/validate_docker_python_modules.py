@@ -60,7 +60,7 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
                 # Docker's JSON form requires quoted strings. An unquoted
                 # comma-separated array is still an attempted JSON form, not
                 # a shell glob; fail closed instead of crediting its tokens.
-                or re.match(r'^\[[^\]]*,', json_candidate)
+                or re.match(r'^\[[^\]]*,[^\]]*\](?:\s|$)', json_candidate)
             )
             try:
                 parsed_operands = json.loads(json_candidate)
