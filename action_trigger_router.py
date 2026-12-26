@@ -501,16 +501,33 @@ class NativeActionTriggerRouter:
                                 for item in raw_chat_roles)
                         else set()
                     )
+                    actor_id = event.data.get("user_id")
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    # EventSub chat must be scoped to the channel carried by
+                    # the normalized envelope. Do not project identity or
+                    # elevated roles when either numeric identity is malformed
+                    # or the payload's broadcaster conflicts with that scope.
+                    identity_valid = (
+                        isinstance(actor_id, str) and actor_id.isdigit() and len(actor_id) <= 32
+                        and isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                        and len(broadcaster_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    if not identity_valid:
+                        chat_roles.clear()
+                    if "broadcaster" in chat_roles and actor_id != broadcaster_id:
+                        chat_roles.discard("broadcaster")
                     role = 4 if "broadcaster" in chat_roles else (
                         3 if "moderator" in chat_roles else (2 if "vip" in chat_roles else 1)
                     )
                     chat_identity = {
-                        "broadcastUser": event.data.get("broadcaster_user_name"),
-                        "broadcastUserName": event.data.get("broadcaster_user_login"),
-                        "broadcastUserId": event.data.get("broadcaster_user_id"),
-                        "user": event.data.get("user_name") or event.data.get("user"),
-                        "userName": event.data.get("user_login"),
-                        "userId": event.data.get("user_id"),
+                        "broadcastUser": event.data.get("broadcaster_user_name") if identity_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if identity_valid else None,
+                        "broadcastUserId": broadcaster_id if identity_valid else None,
+                        "user": (event.data.get("user_name") or event.data.get("user")) if identity_valid else None,
+                        "userName": event.data.get("user_login") if identity_valid else None,
+                        "userId": actor_id if identity_valid else None,
                         "userType": "twitch",
                         "internal": False,
                         "msgId": event.data.get("message_id"),
