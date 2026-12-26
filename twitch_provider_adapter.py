@@ -841,6 +841,7 @@ class NativeTwitchProviderAdapter:
         if (not isinstance(grant, dict) or grant.get("connected") is not True
                 or grant.get("user_id") != self.broadcaster_user_id
                 or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)
                 or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
             raise PermissionError("The broadcaster grant lacks redemption-read authorization.")
         tracked = self._redemption_status_store.tracked()
@@ -896,6 +897,7 @@ class NativeTwitchProviderAdapter:
                     status = item.get("status")
                     if (redemption_id not in batch or redemption_id in found
                             or not isinstance(reward, dict) or reward.get("id") != reward_id
+                            or not isinstance(status, str)
                             or status not in {"unfulfilled", "fulfilled", "canceled"}):
                         raise RuntimeError("Twitch returned mismatched redemption identity or status.")
                     found.add(redemption_id)
