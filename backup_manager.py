@@ -216,6 +216,7 @@ def create_backup(data_dir: Path) -> dict:
         os.close(fd)
         temp_path = Path(temporary)
         final_path = backup_root / filename
+        replaced = False
         try:
             manifest_files = []
             with tarfile.open(temp_path, "w:gz") as archive:
@@ -268,10 +269,36 @@ def create_backup(data_dir: Path) -> dict:
             # tarfile truncates that same inode, and os.replace() preserves its
             # mode, so pathname chmod calls here are unnecessary and raceable.
             _validate_archive(temp_path)
+            # The archive contents must reach stable storage before publishing
+            # the final name. Reopen without following links and sync the inode
+            # that was written by tarfile.
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+            archive_descriptor = os.open(temp_path, flags)
+            try:
+                if not stat.S_ISREG(os.fstat(archive_descriptor).st_mode):
+                    raise ValueError("Temporary backup archive must be a regular file.")
+                os.fsync(archive_descriptor)
+            finally:
+                os.close(archive_descriptor)
             os.replace(temp_path, final_path)
-        except Exception:
-            temp_path.unlink(missing_ok=True)
-            raise
+            replaced = True
+            # Persist the directory entry as well as the archive contents.
+            directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
+            directory_descriptor = os.open(backup_root, directory_flags)
+            try:
+                if not stat.S_ISDIR(os.fstat(directory_descriptor).st_mode):
+                    raise RuntimeError("Backup directory changed during publication.")
+                os.fsync(directory_descriptor)
+            finally:
+                os.close(directory_descriptor)
+        except Exception as error:
+            if not replaced:
+                temp_path.unlink(missing_ok=True)
+                raise
+            raise RuntimeError(
+                "Backup archive was published, but directory durability is ambiguous; "
+                "reload the backup list before retrying."
+            ) from error
         return {
             "filename": filename,
             "created_at": created,
