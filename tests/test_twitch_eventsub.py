@@ -2323,6 +2323,48 @@ class TwitchEventSubShutdownTimeoutTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(client.state, "stopped")
 
+class TwitchEventSubSharedCloseDeadlineTests(unittest.TestCase):
+    def test_stop_joins_preexisting_close_workers_with_one_shared_deadline(self):
+        entered = [threading.Event(), threading.Event()]
+        release = threading.Event()
+
+        class BlockingCloseSocket:
+            def __init__(self, index):
+                self.index = index
+
+            def close(self):
+                entered[self.index].set()
+                release.wait(timeout=2)
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sockets = [BlockingCloseSocket(0), BlockingCloseSocket(1)]
+        for sock in sockets:
+            self.assertTrue(client._publish_socket(sock))
+            self.assertFalse(client._close_socket_bounded(sock, timeout=0))
+        self.assertTrue(all(event.wait(timeout=1) for event in entered))
+
+        started = __import__("time").monotonic()
+        self.assertFalse(client.stop(timeout=0.18))
+        elapsed = __import__("time").monotonic() - started
+        self.assertGreaterEqual(elapsed, 0.10)
+        self.assertLess(elapsed, 0.60)
+        with client._socket_lock:
+            pending = tuple(client._pending_socket_closes)
+        self.assertEqual(len(pending), 2)
+        self.assertEqual(len(client._sockets), 2)
+
+        release.set()
+        for worker in pending:
+            worker.join(timeout=1)
+        self.assertTrue(client.stop(timeout=0.2))
+        self.assertEqual(client._pending_socket_closes, set())
+        self.assertEqual(client._sockets, [])
+
+
 class TwitchEventSubBlockedSocketCloseTests(unittest.TestCase):
     def test_blocked_socket_close_is_bounded_and_prevents_restart(self):
         entered = threading.Event()
