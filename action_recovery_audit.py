@@ -110,6 +110,58 @@ class RecoveryAuditAnchorStore:
         document["history_sha256"] = hashlib.sha256(_canonical(document)).hexdigest()
         return document
 
+    @staticmethod
+    def verify_exported_history(document: dict) -> dict:
+        """Validate a portable checkpoint-history export without importing it."""
+        required = {"schema_version", "record_count", "head", "records", "history_sha256"}
+        if not isinstance(document, dict) or set(document) != required:
+            raise ValueError("Checkpoint history export schema is invalid.")
+        if len(_canonical(document)) > 2 * 1024 * 1024:
+            raise ValueError("Checkpoint history export exceeds its size limit.")
+        if type(document["schema_version"]) is not int or document["schema_version"] != 1:
+            raise ValueError("Checkpoint history export version is unsupported.")
+        records = document["records"]
+        if (type(document["record_count"]) is not int or not 0 <= document["record_count"] <= 4096
+                or not isinstance(records, list) or len(records) != document["record_count"]):
+            raise ValueError("Checkpoint history record count is invalid.")
+        if not isinstance(document["head"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["head"]):
+            raise ValueError("Checkpoint history head is invalid.")
+        if not isinstance(document["history_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", document["history_sha256"]):
+            raise ValueError("Checkpoint history export fingerprint is invalid.")
+        unsigned_document = {key: value for key, value in document.items() if key != "history_sha256"}
+        if not hmac.compare_digest(hashlib.sha256(_canonical(unsigned_document)).hexdigest(), document["history_sha256"]):
+            raise ValueError("Checkpoint history export fingerprint does not match.")
+        previous, last_checkpoint_sequence = GENESIS, -1
+        for index, entry in enumerate(records, 1):
+            if not isinstance(entry, dict) or set(entry) != {"sequence", "previous_hash", "pinned_at", "checkpoint", "hash"}:
+                raise ValueError(f"Checkpoint history entry {index} has unsupported fields.")
+            if type(entry["sequence"]) is not int or entry["sequence"] != index or entry["previous_hash"] != previous:
+                raise ValueError(f"Checkpoint history entry {index} breaks sequence or hash linkage.")
+            _parse_anchor_timestamp(entry["pinned_at"])
+            checkpoint = entry["checkpoint"]
+            if not isinstance(checkpoint, dict) or set(checkpoint) != {"schema_version", "sequence", "head", "created_at", "checkpoint_id"}:
+                raise ValueError(f"Checkpoint history entry {index} has an invalid checkpoint.")
+            if (type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1
+                    or type(checkpoint["sequence"]) is not int or not 0 <= checkpoint["sequence"] <= MAX_RECORDS
+                    or checkpoint["sequence"] <= last_checkpoint_sequence
+                    or not isinstance(checkpoint["head"], str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint["head"])
+                    or not isinstance(checkpoint["checkpoint_id"], str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint["checkpoint_id"])):
+                raise ValueError(f"Checkpoint history entry {index} checkpoint fields are invalid.")
+            _parse_anchor_timestamp(checkpoint["created_at"])
+            unsigned_checkpoint = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
+            if not hmac.compare_digest(hashlib.sha256(_canonical(unsigned_checkpoint)).hexdigest(), checkpoint["checkpoint_id"]):
+                raise ValueError(f"Checkpoint history entry {index} checkpoint fingerprint does not match.")
+            unsigned_entry = {key: entry[key] for key in ("sequence", "previous_hash", "pinned_at", "checkpoint")}
+            digest = hashlib.sha256(_canonical(unsigned_entry)).hexdigest()
+            if not isinstance(entry["hash"], str) or not hmac.compare_digest(digest, entry["hash"]):
+                raise ValueError(f"Checkpoint history entry {index} hash does not match.")
+            previous, last_checkpoint_sequence = digest, checkpoint["sequence"]
+        if document["head"] != previous:
+            raise ValueError("Checkpoint history export head does not match its final entry.")
+        return {"status": "verified", "record_count": len(records), "head": previous,
+                "latest_checkpoint_sequence": records[-1]["checkpoint"]["sequence"] if records else None,
+                "authenticity": "unverified_unkeyed_hash_chain", "imported": False, "mutation_performed": False}
+
     def inspect_history(self, audit_store: "RecoveryAuditStore") -> dict:
         """Read-only reconciliation of rotation history, active anchor and audit chain."""
         with self._lock:
