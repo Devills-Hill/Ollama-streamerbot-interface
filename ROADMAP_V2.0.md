@@ -6224,3 +6224,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native command/redeem concurrency-safe throttling
 - Added a reusable thread-safe dispatcher limiter enforcing profile-wide cooldown, per-viewer cooldown and a rolling 60-second event cap. Decisions and consumption are atomic, rejected events do not extend cooldowns, and tracked state is bounded. Added focused concurrency and expiry regressions; tests not executed.
+
+
+## 2026-12-26 — Command/redeem dispatch gate integration verification
+- Confirmed the existing NativeDispatchService already uses DispatchGate reservations at worker execution, committing only after confirmed handler success and releasing on pre-handler/output failures. Removed a redundant second limiter introduced during follow-up implementation; added a service-level regression proving cooldown rejection occurs before handler invocation and is reflected in diagnostics. Tests added; not executed.
