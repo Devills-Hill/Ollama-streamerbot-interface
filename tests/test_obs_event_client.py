@@ -327,3 +327,50 @@ def test_obs_manager_reports_shutdown_failure_and_clears_it_after_retry():
     assert recovered["state"] == "disabled"
     assert recovered["last_error"] == ""
     assert attempts == [5.0, 5.0]
+
+
+
+def test_obs_manager_reports_client_factory_failure_and_clears_on_recovery():
+    import pytest
+
+    from obs_event_client import OBSConnectionManager
+
+    attempts = []
+
+    class WorkingClient:
+        connection_id = "factory-recovery"
+        state = "connecting"
+        generation = 0
+
+        def start(self):
+            return None
+
+        def stop(self, timeout=5.0):
+            return None
+
+    def factory(*_args, **_kwargs):
+        attempts.append(True)
+        if len(attempts) == 1:
+            raise OSError("construction failed")
+        return WorkingClient()
+
+    manager = OBSConnectionManager(
+        on_event=lambda _event: None,
+        client_factory=factory,
+    )
+    config = {
+        "host": "localhost", "port": 4455, "password": "",
+        "connection_id": "factory-recovery",
+    }
+
+    with pytest.raises(OSError, match="construction failed"):
+        manager.reconcile(config)
+
+    failed = manager.snapshot()
+    assert failed["configured"] is False
+    assert failed["last_error"] == "create:OSError"
+
+    assert manager.reconcile(config) is True
+    recovered = manager.snapshot()
+    assert recovered["configured"] is True
+    assert recovered["last_error"] == ""
