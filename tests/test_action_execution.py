@@ -450,6 +450,36 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_concat_combines_sources_without_mutating_them(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"left": [1, 2], "right": [3, {"ok": True}]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("concat", "core.json.array-concat", {
+                "source_name": "left", "other_source_name": "right", "target_name": "combined",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("left").value, [1, 2])
+        self.assertEqual(context.lookup("right").value, [3, {"ok": True}])
+        self.assertEqual(context.lookup("combined").value, [1, 2, 3, {"ok": True}])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "left", "other_source_name": "right", "target_name": "combined",
+            "length": 4, "concatenated": True,
+        })
+
+    def test_core_json_array_concat_rejects_non_array_source(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"left": [1], "right": "not-an-array"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("concat", "core.json.array-concat", {
+                "source_name": "left", "other_source_name": "right", "target_name": "combined",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("combined").found)
+
     def test_core_json_array_remove_writes_copy_at_requested_index(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
