@@ -175,6 +175,32 @@ class StreamerBotConnectionTests(unittest.TestCase):
             "data": {"message": "hello"},
         })
 
+    def test_stop_contains_baseexception_from_socket_close_and_still_joins_worker(self):
+        connection = self.make_connection()
+        socket = Mock()
+        socket.close.side_effect = KeyboardInterrupt()
+        connection._socket = socket
+
+        class FinishedWorker:
+            def __init__(self):
+                self.joined_with = None
+
+            def join(self, timeout=None):
+                self.joined_with = timeout
+
+            def is_alive(self):
+                return False
+
+        worker = FinishedWorker()
+        connection._thread = worker
+
+        connection.stop(timeout=0.25)
+
+        socket.close.assert_called_once_with()
+        self.assertEqual(worker.joined_with, 0.25)
+        self.assertTrue(connection.stop_event.is_set())
+        self.assertFalse(connection.connected.is_set())
+
     def test_stop_reports_worker_that_exceeds_shutdown_timeout(self):
         connection = self.make_connection()
 
