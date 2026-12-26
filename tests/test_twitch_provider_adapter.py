@@ -628,6 +628,39 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             self.assertEqual(get.call_args.kwargs["params"]["after"], "previous-page")
             self.assertTrue(response.closed)
 
+    def test_redemption_page_rejects_repeated_cursor_and_wrong_status(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            wrong_status = self.Response(200, {
+                "data": [{"id": "redemption-1", "reward": {"id": "reward-1"},
+                          "user": {}, "status": "FULFILLED"}],
+                "pagination": {},
+            })
+            with patch("twitch_provider_adapter.requests.get", return_value=wrong_status):
+                with self.assertRaises(ConnectionError):
+                    adapter.list_custom_reward_redemptions_page("reward-1", status="UNFULFILLED")
+            self.assertTrue(wrong_status.closed)
+
+            repeated_cursor = self.Response(200, {
+                "data": [], "pagination": {"cursor": "same-page"},
+            })
+            with patch("twitch_provider_adapter.requests.get", return_value=repeated_cursor):
+                with self.assertRaises(ConnectionError):
+                    adapter.list_custom_reward_redemptions_page(
+                        "reward-1", status="UNFULFILLED", after="same-page",
+                    )
+            self.assertTrue(repeated_cursor.closed)
+
     def test_redemption_page_rejects_malformed_cursor_before_network(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
