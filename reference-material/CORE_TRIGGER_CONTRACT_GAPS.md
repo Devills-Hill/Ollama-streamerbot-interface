@@ -227,3 +227,7 @@ Write-through now enforces the strict archive schema's `MAX_RECORDS` ceiling aft
 ### Merged archive job-identity uniqueness (2026-12-26)
 
 Write-through now checks global job-ID uniqueness after merging active journal entries with historical archive-only tombstones. Distinct idempotency keys must not claim the same job ID; the merged writer now enforces the same uniqueness invariant as the strict archive reader before replacing the configured archive. Conflicts fail closed and preserve the existing archive. No pruning/replay was added. No tests/builds/compilation were run.
+
+### Cross-lineage archive revision semantics (2026-12-26)
+
+The archive's `source_journal_revision` is a local revision high-water mark, not a global count of all retained idempotency identities. After a journal reset, merging historical archive-only keys with new keys from a replacement journal can legitimately produce more unique records than either local revision counter. The writer and verifier no longer impose `source_journal_revision >= record_count`; they continue to enforce a bounded non-negative revision, strict checksum/schema, record-count and byte limits, unique keys/job IDs, timestamp ordering and coverage of every current live identity. No identities are pruned and no replay is authorized. No tests/builds/compilation were run.
