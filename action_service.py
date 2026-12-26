@@ -2389,11 +2389,9 @@ class NativeActionService:
             raise ValueError("Shutdown flags must be booleans.")
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
-        try:
-            numeric_timeout = float(timeout)
-        except (OverflowError, TypeError, ValueError):
-            raise ValueError("Shutdown timeout must be a finite non-negative number.") from None
-        if not math.isfinite(numeric_timeout) or numeric_timeout < 0:
+        if isinstance(timeout, float) and not math.isfinite(timeout):
+            raise ValueError("Shutdown timeout must be a finite non-negative number.")
+        if timeout < 0:
             raise ValueError("Shutdown timeout must be a finite non-negative number.")
         with self._lifecycle_lock:
             self.timer_scheduler.stop(timeout=min(timeout, 2.0))
