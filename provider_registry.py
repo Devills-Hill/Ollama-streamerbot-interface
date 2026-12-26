@@ -250,11 +250,29 @@ class ProviderRegistry:
             # A retry advances operation_generation and receives a new reporter.
             if current == "error" and state is not ProviderLifecycleState.ERROR:
                 return False
-            if (operation in {"disconnect", "unregister"}
-                    and state is ProviderLifecycleState.CONNECTED):
-                return False
-            if (operation == "connect"
-                    and state is ProviderLifecycleState.REGISTERED):
+            allowed_states = (
+                {
+                    ProviderLifecycleState.CONNECTING,
+                    ProviderLifecycleState.CONNECTED,
+                    ProviderLifecycleState.RECONNECTING,
+                    ProviderLifecycleState.HANDOFF,
+                    ProviderLifecycleState.ERROR,
+                }
+                if operation == "connect"
+                else {
+                    ProviderLifecycleState.DISCONNECTING,
+                    ProviderLifecycleState.REGISTERED,
+                    ProviderLifecycleState.HANDOFF,
+                    ProviderLifecycleState.ERROR,
+                }
+                if operation in {"disconnect", "unregister"}
+                else set()
+            )
+            # A callback is bound to an operation generation, but adapters can
+            # still emit an out-of-order state from the worker being retired.
+            # Enforce the transition vocabulary for that operation as well as
+            # generation identity, so stale progress cannot overwrite shutdown.
+            if state not in allowed_states:
                 return False
             health.update({
                 "state": state.value,
