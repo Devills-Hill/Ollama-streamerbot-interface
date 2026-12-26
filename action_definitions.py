@@ -1265,12 +1265,15 @@ def _validated_action_store_backup(bundle: Any) -> tuple[int, list[dict[str, Any
             or not isinstance(integrity.get("digest"), str)
             or not re.fullmatch(r"[0-9a-f]{64}", integrity["digest"])):
         raise ValueError("Action store backup integrity metadata is invalid.")
+    try:
+        encoded_size = len(json.dumps(bundle, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Action store backup cannot be serialized.") from exc
+    if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
+        raise ValueError("Action store backup exceeds the supported size.")
     payload = {key: value for key, value in bundle.items() if key != "integrity"}
     try:
-        encoded_size = len(json.dumps(payload, ensure_ascii=False, sort_keys=True,
-                                      separators=(",", ":"), allow_nan=False).encode("utf-8"))
-        if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
-            raise ValueError("Action store backup exceeds the supported size.")
         expected_digest = _canonical_package_digest(payload)
     except (TypeError, ValueError, UnicodeError) as exc:
         raise ValueError("Action store backup cannot be canonicalized.") from exc
@@ -1348,12 +1351,12 @@ class ActionDefinitionStore:
             document = self._read()
             package = {"format": "native-action-store-backup", "schema_version": 1,
                        "revision": document["revision"], "actions": document["actions"]}
+            package["integrity"] = {"algorithm": "sha256",
+                                    "digest": _canonical_package_digest(package)}
             encoded_size = len(json.dumps(package, ensure_ascii=False, sort_keys=True,
                                           separators=(",", ":"), allow_nan=False).encode("utf-8"))
             if encoded_size > MAX_ACTION_STORE_BACKUP_BYTES:
                 raise ValueError("Action store backup exceeds the supported export size.")
-            package["integrity"] = {"algorithm": "sha256",
-                                    "digest": _canonical_package_digest(package)}
             return package
 
     def preview_backup_restore(self, bundle: Any, expected_revision: Any) -> dict[str, Any]:
