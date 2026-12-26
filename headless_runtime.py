@@ -1658,7 +1658,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return False
         normalized = set(roles)
         if permission == "subscriber":
-            return bool(normalized & {"subscriber", "moderator", "broadcaster"})
+            return bool(normalized & {"subscriber", "founder", "moderator", "broadcaster"})
         if permission == "vip":
             return bool(normalized & {"vip", "moderator", "broadcaster"})
         if permission == "moderator":
