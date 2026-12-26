@@ -1176,7 +1176,12 @@ function renderNativeTwitchEventSub(runtime){
    }
    if(event.status==="unavailable"){
     unavailable++;
-    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry";button.dataset.eventsubRetry="event";button.dataset.family=family;button.dataset.eventType=type;button.disabled=data.state!=="connected";button.title="Schedule an immediate retry for "+type+" without disconnecting Twitch.";row.appendChild(button);
+    const button=document.createElement("button");button.type="button";button.className="secondary";
+    button.textContent=retryStatus==="running"?"Recovering…":retryStatus==="manual_pending"?"Retry queued":"Retry";
+    button.dataset.eventsubRetry="event";button.dataset.family=family;button.dataset.eventType=type;
+    button.disabled=data.state!=="connected"||retryStatus==="running"||retryStatus==="manual_pending";
+    button.title=retryStatus==="running"?"A recovery attempt for this event is already running.":retryStatus==="manual_pending"?"A manual recovery request is already queued.":"Schedule an immediate retry for "+type+" without disconnecting Twitch.";
+    row.appendChild(button);
    }
    card.appendChild(row);
   });
