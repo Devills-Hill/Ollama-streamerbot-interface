@@ -75,7 +75,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
         elif trigger.get("type") == "chat.command":
-            allowed = common_keys | {"command", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals"}
+            allowed = common_keys | {"command", "commands", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
         elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
@@ -154,6 +154,16 @@ class NativeActionTriggerRouter:
                     not isinstance(config["argument_equals"], str)
                     or not config["argument_equals"] or len(config["argument_equals"]) > 256):
                 return False
+            if "command" in config and "commands" in config:
+                return False
+            if "commands" in config:
+                aliases = config["commands"]
+                if (not isinstance(aliases, list) or not aliases or len(aliases) > 25
+                        or any(not isinstance(item, str)
+                               or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", item)
+                               for item in aliases)
+                        or len({item.casefold() for item in aliases}) != len(aliases)):
+                    return False
         if trigger.get("type") == "custom.event" and (
                 not isinstance(config.get("event_name"), str) or not config["event_name"]):
             return False
@@ -368,10 +378,19 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.command":
             text = event.data.get("text")
             command = config.get("command")
+            aliases = config.get("commands")
             if ("case_sensitive" in config and not isinstance(config["case_sensitive"], bool)):
                 return False
-            if (not isinstance(text, str) or not isinstance(command, str)
-                    or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", command)):
+            if (("command" in config) == ("commands" in config)):
+                return False
+            configured_commands = [command] if "command" in config else aliases
+            if (not isinstance(text, str) or not isinstance(configured_commands, list)
+                    or not configured_commands
+                    or any(not isinstance(item, str)
+                           or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", item)
+                           for item in configured_commands)
+                    or len(configured_commands) > 25
+                    or len({item.casefold() for item in configured_commands}) != len(configured_commands)):
                 return False
             actual = text.strip().split(maxsplit=1)[0] if text.strip() else ""
             # Native Twitch command/redeem dispatch uses the same explicit
@@ -379,9 +398,9 @@ class NativeActionTriggerRouter:
             if not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", actual):
                 return False
             if config.get("case_sensitive") is True:
-                if actual != command:
+                if actual not in configured_commands:
                     return False
-            elif actual.casefold() != command.casefold():
+            elif actual.casefold() not in {item.casefold() for item in configured_commands}:
                 return False
             if "arguments_contains" in config:
                 arguments = text.strip()[len(actual):].strip()
