@@ -776,6 +776,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             cleanup_failures: list[str] = []
             self.stop_event.set()
             try:
+                self.obs_connection_manager.stop()
+            except BaseException as cleanup_error:
+                cleanup_failures.append(type(cleanup_error).__name__)
+            try:
                 removed = self.provider_registry.unregister(provider_identity)
             except BaseException as cleanup_error:
                 cleanup_failures.append(type(cleanup_error).__name__)
@@ -897,6 +901,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             # adapter that happens to own the same provider identity.
             cleanup_failures: list[str] = []
             self.stop_event.set()
+            try:
+                self.obs_connection_manager.stop()
+            except BaseException as cleanup_error:
+                cleanup_failures.append(type(cleanup_error).__name__)
             if registered and self.provider_registry.get(identity) is native_adapter:
                 try:
                     removed = self.provider_registry.unregister(identity)
