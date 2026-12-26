@@ -692,8 +692,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         safe_status = status if status in allowed_statuses else "unknown"
         allowed_reasons = {"provider_confirmed", "provider_rejected", "provider_exception",
                            "provider_capability_exception", "provider_invalid_delivery_result",
-                           "provider_changed_before_delivery", "authorization_blocked",
-                           "provider_disconnected", "provider_unsupported"}
+                           "provider_changed_before_delivery", "provider_retryable_failure",
+                           "provider_permanent_failure", "provider_unknown_outcome",
+                           "authorization_blocked", "provider_disconnected",
+                           "provider_unsupported"}
         safe_reason = reason if reason in allowed_reasons else "provider_rejected"
         entry = {"timestamp": datetime.now(timezone.utc).isoformat(), "kind": safe_kind,
                  "platform": safe_platform, "status": safe_status, "reason": safe_reason}
@@ -3335,8 +3337,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         )
                         return False
                     if delivery.status != "sent":
+                        failure_reason = {
+                            "rejected": "provider_rejected",
+                            "retryable_failure": "provider_retryable_failure",
+                            "permanent_failure": "provider_permanent_failure",
+                            "unknown": "provider_unknown_outcome",
+                        }.get(delivery.status, "provider_rejected")
                         self._record_output_diagnostic(
-                            output_kind, platform, delivery.status, "provider_rejected",
+                            output_kind, platform, delivery.status, failure_reason,
                         )
                         self._record_usage(record_delivery_failure)
                         self._log(
