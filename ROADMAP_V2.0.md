@@ -4981,3 +4981,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub recovery-history search:** Added a persistent-in-view search across family, event type, reason, outcome and provenance. Search composes with existing scope, date, source and outcome filters; empty states, export counts and JSON metadata reflect the matching set.
+- EventSub recovery history now filters by subscription family and event type; event choices follow the selected family, and CSV/JSON exports retain the exact filtered records and identify both selections.
