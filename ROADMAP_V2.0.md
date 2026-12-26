@@ -6104,3 +6104,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Atomic EventSub recovery ownership snapshots
 - Required-chat and optional-subscription recovery workers now capture the active session ID and generation together under the status lock before beginning provider work. This avoids mixed-generation snapshots during concurrent session transitions and keeps recovery claims tied to one coherent session identity. Tests not run.
+
+
+## 2026-12-26 — Required-chat recovery contract snapshot
+- Required-chat recovery now snapshots the claimed subscription contract, including its condition and transport maps, under the same lock as session ownership and retry claiming. A concurrent session transition can no longer make an old-session recovery request accidentally submit the replacement session's contract. Added a focused regression test; not executed.
