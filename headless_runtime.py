@@ -110,6 +110,7 @@ from command_redeem_service import NativeDispatchService
 from command_redeem_history import CommandRedeemHistoryStore
 from command_redeem_dedupe import DurableDispatchDedupeStore
 from action_definitions import ActionDefinitionStore
+from action_file_watcher_registry import FileWatcherRegistry
 from action_history import ActionExecutionHistoryStore
 from moderation_audit import ModerationAuditStore
 from action_service import NativeActionService
@@ -186,6 +187,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             dedupe_store=DurableDispatchDedupeStore(self.data_dir / "command_redeem_dedupe.json"),
         )
         self.action_definition_store = ActionDefinitionStore(self.data_dir / "action_definitions.json")
+        self.file_watcher_registry = FileWatcherRegistry(self.data_dir / "action_file_watchers.json")
         self.action_execution_history = ActionExecutionHistoryStore(self.data_dir / "action_execution_history.json")
         self.action_files_root = self.data_dir / "action-files"
         self.action_files_root.mkdir(parents=True, exist_ok=True)
@@ -201,6 +203,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             membership_group_resolver=self._native_action_membership_group_contains,
             membership_group_members=self._native_action_membership_group_members,
             file_root=self.action_files_root,
+            file_watcher_registry=self.file_watcher_registry,
             global_variable_store=self.action_global_variable_store,
             twitch_user_profile_lookup=self.get_twitch_user_profile,
             twitch_channel_info_lookup=self.get_twitch_channel_info,
