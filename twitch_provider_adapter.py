@@ -416,6 +416,19 @@ class NativeTwitchProviderAdapter:
             "shutdown_detail": shutdown_detail,
         }
 
+    def retry_optional_subscriptions(self, family=None, event_type=None) -> dict[str, object]:
+        """Schedule optional EventSub repair on the active socket worker."""
+        websocket = self._websocket
+        if websocket is None or websocket.state != "connected":
+            return {"scheduled": 0, "reason": "session_not_active"}
+        retry = getattr(websocket, "retry_optional_subscriptions", None)
+        if not callable(retry):
+            return {"scheduled": 0, "reason": "recovery_unavailable"}
+        result = retry(family=family, event_type=event_type)
+        return result if isinstance(result, dict) else {
+            "scheduled": 0, "reason": "recovery_unavailable",
+        }
+
     def set_lifecycle_reporter(self, reporter: Callable[[ProviderLifecycleState], bool]) -> None:
         """Capture the registry reporter for the next provider lifecycle operation."""
         if not callable(reporter):
