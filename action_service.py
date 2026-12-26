@@ -2388,21 +2388,26 @@ class NativeActionService:
         job_ids: list[str] = []
         for index, (action_id, context) in enumerate(matches):
             action = by_id.get(action_id)
+            admitted = False
             try:
                 if action is None:
                     raise KeyError("Matched native action disappeared from its definition snapshot.")
-                job_ids.append(self._submit_definition(
+                job_id = self._submit_definition(
                     action, safety_check=safety_check, context=context,
-                ))
+                )
+                job_ids.append(job_id)
+                admitted = True
                 # A delivery becomes evictable only after queue admission has
-                # returned its durable job identity.
+                # returned its durable job identity. If claim finalization itself
+                # fails, retain the current claim (fail closed): the job already
+                # exists and releasing it would permit duplicate execution.
                 self.trigger_router.commit_claim(event, action_id)
             except BaseException:
-                # Queue admission and injected scheduler callbacks are extension
-                # boundaries. Even a fatal failure must release this and all
-                # not-yet-attempted claims so a provider retry is not suppressed.
-                # Claims for already-admitted jobs remain committed.
-                for pending_action_id, _ in matches[index:]:
+                # Release only claims whose queue admission definitely did not
+                # succeed, plus all not-yet-attempted matches. An admitted job's
+                # claim remains pinned if finalization failed ambiguously.
+                first_unadmitted = index + 1 if admitted else index
+                for pending_action_id, _ in matches[first_unadmitted:]:
                     self.trigger_router.release_claim(event, pending_action_id)
                 raise
         return job_ids
