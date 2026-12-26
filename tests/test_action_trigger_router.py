@@ -56,6 +56,40 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_command_argument_count_and_position_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="command-arg-position-1",
+            data={"text": "!song play Daft Punk"},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("min", "chat.command", config={"command": "!song", "minimum_arguments": 3}),
+            action("max", "chat.command", config={"command": "!song", "maximum_arguments": 3}),
+            action("position", "chat.command", config={
+                "command": "!song", "argument_index": 1, "argument_equals": "DAFT"}),
+            action("combined", "chat.command", config={
+                "command": "!song", "minimum_arguments": 2, "maximum_arguments": 3,
+                "argument_index": 0, "argument_equals": "play"}),
+        ])), 4)
+        self.assertEqual(router.route(event, [
+            action("too-few", "chat.command", config={"command": "!song", "minimum_arguments": 4}),
+            action("too-many", "chat.command", config={"command": "!song", "maximum_arguments": 2}),
+            action("wrong-position", "chat.command", config={
+                "command": "!song", "argument_index": 0, "argument_equals": "Daft"}),
+        ]), [])
+        for config in (
+            {"minimum_arguments": True}, {"maximum_arguments": 101},
+            {"argument_index": -1, "argument_equals": "play"},
+            {"argument_index": 0}, {"argument_equals": "play"},
+            {"argument_index": 0, "argument_equals": ""},
+            {"minimum_arguments": 4, "maximum_arguments": 2},
+        ):
+            self.assertEqual(router.route(event, [
+                action("invalid", "chat.command", config={"command": "!song", **config}),
+            ]), [])
+
     def test_chat_command_argument_contains_filter(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
