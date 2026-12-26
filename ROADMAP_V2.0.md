@@ -6128,3 +6128,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Required-chat authorization recovery state
 - Required-chat recovery now marks its retry claim as `blocked` when Twitch authorization fails, before propagating the terminal error to the worker. Diagnostics no longer leave the contract misleadingly marked `running` after authorization shutdown. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-26 — Optional EventSub authorization recovery state
+- Optional-family recovery now propagates Twitch authorization failures to the WebSocket worker instead of treating them as transient provider failures. Claimed event retries are marked `blocked`, and capability diagnostics retain a safe authorization error type. Added focused regression coverage; tests not executed.
