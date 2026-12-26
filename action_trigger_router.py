@@ -73,7 +73,7 @@ class NativeActionTriggerRouter:
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
         if trigger.get("type") == "chat.message":
-            allowed = common_keys | {"message_contains", "minimum_bits", "maximum_bits", "first_message"}
+            allowed = common_keys | {"message_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "case_sensitive"}
         elif trigger.get("type") == "custom.event":
@@ -259,6 +259,20 @@ class NativeActionTriggerRouter:
             if not isinstance(text, str) or not isinstance(needle, str) or needle.casefold() not in text.casefold():
                 return False
         if trigger.get("type") == "chat.message":
+            if "required_roles" in config:
+                supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+                required_roles = config["required_roles"]
+                actual_roles = event.data.get("roles")
+                if (not isinstance(required_roles, list) or not required_roles
+                        or len(required_roles) > len(supported_roles)
+                        or any(not isinstance(role, str) or role not in supported_roles
+                               for role in required_roles)
+                        or len(set(required_roles)) != len(required_roles)
+                        or not isinstance(actual_roles, list)
+                        or any(not isinstance(role, str) or role not in supported_roles
+                               for role in actual_roles)
+                        or not set(required_roles).issubset(set(actual_roles))):
+                    return False
             if "first_message" in config:
                 expected_first_message = config["first_message"]
                 actual_first_message = event.data.get("first_message")
