@@ -6048,3 +6048,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Follower lookup token safety
 - Latest-follower and individual follow-relationship lookups now use the shared broadcaster grant/scope validation and safe token acquisition helper. Invalid grants and token-provider failures stop before Helix requests. Tests not run.
+
+
+## 2026-12-26 — Role lookup token safety
+- Subscription, VIP and moderator role lookups now reject token-provider exceptions and empty/non-string tokens before making Helix requests. Added focused regression coverage for thrown and blank tokens. Tests added but not executed.
