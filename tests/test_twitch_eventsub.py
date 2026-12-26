@@ -2839,6 +2839,48 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("next_retry_in", retry)
         self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
 
+    def test_concurrent_history_persistence_is_serialized(self):
+        import json
+        import tempfile
+        import threading
+        import time
+        from pathlib import Path
+        import twitch_eventsub
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            client = self.make_client(history_path=path)
+            original_replace = twitch_eventsub.os.replace
+            active = 0
+            maximum_active = 0
+            guard = threading.Lock()
+
+            def observed_replace(source, destination):
+                nonlocal active, maximum_active
+                with guard:
+                    active += 1
+                    maximum_active = max(maximum_active, active)
+                time.sleep(0.02)
+                try:
+                    return original_replace(source, destination)
+                finally:
+                    with guard:
+                        active -= 1
+
+            twitch_eventsub.os.replace = observed_replace
+            try:
+                workers = [threading.Thread(target=client._persist_connection_history)
+                           for _ in range(6)]
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join(timeout=2)
+                self.assertTrue(all(not worker.is_alive() for worker in workers))
+            finally:
+                twitch_eventsub.os.replace = original_replace
+            self.assertEqual(maximum_active, 1)
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["schema_version"], 4)
+
     def test_optional_recovery_archive_is_restored_from_durable_history(self):
         import json
         import tempfile
