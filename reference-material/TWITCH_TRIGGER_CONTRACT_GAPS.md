@@ -1,3 +1,7 @@
+## Ad-break start timestamp contract update — 2026-12-26
+
+The native `channel.ad_break.begin` normalizer now requires `started_at` to be a parseable timezone-aware ISO-8601 timestamp and rejects control characters/unpaired surrogates before exposing it as the normalized event time. Regression cases cover malformed, timezone-naive, impossible-calendar and control-character values; they were added but not executed. Commits: source `cff7753a74e0f145cf63d726c6783beb214943b1`; regression coverage `a6267633aabef3ea2089d465ada7dedc1f88c3bb`. Implemented — untested; exact-HEAD acceptance remains open.
+
 ## Chat delivery timestamp contract update — 2026-12-26
 
 The native `channel.chat.message` normalizer now validates any supplied EventSub envelope `message_timestamp` as a bounded, control-free, parseable timezone-aware ISO-8601 timestamp before exposing it as `occurred_at`. Empty, malformed, impossible-calendar, timezone-naive and control-character values are rejected. Omission remains tolerated pending exact provider-contract acceptance. Regression cases were added but not executed. Commits: source `bebfbb071325d514aae89a051191f5d49b59282b`; regression coverage `b0374eda7f3f9f404c72843eccf16a4c114a9d57`. Implemented — untested; timestamp-presence policy and exact-HEAD acceptance remain open.
