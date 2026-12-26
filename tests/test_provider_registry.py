@@ -276,6 +276,7 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(failed["state"], "error")
         self.assertFalse(registry.report_lifecycle_state(
             identity, ProviderLifecycleState.CONNECTED, adapter=adapter,
+            operation_generation=registry.lifecycle_generation(identity, adapter=adapter) - 1,
         ))
         current = registry.health_snapshot()[0]
         self.assertEqual(current["state"], "error")
@@ -293,6 +294,7 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(failed["state"], "error")
         self.assertFalse(registry.report_lifecycle_state(
             identity, ProviderLifecycleState.REGISTERED, adapter=adapter,
+            operation_generation=registry.lifecycle_generation(identity, adapter=adapter) - 1,
         ))
         current = registry.health_snapshot()[0]
         self.assertEqual(current["state"], "error")
@@ -313,6 +315,7 @@ class ProviderRegistryTests(unittest.TestCase):
 
         self.assertTrue(registry.report_lifecycle_state(
             identity, ProviderLifecycleState.REGISTERED, adapter=adapter,
+            operation_generation=registry.lifecycle_generation(identity, adapter=adapter),
         ))
         adapter.is_connected = False
         self.assertTrue(registry.unregister(identity))
