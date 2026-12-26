@@ -5486,3 +5486,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS reconnect backoff stability
 - Exponential reconnect backoff is no longer reset immediately after the handshake. Short-lived sessions continue increasing the delay; only a session healthy for at least 30 seconds resets backoff to its minimum.
 - Added focused tests for unstable and sustained-session reconnect sequences. Tests not run.
+
+## 2026-12-26 — OBS connection identity validation
+- Centralized OBS connection ID validation across the client and connection manager. IDs are now bounded printable ASCII, preventing control characters and Unicode lookalikes from entering event envelopes or connection state.
+- Added constructor and manager reconciliation regression coverage. Tests not run.
