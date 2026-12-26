@@ -1081,3 +1081,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Per-event recovery streaks use valid outcomes for the exact family/event-type key in reverse chronological order within the selected session/lifetime history scope; unrelated event records are ignored.
+
+
+- Recovery streak trend comparisons use the current consecutive outcome run versus the immediately preceding opposite-result run for the same family or exact event type. Direction and absolute run-length delta are displayed only when a previous run exists.
