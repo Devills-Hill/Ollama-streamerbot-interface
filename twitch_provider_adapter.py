@@ -619,7 +619,7 @@ class NativeTwitchProviderAdapter:
                     self.on_status("redemption_reconciliation", result)
                 except BaseException:
                     pass
-            except (PermissionError, RuntimeError, ValueError) as exc:
+            except Exception as exc:
                 with self._redemption_reconcile_lock:
                     self._redemption_reconcile_health.update(
                         state="degraded", last_run=datetime.now().astimezone().isoformat(),
@@ -1019,6 +1019,14 @@ class NativeTwitchProviderAdapter:
             Capability("channel.subscription", subscription_capability("channel_subscriptions"), "Availability reflects the latest broadcaster channel-subscription EventSub attempt and matching broadcaster grant."),
             Capability("channel.subscriber_count", "supported" if (self.broadcaster_oauth is not None and self.broadcaster_oauth.store.status().get("connected") is True and self.broadcaster_oauth.store.status().get("user_id") == self.broadcaster_user_id and "channel:read:subscriptions" in self.broadcaster_oauth.store.status().get("scopes", [])) else "unsupported", "Reads only Twitch Helix total; requires the connected broadcaster grant with channel:read:subscriptions. Individual subscriber records are not retained."),
             Capability("channel.reward_redemption", subscription_capability("reward_redemptions"), "Availability reflects the latest Channel Points redemption EventSub attempt and matching broadcaster grant."),
+            Capability("channel.reward_redemption.reconciliation",
+                       "degraded" if self.redemption_reconciliation_health()["state"] == "degraded"
+                       else ("supported" if self.broadcaster_oauth is not None
+                             and self.broadcaster_oauth.store.status().get("connected") is True
+                             and bool({"channel:read:redemptions", "channel:manage:redemptions"} &
+                                      set(self.broadcaster_oauth.store.status().get("scopes", [])))
+                             else "unsupported"),
+                       "Background Helix reconciliation runs every configured interval while connected; inspect redemption_reconciliation_health() for the last result."),
             Capability("chat.moderation",
                        "supported" if (self._moderation_client is not None
                            and self._moderation_oauth is not None
