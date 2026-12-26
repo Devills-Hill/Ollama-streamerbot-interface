@@ -6334,3 +6334,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Analytics isolation from runtime safety paths
 - Usage analytics now treats settings reads, malformed settings values and analytics callback failures as best-effort failures. It cannot interrupt a safety suppression or turn an unavailable settings backend into a runtime worker failure. Added focused regression coverage for fatal settings-read errors and invalid settings values; tests not executed.
+
+- Follow-up hardening: analytics callback failures are now silently contained without invoking logging callbacks, keeping the analytics path non-authoritative even when UI/log hooks are faulty.
