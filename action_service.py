@@ -781,8 +781,20 @@ class NativeActionService:
                     removed = self.global_variable_store.clear_non_persisted_globals_with_values()
                     entries = [(name, "global", old_value, None) for name, old_value in removed]
                 source_event_type = context.arguments.lookup("event_type")
+                events_admitted = 0
+                jobs_admitted = 0
                 if not (source_event_type.found and source_event_type.value == "global.variable.changed"):
-                    for name, scope, old_value, identity in entries:
+                    for index, (name, scope, old_value, identity) in enumerate(entries, start=1):
+                        if cancellation.is_set():
+                            return StepExecutionOutcome(
+                                f"Cleared {len(entries)} non-persisted variables, but deletion-event delivery was cancelled "
+                                f"after {events_admitted} of {len(entries)} events ({jobs_admitted} action jobs admitted)."
+                            )
+                        if not execution_safety_check(context, cancellation, safety_check)():
+                            return StepExecutionOutcome(
+                                f"Cleared {len(entries)} non-persisted variables, but runtime safety stopped deletion-event delivery "
+                                f"after {events_admitted} of {len(entries)} events ({jobs_admitted} action jobs admitted)."
+                            )
                         event_data = {
                             "name": name, "scope": scope, "persisted": False,
                             "operation": "deleted", "old_value": old_value, "new_value": None,
@@ -797,10 +809,19 @@ class NativeActionService:
                             channel_id=None, actor_id=None, occurred_at=datetime.now(timezone.utc).isoformat(),
                             delivery_id=f"global-variable:{uuid.uuid4().hex}", data=event_data,
                         )
-                        self.dispatch_event(
-                            event,
-                            safety_check=execution_safety_check(context, cancellation, safety_check),
-                        )
+                        try:
+                            admitted = self.dispatch_event(
+                                event,
+                                safety_check=execution_safety_check(context, cancellation, safety_check),
+                            )
+                        except (QueueSchedulerError, PermissionError, OSError) as exc:
+                            return StepExecutionOutcome(
+                                f"Cleared {len(entries)} non-persisted variables, but deletion-event delivery stopped "
+                                f"at event {index} of {len(entries)} ({events_admitted} complete events, "
+                                f"{jobs_admitted} action jobs admitted): {type(exc).__name__}."
+                            )
+                        events_admitted += 1
+                        jobs_admitted += len(admitted)
             except (TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Non-persisted global variables could not be cleared.")
             return None
