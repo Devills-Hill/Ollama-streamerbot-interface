@@ -664,6 +664,28 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                         )
                 request.assert_not_called()
 
+    def test_redemption_page_rejects_invalid_or_timezone_naive_timestamp(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter.broadcaster_oauth = broadcaster
+            for timestamp in ("not-a-date", "2026-12-26T12:00:00", "2026-99-99T12:00:00Z"):
+                response = self.Response(200, {
+                    "data": [{
+                        "id": "redemption-1", "reward": {"id": "reward-1"},
+                        "user": {"display_name": "Viewer", "login": "viewer"},
+                        "status": "UNFULFILLED", "redeemed_at": timestamp,
+                        "user_input": "",
+                    }],
+                    "pagination": {},
+                })
+                with patch("twitch_provider_adapter.requests.get", return_value=response):
+                    with self.assertRaises(ConnectionError):
+                        adapter.list_custom_reward_redemptions_page("reward-1")
+                self.assertTrue(response.closed)
+
     def test_redemption_page_rejects_malformed_user_fields(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
