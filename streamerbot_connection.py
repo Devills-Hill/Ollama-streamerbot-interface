@@ -65,6 +65,7 @@ class StreamerBotConnection:
         self._send_lock = threading.Lock()
         self._request_lock = threading.Lock()
         self._subscription_lock = threading.RLock()
+        self._subscriptions_synchronized = False
         self._pending_requests: dict[str, dict[str, Any]] = {}
         self._lifecycle_lock = threading.Lock()
         self.discovered: dict[str, dict[str, Any]] = {}
@@ -365,7 +366,25 @@ class StreamerBotConnection:
                         or session_generation != self._socket_generation):
                     raise ConnectionError("Streamer.bot connection changed during subscription recovery.")
                 self.connected.set()
+                self._subscriptions_synchronized = True
             return result
+
+    def _invalidate_subscription_session(self, generation: int) -> None:
+        """Retire a session whose subscription outcome can no longer be trusted."""
+        with self._send_lock:
+            if generation != self._socket_generation or self._socket is None:
+                return
+            socket = self._socket
+            self.connected.clear()
+            self._socket = None
+            self._socket_generation += 1
+            self._subscriptions_synchronized = False
+        try:
+            socket.close()
+        except BaseException:
+            # The worker's normal teardown/reconnect path remains authoritative;
+            # a close failure must not hide the original subscription failure.
+            pass
 
     def update_subscriptions(self, subscriptions: dict[str, list[str]]) -> dict[str, Any]:
         """Replace the active event subscriptions and require an exact provider acknowledgement."""
@@ -377,18 +396,23 @@ class StreamerBotConnection:
             catalog_result = self.discovered.get("GetEvents", {})
             catalog = catalog_result.get("events") if catalog_result.get("status") == "ok" else None
             StreamerBotProtocol.validate_subscriptions_against_catalog(normalized, catalog)
-            response = self.request("Subscribe", timeout=10, _connection_generation=generation,
-                                    events=normalized)
-            StreamerBotProtocol.validate_subscription_response(response, normalized)
-            # Publish local subscription state only while the acknowledging
-            # session still owns the transport; reconnect cannot slip between
-            # the ownership check and the configuration update.
-            with self._send_lock:
-                if (self.stop_event.is_set() or generation != self._socket_generation
-                        or self._socket is None or not self.connected.is_set()):
-                    raise ConnectionError("Streamer.bot connection changed while subscriptions were being updated.")
-                self.subscriptions = normalized
-            return response
+            try:
+                response = self.request("Subscribe", timeout=10, _connection_generation=generation,
+                                        events=normalized)
+                StreamerBotProtocol.validate_subscription_response(response, normalized)
+                # Publish only after an exact acknowledgement from the same
+                # session. Any uncertain outcome retires that session so its
+                # reconnect handshake reapplies the last committed snapshot.
+                with self._send_lock:
+                    if (self.stop_event.is_set() or generation != self._socket_generation
+                            or self._socket is None or not self.connected.is_set()):
+                        raise ConnectionError("Streamer.bot connection changed while subscriptions were being updated.")
+                    self.subscriptions = normalized
+                    self._subscriptions_synchronized = True
+                return response
+            except BaseException:
+                self._invalidate_subscription_session(generation)
+                raise
 
     def discover_capabilities(self) -> dict[str, dict[str, Any]]:
         """Query capabilities only within the WebSocket session that started discovery."""
