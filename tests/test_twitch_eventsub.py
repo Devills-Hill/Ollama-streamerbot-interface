@@ -4431,15 +4431,16 @@ class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=object(), on_event=lambda event: True,
         )
+        class ShutdownSubscriptionClient:
+            def reconcile_subscriptions(self, *args, **kwargs):
+                raise TwitchEventSubShutdownError("shutdown")
+        client.subscription_client = ShutdownSubscriptionClient()
         client._session_id = "session-1"
         client._session_generation = 2
         client._required_chat_spec = {"type": CHAT_MESSAGE_TYPE, "condition": {}, "transport": {}}
         client._required_chat_retry_state = {
             "attempts": 2, "next_retry_at": 12.0, "status": "running",
         }
-        def shutdown(*args, **kwargs):
-            raise TwitchEventSubShutdownError("shutdown")
-        client.subscription_client.reconcile_subscriptions = shutdown
         with self.assertRaises(TwitchEventSubShutdownError):
             client._retry_required_chat_subscription()
         self.assertEqual(client._required_chat_retry_state["status"], "stopped")
