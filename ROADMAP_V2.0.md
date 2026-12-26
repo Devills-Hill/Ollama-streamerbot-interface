@@ -6100,3 +6100,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Every initial optional EventSub family now carries the session generation captured at transition start into registration and capability publication. A stale setup attempt is discarded before executing provider work and cannot register its contracts for a replacement session. Added focused regression coverage; tests not executed.
 
 - Optional setup also rechecks the captured generation before each individual contract request, avoiding further stale-session Helix/EventSub work if a session transition occurs mid-family.
+
+
+## 2026-12-26 — Atomic EventSub recovery ownership snapshots
+- Required-chat and optional-subscription recovery workers now capture the active session ID and generation together under the status lock before beginning provider work. This avoids mixed-generation snapshots during concurrent session transitions and keeps recovery claims tied to one coherent session identity. Tests not run.
