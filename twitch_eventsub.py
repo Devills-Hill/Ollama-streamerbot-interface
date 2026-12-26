@@ -1868,8 +1868,11 @@ class TwitchEventSubWebSocketClient:
             # example, resource exhaustion). Keep socket ownership intact and
             # publish the same retryable diagnostic as a start failure.
             with self._socket_lock:
+                # stop() may have completed retirement while the Thread
+                # constructor was failing. Never resurrect an already-closed
+                # socket after ownership has been released.
                 if not any(item is sock for item in self._sockets):
-                    self._sockets.append(sock)
+                    return False
                 self._socket_close_failures[id(sock)] = (sock, "ThreadCreateError")
             return False
         # Registration and Thread.start() must be one socket-lock operation.
