@@ -351,16 +351,25 @@ async function loadRedemptions(rewardId, requestedCursor){
    const label=targetStatus==="FULFILLED"?"fulfil":"cancel";
    if(!confirm(label.charAt(0).toUpperCase()+label.slice(1)+" "+ids.length+" selected Twitch redemptions?"))return;
    busy=true;fulfilSelected.disabled=true;cancelSelected.disabled=true;selectVisible.disabled=true;
-   let succeeded=0;const failed=[];
+   let succeeded=0;let recovered=0;const unknown=[];const recoveryErrors=[];
    for(let index=0;index<ids.length;index++){
     const id=ids[index];
-    try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:id,status:targetStatus})});succeeded++;}
-    catch(_error){failed.push(id);}
-    status("Bulk "+label+" in progress: "+(index+1)+" of "+ids.length+" processed · "+succeeded+" confirmed · "+failed.length+" unconfirmed.");
+    try{
+     await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:id,status:targetStatus})});
+     succeeded++;
+    }catch(updateError){
+     try{
+      const result=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:id})});
+      if(result.confirmed&&result.status===targetStatus)recovered++;
+      else if(result.confirmed)unknown.push(id);
+      else unknown.push(id);
+     }catch(recoveryError){unknown.push(id);recoveryErrors.push(id);}
+    }
+    status("Bulk "+label+" in progress: "+(index+1)+" of "+ids.length+" processed · "+succeeded+" acknowledged · "+recovered+" recovered · "+unknown.length+" unresolved.");
    }
    if(redemptionRewardId===rewardId){
     selected.clear();
-    status("Bulk "+label+": "+succeeded+" confirmed, "+failed.length+" not confirmed. "+(failed.length?"Refresh the queue and inspect remaining items before retrying.":""));
+    status("Bulk "+label+": "+succeeded+" acknowledged, "+recovered+" confirmed by recovery, "+unknown.length+" unresolved. "+(unknown.length?"Inspect unresolved redemptions individually; do not blindly retry.":""));
     await loadRedemptions(rewardId);
    }
    busy=false;
@@ -388,7 +397,14 @@ async function loadRedemptions(rewardId, requestedCursor){
      const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
      button.onclick=async()=>{if(busy)return;if(!confirm(label+" this Twitch reward redemption?"))return;busy=true;button.disabled=true;
       try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});if(redemptionRewardId===rewardId){status("Redemption "+label.toLowerCase()+"ed.");await loadRedemptions(rewardId);}}
-      catch(error){if(redemptionRewardId===rewardId){status("Twitch did not confirm the update. Refresh the redemption list before retrying. "+error.message);button.disabled=false;}}
+      catch(error){if(redemptionRewardId===rewardId){
+       status("Update acknowledgement was not confirmed. Checking Twitch's authoritative status…");
+       try{const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
+        if(recovered.confirmed&&recovered.status===value){status("Twitch confirms the redemption is "+value.toLowerCase()+". Local status synchronized.");await loadRedemptions(rewardId);}
+        else if(recovered.confirmed){status("Twitch reports "+recovered.status.toLowerCase()+". The redemption state differs from the requested update.");await loadRedemptions(rewardId);}
+        else{status("Twitch could not confirm the redemption's current state. Do not retry until it can be verified.");button.disabled=false;}
+       }catch(recoveryError){status("Update outcome remains unknown; status recovery also failed. Do not retry blindly. "+recoveryError.message);button.disabled=false;}
+      }}
       finally{busy=false;}
      };row.append(button);
     });
