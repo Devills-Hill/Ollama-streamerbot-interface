@@ -192,7 +192,6 @@ def _prune(data_dir: Path, retention_count: int) -> int:
     # Hold the archive lock across inventory and deletion so readers and manual
     # operations cannot observe or open an archive halfway through pruning.
     with _BACKUP_LOCK:
-        backups = list_backups(data_dir)
         removed = 0
         root = Path(data_dir) / "backups"
         flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
@@ -220,6 +219,29 @@ def _prune(data_dir: Path, retention_count: int) -> int:
                 name for name in directory_names
                 if isinstance(name, str) and _ARCHIVE_RE.fullmatch(name)
             }
+            # Bind every candidate name to the inode present at the start of
+            # this pinned-directory inventory. list_backups validates content
+            # through paths; retention must not later delete a replacement
+            # that appeared between that validation and the unlink pass.
+            inventory_identities = {}
+            for filename in archive_names:
+                try:
+                    candidate_fd = os.open(
+                        filename,
+                        os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                        | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0),
+                        dir_fd=directory_fd,
+                    )
+                except OSError as error:
+                    raise RuntimeError("Backup retention inventory contains an entry that cannot be safely pinned.") from error
+                try:
+                    candidate_stat = os.fstat(candidate_fd)
+                    if not stat.S_ISREG(candidate_stat.st_mode):
+                        raise RuntimeError("Backup retention inventory contains a non-regular archive entry.")
+                    inventory_identities[filename] = (candidate_stat.st_dev, candidate_stat.st_ino)
+                finally:
+                    os.close(candidate_fd)
+            backups = list_backups(data_dir)
             verified_names = {item.get("filename") for item in backups}
             if archive_names != verified_names:
                 raise RuntimeError(
@@ -247,7 +269,9 @@ def _prune(data_dir: Path, retention_count: int) -> int:
                         named = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
                     except FileNotFoundError:
                         continue
+                    expected_identity = inventory_identities.get(filename)
                     if (not stat.S_ISREG(opened.st_mode) or not stat.S_ISREG(named.st_mode)
+                            or expected_identity != (opened.st_dev, opened.st_ino)
                             or (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino)):
                         # The entry no longer names the file inspected during
                         # retention inventory. Leave it for a later safe pass.
