@@ -1111,3 +1111,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - EventSub recovery CSV export serializes the visible history result set after active scope, date-range, and outcome filtering. Values are quoted and escaped per CSV conventions; output is UTF-8 with BOM for spreadsheet compatibility.
+
+
+- EventSub recovery JSON imports require the versioned schema, valid outcomes, family/event identifiers and timestamps; files are limited to 1 MB and 128 records. Imported fields are sanitized and used only in the local dashboard view, never written to server-side history. JSON and CSV exports use the active filtered result set.
