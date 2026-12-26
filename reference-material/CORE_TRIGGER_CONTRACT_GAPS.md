@@ -1052,3 +1052,5 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 EventSub recovery-duration contract:** measure elapsed optional recovery reconciliation time using the monotonic clock and include bounded numeric `duration_ms` in both session and process-lifetime recovery records. Display duration in recovery history; retain wall-clock timestamp for operator chronology.
+
+**2026-12-26 EventSub recovery summary contract:** calculate attempts, recovered/failed totals, success rate, and average duration from valid outcome records in the selected history scope before applying the display outcome filter. Ignore malformed outcomes and invalid/negative durations; show an unavailable marker when no denominator or duration samples exist. Keep summary visible when the filtered history list is empty.
