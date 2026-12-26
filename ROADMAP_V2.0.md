@@ -5123,3 +5123,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native Twitch redemption queue search and bulk actions — implemented, untested:** added current-page search across username, login, redemption input and timestamp, visible-row selection, and sequential bulk fulfil/cancel for selected unfulfilled redemptions. Each mutation is independently confirmed by the API; failures are counted without automatic retries, and the UI instructs operators to refresh and inspect uncertain items before retrying. Completed statuses remain read-only. Browser tests not run.
+
+
+**2026-12-26 Twitch redemption queue freshness controls — implemented, untested:** added an explicit queue refresh control with an accessible last-updated timestamp. Returning to the browser tab or window refreshes the active unfulfilled queue when its last successful list fetch is at least 30 seconds old; hidden tabs and active mutations are not interrupted. Existing EventSub reconciliation remains in place. Browser tests not run.
