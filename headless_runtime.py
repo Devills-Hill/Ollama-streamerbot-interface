@@ -3921,6 +3921,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
                             delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
                             data={
+                                "text": message.get("text") if isinstance(message.get("text"), str) else "",
                                 "message": message.get("text") if isinstance(message.get("text"), str) else "",
                                 "user_id": actor_id,
                                 "user_login": user.get("userLogin") if isinstance(user.get("userLogin"), str) else None,
