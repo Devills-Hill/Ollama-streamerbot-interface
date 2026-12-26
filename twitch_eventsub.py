@@ -6,6 +6,7 @@ exercise Twitch frames without a live socket or account authorization.
 from __future__ import annotations
 
 import json
+from collections import OrderedDict
 from datetime import datetime
 import threading
 import time
@@ -1518,6 +1519,11 @@ class TwitchEventSubWebSocketClient:
         self._notification_admitted = 0
         self._notification_rejected = 0
         self._notification_callback_errors = 0
+        # EventSub may redeliver the same provider message after reconnect.
+        # Remember only successfully admitted deliveries and keep the cache bounded.
+        self._notification_delivery_ids = OrderedDict()
+        self._notification_duplicate_count = 0
+        self._notification_deduplication_limit = 4096
         self._worker_context = threading.local()
 
     def _wait(self, delay):
@@ -2011,6 +2017,11 @@ class TwitchEventSubWebSocketClient:
                 # discarded rather than admitted after the runtime disconnects.
                 if self._stop.is_set():
                     return
+                delivery_key = event.deduplication_key
+                if delivery_key in self._notification_delivery_ids:
+                    self._notification_duplicate_count += 1
+                    self._notification_delivery_ids.move_to_end(delivery_key)
+                    return
                 try:
                     admitted = self.on_event(event)
                 except BaseException:
@@ -2026,6 +2037,10 @@ class TwitchEventSubWebSocketClient:
                     self._notification_rejected += 1
                     return
                 self._notification_admitted += 1
+                self._notification_delivery_ids[delivery_key] = None
+                self._notification_delivery_ids.move_to_end(delivery_key)
+                while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
+                    self._notification_delivery_ids.popitem(last=False)
                 return
         if kind == "revocation":
             subscription = _object(
