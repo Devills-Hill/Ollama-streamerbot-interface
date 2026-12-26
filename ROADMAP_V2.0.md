@@ -4777,3 +4777,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 native Twitch command actor boundary — implemented, untested:** native Twitch chat-command resolution already scoped saved profiles to the verified broadcaster/channel ID, but it admitted events without a valid actor ID. Such events could reach permission and per-user cooldown gates with an empty identity. The resolver now requires a numeric EventSub actor ID and validates the bounded role vocabulary before queue admission. Missing/malformed actors and roles fail closed. No tests/builds/compilation/browser/live-provider checks were run.
 
+
+**2026-12-26 P1 command permission provenance — implemented, untested:** native Twitch chat-command badge permissions are now accepted only for the active native Twitch session, matching the configured broadcaster account, with a numeric actor ID and bounded known role list. Non-command contexts, disconnected/stale sessions and cross-account contexts fail closed. Reward permissions continue to use authenticated Helix role resolution. Verification deferred.
+
