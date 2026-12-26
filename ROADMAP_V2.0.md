@@ -5117,3 +5117,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native Twitch reward deletion — implemented, untested:** added explicit deletion for app-managed Channel Points rewards. The adapter refreshes Twitch's manageable-reward catalogue and refuses deletion unless the selected reward is owned by this application, then requires the broadcaster manage scope and a confirmed HTTP 204. Added a dedicated API action, audit event and confirmed dashboard delete control. Focused adapter tests cover ownership refusal and confirmed deletion; tests not run.
+
+
+**2026-12-26 Native Twitch redemption queue status views — implemented, untested:** the dashboard redemption panel now switches between Unfulfilled, Fulfilled and Canceled records using the existing bounded Twitch API status filter and cursor pagination. Fulfil/cancel actions are only offered for unfulfilled entries, preventing misleading mutation controls on completed records. Changing status resets pagination and loads the first page. Browser tests not run.
