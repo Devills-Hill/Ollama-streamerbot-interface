@@ -2466,6 +2466,38 @@ class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
         self.assertEqual(client._sockets, [])
         self.assertIsNone(client._socket)
 
+    def test_concurrent_socket_retirement_does_not_report_duplicate_success(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class BlockingSocket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+                entered.set()
+                release.wait(timeout=2)
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = BlockingSocket()
+        self.assertTrue(client._publish_socket(sock))
+        results = []
+        first = threading.Thread(target=lambda: results.append(client._retire_socket(sock)))
+        first.start()
+        self.assertTrue(entered.wait(timeout=1))
+        self.assertFalse(client._retire_socket(sock))
+        release.set()
+        first.join(timeout=1)
+        self.assertFalse(first.is_alive())
+        self.assertEqual(results, [True])
+        self.assertEqual(sock.close_count, 1)
+        self.assertNotIn(sock, client._sockets)
+
     def test_worker_retirement_removes_socket_before_later_stop(self):
         class Socket:
             def __init__(self):
