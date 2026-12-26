@@ -1,3 +1,6 @@
+## 2026-12-27 — Core JSON path deletion
+- Added `core.json.delete-path` to remove an existing nested object property or zero-based array item from a bounded copy, preserving the source variable. Includes strict config/path checks, structured result, cancellation handling, persisted definition and dashboard editor integration with regression coverage; tests not executed.
+
 ## 2026-12-27 — Core JSON object path updates
 - Added `core.json.set-path`: creates missing intermediate object keys, updates a bounded JSON-compatible value on a copied object, preserves the source variable, and publishes structured update metadata. Integrated into persisted action types and the dashboard editor with regression contract coverage; tests not executed.
 
