@@ -46,6 +46,17 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_implemented_file_queue_and_action_control_steps_are_selectable(self):
+        for action_type in (
+            "file.read_lines", "file.read_random_line", "file.read_line", "file.write",
+            "queue.set_blocking_state", "group", "comment", "action.get_state",
+            "action.set_state", "action.get_group_state", "action.set_group_state",
+            "action.set_subaction_state", "action.set_subaction_weight",
+            "action.set_trigger_state", "action.set_timer_state",
+            "action.set_file_tail_state",
+        ):
+            self.assertIn('value="' + action_type + '"', self.index_html)
+
     def test_twitch_redemption_page_csv_export_is_bounded_and_formula_safe(self):
         source = self.commands_redeems_js
         self.assertIn('Export this page (CSV)', source)
