@@ -30,9 +30,12 @@ def normalize_command_catalog(entries: Any) -> list[dict[str, str]]:
             raise ValueError("GetCommands entry requires a valid name of at most 140 characters.")
         if provider_id is not None and (
             not isinstance(provider_id, str) or not provider_id.strip() or len(provider_id) > 160
+            or any(character not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:_-"
+                   for character in provider_id.strip())
         ):
-            # Profile IDs reserve a fixed prefix, so accepting a longer
-            # provider ID and slicing it would silently change its identity.
+            # Profile IDs have a strict ASCII identity alphabet. Reject rather
+            # than allowing whitespace/Unicode to create an ID that ProfileStore
+            # cannot validate or that collides after provider normalization.
             raise ValueError("GetCommands entry contains an invalid or oversized provider ID.")
         clean_name = " ".join(name.strip().split())
         clean_id = provider_id.strip() if isinstance(provider_id, str) else ""
