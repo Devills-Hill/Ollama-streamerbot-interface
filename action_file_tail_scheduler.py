@@ -7,6 +7,7 @@ and submits lines through the normal action queue and runtime safety gate.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import re
 import stat
@@ -297,6 +298,12 @@ class NativeActionFileTailScheduler:
                     }
 
     def stop(self, *, timeout: float = 2.0) -> bool:
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise ValueError("File-tail shutdown timeout must be a finite non-negative number.")
+        if isinstance(timeout, float) and not math.isfinite(timeout):
+            raise ValueError("File-tail shutdown timeout must be a finite non-negative number.")
+        if timeout < 0:
+            raise ValueError("File-tail shutdown timeout must be a finite non-negative number.")
         with self._lock:
             thread = self._thread
             self._stop.set()
