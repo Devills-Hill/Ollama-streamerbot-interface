@@ -1,3 +1,6 @@
+## 2026-12-26 — Twitch redemption reconciliation fairness
+- Background reconciliation now polls only unresolved `unfulfilled` redemptions and rotates bounded batches within each reward as well as across reward IDs. This prevents a single reward with more than 50 pending redemptions from starving the remainder of its history. Tests not run.
+
 ## 2026-12-26 — Twitch redemption reconciliation dashboard health
 - Provider health snapshots now expose a closed, secret-safe reconciliation summary with state, last attempted synchronization timestamp, bounded counters, and an authorization-required indicator when broadcaster permissions are missing or revoked. Invalid diagnostic payloads are omitted. Added focused registry coverage; tests not run.
 
