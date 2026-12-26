@@ -8474,3 +8474,65 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
  window.addEventListener("pagehide",()=>{if(active){const body=JSON.stringify({prompt_id:active.prompt_id});try{navigator.sendBeacon("/api/v1/actions/prompts/cancel",new Blob([body],{type:"application/json"}))}catch(_){}}});
  void poll();
 })();
+
+
+/* Shared native file/folder watcher registry workspace. */
+(()=>{
+ let revision=0,watchers=[],selectedId="";
+ const el=id=>document.getElementById(id);
+ const status=message=>{if(el("file-watchers-status"))el("file-watchers-status").textContent=message};
+ const reset=()=>{
+  selectedId="";el("file-watchers-id").value="";el("file-watchers-name").value="";
+  el("file-watchers-path").value="";el("file-watchers-filter").value="*";
+  el("file-watchers-enabled").checked=true;el("file-watchers-editor-title").textContent="New watcher";
+  el("file-watchers-delete").disabled=true;el("file-watchers-save").disabled=false;
+ };
+ const select=id=>{
+  const w=watchers.find(x=>x.id===id);if(!w)return;selectedId=id;
+  el("file-watchers-id").value=w.id;el("file-watchers-name").value=w.name;
+  el("file-watchers-path").value=w.path;el("file-watchers-filter").value=w.filter;
+  el("file-watchers-enabled").checked=w.enabled;el("file-watchers-editor-title").textContent="Edit watcher";
+  el("file-watchers-delete").disabled=false;el("file-watchers-save").disabled=false;
+ };
+ const render=()=>{
+  el("file-watchers-revision").textContent="Revision "+revision;
+  const root=el("file-watchers-list");root.replaceChildren();
+  if(!watchers.length){const p=document.createElement("p");p.className="muted";p.textContent="No shared watchers configured.";root.append(p);return}
+  watchers.forEach(w=>{
+   const b=document.createElement("button");b.type="button";b.className="secondary";b.setAttribute("role","listitem");
+   b.textContent=w.name+" · "+(w.enabled?"Enabled":"Disabled")+" · "+w.path;
+   b.setAttribute("aria-pressed",String(w.id===selectedId));b.addEventListener("click",()=>select(w.id));root.append(b);
+  });
+ };
+ const load=async()=>{
+  status("Loading watcher registry…");
+  try{const data=await api("/api/v1/actions/file-watchers");revision=data.revision;watchers=Array.isArray(data.watchers)?data.watchers:[];render();status("Loaded "+watchers.length+" shared watcher(s).");}
+  catch(error){status("Could not load watcher registry: "+error.message);}
+ };
+ const save=async()=>{
+  const watcher={id:selectedId||("watcher-"+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))),
+   name:el("file-watchers-name").value.trim(),path:el("file-watchers-path").value.trim(),
+   filter:el("file-watchers-filter").value.trim(),enabled:el("file-watchers-enabled").checked};
+  try{const data=await api("/api/v1/actions/file-watchers/save",{method:"POST",body:JSON.stringify({watcher,expected_revision:revision})});
+   revision=data.revision;watchers=data.watchers;selectedId=watcher.id;render();select(selectedId);status("Watcher saved.");}
+  catch(error){status("Save failed: "+error.message+(error.status===409?" Reload the registry before retrying.":""));}
+ };
+ const remove=async()=>{
+  if(!selectedId||!window.confirm("Delete this shared watcher? Triggers that select it will stop receiving events."))return;
+  try{const data=await api("/api/v1/actions/file-watchers/delete",{method:"POST",body:JSON.stringify({watcher_id:selectedId,expected_revision:revision})});
+   revision=data.revision;watchers=data.watchers;reset();render();status("Watcher deleted. Review actions that referenced it.");}
+  catch(error){status("Delete failed: "+error.message+(error.status===409?" Reload the registry before retrying.":""));}
+ };
+ const init=()=>{
+  if(!el("file-watchers-list")||el("file-watchers-list").dataset.bound)return;
+  el("file-watchers-list").dataset.bound="1";
+  el("file-watchers-new").addEventListener("click",reset);
+  el("file-watchers-refresh").addEventListener("click",load);
+  el("file-watchers-save").addEventListener("click",save);
+  el("file-watchers-delete").addEventListener("click",remove);
+  document.querySelectorAll('[data-workspace-panel-link="file-watchers-workspace"]').forEach(b=>b.addEventListener("click",load));
+  load();
+ };
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+
