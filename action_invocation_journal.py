@@ -1313,6 +1313,21 @@ class ActionInvocationJournal:
                 hashlib.sha256(key.encode("utf-8")).hexdigest() for key in keys
             }:
                 raise ValueError("Review export assessment refers to an absent identity.")
+        expected_assessments = (
+            set(current_assessments)
+            if document["filter"]["assessment_status"] in {"all", "assessed"}
+            else set()
+        )
+        if seen != expected_assessments:
+            raise ValueError("Review export assessment set is incomplete or inconsistent with the current audit chain.")
+        if document["filter"]["execution_status"] == "ambiguous" and any(
+            item["status"] not in {"pending", "running"} for item in document["records"]
+        ):
+            raise ValueError("Review export execution-state filter does not match its records.")
+        if document["filter"]["execution_status"] == "terminal" and any(
+            item["status"] in {"pending", "running"} for item in document["records"]
+        ):
+            raise ValueError("Review export execution-state filter does not match its records.")
         return {
             "status": "verified",
             "export_sha256": document["export_sha256"],
