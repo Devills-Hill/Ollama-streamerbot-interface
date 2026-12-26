@@ -4918,3 +4918,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Overall EventSub streak trend — implemented, untested:** the overall optional-recovery status summary now compares its current consecutive outcome streak with the immediately preceding opposite-result run, showing direction and run-length delta. The summary title includes the prior run details. Verification remains deferred.
+
+
+**2026-12-26 EventSub history streak trend — implemented, untested:** the recovery history panel now displays the current consecutive outcome streak, its outcome, and the immediately preceding opposite-result run with direction and run-length delta where available. It follows the selected session/lifetime scope and is independent of the history outcome filter. Verification remains deferred.
