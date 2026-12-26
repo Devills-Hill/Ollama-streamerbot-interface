@@ -1089,6 +1089,35 @@ class NativeDispatchServiceTests(unittest.TestCase):
                 self.assertEqual(dispatch_queue_warnings(snapshot),
                                  ["dispatch_queue_metrics_unavailable"])
 
+
+    def test_dispatch_worker_readiness_warnings_report_degraded_health(self):
+        from command_redeem_service import dispatch_worker_warnings
+
+        self.assertEqual(dispatch_worker_warnings({
+            "worker_health": "healthy", "worker_error_count": 0,
+        }), [])
+        self.assertEqual(dispatch_worker_warnings({
+            "worker_health": "degraded", "worker_error_count": 0,
+        }), ["dispatch_worker_health_degraded"])
+        self.assertEqual(dispatch_worker_warnings({
+            "worker_health": "healthy", "worker_error_count": 2,
+        }), ["dispatch_worker_errors_observed"])
+        self.assertEqual(dispatch_worker_warnings({
+            "worker_health": "degraded", "worker_error_count": 2,
+        }), ["dispatch_worker_health_degraded", "dispatch_worker_errors_observed"])
+
+    def test_dispatch_worker_readiness_rejects_malformed_metrics(self):
+        from command_redeem_service import dispatch_worker_warnings
+
+        for snapshot in (
+            None, {}, {"worker_health": "unknown", "worker_error_count": 0},
+            {"worker_health": "healthy", "worker_error_count": True},
+            {"worker_health": "healthy", "worker_error_count": -1},
+        ):
+            with self.subTest(snapshot=snapshot):
+                self.assertEqual(dispatch_worker_warnings(snapshot),
+                                 ["dispatch_worker_metrics_unavailable"])
+
     def test_dispatch_persistence_readiness_warnings_fail_closed(self):
         from command_redeem_service import dispatch_persistence_warnings
 
