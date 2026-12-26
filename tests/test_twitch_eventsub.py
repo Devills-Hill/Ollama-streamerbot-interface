@@ -568,6 +568,20 @@ class TwitchEventSubTests(unittest.TestCase):
         })}
         with self.assertRaises(TwitchEventSubError):
             normalize_reward_redemption_notification(broken, broadcaster_user_id="channel-1")
+        unsafe_text_fields = (
+            ("user_id",), ("user_login",), ("user_name",), ("id",), ("user_input",),
+            ("reward", "id"), ("reward", "title"), ("reward", "prompt"),
+        )
+        for field_path in unsafe_text_fields:
+            invalid_text = json.loads(json.dumps(frame))
+            target = invalid_text["payload"]["event"]
+            for part in field_path[:-1]:
+                target = target[part]
+            target[field_path[-1]] = "unsafe\\ntext"
+            with self.subTest(field_path=field_path), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(
+                    invalid_text, broadcaster_user_id="channel-1",
+                )
         for timestamp in ("not-a-timestamp", "2026-12-23T12:15:00",
                           "2026-02-30T12:15:00Z", "2026-12-23T12:15:00Z\n"):
             invalid_timestamp = json.loads(json.dumps(frame))
