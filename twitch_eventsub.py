@@ -2637,6 +2637,10 @@ class TwitchEventSubWebSocketClient:
             reconcile = reconciliation_client.reconcile_subscriptions
             for index, desired in enumerate(desired_specs):
                 event_type = desired["type"]
+                if expected_session_generation is not None:
+                    with self._status_lock:
+                        if expected_session_generation != self._session_generation:
+                            return
                 if self._stop.is_set():
                     for pending in desired_specs[index:]:
                         value[pending["type"]] = {
