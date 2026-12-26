@@ -184,3 +184,8 @@ The idempotency archive verifier now checks that the source journal revision is 
 
 
 **2026-12-26 P3 external archive bounds follow-up — implemented, untested:** write-through refresh now also bounds the existing archive record count to `MAX_RECORDS`, requires source revision to be at least its record count, and enforces the canonical archive byte limit before merging. This closes malformed metadata and oversized-payload cases at the write-through boundary. Retention remains disabled. Commit: `d6fc7a518877f4adf0f22e4286c613347fea82a3`.
+
+
+### External idempotency archive bootstrap (2026-12-26)
+
+Authenticated `POST /api/v1/actions/invocations/idempotency-archive/bootstrap` installs a previously exported archive only after strict checksum/schema/timestamp checks and coverage verification against every current live journal identity. It is create-once: the configured target must not exist, and installation uses exclusive no-follow creation in an existing runtime-owned private directory, mode 0600, fsync and read-back. Existing archives are never overwritten. A crash-partial file blocks lookup and requires operator recovery; no automated cleanup, replay or pruning is performed. This does not yet prove separate failure-domain durability or authorize journal retention. No tests/builds/compilation/browser checks were run.
