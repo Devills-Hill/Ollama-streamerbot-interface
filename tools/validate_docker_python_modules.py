@@ -32,7 +32,7 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
         # Dockerfile instructions are case-insensitive and may be indented;
         # separate the instruction from its arguments on any whitespace.
         match = re.match(r"^\s*([A-Za-z]+)\s+(.*?)\s*$", line)
-        if match is None or match.group(1).upper() != "COPY":
+        if match is None or match.group(1).upper() not in {"COPY", "ADD"}:
             continue
         argument_text = match.group(2)
         json_start = argument_text.find("[")
@@ -85,6 +85,12 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
                 continue
             operands = tokens[option_index:]
         for source in operands[:-1]:
+            # ADD also accepts remote URLs and Git locations. They are not
+            # build-context paths and cannot establish local module coverage.
+            if match.group(1).upper() == "ADD" and (
+                "://" in source or source.startswith("git@")
+            ):
+                continue
             normalized = str(PurePosixPath(source))
             if normalized.startswith("../") or normalized == "..":
                 continue
