@@ -115,7 +115,12 @@ class MembershipGroupStore:
   m=validate_member(member);k=member_key(m)
   with self._guard():
    d=self._read();self._check(d,expected_revision);g=self._group(d,gid)
-   if any(member_key(x)==k for x in g["members"]):return False
+   for index, existing in enumerate(g["members"]):
+    if member_key(existing)==k:
+     # Stable identity preserves membership; refresh mutable labels when
+     # Twitch login/display name changes instead of retaining stale labels.
+     if existing == m:return False
+     g["members"][index]=m;self._commit(d);return True
    if len(g["members"])>=MAX_MEMBERS:raise ValueError("Group full.")
    g["members"].append(m);self._commit(d);return True
  def remove_member(self,gid,member,expected_revision=None):
