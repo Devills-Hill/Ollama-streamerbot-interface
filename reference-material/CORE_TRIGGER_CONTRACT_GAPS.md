@@ -1108,3 +1108,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Per-record period context is matched by exact family/event type and uses the same bounded date range as the history panel. Duration comparisons are shown only when both periods have valid duration samples; missing prior event data is explicit.
+
+
+- EventSub recovery CSV export serializes the visible history result set after active scope, date-range, and outcome filtering. Values are quoted and escaped per CSV conventions; output is UTF-8 with BOM for spreadsheet compatibility.
