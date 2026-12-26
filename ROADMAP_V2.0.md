@@ -5108,3 +5108,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Commands & Redeems blocked-output dashboard visibility — implemented, untested:** native dispatch diagnostics now expose a dedicated per-profile `output_blocked` counter, and the dashboard displays blocked totals in runtime health plus per-profile dispatched/blocked/suppressed/failed breakdowns. Older snapshots without the field remain readable. No browser/build/test verification was run in this remote-edit session.
+
+
+**2026-12-26 P1 command/redeem delivery recovery guidance — implemented, untested:** per-profile runtime diagnostics now include a bounded, static recovery hint for the latest outcome. Guidance distinguishes unconfirmed output delivery, ambiguous handler side effects, persistent RNG failures, lost reservations and durable dedupe release failures. The command/redeem list exposes the hint as an accessible native tooltip; no exception text, prompts or event identifiers are included. Added focused service regressions. Tests not run.
