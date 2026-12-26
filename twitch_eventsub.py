@@ -614,7 +614,9 @@ def _validate_eventsub_condition_account_ids(condition: Any) -> bool:
                     return False
                 if isinstance(value, (dict, list)):
                     pending.append(value)
-                elif value is not None and not isinstance(value, (str, int, float, bool)):
+                elif (value is not None
+                      and (not isinstance(value, (str, int, float, bool))
+                           or (isinstance(value, float) and not math.isfinite(value)))):
                     return False
         elif isinstance(current, list):
             pending.extend(value for value in current if isinstance(value, (dict, list)))
