@@ -70,6 +70,10 @@ class CommandCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_command_catalog([{"id": "x" * 161, "name": "!hello"}])
 
+    def test_oversized_name_fallback_identity_is_rejected(self):
+        with self.assertRaises(ValueError):
+            normalize_command_catalog([{"name": "!" + "x" * 140}])
+
     def test_malformed_catalog_rejected(self):
         with self.assertRaises(ValueError):
             normalize_command_catalog([{"id": [], "name": "!hello"}])
