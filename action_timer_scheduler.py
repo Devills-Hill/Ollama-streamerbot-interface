@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import random
 import threading
 import time
@@ -209,11 +210,19 @@ class NativeActionTimerScheduler:
                     self._interval_by_trigger = {key: value for key, value in self._interval_by_trigger.items() if key in active}
 
     def stop(self, *, timeout: float = 2.0) -> None:
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise ValueError("Timer shutdown timeout must be a finite non-negative number.")
+        try:
+            numeric_timeout = float(timeout)
+        except (OverflowError, TypeError, ValueError):
+            raise ValueError("Timer shutdown timeout must be a finite non-negative number.") from None
+        if not math.isfinite(numeric_timeout) or numeric_timeout < 0:
+            raise ValueError("Timer shutdown timeout must be a finite non-negative number.")
         with self._lock:
             thread = self._thread
             self._stop.set()
         if thread and thread is not threading.current_thread():
-            thread.join(max(0.0, min(timeout, 5.0)))
+            thread.join(max(0.0, min(numeric_timeout, 5.0)))
         with self._lock:
             if thread is None or not thread.is_alive():
                 self._thread = None
