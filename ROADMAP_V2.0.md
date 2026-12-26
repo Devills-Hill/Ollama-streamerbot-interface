@@ -1,3 +1,6 @@
+## 2026-12-26 — First-message native chat filters
+- Chat message triggers can now target Twitch's authoritative first-message flag. Missing or malformed event metadata cannot satisfy the filter; unfiltered chat actions remain unchanged. Added focused routing regression coverage. Tests not run.
+
 ## 2026-12-26 — Native Twitch Cheer-aware chat triggers
 - Chat message actions now support inclusive minimum/maximum Cheer bit filters using the normalized EventSub `bits` value. Ordinary chat without bit metadata cannot match a bit-filtered trigger; invalid or reversed ranges are rejected. Added focused routing regression coverage. Tests not run.
 
