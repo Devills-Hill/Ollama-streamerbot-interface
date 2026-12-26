@@ -324,3 +324,7 @@ Watcher dispatch now persists a bounded event-intent record before attempting qu
 ### Watcher unknown-outcome acknowledgement (2026-12-26)
 
 An authenticated operator acknowledgement endpoint now transitions a specific outcome_unknown watcher record to reviewed_unknown only after exact confirmation. It records a review timestamp and privacy-bounded audit hash, but does not assert whether execution occurred, authorize replay, remove the tombstone, advance the scan checkpoint or reclaim outbox capacity. Both unknown states remain permanently non-replayable. Existing schema-v1 records without the new timestamp remain readable. This acknowledges an unresolved outcome; it does not resolve execution truth. Export, retention/pruning and safe reconciliation remain open. No tests/builds/compilation/browser checks were run.
+
+### Watcher outbox portable evidence export (2026-12-26)
+
+The authenticated watcher outbox now has a read-only export endpoint returning all retained event identity records, source revision, export time, record count and canonical-JSON SHA-256 checksum. Snapshot generation is serialized under the scheduler lock. Export does not modify the live ledger, delete identities, change delivery status, acknowledge ambiguous outcomes or permit replay. Off-host preservation remains an operator responsibility; the digest is an integrity checksum, not a signature or independent trust proof. Verified import/restore and retention/deletion are still open. No tests/builds/compilation/browser checks were run.
