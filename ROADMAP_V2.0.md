@@ -4828,3 +4828,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 reconciliation retry isolation — implemented, untested:** EventSub 409 conflict retries are now budgeted independently per desired subscription, so contention on one event family cannot consume the retry allowance for later subscriptions in the same reconciliation batch. Aggregate recovered-conflict diagnostics remain available.
 
+
+**2026-12-26 P1 reconciliation outcomes — implemented, untested:** `reconcile_subscriptions()` now returns a per-desired-subscription `outcomes` ledger distinguishing already matched, newly created, recovered after a provider conflict, and still missing. A conflict is classified as recovered only from an exact enabled inventory match; ambiguous classification fails closed.
+
