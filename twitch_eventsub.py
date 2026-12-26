@@ -387,6 +387,10 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
             or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
             or not _safe_eventsub_text(user_input, maximum=5000, allow_empty=True)):
         raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
+    # The add notification represents creation; later status transitions use
+    # the distinct update subscription and must not invoke a new redeem action.
+    if status != "unfulfilled":
+        raise TwitchEventSubError("New EventSub reward redemption must be unfulfilled.")
     redeemed_at = _validated_eventsub_timestamp(redeemed_at, "reward redemption")
     reward = _object(event.get("reward"), "reward")
     reward_id, title, prompt, cost = (
