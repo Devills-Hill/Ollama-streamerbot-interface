@@ -1412,15 +1412,15 @@ class NativeTwitchProviderAdapter:
         status = oauth.store.status() if oauth is not None else {}
         scopes = status.get("scopes", []) if isinstance(status, dict) else None
         if (not isinstance(status, dict) or status.get("connected") is not True
-            or status.get("user_id") != self.broadcaster_user_id
-            or not isinstance(scopes, list)
-            or any(not isinstance(scope, str) for scope in scopes)
-            or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
-        raise PermissionError("The broadcaster reward-discovery grant is unavailable.")
+                or status.get("user_id") != self.broadcaster_user_id
+                or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)
+                or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
+            raise PermissionError("The broadcaster reward-discovery grant is unavailable.")
         with self._reward_catalog_lock:
-        if (not force_refresh and self._reward_catalog_cached_at
-                and time.monotonic() - self._reward_catalog_cached_at < 60):
-            return copy.deepcopy(self._reward_catalog_cache)
+            if (not force_refresh and self._reward_catalog_cached_at
+                    and time.monotonic() - self._reward_catalog_cached_at < 60):
+                return copy.deepcopy(self._reward_catalog_cache)
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
@@ -1429,8 +1429,6 @@ class NativeTwitchProviderAdapter:
         seen = set()
         seen_cursors = set()
         cursor = None
-        # Twitch returns at most 50 rewards per page. Follow its opaque
-        # cursor rather than silently presenting only the first page.
         for _page in range(20):
             params = {
                 "broadcaster_id": self.broadcaster_user_id,
@@ -1439,16 +1437,25 @@ class NativeTwitchProviderAdapter:
             }
             if cursor is not None:
                 params["after"] = cursor
-            response = requests.get(
-                "https://api.twitch.tv/helix/channel_points/custom_rewards",
-                params=params,
-                headers={"Authorization": "Bearer " + token,
-                         "Client-Id": credentials["client_id"]},
-                timeout=(5, 15), stream=True,
-            )
             try:
+                response = requests.get(
+                    "https://api.twitch.tv/helix/channel_points/custom_rewards",
+                    params=params,
+                    headers={"Authorization": "Bearer " + token,
+                             "Client-Id": credentials["client_id"]},
+                    timeout=(5, 15), stream=True,
+                )
+            except requests.Timeout:
+                raise ConnectionError("Twitch reward discovery timed out.") from None
+            except requests.RequestException:
+                raise ConnectionError("Twitch reward discovery could not reach the API.") from None
+            try:
+                if response.status_code == 401:
+                    raise PermissionError("Twitch rejected the broadcaster reward-discovery grant.")
+                if response.status_code == 403:
+                    raise PermissionError("Twitch denied channel-point reward discovery.")
                 if response.status_code != 200:
-                    raise ConnectionError("Twitch reward discovery was not authorized or is unavailable.")
+                    raise ConnectionError("Twitch reward discovery is unavailable.")
                 payload = read_bounded_json(response, max_bytes=1024 * 1024)
             except (ValueError, TypeError):
                 raise ConnectionError("Twitch reward discovery returned invalid data.") from None
@@ -1476,19 +1483,30 @@ class NativeTwitchProviderAdapter:
                     raise ConnectionError("Twitch reward discovery returned an invalid reward.")
                 seen.add(reward_id)
                 rewards.append({
-                    "id": reward_id, "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{reward_id}",
-                    "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id),
+                    "id": reward_id,
+                    "profile_id": f"twitch:{self.broadcaster_user_id}:redeem:{reward_id}",
+                    "resource_identity": _twitch_resource_key(
+                        self.broadcaster_user_id, "channel_point_reward", reward_id),
                     "title": title[:160], "cost": cost,
                     "is_enabled": item.get("is_enabled") is True,
                     "is_user_input_required": item.get("is_user_input_required") is True,
-                    "prompt": item.get("prompt", "")[:500] if isinstance(item.get("prompt", ""), str) else "",
+                    "prompt": item.get("prompt", "")[:500]
+                        if isinstance(item.get("prompt", ""), str) else "",
                     "is_paused": item.get("is_paused") is True,
                     "is_in_stock": item.get("is_in_stock") is True,
-                    "background_color": item.get("background_color", "#9147FF")[:7] if isinstance(item.get("background_color", "#9147FF"), str) else "#9147FF",
-                    "should_redemptions_skip_request_queue": item.get("should_redemptions_skip_request_queue") is True,
-                    "max_per_stream_setting": item.get("max_per_stream_setting") if isinstance(item.get("max_per_stream_setting"), dict) else {"is_enabled": False, "max_per_stream": 0},
-                    "max_per_user_per_stream_setting": item.get("max_per_user_per_stream_setting") if isinstance(item.get("max_per_user_per_stream_setting"), dict) else {"is_enabled": False, "max_per_user_per_stream": 0},
-                    "global_cooldown_setting": item.get("global_cooldown_setting") if isinstance(item.get("global_cooldown_setting"), dict) else {"is_enabled": False, "global_cooldown_seconds": 0},
+                    "background_color": item.get("background_color", "#9147FF")[:7]
+                        if isinstance(item.get("background_color", "#9147FF"), str) else "#9147FF",
+                    "should_redemptions_skip_request_queue":
+                        item.get("should_redemptions_skip_request_queue") is True,
+                    "max_per_stream_setting": item.get("max_per_stream_setting")
+                        if isinstance(item.get("max_per_stream_setting"), dict)
+                        else {"is_enabled": False, "max_per_stream": 0},
+                    "max_per_user_per_stream_setting": item.get("max_per_user_per_stream_setting")
+                        if isinstance(item.get("max_per_user_per_stream_setting"), dict)
+                        else {"is_enabled": False, "max_per_user_per_stream": 0},
+                    "global_cooldown_setting": item.get("global_cooldown_setting")
+                        if isinstance(item.get("global_cooldown_setting"), dict)
+                        else {"is_enabled": False, "global_cooldown_seconds": 0},
                 })
             if next_cursor is None:
                 break
@@ -1498,8 +1516,9 @@ class NativeTwitchProviderAdapter:
             cursor = next_cursor
         else:
             raise ConnectionError("Twitch reward discovery exceeded its page limit.")
-        self._reward_catalog_cache = rewards
-        self._reward_catalog_cached_at = time.monotonic()
+        with self._reward_catalog_lock:
+            self._reward_catalog_cache = copy.deepcopy(rewards)
+            self._reward_catalog_cached_at = time.monotonic()
         return copy.deepcopy(rewards)
 
     def list_custom_reward_redemptions(self, reward_id: str, *, status: str = "UNFULFILLED",
