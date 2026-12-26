@@ -75,10 +75,12 @@ class DurableDispatchDedupeStore:
 
     @staticmethod
     def _fingerprint(event_id: str) -> str:
-        if (not isinstance(event_id, str) or not event_id.strip()
-                or len(event_id) > 256 or any(ord(char) < 32 for char in event_id)):
-            raise ValueError("A valid provider delivery identity is required.")
-        return hashlib.sha256(event_id.strip().encode("utf-8")).hexdigest()
+        if (type(event_id) is not str or not event_id
+                or len(event_id) > 256 or event_id != event_id.strip()
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in event_id)):
+            raise ValueError("A canonical provider delivery identity is required.")
+        return hashlib.sha256(event_id.encode("utf-8", errors="strict")).hexdigest()
 
     def _read(self) -> dict[str, Any]:
         try:
