@@ -1,6 +1,7 @@
 """Contract tests for the composed native Twitch provider adapter."""
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -101,6 +102,24 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(stopped["state"], "stopped")
             self.assertIsNone(stopped["next_run_at"])
             self.assertIsNone(adapter._redemption_reconcile_thread)
+
+    def test_reconciliation_worker_runs_immediately_on_startup(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            completed = threading.Event()
+            results = []
+            def reconcile():
+                results.append({"checked": 0, "reconciled": 0, "unchanged": 0, "missing": 0})
+                completed.set()
+                return results[-1]
+            adapter.reconcile_reward_redemptions = reconcile
+            adapter._start_redemption_reconciliation()
+            self.assertTrue(completed.wait(2), "startup reconciliation did not run promptly")
+            adapter._stop_redemption_reconciliation()
+            self.assertEqual(len(results), 1)
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["runs_completed"], 1)
+            self.assertEqual(health["state"], "stopped")
 
     def test_reconciliation_health_tracks_schedule_and_failure_streak(self):
         with tempfile.TemporaryDirectory() as root:
