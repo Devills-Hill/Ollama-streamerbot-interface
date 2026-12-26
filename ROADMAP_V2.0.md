@@ -1,3 +1,5 @@
+**2026-12-26 P1 Twitch moderation capability reporting — implemented, untested:** capability snapshots now safely validate the dedicated moderator grant shape and scope, and report moderation as unsupported when the credential store fails or returns malformed data instead of raising during provider health/capability inspection. Added focused regression coverage for malformed, disconnected, failing and valid grants.
+
 **2026-12-26 P2 Twitch moderation transport cleanup — implemented, untested:** response-close failures are now contained so cleanup exceptions cannot mask an already classified timeout/ban/unban result. Added focused regression coverage for verified success with a failing close operation.
 
 **2026-12-26 P1 Twitch moderation credential failure handling — implemented, untested:** contain unexpected credential-store and OAuth token-provider exceptions; reject empty or non-string access tokens before issuing timeout, ban or unban requests. Added focused regression tests proving failures are closed before network side effects.
