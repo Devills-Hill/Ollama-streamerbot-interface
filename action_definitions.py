@@ -27,7 +27,7 @@ _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
     "channel.follow", "channel.subscription", "channel.raid",
-    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "manual",
+    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "global.variable.created", "global.variable.updated", "global.variable.deleted", "user.global.variable.updated", "timer.interval", "file.tail", "file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed", "manual",
     "obs.connected", "obs.disconnected", "obs.streaming.started", "obs.streaming.stopped", "obs.recording.started", "obs.recording.stopped", "obs.scene.changed", "obs.event", "obs.vendor_event",
 }
 _ALLOWED_SUBACTION_TYPES = {
@@ -914,6 +914,20 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in normalized.split("/")):
             raise ValueError("File-tail path must stay inside the action-files directory.")
         config["path"] = normalized
+        return config
+    if trigger_type in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}:
+        allowed = {"path", "watcher_name", "filter"}
+        if set(config) - allowed:
+            raise ValueError("File/folder watcher contains unsupported configuration fields.")
+        path = _bounded_text(config.get("path"), "Watcher path", 512)
+        normalized = path.strip().replace("\\\\", "/")
+        if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or any(part in {"", ".", ".."} for part in normalized.split("/")):
+            raise ValueError("Watcher path must stay inside the action-files directory.")
+        config["path"] = normalized
+        config["watcher_name"] = _bounded_text(config.get("watcher_name", "default"), "Watcher name", 80)
+        config["filter"] = _bounded_text(config.get("filter", "*"), "Watcher filter", 128)
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in config["filter"]):
+            raise ValueError("Watcher filter contains unsupported characters.")
         return config
     if trigger_type == "timer.interval":
         if set(config) != {"interval_seconds"}:
