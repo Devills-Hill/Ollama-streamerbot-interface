@@ -29,6 +29,20 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_redemption_single_update_recovers_ambiguous_acknowledgement(self):
+        source = self.commands_redeems_js
+        self.assertIn('status:"recover",reward_id:rewardId,redemption_id:item.id', source)
+        self.assertIn('recovered.confirmed&&recovered.status===value', source)
+        self.assertIn('Do not retry until it can be verified.', source)
+
+    def test_redemption_bulk_update_recovers_each_unconfirmed_item(self):
+        source = self.commands_redeems_js
+        bulk = source[source.index("const runBulk"):source.index("fulfilSelected.onclick")]
+        self.assertIn('action:"recover"', bulk)
+        self.assertIn('recovered++', bulk)
+        self.assertIn('unknown.length', bulk)
+        self.assertIn('do not blindly retry', bulk)
+
     def test_twitch_eventsub_dashboard_renders_notification_persistence_health(self):
         renderer = self.app_js[
             self.app_js.index("function renderNativeTwitchEventSub"):
