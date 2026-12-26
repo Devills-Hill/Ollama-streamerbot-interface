@@ -772,3 +772,16 @@ html[data-configuration-mode="basic"] [data-config-advanced="true"]{display:none
 .eventsub-import-dialog button{min-height:2.75rem}
 @media(max-width:34rem){.eventsub-import-dialog{width:calc(100vw - 1rem);max-height:92dvh;border-radius:.75rem}.eventsub-import-dialog__panel{padding:1rem}.eventsub-import-preview{grid-template-columns:1fr;gap:.2rem}.eventsub-import-preview dd{margin-bottom:.55rem}.eventsub-import-dialog__actions{flex-direction:column-reverse}.eventsub-import-dialog__actions button{width:100%}}
 @media(prefers-reduced-motion:no-preference){.eventsub-import-dialog[open]{animation:eventsub-import-dialog-in .14s ease-out}@keyframes eventsub-import-dialog-in{from{opacity:0;transform:translateY(.5rem) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}}
+
+
+/* EventSub import scope selection */
+.eventsub-import-scope-dialog .eventsub-import-dialog__panel{gap:1.1rem}
+.eventsub-import-scope-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.5rem .85rem;min-width:0;margin:0;padding:1rem;border:1px solid var(--border-color,rgba(255,255,255,.14));border-radius:.75rem}
+.eventsub-import-scope-group legend{padding:0 .4rem;font-weight:700}
+.eventsub-import-scope-group .checkbox-row{display:flex;align-items:center;gap:.65rem;min-width:0;padding:.4rem .5rem;border-radius:.45rem;overflow-wrap:anywhere}
+.eventsub-import-scope-group .checkbox-row:hover{background:rgba(127,127,127,.09)}
+.eventsub-import-scope-group input[type=checkbox]{flex:0 0 auto;width:1.1rem;height:1.1rem;accent-color:var(--accent-color,#76a9fa)}
+.eventsub-import-scope-group .eventsub-import-dialog__actions{grid-column:1/-1;justify-content:flex-start;padding-top:.25rem}
+.eventsub-import-scope-dialog [data-import-validation]:empty{display:none}
+.eventsub-import-scope-dialog [data-import-validation]:not(:empty){margin:0;padding:.65rem .8rem;border-left:3px solid var(--accent-color,#76a9fa);background:rgba(127,127,127,.08)}
+@media(max-width:34rem){.eventsub-import-scope-group{grid-template-columns:1fr;padding:.8rem}.eventsub-import-scope-group .eventsub-import-dialog__actions{flex-wrap:wrap}.eventsub-import-scope-group .eventsub-import-dialog__actions button{flex:1 1 7rem}}
