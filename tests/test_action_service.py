@@ -26,6 +26,38 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_provider_delivery_identity_is_passed_to_durable_queue_admission(self):
+        from provider_contracts import NormalizedEvent
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            item = definition()
+            item["triggers"] = [{"id": "follow", "type": "channel.follow",
+                                 "enabled": True, "config": {}}]
+            store.save(item, 0)
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                account_id="account", channel_id="channel", actor_id="viewer",
+                occurred_at=None, delivery_id="durable-delivery-id", data={},
+            )
+            expected = hashlib.sha256(json.dumps(
+                [event.deduplication_key, item["id"]], ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")).hexdigest()
+            try:
+                self.assertEqual(len(service.dispatch_event(
+                    event, safety_check=lambda: True,
+                )), 1)
+                self.assertEqual(service.scheduler._idempotency_keys.get(expected),
+                                 next(iter(service.scheduler._jobs)))
+                self.assertEqual(len(service.scheduler._idempotency_keys), 1)
+            finally:
+                service.shutdown()
+
     def test_claim_finalization_failure_keeps_admitted_delivery_deduplicated(self):
         from unittest.mock import patch
         from provider_contracts import NormalizedEvent
