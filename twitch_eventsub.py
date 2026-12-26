@@ -878,15 +878,26 @@ class TwitchEventSubSubscriptionClient:
                 subscription_id = record["id"]
                 status = record["status"]
                 kind = record["type"]
-                accepted_session = record["transport"]["session_id"]
+                accepted_version = record["version"]
+                accepted_condition = record["condition"]
+                transport = record["transport"]
+                accepted_method = transport["method"]
+                accepted_session = transport["session_id"]
             except requests.RequestException:
                 raise TwitchEventSubTransientError("Twitch EventSub subscription response failed.") from None
             except (ValueError, TypeError, KeyError, IndexError, RecursionError):
                 raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
             if (not isinstance(subscription_id, str) or not subscription_id
                     or status != "enabled" or kind != expected_type
+                    or not isinstance(accepted_version, str)
+                    or accepted_version != body.get("version")
+                    or not isinstance(accepted_condition, dict)
+                    or accepted_condition != body.get("condition")
+                    or accepted_method != "websocket"
                     or accepted_session != session_id):
-                raise TwitchEventSubError("Twitch did not enable the requested EventSub subscription.")
+                raise TwitchEventSubError(
+                    "Twitch did not enable the exact requested EventSub subscription contract."
+                )
             return {"subscription_id": subscription_id, "status": status,
                     "session_id": accepted_session, "type": expected_type}
         finally:
