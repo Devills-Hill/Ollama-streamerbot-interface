@@ -172,12 +172,13 @@ class NativeActionFileWatcherScheduler:
                 if self._stop.is_set():
                     raise RuntimeError("File watcher is still stopping.")
                 return
+            restored_snapshots = self._load_checkpoint()
             if self._root_fd is None:
                 self._root_fd = self._open_root()
             self._generation += 1
             self._stop.clear()
             self._safety = safety_check
-            self._snapshots = self._load_checkpoint()
+            self._snapshots = restored_snapshots
             self._thread = threading.Thread(target=self._run, name="native-action-file-watchers", daemon=True)
             try:
                 self._thread.start()
