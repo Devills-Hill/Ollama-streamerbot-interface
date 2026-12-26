@@ -6136,3 +6136,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub shutdown recovery claim cleanup
 - Required-chat and optional-subscription recovery now release claimed retry slots as `stopped` when the worker is shutting down. This prevents diagnostics from retaining misleading `running` claims for work that can no longer execute; stale session generations remain fenced. Added focused regression tests; not executed.
+
+
+## 2026-12-26 — Accurate stopped-retry diagnostics
+- Optional recovery diagnostics now preserve `stopped` and `blocked` states rather than coercing them into scheduled retries. Only genuinely scheduled, manual-pending, or running work contributes to queued counts/deadlines. Added focused regression coverage; tests not executed.
