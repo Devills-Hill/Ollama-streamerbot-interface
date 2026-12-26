@@ -133,6 +133,7 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.redemption_reconciliation_health = lambda: {
             "state": "degraded",
             "last_run": "2026-12-26T14:30:00+01:00",
+            "last_successful_run": "2026-12-26T14:25:00+01:00",
             "last_result": {"error": "PermissionError"},
             "secret": "must-not-escape",
         }
@@ -141,6 +142,7 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(row["redemption_reconciliation"], {
             "state": "degraded",
             "last_run": "2026-12-26T14:30:00+01:00",
+            "last_successful_run": "2026-12-26T14:25:00+01:00",
             "last_result": {"error": "authorization_required"},
         })
         adapter.redemption_reconciliation_health = lambda: {
