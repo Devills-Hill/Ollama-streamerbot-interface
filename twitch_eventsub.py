@@ -1687,6 +1687,10 @@ class TwitchEventSubWebSocketClient:
             # Avoid a tight write loop during persistent disk failures.
             self._next_history_storage_retry = now + 5.0
             self._persist_connection_history()
+            if not self._connection_history_storage_dirty:
+                # A successful write ends this retry window. A later, unrelated
+                # write failure should receive its full retry interval.
+                self._next_history_storage_retry = 0.0
             return True
 
     def _persist_connection_history(self):
