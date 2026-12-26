@@ -294,7 +294,11 @@ class NativeTwitchProviderAdapter:
         self._redemption_reconcile_stop = threading.Event()
         self._redemption_reconcile_thread = None
         self._redemption_reconcile_lock = threading.RLock()
-        self._redemption_reconcile_health = {"state": "stopped", "last_run": None, "last_successful_run": None, "last_result": None}
+        self._redemption_reconcile_health = {
+            "state": "stopped", "last_run": None, "last_successful_run": None,
+            "next_run_at": None, "runs_completed": 0, "consecutive_failures": 0,
+            "last_result": None,
+        }
         self._redemption_status_store = redemption_status_store or TwitchRedemptionStatusStore(
             Path(data_dir) / "twitch_redemption_status.json"
         )
@@ -611,22 +615,36 @@ class NativeTwitchProviderAdapter:
 
     def _redemption_reconciliation_loop(self) -> None:
         while not self._redemption_reconcile_stop.wait(self._redemption_reconcile_interval):
+            started_at = datetime.now().astimezone()
+            with self._redemption_reconcile_lock:
+                self._redemption_reconcile_health.update(
+                    state="syncing", last_run=started_at.isoformat(),
+                    next_run_at=None,
+                )
             try:
                 result = self.reconcile_reward_redemptions()
+                completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
-                    self._redemption_reconcile_health.update(
-                        state="healthy", last_run=datetime.now().astimezone().isoformat(),
-                        last_successful_run=datetime.now().astimezone().isoformat(),
-                        last_result=dict(result),
+                    health = self._redemption_reconcile_health
+                    health.update(
+                        state="healthy", last_successful_run=completed_at.isoformat(),
+                        next_run_at=(completed_at + timedelta(seconds=self._redemption_reconcile_interval)).isoformat(),
+                        runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
+                        consecutive_failures=0, last_result=dict(result),
                     )
                 try:
                     self.on_status("redemption_reconciliation", result)
                 except BaseException:
                     pass
             except Exception as exc:
+                completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
-                    self._redemption_reconcile_health.update(
-                        state="degraded", last_run=datetime.now().astimezone().isoformat(),
+                    health = self._redemption_reconcile_health
+                    health.update(
+                        state="degraded",
+                        next_run_at=(completed_at + timedelta(seconds=self._redemption_reconcile_interval)).isoformat(),
+                        runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
+                        consecutive_failures=min(1_000_000_000, health["consecutive_failures"] + 1),
                         last_result={"error": "PermissionError" if isinstance(exc, PermissionError) else type(exc).__name__},
                     )
                 try:
