@@ -6098,3 +6098,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Initial optional subscription generation fencing
 - Every initial optional EventSub family now carries the session generation captured at transition start into registration and capability publication. A stale setup attempt is discarded before executing provider work and cannot register its contracts for a replacement session. Added focused regression coverage; tests not executed.
+
+- Optional setup also rechecks the captured generation before each individual contract request, avoiding further stale-session Helix/EventSub work if a session transition occurs mid-family.
