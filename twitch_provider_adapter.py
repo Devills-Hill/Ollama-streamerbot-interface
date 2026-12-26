@@ -614,7 +614,19 @@ class NativeTwitchProviderAdapter:
                          else ProviderLifecycleState.ERROR)
 
         self._websocket.start(on_status=worker_status)
-        self._start_redemption_reconciliation()
+        try:
+            self._start_redemption_reconciliation()
+        except BaseException as startup_error:
+            # EventSub and redemption reconciliation form one provider
+            # lifecycle. If the second worker cannot start, do not leave the
+            # first worker running behind a failed connect operation.
+            if not self._websocket.stop():
+                raise RuntimeError(
+                    "Twitch reconciliation startup failed and EventSub rollback did not stop cleanly."
+                ) from startup_error
+            if reporter is not None:
+                reporter(ProviderLifecycleState.REGISTERED)
+            raise
 
     def _start_redemption_reconciliation(self) -> None:
         with self._redemption_reconcile_lock:
