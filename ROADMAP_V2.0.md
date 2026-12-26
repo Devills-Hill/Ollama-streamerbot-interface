@@ -5434,3 +5434,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS scene-change context validation
 - Native scene-change triggers now require a valid current scene name and reject malformed optional previous-scene names before dispatch.
 - Scene filters continue to match the current scene exactly. Added regression coverage for missing, blank, control-character, surrogate and oversized scene context. Tests not run.
+
+
+## 2026-12-26 — Bounded OBS scene and Action identity context
+- Scene-change dispatch now rejects missing or malformed current-scene names and malformed previous-scene context.
+- OBS Action identity projection now bounds string identifiers and accepts event-intent values only as exact, bounded integers. Added regression tests for invalid scene payloads and projection of malformed identity fields. Tests not run.
