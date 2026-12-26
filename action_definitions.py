@@ -27,7 +27,7 @@ _NAME_MAX = 160
 _ALLOWED_TRIGGER_TYPES = {
     "chat.message", "chat.command", "stream.online", "stream.offline",
     "channel.follow", "channel.subscription", "channel.raid",
-    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "quote.shown", "custom.event", "timer.interval", "file.tail", "manual",
+    "channel.reward_redemption", "channel.reward_redemption_update", "channel.ad_break.begin", "quote.added", "quote.shown", "custom.event", "global.variable.changed", "timer.interval", "file.tail", "manual",
 }
 _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
@@ -961,6 +961,17 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                     or len(set(event_types)) != len(event_types)):
                 raise ValueError("Subscription event_types must be a unique non-empty list of supported Twitch subscription event types.")
             config["event_types"] = list(event_types)
+        return config
+    if trigger_type == "global.variable.changed":
+        allowed = {"name", "scope", "operation"}
+        if set(config) - allowed:
+            raise ValueError("Global-variable trigger config contains unsupported fields.")
+        if "name" in config:
+            config["name"] = _bounded_text(config["name"], "Global-variable name", 128)
+        if "scope" in config and config["scope"] not in {"global", "user"}:
+            raise ValueError("Global-variable scope must be global or user.")
+        if "operation" in config and config["operation"] not in {"created", "updated"}:
+            raise ValueError("Global-variable operation must be created or updated.")
         return config
     if trigger_type == "custom.event":
         if set(config) != {"event_name"}:
