@@ -1071,6 +1071,8 @@ class NativeTwitchProviderAdapter:
                     result["reconciled"] += 1
                 elif applied == "unchanged":
                     result["unchanged"] += 1
+                elif applied == "stale":
+                    result["stale_ignored"] = result.get("stale_ignored", 0) + 1
             not_in_filter = len(set(batch) - found)
             result["not_in_status_filter"] += not_in_filter
             # Deprecated compatibility alias: absence under one rotating status
