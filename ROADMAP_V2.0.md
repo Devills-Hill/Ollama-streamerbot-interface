@@ -5649,3 +5649,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Concurrent redemption reconciliation cursor safety
 - Serialized reward, redemption-batch, and Helix status-filter cursor reservations under the adapter reconciliation lock. Background reconciliation and manual API-triggered passes can no longer race cursor state. Added a focused lock-boundary regression test. Tests not run.
+
+
+## 2026-12-26 — Dispatch gate inspection/admission consistency
+- Aligned read-only rate-limit inspection with reservation behavior when the supplied monotonic/test clock moves backwards. Future-dated retained events remain conservatively counted, so UI eligibility checks cannot report eligible while dispatch admission rejects. Added regression coverage. Tests not run.
