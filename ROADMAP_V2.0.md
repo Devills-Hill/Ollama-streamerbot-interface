@@ -5357,3 +5357,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Required Twitch chat recovery operator diagnostics
 - Added the latest bounded required-chat recovery outcomes to the dedicated EventSub diagnostics panel, including attempt, safe failure category and local timestamp.
 - Added static dashboard contract coverage for both the runtime summary and detailed diagnostics panel. Tests not run.
+
+
+## 2026-12-26 — Immediate Twitch redemption recovery on startup
+- The reconciliation worker now performs its first bounded Helix sync immediately after provider startup, recovering missed redemption status changes without waiting for the normal polling interval.
+- Subsequent runs retain the configured interval; added a focused worker lifecycle regression test. Tests not run.
