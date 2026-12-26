@@ -4423,3 +4423,55 @@ class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
         self.assertEqual(sock.close_count, 2)
         self.assertEqual(diagnostic["registered_socket_count"], 0)
         self.assertEqual(diagnostic["socket_close_error_count"], 0)
+
+
+class TwitchEventSubShutdownRecoveryStateTests(unittest.TestCase):
+    def test_required_shutdown_releases_claimed_retry(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._required_chat_spec = {"type": CHAT_MESSAGE_TYPE, "condition": {}, "transport": {}}
+        client._required_chat_retry_state = {
+            "attempts": 2, "next_retry_at": 12.0, "status": "running",
+        }
+        def shutdown(*args, **kwargs):
+            raise TwitchEventSubShutdownError("shutdown")
+        client.subscription_client.reconcile_subscriptions = shutdown
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_required_chat_subscription()
+        self.assertEqual(client._required_chat_retry_state["status"], "stopped")
+        self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
+
+    def test_optional_shutdown_releases_all_claimed_retries(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2", "condition": {}},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "unavailable"},
+            }},
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 1, "next_retry_at": 0.0, "status": "manual_pending",
+            },
+        }
+        def shutdown(*args, **kwargs):
+            raise TwitchEventSubShutdownError("shutdown")
+        client._subscribe_optional = shutdown
+        with self.assertRaises(TwitchEventSubShutdownError):
+            client._retry_unavailable_optional_subscriptions()
+        state = client._optional_retry_state[("channel_follows", "channel.follow")]
+        self.assertEqual(state["status"], "stopped")
+        self.assertEqual(state["next_retry_at"], 0.0)
