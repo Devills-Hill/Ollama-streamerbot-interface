@@ -1,4 +1,5 @@
 ## 2026-12-26 — Make history restoration atomic
+- [x] Restore Commands & Redeems history health automatically after a later successful append, rather than leaving transient storage failures permanently marked degraded.
 - [x] Keep history retention changes atomic in memory: publish the new live limit only after the durable write succeeds; add regression coverage for write failure.
 - Delayed applying a persisted retention setting until every history record has passed schema validation. A malformed record can no longer leave the live store partially reconfigured after a failed read.
 - Added a regression proving invalid persisted records preserve the configured retention limit. Test added; not executed.
