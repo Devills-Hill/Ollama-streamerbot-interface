@@ -174,17 +174,16 @@ class RecoveryAuditAnchorStore:
             except (OSError, RecoveryAuditIntegrityError):
                 return {"status": "history_or_anchor_unavailable", "history_valid": False,
                         "anchor_status": "unavailable", "replayed": False}
-        matched_entries = 0
-        mismatched_entries = []
-        for entry in records:
-            try:
-                result = audit_store.verify_checkpoint(entry["checkpoint"])
-            except (OSError, ValueError, RecoveryAuditIntegrityError):
-                result = {"matched": False}
-            if result.get("matched") is True:
-                matched_entries += 1
-            else:
-                mismatched_entries.append(entry["sequence"])
+        try:
+            checkpoint_results = audit_store.verify_checkpoints([entry["checkpoint"] for entry in records])
+        except (OSError, ValueError, RecoveryAuditIntegrityError):
+            checkpoint_results = []
+        matched_entries = sum(1 for result in checkpoint_results if result.get("matched") is True)
+        mismatched_entries = [
+            records[index]["sequence"]
+            for index in range(len(records))
+            if index >= len(checkpoint_results) or checkpoint_results[index].get("matched") is not True
+        ]
         anchor_checkpoint = anchor["checkpoint"] if anchor else None
         tail = records[-1]["checkpoint"] if records else None
         anchor_history_sequence = None
@@ -1251,6 +1250,47 @@ class RecoveryAuditStore:
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         return {**unsigned, "checkpoint_id": hashlib.sha256(_canonical(unsigned)).hexdigest()}
+
+    def verify_checkpoints(self, checkpoints: list[dict]) -> list[dict]:
+        """Verify a bounded batch against one immutable audit-chain read."""
+        if not isinstance(checkpoints, list) or len(checkpoints) > 4096:
+            raise ValueError("Checkpoint verification batch exceeds its limit.")
+        with self._guard():
+            state = self._read_locked()
+        results = []
+        for checkpoint in checkpoints:
+            if not isinstance(checkpoint, dict) or set(checkpoint) != {
+                "schema_version", "sequence", "head", "created_at", "checkpoint_id"
+            }:
+                raise ValueError("Checkpoint document has unsupported fields.")
+            sequence = checkpoint["sequence"]
+            if (type(checkpoint["schema_version"]) is not int or checkpoint["schema_version"] != 1
+                    or type(sequence) is not int or sequence < 0 or sequence > MAX_RECORDS):
+                raise ValueError("Checkpoint schema or sequence is invalid.")
+            if any(not isinstance(checkpoint[key], str) or not re.fullmatch(r"[0-9a-f]{64}", checkpoint[key])
+                   for key in ("head", "checkpoint_id")):
+                raise ValueError("Checkpoint digest is invalid.")
+            _parse_anchor_timestamp(checkpoint["created_at"])
+            unsigned = {key: checkpoint[key] for key in ("schema_version", "sequence", "head", "created_at")}
+            expected_id = hashlib.sha256(_canonical(unsigned)).hexdigest()
+            if not hmac.compare_digest(checkpoint["checkpoint_id"], expected_id):
+                raise ValueError("Checkpoint fingerprint does not match.")
+            observed = GENESIS if sequence == 0 else (
+                state["records"][sequence - 1]["hash"] if sequence <= len(state["records"]) else None
+            )
+            matched = observed == checkpoint["head"]
+            results.append({
+                "status": "verified" if matched else "mismatch",
+                "matched": matched,
+                "checkpoint_sequence": sequence,
+                "current_sequence": len(state["records"]),
+                "checkpoint_is_current": matched and sequence == len(state["records"]),
+                "observed_hash": observed,
+                "checkpoint_head": checkpoint["head"],
+                "checkpoint_id": checkpoint["checkpoint_id"],
+                "replayed": False,
+            })
+        return results
 
     def verify_checkpoint(self, checkpoint: dict) -> dict:
         """Verify an externally retained checkpoint against this chain prefix."""
