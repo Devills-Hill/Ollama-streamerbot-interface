@@ -450,6 +450,35 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_slice_copies_end_exclusive_range(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": ["a", "b", "c", "d"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("slice", "core.json.array-slice", {
+                "source_name": "items", "target_name": "selected", "start": 1, "end": 3,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("items").value, ["a", "b", "c", "d"])
+        self.assertEqual(context.lookup("selected").value, ["b", "c"])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "selected",
+            "start": 1, "end": 3, "length": 2, "sliced": True,
+        })
+
+    def test_core_json_array_slice_rejects_out_of_range_end(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": ["a"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("slice", "core.json.array-slice", {
+                "source_name": "items", "target_name": "selected", "start": 0, "end": 2,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("selected").found)
+
     def test_core_json_array_concat_combines_sources_without_mutating_them(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
