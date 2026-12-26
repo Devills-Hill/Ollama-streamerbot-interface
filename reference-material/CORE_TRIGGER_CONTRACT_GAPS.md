@@ -223,3 +223,7 @@ A fresh archive export previously serialized only the active journal. After loca
 ### Merged external archive record-count ceiling (2026-12-26)
 
 Write-through now enforces the strict archive schema's `MAX_RECORDS` ceiling after merging historical archive-only tombstones and current journal identities, before publishing a replacement. Without this guard, the merged archive could exceed the reader's record-count limit while remaining under the byte-size limit, producing an archive that its next strict read rejected. Over-capacity refreshes now fail closed and leave the previous valid archive intact. No tombstones are pruned and no retention authorization is added. No tests/builds/compilation were run.
+
+### Merged archive job-identity uniqueness (2026-12-26)
+
+Write-through now checks global job-ID uniqueness after merging active journal entries with historical archive-only tombstones. Distinct idempotency keys must not claim the same job ID; the merged writer now enforces the same uniqueness invariant as the strict archive reader before replacing the configured archive. Conflicts fail closed and preserve the existing archive. No pruning/replay was added. No tests/builds/compilation were run.
