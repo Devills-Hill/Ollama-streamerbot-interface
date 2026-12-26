@@ -297,7 +297,10 @@ class TwitchRedemptionStatusStore:
             if previous["reward_id"] != reward_id:
                 raise ValueError("Redemption reward identity changed.")
             if previous["status"] == status:
-                if self._timestamp_is_newer(updated_at, previous.get("updated_at", "")):
+                previous_timestamp = previous.get("updated_at", "")
+                if (self._timestamp_is_newer(updated_at, previous_timestamp)
+                        or (self._timestamp_is_parseable(updated_at)
+                            and not self._timestamp_is_parseable(previous_timestamp))):
                     previous["updated_at"] = updated_at
                     data["revision"] += 1
                     self._write(data)
@@ -345,7 +348,10 @@ class TwitchRedemptionStatusStore:
                         and not self._timestamp_is_parseable(updated_at)):
                     return "unordered"
             if previous is not None and previous["status"] == status:
-                if self._timestamp_is_newer(updated_at, previous.get("updated_at", "")):
+                previous_timestamp = previous.get("updated_at", "")
+                if (self._timestamp_is_newer(updated_at, previous_timestamp)
+                        or (self._timestamp_is_parseable(updated_at)
+                            and not self._timestamp_is_parseable(previous_timestamp))):
                     previous["updated_at"] = updated_at
                     data["revision"] += 1
                     self._write(data)
