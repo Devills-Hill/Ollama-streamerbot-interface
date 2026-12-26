@@ -146,6 +146,30 @@ class SubActionExecutorRegistry:
             return tuple(sorted(self._executors))
 
 
+def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
+    """Register safe, in-memory Core scope operations.
+
+    These operations are deliberately limited to the invocation context; they
+    do not perform provider, filesystem, network, or process side effects.
+    """
+    def set_argument(config: Mapping[str, Any], context: ExecutionContext,
+                     cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name", "value"}:
+            return StepExecutionOutcome("Set Argument configuration is invalid.")
+        name = config.get("name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Argument name must be 1-64 characters.")
+        try:
+            context.arguments.set(name, config["value"])
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Argument value is invalid.")
+        return None
+
+    registry.register("core.arguments.set-argument", set_argument)
+
+
 class ActionExecutionEngine:
     """Sequential fail-closed runner with cancellation and strict resource bounds.
 
