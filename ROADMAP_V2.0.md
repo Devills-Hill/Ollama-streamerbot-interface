@@ -4912,3 +4912,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub per-event recovery streak — implemented, untested:** individual subscription rows now show the latest consecutive recovered/failed streak for that exact family and event type in the selected session/lifetime scope. Other event types do not interrupt the streak. Verification remains deferred.
+
+
+**2026-12-26 EventSub recovery streak trends — implemented, untested:** family and per-event streak indicators now compare the current consecutive outcome run with the immediately preceding opposite-result run in the selected history scope, showing direction and run-length delta. A comparison is omitted when no prior run exists. Verification remains deferred.
