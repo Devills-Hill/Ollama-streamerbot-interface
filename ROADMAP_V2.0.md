@@ -5053,3 +5053,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Hardened native raid source-channel trigger filter validation.
 
 - Bounded native action trigger filter lengths.
+
+ 
+**2026-12-26 Native chat role filters — implemented, untested:** chat-message triggers can require one or more authoritative Twitch roles (broadcaster, moderator, VIP, subscriber or founder). All configured roles must be present; missing/malformed role evidence and invalid/duplicate selections fail closed. Trigger catalogue exposes a multi-choice field. Focused test added; not executed in this remote-edit session.
