@@ -5202,6 +5202,33 @@ class NativeCommandRedeemBuiltinTests(unittest.TestCase):
 
 
 class NativeRewardPermissionResolutionTests(unittest.TestCase):
+    def test_chat_permission_identity_requires_ascii_twitch_ids(self):
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {"offline_mode": False},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp(prefix="native-chat-permission-")),
+        )
+        class FakeAdapter:
+            is_connected = True
+        runtime.native_twitch_adapter = FakeAdapter()
+        runtime._runtime_start_settings = {
+            "provider_mode": "native_twitch",
+            "twitch_broadcaster_user_id": "12345",
+        }
+        try:
+            base = {"kind": "command", "channel": "12345",
+                    "user_id": "67890", "roles": ["moderator"]}
+            self.assertTrue(runtime._resolve_native_command_permission("moderator", base))
+            self.assertFalse(runtime._resolve_native_command_permission(
+                "moderator", {**base, "channel": "１２３４５"}))
+            self.assertFalse(runtime._resolve_native_command_permission(
+                "moderator", {**base, "user_id": "６７８９０"}))
+            runtime._runtime_start_settings["twitch_broadcaster_user_id"] = "１２３４５"
+            self.assertFalse(runtime._resolve_native_command_permission("moderator", base))
+        finally:
+            runtime.native_action_service.shutdown()
+
+
     def test_reward_permissions_delegate_to_verified_provider_role_lookup(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {"offline_mode": True},
