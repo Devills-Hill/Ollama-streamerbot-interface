@@ -1042,6 +1042,9 @@ function renderNativeTwitchEventSub(runtime){
   "Last handoff error: "+(data.last_handoff_error||"none"),
   "Broadcaster subscriptions: "+(data.broadcaster_subscriptions_status||"unknown"),
   "Broadcaster detail: "+(data.broadcaster_subscriptions_error||"none"),
+  "Required chat subscription: "+((data.required_subscription_status&&data.required_subscription_status.status)||"unknown")+" · "+((data.required_subscription_status&&data.required_subscription_status.reason)||"none"),
+  "Recent revocations:",
+  ...((Array.isArray(data.subscription_revocations)?data.subscription_revocations:[]).slice(-12).map(item=>(item.type||"unknown")+" · "+(item.status||"unknown")+" · "+(item.family||"required"))),
   "Socket close failures: "+(data.socket_close_error_count||0),
   "Optional retry state:",...(retryLines.length?retryLines:["  none"])
  ].join("\n");
