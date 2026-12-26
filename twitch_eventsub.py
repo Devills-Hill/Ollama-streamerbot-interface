@@ -1343,7 +1343,8 @@ class TwitchEventSubWebSocketClient:
         self._lifecycle_lock = threading.RLock()
         # Serialize notification admission with public shutdown so no new
         # application callback can begin after stop has been published.
-        self._notification_lock = threading.Lock()
+        # Reentrant because an event callback may synchronously stop its own provider.
+        self._notification_lock = threading.RLock()
         self._socket_lock = threading.Lock()
         self._socket = None
         # Track both sides of a reconnect handoff so stop() can interrupt reads
