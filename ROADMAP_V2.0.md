@@ -1,3 +1,7 @@
+## 2026-12-26 — Interrupted Native Actions age diagnostics
+- Extended the NativeActionService health snapshot with acknowledged-interruption count and the age of the oldest unacknowledged interruption, alongside existing status and pending-review counts. Invalid timestamps are ignored safely; job IDs and delivery identities remain excluded.
+- Kept the unavailable-journal diagnostic schema consistent and extended focused health assertions. Tests were added but not executed.
+
 ## 2026-12-26 — Stable interrupted-review traversal
 - Dashboard now traverses review records with keyset cursors rather than offset pages. Cursors carry the journal revision and sort anchor; if the journal changes while browsing (including a newly interrupted invocation), the API rejects the stale cursor instead of silently duplicating or skipping records.
 - Added a dashboard recovery action to restart from newest records after a stale-cursor response. Acknowledgement resets traversal to the first page because it changes the journal revision.
