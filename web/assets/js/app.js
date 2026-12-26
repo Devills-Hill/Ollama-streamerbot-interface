@@ -9387,7 +9387,7 @@ Install this validated journal and require an application restart?"))return;
    if(restorePreviewResult)restorePreviewResult.textContent="Journal restore was not completed: "+error.message;
   }finally{restorePreviewButton.disabled=false}
  });
- $("actions-invocations-refresh")?.addEventListener("click",()=>void refreshNativeInvocations());
+ $("actions-invocations-refresh")?.addEventListener("click",()=>{void refreshNativeInvocations();void refreshInterruptedInvocationReview()});
  acknowledgeInvocationsButton?.addEventListener("click",async()=>{
   const jobIds=[...invocationRoot.querySelectorAll('input[data-invocation-job-id]:checked')].map(input=>input.dataset.invocationJobId);
   if(!jobIds.length)return;
