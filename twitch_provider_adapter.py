@@ -568,10 +568,17 @@ class NativeTwitchProviderAdapter:
             raise RuntimeError("The Twitch bot account is missing required chat and follow permissions.")
         broadcaster_subscription_client = None
         if self.broadcaster_oauth is not None:
-            broadcaster_status = self.broadcaster_oauth.store.status()
-            if (broadcaster_status.get("connected")
+            try:
+                broadcaster_status = self.broadcaster_oauth.store.status()
+            except Exception:
+                broadcaster_status = None
+            if (isinstance(broadcaster_status, dict)
+                    and broadcaster_status.get("connected") is True
                     and broadcaster_status.get("user_id") == self.broadcaster_user_id
-                    and not broadcaster_status.get("missing_required_scopes")):
+                    and isinstance(broadcaster_status.get("scopes"), list)
+                    and all(isinstance(scope, str) for scope in broadcaster_status["scopes"])
+                    and isinstance(broadcaster_status.get("missing_required_scopes", []), list)
+                    and not broadcaster_status.get("missing_required_scopes", [])):
                 broadcaster_subscription_client = TwitchEventSubSubscriptionClient(
                     self.client_id, self.broadcaster_oauth
                 )
