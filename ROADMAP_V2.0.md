@@ -4846,3 +4846,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 live optional EventSub recovery — implemented, untested:** the WebSocket serve loop now periodically retries only optional event types recorded as unavailable, without restarting the transport or resubmitting successful siblings. Desired contracts are retained per family/session; per-event state is preserved in diagnostics and merged after repair. Retry cadence is bounded to 30 seconds. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 optional EventSub retry controls — implemented, untested:** live-session recovery now starts after 30 seconds, then uses exponential delays (60, 120, 240, 480 seconds) and stops after five failed repair attempts per event type. Successful recovery clears that event's retry state. A new EventSub session resets retry budgets and re-evaluates desired contracts. Retry status/attempt counts are included in diagnostics. No tests/builds/compilation/browser/live-provider checks were run.
