@@ -22,6 +22,16 @@ OBS_EVENT_SUBSCRIPTIONS = (1 << 11) - 1
 _MAX_BACKOFF_SECONDS = 30.0
 
 
+def _valid_connection_id(value: Any) -> bool:
+    return (
+        type(value) is str
+        and bool(value.strip())
+        and len(value) <= 128
+        and value.isascii()
+        and all(32 <= ord(char) < 127 for char in value)
+    )
+
+
 def _safe_callback(callback: Callable[..., Any] | None, *args: Any) -> None:
     if callback is None:
         return
@@ -71,8 +81,8 @@ class OBSWebSocketEventClient:
         minimum_backoff: float = 1.0,
         maximum_backoff: float = _MAX_BACKOFF_SECONDS,
     ) -> None:
-        if not isinstance(connection_id, str) or not connection_id.strip() or len(connection_id) > 256:
-            raise ValueError("A stable configured OBS connection ID is required.")
+        if not _valid_connection_id(connection_id):
+            raise ValueError("OBS connection ID must be bounded printable ASCII text.")
         if (
             not isinstance(host, str)
             or not host.strip()
@@ -403,9 +413,8 @@ class OBSConnectionManager:
             raise ValueError("OBS port must be between 1 and 65535.")
         if not isinstance(password, str) or len(password.encode("utf-8")) > 4096:
             raise ValueError("OBS password must be bounded text.")
-        if (not isinstance(connection_id, str) or not connection_id.strip()
-                or len(connection_id) > 256):
-            raise ValueError("OBS connection ID must be stable, non-empty text.")
+        if not _valid_connection_id(connection_id):
+            raise ValueError("OBS connection ID must be bounded printable ASCII text.")
         connection_id = connection_id.strip()
         password_fingerprint = hashlib.sha256(password.encode("utf-8")).hexdigest()
         fingerprint = (host, port, password_fingerprint, connection_id)
