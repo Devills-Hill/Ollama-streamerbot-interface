@@ -58,8 +58,8 @@ def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id:
     if not isinstance(event_type, str) or event_type not in STREAM_EVENT_TYPES:
         raise ValueError("Unsupported Twitch stream lifecycle event.")
     values = (broadcaster_user_id, session_id)
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
-           or any(ord(char) < 32 for char in value) for value in values):
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
         raise ValueError("Verified Twitch broadcaster and session IDs are required.")
     return {
         "type": event_type, "version": "1",
@@ -70,8 +70,8 @@ def build_stream_lifecycle_subscription(*, event_type: str, broadcaster_user_id:
 
 def build_ad_break_begin_subscription(*, broadcaster_user_id: str, session_id: str) -> dict[str, Any]:
     values = (broadcaster_user_id, session_id)
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
-           or any(ord(char) < 32 for char in value) for value in values):
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
         raise ValueError("Verified Twitch broadcaster and session IDs are required.")
     return {
         "type": AD_BREAK_BEGIN_TYPE, "version": AD_BREAK_BEGIN_VERSION,
@@ -139,8 +139,9 @@ def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
 
 def build_follow_subscription(*, broadcaster_user_id: str, moderator_user_id: str, session_id: str) -> dict[str, Any]:
     values = (broadcaster_user_id, moderator_user_id, session_id)
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
-           or any(ord(char) < 32 for char in value) for value in values):
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(moderator_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
         raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
     return {
         "type": FOLLOW_EVENT_TYPE, "version": FOLLOW_EVENT_VERSION,
@@ -162,7 +163,9 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "follow event")
-    if event.get("broadcaster_user_id") != broadcaster_user_id:
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("broadcaster_user_id"))
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
         raise TwitchEventSubError("EventSub follow notification is for a different broadcaster.")
     broadcaster_login = event.get("broadcaster_user_login")
     broadcaster_name = event.get("broadcaster_user_name")
@@ -196,8 +199,8 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
 
 def build_raid_subscription(*, broadcaster_user_id: str, session_id: str) -> dict[str, Any]:
     values = (broadcaster_user_id, session_id)
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 256
-           or any(ord(char) < 32 for char in value) for value in values):
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_eventsub_text(session_id, maximum=256)):
         raise ValueError("Verified Twitch broadcaster and session IDs are required.")
     return {
         "type": RAID_EVENT_TYPE, "version": RAID_EVENT_VERSION,
