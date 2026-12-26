@@ -604,3 +604,7 @@ The archived Core reference defines a selected Commands parameter and seven valu
 
 ### Global-variable trigger preview reconciliation (2026-12-26)
 The action editor's non-executing trigger-test flow now maps all five global-variable trigger families to the normalized `global.variable.changed` event and supplies editable synthetic payload defaults reflecting their configured filters. Page-specific types use their fixed scope/operation; user-global previews include a canonical-shaped sample identity. This is only a local matching aid and does not establish live identity, external-store observation, mutation, queue admission or action execution. External mutations and user login/display-name matching remain unsupported; clear-event fan-out remains non-atomic under interruption. No tests/builds/compilation/browser checks were run. Code commit: `dea3993dbf6a8991394982c66c43f35ebf9b17dd`.
+
+
+### Custom-event editor and preview reconciliation (2026-12-26)
+The native action editor now exposes the required exact `event_name` for `custom.event` through a dedicated field rather than generic JSON editing. Its synthetic trigger-test flow uses the configured event name and an editable sample payload. This reflects the documented local custom-event boundary: the event is emitted by the native Trigger Custom Event sub-action, not by a provider. The preview only invokes the trigger matcher; it does not emit an event or queue/execute an action. No tests/builds/compilation/browser checks were run. Code commit: `a0a9bc1e0320ce48a27fa448a94152bb4bca64b1`.
