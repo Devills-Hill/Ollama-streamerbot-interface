@@ -63,7 +63,16 @@ class BoundedDispatchQueue:
         with self._lock:
             if event_id in self._seen or event_id in self._pending:
                 return False, "duplicate"
-            envelope = DispatchEnvelope(event_id, copy.deepcopy(profile), copy.deepcopy(context))
+            # Snapshot caller-owned payloads before recording the delivery ID.
+            # Custom mapping values can implement a failing __deepcopy__; treat
+            # that as a rejected envelope so the producer (and durable dedupe
+            # layer) can safely retry instead of leaking an exception/claim.
+            try:
+                envelope = DispatchEnvelope(
+                    event_id, copy.deepcopy(profile), copy.deepcopy(context)
+                )
+            except Exception:
+                return False, "invalid_envelope"
             try:
                 self._queue.put_nowait(envelope)
             except queue.Full:
