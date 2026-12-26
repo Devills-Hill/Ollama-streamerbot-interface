@@ -1031,3 +1031,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Recovery scheduler observability contract:** expose bounded queue counts for required-chat and optional recovery, seconds until each queue's earliest retry, and fairness counters (required work turns, optional work turns, both-queues alternations, last selected queue). Propagate through the Twitch adapter and dashboard without exposing provider payloads, tokens, or unbounded histories.
+
+
+**2026-12-26 Per-subscription retry UI contract:** expose bounded per-event retry details keyed by family and event type, including status, attempt count and seconds until next retry. Dashboard must display a live countdown and allow an individual event-type retry without restarting the socket. Keep family-wide and retry-all actions; disable retry controls when session is not connected. Do not expose provider secrets or raw error payloads.
