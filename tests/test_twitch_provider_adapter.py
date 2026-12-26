@@ -104,6 +104,18 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertIsNone(stopped["next_run_at"])
             self.assertIsNone(adapter._redemption_reconcile_thread)
 
+    def test_reconciliation_worker_start_failure_rolls_back_scheduler_state(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            with patch.object(threading.Thread, "start", side_effect=RuntimeError("thread start failed")):
+                with self.assertRaisesRegex(RuntimeError, "thread start failed"):
+                    adapter._start_redemption_reconciliation()
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "stopped")
+            self.assertIsNone(health["next_run_at"])
+            self.assertIsNone(adapter._redemption_reconcile_thread)
+            self.assertTrue(adapter._redemption_reconcile_stop.is_set())
+
     def test_reconciliation_worker_runs_immediately_on_startup(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
