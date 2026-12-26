@@ -77,8 +77,10 @@ def _project_obs_mapping(value: Mapping[str, Any], *, depth: int = 0) -> dict[st
     if depth > 4:
         return {}
     projected: dict[str, Any] = {}
-    for key, item in value.items():
-        if len(projected) >= 128 or not _valid_obs_property_key(key):
+    for scanned, (key, item) in enumerate(value.items()):
+        if scanned >= 512 or len(projected) >= 128:
+            break
+        if not _valid_obs_property_key(key):
             continue
         if isinstance(item, Mapping):
             nested = _project_obs_mapping(item, depth=depth + 1)
@@ -772,8 +774,8 @@ class NativeActionTriggerRouter:
                         # bounded. Structured values remain available through
                         # obsEventData without creating arbitrary template paths.
                         flattened_count = 0
-                        for key, value in flattened_obs.items():
-                            if flattened_count >= 128:
+                        for scanned, (key, value) in enumerate(flattened_obs.items()):
+                            if scanned >= 512 or flattened_count >= 128:
                                 break
                             if not _valid_obs_property_key(key) or not _valid_obs_event_value(value):
                                 continue
