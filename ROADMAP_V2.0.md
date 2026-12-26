@@ -1,3 +1,7 @@
+## 2026-12-26 — Sub-counter portability and import validation
+- Confirmed the dashboard includes channel-scoped JSON export/download, bounded import-file validation and preview, explicit replacement confirmation, and destructive reset with rollover-history warning. No generic EventSub increments are inferred.
+- Hardened store import boundaries against boolean schema versions and dictionary subclasses; added focused regression coverage. Tests added but not executed.
+
 ## 2026-12-26 — Keep viewer membership labels current
 - Membership upserts now preserve the provider/account/user identity key while refreshing mutable login and display-name labels when they change. Exact duplicate upserts remain no-ops; label refreshes are revisioned and durable.
 - Added focused regression coverage for label refresh and idempotent repeats. Tests were added but not executed.
