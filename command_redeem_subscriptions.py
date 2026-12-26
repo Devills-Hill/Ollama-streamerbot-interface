@@ -9,8 +9,20 @@ def _has_command_triggered(event_catalog: Any) -> bool:
     if not isinstance(event_catalog, dict) or len(event_catalog) > 100:
         return False
     matches = []
+    seen_categories: set[str] = set()
+    total_entries = 0
     for category, entries in event_catalog.items():
-        if not isinstance(category, str) or not isinstance(entries, list):
+        if (type(category) is not str or not category or len(category) > 80
+                or not isinstance(entries, list) or len(entries) > 1000):
+            return False
+        folded_category = category.casefold()
+        if folded_category in seen_categories:
+            # Case-variant duplicate categories make capability discovery
+            # ambiguous; do not subscribe based on a partial interpretation.
+            return False
+        seen_categories.add(folded_category)
+        total_entries += len(entries)
+        if total_entries > 10000:
             return False
         if category.casefold() == "command":
             for entry in entries:
@@ -36,12 +48,18 @@ def plan_native_command_subscriptions(
     if not isinstance(configured, dict):
         raise ValueError("Configured subscriptions must be an object.")
     planned: dict[str, list[str]] = {}
+    if len(configured) > 100:
+        raise ValueError("Configured subscriptions exceed the supported category limit.")
     for source, events in configured.items():
-        if (not isinstance(source, str) or not isinstance(events, list)
-                or any(not isinstance(event, str) for event in events)):
+        if (type(source) is not str or not source or len(source) > 80
+                or not isinstance(events, list) or len(events) > 1000
+                or any(type(event) is not str or not event or len(event) > 120
+                       for event in events)):
             raise ValueError("Configured subscriptions contain an invalid category or event list.")
         planned[source] = list(events)
-    enabled = isinstance(profiles, list) and any(
+    if not isinstance(profiles, list) or len(profiles) > 2000:
+        return planned
+    enabled = any(
         isinstance(profile, dict)
         and profile.get("kind") == "command"
         and profile.get("enabled") is True
