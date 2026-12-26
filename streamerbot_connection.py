@@ -139,7 +139,7 @@ class StreamerBotConnection:
             thread = self._thread
             # Publish the stopped state before releasing the lifecycle lock so
             # a concurrent Start cannot be overwritten by a late status update.
-            self._status("Disconnected", on_status)
+            self._status("Disconnected")
         if current is not None:
             try:
                 current.close()
