@@ -6148,8 +6148,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, stored)
                 return
             if self.path == "/api/v1/actions/file-watchers/save":
-                if not isinstance(payload, dict) or set(payload) != {"watcher", "expected_revision"}:
-                    raise ValueError("Watcher save requires watcher and expected_revision.")
+                if not isinstance(payload, dict) or set(payload) - {"watcher", "expected_revision", "confirm_references"} or not {"watcher", "expected_revision"}.issubset(payload) or type(payload.get("confirm_references", False)) is not bool:
+                    raise ValueError("Watcher save requires watcher, expected_revision and optional boolean confirm_references.")
+                current_registry = FILE_WATCHER_REGISTRY.snapshot()
+                candidate = payload["watcher"]
+                previous = next((item for item in current_registry["watchers"] if isinstance(candidate, dict) and item["id"] == candidate.get("id")), None)
+                disruptive = bool(previous and isinstance(candidate, dict) and (
+                    (previous["enabled"] and not candidate.get("enabled", False))
+                    or previous["name"].casefold() != str(candidate.get("name", "")).casefold()
+                    or previous["path"] != candidate.get("path") or previous["filter"] != candidate.get("filter")))
+                references = []
+                if disruptive:
+                    definitions = ACTION_DEFINITION_STORE.snapshot()
+                    for action in definitions.get("actions", []):
+                        for trigger in action.get("triggers", []):
+                            config = trigger.get("config", {}) if isinstance(trigger, dict) else {}
+                            if (isinstance(config, dict) and trigger.get("type") in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}
+                                    and config.get("watcher_name", "default").casefold() == previous["name"].casefold()):
+                                references.append({"action_id": action["id"], "action_name": action["name"], "trigger_id": trigger.get("id"), "trigger_type": trigger.get("type")})
+                if references and not payload.get("confirm_references", False):
+                    self.send_json(409, {"error": "This watcher change affects action trigger references. Confirm after reviewing the dependent actions.", "requires_confirmation": True, "references": references[:100], "reference_count": len(references)})
+                    return
                 try:
                     stored = FILE_WATCHER_REGISTRY.save(payload["watcher"], payload["expected_revision"])
                 except RuntimeError as exc:
@@ -6158,12 +6177,29 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     raise
                 append_audit_event("native_file_watcher_saved", {
-                    "watcher_id_hash": hashlib.sha256(payload["watcher"]["id"].encode("utf-8")).hexdigest()[:16]})
+                    "watcher_id_hash": hashlib.sha256(payload["watcher"]["id"].encode("utf-8")).hexdigest()[:16],
+                    "references_confirmed": bool(references and payload.get("confirm_references", False))})
                 self.send_json(200, {"saved": True, **stored})
                 return
             if self.path == "/api/v1/actions/file-watchers/delete":
-                if not isinstance(payload, dict) or set(payload) != {"watcher_id", "expected_revision"}:
-                    raise ValueError("Watcher delete requires watcher_id and expected_revision.")
+                if not isinstance(payload, dict) or set(payload) - {"watcher_id", "expected_revision", "confirm_references"} or not {"watcher_id", "expected_revision"}.issubset(payload) or type(payload.get("confirm_references", False)) is not bool:
+                    raise ValueError("Watcher delete requires watcher_id, expected_revision and optional boolean confirm_references.")
+                current_registry = FILE_WATCHER_REGISTRY.snapshot()
+                target = next((item for item in current_registry["watchers"] if item["id"] == payload["watcher_id"]), None)
+                if target is None:
+                    self.send_json(404, {"error": "Watcher was not found."})
+                    return
+                definitions = ACTION_DEFINITION_STORE.snapshot()
+                references = []
+                for action in definitions.get("actions", []):
+                    for trigger in action.get("triggers", []):
+                        config = trigger.get("config", {}) if isinstance(trigger, dict) else {}
+                        if (isinstance(config, dict) and trigger.get("type") in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}
+                                and config.get("watcher_name", "default").casefold() == target["name"].casefold()):
+                            references.append({"action_id": action["id"], "action_name": action["name"], "trigger_id": trigger.get("id"), "trigger_type": trigger.get("type")})
+                if references and not payload.get("confirm_references", False):
+                    self.send_json(409, {"error": "Deleting this watcher affects action trigger references. Confirm after reviewing the dependent actions.", "requires_confirmation": True, "references": references[:100], "reference_count": len(references)})
+                    return
                 try:
                     stored = FILE_WATCHER_REGISTRY.delete(payload["watcher_id"], payload["expected_revision"])
                 except RuntimeError as exc:
@@ -6175,7 +6211,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(404, {"error": "Watcher was not found."})
                     return
                 append_audit_event("native_file_watcher_deleted", {
-                    "watcher_id_hash": hashlib.sha256(payload["watcher_id"].encode("utf-8")).hexdigest()[:16]})
+                    "watcher_id_hash": hashlib.sha256(payload["watcher_id"].encode("utf-8")).hexdigest()[:16],
+                    "references_confirmed": bool(references and payload.get("confirm_references", False))})
                 self.send_json(200, {"deleted": True, **stored})
                 return
             if self.path == "/api/v1/actions/definitions/save":
