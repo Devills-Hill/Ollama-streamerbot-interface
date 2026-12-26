@@ -5266,3 +5266,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native Twitch reward discovery
 - Added broadcaster-authorized Helix custom reward catalog discovery with bounded pagination, strict broadcaster/grant checks, response validation, minimized reward fields, a short-lived cache and defensive copies.
 - Added focused tests for pagination, field minimization, cache isolation, missing authorization and malformed reward records. Tests not run.
+
+## 2026-12-26 — Native Twitch redemption administration
+- Added broadcaster-authorized fulfillment/cancellation through Helix with strict tracked redemption/reward identity checks, manage-scope enforcement, response identity validation and persistence only after Twitch confirms the requested state.
+- Added focused tests for successful status persistence and missing management permission. Tests not run.
