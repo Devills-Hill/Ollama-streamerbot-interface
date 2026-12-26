@@ -2063,14 +2063,13 @@ class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
         threading.Thread.start = fail_close_start
         try:
             self.assertFalse(client._retire_socket(sock))
+            self.assertEqual(sock.close_count, 0)
+            self.assertEqual(client.diagnostics()["registered_socket_count"], 1)
+            self.assertFalse(client.stop(timeout=0.01))
+            self.assertEqual(client.diagnostics()["shutdown_detail"], "socket_close_pending")
+            self.assertEqual(client.diagnostics()["registered_socket_count"], 1)
         finally:
             threading.Thread.start = original_start
-
-        self.assertEqual(sock.close_count, 0)
-        self.assertEqual(client.diagnostics()["registered_socket_count"], 1)
-        self.assertFalse(client.stop(timeout=0.01))
-        self.assertEqual(client.diagnostics()["shutdown_detail"], "socket_close_pending")
-        self.assertEqual(client.diagnostics()["registered_socket_count"], 1)
 
         self.assertTrue(client.stop(timeout=0.1))
         self.assertEqual(sock.close_count, 1)
