@@ -1,0 +1,946 @@
+"""Provider-neutral event-to-action trigger matching.
+
+Only normalized, validated provider events enter this module. Trigger filters are
+intentionally small and exact; unsupported trigger semantics never match.
+"""
+from __future__ import annotations
+
+from collections import OrderedDict
+import json
+import re
+import threading
+from typing import Any, Mapping
+
+from action_execution import ExecutionContext
+from provider_contracts import NormalizedEvent
+
+EVENT_TRIGGER_TYPES = {
+    "channel.chat.message": {"chat.message", "chat.command"},
+    "channel.follow": {"channel.follow"},
+    "channel.subscribe": {"channel.subscription"},
+    "channel.subscription.gift": {"channel.subscription"},
+    "channel.subscription.message": {"channel.subscription"},
+    "channel.subscription.end": {"channel.subscription"},
+    "channel.subscription": {"channel.subscription"},
+    "channel.raid": {"channel.raid"},
+    "channel.reward_redemption": {"channel.reward_redemption"},
+    "channel.reward_redemption_update": {"channel.reward_redemption_update"},
+    "channel.ad_break.begin": {"channel.ad_break.begin"},
+    "quote.added": {"quote.added"},
+    "quote.shown": {"quote.shown"},
+    "custom.event": {"custom.event"},
+    "global.variable.changed": {"global.variable.changed"},
+    "global.variable.created": {"global.variable.changed"},
+    "global.variable.updated": {"global.variable.changed"},
+    "global.variable.deleted": {"global.variable.changed"},
+    "user.global.variable.updated": {"global.variable.changed"},
+    "stream.online": {"stream.online"},
+    "stream.offline": {"stream.offline"},
+    "obs.connected": {"obs.connected"},
+    "obs.disconnected": {"obs.disconnected"},
+    "obs.streaming.started": {"obs.streaming.started"},
+    "obs.streaming.stopped": {"obs.streaming.stopped"},
+    "obs.recording.started": {"obs.recording.started"},
+    "obs.recording.stopped": {"obs.recording.stopped"},
+    "obs.scene.changed": {"obs.scene.changed"},
+    "obs.event": {"obs.event"},
+    "obs.vendor_event": {"obs.vendor_event"},
+}
+
+MAX_SEEN_DELIVERIES = 2048
+
+
+class NativeActionTriggerRouter:
+    """Match enabled action triggers and create bounded per-event contexts."""
+
+    def __init__(self, *, max_seen_deliveries: int = MAX_SEEN_DELIVERIES):
+        if isinstance(max_seen_deliveries, bool) or not isinstance(max_seen_deliveries, int) or not 1 <= max_seen_deliveries <= 100_000:
+            raise ValueError("Delivery retention must be between 1 and 100000.")
+        self.max_seen_deliveries = max_seen_deliveries
+        self._seen: OrderedDict[str, None] = OrderedDict()
+        # Claims remain pinned until queue admission commits or explicitly fails.
+        # Committed delivery history is evictable; in-flight claims are not.
+        self._inflight: set[str] = set()
+        self._seen_lock = threading.Lock()
+
+    @staticmethod
+    def _matches(trigger: Mapping[str, Any], event: NormalizedEvent) -> bool:
+        accepted = EVENT_TRIGGER_TYPES.get(event.event_type, set())
+        trigger_type = trigger.get("type")
+        if not isinstance(trigger_type, str) or trigger_type not in accepted:
+            return False
+        config = trigger.get("config", {})
+        common_keys = {"platform", "channel_id", "account_id", "actor_id"}
+        obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
+        if trigger.get("type") == "chat.message":
+            allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
+        elif trigger.get("type") == "chat.command":
+            allowed = common_keys | {"command", "case_sensitive", "required_roles", "excluded_roles"}
+        elif trigger.get("type") == "custom.event":
+            allowed = {"event_name"}
+        elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
+                                     "global.variable.updated", "global.variable.deleted",
+                                     "user.global.variable.updated"}:
+            allowed = {"name", "scope", "operation", "persisted", "user_platform", "user_id"}
+        elif trigger.get("type") == "channel.subscription":
+            allowed = common_keys | {"tier", "is_gift", "event_types"}
+        elif trigger.get("type") == "channel.raid":
+            allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") in {"quote.added", "quote.shown"}:
+            allowed = common_keys | {"quote_id", "quote_contains"}
+        elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
+            allowed = common_keys
+        elif trigger.get("type", "").startswith("obs."):
+            allowed = {"connection_id"}
+            if trigger.get("type") == "obs.scene.changed":
+                allowed |= {"scene_name"}
+            elif trigger.get("type") == "obs.event":
+                allowed |= {"event_name", "event_property", "event_value"}
+            elif trigger.get("type") == "obs.vendor_event":
+                allowed |= {"vendor_name", "vendor_event_type"}
+        elif trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+            reward_keys = {"reward_id", "reward_title", "status", "minimum_cost",
+                           "maximum_cost", "user_input_contains"}
+            allowed = common_keys | reward_keys
+        else:
+            allowed = common_keys
+        if not isinstance(config, Mapping) or set(config) - allowed:
+            return False
+        # A present filter must be a meaningful value. Treating null/empty
+        # values as an omitted filter can silently broaden a saved trigger.
+        for key in ("platform", "channel_id", "account_id", "actor_id"):
+            if key in config and (
+                    not isinstance(config[key], str) or not config[key] or len(config[key]) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
+                return False
+        for key in ("message_contains", "message_starts_with", "message_ends_with"):
+            if key in config and (
+                    not isinstance(config[key], str) or not config[key] or len(config[key]) > 500):
+                return False
+        if trigger.get("type") in {"quote.added", "quote.shown"}:
+            if "quote_id" in config and (type(config["quote_id"]) is not int or config["quote_id"] <= 0):
+                return False
+            if "quote_contains" in config and (
+                    not isinstance(config["quote_contains"], str) or not config["quote_contains"]):
+                return False
+            quote = event.data.get("quote")
+            if not isinstance(quote, Mapping):
+                return False
+            if "quote_id" in config and quote.get("id") != config["quote_id"]:
+                return False
+            if "quote_contains" in config:
+                quote_text = quote.get("text")
+                if (not isinstance(quote_text, str)
+                        or config["quote_contains"].casefold() not in quote_text.casefold()):
+                    return False
+        if trigger.get("type") == "custom.event" and (
+                not isinstance(config.get("event_name"), str) or not config["event_name"]):
+            return False
+        if trigger.get("type", "").startswith("obs."):
+            for key in ("connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"):
+                if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 256):
+                    return False
+        if trigger.get("type") == "channel.subscription" and "tier" in config and (
+                not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
+            return False
+        if trigger.get("type") == "channel.subscription" and "is_gift" in config and (
+                not isinstance(config["is_gift"], bool)):
+            return False
+        if trigger.get("type") == "channel.subscription" and "event_types" in config:
+            supported_event_types = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+            }
+            configured_event_types = config["event_types"]
+            if (not isinstance(configured_event_types, list) or not configured_event_types
+                    or len(configured_event_types) > len(supported_event_types)
+                    or any(not isinstance(item, str) or item not in supported_event_types
+                           for item in configured_event_types)
+                    or len(set(configured_event_types)) != len(configured_event_types)):
+                return False
+        if trigger.get("type") == "channel.raid" and "source_channel_id" in config:
+            source_channel_id = config["source_channel_id"]
+            if (not isinstance(source_channel_id, str) or not source_channel_id
+                    or len(source_channel_id) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in source_channel_id)):
+                return False
+        if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+            for key in ("reward_id", "reward_title", "status", "user_input_contains"):
+                limit = 500 if key == "user_input_contains" else 256
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key] or len(config[key]) > limit):
+                    return False
+            if "status" in config and config["status"] not in {"unfulfilled", "fulfilled", "canceled"}:
+                return False
+        checks = {
+            "platform": event.platform,
+            "channel_id": event.channel_id,
+            # Twitch channel_id is the broadcaster/account scope when older
+            # normalized envelopes omit the newer explicit account_id field.
+            "account_id": (
+                event.account_id
+                if event.account_id is not None
+                else (event.channel_id if event.provider == "twitch" else None)
+            ),
+            "actor_id": event.actor_id,
+        }
+        for key, actual in checks.items():
+            expected = config.get(key)
+            if expected is not None and expected != actual:
+                return False
+        if trigger.get("type") in {"global.variable.changed", "global.variable.created",
+                                   "global.variable.updated", "global.variable.deleted",
+                                   "user.global.variable.updated"}:
+            expected_scope = ("user" if trigger.get("type") == "user.global.variable.updated" else
+                              ("global" if trigger.get("type") in {"global.variable.created", "global.variable.updated", "global.variable.deleted"} else None))
+            expected_operation = {
+                "global.variable.created": "created",
+                "global.variable.updated": "updated",
+                "global.variable.deleted": "deleted",
+                "user.global.variable.updated": "updated",
+            }.get(trigger.get("type"))
+            if expected_scope is not None and event.data.get("scope") != expected_scope:
+                return False
+            if expected_operation is not None and event.data.get("operation") != expected_operation:
+                return False
+            if "persisted" in config and not isinstance(config["persisted"], bool):
+                return False
+            if "name" in config and config["name"] != event.data.get("name"):
+                return False
+            if "scope" in config and config["scope"] != event.data.get("scope"):
+                return False
+            if "operation" in config and config["operation"] != event.data.get("operation"):
+                return False
+            if "persisted" in config and config["persisted"] is not event.data.get("persisted"):
+                return False
+            identity = event.data.get("user_identity")
+            if trigger.get("type") == "user.global.variable.updated":
+                if not isinstance(identity, Mapping):
+                    return False
+                if "user_platform" in config and config["user_platform"] != identity.get("platform"):
+                    return False
+                if "user_id" in config and config["user_id"] != identity.get("actor_id"):
+                    return False
+            elif "user_platform" in config or "user_id" in config:
+                return False
+        if trigger.get("type") == "custom.event" and config.get("event_name") != event.data.get("event_name"):
+            return False
+        if trigger.get("type", "").startswith("obs."):
+            if "connection_id" in config and config["connection_id"] != event.data.get("connection_id"):
+                return False
+            if trigger.get("type") == "obs.scene.changed" and "scene_name" in config and config["scene_name"] != event.data.get("scene_name"):
+                return False
+            if trigger.get("type") == "obs.event":
+                if not isinstance(config.get("event_name"), str) or not config["event_name"]:
+                    return False
+                if config["event_name"] != event.data.get("event_name"):
+                    return False
+                if ("event_property" in config) != ("event_value" in config):
+                    return False
+                if "event_property" in config and not isinstance(config.get("event_value"), str):
+                    return False
+                if "event_property" in config:
+                    path = config["event_property"]
+                    if (not isinstance(path, str) or not path or len(path) > 256
+                            or any(not part or len(part) > 64 or not part.replace("_", "a").replace("-", "a").isalnum()
+                                   for part in path.split("."))):
+                        return False
+                    properties = event.data.get("obs_event")
+                    if not isinstance(properties, Mapping) or properties.get(path) != config["event_value"]:
+                        return False
+            if trigger.get("type") == "obs.vendor_event":
+                if "vendor_name" in config and config["vendor_name"] != event.data.get("vendor_name"):
+                    return False
+                if "vendor_event_type" in config and config["vendor_event_type"] != event.data.get("vendor_event_type"):
+                    return False
+        message_filters = ("message_contains", "message_starts_with", "message_ends_with")
+        if any(key in config for key in message_filters):
+            text = event.data.get("text")
+            if not isinstance(text, str):
+                return False
+            folded_text = text.casefold()
+            if "message_contains" in config and config["message_contains"].casefold() not in folded_text:
+                return False
+            if "message_starts_with" in config and not folded_text.startswith(config["message_starts_with"].casefold()):
+                return False
+            if "message_ends_with" in config and not folded_text.endswith(config["message_ends_with"].casefold()):
+                return False
+        if trigger.get("type") in {"chat.message", "chat.command"}:
+            if "required_roles" in config or "excluded_roles" in config:
+                supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+                actual_roles = event.data.get("roles")
+                if (not isinstance(actual_roles, list)
+                        or any(not isinstance(role, str) or role not in supported_roles
+                               for role in actual_roles)):
+                    return False
+                for key in ("required_roles", "excluded_roles"):
+                    if key not in config:
+                        continue
+                    selected_roles = config[key]
+                    if (not isinstance(selected_roles, list) or not selected_roles
+                            or len(selected_roles) > len(supported_roles)
+                            or any(not isinstance(role, str) or role not in supported_roles
+                                   for role in selected_roles)
+                            or len(set(selected_roles)) != len(selected_roles)):
+                        return False
+                    if key == "required_roles" and not set(selected_roles).issubset(set(actual_roles)):
+                        return False
+                    if key == "excluded_roles" and set(selected_roles).intersection(actual_roles):
+                        return False
+        if trigger.get("type") == "chat.message":
+            for key, limit in (("minimum_length", 4096), ("maximum_length", 4096),
+                               ("minimum_words", 2048), ("maximum_words", 2048)):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int)
+                        or value < 0 or value > limit):
+                    return False
+            if ("minimum_length" in config and "maximum_length" in config
+                    and config["minimum_length"] > config["maximum_length"]):
+                return False
+            if ("minimum_words" in config and "maximum_words" in config
+                    and config["minimum_words"] > config["maximum_words"]):
+                return False
+            if any(key in config for key in ("minimum_length", "maximum_length",
+                                             "minimum_words", "maximum_words")):
+                message = event.data.get("text")
+                if not isinstance(message, str):
+                    return False
+                length = len(message)
+                words = len(message.split())
+                if "minimum_length" in config and length < config["minimum_length"]:
+                    return False
+                if "maximum_length" in config and length > config["maximum_length"]:
+                    return False
+                if "minimum_words" in config and words < config["minimum_words"]:
+                    return False
+                if "maximum_words" in config and words > config["maximum_words"]:
+                    return False
+            if "first_message" in config:
+                expected_first_message = config["first_message"]
+                actual_first_message = event.data.get("first_message")
+                if (not isinstance(expected_first_message, bool)
+                        or not isinstance(actual_first_message, bool)
+                        or actual_first_message is not expected_first_message):
+                    return False
+            for key in ("minimum_bits", "maximum_bits"):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int)
+                        or value < 0 or value > 2_147_483_647):
+                    return False
+            if ("minimum_bits" in config and "maximum_bits" in config
+                    and config["minimum_bits"] > config["maximum_bits"]):
+                return False
+            if "minimum_bits" in config or "maximum_bits" in config:
+                bits = event.data.get("bits")
+                if isinstance(bits, bool) or not isinstance(bits, int) or bits < 0:
+                    return False
+                if "minimum_bits" in config and bits < config["minimum_bits"]:
+                    return False
+                if "maximum_bits" in config and bits > config["maximum_bits"]:
+                    return False
+        if trigger.get("type") == "chat.command":
+            text = event.data.get("text")
+            command = config.get("command")
+            if ("case_sensitive" in config and not isinstance(config["case_sensitive"], bool)):
+                return False
+            if (not isinstance(text, str) or not isinstance(command, str)
+                    or not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", command)):
+                return False
+            actual = text.strip().split(maxsplit=1)[0] if text.strip() else ""
+            # Native Twitch command/redeem dispatch uses the same explicit
+            # bang-prefix and ASCII command-name grammar before profile lookup.
+            if not re.fullmatch(r"![A-Za-z0-9_-]{1,120}", actual):
+                return False
+            if config.get("case_sensitive") is True:
+                if actual != command:
+                    return False
+            elif actual.casefold() != command.casefold():
+                return False
+        if trigger.get("type") == "channel.raid":
+            source_id = event.data.get("from_broadcaster_user_id")
+            viewers = event.data.get("viewers")
+            if "source_channel_id" in config and source_id != config["source_channel_id"]:
+                return False
+            for key in ("minimum_viewers", "maximum_viewers"):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int) or value < 0):
+                    return False
+            if ("minimum_viewers" in config and "maximum_viewers" in config
+                    and config["minimum_viewers"] > config["maximum_viewers"]):
+                return False
+            if ("minimum_viewers" in config or "maximum_viewers" in config) and (
+                    isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0):
+                return False
+            if "minimum_viewers" in config and viewers < config["minimum_viewers"]:
+                return False
+            if "maximum_viewers" in config and viewers > config["maximum_viewers"]:
+                return False
+        if trigger.get("type") == "channel.subscription":
+            tier = event.data.get("tier")
+            subscription_types = {
+                "channel.subscribe", "channel.subscription.gift",
+                "channel.subscription.message", "channel.subscription.end",
+            }
+            # The normalized envelope is authoritative when it carries a
+            # specific subtype. Legacy generic envelopes may carry the subtype
+            # in data.event_type; unrelated payload strings cannot override it.
+            subscription_event_type = event.event_type
+            if event.event_type == "channel.subscription":
+                if "event_type" in event.data:
+                    candidate_type = event.data["event_type"]
+                    if not isinstance(candidate_type, str) or candidate_type not in subscription_types:
+                        return False
+                    subscription_event_type = candidate_type
+            configured_event_types = config.get("event_types")
+            if configured_event_types is not None and subscription_event_type not in configured_event_types:
+                return False
+            is_gift = subscription_event_type == "channel.subscription.gift"
+            if "is_gift" in event.data:
+                supplied_is_gift = event.data["is_gift"]
+                if not isinstance(supplied_is_gift, bool):
+                    return False
+                if subscription_event_type in subscription_types:
+                    if supplied_is_gift is not is_gift:
+                        return False
+                else:
+                    is_gift = supplied_is_gift
+            if config.get("tier") is not None and tier != config["tier"]:
+                return False
+            if "is_gift" in config and is_gift is not config["is_gift"]:
+                return False
+        if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+            reward = event.data.get("reward")
+            if not isinstance(reward, Mapping):
+                return False
+            for key, actual in (("reward_id", reward.get("id")),
+                                ("reward_title", reward.get("title")),
+                                ("status", event.data.get("status"))):
+                expected = config.get(key)
+                if expected is not None and expected != actual:
+                    return False
+            cost = reward.get("cost")
+            for key in ("minimum_cost", "maximum_cost"):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int) or value < 0):
+                    return False
+            if ("minimum_cost" in config and "maximum_cost" in config
+                    and config["minimum_cost"] > config["maximum_cost"]):
+                return False
+            if ("minimum_cost" in config or "maximum_cost" in config) and (
+                    isinstance(cost, bool) or not isinstance(cost, int) or cost < 0):
+                return False
+            if "minimum_cost" in config and cost < config["minimum_cost"]:
+                return False
+            if "maximum_cost" in config and cost > config["maximum_cost"]:
+                return False
+            if "user_input_contains" in config:
+                user_input = event.data.get("user_input")
+                needle = config["user_input_contains"]
+                if (not isinstance(user_input, str) or not isinstance(needle, str)
+                        or needle.casefold() not in user_input.casefold()):
+                    return False
+        return True
+
+    def route(self, event: NormalizedEvent, definitions: list[dict[str, Any]]) -> list[tuple[str, ExecutionContext]]:
+        if not isinstance(event, NormalizedEvent):
+            raise ValueError("Only normalized provider events can be routed.")
+        if not isinstance(definitions, list):
+            raise ValueError("Action definitions must be a list.")
+        arguments = {
+            "event": dict(event.data),
+            "event_type": event.event_type,
+            "platform": event.platform,
+            "provider": event.provider,
+            "channel_id": event.channel_id,
+            # Preserve the Twitch legacy envelope contract: older EventSub
+            # fixtures may carry broadcaster scope only in channel_id. Never
+            # infer account identity for other providers.
+            "account_id": (
+                event.account_id
+                if event.account_id is not None
+                else (event.channel_id if event.provider == "twitch" else None)
+            ),
+            "actor_id": event.actor_id,
+            # Carry the canonical shared identity contract into execution.
+            # Unlike the compatibility account_id above, this is present only
+            # when the event supplied an authoritative account_id and actor_id.
+            "actor_identity": (
+                {
+                    "provider": event.actor_identity.provider,
+                    "platform": event.actor_identity.platform,
+                    "account_id": event.actor_identity.account_id,
+                    "actor_id": event.actor_identity.user_id,
+                    "key": event.actor_identity.key,
+                }
+                if event.actor_identity is not None else None
+            ),
+            "occurred_at": event.occurred_at,
+            "delivery_id": event.delivery_id,
+        }
+        matches: list[tuple[str, ExecutionContext]] = []
+        for action in definitions:
+            if not isinstance(action, Mapping) or action.get("enabled") is not True:
+                continue
+            options = action.get("options")
+            action_id = action.get("id")
+            if (not isinstance(options, Mapping) or options.get("enabled") is not True
+                    or not isinstance(action_id, str) or not action_id):
+                continue
+            triggers = action.get("triggers", [])
+            if not isinstance(triggers, list):
+                continue
+            matched_trigger_types = sorted({
+                trigger.get("type") for trigger in triggers
+                if isinstance(trigger, Mapping) and trigger.get("enabled") is True
+                and self._matches(trigger, event)
+            })
+            if matched_trigger_types:
+                action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
+                if event.event_type == "global.variable.changed":
+                    # Preserve the typed JSON values from the validated global
+                    # store; do not stringify or synthesize missing old values.
+                    global_fields = {
+                        "globalVariableName": event.data.get("name"),
+                        "globalVariableScope": event.data.get("scope"),
+                        "globalVariableOperation": event.data.get("operation"),
+                        "globalVariablePersisted": event.data.get("persisted"),
+                        "globalVariableOldValue": event.data.get("old_value"),
+                        "globalVariableNewValue": event.data.get("new_value"),
+                        "globalVariableUserIdentity": event.data.get("user_identity"),
+                    }
+                    global_argument_sources = {
+                        "globalVariableName": "name",
+                        "globalVariableScope": "scope",
+                        "globalVariableOperation": "operation",
+                        "globalVariablePersisted": "persisted",
+                        "globalVariableOldValue": "old_value",
+                        "globalVariableNewValue": "new_value",
+                        "globalVariableUserIdentity": "user_identity",
+                    }
+                    action_arguments.update({
+                        key: global_fields[key] for key, source in global_argument_sources.items()
+                        if source in event.data
+                    })
+                    # Preserve historical Core trigger variable names as aliases.
+                    legacy_fields = {
+                        "global.name": event.data.get("name"),
+                        "global.persisted": event.data.get("persisted"),
+                        "global.lastWrite": event.occurred_at,
+                    }
+                    if "new_value" in event.data:
+                        legacy_fields["global.value"] = event.data.get("new_value")
+                        legacy_fields["global.newValue"] = event.data.get("new_value")
+                    if "old_value" in event.data:
+                        legacy_fields["global.oldValue"] = event.data.get("old_value")
+                    if isinstance(event.data.get("user_identity"), Mapping):
+                        legacy_identity = event.data["user_identity"]
+                        if legacy_identity.get("actor_id") is not None:
+                            legacy_fields["global.userId"] = legacy_identity["actor_id"]
+                        if legacy_identity.get("platform") is not None:
+                            legacy_fields["global.userType"] = legacy_identity["platform"]
+                    action_arguments.update(legacy_fields)
+                if event.provider == "obs":
+                    obs_identity = {
+                        "obsConnectionId": event.data.get("connection_id"),
+                        "obsEventName": event.data.get("event_name") or event.data.get("obs_event_name"),
+                        "obsEventIntent": event.data.get("event_intent"),
+                        "obsSceneName": event.data.get("scene_name"),
+                        "obsSceneUuid": event.data.get("scene_uuid"),
+                        "obsPreviousSceneName": event.data.get("previous_scene_name"),
+                        "obsVendorName": event.data.get("vendor_name"),
+                        "obsVendorEventType": event.data.get("vendor_event_type"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in obs_identity.items()
+                        if (isinstance(value, str) and value)
+                        or (key == "obsEventIntent" and type(value) is int and value >= 0)
+                    })
+                    if isinstance(event.data.get("obs_event"), Mapping):
+                        flattened_obs = event.data["obs_event"]
+                        action_arguments["obsEventData"] = dict(flattened_obs)
+                        # Streamer.bot exposes generic OBS event properties as
+                        # individual obsEvent.* variables, not only a nested map.
+                        action_arguments.update({
+                            f"obsEvent.{key}": value
+                            for key, value in flattened_obs.items()
+                            if isinstance(key, str) and key and not key.startswith("obsEvent.")
+                        })
+                    if isinstance(event.data.get("vendor_data"), Mapping):
+                        action_arguments["obsVendorData"] = dict(event.data["vendor_data"])
+                if event.event_type == "channel.chat.message":
+                    # EventSub v1 supplies a bounded subset of the documented
+                    # TwitchChat/TwitchBroadcaster/TwitchUser contracts. Values
+                    # that require local history or unavailable message parsing
+                    # are deliberately omitted rather than synthesized.
+                    raw_chat_roles = event.data.get("roles", [])
+                    allowed_chat_roles = {
+                        "broadcaster", "moderator", "vip", "subscriber", "founder",
+                    }
+                    # Never use Python's generic membership semantics on
+                    # untrusted role data: a string such as "moderator" would
+                    # otherwise be treated as a collection containing itself.
+                    chat_roles = (
+                        set(raw_chat_roles)
+                        if isinstance(raw_chat_roles, list)
+                        and len(raw_chat_roles) <= 16
+                        and all(isinstance(item, str) and item in allowed_chat_roles
+                                for item in raw_chat_roles)
+                        else set()
+                    )
+                    actor_id = event.data.get("user_id")
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    # EventSub chat must be scoped to the channel carried by
+                    # the normalized envelope. Do not project identity or
+                    # elevated roles when either numeric identity is malformed
+                    # or the payload's broadcaster conflicts with that scope.
+                    identity_valid = (
+                        isinstance(actor_id, str) and actor_id.isdigit() and len(actor_id) <= 32
+                        and isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                        and len(broadcaster_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    if not identity_valid:
+                        chat_roles.clear()
+                    if "broadcaster" in chat_roles and actor_id != broadcaster_id:
+                        chat_roles.discard("broadcaster")
+                    role = (
+                        4 if "broadcaster" in chat_roles else (
+                            3 if "moderator" in chat_roles else (2 if "vip" in chat_roles else 1)
+                        )
+                    ) if identity_valid else None
+                    chat_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name") if identity_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if identity_valid else None,
+                        "broadcastUserId": broadcaster_id if identity_valid else None,
+                        "user": (event.data.get("user_name") or event.data.get("user")) if identity_valid else None,
+                        "userName": event.data.get("user_login") if identity_valid else None,
+                        "userId": actor_id if identity_valid else None,
+                        "userType": "twitch" if identity_valid else None,
+                        "internal": False,
+                        "msgId": event.data.get("message_id"),
+                        "message": event.data.get("message"),
+                        "rawInput": event.data.get("message"),
+                        "role": role,
+                        "color": event.data.get("color"),
+                        "firstMessage": event.data.get("first_message"),
+                        "bits": event.data.get("bits"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in chat_identity.items()
+                        if (isinstance(value, str) and value)
+                        or (key in {"internal", "firstMessage"} and type(value) is bool)
+                        or (key in {"role", "bits"} and type(value) is int and value >= 0)
+                    })
+                elif event.event_type == "channel.follow":
+                    # Streamer.bot exposes TwitchBroadcaster and TwitchUser
+                    # common identity variables on follow triggers. Populate
+                    # only fields supplied and validated by EventSub; do not
+                    # invent affiliation, subscription or moderation state.
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    actor_id = event.data.get("user_id")
+                    broadcaster_valid = (
+                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                        and len(broadcaster_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    actor_valid = (
+                        isinstance(actor_id, str) and actor_id.isdigit()
+                        and len(actor_id) <= 32
+                    )
+                    follow_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
+                        "broadcastUserId": broadcaster_id if broadcaster_valid else None,
+                        "user": event.data.get("user_name") if actor_valid and broadcaster_valid else None,
+                        "userName": event.data.get("user_login") if actor_valid and broadcaster_valid else None,
+                        "userId": actor_id if actor_valid and broadcaster_valid else None,
+                        "userType": "twitch" if actor_valid and broadcaster_valid else None,
+                    }
+                    action_arguments.update({
+                        key: value for key, value in follow_identity.items()
+                        if isinstance(value, str) and value
+                    })
+                elif event.event_type in {
+                    "channel.subscribe", "channel.subscription.gift",
+                    "channel.subscription.message", "channel.subscription.end",
+                }:
+                    # Subscription EventSub records identify the broadcaster
+                    # and, where Twitch supplies one, the subscriber/gifter.
+                    # Anonymous gifts intentionally expose no fabricated user.
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    actor_id = event.data.get("user_id")
+                    broadcaster_valid = (
+                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                        and len(broadcaster_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    actor_valid = (
+                        isinstance(actor_id, str) and actor_id.isdigit()
+                        and len(actor_id) <= 32
+                    )
+                    subscription_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
+                        "broadcastUserId": broadcaster_id if broadcaster_valid else None,
+                        "user": event.data.get("user_name") if actor_valid and broadcaster_valid else None,
+                        "userName": event.data.get("user_login") if actor_valid and broadcaster_valid else None,
+                        "userId": actor_id if actor_valid and broadcaster_valid else None,
+                        "userType": "twitch" if actor_valid and broadcaster_valid else None,
+                    }
+                    action_arguments.update({
+                        key: value for key, value in subscription_identity.items()
+                        if isinstance(value, str) and value
+                    })
+                    # Expose only page-local subscription values that are
+                    # directly represented by the validated EventSub payload.
+                    # Twitch tier codes are translated to the documented
+                    # Streamer.bot labels; no Prime status is inferred.
+                    subscription_fields: dict[str, Any] = {}
+                    tier = event.data.get("tier")
+                    tier_labels = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}
+                    if isinstance(tier, str) and tier in tier_labels:
+                        subscription_fields["tier"] = tier_labels[tier]
+                    # The subscriber is the event actor for subscribe,
+                    # resubscription-message and subscription-end records.
+                    # Gift notifications identify the gifter, not a recipient,
+                    # so subscriber-state variables must not be assigned there.
+                    if event.event_type in {
+                        "channel.subscribe", "channel.subscription.message",
+                        "channel.subscription.end",
+                    } and isinstance(tier, str) and tier in tier_labels:
+                        subscription_fields["subscriptionTier"] = int(tier)
+                        subscription_fields["isSubscribed"] = (
+                            event.event_type != "channel.subscription.end"
+                        )
+                        months_subscribed = event.data.get("cumulative_months")
+                        if type(months_subscribed) is int and months_subscribed >= 0:
+                            subscription_fields["monthsSubscribed"] = months_subscribed
+                    if event.event_type == "channel.subscription.gift":
+                        anonymous = event.data.get("is_anonymous")
+                        gifts = event.data.get("total")
+                        cumulative_gifts = event.data.get("cumulative_total")
+                        if type(anonymous) is bool:
+                            subscription_fields["anonymous"] = anonymous
+                        if type(gifts) is int and gifts >= 1:
+                            subscription_fields["totalGifts"] = gifts
+                        if type(cumulative_gifts) is int and cumulative_gifts >= 0:
+                            subscription_fields["totalSubsGifted"] = cumulative_gifts
+                    elif event.event_type == "channel.subscription.message":
+                        streak = event.data.get("streak_months")
+                        cumulative = event.data.get("cumulative_months")
+                        duration = event.data.get("duration_months")
+                        message = event.data.get("message")
+                        if type(streak) is int and streak >= 0:
+                            subscription_fields["monthStreak"] = streak
+                        if type(cumulative) is int and cumulative >= 1:
+                            subscription_fields["cumulative"] = cumulative
+                        if type(duration) is int and duration >= 1:
+                            subscription_fields["multiMonthDuration"] = duration
+                            subscription_fields["isMultiMonth"] = duration > 1
+                        if isinstance(message, Mapping) and isinstance(message.get("text"), str):
+                            subscription_fields["message"] = message["text"]
+                            subscription_fields["rawInput"] = message["text"]
+                    action_arguments.update(subscription_fields)
+                elif event.event_type == "channel.ad_break.begin":
+                    # Ad-break EventSub identifies the broadcaster and may
+                    # identify the user who requested the break. Do not
+                    # synthesize requester identity when Twitch omits it.
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    requester_id = event.data.get("requester_user_id")
+                    broadcaster_valid = (
+                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                        and len(broadcaster_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    requester_valid = (
+                        isinstance(requester_id, str) and requester_id.isdigit()
+                        and len(requester_id) <= 32
+                    )
+                    ad_break_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
+                        "broadcastUserId": broadcaster_id if broadcaster_valid else None,
+                        "user": event.data.get("requester_user_name") if requester_valid and broadcaster_valid else None,
+                        "userName": event.data.get("requester_user_login") if requester_valid and broadcaster_valid else None,
+                        "userId": requester_id if requester_valid and broadcaster_valid else None,
+                        "userType": "twitch" if requester_valid and broadcaster_valid else None,
+                        "duration": event.data.get("duration_seconds"),
+                        "startedAt": event.data.get("started_at"),
+                        "isAutomatic": event.data.get("is_automatic"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in ad_break_identity.items()
+                        if (isinstance(value, str) and value)
+                        or (key == "duration" and type(value) is int and 0 <= value <= 86400)
+                        or (key == "isAutomatic" and type(value) is bool)
+                    })
+                elif event.event_type in {"stream.online", "stream.offline"}:
+                    # Stream lifecycle events identify the broadcaster and
+                    # carry the original stream metadata. They do not identify
+                    # a viewer actor, so only broadcaster/stream fields apply.
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    broadcaster_valid = (
+                        isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                        and len(broadcaster_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    stream_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name") if broadcaster_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if broadcaster_valid else None,
+                        "broadcastUserId": broadcaster_id if broadcaster_valid else None,
+                        "streamId": event.data.get("id"),
+                        "streamType": event.data.get("type"),
+                        "startedAt": event.data.get("started_at"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in stream_identity.items()
+                        if isinstance(value, str) and value
+                    })
+                elif event.event_type == "channel.raid":
+                    # Incoming raids use the same common Twitch identity
+                    # variables, with the destination as broadcaster and the
+                    # source channel as the event user. The legacy trigger's
+                    # page-local variable is the validated viewer count.
+                    destination_id = event.data.get("to_broadcaster_user_id")
+                    source_id = event.data.get("from_broadcaster_user_id")
+                    destination_valid = (
+                        isinstance(destination_id, str) and destination_id.isdigit()
+                        and len(destination_id) <= 32
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == destination_id
+                    )
+                    source_valid = (
+                        isinstance(source_id, str) and source_id.isdigit()
+                        and len(source_id) <= 32
+                    )
+                    raid_identity = {
+                        "broadcastUser": event.data.get("to_broadcaster_user_name") if destination_valid else None,
+                        "broadcastUserName": event.data.get("to_broadcaster_user_login") if destination_valid else None,
+                        "broadcastUserId": destination_id if destination_valid else None,
+                        "user": event.data.get("from_broadcaster_user_name") if source_valid and destination_valid else None,
+                        "userName": event.data.get("from_broadcaster_user_login") if source_valid and destination_valid else None,
+                        "userId": source_id if source_valid and destination_valid else None,
+                        "userType": "twitch" if source_valid and destination_valid else None,
+                        "viewers": event.data.get("viewers"),
+                    }
+                    action_arguments.update({
+                        key: value for key, value in raid_identity.items()
+                        if (isinstance(value, str) and value)
+                        or (key == "viewers" and type(value) is int and value >= 0)
+                    })
+                elif event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+                    # Reward-redemption pages declare TwitchBroadcaster and
+                    # TwitchUser common identity plus reward-specific fields.
+                    # EventSub v1 supplies identity, redemption text/status,
+                    # timestamp and reward definition, but not Streamer.bot's
+                    # historical counters or all reward configuration fields.
+                    reward = event.data.get("reward")
+                    if isinstance(reward, Mapping):
+                        actor_id = event.data.get("user_id")
+                        broadcaster_id = event.data.get("broadcaster_user_id")
+                        identity_valid = (
+                            isinstance(actor_id, str) and actor_id.isdigit() and len(actor_id) <= 32
+                            and isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                            and len(broadcaster_id) <= 32
+                            and isinstance(event.channel_id, str)
+                            and event.channel_id == broadcaster_id
+                        )
+                        reward_identity = {
+                            "rewardId": reward.get("id"),
+                            "rewardName": reward.get("title"),
+                            "rewardPrompt": reward.get("prompt"),
+                            "rewardCost": reward.get("cost"),
+                            "redemptionId": event.data.get("redemption_id"),
+                            "rewardStatus": event.data.get("status"),
+                            "rawInput": event.data.get("user_input"),
+                            "broadcastUser": event.data.get("broadcaster_user_name") if identity_valid else None,
+                            "broadcastUserName": event.data.get("broadcaster_user_login") if identity_valid else None,
+                            "broadcastUserId": broadcaster_id if identity_valid else None,
+                            "user": event.data.get("user_name") if identity_valid else None,
+                            "userName": event.data.get("user_login") if identity_valid else None,
+                            "userId": actor_id if identity_valid else None,
+                            "userType": "twitch" if identity_valid else None,
+                        }
+                        action_arguments.update({
+                            key: value for key, value in reward_identity.items()
+                            if (isinstance(value, str) and value)
+                            or (key == "rewardCost" and type(value) is int and value >= 0)
+                        })
+                if event.event_type in {"quote.added", "quote.shown"}:
+                    quote = event.data.get("quote")
+                    if not isinstance(quote, Mapping):
+                        continue
+                    action_arguments.update({
+                        "quote": quote.get("text", ""),
+                        "quoteId": str(quote.get("id", "")),
+                        "quoteUserId": quote.get("author_id", ""),
+                        "quoteUser": quote.get("author", ""),
+                        "quotePlatform": quote.get("platform", ""),
+                        "quoteGame": quote.get("game", ""),
+                        "quoteTime": quote.get("timestamp", ""),
+                    })
+                matches.append((action_id, ExecutionContext(arguments=action_arguments)))
+
+        key = event.deduplication_key
+        if key is not None and matches:
+            # Reserve the complete set atomically. Evict only committed history;
+            # never evict a claim while its queue admission is still in flight.
+            claimed: list[tuple[str, ExecutionContext]] = []
+            with self._seen_lock:
+                candidates = [
+                    (action_id, context,
+                     json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":")))
+                    for action_id, context in matches
+                ]
+                new_keys = [claim_key for _, _, claim_key in candidates if claim_key not in self._seen]
+                while len(self._seen) + len(new_keys) > self.max_seen_deliveries:
+                    evictable = next((item for item in self._seen if item not in self._inflight), None)
+                    if evictable is None:
+                        raise RuntimeError("Provider delivery claim capacity is temporarily exhausted.")
+                    del self._seen[evictable]
+                for action_id, context, claim_key in candidates:
+                    if claim_key in self._seen:
+                        self._seen.move_to_end(claim_key)
+                        continue
+                    self._seen[claim_key] = None
+                    self._inflight.add(claim_key)
+                    claimed.append((action_id, context))
+            matches = claimed
+        return matches
+
+    def commit_claim(self, event: NormalizedEvent, action_id: str) -> None:
+        """Make a successful queue-admission claim eligible for bounded LRU eviction."""
+        claim_key = self._claim_key(event, action_id)
+        if claim_key is None:
+            return
+        with self._seen_lock:
+            self._inflight.discard(claim_key)
+            if claim_key in self._seen:
+                self._seen.move_to_end(claim_key)
+
+    @staticmethod
+    def _claim_key(event: NormalizedEvent, action_id: str) -> str | None:
+        if not isinstance(event, NormalizedEvent) or not isinstance(action_id, str) or not action_id:
+            return None
+        key = event.deduplication_key
+        if key is None:
+            return None
+        return json.dumps([key, action_id], ensure_ascii=False, separators=(",", ":"))
+
+    def release_claim(self, event: NormalizedEvent, action_id: str) -> None:
+        """Release one delivery/action claim when queue admission did not succeed."""
+        claim_key = self._claim_key(event, action_id)
+        if claim_key is None:
+            return
+        with self._seen_lock:
+            self._inflight.discard(claim_key)
+            self._seen.pop(claim_key, None)
