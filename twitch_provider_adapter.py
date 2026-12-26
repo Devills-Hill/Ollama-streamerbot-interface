@@ -1545,9 +1545,14 @@ class NativeTwitchProviderAdapter:
             page = self.list_custom_reward_redemptions_page(
                 reward_id, status=state, first=1, redemption_id=redemption_id,
             )
-            matches = [item for item in page["redemptions"] if item["id"] == redemption_id]
-            if len(matches) > 1:
+            records = page.get("redemptions") if isinstance(page, dict) else None
+            if not isinstance(records, list) or any(
+                    not isinstance(item, dict) or item.get("id") != redemption_id
+                    for item in records):
+                raise ConnectionError("Twitch redemption recovery returned a mismatched identity.")
+            if len(records) > 1:
                 raise ConnectionError("Twitch returned duplicate redemption records.")
+            matches = records
             if matches:
                 confirmed = state.lower()
                 self._redemption_status_store.record_confirmed_status(
