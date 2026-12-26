@@ -5869,3 +5869,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native Action identity ambiguity fencing
 - Native event dispatch now excludes every action definition whose ID is duplicated in the captured snapshot. This keeps trigger matching and execution resolution bound to one unambiguous definition and prevents a matching row from accidentally dispatching a different row sharing its ID.
 - Added a service regression confirming ambiguous definitions produce no jobs and consume no delivery claims. Test added; not executed.
+
+
+## 2026-12-26 — Native Action claim finalization failure safety
+- Queue admission and delivery-claim finalization are now treated as separate outcomes. If a durable job has already been admitted but claim finalization raises, the current delivery claim is retained rather than released; releasing it could allow a provider retry to enqueue a duplicate job. Unattempted claims are still released.
+- Added a regression that injects claim-finalization failure after admission and verifies a retry does not enqueue a duplicate. Test added; not executed.
