@@ -3799,8 +3799,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         compatibility_account_id = None
         compatibility_requires_id = False
         if provider_scope is not None:
-            if (source.casefold() != "streamerbot"
-                    or type(provider_scope) is not dict
+            if (type(provider_scope) is not dict
                     or set(provider_scope) != {"provider", "account_id"}
                     or provider_scope.get("provider") != "streamerbot"
                     or not isinstance(provider_scope.get("account_id"), str)

@@ -5189,7 +5189,7 @@ if __name__ == "__main__":
 class CompatibilityDeduplicationScopeTests(unittest.TestCase):
     def test_compatibility_admission_preserves_trusted_scope_outside_payload(self):
         from provider_contracts import NormalizedEvent
-        runtime, adapter = CompatibilityEventAdmissionTests._runtime_and_adapter()
+        runtime, adapter = CompatibilityProviderEventAdmissionTests._runtime_and_adapter()
         payload = {
             "eventId": "sb-event-17",
             "meta": {"provider": "streamerbot", "account_id": "spoofed", "delivery_id": "fake"},
@@ -5228,7 +5228,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
 
     def test_compatibility_without_event_id_is_never_fingerprint_deduplicated(self):
         from provider_contracts import NormalizedEvent
-        runtime, adapter = CompatibilityEventAdmissionTests._runtime_and_adapter()
+        runtime, adapter = CompatibilityProviderEventAdmissionTests._runtime_and_adapter()
         event = NormalizedEvent(
             provider="streamerbot", platform="unknown",
             account_id=adapter.identity.account_id, channel_id=None,

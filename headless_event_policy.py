@@ -15083,7 +15083,8 @@ def stable_event_key(
         # provider-controlled payload metadata. Otherwise use matching-provider
         # account metadata, never a channel/resource ID.
         raw_account_id = meta.get("account_id")
-        if (isinstance(raw_account_id, str) and raw_account_id.strip()
+        if (provider_account_id is None
+                and isinstance(raw_account_id, str) and raw_account_id.strip()
                 and len(raw_account_id.strip()) <= 256):
             provider_account_id = raw_account_id.strip()
     if provider_account_id is not None:
