@@ -1,3 +1,7 @@
+## 2026-12-26 — P3 subscription trigger page-local variables (implemented, untested)
+
+The native router now maps the validated subscription tier to the documented Streamer.bot tier label for subscribe, gift, resubscription-message and subscription-end events. Gift events expose anonymous state, gift count and cumulative gifted count only when those EventSub values are present. Resubscription-message events expose streak/cumulative months, multi-month duration/state and message text only when present and type-validated by normalization. No recipient-list expansion, Prime inference, system-message fabrication, hidden streak-sharing state or multi-month tenure is synthesized. Commit: f6ec22285e2d68f4c292c4d2ca2651f89a13d118. Implemented — untested; runtime variable visibility and exact Twitch payload acceptance remain open.
+
 ## Incoming raid trigger reconciliation update — 2026-12-26
 
 The existing incoming `channel.raid` normalizer already validates source/destination channel IDs, logins/display names and bounded non-negative viewer count. The router now maps those fields into the documented `TwitchBroadcaster`/`TwitchUser` common identity arguments and exposes the page-local `viewers` value. No inferred account status is supplied. Implementation commit: `637b6f59705d112d080d1452023b24fdd9cd553e`. Implemented — untested; runtime variable visibility remains unverified.
