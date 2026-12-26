@@ -1500,6 +1500,8 @@ class TwitchEventSubWebSocketClient:
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
+        self._last_handoff_error = ""
+        self._handoff_failure_count = 0
         self._notification_admitted = 0
         self._notification_rejected = 0
         self._notification_callback_errors = 0
@@ -1709,6 +1711,15 @@ class TwitchEventSubWebSocketClient:
         worker = self._thread
         worker_alive = bool(worker and worker.is_alive())
         state = self.state
+        with self._status_lock:
+            handoff_error = self._last_handoff_error
+            handoff_failures = self._handoff_failure_count
+            optional_status = {
+                name: dict(value) for name, value in self.optional_subscription_status.items()
+                if isinstance(name, str) and isinstance(value, dict)
+            }
+            broadcaster_status = self.broadcaster_subscriptions_status
+            broadcaster_error = self.broadcaster_subscriptions_error
         if close_failures:
             shutdown_detail = "socket_close_failed"
         elif pending or (registered_sockets and self._stop.is_set()):
@@ -1728,6 +1739,11 @@ class TwitchEventSubWebSocketClient:
             "socket_close_error": close_failures[0][1] if close_failures else "",
             # Keep the full bounded set of failure classes: the legacy single\n            # value remains for compatibility, but must not hide independent\n            # socket failures from operator-facing diagnostics.\n            "socket_close_error_types": sorted({failure for _, failure in close_failures})[:16],
             "shutdown_detail": shutdown_detail,
+            "last_handoff_error": handoff_error,
+            "handoff_failure_count": handoff_failures,
+            "optional_subscription_status": optional_status,
+            "broadcaster_subscriptions_status": broadcaster_status,
+            "broadcaster_subscriptions_error": broadcaster_error,
         }
 
     def _connect(self, url):
@@ -2280,6 +2296,8 @@ class TwitchEventSubWebSocketClient:
                     # already started closing this socket, it observes that
                     # in-flight attempt and does not issue a duplicate close.
                     self._retire_socket(old)
+                    with self._status_lock:
+                        self._last_handoff_error = ""
                     self._set_state("connected")
                     backoff = 1.0
                     next_url = EVENTSUB_URL
@@ -2294,12 +2312,17 @@ class TwitchEventSubWebSocketClient:
                 except TwitchEventSubAuthenticationError:
                     self._set_state("authorization_error")
                     self._request_stop()
-                except Exception:
+                except Exception as exc:
+                    # Keep only the exception class: provider text may contain
+                    # credentials or other sensitive response details.
+                    with self._status_lock:
+                        self._last_handoff_error = type(exc).__name__[:80]
+                        self._handoff_failure_count += 1
                     # A failed handoff must not escape the worker thread. Drop
                     # the old session and fall back to a fresh session URL.
                     # This restores transport availability, not lost events.
                     if not self._stop.is_set():
-                        self._set_state("reconnecting")
+                        self._set_state("reconnecting", "EventSub handoff failed: " + type(exc).__name__[:80])
                         next_url = EVENTSUB_URL
                         self._wait(min(30.0, backoff) + random.random() * 0.25)
                         backoff = min(30.0, backoff * 2)
@@ -2307,6 +2330,9 @@ class TwitchEventSubWebSocketClient:
                     # Fatal failures from injected socket/session integrations
                     # are still isolated to this attempt. Never expose their
                     # text in status diagnostics or strand the worker.
+                    with self._status_lock:
+                        self._last_handoff_error = type(sys.exc_info()[1]).__name__[:80]
+                        self._handoff_failure_count += 1
                     if not self._stop.is_set():
                         self._set_state("reconnecting", "EventSub handoff integration failed.")
                         next_url = EVENTSUB_URL
