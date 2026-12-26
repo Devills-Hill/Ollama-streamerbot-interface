@@ -1814,6 +1814,11 @@ class TwitchEventSubWebSocketClient:
         """Publish a connected socket unless shutdown has already begun."""
         with self._socket_lock:
             if self._stop.is_set():
+                # A connect can finish after stop() has taken its socket
+                # snapshot. Still claim ownership so the worker's finally
+                # block can retire this late socket instead of leaking it.
+                if not any(item is sock for item in self._sockets):
+                    self._sockets.append(sock)
                 return False
             self._socket = sock
             if not any(item is sock for item in self._sockets):
