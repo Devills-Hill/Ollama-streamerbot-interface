@@ -1285,7 +1285,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     f"({type(exc).__name__})."
                 )
             else:
-                if removed or self.provider_registry.get(registered_identity) is None:
+                if removed or (registered_identity is not None and self.provider_registry.get(registered_identity) is None):
                     self.provider_adapter = None
                     self.connection = None
                 else:
