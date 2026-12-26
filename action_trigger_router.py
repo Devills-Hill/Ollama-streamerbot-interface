@@ -58,6 +58,14 @@ def _valid_obs_identifier(value: Any, *, maximum: int = 256) -> bool:
     )
 
 
+def _valid_obs_property_key(value: Any) -> bool:
+    return (
+        type(value) is str and 1 <= len(value) <= 128
+        and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", value, flags=re.ASCII))
+        and not value.startswith("obsEvent.")
+    )
+
+
 def _valid_obs_event_value(value: Any) -> bool:
     """OBS event filters support bounded JSON scalar values with exact types."""
     if type(value) is str:
@@ -726,11 +734,17 @@ class NativeActionTriggerRouter:
                         action_arguments["obsEventData"] = dict(flattened_obs)
                         # Streamer.bot exposes generic OBS event properties as
                         # individual obsEvent.* variables, not only a nested map.
-                        action_arguments.update({
-                            f"obsEvent.{key}": value
-                            for key, value in flattened_obs.items()
-                            if isinstance(key, str) and key and not key.startswith("obsEvent.")
-                        })
+                        # Keep the flat template namespace scalar-only and
+                        # bounded. Structured values remain available through
+                        # obsEventData without creating arbitrary template paths.
+                        flattened_count = 0
+                        for key, value in flattened_obs.items():
+                            if flattened_count >= 128:
+                                break
+                            if not _valid_obs_property_key(key) or not _valid_obs_event_value(value):
+                                continue
+                            action_arguments[f"obsEvent.{key}"] = value
+                            flattened_count += 1
                     if isinstance(event.data.get("vendor_data"), Mapping):
                         action_arguments["obsVendorData"] = dict(event.data["vendor_data"])
                 if event.event_type == "channel.chat.message":
