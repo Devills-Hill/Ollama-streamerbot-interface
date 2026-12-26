@@ -1152,3 +1152,5 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 **2026-12-26 EventSub history filtering contract:** Recovery search spans family, event type, reason, outcome and provenance and composes with scope/date/source/outcome filters. CSV/JSON export the exact searched result set; JSON includes the search query and the dashboard reports matching record count.
 
 - EventSub recovery history family/event filters compose with source, date, outcome and text search. Event choices are constrained by selected family; changing family clears the event selection. CSV/JSON records and export naming reflect the active family/event selection and serialize the same filtered entries.
+
+- Recovery history sorting supports newest/oldest timestamp, longest/shortest valid duration and highest/lowest attempt. Missing numeric values sort after known values; timestamp provides deterministic tie-breaking. Sorting changes presentation order only and does not change the active filtered record set; JSON export preserves displayed order and declares sort mode.
