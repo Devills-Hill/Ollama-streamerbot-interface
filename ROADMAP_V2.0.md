@@ -1,3 +1,7 @@
+## 2026-12-26 — Prevent duplicate per-event Twitch retry clicks
+- Event-level retry controls now disable while that subscription is already running or has a manual retry queued, with explicit button labels for both states. Exhausted retries remain manually actionable. Extended the dashboard contract regression.
+- Tests not run.
+
 ## 2026-12-26 — Twitch per-event retry lifecycle visibility
 - Improved optional EventSub event rows to distinguish scheduled, manually queued, running and exhausted recovery states. Scheduled/manual retries now show an explicit next-retry countdown, and in-progress/exhausted states include operator guidance. Added a focused dashboard contract regression.
 - Tests not run.
