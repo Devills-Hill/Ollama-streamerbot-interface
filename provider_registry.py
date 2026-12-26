@@ -98,13 +98,20 @@ class ProviderRegistry:
         )
         return error
 
-    def _lifecycle_operation(self, identity: ProviderIdentity, operation: str) -> None:
+    def _lifecycle_operation(
+        self, identity: ProviderIdentity, operation: str, *,
+        expected_shutdown_generation: int | None = None,
+    ) -> None:
         key = self._key(identity)
         with self._lock:
             adapter = self._adapters.get(key)
             lifecycle_lock = self._lifecycle_locks.get(key)
             observed_shutdown_generation = self._shutdown_generation
-            if operation == "connect" and self._shutdown_active:
+            if operation == "connect" and (
+                self._shutdown_active
+                or (expected_shutdown_generation is not None
+                    and expected_shutdown_generation != observed_shutdown_generation)
+            ):
                 raise RuntimeError("Provider registry shutdown is in progress; reconnect is blocked.")
         if adapter is None or lifecycle_lock is None:
             raise KeyError("Provider adapter is not registered.")
@@ -594,11 +601,22 @@ class ProviderRegistry:
         return tuple(snapshots)
 
     def connect_all(self) -> dict[ProviderIdentity, str]:
-        identities = self.snapshot()
+        # Bind the whole startup pass to the generation visible when it began.
+        # A shutdown that starts and finishes before a later account is visited
+        # must still invalidate that queued bulk-start request.
+        with self._lock:
+            startup_generation = self._shutdown_generation
+            if self._shutdown_active:
+                identities = ()
+            else:
+                identities = tuple(self._identities.values())
         results: dict[ProviderIdentity, str] = {}
         for identity in identities:
             try:
-                self.connect(identity)
+                self._lifecycle_operation(
+                    identity, "connect",
+                    expected_shutdown_generation=startup_generation,
+                )
                 results[identity] = "started"
             except KeyError:
                 results[identity] = "failed:NotRegistered"
