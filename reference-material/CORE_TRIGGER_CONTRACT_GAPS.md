@@ -333,3 +333,8 @@ The authenticated watcher outbox now has a read-only export endpoint returning a
 ### Watcher portable outbox export verification (2026-12-26)
 
 Implemented `NativeActionFileWatcherScheduler.verify_outbox_export()` and authenticated POST `/api/v1/actions/file-watchers/outbox/export/verify`. The verifier is independent of the live scheduler state and rejects malformed/oversized exports, duplicate identities, invalid record status metadata, inconsistent counts/revisions and checksum mismatches. It returns only verification metadata and does not import or alter watcher state. A valid checksum is not a trusted signature or proof of provenance. Safe restore, cross-ledger reconciliation, retention and deletion remain unimplemented. Untested; no builds/runtime checks.
+
+
+### Watcher outbox evidence UI (2026-12-26)
+
+Added dashboard controls for selecting and verifying a portable watcher outbox export, displaying validation metadata, and downloading the current outbox snapshot. Verification is read-only and does not import data or alter the active ledger. The UI explicitly distinguishes checksum integrity from exporter authenticity and instructs operators to retain copies outside the local runtime failure domain. No restore/reconciliation/retention/deletion/replay behavior is exposed. No tests/builds/compilation/browser checks were run.
