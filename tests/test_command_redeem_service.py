@@ -25,6 +25,39 @@ def valid_profile(**updates):
 
 
 class NativeDispatchServiceTests(unittest.TestCase):
+    def test_twitch_status_update_is_persisted_without_dispatching_redeem(self):
+        from twitch_redemption_status import TwitchRedemptionStatusStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "redemptions.json")
+            service = NativeDispatchService()
+            context = {
+                "channel": "123", "provider_redemption_id": "redemption-1",
+                "status": "fulfilled", "updated_at": "2026-12-26T10:00:00Z",
+            }
+            reward = {"id": "456"}
+            self.assertEqual(service.sync_twitch_reward_status(
+                "eventsub-update-1", reward, context, store),
+                (True, "status_synchronized"))
+            self.assertEqual(service.queue.size, 0)
+            self.assertEqual(store.get("123", "redemption-1")["status"], "fulfilled")
+            self.assertEqual(service.sync_twitch_reward_status(
+                "eventsub-update-1", reward, context, store),
+                (False, "duplicate"))
+
+    def test_twitch_status_update_rejects_creation_status(self):
+        from twitch_redemption_status import TwitchRedemptionStatusStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "redemptions.json")
+            service = NativeDispatchService()
+            self.assertEqual(service.sync_twitch_reward_status(
+                "eventsub-update-2", {"id": "456"},
+                {"channel": "123", "provider_redemption_id": "r",
+                 "status": "unfulfilled"}, store),
+                (False, "invalid_redemption_update"))
+            self.assertEqual(store.snapshot()["revision"], 0)
+
     def test_durable_delivery_claim_suppresses_replay_after_service_restart(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "dedupe.json"
