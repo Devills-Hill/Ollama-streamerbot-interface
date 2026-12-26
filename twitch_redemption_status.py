@@ -240,6 +240,34 @@ class TwitchRedemptionStatusStore:
             self._write(data)
             return "reconciled"
 
+    def record_confirmed_status(self, *, broadcaster_id: str, redemption_id: str,
+                                reward_id: str, status: str, updated_at: str) -> str:
+        """Persist a state only after Helix confirms its exact redemption identity."""
+        for value in (broadcaster_id, redemption_id, reward_id):
+            if not self._identity(value):
+                raise ValueError("A canonical redemption identity is required.")
+        if (not broadcaster_id.isdigit() or not reward_id.isdigit()
+                or type(status) is not str or status not in _STATUSES - {"unfulfilled"}):
+            raise ValueError("Confirmed redemption state is invalid.")
+        if (type(updated_at) is not str or len(updated_at) > 64
+                or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in updated_at)):
+            raise ValueError("Confirmed redemption timestamp is invalid.")
+        key = broadcaster_id + ":" + redemption_id
+        with self._guard():
+            data = self._read()
+            previous = data["redemptions"].get(key)
+            if previous is not None and previous["reward_id"] != reward_id:
+                raise ValueError("Redemption reward identity changed.")
+            if previous is not None and previous["status"] == status:
+                return "unchanged"
+            data["redemptions"][key] = {
+                "reward_id": reward_id, "status": status, "updated_at": updated_at,
+            }
+            data["redemptions"] = dict(list(data["redemptions"].items())[-self.max_redemptions:])
+            data["revision"] += 1
+            self._write(data)
+            return "recorded"
+
     def snapshot(self) -> dict[str, int]:
         with self._guard():
             data = self._read()
