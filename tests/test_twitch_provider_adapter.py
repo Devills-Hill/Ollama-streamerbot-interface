@@ -704,6 +704,35 @@ class NativeTwitchBroadcasterCapabilityIsolationTests(unittest.TestCase):
             self.assertEqual(states["channel.subscription"], "unknown")
 
 
+class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
+    def test_eventsub_diagnostics_are_bounded_and_allowlisted(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=Mock(), chat_sender=Mock(),
+            )
+            adapter._websocket.diagnostics.return_value = {
+                "state": "stopping",
+                "worker_alive": False,
+                "registered_socket_count": 0,
+                "pending_socket_close_count": 2,
+                "shutdown_detail": "socket_close_pending",
+                "secret": "must-not-escape",
+            }
+            result = adapter.diagnostics()
+            self.assertEqual(result, {
+                "transport": "eventsub",
+                "state": "stopping",
+                "worker_alive": False,
+                "registered_socket_count": 0,
+                "pending_socket_close_count": 2,
+                "shutdown_detail": "socket_close_pending",
+            })
+            adapter._websocket.diagnostics.return_value["pending_socket_close_count"] = 99999
+            self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
+
+
 class NativeTwitchAdapterShutdownPropagationTests(unittest.TestCase):
     def test_disconnect_raises_when_eventsub_worker_does_not_stop(self):
         with tempfile.TemporaryDirectory() as root:
