@@ -3902,6 +3902,35 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._handled_events += 1
         if source.casefold() == "twitch" and event_type.casefold() == "chatmessage":
             meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+            user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            message = data.get("message") if isinstance(data.get("message"), dict) else {}
+            if meta.get("provider") == "twitch":
+                account_id = meta.get("account_id")
+                if not isinstance(account_id, str) or not account_id.strip():
+                    account_id = None
+                actor_id = user.get("userId")
+                if not isinstance(actor_id, str) or not actor_id.strip():
+                    actor_id = None
+                try:
+                    self.native_action_service.dispatch_event(
+                        NormalizedEvent(
+                            provider="twitch", platform="twitch",
+                            event_type="channel.chat.message",
+                            channel_id=meta.get("channel_id") if isinstance(meta.get("channel_id"), str) else None,
+                            account_id=account_id, actor_id=actor_id,
+                            occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                            delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                            data={
+                                "message": message.get("text") if isinstance(message.get("text"), str) else "",
+                                "user_id": actor_id,
+                                "user_login": user.get("userLogin") if isinstance(user.get("userLogin"), str) else None,
+                                "user_name": user.get("userName") if isinstance(user.get("userName"), str) else None,
+                            },
+                        ),
+                        safety_check=lambda: self._native_action_safety_check(generation),
+                    )
+                except (TypeError, ValueError, PermissionError) as exc:
+                    self._log(f"Native chat action dispatch was blocked: {type(exc).__name__}.")
             message = data.get("message") if isinstance(data.get("message"), dict) else {}
             user = data.get("user") if isinstance(data.get("user"), dict) else {}
             if meta.get("provider") == "twitch":
