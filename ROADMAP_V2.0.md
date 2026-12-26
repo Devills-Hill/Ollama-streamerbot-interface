@@ -1,3 +1,6 @@
+## 2026-12-27 — Core JSON object path updates
+- Added `core.json.set-path`: creates missing intermediate object keys, updates a bounded JSON-compatible value on a copied object, preserves the source variable, and publishes structured update metadata. Integrated into persisted action types and the dashboard editor with regression contract coverage; tests not executed.
+
 ## 2026-12-27 — Points and membership action result integration
 - Points definition, balance, multiplier, leaderboard, mutation, group-award and transfer executors now publish structured results while retaining legacy variables. Results avoid exposing immutable user IDs; bulk operations report bounded counts and balances.
 - Membership-group clear and sub-counter get/increment also publish result objects. Fixed group multiplier result handling for get/set/remove operations.
