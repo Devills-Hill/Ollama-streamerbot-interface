@@ -81,6 +81,22 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                 broadcaster_id="123", redemption_id="unknown", reward_id="456",
                 status="fulfilled", updated_at="now"), "unknown")
 
+    def test_confirmed_helix_admin_status_is_persisted_and_rejects_reward_reassignment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            args = dict(broadcaster_id="123", redemption_id="r-1", reward_id="456",
+                        status="fulfilled", updated_at="2026-12-26T12:00:00+00:00")
+            self.assertEqual(store.record_confirmed_status(**args), "recorded")
+            self.assertEqual(store.record_confirmed_status(**args), "unchanged")
+            self.assertEqual(store.get("123", "r-1"), {
+                "reward_id": "456", "status": "fulfilled",
+                "updated_at": "2026-12-26T12:00:00+00:00",
+            })
+            with self.assertRaises(ValueError):
+                store.record_confirmed_status(**{**args, "reward_id": "789"})
+            with self.assertRaises(ValueError):
+                store.record_confirmed_status(**{**args, "status": "unfulfilled"})
+
     def test_add_state_is_not_accepted_as_an_update(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
