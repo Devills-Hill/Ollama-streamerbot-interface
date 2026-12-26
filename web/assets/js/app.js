@@ -8535,15 +8535,33 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
   const watcher={id:selectedId||("watcher-"+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))),
    name:el("file-watchers-name").value.trim(),path:el("file-watchers-path").value.trim(),
    filter:el("file-watchers-filter").value.trim(),enabled:el("file-watchers-enabled").checked};
-  try{const data=await api("/api/v1/actions/file-watchers/save",{method:"POST",body:JSON.stringify({watcher,expected_revision:revision})});
-   revision=data.revision;watchers=data.watchers;selectedId=watcher.id;render();select(selectedId);status("Watcher saved.");}
-  catch(error){status("Save failed: "+error.message+(error.status===409?" Reload the registry before retrying.":""));}
+  const submit=confirm_references=>api("/api/v1/actions/file-watchers/save",{method:"POST",body:JSON.stringify({watcher,expected_revision:revision,...(confirm_references?{confirm_references:true}:{})})});
+  try{let data;
+   try{data=await submit(false)}catch(error){
+    if(!error.responseData?.requires_confirmation)throw error;
+    const refs=Array.isArray(error.responseData.references)?error.responseData.references:[];
+    const summary=refs.map(x=>(x.action_name||x.action_id)+" · "+(x.trigger_type||"watcher trigger")+" · "+(x.trigger_id||"unknown trigger")).join("\n");
+    const more=(error.responseData.reference_count||refs.length)>refs.length?"\n…and "+((error.responseData.reference_count||0)-refs.length)+" more reference(s).":"";
+    if(!window.confirm("This change may disable or strand the following action triggers:\n\n"+(summary||"Dependent triggers exist.")+more+"\n\nThe action definitions will not be changed. Continue?"))return;
+    data=await submit(true);
+   }
+   revision=data.revision;watchers=data.watchers;selectedId=watcher.id;render();select(selectedId);status("Watcher saved. Review any previously listed dependent action triggers.");}
+  catch(error){status("Save failed: "+error.message+(error.status===409&&!error.responseData?.requires_confirmation?" Reload the registry before retrying.":""));}
  };
  const remove=async()=>{
   if(!selectedId||!window.confirm("Delete this shared watcher? Triggers that select it will stop receiving events."))return;
-  try{const data=await api("/api/v1/actions/file-watchers/delete",{method:"POST",body:JSON.stringify({watcher_id:selectedId,expected_revision:revision})});
-   revision=data.revision;watchers=data.watchers;reset();render();status("Watcher deleted. Review actions that referenced it.");}
-  catch(error){status("Delete failed: "+error.message+(error.status===409?" Reload the registry before retrying.":""));}
+  const submit=confirm_references=>api("/api/v1/actions/file-watchers/delete",{method:"POST",body:JSON.stringify({watcher_id:selectedId,expected_revision:revision,...(confirm_references?{confirm_references:true}:{})})});
+  try{let data;
+   try{data=await submit(false)}catch(error){
+    if(!error.responseData?.requires_confirmation)throw error;
+    const refs=Array.isArray(error.responseData.references)?error.responseData.references:[];
+    const summary=refs.map(x=>(x.action_name||x.action_id)+" · "+(x.trigger_type||"watcher trigger")+" · "+(x.trigger_id||"unknown trigger")).join("\n");
+    const more=(error.responseData.reference_count||refs.length)>refs.length?"\n…and "+((error.responseData.reference_count||0)-refs.length)+" more reference(s).":"";
+    if(!window.confirm("Deleting this watcher will stop these action triggers from receiving events:\n\n"+(summary||"Dependent triggers exist.")+more+"\n\nThe action definitions will not be changed. Delete anyway?"))return;
+    data=await submit(true);
+   }
+   revision=data.revision;watchers=data.watchers;reset();render();status("Watcher deleted. Repair the listed action trigger references.");}
+  catch(error){status("Delete failed: "+error.message+(error.status===409&&!error.responseData?.requires_confirmation?" Reload the registry before retrying.":""));}
  };
  const init=()=>{
   if(!el("file-watchers-list")||el("file-watchers-list").dataset.bound)return;
