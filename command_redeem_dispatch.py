@@ -6,6 +6,7 @@ profile unambiguously. It deliberately does not infer a delivery/event ID.
 """
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -120,7 +121,8 @@ def build_command_context(data: dict[str, Any], random_values: dict[str, Any] | 
         for name, value in random_values.items():
             if (type(name) is not str or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,31}", name)
                     or isinstance(value, bool) or type(value) not in {int, float}
-                    or not __import__("math").isfinite(value) or abs(value) > 1_000_000_000):
+                    or abs(value) > 1_000_000_000
+                    or (type(value) is float and not math.isfinite(value))):
                 raise ValueError("random_values contains an invalid name or bounded numeric value.")
             normalized_rolls[name] = value
     return {
