@@ -235,3 +235,23 @@ class TwitchModerationIdentityValidationTests(unittest.TestCase):
                 self.assertEqual(result.status, "rejected")
             session.post.assert_not_called()
             session.delete.assert_not_called()
+
+
+class TwitchModerationAsciiIdentityTests(unittest.TestCase):
+    def test_non_ascii_decimal_target_ids_are_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            session = Mock()
+            oauth = Mock()
+            client = TwitchModerationClient(root, "1001", oauth, session=session)
+            # Arabic-Indic digits are decimal characters, but are not Twitch ID syntax.
+            for result in (client.timeout_user("٣٠٠٣", 60),
+                           client.ban_user("٣٠٠٣"),
+                           client.unban_user("٣٠٠٣")):
+                self.assertEqual(result.status, "rejected")
+            session.post.assert_not_called()
+            session.delete.assert_not_called()
+
+    def test_non_ascii_broadcaster_id_is_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ValueError):
+                TwitchModerationClient(root, "١٠٠١", Mock(), session=Mock())
