@@ -82,6 +82,7 @@ class NativeDispatchService:
         self._worker_last_error_type: str | None = None
         self._worker_last_error_at: float | None = None
         self._worker_last_success_at: float | None = None
+        self._worker_health_degraded = False
 
     def _record_diagnostic(self, profile: Any, outcome: str) -> None:
         """Keep bounded, privacy-safe per-profile operational counters in memory."""
@@ -162,10 +163,7 @@ class NativeDispatchService:
                       "worker_status": ("stopping" if self._worker_draining else
                                         "running" if self.worker_count else "stopped"),
                       "worker_error_count": self._worker_error_count,
-                      "worker_health": ("degraded" if self._worker_last_error_at is not None and
-                                        (self._worker_last_success_at is None or
-                                         self._worker_last_error_at > self._worker_last_success_at)
-                                        else "healthy"),
+                      "worker_health": "degraded" if self._worker_health_degraded else "healthy",
                       "worker_last_success_at": self._worker_last_success_at,
                       "worker_last_error_type": self._worker_last_error_type,
                       "worker_last_error_at": self._worker_last_error_at,
@@ -268,6 +266,7 @@ class NativeDispatchService:
                     self._worker_error_count += 1
                     self._worker_last_error_type = type(exc).__name__[:80]
                     self._worker_last_error_at = time.time()
+                    self._worker_health_degraded = True
                 continue
 
     def stop_workers(self, *, timeout: float = 5.0) -> bool:
@@ -667,11 +666,13 @@ class NativeDispatchService:
                 self._worker_error_count += 1
                 self._worker_last_error_type = "DispatchProcessorError"
                 self._worker_last_error_at = time.time()
+                self._worker_health_degraded = True
         else:
             # Health describes the current worker condition, while the error
             # counter and last-error fields remain historical diagnostics.
             with self._diagnostic_lock:
                 self._worker_last_success_at = time.time()
+                self._worker_health_degraded = False
         # Only failures before the handler boundary are safe to retry. Once a
         # handler is invoked, it may have performed an external side effect even
         # if it raises or the throttle reservation cannot be committed. Retain the
