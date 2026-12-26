@@ -5326,3 +5326,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Corrected the delete-success broadcaster identity guard so local editor state is reset only when the same broadcaster remains active.
 - Added UI contract assertions and refreshed the reward-manager asset version. Tests not run.
 - Ambiguous reward creation now compares the refreshed catalog against the pre-request reward IDs and recognizes only a single newly discovered reward matching the requested title, cost and prompt; multiple matches remain unresolved for operator review.
+
+## 2026-12-26 — Twitch redemption page export
+- Added a one-click CSV export for the currently loaded, validated Helix redemption page, including reward/redemption IDs, state, viewer identity, viewer input and redemption timestamp.
+- Export is explicitly page-bounded, uses UTF-8 BOM and RFC-style CSV quoting, neutralizes spreadsheet formula prefixes after leading whitespace, and revokes temporary download URLs.
+- Added dashboard contract coverage and refreshed the JavaScript asset version. Tests not run.
