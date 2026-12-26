@@ -1,3 +1,7 @@
+## 2026-12-26 — Make EventSub retirement results reflect completed cleanup
+- Socket retirement now returns the bounded close operation's actual completion result. Concurrent duplicate retirement attempts correctly report that they did not perform/complete the close.
+- Added a focused concurrent-retirement regression proving one close and truthful caller results. Tests not run.
+
 ## 2026-12-26 — Preserve stopping state until EventSub socket cleanup completes
 - Worker exit no longer publishes a misleading `stopped` state while owned sockets or close workers remain pending; shutdown diagnostics stay consistent until cleanup is complete.
 - Added a focused regression for worker exit with an in-flight close worker. Tests not run.
