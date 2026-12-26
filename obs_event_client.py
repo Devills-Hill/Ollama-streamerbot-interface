@@ -296,13 +296,17 @@ class OBSWebSocketEventClient:
                 except ImportError:
                     pass
                 raise
+            if type(message) is not dict:
+                raise ValueError("OBS sent an invalid WebSocket message.")
             if message.get("op") != 5:
                 # Responses and request traffic are not event deliveries.
                 continue
-            data = message["d"]
+            data = message.get("d")
+            if type(data) is not dict:
+                raise ValueError("OBS sent an invalid event envelope.")
             event_type = data.get("eventType")
             event_intent = data.get("eventIntent")
-            event_data = data.get("eventData", {})
+            event_data = data.get("eventData")
             if (
                 type(event_type) is not str
                 or not 1 <= len(event_type) <= 128
