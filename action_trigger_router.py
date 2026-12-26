@@ -309,7 +309,12 @@ class NativeActionTriggerRouter:
             if trigger.get("type") == "obs.scene.changed" and "scene_name" in config and config["scene_name"] != event.data.get("scene_name"):
                 return False
             if trigger.get("type") == "obs.event":
-                if not isinstance(config.get("event_name"), str) or not config["event_name"]:
+                event_name = config.get("event_name")
+                if (
+                    not isinstance(event_name, str) or not event_name or len(event_name) > 256
+                    or any(ord(char) < 32 or ord(char) == 127
+                           or 0xD800 <= ord(char) <= 0xDFFF for char in event_name)
+                ):
                     return False
                 if config["event_name"] != event.data.get("event_name"):
                     return False
@@ -319,9 +324,13 @@ class NativeActionTriggerRouter:
                     return False
                 if "event_property" in config:
                     path = config["event_property"]
-                    if (not isinstance(path, str) or not path or len(path) > 256
-                            or any(not part or len(part) > 64 or not part.replace("_", "a").replace("-", "a").isalnum()
-                                   for part in path.split("."))):
+                    if ((
+                            not isinstance(path, str) or not path or len(path) > 256
+                            or any(
+                                not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", part, flags=re.ASCII)
+                                for part in path.split(".")
+                            )
+                    )):
                         return False
                     properties = event.data.get("obs_event")
                     if not isinstance(properties, Mapping) or path not in properties:
