@@ -2102,6 +2102,29 @@ class TwitchEventSubWebSocketClient:
                 if isinstance(key, tuple) and len(key) == 2 and isinstance(value, dict)
             }
             retry_scheduler_metrics = dict(self._retry_scheduler_metrics)
+        subscription_inventory = {"desired": 1, "enabled": 0, "unavailable": 0, "unknown": 0}
+        required_state = required_subscription_status.get("status")
+        if required_state == "enabled":
+            subscription_inventory["enabled"] += 1
+        elif required_state == "unavailable":
+            subscription_inventory["unavailable"] += 1
+        else:
+            subscription_inventory["unknown"] += 1
+        for family, registration in tuple(self._optional_subscription_specs.items()):
+            family_state = optional_status.get(family, {})
+            event_states = family_state.get("events", {}) if isinstance(family_state, dict) else {}
+            for spec in registration[1]:
+                subscription_inventory["desired"] += 1
+                event_state = event_states.get(spec.get("type"))
+                event_status = event_state.get("status") if isinstance(event_state, dict) else None
+                if event_status == "enabled":
+                    subscription_inventory["enabled"] += 1
+                elif event_status == "unavailable":
+                    subscription_inventory["unavailable"] += 1
+                else:
+                    subscription_inventory["unknown"] += 1
+        subscription_inventory["revocations_observed"] = len(subscription_revocations)
+
         now = self._clock()
         optional_retry_deadlines = []
         optional_retry_queued = 0
@@ -2305,6 +2328,7 @@ class TwitchEventSubWebSocketClient:
             "last_handoff_error": handoff_error,
             "handoff_failure_count": handoff_failures,
             "optional_subscription_status": optional_status,
+            "subscription_inventory": subscription_inventory,
             "optional_subscription_retry_state": optional_retry_state,
             "broadcaster_subscriptions_status": broadcaster_status,
             "broadcaster_subscriptions_error": broadcaster_error,
