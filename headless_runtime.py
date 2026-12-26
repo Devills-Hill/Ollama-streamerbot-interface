@@ -1229,8 +1229,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._discard_queued_events()
             self._discard_queued_replies()
             self._reset_stream_context()
-        if normalized == "connected" and self.native_twitch_adapter:
-            broadcaster_id = self.native_twitch_adapter.identity.account_id
+        if normalized == "connected" and adapter is not None:
+            # Keep reconciliation bound to the adapter accepted with this
+            # lifecycle transition. A replacement may reuse the same account
+            # identity while this callback is finishing its diagnostics.
+            broadcaster_id = adapter.identity.account_id
             threading.Thread(
                 target=self._reconcile_native_twitch_stream_state,
                 args=(generation, broadcaster_id),
