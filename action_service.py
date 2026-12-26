@@ -1969,7 +1969,7 @@ class NativeActionService:
                     context.variables.set(base, {})
                     context.variables.set(base + "Found", False)
                     context.variables.set("twitchLatestFollowerFound", False)
-                    return None
+                    return StepExecutionOutcome(result=None, has_result=True)
                 values = {"userId": follower["user_id"], "login": follower["login"],
                           "name": follower["name"], "followedAt": follower["followed_at"]}
                 context.variables.set(base, values)
