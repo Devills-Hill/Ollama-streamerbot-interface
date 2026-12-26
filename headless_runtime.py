@@ -1038,6 +1038,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise
         self._status("Starting native Twitch")
 
+    def retry_native_twitch_optional_subscriptions(
+        self, family: str | None = None, event_type: str | None = None,
+    ) -> dict[str, Any]:
+        """Schedule targeted optional EventSub recovery without restarting Twitch."""
+        with self._lock:
+            adapter = self.native_twitch_adapter
+            active = (
+                not self.stop_event.is_set()
+                and self.native_twitch_state == "connected"
+                and adapter is not None
+            )
+        if not active:
+            return {"scheduled": 0, "reason": "session_not_active"}
+        retry = getattr(adapter, "retry_optional_subscriptions", None)
+        if not callable(retry):
+            return {"scheduled": 0, "reason": "recovery_unavailable"}
+        result = retry(family=family, event_type=event_type)
+        return result if isinstance(result, dict) else {
+            "scheduled": 0, "reason": "recovery_unavailable",
+        }
+
     def _native_twitch_status(self, state: str, detail: str = "", generation: int | None = None) -> None:
         normalized = state.casefold() if isinstance(state, str) else "unknown"
         invalidate_session = normalized in {"reconnecting", "handoff", "failed", "stopping", "stopped"}
