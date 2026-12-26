@@ -200,7 +200,7 @@ class TwitchRedemptionStatusStore:
                 return "unknown"
             if previous["reward_id"] != reward_id:
                 raise ValueError("Redemption reward identity changed.")
-            if previous["status"] == status and previous.get("updated_at", "") == updated_at:
+            if previous["status"] == status:
                 return "unchanged"
             data["redemptions"][key] = {
                 "reward_id": reward_id, "status": status, "updated_at": updated_at,
