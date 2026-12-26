@@ -312,6 +312,16 @@ class NativeTwitchProviderAdapter:
     def identity(self) -> ProviderIdentity:
         return self._identity
 
+    def _receive_normalized_event(self, event: NormalizedEvent) -> None:
+        """Admit only events belonging to this adapter's verified broadcaster account."""
+        if (not isinstance(event, NormalizedEvent)
+                or event.provider != self.PROVIDER_KEY
+                or event.platform != "twitch"
+                or event.account_id != self.broadcaster_user_id
+                or event.channel_id != self.broadcaster_user_id):
+            return
+        self.on_event(event)
+
     @property
     def is_connected(self) -> bool:
         # Lifecycle readiness is deliberately stricter than transport-worker
@@ -403,7 +413,7 @@ class NativeTwitchProviderAdapter:
                 bot_user_id=bot_user_id,
                 subscription_client=self._subscription_client,
                 broadcaster_subscription_client=broadcaster_subscription_client,
-                on_event=self.on_event,
+                on_event=self._receive_normalized_event,
                 on_status=self.on_status,
             )
         elif self._websocket.bot_user_id != bot_user_id:
