@@ -865,14 +865,16 @@ class ActionInvocationJournal:
             fd = -1
             if os.name == "posix":
                 os.fsync(directory_fd)
+            installed = self._read_configured_idempotency_archive(
+                directory_fd=directory_fd
+            )
+            if installed != {**payload, "sha256": hashlib.sha256(canonical).hexdigest(),
+                             "replayed": False, "records_removed": 0}:
+                raise OSError("Bootstrapped archive read-back did not match the verified export.")
         finally:
             if fd >= 0:
                 os.close(fd)
             os.close(directory_fd)
-        installed = self._read_configured_idempotency_archive()
-        if installed != {**payload, "sha256": hashlib.sha256(canonical).hexdigest(),
-                         "replayed": False, "records_removed": 0}:
-            raise OSError("Bootstrapped archive read-back did not match the verified export.")
         return {**verification, "bootstrapped": True, "replayed": False,
                 "records_removed": 0, "retention_authorized": False}
 
