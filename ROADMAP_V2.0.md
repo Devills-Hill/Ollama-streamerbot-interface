@@ -1,3 +1,6 @@
+## 2026-12-26 — Dashboard redemption synchronization visibility
+- Native provider lifecycle diagnostics now render Twitch redemption reconciliation state, last attempt, last successful sync, bounded result counts and authorization-required failures. The provider retains the last successful timestamp across failed attempts. Added registry regression coverage; tests not run.
+
 ## 2026-12-26 — Twitch redemption reconciliation fairness
 - Background reconciliation now polls only unresolved `unfulfilled` redemptions and rotates bounded batches within each reward as well as across reward IDs. This prevents a single reward with more than 50 pending redemptions from starving the remainder of its history. Tests not run.
 
