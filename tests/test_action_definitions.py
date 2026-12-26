@@ -30,6 +30,21 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    @unittest.skipUnless(__import__("os").name == "posix", "directory fsync is POSIX-specific")
+    def test_atomic_store_write_fsyncs_file_and_parent_directory(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            real_fsync = os.fsync
+            descriptors = []
+            def record_fsync(fd):
+                descriptors.append(fd)
+                return real_fsync(fd)
+            with patch.object(action_definitions.os, "fsync", side_effect=record_fsync):
+                store.save(sample_action(), 0)
+            self.assertEqual(len(descriptors), 2)
+            self.assertEqual(store.snapshot()["revision"], 1)
+
     def test_store_read_rejects_files_over_configured_byte_limit(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"
