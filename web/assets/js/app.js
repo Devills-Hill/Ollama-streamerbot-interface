@@ -8179,7 +8179,23 @@ This overwrites saved policies with the live scheduler values. The running sched
       const row=document.createElement("p");row.className="muted";
       row.textContent="Event "+String(archived.idempotency_key||"").slice(0,32)+"… · "+archived.status+(archived.archived_status?" (archived "+archived.archived_status+")":"")+" · action "+archived.action_id+" · job "+archived.job_id+" · created "+archived.created_at;
       archiveHistorySection.append(row);
-     }
+      if(archived.archived_status==="pending"||archived.archived_status==="running"){
+       const assessmentControls=document.createElement("div");assessmentControls.style.display="flex";assessmentControls.style.gap="8px";assessmentControls.style.alignItems="center";assessmentControls.style.flexWrap="wrap";
+       const assessmentSelect=document.createElement("select");
+       for(const [value,label] of [["outcome_unknown","Outcome still unknown"],["operator_reports_completed","Operator reports completed"],["operator_reports_not_executed","Operator reports not executed"]]){
+        const option=document.createElement("option");option.value=value;option.textContent=label;assessmentSelect.append(option);
+       }
+       const assessButton=document.createElement("button");assessButton.type="button";assessButton.textContent="Record assessment";
+       const assessmentStatus=document.createElement("span");assessmentStatus.className="muted";
+       assessButton.addEventListener("click",async()=>{
+        assessButton.disabled=true;assessmentSelect.disabled=true;assessmentStatus.textContent="Recording hash-chained assessment…";
+        try{
+         const result=await api("/api/v1/actions/invocations/idempotency-archive/assess",{method:"POST",body:JSON.stringify({confirmation:"ASSESS_ARCHIVE_ONLY_INVOCATION",idempotency_key:archived.idempotency_key,assessment:assessmentSelect.value})});
+         assessmentStatus.textContent="Recorded · audit sequence "+result.audit_sequence+" · identity SHA-256 "+result.identity_sha256+". Operator assertion only; not independently verified. Replay remains disabled.";
+        }catch(error){assessmentStatus.textContent="Assessment failed: "+error.message;assessButton.disabled=false;assessmentSelect.disabled=false;}
+       });
+       assessmentControls.append(assessmentSelect,assessButton,assessmentStatus);archiveHistorySection.append(assessmentControls);
+      }
      if(archiveHistory.truncated===true){const cap=document.createElement("p");cap.className="muted";cap.textContent="Showing the newest 100 archive-only identities. The full archive remains unchanged.";archiveHistorySection.append(cap);}
      if(!archiveRecords.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No archive-only identities are currently present.";archiveHistorySection.append(empty);}
     }
