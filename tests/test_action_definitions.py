@@ -103,6 +103,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "payload", "target_name": "updated", "path": "user.name", "value": "Alice"}},
             {"id": "array-append", "type": "core.json.array-append", "enabled": True,
              "config": {"source_name": "items", "target_name": "updated", "value": "new"}},
+            {"id": "array-concat", "type": "core.json.array-concat", "enabled": True,
+             "config": {"source_name": "items", "other_source_name": "more", "target_name": "combined"}},
             {"id": "array-remove", "type": "core.json.array-remove", "enabled": True,
              "config": {"source_name": "items", "target_name": "updated", "index": 0}},
             {"id": "array-replace", "type": "core.json.array-replace", "enabled": True,
