@@ -30,6 +30,27 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_membership_member_actions_require_only_group_id(self):
+        item = sample_action()
+        item["subactions"] = [
+            {"id": "add-member", "type": "membership.group.add_member", "enabled": True,
+             "config": {"group_id": "group_1"}},
+            {"id": "remove-member", "type": "membership.group.remove_member", "enabled": True,
+             "config": {"group_id": "group_1"}},
+        ]
+        normalized = validate_action_definition(item)
+        self.assertEqual(
+            [step["type"] for step in normalized["subactions"]],
+            ["membership.group.add_member", "membership.group.remove_member"],
+        )
+        invalid = sample_action()
+        invalid["subactions"] = [{
+            "id": "unsafe-member", "type": "membership.group.add_member", "enabled": True,
+            "config": {"group_id": "group_1", "user_id": "caller-controlled"},
+        }]
+        with self.assertRaises(ValueError):
+            validate_action_definition(invalid)
+
     def test_membership_group_management_actions_validate_persisted_configs(self):
         item = sample_action()
         item["subactions"] = [
