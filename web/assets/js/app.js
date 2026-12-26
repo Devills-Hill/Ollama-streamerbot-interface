@@ -8069,9 +8069,8 @@ This overwrites saved policies with the live scheduler values. The running sched
     archiveVerifyButton.disabled=true;archiveReceiptButton.disabled=true;verifiedArchiveReceipt=null;
     archiveStatus.textContent="Verifying the selected external backup against current retained identities…";
     try{
-     let archive;
-     try{archive=JSON.parse(await file.text());}catch(_){throw new Error("Selected backup is not valid JSON.");}
-     const result=await api("/api/v1/actions/invocations/idempotency-archive/verify",{method:"POST",body:JSON.stringify(archive)});
+     const archiveText=await file.text();
+     const result=await api("/api/v1/actions/invocations/idempotency-archive/verify",{method:"POST",body:archiveText});
      verifiedArchiveReceipt=result.verification_receipt||null;
      const receipt=result.verification_receipt||{};
      archiveStatus.textContent=(result.status==="verified"?"Backup verified":"Backup is incomplete")+" · "+(result.archive_records??0)+" archived · "+(result.current_identities??0)+" current · SHA-256 "+(receipt.archive_sha256||"unavailable")+". Retention remains disabled; no identities were removed or replayed.";
