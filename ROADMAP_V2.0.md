@@ -6220,3 +6220,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Cross-platform event-roll cache durability
 - Kept temporary-file flush/fsync and atomic replacement on all platforms, while limiting parent-directory fsync to POSIX where directory descriptors support it. This prevents successful Windows replacements from being reported as failed due to unsupported directory opens. Added a focused Windows-path regression. Test added; not executed.
+
+
+## 2026-12-26 — Native command/redeem concurrency-safe throttling
+- Added a reusable thread-safe dispatcher limiter enforcing profile-wide cooldown, per-viewer cooldown and a rolling 60-second event cap. Decisions and consumption are atomic, rejected events do not extend cooldowns, and tracked state is bounded. Added focused concurrency and expiry regressions; tests not executed.
