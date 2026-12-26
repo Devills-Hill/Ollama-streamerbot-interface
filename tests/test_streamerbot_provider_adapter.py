@@ -135,8 +135,13 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         identity = self.adapter.resolve_viewer("EXAMPLEUSER", "twitch")
         self.assertEqual(identity.provider, "streamerbot")
         self.assertEqual(identity.platform, "twitch")
+        self.assertEqual(identity.account_id, self.adapter.identity.account_id)
         self.assertEqual(identity.user_id, "123456")
         self.assertEqual(identity.login, "ExampleUser")
+        self.assertEqual(
+            identity.key,
+            '["streamerbot","twitch","instance-1","123456"]',
+        )
 
     def test_viewer_lookup_rejects_ambiguous_display_and_invalid_catalog(self):
         self.connection.connected = threading.Event()
