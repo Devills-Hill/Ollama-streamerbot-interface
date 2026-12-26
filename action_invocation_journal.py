@@ -1143,7 +1143,7 @@ class ActionInvocationJournal:
     def list_archive_only_invocations(
         self, *, limit: int = 50, offset: int = 0,
         status_filter: str = "all", assessment_filter: str = "all",
-        assessment_lookup: Any = None,
+        assessment_lookup: Any = None, expected_snapshot: str | None = None,
     ) -> dict[str, Any]:
         """Return a verified, filtered and paginated archive-only history page."""
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
@@ -1173,6 +1173,23 @@ class ActionInvocationJournal:
                 verification = self.verify_idempotency_archive(
                     archive, _journal_document=journal
                 )
+                snapshot_payload = {
+                    "archive_sha256": archive.get("sha256"),
+                    "source_journal_revision": archive.get("source_journal_revision"),
+                    "current_journal_revision": journal.get("revision"),
+                    "status_filter": status_filter,
+                    "assessment_filter": assessment_filter,
+                }
+                snapshot_token = hashlib.sha256(json.dumps(
+                    snapshot_payload, sort_keys=True, separators=(",", ":")
+                ).encode("utf-8")).hexdigest()
+                if expected_snapshot is not None:
+                    if (not isinstance(expected_snapshot, str)
+                            or len(expected_snapshot) != 64
+                            or any(ch not in "0123456789abcdef" for ch in expected_snapshot)):
+                        raise ValueError("Archive history snapshot token is invalid.")
+                    if not hmac.compare_digest(expected_snapshot, snapshot_token):
+                        raise ValueError("Archive history changed while browsing; refresh the list.")
                 if verification.get("status") != "verified":
                     raise ValueError(
                         "Configured idempotency archive is incomplete against the active journal."
@@ -1227,6 +1244,7 @@ class ActionInvocationJournal:
                     "truncated": offset + len(page) < total,
                     "source_journal_revision": archive["source_journal_revision"],
                     "current_journal_revision": journal["revision"],
+                    "snapshot_token": snapshot_token,
                     "retention_authorized": False,
                     "replayed": False,
                     "records_removed": 0,
