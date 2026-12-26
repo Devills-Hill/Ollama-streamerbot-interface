@@ -2474,7 +2474,7 @@ class Handler(BaseHTTPRequestHandler):
             body_limit = 300 * 1024
         elif self.path in {"/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview"}:
             body_limit = 5 * 1024 * 1024
-        elif self.path in {"/api/v1/actions/invocations/idempotency-archive/verify", "/api/v1/actions/invocations/idempotency-archive/bootstrap"}:
+        elif self.path in {"/api/v1/actions/invocations/idempotency-archive/history/export/verify", "/api/v1/actions/invocations/idempotency-archive/history/export/verify", "/api/v1/actions/invocations/idempotency-archive/verify", "/api/v1/actions/invocations/idempotency-archive/bootstrap"}:
             body_limit = 5 * 1024 * 1024
         elif self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview":
             body_limit = 6 * 1024 * 1024
@@ -2798,6 +2798,14 @@ class Handler(BaseHTTPRequestHandler):
                 exported["record_count"] = len(exported["records"])
                 exported["filter"]["assessment_status"] = assessment_filter
                 exported["integrity"]["audit_chain_verified"] = True
+                unsigned = {key: value for key, value in exported.items() if key != "export_sha256"}
+                canonical = json.dumps(
+                    unsigned, sort_keys=True, separators=(",", ":"),
+                    ensure_ascii=True, allow_nan=False,
+                ).encode("utf-8")
+                if len(canonical) + 128 > 4 * 1024 * 1024:
+                    raise ValueError("Archive-only history export exceeds its size limit.")
+                exported["export_sha256"] = hashlib.sha256(canonical).hexdigest()
                 self.send_json(200, exported)
             except (OSError, PermissionError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {
@@ -6182,6 +6190,24 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 append_audit_event("native_action_idempotency_archive_bootstrapped",
                                    {"archive_records": result.get("archive_records", 0)})
+                self.send_json(200, result)
+                return
+            if self.path == "/api/v1/actions/invocations/idempotency-archive/history/export/verify":
+                try:
+                    result = ACTION_INVOCATION_JOURNAL.verify_archive_only_history_export(
+                        payload,
+                        assessment_lookup=RECOVERY_AUDIT_STORE.archive_only_assessments,
+                    )
+                except (OSError, PermissionError, ValueError, TypeError, KeyError, UnicodeError, json.JSONDecodeError):
+                    self.send_json(400, {
+                        "status": "invalid",
+                        "error": "Review export failed schema, checksum or audit-chain verification.",
+                        "imported": False,
+                        "retention_authorized": False,
+                        "replayed": False,
+                        "records_removed": 0,
+                    })
+                    return
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/idempotency-archive/verify":
