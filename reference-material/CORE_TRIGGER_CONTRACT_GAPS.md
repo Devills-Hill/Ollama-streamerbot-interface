@@ -1,3 +1,5 @@
+**Streamer.bot handshake shutdown race (2026-12-26):** the transport's shared send boundary now rejects handshake writes after stop publication, not only generation-bound connected requests. This prevents a connect/reconnect handshake from sending Authenticate or Subscribe after concurrent shutdown. Regression coverage is present; test execution and live shutdown-race acceptance remain open.
+
 **Streamer.bot outbound lifecycle race (2026-12-26):** the transport now fences generation-bound outbound sends against concurrent shutdown by publishing the stop flag under the same lock used for socket writes and rechecking readiness immediately before send. A regression covers refusal to write once stopping is visible. This is source/test coverage only; execution and live shutdown-race acceptance remain open.
 
 **Streamer.bot shutdown callback scope — 2026-12-26:** `StreamerBotConnection.stop()` referenced an undefined local `on_status` variable when publishing terminal state. It now invokes the configured observer via `_status("Disconnected")`; regression coverage asserts the configured callback receives the terminal notification. Implemented, untested.
