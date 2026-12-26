@@ -5077,3 +5077,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native chat-command aliases — implemented, untested:** command triggers now accept up to 25 unique command names through a new `commands` list while preserving the legacy singular `command` field. Alias matching respects case sensitivity and composes with argument-count and positional filters; ambiguous singular+plural configuration, malformed names, duplicates and oversized lists fail closed. Trigger catalogue and focused regression tests updated; tests not executed in this remote-edit session.
+
+
+**2026-12-26 Native chat-command argument text selectors — implemented, untested:** command triggers now support exact, prefix and suffix matching of the complete argument string, alongside the existing substring selector. Selectors are case-insensitive, composable with aliases and positional/count filters, and reject empty, non-string or oversized values. Trigger catalogue and focused positive/negative/validation tests updated; tests not executed in this remote-edit session.
