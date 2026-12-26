@@ -735,20 +735,25 @@ class NativeActionService:
                 updated = self.global_variable_store.set(
                     name, config.get("value"), scope=scope, persisted=persisted,
                     user_identity=identity, mode=config.get("mode", "set"))
-                event = NormalizedEvent(
-                    provider="native", platform="local", event_type="global.variable.changed",
-                    channel_id=None, actor_id=None, occurred_at=datetime.now(timezone.utc).isoformat(),
-                    delivery_id=f"global-variable:{uuid.uuid4().hex}",
-                    data={
-                        "name": name, "scope": scope, "persisted": persisted,
-                        "operation": "updated" if found else "created",
-                        "old_value": previous if found else None, "new_value": updated,
-                    },
-                )
-                self.dispatch_event(
-                    event,
-                    safety_check=execution_safety_check(context, cancellation, safety_check),
-                )
+                # A global-change-triggered action may update other globals, but
+                # must not recursively fan out another global-change event.
+                source_event_type = context.arguments.lookup("event_type")
+                if (not (source_event_type.found and source_event_type.value == "global.variable.changed")
+                        and (not found or previous != updated)):
+                    event = NormalizedEvent(
+                        provider="native", platform="local", event_type="global.variable.changed",
+                        channel_id=None, actor_id=None, occurred_at=datetime.now(timezone.utc).isoformat(),
+                        delivery_id=f"global-variable:{uuid.uuid4().hex}",
+                        data={
+                            "name": name, "scope": scope, "persisted": persisted,
+                            "operation": "updated" if found else "created",
+                            "old_value": previous if found else None, "new_value": updated,
+                        },
+                    )
+                    self.dispatch_event(
+                        event,
+                        safety_check=execution_safety_check(context, cancellation, safety_check),
+                    )
             except (KeyError, TypeError, ValueError, OSError, OverflowError):
                 return StepExecutionOutcome("Global variable could not be updated; verify scope, identity and store health.")
             return None
