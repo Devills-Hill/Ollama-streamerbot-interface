@@ -1,3 +1,7 @@
+## 2026-12-26 — Fence portable assessments at the exported audit boundary
+- Portable audit assessment extraction now accepts an explicit verified sequence boundary. Export verification evaluates assessment membership and latest assertions only through the boundary captured in the export, so later audit entries cannot invalidate or rewrite the meaning of an older export.
+- Added regression coverage for post-export audit changes and invalid sequence bounds. Tests were added but not executed.
+
 ## 2026-12-26 — Capture atomic audit boundaries in portable exports
 - Recovery-audit assessment lookup now exposes assessments and the verified chain head/sequence from the same locked read. Archive-history exports carry that boundary in their checksum-bound payload; portable verification checks the supplied audit chain contains the exact exported boundary and rejects checkpoints that do not cover it.
 - Added a focused test for assessment/boundary consistency. Tests were added but not executed.
