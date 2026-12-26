@@ -81,6 +81,26 @@ class ExecutionVariableScopeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             scope.increment("label")
 
+    def test_delete_removes_local_value_and_reveals_parent(self):
+        parent = ExecutionVariableScope({"shared": "parent", "local": 1})
+        child = parent.child()
+        child.set("shared", "child")
+        child.set("temporary", True)
+        self.assertTrue(child.delete("shared"))
+        self.assertEqual(child.lookup("shared").value, "parent")
+        self.assertTrue(child.delete("temporary"))
+        self.assertFalse(child.lookup("temporary").found)
+        self.assertFalse(child.delete("temporary"))
+        self.assertEqual(parent.lookup("shared").value, "parent")
+
+    def test_delete_validates_names(self):
+        scope = ExecutionVariableScope({"value": 1})
+        with self.assertRaises(ValueError):
+            scope.delete("")
+        with self.assertRaises(ValueError):
+            scope.delete("x" * 65)
+        self.assertEqual(scope.lookup("value").value, 1)
+
     def test_resolution_prefers_variables_then_arguments(self):
         args = ExecutionArgumentStack({"name": "argument", "fallback": 4})
         variables = ExecutionVariableScope({"name": "variable"})
