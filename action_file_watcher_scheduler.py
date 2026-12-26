@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import hmac
 import json
 import tempfile
 import logging
@@ -297,6 +298,59 @@ class NativeActionFileWatcherScheduler:
             canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
                                    ensure_ascii=True).encode("utf-8")
             return {**payload, "sha256": hashlib.sha256(canonical).hexdigest()}
+
+    @classmethod
+    def verify_outbox_export(cls, document: Any) -> dict[str, Any]:
+        """Validate a portable watcher export without importing or mutating state."""
+        if not isinstance(document, dict) or set(document) != {
+                "schema_version", "source_revision", "exported_at_ns",
+                "record_count", "records", "sha256"}:
+            raise ValueError("Watcher outbox export schema is invalid.")
+        if (type(document["schema_version"]) is not int or document["schema_version"] != 1
+                or type(document["source_revision"]) is not int or document["source_revision"] < 0
+                or type(document["exported_at_ns"]) is not int or document["exported_at_ns"] < 0
+                or type(document["record_count"]) is not int or document["record_count"] < 0
+                or not isinstance(document["records"], list)
+                or len(document["records"]) > cls.MAX_OUTBOX_RECORDS
+                or document["record_count"] != len(document["records"])
+                or document["source_revision"] < document["record_count"]
+                or not isinstance(document["sha256"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", document["sha256"])):
+            raise ValueError("Watcher outbox export metadata or bounds are invalid.")
+        allowed = {"event_id", "action_id", "trigger_id", "event_type", "path", "file_path",
+                   "change_type", "status", "job_id", "created_at_ns", "reviewed_at_ns"}
+        seen = set()
+        for record in document["records"]:
+            if (not isinstance(record, dict)
+                    or frozenset(record) not in {frozenset(allowed), frozenset(allowed - {"reviewed_at_ns"})}):
+                raise ValueError("Watcher outbox export record schema is invalid.")
+            reviewed_at = record.get("reviewed_at_ns")
+            if (not isinstance(record["event_id"], str)
+                    or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", record["event_id"])
+                    or any(not isinstance(record[key], str) or not record[key] or len(record[key]) > 4096
+                           for key in ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type"))
+                    or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
+                    or (record["job_id"] is not None and
+                        (not isinstance(record["job_id"], str) or not record["job_id"] or len(record["job_id"]) > 256))
+                    or type(record["created_at_ns"]) is not int or record["created_at_ns"] < 0
+                    or (reviewed_at is not None and (type(reviewed_at) is not int or reviewed_at < 0))
+                    or (record["status"] == "reviewed_unknown") != (reviewed_at is not None)
+                    or (record["status"] == "admitted") != (record["job_id"] is not None)
+                    or record["event_id"] in seen):
+                raise ValueError("Watcher outbox export contains an invalid or duplicate record.")
+            seen.add(record["event_id"])
+        payload = {key: value for key, value in document.items() if key != "sha256"}
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=True).encode("utf-8")
+        if len(canonical) + 80 > cls.MAX_OUTBOX_BYTES:
+            raise ValueError("Watcher outbox export exceeds its byte limit.")
+        digest = hashlib.sha256(canonical).hexdigest()
+        if not hmac.compare_digest(digest, document["sha256"]):
+            raise ValueError("Watcher outbox export checksum does not match.")
+        return {"valid": True, "schema_version": 1, "source_revision": document["source_revision"],
+                "exported_at_ns": document["exported_at_ns"], "record_count": document["record_count"],
+                "sha256": digest, "authority": "checksum_only_not_authenticated",
+                "imported": False, "state_changed": False, "replay_authorized": False}
 
     def review_unknown_outcome(self, event_id: str, confirmation: str) -> dict[str, Any]:
         """Record operator review without asserting delivery or authorizing replay."""
