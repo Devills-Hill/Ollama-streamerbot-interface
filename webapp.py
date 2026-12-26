@@ -7075,10 +7075,20 @@ class Handler(BaseHTTPRequestHandler):
                     if type(after_revision) is not int or after_revision < 0 or after_revision > 9007199254740991:
                         raise ValueError("Redemption sync revision is invalid.")
                     if runtime is None:
-                        self.send_json(200, {"revision": 0, "last_event": {}, "events": [],
-                                             "history_gap": False, "provider_state": "disconnected"})
+                        sync_snapshot = {"revision": 0, "last_event": {}, "events": [],
+                                         "history_gap": False, "provider_state": "disconnected"}
                     else:
-                        self.send_json(200, runtime.reward_redemption_sync_snapshot(after_revision))
+                        sync_snapshot = runtime.reward_redemption_sync_snapshot(after_revision)
+                    reconciliation_health = getattr(adapter, "redemption_reconciliation_health", None)
+                    sync_snapshot["redemption_reconciliation"] = {"state": "unavailable"}
+                    if callable(reconciliation_health):
+                        try:
+                            health_snapshot = reconciliation_health()
+                            if isinstance(health_snapshot, dict):
+                                sync_snapshot["redemption_reconciliation"] = health_snapshot
+                        except Exception:
+                            LOG.warning("Could not read Twitch redemption reconciliation health.")
+                    self.send_json(200, sync_snapshot)
                     return
                 if adapter is None:
                     self.send_json(503, {"error": "Native Twitch broadcaster is not connected."})
