@@ -1581,7 +1581,9 @@ class TwitchEventSubWebSocketClient:
             document = json.loads(raw.decode("utf-8"))
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
-            if (schema_version not in {1, 2, 3, 4} or not isinstance(records, list) or len(records) > 64):
+            if (isinstance(schema_version, bool) or not isinstance(schema_version, int)
+                    or schema_version not in {1, 2, 3, 4}
+                    or not isinstance(records, list) or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
             for item in records:
@@ -1631,9 +1633,12 @@ class TwitchEventSubWebSocketClient:
                 generation, attempt = item.get("session_generation"), item.get("attempt")
                 at, recorded_at, duration = item.get("at"), item.get("recorded_at"), item.get("duration_ms")
                 if (not isinstance(family, str) or not 1 <= len(family) <= 64
+                        or not family.isascii() or not all(char.isalnum() or char in "_.-" for char in family)
                         or not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                        or not event_type.isascii() or not all(char.isalnum() or char in "_.-" for char in event_type)
                         or result not in {"recovered", "failed"}
                         or not isinstance(reason, str) or len(reason) > 80
+                        or not reason.isascii() or not all(char.isalnum() or char in "_.-" for char in reason)
                         or isinstance(generation, bool) or not isinstance(generation, int) or generation < 0
                         or isinstance(attempt, bool) or not isinstance(attempt, int) or not 0 <= attempt <= 5
                         or any(isinstance(value, bool) or not isinstance(value, (int, float))
