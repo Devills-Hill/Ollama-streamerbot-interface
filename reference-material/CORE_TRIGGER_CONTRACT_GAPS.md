@@ -353,3 +353,8 @@ Startup loading now enforces the same status/job-ID and review-time ordering inv
 ### Watcher outbox admission receipt failure semantics (2026-12-26)
 
 Hardened the post-submission receipt path: if the durable `admitted` receipt cannot be saved, the in-memory ledger is restored to the last durable status/job ID and the persistence error propagates. Since the queue may already have accepted the job, this remains an ambiguous outcome and must not trigger automatic replay. Operator acknowledgement timestamps cannot precede event creation time even after a backwards wall-clock adjustment. No tests/builds/compilation/browser checks were run; runtime acceptance remains unverified.
+
+
+### Watcher outbox revision and status schema parity (2026-12-26)
+
+Persisted outbox loading now enforces `revision >= record_count`, matching the portable export verifier, and both validators require a string status before checking the finite status vocabulary. This keeps local startup acceptance aligned with portable evidence verification and rejects malformed status types consistently. No tests/builds/compilation/browser checks were run; runtime acceptance remains unverified.
