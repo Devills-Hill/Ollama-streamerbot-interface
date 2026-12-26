@@ -1222,6 +1222,7 @@ class NativeTwitchProviderAdapter:
         records = payload.get("data") if isinstance(payload, dict) else None
         if (not isinstance(records, list) or len(records) != 1
                 or not isinstance(records[0], dict) or records[0].get("id") != redemption_id
+                or records[0].get("reward_id") != reward_id
                 or records[0].get("status") != status):
             raise ConnectionError("Twitch redemption status update could not be confirmed.")
         return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status,
