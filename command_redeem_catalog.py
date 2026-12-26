@@ -26,9 +26,11 @@ def normalize_command_catalog(entries: Any) -> list[dict[str, str]]:
         if not isinstance(name, str) or not name.strip() or len(name) > 256:
             raise ValueError("GetCommands entry requires a bounded name.")
         if provider_id is not None and (
-            not isinstance(provider_id, str) or not provider_id.strip() or len(provider_id) > 256
+            not isinstance(provider_id, str) or not provider_id.strip() or len(provider_id) > 160
         ):
-            raise ValueError("GetCommands entry contains an invalid provider ID.")
+            # Profile IDs reserve a fixed prefix, so accepting a longer
+            # provider ID and slicing it would silently change its identity.
+            raise ValueError("GetCommands entry contains an invalid or oversized provider ID.")
         clean_name = " ".join(name.strip().split())
         clean_id = provider_id.strip() if isinstance(provider_id, str) else ""
         if clean_id:
