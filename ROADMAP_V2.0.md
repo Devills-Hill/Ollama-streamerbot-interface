@@ -4879,3 +4879,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 per-subscription EventSub retry controls — implemented, untested:** runtime diagnostics now expose bounded per-event retry state with family/type, attempts, status and seconds until retry. The provider adapter forwards the details. Dashboard event rows show live countdowns, retry attempt state and individual retry buttons, while disabling recovery actions when the EventSub session is not connected. Existing family-wide and retry-all controls remain. Dashboard asset cache key updated. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+- P1 Twitch EventSub: added a bounded per-session recovery history for optional subscription repairs; records event family/type, recovered/failed outcome, attempt and sanitized reason, retaining the latest 32 entries. Exposed through runtime diagnostics and dashboard.
