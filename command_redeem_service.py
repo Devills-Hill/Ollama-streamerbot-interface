@@ -580,12 +580,15 @@ class NativeDispatchService:
                     # the caller's delivery policy decide whether to retry.
                     outcome["reason"] = "handler_failed"
                     return "handler_failed"
-                if not self.gate.commit(reservation):
-                    outcome["reason"] = "reservation_lost"
-                    return "reservation_lost"
+                # A handler that declines or cannot confirm output has not
+                # completed a dispatch. Leave the reservation uncommitted so the
+                # finally block restores cooldown and rate-limit capacity.
                 if handler_result is False:
                     outcome["reason"] = "output_blocked"
                     return "output_blocked"
+                if not self.gate.commit(reservation):
+                    outcome["reason"] = "reservation_lost"
+                    return "reservation_lost"
                 outcome["reason"] = "dispatched_to_handler"
                 return "dispatched_to_handler"
             finally:
