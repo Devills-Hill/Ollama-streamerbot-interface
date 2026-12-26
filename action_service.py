@@ -2332,6 +2332,11 @@ class NativeActionService:
         with self._scheduler_lock:
             if self._scheduler_stopped:
                 raise QueueSchedulerError("Native action service is stopped.")
+            # Authorization may be revoked while the action snapshot and
+            # execution context are being prepared. Recheck at the serialized
+            # queue-admission boundary so stale work never enters the queue.
+            if not _safety_check_allows(safety_check):
+                raise PermissionError("Runtime safety interlocks do not permit action execution.")
             job_id = self.scheduler.submit(
                 action_id, run, queue_id=queue_id,
                 allow_concurrent=options.get("concurrent") is True,
