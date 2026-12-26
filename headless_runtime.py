@@ -166,6 +166,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     ) -> None:
         self.settings_provider = settings_provider
         self.obs_config_provider = obs_config_provider
+        self._obs_pending_events: deque[dict[str, Any]] = deque(maxlen=256)
+        self.obs_connection_manager = OBSConnectionManager(
+            on_event=self._on_obs_transport_event,
+            on_state=self._on_obs_transport_state,
+        )
         self.llama_url = validate_local_llama_url(llama_url, allowed_hosts={"llama"}).rstrip("/")
         self.data_dir = Path(data_dir)
         self.viewer_memory_file = self.data_dir / "viewer_memory.json"
@@ -661,6 +666,32 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _status(self, status: str) -> None:
         self._notify(self.on_status, status)
 
+    def _on_obs_transport_event(self, event: dict[str, Any]) -> None:
+        """Retain bounded raw OBS events until normalized trigger routing is connected."""
+        if not isinstance(event, dict):
+            return
+        with self._lock:
+            if self.stop_event.is_set():
+                return
+            self._obs_pending_events.append(event)
+
+    def _on_obs_transport_state(self, state: str, details: dict[str, Any]) -> None:
+        if state in {"connected", "reconnecting", "stopped"}:
+            connection_id = str(details.get("connection_id", "default"))[:64]
+            self._log(f"OBS WebSocket {state} (connection {connection_id}).")
+
+    def _start_obs_event_transport(self) -> None:
+        try:
+            config = self.obs_config_provider() if self.obs_config_provider else {
+                "host": os.environ.get("OBS_WEBSOCKET_HOST", "").strip(),
+                "port": int(os.environ.get("OBS_WEBSOCKET_PORT", "4455")),
+                "password": os.environ.get("OBS_WEBSOCKET_PASSWORD", ""),
+            }
+            self.obs_connection_manager.reconcile(config)
+        except Exception as exc:
+            # OBS is optional; its outage must not prevent the primary runtime from starting.
+            self._log(f"OBS event transport could not be configured ({type(exc).__name__}).")
+
     def start(self) -> None:
         # The HTTP control plane is threaded; serialize lifecycle transitions so
         # concurrent Start requests cannot create duplicate transports/workers.
@@ -704,6 +735,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("Twitch subscriptions must include ChatMessage, StreamOnline and StreamOffline.")
         password = os.environ.get("STREAMERBOT_PASSWORD", "")
         self.stop_event.clear()
+        self._start_obs_event_transport()
         # Queue admission and generation changes share one lock. Otherwise a
         # callback can pass the initial generation check, enqueue an event,
         # then discover it is stale only after the stale item is already live.
@@ -829,6 +861,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not isinstance(broadcaster_id, str) or not broadcaster_id.strip().isdigit():
             raise ValueError("Configure the Twitch broadcaster user ID before selecting native Twitch.")
         self.stop_event.clear()
+        self._start_obs_event_transport()
         # Keep provider generation changes atomic with event admission so no
         # old-session callback can publish an item between the two checks.
         with self._event_admission_lock:
