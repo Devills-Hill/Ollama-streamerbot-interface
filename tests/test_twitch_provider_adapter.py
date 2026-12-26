@@ -77,12 +77,12 @@ class NativeTwitchAdBreakMappingTests(unittest.TestCase):
 
 
 class NativeTwitchProviderAdapterTests(unittest.TestCase):
-    def make_adapter(self, root, socket=None, oauth=None, sender=None, callback=None):
+    def make_adapter(self, root, socket=None, oauth=None, sender=None, callback=None, broadcaster_user_id="channel-1"):
         credentials = Path(root) / "twitch-app-credentials.json"
         credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
         credentials.chmod(0o600)
         return NativeTwitchProviderAdapter(
-            data_dir=root, broadcaster_user_id="channel-1",
+            data_dir=root, broadcaster_user_id=broadcaster_user_id,
             on_event=callback or (lambda event: None),
             oauth_client=oauth or FakeOAuth(), websocket_client=socket,
             chat_sender=sender or Mock(),
@@ -91,15 +91,15 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
     def test_redemption_status_update_is_persisted_before_callback(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
-            adapter = self.make_adapter(root, callback=received.append)
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
             event = NormalizedEvent(
                 provider="twitch", platform="twitch",
                 event_type="channel.reward_redemption_update",
-                channel_id="channel-1", account_id="channel-1",
+                channel_id="123", account_id="123",
                 actor_id="viewer-1", occurred_at="2026-12-26T12:00:00Z",
                 delivery_id="eventsub-update-1",
                 data={
-                    "broadcaster_user_id": "channel-1",
+                    "broadcaster_user_id": "123",
                     "redemption_id": "redemption-1",
                     "status": "fulfilled",
                     "reward": {"id": "reward-1", "title": "Bonus", "cost": 100},
@@ -107,7 +107,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             )
             adapter._receive_normalized_event(event)
             self.assertEqual(adapter._redemption_status_store.get(
-                "channel-1", "redemption-1")["status"], "fulfilled")
+                "123", "redemption-1")["status"], "fulfilled")
             self.assertEqual(received, [event])
             adapter._receive_normalized_event(event)
             self.assertEqual(received, [event])
