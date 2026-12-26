@@ -1,3 +1,7 @@
+## 2026-12-26 — Atomic Twitch EventSub history restoration
+- Durable EventSub history now validates connection transitions, notification counters, deduplication fingerprints and optional recovery archive completely before applying any restored state. Corruption in a later section can no longer leave a partially restored runtime.
+- Added regression coverage proving a corrupt recovery archive leaves all runtime history/counters at their clean defaults and marks storage degraded. Tests not run.
+
 ## 2026-12-26 — Restore Twitch recent recovery history after restart
 - Rehydrates both the durable recovery archive and the dashboard's recent 32-entry recovery window from validated persisted records. Operators now see recent recovery outcomes immediately after a restart instead of an empty session-only history.
 - Extended the persistence regression to verify both diagnostic views.
