@@ -601,6 +601,14 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         f"Original data remains in recovery directory {rollback}; "
                         f"remaining entries: {', '.join(remaining)}"
                     ) from rollback_error
+                try:
+                    os.fsync(rollback_fd)
+                    os.fsync(data_fd)
+                except OSError as durability_error:
+                    raise RuntimeError(
+                        "Restore failed; original entries were moved back, but rollback "
+                        "directory durability is ambiguous. Inspect application data before retrying."
+                    ) from durability_error
                 raise restore_error
             finally:
                 for descriptor in (data_fd, stage_fd, rollback_fd):
