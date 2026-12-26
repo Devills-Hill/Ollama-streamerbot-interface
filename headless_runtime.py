@@ -739,15 +739,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return self._obs_event_sequence
 
     def _dispatch_obs_normalized(self, normalized: NormalizedEvent) -> None:
+        # Use the same atomic lifecycle admission fence as queued Twitch events.
+        # Capturing a generation and dispatching after releasing the lock leaves
+        # a Stop/restart window in which an OBS callback can enqueue stale work.
         with self._lock:
             generation = self.session_generation
-            active = not self.stop_event.is_set()
-        if not active:
-            return
         try:
-            self.native_action_service.dispatch_event(
+            self._dispatch_native_action_event(
                 normalized,
                 safety_check=lambda: self._native_action_safety_check(generation),
+                generation=generation,
             )
         except (TypeError, ValueError, PermissionError, RuntimeError) as exc:
             self._log(f"OBS native action dispatch was blocked: {type(exc).__name__}.")
