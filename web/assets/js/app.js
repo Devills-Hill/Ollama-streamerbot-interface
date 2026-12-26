@@ -5765,15 +5765,15 @@ void initialiseDashboardAccess();
     const draft={...trigger.config};
     const field=(label,key,placeholder,max=512)=>{
      const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.placeholder=placeholder;input.value=draft[key]||"";
-     input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);
+     input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);return input;
     };
-    field("Sandbox-relative file or folder path","path","watched-folder");
+    const pathInput=field("Sandbox-relative file or folder path","path","watched-folder");
     const selectorWrap=make("label","Shared watcher selector");
     const selector=make("select");selector.append(new Option("Any (all enabled watchers)","Any"));
     const selectedWatcher=String(draft.watcher_name||"default");
-    let registryLoaded=false;
+    let registryLoaded=false,watcherRegistryEntries=[];
     api("/api/v1/actions/file-watchers").then(data=>{
-     const entries=Array.isArray(data.watchers)?data.watchers:[];
+     const entries=Array.isArray(data.watchers)?data.watchers:[];watcherRegistryEntries=entries;
      entries.filter(w=>w.enabled).forEach(w=>selector.append(new Option(w.name,w.name)));
      const exists=entries.some(w=>w.enabled&&w.name===selectedWatcher);
      if(!exists&&selectedWatcher!=="Any"){
@@ -5782,14 +5782,19 @@ void initialiseDashboardAccess();
      selector.value=selectedWatcher;registryLoaded=true;
      if(!exists&&selectedWatcher!=="Any")selector.setCustomValidity("Selected watcher is missing or disabled. Choose an enabled watcher or Any.");
     }).catch(()=>{selector.append(new Option("Registry unavailable","__unavailable__"));selector.value=selectedWatcher;selector.setCustomValidity("Could not load shared watcher registry.");});
-    selector.addEventListener("change",()=>{draft.watcher_name=selector.value;selector.setCustomValidity("");});
+    selector.addEventListener("change",()=>{
+     draft.watcher_name=selector.value;selector.setCustomValidity("");
+     const selected=watcherRegistryEntries.find(w=>w.enabled&&w.name===selector.value);
+     if(selected){draft.path=selected.path;draft.filter=selected.filter;pathInput.value=selected.path;filterInput.value=selected.filter;}
+    });
     selectorWrap.append(selector);row.append(selectorWrap);
-    field("File name filter (glob)","filter","*.*",128);
+    const filterInput=field("File name filter (glob)","filter","*.*",128);
     row.append(make("p","Watches only beneath data/action-files. Use the same watcher selector on triggers that should share a watcher; Any subscribes to events from every named watcher with the same sandbox path and filter. Existing files establish the initial baseline; changes are polled. Symlinks are ignored; scans are bounded."));
     readConfig=()=>{
      const path=String(draft.path||"").trim();const watcher_name=String(draft.watcher_name||"default").trim();const filter=String(draft.filter||"*").trim();
      if(!registryLoaded)throw new Error("Wait for the shared watcher registry to load before saving this trigger.");
      if(selector.value!=="Any"&&!Array.from(selector.options).some(option=>option.value===selector.value&&!option.disabled))throw new Error("Choose an enabled shared watcher or Any.");
+     if(watcher_name!=="Any"){const source=watcherRegistryEntries.find(w=>w.enabled&&w.name===watcher_name);if(!source||source.path!==path||source.filter!==filter)throw new Error("The selected watcher owns its path and filter. Select it again to copy its settings.");}
      if(!path||path.length>512||path.startsWith("/")||/^[A-Za-z]:/.test(path)||path.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new Error("Enter a sandbox-relative path without traversal.");
      if(!watcher_name||watcher_name.length>80||!filter||filter.length>128)throw new Error("Watcher selector and filter are required and bounded.");
      return {path:path.replaceAll("\\","/"),watcher_name,filter};
