@@ -37,51 +37,51 @@ class TwitchModerationClientTests(unittest.TestCase):
         save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
         self.oauth = Mock()
         self.oauth.store.status.return_value = {
-            "connected": True, "user_id": "moderator-1", "scopes": [MODERATION_SCOPE]
+            "connected": True, "user_id": "2002", "scopes": [MODERATION_SCOPE]
         }
         self.oauth.get_valid_access_token.return_value = "access-token"
         self.session = Mock()
 
     def make_client(self):
-        return TwitchModerationClient(self.root, "broadcaster-1", self.oauth, session=self.session)
+        return TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
     def test_timeout_requires_matching_success_acknowledgement(self):
         self.session.post.return_value = FakeResponse(200, {"data": [{
-            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+            "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
         }]})
-        result = self.make_client().timeout_user("target-1", 300, "rule")
+        result = self.make_client().timeout_user("3003", 300, "rule")
         self.assertEqual(result.status, "sent")
         kwargs = self.session.post.call_args.kwargs
-        self.assertEqual(kwargs["json"]["data"], {"user_id": "target-1", "duration": 300, "reason": "rule"})
-        self.assertIn("moderator_id=moderator-1", self.session.post.call_args.args[0])
+        self.assertEqual(kwargs["json"]["data"], {"user_id": "3003", "duration": 300, "reason": "rule"})
+        self.assertIn("moderator_id=2002", self.session.post.call_args.args[0])
         self.assertTrue(self.session.post.call_args.kwargs["stream"])
         self.assertTrue(self.session.post.return_value.closed)
 
     def test_missing_scope_and_invalid_duration_fail_closed(self):
         self.oauth.store.status.return_value["scopes"] = []
-        self.assertEqual(self.make_client().timeout_user("target-1", 60).status, "permanent_failure")
-        self.assertEqual(self.make_client().timeout_user("target-1", 0).status, "rejected")
+        self.assertEqual(self.make_client().timeout_user("3003", 60).status, "permanent_failure")
+        self.assertEqual(self.make_client().timeout_user("3003", 0).status, "rejected")
         self.session.post.assert_not_called()
 
     def test_unverified_acknowledgement_is_unknown(self):
         self.session.post.return_value = FakeResponse(200, {"data": [{
-            "broadcaster_id": "other", "moderator_id": "moderator-1", "user_id": "target-1"
+            "broadcaster_id": "other", "moderator_id": "2002", "user_id": "3003"
         }]})
-        self.assertEqual(self.make_client().timeout_user("target-1", 60).status, "unknown")
+        self.assertEqual(self.make_client().timeout_user("3003", 60).status, "unknown")
 
     def test_timeout_network_ambiguity_is_not_reported_as_success(self):
         import requests
         self.session.post.side_effect = requests.Timeout()
-        self.assertEqual(self.make_client().timeout_user("target-1", 60).status, "unknown")
+        self.assertEqual(self.make_client().timeout_user("3003", 60).status, "unknown")
 
     def test_oversized_timeout_acknowledgement_is_unknown_without_json_parsing(self):
         response = FakeResponse(200, {"data": [{
-            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+            "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
         }]})
         response.content = b"x" * (16 * 1024 + 1)
         response.json = Mock(side_effect=AssertionError("oversized body must not be parsed"))
         self.session.post.return_value = response
-        self.assertEqual(self.make_client().timeout_user("target-1", 60).status, "unknown")
+        self.assertEqual(self.make_client().timeout_user("3003", 60).status, "unknown")
 
 
 if __name__ == "__main__":
@@ -94,46 +94,46 @@ class TwitchPermanentBanTransportTests(unittest.TestCase):
         save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
         self.oauth = Mock()
         self.oauth.store.status.return_value = {
-            "connected": True, "user_id": "moderator-1", "scopes": [MODERATION_SCOPE]
+            "connected": True, "user_id": "2002", "scopes": [MODERATION_SCOPE]
         }
         self.oauth.get_valid_access_token.return_value = "access-token"
         self.session = Mock()
-        self.client = TwitchModerationClient(self.root, "broadcaster-1", self.oauth, session=self.session)
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
     def test_permanent_ban_verifies_full_response_identity(self):
         self.session.post.return_value = FakeResponse(200, {"data": [{
-            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+            "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
         }]})
-        result = self.client.ban_user("target-1", "Repeated harassment")
+        result = self.client.ban_user("3003", "Repeated harassment")
         self.assertEqual(result.status, "sent")
         self.assertEqual(self.session.post.call_args.kwargs["json"],
-                         {"data": {"user_id": "target-1", "reason": "Repeated harassment"}})
-        self.assertIn("moderator_id=moderator-1", self.session.post.call_args.args[0])
+                         {"data": {"user_id": "3003", "reason": "Repeated harassment"}})
+        self.assertIn("moderator_id=2002", self.session.post.call_args.args[0])
 
     def test_unban_requires_no_content_success(self):
         self.session.delete.return_value = FakeResponse(204)
-        result = self.client.unban_user("target-1")
+        result = self.client.unban_user("3003")
         self.assertEqual(result.status, "sent")
-        self.assertIn("user_id=target-1", self.session.delete.call_args.args[0])
-        self.assertIn("moderator_id=moderator-1", self.session.delete.call_args.args[0])
+        self.assertIn("user_id=3003", self.session.delete.call_args.args[0])
+        self.assertIn("moderator_id=2002", self.session.delete.call_args.args[0])
 
     def test_unban_unexpected_success_body_is_not_accepted(self):
         self.session.delete.return_value = FakeResponse(200, {"data": []})
-        self.assertEqual(self.client.unban_user("target-1").status, "permanent_failure")
+        self.assertEqual(self.client.unban_user("3003").status, "permanent_failure")
 
     def test_permanent_ban_timeout_is_ambiguous(self):
         import requests
         self.session.post.side_effect = requests.Timeout()
-        self.assertEqual(self.client.ban_user("target-1").status, "unknown")
+        self.assertEqual(self.client.ban_user("3003").status, "unknown")
 
     def test_oversized_ban_acknowledgement_is_unknown_without_json_parsing(self):
         response = FakeResponse(200, {"data": [{
-            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+            "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
         }]})
         response.content = b"x" * (16 * 1024 + 1)
         response.json = Mock(side_effect=AssertionError("oversized body must not be parsed"))
         self.session.post.return_value = response
-        self.assertEqual(self.client.ban_user("target-1").status, "unknown")
+        self.assertEqual(self.client.ban_user("3003").status, "unknown")
 
 
 class TwitchModerationStreamingBoundsTests(unittest.TestCase):
@@ -142,17 +142,17 @@ class TwitchModerationStreamingBoundsTests(unittest.TestCase):
         save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
         self.oauth = Mock()
         self.oauth.store.status.return_value = {
-            "connected": True, "user_id": "moderator-1", "scopes": [MODERATION_SCOPE]
+            "connected": True, "user_id": "2002", "scopes": [MODERATION_SCOPE]
         }
         self.oauth.get_valid_access_token.return_value = "access-token"
         self.session = Mock()
-        self.client = TwitchModerationClient(self.root, "broadcaster-1", self.oauth, session=self.session)
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
     def test_split_oversized_acknowledgement_stops_at_limit_plus_one_and_closes(self):
         chunks = [b"x" * 4096 for _ in range(5)]
         response = FakeResponse(200, chunks=chunks)
         self.session.post.return_value = response
-        result = self.client.timeout_user("target-1", 60)
+        result = self.client.timeout_user("3003", 60)
         self.assertEqual(result.status, "unknown")
         self.assertTrue(response.closed)
         self.assertTrue(self.session.post.call_args.kwargs["stream"])
@@ -164,28 +164,28 @@ class TwitchModerationStreamingBoundsTests(unittest.TestCase):
             raise requests.ConnectionError("connection lost")
         response = FakeResponse(200, chunks=interrupted())
         self.session.post.return_value = response
-        self.assertEqual(self.client.ban_user("target-1").status, "unknown")
+        self.assertEqual(self.client.ban_user("3003").status, "unknown")
         self.assertTrue(response.closed)
 
     def test_non_success_response_is_closed_without_consuming_body(self):
         response = FakeResponse(403, chunks=iter([b"must not be read"]))
         self.session.post.return_value = response
-        self.assertEqual(self.client.timeout_user("target-1", 60).status, "permanent_failure")
+        self.assertEqual(self.client.timeout_user("3003", 60).status, "permanent_failure")
         self.assertTrue(response.closed)
 
     def test_valid_ban_acknowledgement_is_streamed_and_closed(self):
         response = FakeResponse(200, {"data": [{
-            "broadcaster_id": "broadcaster-1", "moderator_id": "moderator-1", "user_id": "target-1"
+            "broadcaster_id": "1001", "moderator_id": "2002", "user_id": "3003"
         }]})
         self.session.post.return_value = response
-        self.assertEqual(self.client.ban_user("target-1").status, "sent")
+        self.assertEqual(self.client.ban_user("3003").status, "sent")
         self.assertTrue(response.closed)
         self.assertTrue(self.session.post.call_args.kwargs["stream"])
 
     def test_unban_non_success_response_is_closed(self):
         response = FakeResponse(403)
         self.session.delete.return_value = response
-        self.assertEqual(self.client.unban_user("target-1").status, "permanent_failure")
+        self.assertEqual(self.client.unban_user("3003").status, "permanent_failure")
         self.assertTrue(response.closed)
 
 
@@ -195,24 +195,43 @@ class TwitchModerationAmbiguousServerFailureTests(unittest.TestCase):
         save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
         self.oauth = Mock()
         self.oauth.store.status.return_value = {
-            "connected": True, "user_id": "moderator-1", "scopes": [MODERATION_SCOPE]
+            "connected": True, "user_id": "2002", "scopes": [MODERATION_SCOPE]
         }
         self.oauth.get_valid_access_token.return_value = "access-token"
         self.session = Mock()
-        self.client = TwitchModerationClient(self.root, "broadcaster-1", self.oauth, session=self.session)
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
     def test_timeout_server_error_is_unknown_not_retryable(self):
         self.session.post.return_value = FakeResponse(503)
-        self.assertEqual(self.client.timeout_user("target-1", 60).status, "unknown")
+        self.assertEqual(self.client.timeout_user("3003", 60).status, "unknown")
 
     def test_permanent_ban_server_error_is_unknown_not_retryable(self):
         self.session.post.return_value = FakeResponse(503)
-        self.assertEqual(self.client.ban_user("target-1").status, "unknown")
+        self.assertEqual(self.client.ban_user("3003").status, "unknown")
 
     def test_unban_server_error_is_unknown_not_retryable(self):
         self.session.delete.return_value = FakeResponse(503)
-        self.assertEqual(self.client.unban_user("target-1").status, "unknown")
+        self.assertEqual(self.client.unban_user("3003").status, "unknown")
 
     def test_explicit_rate_limit_remains_retryable(self):
         self.session.post.return_value = FakeResponse(429)
-        self.assertEqual(self.client.ban_user("target-1").status, "retryable_failure")
+        self.assertEqual(self.client.ban_user("3003").status, "retryable_failure")
+
+
+class TwitchModerationIdentityValidationTests(unittest.TestCase):
+    def test_constructor_rejects_non_numeric_broadcaster_id(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ValueError):
+                TwitchModerationClient(root, "broadcaster-name", Mock(), session=Mock())
+
+    def test_moderation_rejects_non_numeric_target_before_network_call(self):
+        with tempfile.TemporaryDirectory() as root:
+            session = Mock()
+            oauth = Mock()
+            client = TwitchModerationClient(root, "1001", oauth, session=session)
+            for result in (client.timeout_user("target-name", 60),
+                           client.ban_user("target-name"),
+                           client.unban_user("target-name")):
+                self.assertEqual(result.status, "rejected")
+            session.post.assert_not_called()
+            session.delete.assert_not_called()
