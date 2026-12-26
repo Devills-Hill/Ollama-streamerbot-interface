@@ -1117,3 +1117,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 \n\n- Browser-local imported EventSub records use a versioned localStorage key, are capped at 128 records, and are loaded defensively. Import replaces the prior imported set; clear removes only the imported set. Storage quota/unavailable errors retain session-only operation and display a notice.\n
 
 - The dashboard assigns provenance during client-side merge, preserving server payloads. Live/imported source filtering is applied before date and outcome filters, so aggregate metrics, period comparisons, grouped summaries, and CSV/JSON exports share the same source scope.
+
+
+- Import merge identity is based on timestamp, result, family, event type, attempt number, and session generation. Merged data is chronologically ordered and capped at 128 records; duplicate and truncation counts are reported. Replace mode affects only browser-imported records, never live server history.
