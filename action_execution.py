@@ -342,6 +342,17 @@ class ActionExecutionEngine:
                 return ActionExecutionStatus.COMPLETED, None
             if cancellation.is_set():
                 return ActionExecutionStatus.CANCELLED, "Execution was cancelled."
+            # Revalidate runtime authorization at every step boundary. This
+            # stops queued or long-running actions promptly after Stop, even
+            # when the next step is a computation rather than a provider write.
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if callable(safety_check):
+                try:
+                    authorized = safety_check() is True
+                except BaseException:
+                    authorized = False
+                if not authorized:
+                    return ActionExecutionStatus.CANCELLED, "Runtime authorization was revoked."
             if time.monotonic() >= deadline:
                 return ActionExecutionStatus.TIMED_OUT, "Execution time limit exceeded."
             if not isinstance(step, Mapping):
