@@ -338,6 +338,40 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.lookup("saved").value, "keep")
         self.assertEqual(observed, [{"name": "absent", "found": False, "value": None}])
 
+    def test_core_arguments_clear_removes_only_current_frame_and_publishes_count(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"inherited": "parent", "shared": "parent"})
+        context.arguments.push({"shared": "child", "temporary": True})
+        observed = []
+        registry.register("test.capture", lambda config, ctx, cancel: observed.append(ctx.lookup("last_result").value))
+        result = ActionExecutionEngine(registry).execute(action([
+            step("clear", "core.arguments.clear-arguments", {}),
+            step("capture", "test.capture"),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("shared").value, "parent")
+        self.assertEqual(context.lookup("inherited").value, "parent")
+        self.assertFalse(context.lookup("temporary").found)
+        self.assertEqual(observed, [{"operation": "clear_current_frame", "removed": 2}])
+
+    def test_core_arguments_clear_rejects_configuration_and_honors_cancellation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"keep": True})
+        invalid = ActionExecutionEngine(registry).execute(action([
+            step("clear", "core.arguments.clear-arguments", {"unexpected": True}),
+        ]), context=context)
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+        self.assertTrue(context.lookup("keep").found)
+        cancellation = threading.Event()
+        cancellation.set()
+        cancelled = ActionExecutionEngine(registry).execute(action([
+            step("clear", "core.arguments.clear-arguments", {}),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+        self.assertTrue(context.lookup("keep").found)
+
     def test_core_variables_clear_removes_only_current_scope_and_publishes_count(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
