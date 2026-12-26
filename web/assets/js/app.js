@@ -7331,6 +7331,12 @@ void initialiseDashboardAccess();
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target argument name");
       row.append(make("label","Copy from argument"),sourceName,make("label","Copy to argument"),targetName);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
+     }else if(step.type==="core.json.get-path"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"payload";sourceName.setAttribute("aria-label","Source JSON variable");
+      const path=make("input");path.maxLength=256;path.value=step.config.path||"";path.setAttribute("aria-label","Object path");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.variable_name||"lookupResult";targetName.setAttribute("aria-label","Destination variable");
+      row.append(make("label","Source variable"),sourceName,make("label","Path (dot-separated keys and zero-based array indexes)"),path,make("label","Store result in variable"),targetName);
+      readStepConfig=()=>({source_name:sourceName.value,path:path.value,variable_name:targetName.value});
      }else if(step.type==="core.variables.copy"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"";sourceName.setAttribute("aria-label","Source variable name");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target variable name");
@@ -7879,6 +7885,7 @@ void initialiseDashboardAccess();
   "variable.increment":{purpose:"Adds a numeric amount to an execution variable.",settings:"Variable name and finite numeric increment amount.",requirements:"The existing value must be numeric; writes remain scoped to this execution."},
   "core.variables.get":{purpose:"Reads a variable from the current or inherited execution scope.",settings:"Variable name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing value does not overwrite the destination."},
   "core.variables.copy":{purpose:"Copies a variable value into another execution variable.",settings:"Source variable name and target variable name.",requirements:"Reads current or inherited values and writes only to the current scope. Missing sources leave the target unchanged; publishes whether a value was copied."},
+  "core.json.get-path":{purpose:"Reads a nested value from an object or array stored in an execution variable.",settings:"Source variable, dot-separated object keys/array indexes, and destination variable.",requirements:"Array indexes are zero-based. Missing paths do not overwrite the destination; publishes found/value metadata."},
   "core.variables.toggle":{purpose:"Toggles a boolean execution variable.",settings:"Variable name.",requirements:"A missing variable is initialized to true; existing values must be boolean. Publishes the resulting value."},
   "core.arguments.get-argument":{purpose:"Reads an argument from the current or inherited invocation frame.",settings:"Argument name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing argument does not overwrite the destination."},
   "core.arguments.copy-argument":{purpose:"Copies an argument value into another argument in the current invocation frame.",settings:"Source argument name and target argument name.",requirements:"Reads current or inherited values and writes only to the current frame. Missing sources leave the target unchanged; publishes whether a value was copied."},
