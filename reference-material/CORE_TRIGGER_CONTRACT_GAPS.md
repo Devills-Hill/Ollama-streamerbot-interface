@@ -1135,3 +1135,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub import dialog UX:** Native import scope/preview dialogs use labelled/described dialog semantics, explicit cancel handling, predictable initial focus, responsive layouts, scroll-safe sizing, readable preview metrics and visible keyboard focus. Mobile actions stack for touch use.
+
+
+**2026-12-26 EventSub import scope dialog UX:** Selective family/event/outcome chooser uses accessible labelled dialog semantics, grouped fieldsets, live validation, predictable focus, Escape cancellation, responsive checkbox grids and touch-friendly bulk-selection controls.
