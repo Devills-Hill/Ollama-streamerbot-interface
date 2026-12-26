@@ -55,7 +55,13 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
         json_operands = None
         if json_start >= 0:
             json_candidate = argument_text[json_start:].lstrip()
-            looks_like_json_form = bool(re.match(r'^\[\s*(?:["\]]|$)', json_candidate))
+            looks_like_json_form = bool(
+                re.match(r'^\[\s*(?:["\]]|$)', json_candidate)
+                # Docker's JSON form requires quoted strings. An unquoted
+                # comma-separated array is still an attempted JSON form, not
+                # a shell glob; fail closed instead of crediting its tokens.
+                or re.match(r'^\[[^\]]*,', json_candidate)
+            )
             try:
                 parsed_operands = json.loads(json_candidate)
             except (TypeError, ValueError) as exc:
