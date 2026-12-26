@@ -6135,6 +6135,7 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
             self.assertEqual(listed["records"][0]["reference"], "a" * 64)
             self.assertNotIn("job_id", body.decode())
             self.assertFalse(listed["replayed"])
+            service.interrupted_invocation_review_snapshot.assert_called_once_with(page=1, page_size=50)
 
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/actions/invocations/review", method="POST",
@@ -6157,3 +6158,32 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
                 headers=headers, body=json.dumps({"operation": "replay"}).encode())
         self.assertTrue(captured["status"].startswith("400 "), body.decode())
         runtime.native_action_service.acknowledge_interrupted_invocations.assert_not_called()
+
+
+    def test_list_accepts_pagination_and_rejects_out_of_range_values(self):
+        headers = {"Content-Type": "application/json"}
+        service = Mock()
+        service.interrupted_invocation_review_snapshot.return_value = {
+            "status": "healthy", "records": [], "page": 2, "page_size": 25,
+            "total": 60, "has_more": True, "replayed": False,
+        }
+        runtime = Mock()
+        runtime.native_action_service = service
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "RUNTIME", runtime):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({
+                    "operation": "list", "page": 2, "page_size": 25,
+                }).encode())
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            self.assertEqual(json.loads(body)["page"], 2)
+            service.interrupted_invocation_review_snapshot.assert_called_once_with(
+                page=2, page_size=25)
+
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({
+                    "operation": "list", "page": True, "page_size": 25,
+                }).encode())
+            self.assertTrue(captured["status"].startswith("400 "), body.decode())
