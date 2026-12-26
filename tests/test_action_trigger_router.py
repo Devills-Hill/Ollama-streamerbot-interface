@@ -56,6 +56,30 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_message_exact_and_exclusion_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="chat-exact-exclusion-1",
+            data={"text": "Hello brave world!"},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("exact", "chat.message", config={"message_equals": "HELLO BRAVE WORLD!"}),
+            action("safe", "chat.message", config={"message_not_contains": "spoiler"}),
+            action("combined", "chat.message", config={
+                "message_starts_with": "hello", "message_not_contains": "spoiler"}),
+        ])), 3)
+        self.assertEqual(router.route(event, [
+            action("not-exact", "chat.message", config={"message_equals": "hello"}),
+            action("excluded", "chat.message", config={"message_not_contains": "BRAVE"}),
+        ]), [])
+        for key, value in (("message_equals", ""), ("message_not_contains", "x" * 501),
+                           ("message_equals", None)):
+            self.assertEqual(router.route(event, [
+                action("invalid", "chat.message", config={key: value}),
+            ]), [])
+
     def test_chat_message_prefix_and_suffix_filters(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
