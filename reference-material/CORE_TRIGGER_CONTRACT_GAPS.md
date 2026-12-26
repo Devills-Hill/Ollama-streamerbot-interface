@@ -1198,3 +1198,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 Historical comparison trend:** Replaced static paired bars with selectable success/failure/duration trend lines across 12 normalized intervals for primary and comparison date ranges. Points expose interval details and metric selection persists across dashboard rerenders.
+
+
+**2026-12-26 Trend anomaly detection:** Added independent median-based anomaly detection to primary and comparison EventSub trends. Marks and lists unusually high failure rates, low success rates and long recovery durations with sample thresholds and clear explanations.
