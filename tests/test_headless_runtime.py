@@ -3855,6 +3855,57 @@ class NativeEventQueueShutdownContentionTests(unittest.TestCase):
 
 
 class NativeTwitchStaleCallbackTests(unittest.TestCase):
+    def test_native_runtime_intake_rejects_cross_account_and_unscoped_events(self):
+        from types import SimpleNamespace
+        from provider_contracts import NormalizedEvent, ProviderIdentity
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.native_twitch_adapter = SimpleNamespace(
+            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="channel-1"),
+        )
+        try:
+            for account_id, channel_id in (
+                ("other-account", "other-account"),
+                (None, "channel-1"),
+                ("channel-1", "other-channel"),
+            ):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", channel_id=channel_id,
+                    account_id=account_id, event_type="channel.follow",
+                    delivery_id="delivery-scope", data={"user_id": "viewer-1"},
+                )
+                self.assertFalse(runtime.queue_normalized_provider_event(event))
+            self.assertTrue(runtime.event_queue.empty())
+            self.assertEqual(runtime.snapshot()["dropped_events"], 3)
+        finally:
+            runtime.native_action_service.shutdown()
+
+    def test_native_runtime_intake_accepts_active_account_scope(self):
+        from types import SimpleNamespace
+        from provider_contracts import NormalizedEvent, ProviderIdentity
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        runtime.native_twitch_adapter = SimpleNamespace(
+            identity=ProviderIdentity(provider="twitch", platform="twitch", account_id="channel-1"),
+        )
+        try:
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", channel_id="channel-1",
+                account_id="channel-1", event_type="channel.follow",
+                delivery_id="delivery-scoped", data={"user_id": "viewer-1"},
+            )
+            self.assertTrue(runtime.queue_normalized_provider_event(event))
+            self.assertEqual(runtime.snapshot()["event_queue_depth"], 1)
+        finally:
+            runtime._discard_queued_events()
+            runtime.native_action_service.shutdown()
+
     def test_native_provider_event_admission_never_waits_for_full_queue(self):
         from provider_contracts import NormalizedEvent
         runtime = HeadlessChatbotRuntime(
