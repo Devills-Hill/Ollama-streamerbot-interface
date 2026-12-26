@@ -85,6 +85,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"name": "viewer", "variable_name": "savedViewer"}},
             {"id": "clear-arguments", "type": "core.arguments.clear-arguments", "enabled": True,
              "config": {}},
+            {"id": "copy-argument", "type": "core.arguments.copy-argument", "enabled": True,
+             "config": {"source_name": "source", "target_name": "destination"}},
             {"id": "set-variable", "type": "core.variables.set", "enabled": True,
              "config": {"name": "greeting", "value": "hello"}},
             {"id": "increment-variable", "type": "core.variables.increment", "enabled": True,
