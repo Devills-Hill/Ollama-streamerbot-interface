@@ -29,6 +29,10 @@ _LOCKS: dict[str, threading.RLock] = {}
 _LOCKS_GUARD = threading.Lock()
 
 
+class InsufficientPointsError(ValueError):
+    """Raised when a spend would debit more points than the user owns."""
+
+
 class PointsStore:
     """Concurrency-safe, atomic points definitions, balances and ledger."""
 
@@ -350,6 +354,8 @@ class PointsStore:
                 return d["balances"].get(key, d["definitions"][definition_id]["starting_balance"]), False
             old = d["balances"].get(key, d["definitions"][definition_id]["starting_balance"])
             new = old + delta
+            if delta < 0 and new < 0:
+                raise InsufficientPointsError("User has insufficient points.")
             if not 0 <= new <= MAX_BALANCE:
                 raise ValueError("Points balance would be outside the supported range.")
             if len(d["ledger"]) >= MAX_LEDGER or len(d["operation_ids"]) >= MAX_LEDGER:
