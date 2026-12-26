@@ -63,6 +63,9 @@ class TwitchChatSender:
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
                                       detail="The Twitch bot account lacks chat-send permission.")
             token = self.token_provider.get_valid_access_token()
+            if not isinstance(token, str) or not token.strip():
+                return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                      detail="Twitch bot authorization returned an unusable access token.")
         except TwitchUserOAuthTransientError:
             # No chat request has been sent yet, so retrying token acquisition is safe.
             return DeliveryResult("twitch", "twitch", "retryable_failure",
