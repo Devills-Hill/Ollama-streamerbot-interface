@@ -33,7 +33,8 @@ class WebUIContractTests(unittest.TestCase):
         source = self.commands_redeems_js
         self.assertIn('Export this page (CSV)', source)
         self.assertIn('const columns=["reward_id","redemption_id","status","user_name","user_login","user_input","redeemed_at"]', source)
-        self.assertIn('/^[\\\\s]*[=+@-]/.test(text)', source)
+        self.assertIn('const first=text.trimStart()[0]', source)
+        self.assertIn('first==="\\\\t"||first==="\\\\r"', source)
         self.assertIn('URL.createObjectURL(new Blob([csv]', source)
         self.assertIn('twitch-redemptions-', source)
         self.assertIn('Export this page (CSV)', source)
