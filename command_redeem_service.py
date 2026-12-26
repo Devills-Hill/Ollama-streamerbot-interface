@@ -73,6 +73,22 @@ def dispatch_queue_warnings(diagnostics: Any) -> list[str]:
     return warnings
 
 
+def dispatch_worker_warnings(diagnostics: Any) -> list[str]:
+    """Surface degraded worker health without exposing exception messages."""
+    if not isinstance(diagnostics, dict):
+        return ["dispatch_worker_metrics_unavailable"]
+    health = diagnostics.get("worker_health")
+    errors = diagnostics.get("worker_error_count")
+    if health not in {"healthy", "degraded"} or type(errors) is not int or errors < 0:
+        return ["dispatch_worker_metrics_unavailable"]
+    warnings = []
+    if health == "degraded":
+        warnings.append("dispatch_worker_health_degraded")
+    if errors:
+        warnings.append("dispatch_worker_errors_observed")
+    return warnings
+
+
 class NativeDispatchService:
     def __init__(self, *, queue_size: int = 128, dedupe_entries: int = 5000,
                  gate: DispatchGate | None = None,
