@@ -1126,3 +1126,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Selective import filters are applied to validated records before duplicate detection, merge/replace calculations, preview counts, and persistence. Users can select families, exact event types, and recovered/failed outcomes; cancellation or an empty result aborts the import without changing browser storage.
+
+
+- EventSub import scope selection now uses a DOM-built modal dialog rather than comma-separated prompt input. Each category is independently selectable, defaults to all values, supports bulk select/clear, and requires at least one selected value before continuing to the import preview.
