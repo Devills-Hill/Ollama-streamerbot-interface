@@ -2326,12 +2326,12 @@ class TwitchEventSubWebSocketClient:
                         next_url = EVENTSUB_URL
                         self._wait(min(30.0, backoff) + random.random() * 0.25)
                         backoff = min(30.0, backoff * 2)
-                except BaseException:
+                except BaseException as exc:
                     # Fatal failures from injected socket/session integrations
                     # are still isolated to this attempt. Never expose their
                     # text in status diagnostics or strand the worker.
                     with self._status_lock:
-                        self._last_handoff_error = type(sys.exc_info()[1]).__name__[:80]
+                        self._last_handoff_error = type(exc).__name__[:80]
                         self._handoff_failure_count += 1
                     if not self._stop.is_set():
                         self._set_state("reconnecting", "EventSub handoff integration failed.")
