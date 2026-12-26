@@ -5319,3 +5319,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - The authenticated discovery endpoint accepts only the bounded `refresh_rewards=0|1` query flag and passes it through to the adapter; ordinary page loads retain the short cache.
 - Added a UI contract regression assertion and refreshed the JavaScript cache version. Tests not run.
 - Reward-discovery guidance now lists both accepted broadcaster OAuth scopes, avoiding unnecessary reconnects when the account already has the manage grant.
+
+## 2026-12-26 — Twitch reward mutation verification
+- Reward create/update/delete success paths now force a fresh Helix catalog read instead of relying on the short-lived discovery cache.
+- When update/delete acknowledgements are ambiguous, the dashboard refreshes Twitch's authoritative reward catalog and distinguishes confirmed update, still-existing reward and confirmed deletion; unresolved outcomes warn against blind retries.
+- Corrected the delete-success broadcaster identity guard so local editor state is reset only when the same broadcaster remains active.
+- Added UI contract assertions and refreshed the reward-manager asset version. Tests not run.
