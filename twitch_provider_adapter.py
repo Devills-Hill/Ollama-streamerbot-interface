@@ -1628,38 +1628,36 @@ class NativeTwitchProviderAdapter:
                 reward_id, status=state, first=1, redemption_id=redemption_id,
             )
             records = page.get("redemptions") if isinstance(page, dict) else None
-            if not isinstance(records, list) or any(
-                    not isinstance(item, dict)
-                    or item.get("id") != redemption_id
-                    or item.get("reward_id") != reward_id
-                    or item.get("status") != state.lower()
-                    for item in records):
+            if (not isinstance(records, list) or len(records) > 1
+                    or any(not isinstance(item, dict)
+                           or item.get("id") != redemption_id
+                           or item.get("reward_id") != reward_id
+                           or item.get("status") != state
+                           for item in records)):
                 raise ConnectionError("Twitch redemption recovery returned a mismatched identity or state.")
-            if len(records) > 1:
-                raise ConnectionError("Twitch returned duplicate redemption records.")
-            matches = records
-            if matches:
+            if records:
                 confirmed = state.lower()
                 applied = self._redemption_status_store.record_confirmed_status(
                     broadcaster_id=self.broadcaster_user_id,
                     redemption_id=redemption_id, reward_id=reward_id,
                     status=confirmed, updated_at=observed_at,
                 )
-                if applied == "stale":
+                identity = _twitch_resource_key(
+                    self.broadcaster_user_id, "channel_point_redemption", redemption_id)
+                if applied in {"stale", "unordered"}:
                     current = self._redemption_status_store.get(
                         self.broadcaster_user_id, redemption_id)
                     return {
                         "redemption_id": redemption_id, "reward_id": reward_id,
                         "status": current["status"].upper() if current else "UNKNOWN",
-                        "confirmed": False, "stale": True,
-                        "resource_identity": _twitch_resource_key(
-                            self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                        "confirmed": True, "state_current": False,
+                        "stale": applied == "stale", "unordered": applied == "unordered",
+                        "resource_identity": identity,
                     }
                 return {
                     "redemption_id": redemption_id, "reward_id": reward_id,
-                    "status": state, "confirmed": True,
-                    "resource_identity": _twitch_resource_key(
-                        self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                    "status": state, "confirmed": True, "state_current": True,
+                    "resource_identity": identity,
                 }
         return {"redemption_id": redemption_id, "reward_id": reward_id,
                 "status": "UNKNOWN", "confirmed": False}
