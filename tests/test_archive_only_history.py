@@ -22,6 +22,8 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
         journal.bootstrap_configured_idempotency_archive(exported)
         journal.record("job-two", "action-two", "default", "completed",
                        idempotency_key="provider:two")
+        journal.record("job-three", "action-three", "default", "completed",
+                       idempotency_key="provider:three")
         return journal
 
     def test_archive_history_pages_are_bound_to_verified_snapshot(self):
@@ -29,12 +31,12 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
             journal = self._configured_journal(Path(directory))
             first = journal.list_archive_only_invocations(limit=1)
             self.assertEqual(first["status"], "verified")
-            self.assertEqual(first["total"], 1)
+            self.assertEqual(first["total"], 2)
             self.assertEqual(first["returned"], 1)
             self.assertEqual(len(first["snapshot_token"]), 64)
 
             second = journal.list_archive_only_invocations(
-                limit=1, offset=0, expected_snapshot=first["snapshot_token"]
+                limit=1, offset=1, expected_snapshot=first["snapshot_token"]
             )
             self.assertEqual(second["records"][0]["idempotency_key"], "provider:one")
 
@@ -42,8 +44,8 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             journal = self._configured_journal(Path(directory))
             first = journal.list_archive_only_invocations(limit=1)
-            journal.record("job-three", "action-three", "default", "completed",
-                           idempotency_key="provider:three")
+            journal.record("job-four", "action-four", "default", "completed",
+                           idempotency_key="provider:four")
             with self.assertRaisesRegex(ValueError, "changed while browsing"):
                 journal.list_archive_only_invocations(
                     limit=1, offset=1, expected_snapshot=first["snapshot_token"]
