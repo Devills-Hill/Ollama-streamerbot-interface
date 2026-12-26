@@ -114,9 +114,15 @@ class ActionExecutionResult:
 
 @dataclass(frozen=True)
 class StepExecutionOutcome:
-    """Executor return value; errors are sanitized before entering history."""
+    """Executor return value; errors are sanitized before entering history.
+
+    Successful executors may publish a bounded JSON result for later steps.
+    Results are opt-in so existing executors retain their original behavior.
+    """
 
     error: str | None = None
+    result: Any = None
+    has_result: bool = False
 
 
 StepExecutor = Callable[[Mapping[str, Any], ExecutionContext, threading.Event], StepExecutionOutcome | None]
@@ -937,6 +943,18 @@ class ActionExecutionEngine:
                     status, message = ActionExecutionStatus.FAILED, "Executor returned an invalid result."
                 elif outcome is not None and outcome.error:
                     status, message = ActionExecutionStatus.FAILED, "Sub-action execution failed."
+                elif outcome is not None and outcome.has_result:
+                    try:
+                        # Keep result data in the invocation-local variable
+                        # scope, making it available to subsequent steps and
+                        # nested workflows without adding a global side channel.
+                        context.variables.set("last_result", outcome.result)
+                        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}", step_id):
+                            context.variables.set(f"step.{step_id}.result", outcome.result)
+                    except (TypeError, ValueError):
+                        status, message = ActionExecutionStatus.FAILED, "Sub-action returned an invalid result value."
+                    else:
+                        status, message = ActionExecutionStatus.COMPLETED, None
                 else:
                     status, message = ActionExecutionStatus.COMPLETED, None
             except BaseException:
