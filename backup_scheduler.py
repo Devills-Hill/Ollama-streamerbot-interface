@@ -242,6 +242,16 @@ def _prune(data_dir: Path, retention_count: int) -> int:
                 finally:
                     os.close(candidate_fd)
             backups = list_backups(data_dir)
+            # list_backups performs its own path-based validation pass. Confirm
+            # that the configured backup path still names this pinned directory
+            # before using that result to authorize descriptor-relative deletion.
+            try:
+                current_root = os.stat(root, follow_symlinks=False)
+            except OSError as error:
+                raise RuntimeError("Backup directory changed during retention validation.") from error
+            if (not stat.S_ISDIR(current_root.st_mode)
+                    or (pinned.st_dev, pinned.st_ino) != (current_root.st_dev, current_root.st_ino)):
+                raise RuntimeError("Backup directory changed during retention validation.")
             verified_names = {item.get("filename") for item in backups}
             if archive_names != verified_names:
                 raise RuntimeError(
