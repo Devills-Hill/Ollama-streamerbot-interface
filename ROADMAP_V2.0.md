@@ -6124,3 +6124,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Required chat contract publication fence
 - Required chat subscription specs are now published only after rechecking session ID, generation, and shutdown state under `_status_lock`. A superseded `_subscribe()` invocation exits before issuing provider work, preventing an old session from overwriting the active session's required recovery contract. Added a stale-generation regression test; not executed.
+
+
+## 2026-12-26 — Required-chat authorization recovery state
+- Required-chat recovery now marks its retry claim as `blocked` when Twitch authorization fails, before propagating the terminal error to the worker. Diagnostics no longer leave the contract misleadingly marked `running` after authorization shutdown. Added focused regression coverage; tests not executed.
