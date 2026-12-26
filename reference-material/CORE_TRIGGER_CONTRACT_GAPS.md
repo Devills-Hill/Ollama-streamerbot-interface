@@ -1114,3 +1114,4 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - EventSub recovery JSON imports require the versioned schema, valid outcomes, family/event identifiers and timestamps; files are limited to 1 MB and 128 records. Imported fields are sanitized and used only in the local dashboard view, never written to server-side history. JSON and CSV exports use the active filtered result set.
+\n\n- Browser-local imported EventSub records use a versioned localStorage key, are capped at 128 records, and are loaded defensively. Import replaces the prior imported set; clear removes only the imported set. Storage quota/unavailable errors retain session-only operation and display a notice.\n
