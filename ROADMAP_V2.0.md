@@ -1,3 +1,6 @@
+## 2026-12-26 — Native action search selection parity
+- Centralized action-list search matching so rendering and “Select visible” use the same searchable fields, including serialized triggers and nested sub-actions. Selecting visible actions now consistently includes matches found inside workflow definitions while preserving group filtering. Added focused source-contract regression coverage; tests not executed.
+
 ## 2026-12-26 — Native Actions content search
 - Expanded the action-definition search index beyond action name/group/ID to include serialized trigger and nested sub-action definitions, making trigger conditions and step configuration discoverable from the editor list.
 - Preserved the existing group filter and added focused source-contract regressions. Tests were not executed in this GitHub-only workflow.
