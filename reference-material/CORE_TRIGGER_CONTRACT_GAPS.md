@@ -974,3 +974,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 EventSub reconciliation account-scope contract:** all nested condition keys ending in `_user_id` must carry bounded decimal Twitch IDs in both desired and inventory records. Current-session subscriptions whose type/condition family is not desired are surfaced in `unrelated`; only matching desired families are eligible for stale classification. Verification deferred.
 
+
+**2026-12-26 EventSub create request/response contract:** outbound create bodies must have the expected type, nonempty version, valid condition account IDs and exact WebSocket transport/session fields. Accepted responses must include a bounded safe subscription ID, enabled status, exact type/version/condition and exact WebSocket session. Verification deferred.
+
