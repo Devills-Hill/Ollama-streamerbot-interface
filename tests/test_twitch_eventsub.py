@@ -3351,10 +3351,16 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
             subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
         )
         client._connection_history_storage_dirty = True
-        with patch.object(client, "_persist_connection_history") as persist:
+        clock = {"now": 10.0}
+        client._clock = lambda: clock["now"]
+        def failed_write():
+            client._connection_history_storage_dirty = True
+            client._next_history_storage_retry = clock["now"] + 5.0
+        with patch.object(client, "_persist_connection_history", side_effect=failed_write) as persist:
             self.assertTrue(client._retry_pending_connection_history(10.0))
             self.assertFalse(client._retry_pending_connection_history(10.1))
             self.assertFalse(client._retry_pending_connection_history(14.99))
+            clock["now"] = 15.0
             self.assertTrue(client._retry_pending_connection_history(15.0))
         self.assertEqual(persist.call_count, 2)
         self.assertEqual(client._next_history_storage_retry, 20.0)
