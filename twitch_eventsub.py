@@ -585,6 +585,17 @@ def _safe_eventsub_text(value: Any, *, maximum: int, allow_empty: bool = False) 
 
 
 
+def _close_eventsub_response(response: Any) -> None:
+    """Release an HTTP response without masking the request's actual outcome."""
+    close = getattr(response, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            # Cleanup must not replace the original API result or exception.
+            pass
+
+
 def _safe_twitch_user_id(value: Any) -> bool:
     """Twitch account IDs are bounded decimal strings, never arbitrary provider text."""
     return isinstance(value, str) and value.isascii() and value.isdigit() and 1 <= len(value) <= 32
@@ -1136,9 +1147,7 @@ class TwitchEventSubSubscriptionClient:
             return {"subscription_id": subscription_id, "status": status,
                     "session_id": accepted_session, "type": expected_type}
         finally:
-            close = getattr(response, "close", None)
-            if callable(close):
-                close()
+            _close_eventsub_response(response)
 
     def list_subscriptions(self, *, status: str | None = None,
                            max_pages: int = 20, should_stop=None,
@@ -1246,9 +1255,7 @@ class TwitchEventSubSubscriptionClient:
                 except (ValueError, TypeError, KeyError, RecursionError):
                     raise TwitchEventSubError("Twitch returned an invalid EventSub inventory.") from None
             finally:
-                close = getattr(response, "close", None)
-                if callable(close):
-                    close()
+                _close_eventsub_response(response)
         raise TwitchEventSubError("Twitch EventSub inventory exceeded the pagination limit.")
 
     def reconcile_subscriptions(self, desired: list[dict[str, Any]], *,
