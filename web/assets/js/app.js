@@ -1126,7 +1126,11 @@ function renderNativeTwitchEventSub(runtime){
  const historyRoot=$("twitch-eventsub-history"),historyFilter=$("twitch-eventsub-history-filter");
  if(historyRoot){
   const filter=historyFilter&&["all","recovered","failed"].includes(historyFilter.value)?historyFilter.value:"all";
-  const validOutcomes=recoveryHistory.filter(item=>item&&typeof item==="object"&&(item.result==="recovered"||item.result==="failed"));
+  const rangeValue=["all","24h","7d","30d"].includes(window._eventSubHistoryRange)?window._eventSubHistoryRange:"all";
+  const rangeMs=rangeValue==="24h"?86400000:rangeValue==="7d"?7*86400000:rangeValue==="30d"?30*86400000:null;
+  const rangeCutoff=rangeMs===null?null:Date.now()-rangeMs;
+  const allOutcomes=recoveryHistory.filter(item=>item&&typeof item==="object"&&(item.result==="recovered"||item.result==="failed"));
+  const validOutcomes=rangeCutoff===null?allOutcomes:allOutcomes.filter(item=>{const timestamp=Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;});
   const recoveredCount=validOutcomes.filter(item=>item.result==="recovered").length;
   const failedCount=validOutcomes.length-recoveredCount;
   const durations=validOutcomes.map(item=>Number(item.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);
@@ -1157,7 +1161,7 @@ function renderNativeTwitchEventSub(runtime){
   }else{
    trend.textContent="Trend · comparison available after more than 10 recovery outcomes.";
   }
-  const entries=recoveryHistory.filter(item=>filter==="all"||item?.result===filter).slice().reverse();
+  const entries=(rangeCutoff===null?recoveryHistory:recoveryHistory.filter(item=>{const timestamp=Number(item?.recorded_at)>0?Number(item.recorded_at)*1000:Number(item?.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;})).filter(item=>filter==="all"||item?.result===filter).slice().reverse();
   const familyHistory=new Map(),eventHistory=new Map();
   validOutcomes.forEach(item=>{
    if(typeof item.family!=="string"||!item.family||typeof item.event_type!=="string"||!item.event_type)return;
@@ -1204,7 +1208,14 @@ function renderNativeTwitchEventSub(runtime){
    [search,outcome,sort,limit].forEach(control=>control.addEventListener(control===search?"input":"change",render));
    render();content.appendChild(section);
   };
-  const content=document.createDocumentFragment();content.append(summary,trend,streakTrend);
+  const content=document.createDocumentFragment();
+  const rangeControls=document.createElement("div");rangeControls.className="row";rangeControls.style.gap="8px";rangeControls.style.flexWrap="wrap";
+  const rangeLabel=document.createElement("label");rangeLabel.textContent="Date range ";
+  const rangeSelect=document.createElement("select");rangeSelect.setAttribute("aria-label","EventSub recovery history date range");
+  [["all","All available"],["24h","Last 24 hours"],["7d","Last 7 days"],["30d","Last 30 days"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;rangeSelect.appendChild(option)});
+  rangeSelect.value=rangeValue;rangeSelect.addEventListener("change",()=>{window._eventSubHistoryRange=rangeSelect.value;renderNativeTwitchEventSub(runtime)});
+  rangeLabel.appendChild(rangeSelect);rangeControls.appendChild(rangeLabel);
+  content.append(rangeControls,summary,trend,streakTrend);
   appendStreakBreakdown("Family streaks",familyHistory);
   appendStreakBreakdown("Event streaks",eventHistory);
   if(!entries.length){
