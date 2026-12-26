@@ -230,6 +230,24 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     )
             self.assertTrue(response.closed)
 
+    def test_redemption_update_rejects_control_characters_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            with patch("twitch_provider_adapter.requests.patch") as request:
+                for reward_id, redemption_id in [
+                    ("reward-1\\n", "redemption-1"),
+                    ("reward-1", "redemption-1\\x00"),
+                ]:
+                    with self.assertRaises(ValueError):
+                        adapter.update_custom_reward_redemption(
+                            reward_id, redemption_id, "FULFILLED",
+                        )
+                request.assert_not_called()
+
     def test_redemption_management_rejects_invalid_status_before_network(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
