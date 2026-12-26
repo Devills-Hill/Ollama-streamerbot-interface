@@ -1115,7 +1115,7 @@ class ActionInvocationJournal:
         """
         if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 128:
             raise ValueError("A valid idempotency key is required.")
-        if assessment not in {
+        if not isinstance(assessment, str) or assessment not in {
             "outcome_unknown", "operator_reports_completed",
             "operator_reports_not_executed",
         }:
