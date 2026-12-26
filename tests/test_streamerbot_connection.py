@@ -504,6 +504,54 @@ class StreamerBotHandshakeReadinessAndSubscriptionFenceTests(unittest.TestCase):
         self.assertEqual(connection.subscriptions, {"Twitch": ["ChatMessage"]})
 
 
+class StreamerBotSubscriptionRecoverySerializationTests(unittest.TestCase):
+    def test_reconnect_snapshots_latest_subscriptions_after_update_lock(self):
+        import threading
+
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["OldEvent"]}
+        )
+        socket = Mock()
+        connection._socket = socket
+        connection._socket_generation = 14
+        observed = []
+        entered = threading.Event()
+
+        def handshake(payload, **kwargs):
+            observed.append(payload["events"])
+            return {"status": "ok"}
+
+        connection._handshake_request = handshake
+        connection._subscription_lock.acquire()
+        worker = threading.Thread(
+            target=lambda: (entered.set(), connection._subscribe_session(socket, 14))
+        )
+        worker.start()
+        self.assertTrue(entered.wait(1))
+        connection.subscriptions = {"Twitch": ["NewEvent"]}
+        connection._subscription_lock.release()
+        worker.join(1)
+
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(observed, [{"Twitch": ["NewEvent"]}])
+        self.assertTrue(connection.connected.is_set())
+
+    def test_stale_reconnect_worker_cannot_mark_replacement_ready(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        old_socket = Mock()
+        connection._socket = Mock()
+        connection._socket_generation = 15
+        connection._handshake_request = Mock()
+
+        with self.assertRaisesRegex(ConnectionError, "changed before subscription"):
+            connection._subscribe_session(old_socket, 14)
+
+        connection._handshake_request.assert_not_called()
+        self.assertFalse(connection.connected.is_set())
+
+
 if __name__ == "__main__":
     unittest.main()
 
