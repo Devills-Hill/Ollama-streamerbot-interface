@@ -13,7 +13,7 @@ The 37 Core pages fall into these groups:
 | Commands | 2 | Partial adjacent capability: native chat command trigger matches message text; command cooldown and Streamer.bot Command.Triggered observation are not the same trigger contracts. |
 | File/folder watcher | 4 | Partial: `file.tail` is implemented for appended UTF-8 lines beneath the action-files sandbox; general file/folder create/change/delete watchers remain unsupported. |
 | File tail | 1 | Supported: `file.tail` trigger and bounded runtime scheduler are present; existing contents are not replayed on enable. |
-| Global variables | 4 | Partial: native global/user-global create/update writes emit `global.variable.changed` with old/new values and scope filters; deletion/clear events, external-store change observation and full reference variable parity remain outstanding. |
+| Global variables | 4 | Partial: native global/user-global create/update writes emit `global.variable.changed` with old/new values and scope filters; persistent-variable deletion and external-store change observation remain outstanding; ephemeral clear operations now emit deletion events per removed value. |
 | Groups | 5 | Partial: provider-qualified user membership groups are implemented as a domain service; reference group lifecycle triggers/events are not established. |
 | Inputs | 2 | No host keyboard/mouse event capture source or trigger types identified. |
 | MIDI | 1 | No MIDI device/event input service or trigger type identified. |
