@@ -23,6 +23,7 @@ _SCHEMA_VERSION = 1
 _MAX_FILES = 10000
 _MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 _MAX_MANIFEST_BYTES = 16 * 1024 * 1024
+_MAX_ARCHIVE_BYTES = _MAX_TOTAL_BYTES + _MAX_MANIFEST_BYTES + (_MAX_FILES + 4) * 512 + 1024 * 1024
 _MANIFEST_NAME = "backup-manifest.json"
 
 
@@ -98,6 +99,10 @@ def _reject_manifest_constant(value: str):
 def _validate_archive(path: Path | object) -> dict:
     if hasattr(path, "read") and hasattr(path, "seek"):
         source = path
+        source.seek(0, os.SEEK_END)
+        archive_size = source.tell()
+        if archive_size < 0 or archive_size > _MAX_ARCHIVE_BYTES:
+            raise ValueError("Backup archive exceeds the safe compressed-size limit.")
         source.seek(0)
         with tarfile.open(fileobj=source, mode="r:gz") as archive:
             with archive:
