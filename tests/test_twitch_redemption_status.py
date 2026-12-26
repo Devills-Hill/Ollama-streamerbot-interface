@@ -50,6 +50,24 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                 **common, status="canceled", delivery_id="delivery-b"), "applied")
             self.assertEqual(store.get("123", "r-1")["status"], "canceled")
 
+    def test_out_of_order_eventsub_update_cannot_regress_newer_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            common = dict(broadcaster_id="123", redemption_id="r-1", reward_id="456")
+            self.assertEqual(store.apply_update(
+                **common, status="canceled", delivery_id="newer",
+                updated_at="2026-12-26T12:05:00Z"), "applied")
+            self.assertEqual(store.apply_update(
+                **common, status="fulfilled", delivery_id="older",
+                updated_at="2026-12-26T12:04:00Z"), "stale")
+            self.assertEqual(store.get("123", "r-1"), {
+                "reward_id": "456", "status": "canceled",
+                "updated_at": "2026-12-26T12:05:00Z",
+            })
+            self.assertEqual(store.apply_update(
+                **common, status="fulfilled", delivery_id="older"), "duplicate")
+            self.assertEqual(store.snapshot()["revision"], 2)
+
     def test_invalid_identity_and_reward_reassignment_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
