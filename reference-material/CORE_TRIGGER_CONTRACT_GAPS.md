@@ -1162,3 +1162,5 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 Grouped streak pagination contract:** Family and family/event streak breakdowns paginate independently after search, outcome filtering and sorting. Support page sizes 10/25/50/all, previous/next controls, range indicators, page reset on filter/sort changes and clamping when result counts shrink.
+
+- Grouped recovery streak breakdowns now export filtered, sorted family/event aggregates to CSV or JSON without limiting output to the visible page.
