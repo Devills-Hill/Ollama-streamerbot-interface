@@ -312,6 +312,24 @@ class NativeActionTriggerRouter:
             })
             if matched_trigger_types:
                 action_arguments = {**arguments, "matched_trigger_types": matched_trigger_types}
+                if event.event_type == "channel.follow":
+                    # Streamer.bot exposes TwitchBroadcaster and TwitchUser
+                    # common identity variables on follow triggers. Populate
+                    # only fields supplied and validated by EventSub; do not
+                    # invent affiliation, subscription or moderation state.
+                    follow_identity = {
+                        "broadcastUser": event.data.get("broadcaster_user_name"),
+                        "broadcastUserName": event.data.get("broadcaster_user_login"),
+                        "broadcastUserId": event.data.get("broadcaster_user_id"),
+                        "user": event.data.get("user_name"),
+                        "userName": event.data.get("user_login"),
+                        "userId": event.data.get("user_id"),
+                        "userType": "twitch",
+                    }
+                    action_arguments.update({
+                        key: value for key, value in follow_identity.items()
+                        if isinstance(value, str) and value
+                    })
                 if event.event_type in {"quote.added", "quote.shown"}:
                     quote = event.data.get("quote")
                     if not isinstance(quote, Mapping):
