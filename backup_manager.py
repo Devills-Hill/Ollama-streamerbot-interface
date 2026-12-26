@@ -536,15 +536,18 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                     parent_fd = child_fd
                                     owned_parent_fd = True
 
-                                source = archive.extractfile(record["path"])
-                                if source is None:
-                                    raise ValueError("A backup file could not be read.")
                                 flags = (
                                     os.O_WRONLY | os.O_CREAT | os.O_EXCL
                                     | getattr(os, "O_NOFOLLOW", 0)
                                     | getattr(os, "O_CLOEXEC", 0)
                                 )
                                 file_fd = os.open(relative.parts[-1], flags, 0o600, dir_fd=parent_fd)
+                                source = archive.extractfile(record["path"])
+                                if source is None:
+                                    os.close(file_fd)
+                                    file_fd = -1
+                                    os.unlink(relative.parts[-1], dir_fd=parent_fd)
+                                    raise ValueError("A backup file could not be read.")
                                 try:
                                     with os.fdopen(file_fd, "wb") as output, source:
                                         file_fd = -1
