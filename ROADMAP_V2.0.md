@@ -4840,3 +4840,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 chained EventSub reconnect recovery — implemented, untested:** reconnect URLs carried forward when a replacement requests another handoff before welcoming now enter the normal subscription-reconciliation phase after their eventual welcome. The worker no longer marks such a session connected merely because the URL was a reconnect URL; required chat and optional families are reconciled first. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 EventSub handoff diagnostics — implemented, untested:** diagnostics now expose bounded handoff failure counts and the last exception class (never provider text), plus current optional and broadcaster subscription capability status. A successful handoff clears the prior failure class; failed handoffs retain it while the worker falls back to a fresh session. No tests/builds/compilation/browser/live-provider checks were run.
