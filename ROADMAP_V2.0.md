@@ -5498,3 +5498,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Bounded nested OBS event payloads
 - Native OBS ingress now validates nested dictionaries/lists iteratively with depth, node-count, per-container, key, string, integer and finite-float bounds before callback delivery.
 - Added malformed nested payload regression cases. Tests not run.
+
+## 2026-12-26 — OBS payload traversal work bound
+- Tightened iterative nested payload validation so pending traversal entries are bounded before enqueueing, preventing wide nested arrays/maps from creating a large temporary work queue.
+- Added a positive-path test proving valid nested JSON payloads still reach the callback with their generation metadata. Tests not run.
