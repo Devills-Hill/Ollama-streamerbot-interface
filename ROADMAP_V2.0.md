@@ -1,3 +1,8 @@
+## 2026-12-26 — Interrupted invocation review verification coverage
+- Added journal regression tests for opaque references, privacy of job IDs, durable/idempotent acknowledgement, malformed/unknown/duplicate references, persistence failure and revision exhaustion. Tests assert interrupted statuses remain interrupted (no replay).
+- Added HTTP API tests for list/acknowledge responses, opaque reference handling, audit emission and invalid-operation rejection without mutation.
+- Tests were added but not executed; no test runner is available through the connected GitHub workflow.
+
 ## 2026-12-26 — Dashboard operator review
 - Added a dedicated interrupted-invocation review panel using opaque references from the new API. Operators can refresh, select reviewed records and acknowledge them; the UI explicitly states that acknowledgement never replays work.
 - Browser displays only action/queue/timestamp metadata and acknowledgement state, not internal job IDs or provider delivery IDs.
