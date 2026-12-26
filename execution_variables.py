@@ -153,6 +153,18 @@ class ExecutionVariableScope:
         _bounded_mapping(candidate, "Variables")
         self._values = candidate
 
+    def set_many(self, values: Mapping[str, Any]) -> None:
+        """Atomically set several local values after validating the full scope."""
+        if not isinstance(values, Mapping):
+            raise ValueError("Variables to set must be a mapping.")
+        candidate = dict(self._values)
+        for name, value in values.items():
+            if not isinstance(name, str) or not name or len(name) > MAX_VARIABLE_NAME:
+                raise ValueError("Variable name must be 1-64 characters.")
+            candidate[name] = _validate_json_value(value)
+        _bounded_mapping(candidate, "Variables")
+        self._values = candidate
+
     def delete(self, name: str) -> bool:
         """Remove a local value; inherited parent values remain visible."""
         if not isinstance(name, str) or not name or len(name) > MAX_VARIABLE_NAME:
