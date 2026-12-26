@@ -79,6 +79,11 @@ class TwitchAdBreakEventSubTests(unittest.TestCase):
             {"started_at": "2026-12-24T12:00:00"},
             {"started_at": "2026-02-30T12:00:00Z"},
             {"started_at": "2026-12-24T12:00:00Z\n"},
+            {"broadcaster_user_login": "streamer\ninvalid"},
+            {"broadcaster_user_name": "bad\ud800name"},
+            {"requester_user_id": "requester\x00id"},
+            {"requester_user_login": "requester\nlogin"},
+            {"requester_user_name": "bad\udfffname"},
         ):
             with self.subTest(overrides=overrides), self.assertRaises(TwitchEventSubError):
                 normalize_ad_break_begin_notification(
