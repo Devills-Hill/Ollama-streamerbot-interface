@@ -47,6 +47,7 @@ from membership_groups import MembershipGroupStore, MembershipConflict
 from sub_counter import SubCounterStore
 from action_definitions import ActionDefinitionStore
 from action_file_watcher_registry import FileWatcherRegistry
+from action_file_watcher_scheduler import NativeActionFileWatcherScheduler
 from action_execution import ExecutionContext
 from reusable_subaction_sets import MAX_BUNDLE_BYTES, ReusableSubactionSetStore
 from action_history import ActionExecutionHistoryStore
