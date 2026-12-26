@@ -5719,3 +5719,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Quiet Twitch reconciliation shutdown
 - Prevented background redemption reconciliation from emitting success/degraded status callbacks once provider shutdown has been requested. In-flight bounded work may finish and be joined cleanly, but it no longer publishes new status notifications during teardown.
 - Added a focused worker shutdown regression test. Tests not run.
+
+
+## 2026-12-26 — Reconciliation stopping-state accuracy
+- Redemption reconciliation health now transitions to `stopping` as soon as shutdown begins, clears its next-run timestamp, and remains `stopping` while an in-flight reconciliation completes or fails. The worker no longer briefly reports healthy/degraded after teardown has started; final join transitions health to `stopped`.
+- Added a threaded regression test covering the in-flight shutdown window. Tests not run.
