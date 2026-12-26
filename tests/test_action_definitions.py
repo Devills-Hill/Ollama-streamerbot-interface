@@ -27,6 +27,15 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_sub_counter_increment_is_a_valid_native_step_type(self):
+        action = sample_action()
+        action["subactions"] = [{
+            "id": "increment", "type": "sub_counter.increment", "enabled": True,
+            "name": "Increment sub-counter",
+            "config": {"amount": 2, "rollover_at": 10, "variable_name": "subs"},
+        }]
+        validated = validate_action_definition(action)
+        self.assertEqual(validated["subactions"][0]["type"], "sub_counter.increment")
     def test_membership_group_clear_requires_stable_group_and_explicit_confirmation(self):
         action = sample_action()
         action["subactions"] = [{
