@@ -1001,3 +1001,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Optional EventSub recovery contract:** on a live session, retry only desired optional event types whose per-event state is unavailable, at a bounded 30-second cadence. Do not reconnect the WebSocket or resubmit enabled siblings. Retain per-event outcomes and recompute family availability after each repair attempt.
+
+
+**2026-12-26 Optional EventSub retry contract:** per unavailable event type, schedule the first in-session retry after 30 seconds, then back off exponentially (60, 120, 240, 480 seconds) and stop after five failed repair attempts. Do not retry exhausted contracts until a fresh session resets the budget. Clear retry state on success and expose attempt/status metadata through diagnostics.
