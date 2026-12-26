@@ -2636,6 +2636,29 @@ class TwitchEventSubBlockedSocketCloseTests(unittest.TestCase):
         self.assertEqual(client._pending_socket_closes, set())
 
 
+class TwitchEventSubLateSocketPublicationTests(unittest.TestCase):
+    def test_socket_connected_after_shutdown_is_still_retired(self):
+        class Socket:
+            def __init__(self):
+                self.closed = threading.Event()
+
+            def close(self):
+                self.closed.set()
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        client._request_stop()
+        self.assertFalse(client._publish_socket(sock))
+        self.assertIn(sock, client._sockets)
+        self.assertTrue(client._retire_socket(sock))
+        self.assertTrue(sock.closed.wait(timeout=1))
+        self.assertNotIn(sock, client._sockets)
+
+
 class TwitchEventSubWorkerStartupTests(unittest.TestCase):
     def test_worker_thread_construction_failure_restores_stopped_state(self):
         client = TwitchEventSubWebSocketClient(
