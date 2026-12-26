@@ -158,6 +158,19 @@ class TwitchChatSenderTests(unittest.TestCase):
                 self.assertEqual(result.status, "permanent_failure")
                 self.assertEqual(session.calls, [])
 
+    def test_unreadable_or_corrupt_token_store_fails_safely_before_network(self):
+        for error in (OSError("private filesystem detail"), ValueError("private corrupt data")):
+            with self.subTest(error=type(error).__name__):
+                tokens = FakeTokens()
+                def fail_status(error=error):
+                    raise error
+                tokens.store.status = fail_status
+                sender, session, _ = self.make_sender(tokens=tokens)
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "permanent_failure")
+                self.assertNotIn("private", result.detail)
+                self.assertEqual(session.calls, [])
+
     def test_missing_scope_fails_before_network(self):
         tokens = FakeTokens()
         tokens.store.value["scopes"] = ["user:read:chat"]
