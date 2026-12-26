@@ -5352,3 +5352,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Required Twitch chat recovery dashboard visibility
 - Runtime dashboard details now surface the latest validated required-chat recovery outcome, attempt number and safe failure category from EventSub diagnostics.
 - The display is bounded to the newest valid recovery record and remains empty when diagnostics are unavailable. Tests not run.
+
+
+## 2026-12-26 — Required Twitch chat recovery operator diagnostics
+- Added the latest bounded required-chat recovery outcomes to the dedicated EventSub diagnostics panel, including attempt, safe failure category and local timestamp.
+- Added static dashboard contract coverage for both the runtime summary and detailed diagnostics panel. Tests not run.
