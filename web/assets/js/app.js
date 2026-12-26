@@ -1056,6 +1056,8 @@ function renderNativeTwitchEventSub(runtime){
   "Scheduler fairness: required "+((data.retry_scheduler&&data.retry_scheduler.metrics&&data.retry_scheduler.metrics.required_runs)||0)+" runs · optional "+((data.retry_scheduler&&data.retry_scheduler.metrics&&data.retry_scheduler.metrics.optional_runs)||0)+" runs · alternations "+((data.retry_scheduler&&data.retry_scheduler.metrics&&data.retry_scheduler.metrics.alternations)||0)+" · last "+((data.retry_scheduler&&data.retry_scheduler.metrics&&data.retry_scheduler.metrics.last_queue)||"none"),
   "Recent revocations:",
   ...((Array.isArray(data.subscription_revocations)?data.subscription_revocations:[]).slice(-12).map(item=>(item.type||"unknown")+" · "+(item.status||"unknown")+" · "+(item.family||"required"))),
+  "Recent optional recovery:",
+  ...((Array.isArray(data.optional_recovery_history)?data.optional_recovery_history:[]).slice(-12).map(item=>(item.event_type||"unknown")+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+(item.reason?" · "+item.reason:""))),
   "Socket close failures: "+(data.socket_close_error_count||0),
   "Optional retry state:",...(retryLines.length?retryLines:["  none"])
  ].join("\n");
