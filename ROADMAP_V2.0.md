@@ -1,3 +1,7 @@
+## 2026-12-26 — Bind operator assessments to the exact archive revision
+- Archive-only history now rejects otherwise well-formed audit assessments whose recorded archive checksum differs from the currently verified archive. The export API also excludes stale assertions before applying assessed/unassessed filters, preventing reviews of a prior archive from being presented as reviews of replacement evidence.
+- Added a focused regression for a validly shaped but wrong-archive assessment. Tests were added but not executed.
+
 ## 2026-12-26 — Validate archive assessment snapshots at the journal boundary
 - Archive-only history now rejects malformed, unsupported, or unrelated assessment digests and validates the complete audit assertion shape, digest formats, sequence bounds and UTC timestamp before using it for filtering or page rendering.
 - Added focused regressions for unrelated identities and incomplete assessment metadata. Tests were added but not executed.
