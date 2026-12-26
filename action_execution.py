@@ -390,6 +390,53 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "path": path, "updated": True}, has_result=True)
 
+    def delete_object_path(config: Mapping[str, Any], context: ExecutionContext,
+                           cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "path", "target_name"}:
+            return StepExecutionOutcome("Delete Object Path configuration is invalid.")
+        source_name, target_name, path = config.get("source_name"), config.get("target_name"), config.get("path")
+        if not isinstance(source_name, str) or not source_name or len(source_name) > 64:
+            return StepExecutionOutcome("Source variable name must be 1-64 characters.")
+        if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
+            return StepExecutionOutcome("Target variable name must be 1-64 characters.")
+        if not isinstance(path, str) or not path or len(path) > 256 or any(not part for part in path.split(".")) or len(path.split(".")) > 32:
+            return StepExecutionOutcome("Object path must contain 1-32 non-empty segments.")
+        try:
+            source = context.variables.lookup(source_name)
+            if not source.found or not isinstance(source.value, (Mapping, list)):
+                return StepExecutionOutcome("Source variable must contain a JSON object or array.")
+            updated = json.loads(json.dumps(source.value, ensure_ascii=False, allow_nan=False))
+            current = updated
+            parts = path.split(".")
+            for part in parts[:-1]:
+                if isinstance(current, dict) and part in current:
+                    current = current[part]
+                elif isinstance(current, list) and part.isdecimal() and (part == "0" or not part.startswith("0")) and int(part) < len(current):
+                    current = current[int(part)]
+                else:
+                    return StepExecutionOutcome("Object path does not exist.")
+                if not isinstance(current, (dict, list)):
+                    return StepExecutionOutcome("Object path parent must be an object or array.")
+            leaf = parts[-1]
+            if isinstance(current, dict):
+                if leaf not in current:
+                    return StepExecutionOutcome("Object path does not exist.")
+                del current[leaf]
+            elif isinstance(current, list) and leaf.isdecimal() and (leaf == "0" or not leaf.startswith("0")) and int(leaf) < len(current):
+                current.pop(int(leaf))
+            else:
+                return StepExecutionOutcome("Object path does not identify an existing object key or array index.")
+            encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Updated JSON value exceeds the supported size.")
+            context.variables.set(target_name, updated)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Object path deletion is invalid.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "path": path, "deleted": True}, has_result=True)
+
     def set_variable(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -476,6 +523,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.copy", copy_variable)
     registry.register("core.json.get-path", get_object_path)
     registry.register("core.json.set-path", set_object_path)
+    registry.register("core.json.delete-path", delete_object_path)
     registry.register("core.json.array-append", append_array_item)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
