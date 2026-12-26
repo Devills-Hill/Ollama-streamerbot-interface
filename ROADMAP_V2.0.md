@@ -4266,3 +4266,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 watcher checkpoint canonical-path validation — implemented, untested:** persisted checkpoint source and entry paths must now already be in canonical sandbox-relative form. The loader rejects backslash-separated aliases and paths that would be changed by whitespace trimming or separator normalization, rather than validating a normalized interpretation while retaining the original string for prefix comparisons. This keeps source containment checks and subsequent scan/event path identities aligned. Invalid evidence fails closed; no repair, replay or pruning. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 watcher checkpoint metadata range validation — implemented, untested:** persisted file identity tuples now require exact integers within platform-neutral signed 64-bit bounds: device, inode and size are non-negative; nanosecond modification time is signed to preserve valid pre-epoch filesystem timestamps. Booleans and out-of-range integers are rejected. This prevents malformed numeric evidence from being accepted while retaining legitimate negative mtimes. Invalid checkpoint evidence fails closed; no repair, replay or pruning. No tests/builds/compilation/browser checks were run.
