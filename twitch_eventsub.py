@@ -1837,8 +1837,10 @@ class TwitchEventSubWebSocketClient:
                 return False
             if self._socket is sock:
                 self._socket = None
-        self._close_socket_bounded(sock)
-        return True
+        # Report whether this caller actually completed retirement. A
+        # concurrent caller that observes an in-flight close must not report
+        # success merely because the socket was initially registered.
+        return self._close_socket_bounded(sock)
 
     def _close_socket_bounded(self, sock, timeout=0.1):
         """Close integration-owned sockets without letting close block lifecycle."""
