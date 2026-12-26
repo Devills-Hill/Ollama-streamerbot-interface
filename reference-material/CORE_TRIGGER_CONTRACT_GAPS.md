@@ -977,3 +977,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 EventSub create request/response contract:** outbound create bodies must have the expected type, nonempty version, valid condition account IDs and exact WebSocket transport/session fields. Accepted responses must include a bounded safe subscription ID, enabled status, exact type/version/condition and exact WebSocket session. Verification deferred.
 
+
+**2026-12-26 EventSub inventory contract:** each page is limited to 100 records; subscription IDs are unique across the full bounded traversal; metadata and cursors are bounded safe text; nested `*_user_id` condition values are numeric Twitch IDs; transport method is recognized and WebSocket session ownership is required. Unexpected pagination keys and inconsistent non-WebSocket session IDs are rejected. Verification deferred.
+
