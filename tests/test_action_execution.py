@@ -784,6 +784,10 @@ class NativeActionFlowControlTests(unittest.TestCase):
 
     def test_while_rechecks_runtime_authorization_each_iteration(self):
         authorization = {"allowed": True, "checks": 0}
+        calls = []
+        registry = SubActionExecutorRegistry()
+        registry.register("test.record", lambda config, context, cancel: calls.append("inside"))
+
         def safety_check():
             authorization["checks"] += 1
             if authorization["checks"] >= 3:
@@ -792,14 +796,14 @@ class NativeActionFlowControlTests(unittest.TestCase):
 
         definition = action([{
             "id": "loop", "type": "logic.while", "enabled": True,
-            "config": {"source": "variable", "name": "flag", "operator": "equals", "value": True, "max_iterations": 5},
-            "children": [step("record", "record", {"value": "inside"})],
+            "config": {"source": "argument", "name": "flag", "operator": "equals", "value": True, "max_iterations": 5},
+            "children": [step("record", "test.record")],
         }])
-        context = ExecutionContext(arguments={}, variables={"flag": True}, metadata={"_native_action_safety_check": safety_check})
-        result = ActionExecutionEngine(registry()).execute(definition, context)
+        context = ExecutionContext(arguments={"flag": True}, metadata={"_native_action_safety_check": safety_check})
+        result = ActionExecutionEngine(registry).execute(definition, context)
 
         self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
-        self.assertEqual(len([record for record in result.records if record.step_id == "record"]), 1)
+        self.assertEqual(calls, ["inside"])
         self.assertEqual(result.error, "Runtime authorization was revoked.")
 
     def test_while_rechecks_live_variable_until_condition_is_false(self):
