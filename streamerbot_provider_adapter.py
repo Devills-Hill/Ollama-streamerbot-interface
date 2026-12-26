@@ -74,6 +74,43 @@ class StreamerBotProviderAdapter:
         if reporter is not None:
             reporter(ProviderLifecycleState.REGISTERED)
 
+    def diagnostics(self) -> dict[str, Any]:
+        """Expose bounded transport teardown diagnostics to provider health callers."""
+        reader = getattr(self.connection, "diagnostics", None)
+        if not callable(reader):
+            return {
+                "transport": "streamerbot",
+                "worker_alive": False,
+                "socket_close_error_count": 0,
+                "socket_close_error_types": [],
+                "shutdown_detail": "unavailable",
+            }
+        try:
+            snapshot = reader()
+        except BaseException:
+            snapshot = {}
+        if not isinstance(snapshot, dict):
+            snapshot = {}
+        count = snapshot.get("socket_close_error_count")
+        count = count if type(count) is int and 0 <= count <= 1024 else 0
+        raw_types = snapshot.get("socket_close_error_types")
+        types = sorted({
+            item for item in raw_types
+            if type(item) is str and item.isalnum() and len(item) <= 80
+        })[:16] if isinstance(raw_types, list) else []
+        if count and not types:
+            types = ["UnknownError"]
+        detail = snapshot.get("shutdown_detail")
+        if detail not in {"socket_close_failed", "worker_stopping", "stopped", "none"}:
+            detail = "unknown"
+        return {
+            "transport": "streamerbot",
+            "worker_alive": snapshot.get("worker_alive") is True,
+            "socket_close_error_count": count,
+            "socket_close_error_types": types,
+            "shutdown_detail": detail,
+        }
+
     @property
     def is_connected(self) -> bool:
         connected = getattr(self.connection, "connected", None)
