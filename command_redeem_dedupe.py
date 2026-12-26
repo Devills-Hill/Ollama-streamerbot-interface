@@ -104,7 +104,15 @@ class DurableDispatchDedupeStore:
                 os.close(fd)
         if len(raw) > MAX_BYTES:
             raise ValueError("Durable deduplication store exceeds its size limit.")
-        value = json.loads(raw.decode("utf-8"))
+        def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            result: dict[str, Any] = {}
+            for key, item in pairs:
+                if key in result:
+                    raise ValueError("Durable deduplication store contains duplicate keys.")
+                result[key] = item
+            return result
+
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
         records = value.get("fingerprints") if isinstance(value, dict) else None
         if (not isinstance(value, dict)
                 or isinstance(value.get("schema_version"), bool)
