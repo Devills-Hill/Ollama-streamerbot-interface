@@ -207,31 +207,67 @@ def create_backup(data_dir: Path) -> dict:
         raise ValueError("Application data directory must not be a symbolic link.")
     data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     backup_root = _backup_root(data_dir)
-    with _BACKUP_LOCK:
-        files = _source_files(data_dir, backup_root)
-        created = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        filename = f"nr5-data-{stamp}-{secrets.token_hex(4)}.tar.gz"
-        fd, temporary = tempfile.mkstemp(prefix=".backup-", suffix=".tmp", dir=backup_root)
-        os.close(fd)
-        temp_path = Path(temporary)
-        final_path = backup_root / filename
-        replaced = False
+    # All archive publication operations are relative to one pinned directory
+    # descriptor. Do not silently fall back to raceable pathname operations.
+    required_dir_fd = (os.open, os.stat, os.unlink, os.replace)
+    if any(operation not in os.supports_dir_fd for operation in required_dir_fd):
+        raise RuntimeError("Backup publication requires descriptor-relative filesystem operations.")
+    directory_flags = (
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        directory_descriptor = os.open(backup_root, directory_flags)
+    except OSError as error:
+        raise ValueError("Backup destination must be a real directory, not a symbolic link.") from error
+    temporary_name = None
+    archive_stream = None
+    replaced = False
+    try:
+        pinned_stat = os.fstat(directory_descriptor)
         try:
+            path_stat = os.stat(backup_root, follow_symlinks=False)
+        except OSError as error:
+            raise RuntimeError("Backup directory changed before publication.") from error
+        if (not stat.S_ISDIR(pinned_stat.st_mode) or not stat.S_ISDIR(path_stat.st_mode)
+                or (pinned_stat.st_dev, pinned_stat.st_ino) != (path_stat.st_dev, path_stat.st_ino)):
+            raise RuntimeError("Backup directory changed before publication.")
+        with _BACKUP_LOCK:
+            files = _source_files(data_dir, backup_root)
+            created = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            filename = f"nr5-data-{stamp}-{secrets.token_hex(4)}.tar.gz"
+            # O_EXCL + O_NOFOLLOW + dir_fd pins temporary creation to the
+            # already-validated backup directory and prevents name substitution.
+            temp_flags = (
+                os.O_RDWR | os.O_CREAT | os.O_EXCL
+                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+            )
+            for _ in range(10):
+                candidate = f".backup-{secrets.token_hex(16)}.tmp"
+                try:
+                    descriptor = os.open(candidate, temp_flags, 0o600, dir_fd=directory_descriptor)
+                except FileExistsError:
+                    continue
+                temporary_name = candidate
+                break
+            else:
+                raise RuntimeError("Could not allocate a unique temporary backup archive.")
+            archive_stream = os.fdopen(descriptor, "w+b")
             manifest_files = []
-            with tarfile.open(temp_path, "w:gz") as archive:
+            with tarfile.open(fileobj=archive_stream, mode="w:gz") as archive:
                 for path, relative, expected_size in files:
                     digest = hashlib.sha256()
                     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
                     try:
-                        descriptor = os.open(path, flags)
+                        source_descriptor = os.open(path, flags)
                     except OSError as error:
                         raise ValueError("An application-data file became unavailable or unsafe during backup.") from error
                     try:
-                        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                        if not stat.S_ISREG(os.fstat(source_descriptor).st_mode):
                             raise ValueError("An application-data backup source must be a regular file.")
-                        with os.fdopen(descriptor, "rb") as stream:
-                            descriptor = -1
+                        with os.fdopen(source_descriptor, "rb") as stream:
+                            source_descriptor = -1
                             info = archive.gettarinfo(str(path), arcname=relative, fileobj=stream)
                             if not info.isfile() or info.size != expected_size:
                                 raise ValueError("An application-data file changed while the backup was being prepared.")
@@ -248,8 +284,8 @@ def create_backup(data_dir: Path) -> dict:
 
                             archive.addfile(info, HashingReader(stream))
                     finally:
-                        if descriptor >= 0:
-                            os.close(descriptor)
+                        if source_descriptor >= 0:
+                            os.close(source_descriptor)
                     manifest_files.append({
                         "path": relative, "size": expected_size, "sha256": digest.hexdigest(),
                     })
@@ -265,60 +301,59 @@ def create_backup(data_dir: Path) -> dict:
                 info.size = len(encoded)
                 info.mode = 0o600
                 archive.addfile(info, io.BytesIO(encoded))
-            # mkstemp() created the archive with owner-only mode (0600).
-            # tarfile truncates that same inode, and os.replace() preserves its
-            # mode, so pathname chmod calls here are unnecessary and raceable.
-            _validate_archive(temp_path)
-            # The archive contents must reach stable storage before publishing
-            # the final name. Reopen without following links and sync the inode
-            # that was written by tarfile.
-            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
-            archive_descriptor = os.open(temp_path, flags)
-            try:
-                if not stat.S_ISREG(os.fstat(archive_descriptor).st_mode):
-                    raise ValueError("Temporary backup archive must be a regular file.")
-                os.fsync(archive_descriptor)
-            finally:
-                os.close(archive_descriptor)
-            os.replace(temp_path, final_path)
-            replaced = True
-            # Persist the directory entry as well as the archive contents.
-            directory_flags = (
-                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+            archive_stream.flush()
+            if not stat.S_ISREG(os.fstat(archive_stream.fileno()).st_mode):
+                raise ValueError("Temporary backup archive must be a regular file.")
+            archive_stream.seek(0)
+            _validate_archive(archive_stream)
+            archive_stream.flush()
+            os.fsync(archive_stream.fileno())
+            archive_stream.close()
+            archive_stream = None
+            # Recheck the directory name before descriptor-relative publication.
+            current_path_stat = os.stat(backup_root, follow_symlinks=False)
+            if (not stat.S_ISDIR(current_path_stat.st_mode)
+                    or (pinned_stat.st_dev, pinned_stat.st_ino)
+                    != (current_path_stat.st_dev, current_path_stat.st_ino)):
+                raise RuntimeError("Backup directory changed during archive preparation.")
+            os.replace(
+                temporary_name, filename,
+                src_dir_fd=directory_descriptor, dst_dir_fd=directory_descriptor,
             )
-            directory_descriptor = os.open(backup_root, directory_flags)
+            replaced = True
+            temporary_name = None
+            # Persist the new directory entry on the same pinned directory.
+            os.fsync(directory_descriptor)
+            final_stat = os.stat(filename, dir_fd=directory_descriptor, follow_symlinks=False)
+            if not stat.S_ISREG(final_stat.st_mode):
+                raise RuntimeError("Published backup archive is not a regular file.")
+            return {
+                "filename": filename,
+                "created_at": created,
+                "size_bytes": final_stat.st_size,
+                "file_count": len(manifest_files),
+                "scope": "application-data-only",
+                "includes_models": False,
+            }
+    except Exception as error:
+        if archive_stream is not None:
             try:
-                descriptor_stat = os.fstat(directory_descriptor)
-                try:
-                    pathname_stat = os.stat(backup_root, follow_symlinks=False)
-                except OSError as error:
-                    raise RuntimeError("Backup directory changed during publication.") from error
-                if (not stat.S_ISDIR(descriptor_stat.st_mode)
-                        or not stat.S_ISDIR(pathname_stat.st_mode)
-                        or (descriptor_stat.st_dev, descriptor_stat.st_ino)
-                        != (pathname_stat.st_dev, pathname_stat.st_ino)):
-                    raise RuntimeError("Backup directory changed during publication.")
-                os.fsync(directory_descriptor)
-            finally:
-                os.close(directory_descriptor)
-        except Exception as error:
-            if not replaced:
-                temp_path.unlink(missing_ok=True)
-                raise
+                archive_stream.close()
+            except OSError:
+                pass
+        if temporary_name is not None and not replaced:
+            try:
+                os.unlink(temporary_name, dir_fd=directory_descriptor)
+            except OSError:
+                pass
+        if replaced:
             raise RuntimeError(
                 "Backup archive was published, but directory durability is ambiguous; "
                 "reload the backup list before retrying."
             ) from error
-        return {
-            "filename": filename,
-            "created_at": created,
-            "size_bytes": final_path.stat().st_size,
-            "file_count": len(manifest_files),
-            "scope": "application-data-only",
-            "includes_models": False,
-        }
-
+        raise
+    finally:
+        os.close(directory_descriptor)
 
 
 def _inspect_archive_file(path: Path) -> tuple[dict, int]:
