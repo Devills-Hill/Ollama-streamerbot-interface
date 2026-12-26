@@ -1,3 +1,7 @@
+## 2026-12-26 — Native Actions content search
+- Expanded the action-definition search index beyond action name/group/ID to include serialized trigger and nested sub-action definitions, making trigger conditions and step configuration discoverable from the editor list.
+- Preserved the existing group filter and added focused source-contract regressions. Tests were not executed in this GitHub-only workflow.
+
 ## 2026-12-26 — Single-flight Twitch EventSub dashboard retries
 - Retry controls now prevent duplicate submissions for the same required-chat, optional-family, or individual-event recovery scope; affected controls show a pending label and are restored after completion.
 - HTTP 409 retry conflicts are surfaced distinctly and the dashboard refreshes canonical runtime state after every attempt, including failures.
