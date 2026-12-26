@@ -222,7 +222,9 @@ class NativeActionTriggerRouter:
             if trigger.get("type") == "obs.scene.changed" and "scene_name" in config and config["scene_name"] != event.data.get("scene_name"):
                 return False
             if trigger.get("type") == "obs.event":
-                if "event_name" in config and config["event_name"] != event.data.get("event_name"):
+                if not isinstance(config.get("event_name"), str) or not config["event_name"]:
+                    return False
+                if config["event_name"] != event.data.get("event_name"):
                     return False
                 if ("event_property" in config) != ("event_value" in config):
                     return False
@@ -464,7 +466,15 @@ class NativeActionTriggerRouter:
                         or (key == "obsEventIntent" and type(value) is int and value >= 0)
                     })
                     if isinstance(event.data.get("obs_event"), Mapping):
-                        action_arguments["obsEventData"] = dict(event.data["obs_event"])
+                        flattened_obs = event.data["obs_event"]
+                        action_arguments["obsEventData"] = dict(flattened_obs)
+                        # Streamer.bot exposes generic OBS event properties as
+                        # individual obsEvent.* variables, not only a nested map.
+                        action_arguments.update({
+                            f"obsEvent.{key}": value
+                            for key, value in flattened_obs.items()
+                            if isinstance(key, str) and key and not key.startswith("obsEvent.")
+                        })
                     if isinstance(event.data.get("vendor_data"), Mapping):
                         action_arguments["obsVendorData"] = dict(event.data["vendor_data"])
                 if event.event_type == "channel.chat.message":
