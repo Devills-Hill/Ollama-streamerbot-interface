@@ -505,6 +505,35 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     if (not stat.S_ISDIR(opened.st_mode) or not stat.S_ISDIR(current.st_mode)
                             or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)):
                         raise RuntimeError("Restore transaction directory changed during setup.")
+                def remove_tree_entry(parent_fd, entry_name, depth=0, budget=None):
+                    if budget is None:
+                        budget = [0]
+                    if depth > 128:
+                        raise RuntimeError("Restore transaction cleanup exceeds the safe directory depth.")
+                    budget[0] += 1
+                    if budget[0] > 100000:
+                        raise RuntimeError("Restore transaction cleanup exceeds the safe entry limit.")
+                    entry_stat = os.stat(entry_name, dir_fd=parent_fd, follow_symlinks=False)
+                    if stat.S_ISDIR(entry_stat.st_mode):
+                        child_fd = os.open(entry_name, directory_flags, dir_fd=parent_fd)
+                        try:
+                            opened = os.fstat(child_fd)
+                            if (not stat.S_ISDIR(opened.st_mode)
+                                    or (opened.st_dev, opened.st_ino) != (entry_stat.st_dev, entry_stat.st_ino)):
+                                raise RuntimeError("Restore transaction directory changed during cleanup.")
+                            for nested_name in os.listdir(child_fd):
+                                remove_tree_entry(child_fd, nested_name, depth + 1, budget)
+                        finally:
+                            os.close(child_fd)
+                        os.rmdir(entry_name, dir_fd=parent_fd)
+                    else:
+                        os.unlink(entry_name, dir_fd=parent_fd)
+
+                def remove_directory_contents(directory_fd):
+                    budget = [0]
+                    for entry_name in os.listdir(directory_fd):
+                        remove_tree_entry(directory_fd, entry_name, 1, budget)
+
                 with os.fdopen(backup_descriptor, "rb") as backup_stream:
                     backup_descriptor = -1
                     manifest = _validate_archive(backup_stream)
@@ -606,15 +635,15 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
 
 
                 preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", "recovery-audit-checkpoint-anchor.json", stage.name, rollback.name}
-                for child in list(data_dir.iterdir()):
-                    if child.name in preserved:
+                for child_name in os.listdir(data_fd):
+                    if child_name in preserved:
                         continue
-                    os.replace(child.name, child.name, src_dir_fd=data_fd, dst_dir_fd=rollback_fd)
-                    moved_old.append(child.name)
+                    os.replace(child_name, child_name, src_dir_fd=data_fd, dst_dir_fd=rollback_fd)
+                    moved_old.append(child_name)
 
-                for child in list(stage.iterdir()):
-                    os.replace(child.name, child.name, src_dir_fd=stage_fd, dst_dir_fd=data_fd)
-                    installed.append(child.name)
+                for child_name in os.listdir(stage_fd):
+                    os.replace(child_name, child_name, src_dir_fd=stage_fd, dst_dir_fd=data_fd)
+                    installed.append(child_name)
 
                 # Make both sides of the transaction durable before declaring
                 # commit. A failed fsync leaves the outcome explicitly uncertain.
@@ -624,9 +653,13 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 committed = True
                 # The restored settings and memory files are now in place. Keep
                 # the pre-restore checkpoint in backups/ for immediate recovery.
-                import shutil
-                shutil.rmtree(rollback, ignore_errors=True)
-                shutil.rmtree(stage, ignore_errors=True)
+                remove_directory_contents(rollback_fd)
+                os.fsync(rollback_fd)
+                remove_directory_contents(stage_fd)
+                os.fsync(stage_fd)
+                os.rmdir(rollback.name, dir_fd=data_fd)
+                os.rmdir(stage.name, dir_fd=data_fd)
+                os.fsync(data_fd)
                 return {
                     "restored": True,
                     "filename": filename,
@@ -697,7 +730,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         rollback_error = error
                         break
                 if rollback_error is not None:
-                    remaining = sorted(child.name for child in rollback.iterdir())
+                    remaining = sorted(os.listdir(rollback_fd))
                     raise RuntimeError(
                         "Restore failed and automatic rollback was incomplete. "
                         f"Original data remains in recovery directory {rollback}; "
@@ -716,13 +749,20 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         ) from durability_error
                 raise restore_error
             finally:
+                if stage_fd >= 0:
+                    try:
+                        remove_directory_contents(stage_fd)
+                        os.fsync(stage_fd)
+                    except OSError:
+                        pass
+                # Preserve any rollback directory that may contain original data.
+                if rollback_fd >= 0:
+                    try:
+                        if not os.listdir(rollback_fd):
+                            os.rmdir(rollback.name, dir_fd=data_fd)
+                            os.fsync(data_fd)
+                    except OSError:
+                        pass
                 for descriptor in (data_fd, stage_fd, rollback_fd):
                     if descriptor >= 0:
                         os.close(descriptor)
-                import shutil
-                if stage.exists():
-                    shutil.rmtree(stage, ignore_errors=True)
-                # Never recursively delete a rollback directory that may still
-                # contain the only surviving copy of original application data.
-                if rollback.exists() and not any(rollback.iterdir()):
-                    rollback.rmdir()
