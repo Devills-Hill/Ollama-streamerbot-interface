@@ -1171,3 +1171,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub recovery trend controls:** Added a persistent-in-view metric selector for success rate, failure rate and average valid recovery duration. The chart retains attempt-volume context and omits buckets without valid samples.
+
+
+**2026-12-26 EventSub trend granularity:** Operators can switch the recovery trend between hourly, daily and weekly aggregation. Granularity persists across rerenders and adapts to the selected date range with a 60-bucket display cap.
