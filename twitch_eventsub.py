@@ -2116,7 +2116,7 @@ class TwitchEventSubWebSocketClient:
                     continue
                 retry = optional_retry_lookup.get((family, event_type), {})
                 retry_status = retry.get("status", "scheduled")
-                if retry_status not in {"scheduled", "manual_pending", "running", "exhausted"}:
+                if retry_status not in {"scheduled", "manual_pending", "running", "exhausted", "blocked", "stopped"}:
                     retry_status = "scheduled"
                 retry_detail = {
                     "family": family,
@@ -2124,7 +2124,7 @@ class TwitchEventSubWebSocketClient:
                     "status": retry_status,
                     "attempts": max(0, min(5, int(retry.get("attempts", 0)))),
                 }
-                if retry_status != "exhausted":
+                if retry_status in {"scheduled", "manual_pending", "running"}:
                     optional_retry_queued += 1
                     retry_in = max(0.0, float(retry.get("next_retry_at", now)) - now)
                     optional_retry_deadlines.append(retry_in)
