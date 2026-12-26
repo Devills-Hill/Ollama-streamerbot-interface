@@ -656,6 +656,82 @@ class ProviderRegistry:
                             if type(next_retry_in) in {int, float} and 0 <= next_retry_in <= 3600:
                                 safe_retry["next_retry_in"] = round(float(next_retry_in), 1)
                             detail["required_chat_retry"] = safe_retry
+                        retry_details = candidate.get("optional_subscription_retry_details")
+                        if isinstance(retry_details, dict) and len(retry_details) <= 128:
+                            safe_details = {}
+                            for event_type, item in retry_details.items():
+                                if (not isinstance(event_type, str) or not event_type
+                                        or len(event_type) > 160 or not isinstance(item, dict)):
+                                    continue
+                                family = item.get("family")
+                                status = item.get("status")
+                                attempts = item.get("attempts")
+                                delay = item.get("next_retry_in")
+                                if (not isinstance(family, str) or not family or len(family) > 80
+                                        or status not in {"idle", "scheduled", "manual_pending", "running", "exhausted"}
+                                        or type(attempts) is not int or not 0 <= attempts <= 5):
+                                    continue
+                                safe_item = {"family": family, "status": status, "attempts": attempts}
+                                if type(delay) in {int, float} and 0 <= delay <= 3600:
+                                    safe_item["next_retry_in"] = round(float(delay), 1)
+                                safe_details[event_type] = safe_item
+                            detail["optional_subscription_retry_details"] = safe_details
+                        history = candidate.get("optional_recovery_history")
+                        if isinstance(history, list) and len(history) <= 32:
+                            safe_history = []
+                            for item in history:
+                                if not isinstance(item, dict):
+                                    continue
+                                family, event_type = item.get("family"), item.get("event_type")
+                                outcome, attempt = item.get("result"), item.get("attempt")
+                                reason, recorded_at = item.get("reason"), item.get("at")
+                                duration = item.get("duration_ms")
+                                if (not isinstance(family, str) or not family or len(family) > 80
+                                        or not isinstance(event_type, str) or not event_type or len(event_type) > 160
+                                        or outcome not in {"recovered", "failed"}
+                                        or type(attempt) is not int or not 1 <= attempt <= 5
+                                        or not isinstance(reason, str) or len(reason) > 80
+                                        or (reason and not reason.isalnum())
+                                        or type(recorded_at) not in {int, float}
+                                        or not 0 <= recorded_at <= 1_000_000_000_000
+                                        or (duration is not None and
+                                            (type(duration) is not int or not 0 <= duration <= 600000))):
+                                    continue
+                                safe_history.append({
+                                    "family": family, "event_type": event_type,
+                                    "result": outcome, "attempt": attempt,
+                                    "reason": reason, "at": recorded_at,
+                                    "duration_ms": duration,
+                                })
+                            detail["optional_recovery_history"] = safe_history
+                        archive = candidate.get("optional_recovery_history_archive")
+                        if isinstance(archive, list) and len(archive) <= 128:
+                            safe_archive = []
+                            for item in archive:
+                                if not isinstance(item, dict):
+                                    continue
+                                family, event_type = item.get("family"), item.get("event_type")
+                                outcome, attempt = item.get("result"), item.get("attempt")
+                                reason, recorded_at = item.get("reason"), item.get("at")
+                                duration = item.get("duration_ms")
+                                if (not isinstance(family, str) or not family or len(family) > 80
+                                        or not isinstance(event_type, str) or not event_type or len(event_type) > 160
+                                        or outcome not in {"recovered", "failed"}
+                                        or type(attempt) is not int or not 1 <= attempt <= 5
+                                        or not isinstance(reason, str) or len(reason) > 80
+                                        or (reason and not reason.isalnum())
+                                        or type(recorded_at) not in {int, float}
+                                        or not 0 <= recorded_at <= 1_000_000_000_000
+                                        or (duration is not None and
+                                            (type(duration) is not int or not 0 <= duration <= 600000))):
+                                    continue
+                                safe_archive.append({
+                                    "family": family, "event_type": event_type,
+                                    "result": outcome, "attempt": attempt,
+                                    "reason": reason, "at": recorded_at,
+                                    "duration_ms": duration,
+                                })
+                            detail["optional_recovery_history_archive"] = safe_archive
             redemption_detail = None
             try:
                 reader = getattr(adapter, "redemption_reconciliation_health", None)
