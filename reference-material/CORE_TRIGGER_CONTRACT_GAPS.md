@@ -1183,3 +1183,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub period comparison:** Dashboard compares fixed date ranges against the immediately preceding equal-length period and reports attempt/outcome totals, success/failure rates, average valid duration and deltas. Existing source and history filters apply to both windows; all-history view prompts selection of a fixed range.
+
+
+**2026-12-26 Custom recovery date range:** Added From/To date controls for EventSub recovery history. The selected inclusive date window drives summary, period comparison and trend chart, compared against the preceding equal-length interval. Invalid selections show a clear prompt.
