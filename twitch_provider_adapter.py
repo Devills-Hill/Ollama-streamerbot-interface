@@ -652,9 +652,12 @@ class NativeTwitchProviderAdapter:
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health
+                    stopping = self._redemption_reconcile_stop.is_set()
                     health.update(
-                        state="healthy", last_successful_run=completed_at.isoformat(),
-                        next_run_at=(completed_at + timedelta(seconds=self._redemption_reconcile_interval)).isoformat(),
+                        state="stopping" if stopping else "healthy",
+                        last_successful_run=completed_at.isoformat(),
+                        next_run_at=(None if stopping else
+                            (completed_at + timedelta(seconds=self._redemption_reconcile_interval)).isoformat()),
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
                         consecutive_failures=0, last_result=dict(result),
                     )
@@ -667,9 +670,11 @@ class NativeTwitchProviderAdapter:
                 completed_at = datetime.now().astimezone()
                 with self._redemption_reconcile_lock:
                     health = self._redemption_reconcile_health
+                    stopping = self._redemption_reconcile_stop.is_set()
                     health.update(
-                        state="degraded",
-                        next_run_at=(completed_at + timedelta(seconds=self._redemption_reconcile_interval)).isoformat(),
+                        state="stopping" if stopping else "degraded",
+                        next_run_at=(None if stopping else
+                            (completed_at + timedelta(seconds=self._redemption_reconcile_interval)).isoformat()),
                         runs_completed=min(1_000_000_000, health["runs_completed"] + 1),
                         consecutive_failures=min(1_000_000_000, health["consecutive_failures"] + 1),
                         last_result={"error": "PermissionError" if isinstance(exc, PermissionError) else type(exc).__name__},
@@ -691,6 +696,7 @@ class NativeTwitchProviderAdapter:
         self._redemption_reconcile_stop.set()
         with self._redemption_reconcile_lock:
             worker = self._redemption_reconcile_thread
+            self._redemption_reconcile_health.update(state="stopping", next_run_at=None)
         if worker is not None and worker is not threading.current_thread():
             worker.join(timeout=20)
             if worker.is_alive():
