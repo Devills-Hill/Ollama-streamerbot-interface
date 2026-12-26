@@ -27,6 +27,44 @@ class ArchiveOnlyHistorySnapshotTests(unittest.TestCase):
                        idempotency_key="provider:three")
         return journal
 
+    def test_portable_checkpoint_must_match_its_later_chain_prefix(self):
+        from action_recovery_audit import RecoveryAuditStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = RecoveryAuditStore(Path(directory) / "audit.jsonl")
+            store.append("native_action_invocation_archive_only_assessed", {
+                "candidate_sha256": hashlib.sha256(b"provider:one").hexdigest(),
+                "sha256": "a" * 64, "outcome": "outcome_unknown",
+            })
+            boundary = store.export_archive()
+            checkpoint = store.export_checkpoint()
+            later = store.export_archive()
+            verified = RecoveryAuditStore.archive_only_assessments_from_archive(
+                later, ["provider:one"], trusted_checkpoint=checkpoint,
+                max_sequence=boundary["record_count"],
+            )
+            self.assertEqual(verified[hashlib.sha256(b"provider:one").hexdigest()]["assessment"],
+                             "outcome_unknown")
+            malformed = dict(checkpoint)
+            malformed["checkpoint_id"] = "0" * 64
+            with self.assertRaisesRegex(Exception, "fingerprint"):
+                RecoveryAuditStore.archive_only_assessments_from_archive(
+                    later, ["provider:one"], trusted_checkpoint=malformed,
+                    max_sequence=boundary["record_count"],
+                )
+            mismatched = dict(checkpoint)
+            mismatched["head"] = "f" * 64
+            unsigned = {key: mismatched[key] for key in
+                        ("schema_version", "sequence", "head", "created_at")}
+            mismatched["checkpoint_id"] = hashlib.sha256(
+                json.dumps(unsigned, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=True, allow_nan=False).encode("utf-8")
+            ).hexdigest()
+            with self.assertRaisesRegex(Exception, "checkpoint prefix"):
+                RecoveryAuditStore.archive_only_assessments_from_archive(
+                    later, ["provider:one"], trusted_checkpoint=mismatched,
+                    max_sequence=boundary["record_count"],
+                )
+
     def test_portable_assessments_are_limited_to_exported_audit_boundary(self):
         from action_recovery_audit import RecoveryAuditStore
         with tempfile.TemporaryDirectory() as directory:
