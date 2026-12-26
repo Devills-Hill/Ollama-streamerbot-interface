@@ -123,7 +123,7 @@ def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
                   "requester_user_id", "requester_user_login", "requester_user_name"):
         value = event.get(field)
         if value is not None:
-            if not isinstance(value, str) or not value.strip() or len(value) > 256:
+            if not _safe_eventsub_text(value, maximum=256):
                 raise TwitchEventSubError("EventSub ad-break participant identity is invalid.")
             data[field] = value
     return NormalizedEvent(
