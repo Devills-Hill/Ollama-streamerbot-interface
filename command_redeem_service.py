@@ -351,6 +351,18 @@ class NativeDispatchService:
         channel_id = context.get("channel") if isinstance(context, dict) else None
         if not isinstance(channel_id, str) or not channel_id.isdigit() or len(channel_id) > 64:
             return False, "account_identity_missing"
+        # EventSub's verified chat actor is the identity used by permission
+        # resolution and per-user cooldowns. Never admit a command with an
+        # absent/malformed actor (which would otherwise share an empty key).
+        actor_id = context.get("user_id")
+        if not isinstance(actor_id, str) or not actor_id.isdigit() or len(actor_id) > 32:
+            return False, "actor_identity_missing"
+        roles = context.get("roles", [])
+        if (not isinstance(roles, list) or len(roles) > 16
+                or any(not isinstance(role, str) or role not in {
+                    "broadcaster", "moderator", "vip", "subscriber", "founder"
+                } for role in roles)):
+            return False, "invalid_actor_roles"
         command_key = command[1:].casefold()
         if not re.fullmatch(r"[a-z0-9_-]{1,120}", command_key):
             return False, "invalid_command_name"
