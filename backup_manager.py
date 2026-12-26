@@ -62,9 +62,22 @@ def _source_files(data_dir: Path):
     files = []
     total = 0
     visited_entries = 0
+    root_identity = None
     try:
         walker = os.fwalk(root, topdown=True, follow_symlinks=False)
         for current, dirs, names, directory_fd in walker:
+            if root_identity is None:
+                opened_root = os.fstat(directory_fd)
+                try:
+                    named_root = os.stat(root, follow_symlinks=False)
+                except OSError as error:
+                    raise ValueError("Application data root changed during backup enumeration.") from error
+                if (not stat.S_ISDIR(opened_root.st_mode)
+                        or not stat.S_ISDIR(named_root.st_mode)
+                        or (opened_root.st_dev, opened_root.st_ino)
+                        != (named_root.st_dev, named_root.st_ino)):
+                    raise ValueError("Application data root changed during backup enumeration.")
+                root_identity = (opened_root.st_dev, opened_root.st_ino)
             relative_directory = Path(current).relative_to(root)
             if relative_directory == Path("."):
                 relative_directory = Path()
@@ -106,14 +119,14 @@ def _source_files(data_dir: Path):
                 total += size
                 if len(files) >= _MAX_FILES or total > _MAX_TOTAL_BYTES:
                     raise ValueError("Application data exceeds the safe backup size or file-count limit.")
-                files.append((root / relative, relative, size, entry_stat.st_dev, entry_stat.st_ino))
+                files.append((root / relative, relative, size, entry_stat.st_dev, entry_stat.st_ino, *root_identity))
     except OSError as error:
         raise ValueError("Application data could not be safely enumerated for backup.") from error
     return files
 
 
 
-def _open_source_file(data_dir: Path, relative: str) -> int:
+def _open_source_file(data_dir: Path, relative: str, expected_root_device: int, expected_root_inode: int) -> int:
     """Open a source beneath the data root without following descendant symlinks."""
     directory_flags = (
         os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
@@ -135,7 +148,9 @@ def _open_source_file(data_dir: Path, relative: str) -> int:
         if (not stat.S_ISDIR(opened_root.st_mode)
                 or not stat.S_ISDIR(named_root.st_mode)
                 or (opened_root.st_dev, opened_root.st_ino)
-                != (named_root.st_dev, named_root.st_ino)):
+                != (named_root.st_dev, named_root.st_ino)
+                or (opened_root.st_dev, opened_root.st_ino)
+                != (expected_root_device, expected_root_inode)):
             raise RuntimeError("Application-data directory changed while opening a backup source.")
         components = relative.split("/")
         for component in components[:-1]:
@@ -362,11 +377,14 @@ def create_backup(data_dir: Path) -> dict:
             bounded_archive_stream = BoundedArchiveWriter(archive_stream)
             manifest_files = []
             with tarfile.open(fileobj=bounded_archive_stream, mode="w:gz") as archive:
-                for _path, relative, expected_size, expected_device, expected_inode in files:
+                for (_path, relative, expected_size, expected_device, expected_inode,
+                     expected_root_device, expected_root_inode) in files:
                     digest = hashlib.sha256()
                     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
                     try:
-                        source_descriptor = _open_source_file(data_dir, relative)
+                        source_descriptor = _open_source_file(
+                            data_dir, relative, expected_root_device, expected_root_inode
+                        )
                     except OSError as error:
                         raise ValueError("An application-data file became unavailable or unsafe during backup.") from error
                     try:
