@@ -56,6 +56,23 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_command_required_roles_use_authoritative_twitch_roles(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="command-roles-1",
+            data={"text": "!hello", "roles": ["vip"]},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("vip-command", "chat.command",
+                   config={"command": "!hello", "required_roles": ["vip"]}),
+        ])), 1)
+        self.assertEqual(router.route(event, [
+            action("mod-command", "chat.command",
+                   config={"command": "!hello", "required_roles": ["moderator"]}),
+        ]), [])
+
     def test_chat_message_required_roles_match_authoritative_twitch_roles(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
