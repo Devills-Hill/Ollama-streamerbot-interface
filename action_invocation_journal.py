@@ -566,6 +566,17 @@ class ActionInvocationJournal:
             if existing is None:
                 if status != "pending":
                     raise ValueError("A journal invocation must be created as pending.")
+                if idempotency_key is not None:
+                    # Keep a fixed share of the bounded journal available to ordinary
+                    # native actions. Durable idempotency tombstones are never evicted,
+                    # but watcher traffic must not consume every admission slot.
+                    keyed_limit = max(1, (self.max_records * 3) // 4)
+                    keyed_count = sum(1 for item in doc["records"] if item.get("idempotency_key"))
+                    if keyed_count >= keyed_limit:
+                        raise ValueError(
+                            "Invocation journal idempotency quota is full; "
+                            "ordinary native-action capacity is reserved."
+                        )
                 doc["records"] = self._trim_terminal_records(doc["records"], incoming=1)
                 existing = {"job_id": job_id, "action_id": action_id, "queue_id": queue_id,
                             "status": status, "created_at": now, "updated_at": now}
@@ -648,8 +659,18 @@ class ActionInvocationJournal:
     def snapshot(self) -> dict[str, Any]:
         with self._guard():
             doc = self._read()
+            keyed = sum(1 for item in doc["records"] if item.get("idempotency_key"))
+            keyed_limit = max(1, (self.max_records * 3) // 4)
             return {"status": "healthy", "revision": doc["revision"], "records": [dict(r) for r in doc["records"]],
-                    "retained": len(doc["records"]), "recovery": dict(self._recovery)}
+                    "retained": len(doc["records"]), "capacity": {
+                        "maximum_records": self.max_records,
+                        "idempotency_records": keyed,
+                        "idempotency_limit": keyed_limit,
+                        "ordinary_reserved": max(0, self.max_records - keyed_limit),
+                        "ordinary_records": len(doc["records"]) - keyed,
+                        "ordinary_available": max(0, self.max_records - keyed_limit - (len(doc["records"]) - keyed)),
+                        "idempotency_quota_exhausted": keyed >= keyed_limit,
+                    }, "recovery": dict(self._recovery)}
 
 
 def preserve_corrupt_journal_evidence(path: str | Path) -> dict[str, Any]:
