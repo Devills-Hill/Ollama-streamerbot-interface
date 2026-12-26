@@ -456,14 +456,37 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
     from backup_scheduler import application_data_snapshot_lock
     with application_data_snapshot_lock():
         with _BACKUP_LOCK:
-            backup_path = _backup_root(data_dir) / filename
-            # Pin one no-follow archive descriptor for validation and extraction.
+            backup_root = _backup_root(data_dir)
+            # Pin the backup directory itself and open the selected archive
+            # relative to it. This prevents a substituted intermediate directory
+            # or final archive symlink from being followed during archive open.
+            directory_flags = (
+                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+            )
             try:
-                backup_descriptor = os.open(
-                    backup_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
-                )
+                backup_root_fd = os.open(backup_root, directory_flags)
             except OSError as error:
-                raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+                raise ValueError("Backup destination must be a real directory, not a symbolic link.") from error
+            try:
+                backup_root_stat = os.fstat(backup_root_fd)
+                backup_root_path_stat = os.stat(backup_root, follow_symlinks=False)
+                if (not stat.S_ISDIR(backup_root_stat.st_mode)
+                        or not stat.S_ISDIR(backup_root_path_stat.st_mode)
+                        or (backup_root_stat.st_dev, backup_root_stat.st_ino)
+                        != (backup_root_path_stat.st_dev, backup_root_path_stat.st_ino)):
+                    raise RuntimeError("Backup directory changed while opening the restore source.")
+                try:
+                    backup_descriptor = os.open(
+                        filename,
+                        os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                        | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0),
+                        dir_fd=backup_root_fd,
+                    )
+                except OSError as error:
+                    raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+            finally:
+                os.close(backup_root_fd)
             backup_initial_stat = os.fstat(backup_descriptor)
             if not stat.S_ISREG(backup_initial_stat.st_mode):
                 os.close(backup_descriptor)
