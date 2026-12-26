@@ -227,6 +227,7 @@ class OBSWebSocketEventClient:
         backoff = self.minimum_backoff
         while not self._stop.is_set():
             connection = None
+            connected_at: float | None = None
             try:
                 self._set_state("connecting")
                 connection = self._connect()
@@ -249,7 +250,7 @@ class OBSWebSocketEventClient:
                     event_subscriptions=OBS_EVENT_SUBSCRIPTIONS,
                 ):
                     break
-                backoff = self.minimum_backoff
+                connected_at = time.monotonic()
                 self._read_events(connection, generation)
                 if not self._stop.is_set():
                     raise ConnectionError("OBS WebSocket closed the event connection.")
@@ -262,6 +263,10 @@ class OBSWebSocketEventClient:
                         self._socket = None
                 if connection is not None:
                     _close_quietly(connection)
+                # A brief connection is not evidence of recovery. Only reset
+                # exponential backoff after a sustained healthy session.
+                if connected_at is not None and time.monotonic() - connected_at >= 30.0:
+                    backoff = self.minimum_backoff
             if self._stop.is_set():
                 break
             self._stop.wait(backoff)
