@@ -222,6 +222,60 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
 
 
 
+    def test_eventsub_update_during_helix_request_wins_over_inflight_observation(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", status="unfulfilled", delivery_id="initial-delivery",
+                updated_at="2026-12-26T11:00:00Z",
+            )
+
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [{
+                "id": "redemption-1", "status": "FULFILLED",
+                "reward": {"id": "456"},
+            }]}).encode()]
+
+            def helix_response(*args, **kwargs):
+                # Simulate EventSub committing a later status while the Helix
+                # request is in flight, before the older response is applied.
+                adapter._receive_normalized_event(NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.reward_redemption_update",
+                    channel_id="123", account_id="123", actor_id="viewer-1",
+                    occurred_at="2999-01-01T00:00:00Z",
+                    delivery_id="eventsub-newer",
+                    data={
+                        "broadcaster_user_id": "123",
+                        "redemption_id": "redemption-1",
+                        "status": "canceled",
+                        "reward": {"id": "456", "title": "Bonus", "cost": 100},
+                    },
+                ))
+                return response
+
+            with patch("twitch_provider_adapter.requests.get", side_effect=helix_response):
+                result = adapter.reconcile_reward_redemptions()
+
+            self.assertEqual(result["stale_ignored"], 1)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "canceled")
+            self.assertEqual(received[0].delivery_id, "eventsub-newer")
+            response.close.assert_called_once()
+
     def test_reconciliation_cursor_reservation_is_serialized(self):
         import threading
         with tempfile.TemporaryDirectory() as root:
