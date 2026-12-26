@@ -76,7 +76,8 @@ def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, An
         raise ValueError("Invocation journal schema is invalid.")
     seen: set[str] = set()
     required = {"job_id", "action_id", "queue_id", "status", "created_at", "updated_at"}
-    allowed = required | {"acknowledged_at"}
+    allowed = required | {"acknowledged_at", "idempotency_key"}
+    seen_idempotency: set[str] = set()
     for item in doc["records"]:
         if not isinstance(item, dict) or not required.issubset(item) or set(item) - allowed:
             raise ValueError("Invocation journal record fields are invalid.")
@@ -88,6 +89,11 @@ def _validate_document(doc: Any, max_records: int = MAX_RECORDS) -> dict[str, An
         if item["status"] not in {"pending", "running"} | TERMINAL or item["job_id"] in seen:
             raise ValueError("Invocation journal status or identity is invalid.")
         seen.add(item["job_id"])
+        if "idempotency_key" in item:
+            key = item["idempotency_key"]
+            if not isinstance(key, str) or not 1 <= len(key) <= 256 or key in seen_idempotency:
+                raise ValueError("Invocation journal idempotency identity is invalid or duplicated.")
+            seen_idempotency.add(key)
         created = _parse_utc_timestamp(item["created_at"])
         updated = _parse_utc_timestamp(item["updated_at"])
         if updated < created:
@@ -540,25 +546,35 @@ class ActionInvocationJournal:
             raise ValueError("Invocation journal is full of active records; refusing new invocation.")
         return kept
 
-    def record(self, job_id: str, action_id: str, queue_id: str, status: str) -> dict[str, Any]:
+    def record(self, job_id: str, action_id: str, queue_id: str, status: str,
+               idempotency_key: str | None = None) -> dict[str, Any]:
         if (not isinstance(job_id, str) or not 1 <= len(job_id) <= 64
                 or not isinstance(action_id, str) or not 1 <= len(action_id) <= 128
                 or not isinstance(queue_id, str) or not 1 <= len(queue_id) <= 64
-                or not isinstance(status, str) or status not in {"pending", "running"} | TERMINAL):
+                or not isinstance(status, str) or status not in {"pending", "running"} | TERMINAL
+                or (idempotency_key is not None and (not isinstance(idempotency_key, str)
+                    or not 1 <= len(idempotency_key) <= 256))):
             raise ValueError("Invalid invocation journal transition.")
         with self._guard():
             doc = self._read()
             existing = next((r for r in doc["records"] if r["job_id"] == job_id), None)
             now = _now()
+            if idempotency_key is not None:
+                duplicate = next((r for r in doc["records"] if r.get("idempotency_key") == idempotency_key and r["job_id"] != job_id), None)
+                if duplicate is not None:
+                    raise ValueError("Invocation idempotency key is already recorded.")
             if existing is None:
                 if status != "pending":
                     raise ValueError("A journal invocation must be created as pending.")
                 doc["records"] = self._trim_terminal_records(doc["records"], incoming=1)
                 existing = {"job_id": job_id, "action_id": action_id, "queue_id": queue_id,
                             "status": status, "created_at": now, "updated_at": now}
+                if idempotency_key is not None:
+                    existing["idempotency_key"] = idempotency_key
                 doc["records"].append(existing)
             else:
-                if existing["action_id"] != action_id or existing["queue_id"] != queue_id:
+                if (existing["action_id"] != action_id or existing["queue_id"] != queue_id
+                        or (idempotency_key is not None and existing.get("idempotency_key") != idempotency_key)):
                     raise ValueError("Invocation identity cannot change.")
                 if existing["status"] in TERMINAL:
                     raise ValueError("Terminal invocation records are immutable.")
@@ -571,6 +587,16 @@ class ActionInvocationJournal:
             doc["revision"] += 1
             self._write(doc)
             return dict(existing)
+
+
+    def find_by_idempotency_key(self, idempotency_key: str) -> dict[str, Any] | None:
+        """Return a retained invocation for a key; never implies it is safe to replay."""
+        if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 256:
+            raise ValueError("Invocation idempotency key is invalid.")
+        with self._guard():
+            doc = self._read()
+            item = next((r for r in doc["records"] if r.get("idempotency_key") == idempotency_key), None)
+            return dict(item) if item is not None else None
 
     def reconcile_startup(self) -> dict[str, Any]:
         """Mark prior pending/running work interrupted; never replay it."""
