@@ -1,3 +1,7 @@
+## 2026-12-27 — Native file, random and quote results
+- Native random-number actions now publish the generated value and mode; file/folder checks and file read/write actions publish bounded operation metadata; quote add/get publish quote details (excluding internal author IDs) through the common step-result contract.
+- Added focused random-result regression coverage; tests not executed.
+
 ## 2026-12-27 — Chat and moderation result integration
 - Confirmed native chat sends/replies and Twitch timeout/ban/unban executors now return bounded delivery metadata (provider, platform, status, delivery ID and operation) through the shared step-result contract. Ambiguous and failed operations remain failures and never publish success results.
 - Added focused service regression coverage for confirmed delivery results; tests not executed.
