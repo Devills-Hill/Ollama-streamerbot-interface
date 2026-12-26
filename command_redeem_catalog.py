@@ -81,7 +81,8 @@ def resolve_discovered_command_profile(event_data: Any, catalog: Any,
     command = matches[0]
     canonical_id = command["profile_id"]
     by_id = [p for p in profiles if isinstance(p, dict) and p.get("kind") == "command"
-             and p.get("id") == canonical_id]
+             and isinstance(p.get("id"), str)
+             and p["id"].casefold() == canonical_id.casefold()]
     if len(by_id) == 1:
         return by_id[0]
     # Older drafts may have been created before a provider ID was available.
