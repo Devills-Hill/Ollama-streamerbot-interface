@@ -5083,3 +5083,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 Twitch reward broadcaster identity canonicalization — implemented, untested:** native reward admission now enforces ASCII decimal broadcaster IDs at the service boundary, matching chat-command admission. Unicode decimal lookalikes can no longer enter reward profile identity resolution. Added a regression for a Unicode-numeric channel ID; tests not run.
+
+
+**2026-12-26 P1 Streamer.bot command identity truncation — implemented, untested:** catalog normalization now rejects provider IDs longer than the 160-character identity budget instead of silently slicing a single oversized ID into a different canonical identity. Added a focused regression for a lone oversized ID (the existing collision test only covered pairs). Tests not run in this remote-edit session.
