@@ -6228,3 +6228,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Command/redeem dispatch gate integration verification
 - Confirmed the existing NativeDispatchService already uses DispatchGate reservations at worker execution, committing only after confirmed handler success and releasing on pre-handler/output failures. Removed a redundant second limiter introduced during follow-up implementation; added a service-level regression proving cooldown rejection occurs before handler invocation and is reflected in diagnostics. Tests added; not executed.
+
+
+## 2026-12-26 — Native command/redeem queue pressure diagnostics
+- Exposed configured queue capacity and cumulative full-queue drops in service diagnostics alongside current queue depth. Added a regression proving pressure metrics are available without exposing provider delivery IDs. Tests added; not executed.
