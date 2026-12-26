@@ -1678,13 +1678,16 @@ class TwitchEventSubWebSocketClient:
 
     def _retry_pending_connection_history(self, now):
         """Retry dirty durable state at a bounded cadence while the socket is live."""
-        if (not self._connection_history_storage_dirty
-                or now < self._next_history_storage_retry):
-            return False
-        # Avoid a tight write loop during persistent disk failures.
-        self._next_history_storage_retry = now + 5.0
-        self._persist_connection_history()
-        return True
+        # Claim the retry under the same lock used by persistence state updates.
+        # This prevents concurrent worker ticks from scheduling duplicate writes.
+        with self._status_lock:
+            if (not self._connection_history_storage_dirty
+                    or now < self._next_history_storage_retry):
+                return False
+            # Avoid a tight write loop during persistent disk failures.
+            self._next_history_storage_retry = now + 5.0
+            self._persist_connection_history()
+            return True
 
     def _persist_connection_history(self):
         """Persist a consistent state snapshot atomically."""
