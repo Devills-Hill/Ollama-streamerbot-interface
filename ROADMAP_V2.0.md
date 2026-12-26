@@ -1,3 +1,6 @@
+## 2026-12-27 — Core JSON array sorting
+- Added `core.json.array-sort` for homogeneous string or finite-number arrays, with ascending/descending order, strict validation, copy-on-write, 16 KB cap, cancellation and structured results. Integrated persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
+
 ## 2026-12-27 — Core JSON array reversal
 - Added `core.json.array-reverse` with strict config/type validation, bounded JSON serialization, copy-on-write semantics, cancellation and structured results. Integrated persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
 
