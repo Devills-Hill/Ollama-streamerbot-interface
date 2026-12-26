@@ -608,6 +608,33 @@ class ProviderRegistry:
                             "socket_close_error_types": close_error_types,
                             "shutdown_detail": shutdown_detail,
                         }
+            redemption_detail = None
+            try:
+                reader = getattr(adapter, "redemption_reconciliation_health", None)
+                raw = reader() if callable(reader) else None
+                if isinstance(raw, dict):
+                    state, last_run, result = raw.get("state"), raw.get("last_run"), raw.get("last_result")
+                    valid_time = last_run is None
+                    if isinstance(last_run, str) and len(last_run) <= 64:
+                        try:
+                            from datetime import datetime
+                            parsed = datetime.fromisoformat(last_run.replace("Z", "+00:00"))
+                            valid_time = parsed.tzinfo is not None and parsed.utcoffset() is not None
+                        except ValueError:
+                            valid_time = False
+                    safe_result = None
+                    if isinstance(result, dict):
+                        if set(result) == {"error"} and result.get("error") in {"PermissionError", "RuntimeError", "ValueError", "TimeoutError"}:
+                            safe_result = {"error": "authorization_required" if result["error"] == "PermissionError" else "sync_failed"}
+                        elif set(result).issubset({"checked", "reconciled", "unchanged", "missing"}):
+                            keys = ("checked", "reconciled", "unchanged", "missing")
+                            counts = [result.get(key, 0) for key in keys]
+                            if all(type(value) is int and 0 <= value <= 50 for value in counts):
+                                safe_result = dict(zip(keys, counts))
+                    if state in {"stopped", "waiting", "healthy", "degraded"} and valid_time and (result is None or safe_result is not None):
+                        redemption_detail = {"state": state, "last_run": last_run, "last_result": safe_result}
+            except BaseException:
+                redemption_detail = None
             # Diagnostics may execute provider code and race with disconnect or
             # unregister. Re-read health only after the call and discard results
             # from an adapter that no longer owns this registration.
@@ -634,6 +661,8 @@ class ProviderRegistry:
             row["ownership_retained"] = ownership_retained
             if detail is not None:
                 row["adapter_diagnostics"] = detail
+            if redemption_detail is not None and health["operation_generation"] == captured_generation:
+                row["redemption_reconciliation"] = redemption_detail
             snapshots.append(row)
         return tuple(snapshots)
 
