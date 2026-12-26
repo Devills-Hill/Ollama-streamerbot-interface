@@ -2304,6 +2304,54 @@ class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
         self.assertEqual(sock.close_count, 1)
         self.assertEqual(client.diagnostics()["registered_socket_count"], 0)
 
+    def test_close_worker_constructor_failure_does_not_resurrect_socket_after_stop(self):
+        entered = threading.Event()
+        release = threading.Event()
+        original_thread = threading.Thread
+        failed_once = []
+
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+
+        def gated_constructor(*args, **kwargs):
+            if (kwargs.get("name") == "twitch-eventsub-socket-close"
+                    and not failed_once):
+                failed_once.append(True)
+                entered.set()
+                release.wait(timeout=1)
+                raise RuntimeError("thread construction unavailable")
+            return original_thread(*args, **kwargs)
+
+        threading.Thread = gated_constructor
+        retire_results = []
+        retire_thread = original_thread(
+            target=lambda: retire_results.append(client._retire_socket(sock)))
+        try:
+            retire_thread.start()
+            self.assertTrue(entered.wait(timeout=1))
+            self.assertTrue(client.stop(timeout=0.2))
+            self.assertEqual(sock.close_count, 1)
+        finally:
+            release.set()
+            threading.Thread = original_thread
+        retire_thread.join(timeout=1)
+        self.assertFalse(retire_thread.is_alive())
+        self.assertEqual(retire_results, [False])
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 0)
+        self.assertTrue(client.stop(timeout=0.1))
+
     def test_close_worker_start_failure_retains_socket_for_shutdown_retry(self):
         class Socket:
             def __init__(self):
