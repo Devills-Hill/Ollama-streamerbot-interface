@@ -4235,6 +4235,35 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(client._required_chat_retry_state["status"], "blocked")
         self.assertEqual(client._required_chat_retry_state["next_retry_at"], 0.0)
 
+    def test_required_chat_blocked_retry_is_visible_as_operator_attention(self):
+        client = self._client(TwitchEventSubAuthenticationError("authorization revoked"))
+        client._session_id = "session-1"
+        client.required_subscription_status = {
+            "status": "unavailable", "reason": "TwitchEventSubAuthenticationError",
+        }
+        client._required_chat_retry_state = {
+            "attempts": 0, "next_retry_at": 0.0, "status": "blocked",
+        }
+        client.state = "connected"
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["connection_health"]["status"], "attention")
+        self.assertEqual(diagnostic["connection_health"]["issue"], "required_chat_subscription_blocked")
+        self.assertEqual(diagnostic["retry_scheduler"]["required_status"], "blocked")
+        self.assertEqual(diagnostic["retry_scheduler"]["required_queued"], 0)
+
+    def test_required_chat_exhausted_retry_is_visible_and_not_queued(self):
+        client = self._client(RuntimeError("temporary failure"))
+        client.required_subscription_status = {"status": "unavailable", "reason": "RuntimeError"}
+        client._required_chat_retry_state = {
+            "attempts": 5, "next_retry_at": 0.0, "status": "exhausted",
+        }
+        client.state = "connected"
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["connection_health"]["status"], "degraded")
+        self.assertEqual(diagnostic["connection_health"]["issue"], "required_chat_subscription_retries_exhausted")
+        self.assertEqual(diagnostic["retry_scheduler"]["required_status"], "exhausted")
+        self.assertEqual(diagnostic["retry_scheduler"]["required_queued"], 0)
+
     def test_failed_required_chat_recovery_records_safe_error_type(self):
         client = self._client(RuntimeError("provider response included secret material"))
         client._retry_required_chat_subscription()
