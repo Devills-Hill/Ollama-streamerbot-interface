@@ -1,0 +1,61 @@
+"""Tests for durable Twitch redemption status synchronization."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from twitch_redemption_status import TwitchRedemptionStatusStore
+
+
+class TwitchRedemptionStatusStoreTests(unittest.TestCase):
+    def test_status_update_survives_restart_and_duplicate_delivery_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "redemptions.json"
+            store = TwitchRedemptionStatusStore(path)
+            args = dict(broadcaster_id="123", redemption_id="opaque-redemption",
+                        reward_id="456", status="fulfilled",
+                        delivery_id="eventsub-delivery-1",
+                        updated_at="2026-12-26T10:00:00Z")
+            self.assertEqual(store.apply_update(**args), "applied")
+            restarted = TwitchRedemptionStatusStore(path)
+            self.assertEqual(restarted.get("123", "opaque-redemption"), {
+                "reward_id": "456", "status": "fulfilled",
+                "updated_at": "2026-12-26T10:00:00Z",
+            })
+            self.assertEqual(restarted.apply_update(**args), "duplicate")
+            self.assertEqual(restarted.snapshot()["revision"], 1)
+
+    def test_canceled_transition_is_persisted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            common = dict(broadcaster_id="123", redemption_id="r-1",
+                          reward_id="456", updated_at="")
+            self.assertEqual(store.apply_update(
+                **common, status="fulfilled", delivery_id="delivery-a"), "applied")
+            self.assertEqual(store.apply_update(
+                **common, status="canceled", delivery_id="delivery-b"), "applied")
+            self.assertEqual(store.get("123", "r-1")["status"], "canceled")
+
+    def test_invalid_identity_and_reward_reassignment_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            with self.assertRaises(ValueError):
+                store.apply_update(broadcaster_id="123", redemption_id=" r ",
+                                   reward_id="456", status="fulfilled",
+                                   delivery_id="d")
+            store.apply_update(broadcaster_id="123", redemption_id="r",
+                               reward_id="456", status="fulfilled", delivery_id="d1")
+            with self.assertRaises(ValueError):
+                store.apply_update(broadcaster_id="123", redemption_id="r",
+                                   reward_id="789", status="canceled", delivery_id="d2")
+
+    def test_add_state_is_not_accepted_as_an_update(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            with self.assertRaises(ValueError):
+                store.apply_update(broadcaster_id="123", redemption_id="r",
+                                   reward_id="456", status="unfulfilled",
+                                   delivery_id="d")
+
+
+if __name__ == "__main__":
+    unittest.main()
