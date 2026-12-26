@@ -467,6 +467,35 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "index": index, "length": len(updated), "replaced": True}, has_result=True)
 
+    def concatenate_arrays(config: Mapping[str, Any], context: ExecutionContext,
+                            cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "other_source_name", "target_name"}:
+            return StepExecutionOutcome("Concatenate Arrays configuration is invalid.")
+        source_name, other_name, target_name = (
+            config.get("source_name"), config.get("other_source_name"), config.get("target_name")
+        )
+        for label, name in (("Source", source_name), ("Second source", other_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        try:
+            first = context.variables.lookup(source_name)
+            second = context.variables.lookup(other_name)
+            if not first.found or not isinstance(first.value, list):
+                return StepExecutionOutcome("First source variable must contain an array.")
+            if not second.found or not isinstance(second.value, list):
+                return StepExecutionOutcome("Second source variable must contain an array.")
+            updated = list(first.value) + list(second.value)
+            encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Concatenated JSON array exceeds the supported size.")
+            context.variables.set(target_name, updated)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Source arrays contain unsupported JSON values.")
+        return StepExecutionOutcome(result={"source_name": source_name, "other_source_name": other_name,
+            "target_name": target_name, "length": len(updated), "concatenated": True}, has_result=True)
+
     def remove_array_item(config: Mapping[str, Any], context: ExecutionContext,
                           cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -618,6 +647,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.array-insert", insert_array_item)
     registry.register("core.json.array-replace", replace_array_item)
     registry.register("core.json.array-remove", remove_array_item)
+    registry.register("core.json.array-concat", concatenate_arrays)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
