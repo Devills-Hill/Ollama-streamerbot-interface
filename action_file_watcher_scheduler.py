@@ -840,6 +840,17 @@ class NativeActionFileWatcherScheduler:
                 if (len(raw) != info.st_size or len(raw) > self.MAX_FILE_BYTES
                         or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns) != observed):
                     return {}
+                # The descriptor may still refer to an unlinked/renamed inode.
+                # Re-resolve the sandbox path and require it to name that same
+                # file version before publishing content under the path's name.
+                current_fd, current_info = self._open_path(parts)
+                try:
+                    current = (current_info.st_dev, current_info.st_ino,
+                               current_info.st_size, current_info.st_mtime_ns)
+                    if not stat.S_ISREG(current_info.st_mode) or current != observed:
+                        return {}
+                finally:
+                    os.close(current_fd)
                 lines = bytes(raw).decode("utf-8", errors="strict").splitlines()
                 values: dict[str, Any] = {
                     "fileSize": info.st_size, "empty": info.st_size == 0, "lineCount": len(lines)
