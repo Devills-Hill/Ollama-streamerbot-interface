@@ -783,6 +783,12 @@ class NativeActionFileWatcherScheduler:
                 "outbox_capacity": self.MAX_OUTBOX_RECORDS,
                 "outbox_full": len(self._outbox_records) >= self.MAX_OUTBOX_RECORDS,
                 "outbox_review_required": sum(item["status"] == "outcome_unknown" for item in self._outbox_records.values()),
+                "outbox_recent": [
+                    {key: item[key] for key in ("event_id", "action_id", "trigger_id", "event_type",
+                                                  "file_path", "change_type", "status", "job_id", "created_at_ns")}
+                    for item in sorted(self._outbox_records.values(),
+                                       key=lambda value: value["created_at_ns"], reverse=True)[:100]
+                ],
                 "events_submitted": self._events_submitted,
                 "events_rejected": self._events_rejected,
                 "last_error": self._last_error,
