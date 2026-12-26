@@ -431,3 +431,31 @@ def test_obs_callback_base_exception_does_not_escape_transport_boundary():
     _safe_callback(callback)
 
     assert calls == ["called"]
+
+
+
+def test_obs_connect_closes_socket_when_timeout_setup_is_interrupted():
+    import pytest
+
+    from obs_event_client import OBSWebSocketEventClient
+
+    class InterruptedSocket:
+        closed = False
+
+        def settimeout(self, _timeout):
+            raise SystemExit("timeout setup interrupted")
+
+        def close(self):
+            self.closed = True
+
+    connection = InterruptedSocket()
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="timeout-interrupted",
+        on_event=lambda _event: None,
+        websocket_factory=lambda *_args, **_kwargs: connection,
+    )
+
+    with pytest.raises(SystemExit, match="timeout setup interrupted"):
+        client._connect()
+
+    assert connection.closed is True
