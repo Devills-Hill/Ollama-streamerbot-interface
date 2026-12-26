@@ -1,3 +1,7 @@
+## 2026-12-26 — Required Twitch chat recovery history
+- Required chat subscription repair now records bounded, secret-safe success/failure history (latest 32) in EventSub diagnostics, including session generation, attempt, outcome, error type and timestamp. This closes the observability gap between required chat recovery and optional subscription recovery.
+- Added focused success/failure diagnostics regressions. Tests not run.
+
 ## 2026-12-26 — EventSub delivery identity regression coverage
 - Extended malformed delivery-ID regression coverage across all eight native notification normalizers: ad breaks, follows, subscriptions, reward redemptions, raids, stream lifecycle, shared-chat notices and chat messages.
 - Tests not run; the regression fixtures exercise the early envelope boundary before payload interpretation.
