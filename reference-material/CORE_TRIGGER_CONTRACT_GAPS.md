@@ -375,3 +375,8 @@ Hardened persisted checkpoint validation: source paths must satisfy sandbox-rela
 ### Watcher checkpoint concurrent-read integrity (2026-12-26)
 
 The persisted scan checkpoint reader now checks descriptor metadata before and after its bounded read and requires exact size plus stable device/inode/mtime/ctime. A concurrent modification or torn read is rejected before parsing and startup fails closed. This narrows concurrent mutation ambiguity but is not a signature, provenance check or defense against hostile storage-directory mutation. No checkpoint repair, event replay or pruning is performed. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher ledger read-path identity check (2026-12-26)
+
+After stable descriptor reads, both persisted watcher ledgers now re-resolve their pathname with no-follow semantics and require device/inode identity to match the opened file, plus regular-file and single-link invariants. A path unlinked or replaced during load is rejected before evidence is accepted. This is a narrow load-time race guard, not protection against hostile directory writers after validation or a provenance mechanism. No replay, repair or pruning. No tests/builds/compilation/browser checks were run.
