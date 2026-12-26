@@ -352,6 +352,8 @@ class NativeTwitchProviderAdapter:
         with self._event_delivery_lock:
             redemption_data = None
             if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+                if self._redemption_status_store.has_delivery(event.delivery_id):
+                    return
                 data = event.data if isinstance(event.data, dict) else {}
                 reward = data.get("reward")
                 if not isinstance(reward, dict):
