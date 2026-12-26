@@ -2881,6 +2881,41 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             stored = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(stored["schema_version"], 4)
 
+    def test_history_persistence_lock_order_is_safe_for_status_callbacks(self):
+        import tempfile
+        import threading
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            ready = threading.Barrier(2)
+            errors = []
+
+            def status_callback_writer():
+                try:
+                    with client._status_lock:
+                        ready.wait(timeout=1)
+                        client._persist_connection_history()
+                except Exception as exc:
+                    errors.append(exc)
+
+            def independent_writer():
+                try:
+                    ready.wait(timeout=1)
+                    client._persist_connection_history()
+                except Exception as exc:
+                    errors.append(exc)
+
+            workers = [
+                threading.Thread(target=status_callback_writer),
+                threading.Thread(target=independent_writer),
+            ]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(timeout=2)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(errors, [])
+
     def test_optional_recovery_archive_is_restored_from_durable_history(self):
         import json
         import tempfile
