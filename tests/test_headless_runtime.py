@@ -664,6 +664,42 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(adapter.sent, [])
         runtime.native_action_service.shutdown()
 
+    def test_native_action_chat_rejects_duck_typed_delivery_result(self):
+        from provider_contracts import OutboundMessage
+        runtime = self.make_runtime()
+
+        class Adapter:
+            is_connected = True
+            def send_chat(self, message):
+                return type("Result", (), {"status": "sent", "platform": "twitch"})()
+
+        runtime.native_twitch_adapter = Adapter()
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="hello"), lambda: True,
+        )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("invalid or mismatched", result.detail)
+        self.assertEqual(runtime.snapshot()["output_diagnostics"][-1]["reason"],
+                         "provider_invalid_delivery_result")
+        runtime.native_action_service.shutdown()
+
+    def test_native_action_chat_rejects_delivery_result_for_wrong_platform(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+        runtime = self.make_runtime()
+
+        class Adapter:
+            is_connected = True
+            def send_chat(self, message):
+                return DeliveryResult("twitch", "youtube", "sent")
+
+        runtime.native_twitch_adapter = Adapter()
+        result = runtime._send_native_action_chat(
+            OutboundMessage(platform="twitch", message="hello"), lambda: True,
+        )
+        self.assertEqual(result.status, "unknown")
+        self.assertIn("invalid or mismatched", result.detail)
+        runtime.native_action_service.shutdown()
+
     def test_native_action_chat_contains_fatal_transport_error_as_unknown(self):
         from provider_contracts import OutboundMessage
         runtime = self.make_runtime()
