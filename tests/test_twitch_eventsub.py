@@ -574,6 +574,36 @@ class TwitchEventSubTests(unittest.TestCase):
             "payload": {"event": event},
         }
 
+    def test_reward_redemption_update_accepts_terminal_status_transitions(self):
+        from twitch_eventsub import normalize_reward_redemption_update_notification
+        frame = {
+            "metadata": {
+                "message_id": "redeem-update-delivery",
+                "message_type": "notification",
+                "subscription_type": "channel.channel_points_custom_reward_redemption.update",
+                "subscription_version": "1",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "user_id": "viewer-1", "user_login": "viewer",
+                "user_name": "Viewer", "id": "redemption-1",
+                "status": "fulfilled", "user_input": "",
+                "redeemed_at": "2026-12-26T12:00:00Z",
+                "reward": {"id": "reward-1", "title": "Hydrate",
+                           "prompt": "", "cost": 100},
+            }},
+        }
+        event = normalize_reward_redemption_update_notification(
+            frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.event_type, "channel.reward_redemption_update")
+        self.assertEqual(event.data["status"], "fulfilled")
+        frame["payload"]["event"]["status"] = "canceled"
+        canceled = normalize_reward_redemption_update_notification(
+            frame, broadcaster_user_id="channel-1")
+        self.assertEqual(canceled.data["status"], "canceled")
+
     def test_reward_redemption_add_rejects_terminal_statuses(self):
         from twitch_eventsub import normalize_reward_redemption_notification
         frame = {
