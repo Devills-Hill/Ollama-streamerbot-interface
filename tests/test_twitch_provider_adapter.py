@@ -88,6 +88,25 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             chat_sender=sender or Mock(),
         )
 
+    def test_new_redemption_is_tracked_before_callback_for_reconciliation(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-add-1",
+                data={"redemption_id": "redemption-1", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            adapter._receive_normalized_event(event)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["status"], "unfulfilled")
+            self.assertEqual(received, [event])
+            adapter._receive_normalized_event(event)
+            self.assertEqual(received, [event])
+
     def test_redemption_status_update_is_persisted_before_callback(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
