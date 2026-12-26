@@ -3093,3 +3093,33 @@ class TwitchEventSubCallbackProcessControlTests(unittest.TestCase):
         self.assertEqual(client.diagnostics()["notifications"]["callback_errors"], 0)
         self.assertEqual(client.diagnostics()["notifications"]["rejected"], 0)
 
+class TwitchEventSubMissingDeliveryIdentityTests(unittest.TestCase):
+    def test_events_without_delivery_identity_are_not_collapsed_into_one_duplicate(self):
+        from dataclasses import replace
+        from unittest.mock import patch
+        frame = {
+            "metadata": {"message_type": "notification",
+                         "subscription_type": "channel.ad_break.begin",
+                         "message_id": "provider-frame-ignored-by-normalizer"},
+            "payload": {"event": {
+                "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
+                "is_automatic": True, "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                "requester_user_name": "Streamer",
+            }},
+        }
+        normalized = normalize_ad_break_begin_notification(frame, broadcaster_user_id="channel-1")
+        normalized = replace(normalized, delivery_id=None)
+        received = []
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=received.append,
+        )
+        with patch("twitch_eventsub.normalize_ad_break_begin_notification", return_value=normalized):
+            client._handle_frame(frame)
+            client._handle_frame(frame)
+        self.assertEqual(len(received), 2)
+        self.assertEqual(client.diagnostics()["notifications"]["duplicates_suppressed"], 0)
+        self.assertEqual(len(client._notification_delivery_ids), 0)
+
