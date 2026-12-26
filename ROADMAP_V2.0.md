@@ -1,3 +1,6 @@
+## 2026-12-26 — Native sub-counter increment action
+- Registered `sub_counter.increment` as a first-class Native Action. It resolves broadcaster/channel scope from explicit configuration or event context, supports templated positive increments and rollover thresholds, rechecks runtime safety before mutation, and publishes updated count/rollover variables.
+- Generic EventSub deliveries still do not increment automatically; actions must explicitly opt in through their configured trigger and increment step.
 ## 2026-12-26 — Sub-counter import failure feedback
 - Dashboard import now clears the selected backup only after the server confirms a successful replacement. Failed requests retain the validated preview so operators can retry without reselecting the file.
 - Delayed object-URL revocation slightly to avoid racing browser download consumers. UI verification not run.
