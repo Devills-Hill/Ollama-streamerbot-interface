@@ -1477,6 +1477,7 @@ class TwitchEventSubWebSocketClient:
         self._required_chat_spec = None
         self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
         self._subscription_revocations = []
+        self._optional_recovery_history = []
         self._retry_scheduler_metrics = {"required_runs": 0, "optional_runs": 0, "alternations": 0, "last_queue": ""}
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
@@ -1733,6 +1734,7 @@ class TwitchEventSubWebSocketClient:
             required_subscription_status = dict(self.required_subscription_status)
             required_chat_retry_state = dict(self._required_chat_retry_state)
             subscription_revocations = [dict(item) for item in self._subscription_revocations[-32:]]
+            optional_recovery_history = [dict(item) for item in self._optional_recovery_history[-32:]]
             optional_retry_state = {
                 str(key): dict(value)
                 for key, value in self._optional_retry_state.items()
@@ -1807,6 +1809,7 @@ class TwitchEventSubWebSocketClient:
                 "metrics": retry_scheduler_metrics,
             },
             "subscription_revocations": subscription_revocations,
+            "optional_recovery_history": optional_recovery_history,
         }
 
 
@@ -2260,6 +2263,7 @@ class TwitchEventSubWebSocketClient:
         self._required_chat_spec = None
         self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
         self._subscription_revocations = []
+        self._optional_recovery_history = []
         self.broadcaster_subscriptions_status = (
             "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
         )
@@ -2508,7 +2512,22 @@ class TwitchEventSubWebSocketClient:
                 event_type = spec["type"]
                 key = (name, event_type)
                 outcome = merged.get(event_type, {})
-                if isinstance(outcome, dict) and outcome.get("status") == "enabled":
+                recovered = isinstance(outcome, dict) and outcome.get("status") == "enabled"
+                retry = self._optional_retry_state.get(key, {})
+                self._optional_recovery_history.append({
+                    "family": name,
+                    "event_type": event_type,
+                    "result": "recovered" if recovered else "failed",
+                    "attempt": min(max_attempts, int(retry.get("attempts", 0)) + (0 if recovered else 1)),
+                    "reason": "" if recovered else (
+                        str(outcome.get("reason", "RecoveryUnavailable"))[:80]
+                        if isinstance(outcome, dict) else "RecoveryUnavailable"
+                    ),
+                    "at": round(completed_at, 3),
+                })
+                if len(self._optional_recovery_history) > 32:
+                    del self._optional_recovery_history[:-32]
+                if recovered:
                     self._optional_retry_state.pop(key, None)
                     continue
                 retry = self._optional_retry_state.setdefault(key, {
