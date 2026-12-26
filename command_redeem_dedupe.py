@@ -106,7 +106,10 @@ class DurableDispatchDedupeStore:
             raise ValueError("Durable deduplication store exceeds its size limit.")
         value = json.loads(raw.decode("utf-8"))
         records = value.get("fingerprints") if isinstance(value, dict) else None
-        if (not isinstance(value, dict) or value.get("schema_version") != SCHEMA_VERSION
+        if (not isinstance(value, dict)
+                or isinstance(value.get("schema_version"), bool)
+                or not isinstance(value.get("schema_version"), int)
+                or value.get("schema_version") != SCHEMA_VERSION
                 or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
                 or value["revision"] < 0 or not isinstance(records, list)
                 or len(records) > self.max_entries
