@@ -2534,6 +2534,31 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             on_event=lambda event: True,
         )
 
+    def test_connection_history_records_sanitized_state_categories(self):
+        client = self.make_client()
+        client._set_state("connecting", "private socket url and token")
+        client._set_state("authorization_revoked", "private oauth response")
+        client._set_state("connected", "private viewer payload")
+        diagnostic = client.diagnostics()
+        history = diagnostic["connection_history"]
+        self.assertEqual(diagnostic["connection_transition_count"], 3)
+        self.assertEqual([item["category"] for item in history], [
+            "connection", "authorization", "recovered",
+        ])
+        self.assertEqual([item["to"] for item in history], [
+            "connecting", "authorization_revoked", "connected",
+        ])
+        self.assertTrue(all(item["at"].endswith("+00:00") for item in history))
+        self.assertNotIn("private", repr(history))
+
+    def test_connection_history_is_bounded_and_ignores_repeated_states(self):
+        client = self.make_client()
+        for index in range(90):
+            client._set_state("connecting" if index % 2 == 0 else "reconnecting")
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["connection_transition_count"], 90)
+        self.assertEqual(len(diagnostic["connection_history"]), 32)
+
     def test_stopped_connection_reports_startup_action(self):
         diagnostic = self.make_client().diagnostics()["connection_health"]
         self.assertEqual(diagnostic["status"], "offline")
