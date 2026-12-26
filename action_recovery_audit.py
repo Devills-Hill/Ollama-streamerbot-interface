@@ -1462,6 +1462,7 @@ class RecoveryAuditStore:
     def archive_only_assessments_from_archive(
         archive: dict, idempotency_keys: list[str], *,
         trusted_checkpoint: dict | None = None,
+        max_sequence: int | None = None,
     ) -> dict[str, dict]:
         """Verify a portable chain and extract assertions no later than a trusted checkpoint."""
         validated = _validate_recovery_archive(archive)
@@ -1469,7 +1470,11 @@ class RecoveryAuditStore:
                 or any(not isinstance(key, str) or not 1 <= len(key) <= 128
                        for key in idempotency_keys)):
             raise ValueError("Archive assessment lookup identities are invalid.")
-        trusted_sequence = None
+        if max_sequence is not None and (
+            type(max_sequence) is not int or not 0 <= max_sequence <= validated["record_count"]
+        ):
+            raise ValueError("Archive assessment sequence boundary is invalid.")
+        trusted_sequence = max_sequence
         if trusted_checkpoint is not None:
             if not isinstance(trusted_checkpoint, dict) or set(trusted_checkpoint) != {
                 "schema_version", "sequence", "head", "created_at", "checkpoint_id"
@@ -1495,7 +1500,9 @@ class RecoveryAuditStore:
             observed_head = GENESIS if sequence == 0 else validated["records"][sequence - 1]["hash"]
             if not hmac.compare_digest(observed_head, trusted_checkpoint["head"]):
                 raise RecoveryAuditIntegrityError("Portable audit archive does not contain the trusted checkpoint prefix.")
-            trusted_sequence = sequence
+            if trusted_sequence is not None and sequence < trusted_sequence:
+                raise ValueError("Trusted recovery checkpoint does not cover the requested audit boundary.")
+            trusted_sequence = sequence if trusted_sequence is None else min(trusted_sequence, sequence)
         digests = {hashlib.sha256(key.encode("utf-8")).hexdigest() for key in idempotency_keys}
         latest = {}
         for record in validated["records"]:
