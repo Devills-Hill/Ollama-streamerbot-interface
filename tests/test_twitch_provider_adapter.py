@@ -255,6 +255,16 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._receive_normalized_event(event)
             self.assertEqual(received, [event])
 
+    def test_redemption_delivery_ledger_preflight_is_read_only(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.record_creation(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", status="unfulfilled", delivery_id="already-seen",
+            )
+            self.assertTrue(adapter._redemption_status_store.has_delivery("already-seen"))
+            self.assertFalse(adapter._redemption_status_store.has_delivery("not-seen"))
+
     def test_failed_runtime_admission_does_not_consume_redemption_delivery(self):
         with tempfile.TemporaryDirectory() as root:
             attempts = []
