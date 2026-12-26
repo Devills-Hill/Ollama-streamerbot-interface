@@ -5595,3 +5595,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Consistent Twitch EventSub history snapshots
 - Durable history persistence now holds the shared status lock while constructing and atomically writing its bounded snapshot. Concurrent lifecycle, notification, and recovery updates cannot produce mixed-generation documents or have their dirty-state marker cleared by an older write. Persistence remains serialized by its dedicated lock.
 - Tests not run.
+
+## 2026-12-26 — Twitch EventSub persistence lock ordering
+- Standardized persistence lock acquisition as status lock followed by persistence lock. Lifecycle and notification callbacks already persist while holding the reentrant status lock; the previous inverse order could deadlock against those callbacks. Added a focused two-writer lock-order regression test alongside the existing serialized-write test.
+- Tests not run.
