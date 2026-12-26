@@ -76,6 +76,76 @@ class NativeTwitchAdBreakMappingTests(unittest.TestCase):
             normalized_twitch_event_to_runtime(event)
 
 
+class NativeTwitchRewardCatalogTests(unittest.TestCase):
+    class Response:
+        status_code = 200
+        def __init__(self, payload):
+            self.payload = payload
+            self.closed = False
+        def close(self):
+            self.closed = True
+
+    def make_adapter(self, root, scopes=None):
+        credentials = Path(root) / "twitch-app-credentials.json"
+        credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+        credentials.chmod(0o600)
+        grant = FakeOAuth("123")
+        grant.store.status.return_value = {
+            "connected": True, "user_id": "123",
+            "scopes": scopes or ["channel:read:redemptions"],
+        }
+        return NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="123", on_event=lambda event: None,
+            oauth_client=FakeOAuth(), broadcaster_oauth_client=grant,
+            websocket_client=FakeSocket(),
+        )
+
+    @patch("twitch_provider_adapter.requests.get")
+    def test_reward_catalog_paginates_minimizes_and_caches(self, get):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            first = self.Response({
+                "data": [{"id": "reward-1", "title": "Bonus", "cost": 100,
+                          "is_enabled": True, "is_paused": False,
+                          "is_user_input_required": True, "is_limited": True,
+                          "remaining": 4, "background_color": "#AABBCC",
+                          "untrusted_private_field": "discard"}],
+                "pagination": {"cursor": "next-page"},
+            })
+            second = self.Response({
+                "data": [{"id": "reward-2", "title": "Hydrate", "cost": 250}],
+                "pagination": {},
+            })
+            get.side_effect = [first, second]
+            rewards = adapter.list_channel_point_rewards()
+            self.assertEqual([item["id"] for item in rewards], ["reward-1", "reward-2"])
+            self.assertNotIn("untrusted_private_field", rewards[0])
+            self.assertEqual(get.call_count, 2)
+            self.assertEqual(get.call_args_list[1].kwargs["params"]["after"], "next-page")
+            self.assertTrue(first.closed)
+            self.assertTrue(second.closed)
+            rewards[0]["title"] = "mutated"
+            self.assertEqual(adapter.list_channel_point_rewards()[0]["title"], "Bonus")
+            self.assertEqual(get.call_count, 2)
+
+    def test_reward_catalog_requires_matching_broadcaster_grant(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, scopes=["user:read:chat"])
+            with self.assertRaises(PermissionError):
+                adapter.list_channel_point_rewards()
+
+    @patch("twitch_provider_adapter.requests.get")
+    def test_reward_catalog_rejects_malformed_records(self, get):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            get.return_value = self.Response({
+                "data": [{"id": "reward-1", "title": "Bad\\nTitle", "cost": 10}],
+                "pagination": {},
+            })
+            with self.assertRaises(RuntimeError):
+                adapter.list_channel_point_rewards()
+
+
 class NativeTwitchProviderAdapterTests(unittest.TestCase):
     def make_adapter(self, root, socket=None, oauth=None, sender=None, callback=None, broadcaster_user_id="channel-1"):
         credentials = Path(root) / "twitch-app-credentials.json"
