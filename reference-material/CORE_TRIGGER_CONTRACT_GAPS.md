@@ -1132,3 +1132,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Import preview is now rendered using DOM text nodes in a modal dialog rather than a browser confirm prompt. The summary includes file name, mode, selection totals, outcome counts, date range, families/event types, duplicates, additions, final retained count, and truncation. Persistence occurs only after explicit Import confirmation.
+
+
+**2026-12-26 EventSub import dialog UX:** Native import scope/preview dialogs use labelled/described dialog semantics, explicit cancel handling, predictable initial focus, responsive layouts, scroll-safe sizing, readable preview metrics and visible keyboard focus. Mobile actions stack for touch use.
