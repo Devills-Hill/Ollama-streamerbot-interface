@@ -845,6 +845,38 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         runtime.native_action_service.shutdown()
 
+    def test_native_capability_snapshot_is_not_applied_after_adapter_replacement(self):
+        from provider_contracts import ProviderIdentity
+        from unittest.mock import patch
+
+        runtime = self.make_runtime()
+        old_adapter = Mock()
+        old_adapter.identity = ProviderIdentity("twitch", "twitch", "123456789")
+        replacement = Mock()
+        replacement.identity = old_adapter.identity
+        runtime.native_twitch_adapter = old_adapter
+        runtime.provider_registry.report_lifecycle_state = Mock(return_value=True)
+
+        def replace_during_snapshot():
+            runtime.native_twitch_adapter = replacement
+            return ({
+                "provider": "twitch", "platform": "twitch",
+                "account_id": "123456789", "status": "available",
+                "capabilities": [{"name": "stale", "state": "available", "reason": ""}],
+            },)
+
+        runtime.provider_registry.capability_snapshot = Mock(
+            side_effect=replace_during_snapshot
+        )
+        with patch("headless_runtime.threading.Thread") as thread:
+            runtime._native_twitch_status("connected", generation=runtime._connection_generation)
+
+        self.assertIs(runtime.native_twitch_adapter, replacement)
+        self.assertEqual(runtime.capability_status, "loading")
+        self.assertEqual(runtime.capabilities, {})
+        thread.assert_called_once()
+        runtime.native_action_service.shutdown()
+
     def test_native_capability_discovery_failure_does_not_abort_connected_state(self):
         from provider_contracts import ProviderIdentity
         from unittest.mock import patch
