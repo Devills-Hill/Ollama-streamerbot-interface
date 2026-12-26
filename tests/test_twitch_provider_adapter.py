@@ -127,6 +127,16 @@ class NativeTwitchRewardCatalogTests(unittest.TestCase):
             self.assertTrue(response.closed)
             self.assertEqual(patch_request.call_args.kwargs["json"], {"status": "fulfilled"})
 
+    def test_redemption_admin_rejects_non_string_status_without_type_error(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, scopes=["channel:manage:redemptions"])
+            for invalid in (None, {}, [], 1):
+                with self.subTest(status=invalid):
+                    with self.assertRaises(ValueError):
+                        adapter.update_reward_redemption(
+                            reward_id="reward-1", redemption_id="redeem-1", status=invalid,
+                        )
+
     def test_redemption_admin_requires_manage_scope(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, scopes=["channel:read:redemptions"])
