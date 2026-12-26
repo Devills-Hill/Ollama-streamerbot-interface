@@ -4632,3 +4632,28 @@ class TwitchEventSubOptionalHealthDiagnosticsTests(unittest.TestCase):
         self.assertEqual(diagnostic["connection_health"]["status"], "attention")
         self.assertEqual(diagnostic["connection_health"]["issue"], "optional_subscriptions_blocked")
         self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
+
+    def test_subscription_inventory_counts_required_and_optional_contracts(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [
+                {"type": "channel.follow", "version": "2", "condition": {}},
+                {"type": "channel.raid", "version": "1", "condition": {}},
+            ]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {"events": {
+                "channel.follow": {"status": "enabled"},
+                "channel.raid": {"status": "unavailable"},
+            }},
+        }
+        client.required_subscription_status = {"status": "enabled", "reason": ""}
+        client._subscription_revocations = [{"type": "channel.follow", "status": "revoked"}]
+        inventory = client.diagnostics()["subscription_inventory"]
+        self.assertEqual(inventory, {
+            "desired": 3, "enabled": 2, "unavailable": 1, "unknown": 0,
+            "revocations_observed": 1,
+        })
