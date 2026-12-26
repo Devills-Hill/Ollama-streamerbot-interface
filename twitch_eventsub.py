@@ -2146,6 +2146,7 @@ class TwitchEventSubWebSocketClient:
             max(0.0, float(required_chat_retry_state.get("next_retry_at", now)) - now)
             if required_retry_queued else None
         )
+        notification_metrics = self._notification_diagnostics_snapshot()
         if close_failures:
             shutdown_detail = "socket_close_failed"
         elif pending or (registered_sockets and self._stop.is_set()):
@@ -2243,6 +2244,20 @@ class TwitchEventSubWebSocketClient:
                 "action": "Inspect the affected optional subscription errors and retry the unavailable subscriptions.",
                 "retry_in": None,
             }
+        elif state == "connected" and notification_metrics.get("callback_errors", 0):
+            connection_health = {
+                "status": "degraded",
+                "issue": "notification_consumer_errors",
+                "action": "Inspect the local Twitch event consumer and dispatch queue; rejected notifications are not replayed by reconnecting.",
+                "retry_in": None,
+            }
+        elif state == "connected" and notification_metrics.get("rejected", 0):
+            connection_health = {
+                "status": "degraded",
+                "issue": "notification_admission_rejections",
+                "action": "Inspect dispatch queue capacity and event admission; rejected Twitch notifications are not replayed by reconnecting.",
+                "retry_in": None,
+            }
         elif state == "connected":
             connection_health = {
                 "status": "healthy",
@@ -2299,7 +2314,7 @@ class TwitchEventSubWebSocketClient:
             },
             "subscription_revocations": subscription_revocations,
             "session_generation": session_generation,
-            "notifications": self._notification_diagnostics_snapshot(),
+            "notifications": notification_metrics,
             "optional_recovery_history": optional_recovery_history,
             "optional_recovery_history_archive": optional_recovery_history_archive,
             "required_chat_recovery_history": required_chat_recovery_history,
