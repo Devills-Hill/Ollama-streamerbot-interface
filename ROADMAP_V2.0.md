@@ -1,3 +1,7 @@
+## 2026-12-27 — Native Core variable scope actions
+- Added explicitly allowlisted `core.variables.set` and `core.variables.increment` executors. Both operate only on the current invocation's bounded variable scope, validate configuration/value types, and honor cancellation; increment defaults to one.
+- Added focused tests for successful scope updates, invalid values, no-mutation guarantees, and cancellation. Tests not executed.
+
 ## 2026-12-26 — Redemption mutation confirmation semantics
 - Mutation acknowledgement and local-state freshness are now separate result signals. A valid Helix acknowledgement reports `confirmed=true`; if a newer EventSub state wins, `state_current=false` and the retained status is returned. Normal confirmed updates report both flags true. Focused tests updated; not executed.
 
