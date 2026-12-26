@@ -1,3 +1,5 @@
+**2026-12-26 watcher contract hardening:** changed-file `fileSize`, `empty`, `lineCount`, `lineN` and `lineEscapedN` variables are now projected only if the opened file still matches the scan's device/inode/size/mtime identity and remains unchanged through a bounded exact-length read. Concurrent mutation or replacement suppresses content variables; files above 1 MB remain metadata-only. This avoids mixing bytes from a newer file version with an older detected event. This remains polling-based and untested; no guarantee of observing transient changes.
+
 # Core trigger catalogue contract gaps
 
 **Review date:** 2026-12-24  
