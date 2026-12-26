@@ -1256,6 +1256,23 @@ function renderNativeTwitchEventSub(runtime){
   content.append(rangeControls,summary,periodComparison,trend,streakTrend);
   appendStreakBreakdown("Family streaks",familyHistory);
   appendStreakBreakdown("Event streaks",eventHistory);
+  const exportControls=document.createElement("div");exportControls.className="row";exportControls.style.gap="8px";exportControls.style.flexWrap="wrap";
+  const exportButton=document.createElement("button");exportButton.type="button";exportButton.textContent="Export recovery history CSV";
+  exportButton.addEventListener("click",()=>{
+   const columns=["recorded_at","result","family","event_type","attempt","session_generation","duration_ms","reason"];
+   const cell=value=>{const textValue=value===null||value===undefined?"":String(value);return '"'+textValue.replace(/"/g,'""')+'"';};
+   const rows=[columns.map(cell).join(",")];
+   entries.slice().reverse().forEach(item=>rows.push(columns.map(column=>cell(item[column])).join(",")));
+   const blob=new Blob(["\\uFEFF"+rows.join("\\r\\n")],{type:"text/csv;charset=utf-8"});
+   const url=URL.createObjectURL(blob),link=document.createElement("a");
+   const date=new Date().toISOString().slice(0,10);
+   link.href=url;link.download="eventsub-recovery-"+rangeValue+"-"+filter+"-"+date+".csv";
+   document.body.appendChild(link);link.click();link.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  exportButton.disabled=!entries.length;
+  exportButton.title="Exports the currently selected session/lifetime scope, date range and outcome filter.";
+  exportControls.appendChild(exportButton);content.appendChild(exportControls);
   if(!entries.length){
    const empty=document.createElement("p");empty.className="muted";
    empty.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
