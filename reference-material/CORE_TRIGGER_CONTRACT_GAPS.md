@@ -11,14 +11,14 @@ The 37 Core pages fall into these groups:
 | Reference category | Pages | Current native disposition |
 |---|---:|---|
 | Commands | 2 | Partial adjacent capability: native chat command trigger matches message text; command cooldown and Streamer.bot Command.Triggered observation are not the same trigger contracts. |
-| File/folder watcher | 4 | No native filesystem watcher event source or trigger type identified. |
-| File tail | 1 | No native file-tail reader/watcher or changed-event source identified. |
+| File/folder watcher | 4 | Partial: `file.tail` is implemented for appended UTF-8 lines beneath the action-files sandbox; general file/folder create/change/delete watchers remain unsupported. |
+| File tail | 1 | Supported: `file.tail` trigger and bounded runtime scheduler are present; existing contents are not replayed on enable. |
 | Global variables | 4 | No persistent global/user-global store or corresponding created/updated/deleted event source identified. |
-| Groups | 5 | No user-group membership service or group lifecycle event source identified. |
+| Groups | 5 | Partial: provider-qualified user membership groups are implemented as a domain service; reference group lifecycle triggers/events are not established. |
 | Inputs | 2 | No host keyboard/mouse event capture source or trigger types identified. |
 | MIDI | 1 | No MIDI device/event input service or trigger type identified. |
 | Processes | 2 | No process lifecycle monitor or process-started/stopped trigger types identified. |
-| Quotes | 2 | No quote store or quote-added/show-quote event source identified. |
+| Quotes | 2 | Supported: native quote store and non-recursive `quote.added` / `quote.shown` event routing are present. |
 | Scheduling | 2 | Partial adjacent capability: native `timer.interval` schedules action invocations, but is not the documented cron/timed-actions event contract. |
 | Runtime/system | 4 | Native startup lifecycle and manual invocation are runtime concepts, but no verified parity for Streamer.bot Started, Test, clipboard changed or toast activation event payloads. |
 | Voice control | 2 | No speech recognition, microphone capture, voice-command or dictation event source. |
