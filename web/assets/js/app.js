@@ -1059,8 +1059,22 @@ function renderNativeTwitchEventSub(runtime){
   const formatDuration=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
   const summary=document.createElement("p");summary.className="muted";
   summary.textContent="Summary · "+validOutcomes.length+" attempts · "+recoveredCount+" recovered · "+failedCount+" failed · success rate "+(validOutcomes.length?(recoveredCount/validOutcomes.length*100).toFixed(1)+"%":"—")+" · average duration "+formatDuration(averageDuration)+" (records with duration)";
+  const trend=document.createElement("p");trend.className="muted";
+  const recentWindow=validOutcomes.slice(-10),previousWindow=validOutcomes.slice(-20,-10);
+  if(previousWindow.length){
+   const rate=items=>items.length?items.filter(item=>item.result==="recovered").length/items.length*100:null;
+   const durationAverage=items=>{const values=items.map(item=>Number(item.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);return values.length?values.reduce((total,value)=>total+value,0)/values.length:null};
+   const recentRate=rate(recentWindow),previousRate=rate(previousWindow);
+   const rateDelta=recentRate-previousRate;
+   const recentDuration=durationAverage(recentWindow),previousDuration=durationAverage(previousWindow);
+   const durationDelta=recentDuration!==null&&previousDuration!==null?recentDuration-previousDuration:null;
+   const signed=value=>(value>0?"+":"")+value.toFixed(1);
+   trend.textContent="Trend · latest "+recentWindow.length+" vs previous "+previousWindow.length+" attempts · success rate "+signed(rateDelta)+" percentage points"+(durationDelta===null?"":" · average duration "+signed(durationDelta)+"ms");
+  }else{
+   trend.textContent="Trend · comparison available after more than 10 recovery outcomes.";
+  }
   const entries=recoveryHistory.filter(item=>filter==="all"||item?.result===filter).slice().reverse();
-  const content=document.createDocumentFragment();content.appendChild(summary);
+  const content=document.createDocumentFragment();content.append(summary,trend);
   if(!entries.length){
    const empty=document.createElement("p");empty.className="muted";
    empty.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
