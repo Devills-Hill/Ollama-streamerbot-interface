@@ -5607,3 +5607,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Persistence retry recovery semantics
 - A successful dirty-history retry now clears its retry deadline. This prevents a stale deadline from shortening the retry window for a later independent storage failure. Added focused success-reset and failure-throttling regression tests.
 - Tests not run.
+
+## 2026-12-26 — Consistent retry reset on all persistence success paths
+- Successful atomic history writes now clear the retry deadline centrally, including writes triggered by normal lifecycle/notification updates (not only the background retry worker). Added a direct-write regression test.
+- Tests not run.
