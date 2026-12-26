@@ -332,8 +332,10 @@ class NativeDispatchService:
         accepted, reason = self.queue.submit(provider_event_id, profile, context)
         if not accepted and claimed:
             try:
-                self.dedupe_store.release(provider_event_id)
+                released = self.dedupe_store.release(provider_event_id) is True
             except BaseException:
+                released = False
+            if not released:
                 # A retained claim is safer than admitting a potentially
                 # duplicate delivery; report degraded persistence explicitly.
                 self._dedupe_error = True
