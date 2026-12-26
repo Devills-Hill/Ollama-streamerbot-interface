@@ -5454,3 +5454,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS event-name compatibility in native Actions
 - OBS event triggers now resolve the canonical `event_name` field with a validated fallback to `obs_event_name`, matching the existing Action-context projection contract.
 - Invalid fallback names are rejected rather than dispatched. Added coverage for both supported payload shapes and malformed legacy values. Tests not run.
+
+
+## 2026-12-26 — Strict OBS property-path segments
+- Tightened OBS property validation: dotted paths now require non-empty ASCII segments, each limited to 64 characters, with a 128-character total cap. This prevents ambiguous empty path components and oversized nested names in both event and vendor Action data.
+- Added regression cases for leading/trailing dots, repeated dots and oversized segments. Tests not run.
