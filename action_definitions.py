@@ -1024,6 +1024,8 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if key in config:
                 config[key] = _bounded_text(config[key], f"OBS {key}", 256)
         if trigger_type == "obs.event":
+            if "event_name" not in config:
+                raise ValueError("OBS event trigger requires an exact event name.")
             if ("event_property" in config) != ("event_value" in config):
                 raise ValueError("OBS event property and value filters must be configured together.")
             if "event_property" in config:
