@@ -199,7 +199,6 @@ class NativeActionFileWatcherScheduler:
                 except ValueError as exc:
                     raise ValueError("Watcher checkpoint source path is invalid.") from exc
                 if (not source_filter or len(source_filter) > 128
-                        or "/" in source_filter or "\\" in source_filter
                         or any(ord(char) < 32 or ord(char) == 127 for char in source_filter)):
                     raise ValueError("Watcher checkpoint filter is invalid.")
                 key = key_values
