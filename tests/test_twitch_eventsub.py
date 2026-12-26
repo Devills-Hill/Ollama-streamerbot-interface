@@ -2818,6 +2818,27 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             history_path=history_path,
         )
 
+    def test_optional_retry_diagnostics_include_exhausted_without_counting_it_queued(self):
+        client = self.make_client()
+        client._optional_subscription_specs = {
+            "stream_lifecycle": (None, [{"type": "stream.online"}])
+        }
+        client.optional_subscription_status = {
+            "stream_lifecycle": {
+                "status": "partial",
+                "events": {"stream.online": {"status": "unavailable"}},
+            }
+        }
+        client._optional_retry_state[("stream_lifecycle", "stream.online")] = {
+            "status": "exhausted", "attempts": 5,
+        }
+        diagnostic = client.diagnostics()
+        retry = diagnostic["optional_subscription_retry_details"]["stream_lifecycle:stream.online"]
+        self.assertEqual(retry["status"], "exhausted")
+        self.assertEqual(retry["attempts"], 5)
+        self.assertNotIn("next_retry_in", retry)
+        self.assertEqual(diagnostic["retry_scheduler"]["optional_queued"], 0)
+
     def test_connection_history_records_sanitized_state_categories(self):
         client = self.make_client()
         client._set_state("connecting", "private socket url and token")
