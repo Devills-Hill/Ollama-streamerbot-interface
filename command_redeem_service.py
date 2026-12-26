@@ -157,7 +157,7 @@ class NativeDispatchService:
                       "tracked_profiles": len(items),
                       "queue_depth": self.queue.size,
                       "worker_count": self.worker_count,
-                      "worker_status": ("stopping" if self._worker_stop.is_set() and self.worker_count else
+                      "worker_status": ("stopping" if self._worker_draining else
                                         "running" if self.worker_count else "stopped"),
                       "worker_error_count": self._worker_error_count,
                       "worker_health": "degraded" if self._worker_error_count else "healthy",
