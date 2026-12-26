@@ -143,6 +143,43 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             router = NativeActionTriggerRouter()
             self.assertEqual(router.route(event, [action("no-match", "channel.reward_redemption", config=config)]), [])
 
+    def test_reward_redemption_routes_source_backed_page_variables(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.reward_redemption",
+            channel_id="channel-1", account_id="channel-1", actor_id="actor-1",
+            occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-variable-delivery",
+            data={
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel_login",
+                "broadcaster_user_name": "Channel Display",
+                "user_id": "actor-1", "user_login": "viewer_login",
+                "user_name": "Viewer Display", "redemption_id": "redeem-1",
+                "status": "unfulfilled", "user_input": "hello",
+                "reward": {"id": "reward-1", "title": "VIP", "prompt": "Choose",
+                           "cost": 250},
+            },
+        )
+        matches = router.route(event, [action("reward", "channel.reward_redemption")])
+        self.assertEqual(len(matches), 1)
+        context = matches[0][1]
+        expected = {
+            "rewardId": "reward-1", "rewardName": "VIP", "rewardPrompt": "Choose",
+            "rewardCost": 250, "redemptionId": "redeem-1",
+            "rewardStatus": "unfulfilled", "rawInput": "hello",
+            "broadcastUser": "Channel Display", "broadcastUserName": "channel_login",
+            "broadcastUserId": "channel-1", "user": "Viewer Display",
+            "userName": "viewer_login", "userId": "actor-1", "userType": "twitch",
+        }
+        for key, value in expected.items():
+            self.assertEqual(context.lookup(key).value, value)
+        # EventSub does not carry Streamer.bot's historical redemption counters
+        # or the reward configuration needed for these additional page fields.
+        for key in ("counter", "userCounter", "skipsQueue", "requiresUserInput",
+                    "maxPerStream", "maxPerUserPerStream", "globalCooldown",
+                    "backgroundColor", "rawInputEscaped", "rawInputUrlEncoded"):
+            self.assertIsNone(context.lookup(key).value)
+
     def test_chat_command_matches_exact_first_token_case_insensitively_by_default(self):
         definition = [action("command", "chat.command", config={"command": "!hello"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(
