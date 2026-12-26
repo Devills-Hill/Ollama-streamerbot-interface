@@ -450,6 +450,35 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_insert_writes_copy_at_requested_index(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": ["a", "c"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("insert", "core.json.array-insert", {
+                "source_name": "items", "target_name": "updated", "index": 1, "value": "b",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("items").value, ["a", "c"])
+        self.assertEqual(context.lookup("updated").value, ["a", "b", "c"])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "updated",
+            "index": 1, "length": 3, "inserted": True,
+        })
+
+    def test_core_json_array_insert_rejects_invalid_index(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": ["a"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("insert", "core.json.array-insert", {
+                "source_name": "items", "target_name": "updated", "index": 2, "value": "b",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("updated").found)
+
     def test_core_json_delete_path_removes_nested_property_from_copy(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
