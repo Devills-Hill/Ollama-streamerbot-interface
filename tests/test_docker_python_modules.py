@@ -356,5 +356,33 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
                 missing_startup_modules(root, ("webapp.py",))
 
 
+    def test_fails_closed_on_malformed_json_copy_with_trailing_text(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                'FROM python:3.12-slim\n'
+                'COPY ["webapp.py", "helper.py", "/app/"] trailing\n',
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text("import helper\n", encoding="utf-8")
+            (root / "helper.py").write_text("VALUE = 1\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "Unable to parse JSON-form"):
+                missing_startup_modules(root, ("webapp.py",))
+
+    def test_fails_closed_on_invalid_json_copy_operand_array(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                'FROM python:3.12-slim\n'
+                'COPY ["webapp.py", 7, "/app/"]\n',
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text("VALUE = 1\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "Invalid JSON-form"):
+                missing_startup_modules(root, ("webapp.py",))
+
+
 if __name__ == "__main__":
     unittest.main()
