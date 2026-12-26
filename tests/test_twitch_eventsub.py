@@ -475,7 +475,7 @@ class TwitchEventSubTests(unittest.TestCase):
         broken["payload"]["event"]["viewers"] = True
         with self.assertRaises(TwitchEventSubError):
             normalize_raid_notification(broken, broadcaster_user_id="channel-1")
-        for timestamp in ("", "not-a-timestamp", "2026-12-23T12:05:00", "2026-12-23T12:05:00Z\\n"):
+        for timestamp in ("", "not-a-timestamp", "2026-12-23T12:05:00", "2026-12-23T12:05:00Z\n"):
             malformed = self.raid_frame()
             malformed["metadata"]["message_timestamp"] = timestamp
             with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
@@ -507,7 +507,7 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_reward_redemption_notification(broken, broadcaster_user_id="channel-1")
         for timestamp in ("not-a-timestamp", "2026-12-23T12:15:00",
-                          "2026-02-30T12:15:00Z", "2026-12-23T12:15:00Z\\n"):
+                          "2026-02-30T12:15:00Z", "2026-12-23T12:15:00Z\n"):
             invalid_timestamp = json.loads(json.dumps(frame))
             invalid_timestamp["payload"]["event"]["redeemed_at"] = timestamp
             with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
@@ -725,7 +725,7 @@ class TwitchEventSubTests(unittest.TestCase):
 
     def test_shared_chat_raid_rejects_malformed_optional_timestamp(self):
         for timestamp in ("", "not-a-timestamp", "2026-12-25T12:00:00",
-                          "2026-02-30T12:00:00Z", "2026-12-25T12:00:00Z\\n"):
+                          "2026-02-30T12:00:00Z", "2026-12-25T12:00:00Z\n"):
             frame = {"metadata": {
                 "message_id": "shared-raid-delivery", "message_type": "notification",
                 "subscription_type": "channel.chat.notification", "message_timestamp": timestamp,
@@ -773,7 +773,7 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_chat_notification_rejects_malformed_delivery_timestamps(self):
         invalid_timestamps = (
             "", "not-a-date", "2026-12-23T12:00:00",
-            "2026-02-30T12:00:00Z", "2026-12-23T12:00:00Z\\n",
+            "2026-02-30T12:00:00Z", "2026-12-23T12:00:00Z\n",
         )
         for timestamp in invalid_timestamps:
             with self.subTest(timestamp=timestamp):
@@ -890,7 +890,7 @@ class TwitchEventSubTests(unittest.TestCase):
     def test_stream_lifecycle_rejects_invalid_started_at_timestamps(self):
         invalid_timestamps = (
             "", "not-a-date", "2026-12-23T11:59:00",
-            "2026-02-30T11:59:00Z", "2026-12-23T11:59:00Z\\n",
+            "2026-02-30T11:59:00Z", "2026-12-23T11:59:00Z\n",
         )
         for timestamp in invalid_timestamps:
             with self.subTest(timestamp=timestamp):
@@ -1392,7 +1392,7 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
 
         for timestamp in (
             "x" * 81, "", "not-a-timestamp", "2026-12-24T12:10:00",
-            "2026-02-30T12:10:00Z", "2026-12-24T12:10:00Z\\n",
+            "2026-02-30T12:10:00Z", "2026-12-24T12:10:00Z\n",
         ):
             invalid_timestamp = json.loads(json.dumps(base))
             invalid_timestamp["metadata"]["message_timestamp"] = timestamp
@@ -2006,7 +2006,7 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
             "wss://eventsub.wss.twitch.tv:8443/ws?reconnect=1",
             "wss://eventsub.wss.twitch.tv/other?reconnect=1",
             "wss://eventsub.wss.twitch.tv:invalid/ws",
-            "wss://eventsub.wss.twitch.tv/ws?reconnect=1\\r\\nHost:attacker.invalid",
+            "wss://eventsub.wss.twitch.tv/ws?reconnect=1\\r\nHost:attacker.invalid",
             "wss://eventsub.wss.twitch.tv/ws?reconnect=1\\t",
             "wss://eventsub.wss.twitch.tv/ws?" + "a" * 4100,
         ):
