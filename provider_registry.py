@@ -333,22 +333,61 @@ class ProviderRegistry:
         return tuple(snapshots)
 
     def health_snapshot(self) -> tuple[dict[str, object], ...]:
-        """Return bounded, secret-free lifecycle state for registered providers."""
+        """Return bounded lifecycle state plus optional adapter-owned diagnostics."""
         with self._lock:
-            snapshots = []
+            entries = []
             for key, identity in self._identities.items():
                 health = dict(self._health[key])
-                snapshots.append(ProviderHealth(
-                    provider=identity.provider,
-                    platform=identity.platform,
-                    account_id=identity.account_id,
-                    state=ProviderLifecycleState(health["state"]),
-                    last_operation=health["last_operation"],
-                    updated_at_monotonic=health["updated_at_monotonic"],
-                    last_error=health.get("last_error") or None,
-                    last_error_detail=health.get("last_error_detail"),
-                ).to_dict())
-            return tuple(snapshots)
+                adapter = self._adapters.get(key)
+                entries.append((key, identity, health, adapter))
+        snapshots = []
+        for key, identity, health, adapter in entries:
+            row = ProviderHealth(
+                provider=identity.provider,
+                platform=identity.platform,
+                account_id=identity.account_id,
+                state=ProviderLifecycleState(health["state"]),
+                last_operation=health["last_operation"],
+                updated_at_monotonic=health["updated_at_monotonic"],
+                last_error=health.get("last_error") or None,
+                last_error_detail=health.get("last_error_detail"),
+            ).to_dict()
+            diagnostic_reader = getattr(adapter, "diagnostics", None)
+            if callable(diagnostic_reader):
+                try:
+                    detail = diagnostic_reader()
+                except BaseException:
+                    detail = None
+                if isinstance(detail, dict):
+                    # Only publish a bounded, closed diagnostic schema. Provider
+                    # adapters cannot smuggle arbitrary exception or secret text
+                    # into the shared runtime health endpoint.
+                    transport = detail.get("transport")
+                    state = detail.get("state")
+                    shutdown_detail = detail.get("shutdown_detail")
+                    worker_alive = detail.get("worker_alive")
+                    registered = detail.get("registered_socket_count")
+                    pending = detail.get("pending_socket_close_count")
+                    if (transport in {"eventsub"} and isinstance(state, str)
+                            and state in {"connecting", "awaiting_welcome", "subscribing",
+                                          "connected", "reconnecting", "stopping", "stopped",
+                                          "authorization_revoked", "authorization_error",
+                                          "unavailable", "unknown"}
+                            and shutdown_detail in {"socket_close_pending", "worker_stopping",
+                                                    "stopped", "none", "unknown"}
+                            and type(worker_alive) is bool
+                            and type(registered) is int and 0 <= registered <= 1024
+                            and type(pending) is int and 0 <= pending <= 1024):
+                        row["adapter_diagnostics"] = {
+                            "transport": "eventsub",
+                            "state": state,
+                            "worker_alive": worker_alive,
+                            "registered_socket_count": registered,
+                            "pending_socket_close_count": pending,
+                            "shutdown_detail": shutdown_detail,
+                        }
+            snapshots.append(row)
+        return tuple(snapshots)
 
     def connect_all(self) -> dict[ProviderIdentity, str]:
         identities = self.snapshot()
