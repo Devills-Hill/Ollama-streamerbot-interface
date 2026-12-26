@@ -27,7 +27,8 @@ class FakeSocket:
         self.started = 0
         self.stopped = 0
 
-    def start(self):
+    def start(self, *, on_status=None):
+        self.on_status = on_status
         self.started += 1
         self.state = "connected"
 
@@ -108,6 +109,36 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertTrue(adapter.is_connected)
             adapter.disconnect()
             self.assertEqual(socket.stopped, 1)
+
+    def test_eventsub_worker_reports_through_captured_operation_reporter(self):
+        from provider_contracts import ProviderLifecycleState
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            reports = []
+            adapter.set_lifecycle_reporter(lambda state: reports.append(state) or True)
+
+            adapter.connect()
+
+            self.assertTrue(callable(socket.on_status))
+            socket.on_status("connected")
+            socket.on_status("reconnecting")
+            self.assertEqual(reports, [
+                ProviderLifecycleState.CONNECTED,
+                ProviderLifecycleState.CONNECTING,
+            ])
+
+    def test_disconnect_reports_registered_only_after_eventsub_stops(self):
+        from provider_contracts import ProviderLifecycleState
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            reports = []
+            adapter.set_lifecycle_reporter(lambda state: reports.append(state) or True)
+
+            adapter.disconnect()
+
+            self.assertEqual(reports, [ProviderLifecycleState.REGISTERED])
 
     def test_reconnecting_and_handoff_are_not_reported_as_connected(self):
         with tempfile.TemporaryDirectory() as root:
