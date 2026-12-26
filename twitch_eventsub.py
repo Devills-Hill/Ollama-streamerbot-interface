@@ -2829,7 +2829,8 @@ class TwitchEventSubWebSocketClient:
             reconciliation_client=self.subscription_client,
             desired_specs=[build_chat_notification_subscription(
                 broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
-            )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id, session_id=session_id,
+            )], broadcaster_user_id=self.broadcaster_user_id, bot_user_id=self.bot_user_id,
+            session_id=session_id, expected_session_generation=session_generation,
         )
         if self._stop.is_set():
             return result
@@ -2844,7 +2845,7 @@ class TwitchEventSubWebSocketClient:
                     session_id=session_id,
                 )
                 for event_type in (STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE)
-            ], **common,
+            ], expected_session_generation=session_generation, **common,
         )
         if self._stop.is_set():
             return result
@@ -2854,7 +2855,8 @@ class TwitchEventSubWebSocketClient:
             desired_specs=[build_follow_subscription(
                 broadcaster_user_id=self.broadcaster_user_id,
                 moderator_user_id=self.bot_user_id, session_id=session_id,
-            )], moderator_user_id=self.bot_user_id, **common,
+            )], moderator_user_id=self.bot_user_id,
+            expected_session_generation=session_generation, **common,
         )
         if self._stop.is_set():
             return result
@@ -2863,7 +2865,7 @@ class TwitchEventSubWebSocketClient:
             result, reconciliation_client=self.subscription_client,
             desired_specs=[build_raid_subscription(
                 broadcaster_user_id=self.broadcaster_user_id, session_id=session_id,
-            )], **common,
+            )], expected_session_generation=session_generation, **common,
         )
         if self._stop.is_set():
             return result
@@ -2890,7 +2892,8 @@ class TwitchEventSubWebSocketClient:
                 "reward_redemptions",
                 self.broadcaster_subscription_client.subscribe_reward_redemptions,
                 result, reconciliation_client=self.broadcaster_subscription_client,
-                desired_specs=[reward_spec, reward_update_spec], **common,
+                desired_specs=[reward_spec, reward_update_spec],
+                expected_session_generation=session_generation, **common,
             )
             if self._stop.is_set():
                 return result
@@ -2898,7 +2901,8 @@ class TwitchEventSubWebSocketClient:
                 "channel_subscriptions",
                 self.broadcaster_subscription_client.subscribe_channel_subscriptions,
                 result, reconciliation_client=self.broadcaster_subscription_client,
-                desired_specs=subscription_specs, **common,
+                desired_specs=subscription_specs,
+                expected_session_generation=session_generation, **common,
             )
             if self._stop.is_set():
                 return result
@@ -2910,7 +2914,7 @@ class TwitchEventSubWebSocketClient:
                     "type": AD_BREAK_BEGIN_TYPE, "version": AD_BREAK_BEGIN_VERSION,
                     "condition": {"broadcaster_user_id": self.broadcaster_user_id},
                     "transport": {"method": "websocket", "session_id": session_id},
-                }], **common,
+                }], expected_session_generation=session_generation, **common,
             )
             if self._stop.is_set():
                 return result
