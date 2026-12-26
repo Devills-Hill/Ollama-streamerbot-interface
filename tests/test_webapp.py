@@ -6201,7 +6201,7 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
         service = Mock()
         service.interrupted_invocation_review_snapshot.return_value = {
             "status": "healthy", "records": [], "page": None, "page_size": 25,
-            "total": 70, "has_more": True, "next_cursor": "2026-12-26T10:00:00Z|" + "b" * 64,
+            "total": 70, "has_more": True, "next_cursor": "4|2026-12-26T10:00:00Z|" + "b" * 64,
             "replayed": False,
         }
         runtime = Mock()
@@ -6212,15 +6212,15 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
                 "/api/v1/actions/invocations/review", method="POST",
                 headers=headers, body=json.dumps({
                     "operation": "list", "page_size": 25,
-                    "cursor": "2026-12-26T10:00:00Z|" + "a" * 64,
+                    "cursor": "4|2026-12-26T10:00:00Z|" + "a" * 64,
                 }).encode())
             self.assertTrue(captured["status"].startswith("200 "), body.decode())
             service.interrupted_invocation_review_snapshot.assert_called_once_with(
-                page=1, page_size=25, cursor="2026-12-26T10:00:00Z|" + "a" * 64)
+                page=1, page_size=25, cursor="4|2026-12-26T10:00:00Z|" + "a" * 64)
 
             captured, body = WaitressWSGIAdapterTests._request(
                 "/api/v1/actions/invocations/review", method="POST",
                 headers=headers, body=json.dumps({
-                    "operation": "list", "page": 2, "cursor": "2026-12-26T10:00:00Z|" + "a" * 64,
+                    "operation": "list", "page": 2, "cursor": "4|2026-12-26T10:00:00Z|" + "a" * 64,
                 }).encode())
             self.assertTrue(captured["status"].startswith("400 "), body.decode())
