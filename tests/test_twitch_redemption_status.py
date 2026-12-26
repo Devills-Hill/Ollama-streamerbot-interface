@@ -181,6 +181,23 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             self.assertEqual(store.get("123", "r-1")["updated_at"],
                              "2026-12-26T12:05:00Z")
 
+    def test_same_status_reconciliation_repairs_unparseable_timestamp_watermark(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            common = dict(broadcaster_id="123", redemption_id="r-1", reward_id="456")
+            store.apply_update(**common, status="fulfilled", delivery_id="event-1",
+                               updated_at="not-a-timestamp")
+            self.assertEqual(store.reconcile_status(**common, status="fulfilled",
+                updated_at="2026-12-26T12:05:00Z"), "refreshed")
+            self.assertEqual(store.record_confirmed_status(**common, status="fulfilled",
+                updated_at="2026-12-26T12:06:00Z"), "refreshed")
+            self.assertEqual(store.apply_update(**common, status="canceled",
+                delivery_id="older", updated_at="2026-12-26T12:04:00Z"), "stale")
+            self.assertEqual(store.get("123", "r-1"), {
+                "reward_id": "456", "status": "fulfilled",
+                "updated_at": "2026-12-26T12:06:00Z",
+            })
+
     def test_confirmed_helix_admin_status_is_persisted_and_rejects_reward_reassignment(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
