@@ -6506,3 +6506,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added focused service regressions for membership lifecycle/listing and successful operator input. Tests not executed in this connector-only session.
 
 - Membership group list/create/rename/delete are now accepted as persisted native subaction definitions with strict per-operation configuration validation; focused definition-validation coverage added. Tests not executed.
+
+- Added dashboard editor forms and help for membership group list/create/rename/delete, with group IDs reused from the list result and explicit destructive-operation guidance. Added a UI contract regression; tests not executed.
