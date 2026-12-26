@@ -1263,6 +1263,7 @@ class TwitchEventSubSubscriptionClient:
         conflicts = 0
         for candidate in list(plan["missing"]):
             check_shutdown()
+            candidate_conflicts = 0
             body = {
                 "type": candidate["type"], "version": candidate["version"],
                 "condition": candidate["condition"],
@@ -1290,8 +1291,9 @@ class TwitchEventSubSubscriptionClient:
                     raise
                 except TwitchEventSubConflictError:
                     check_shutdown()
-                    if conflicts >= max_conflict_retries:
+                    if candidate_conflicts >= max_conflict_retries:
                         raise
+                    candidate_conflicts += 1
                     conflicts += 1
                     inventory = self.list_subscriptions(should_stop=should_stop, deadline=deadline)
                     check_shutdown()
@@ -1308,7 +1310,7 @@ class TwitchEventSubSubscriptionClient:
                            and item["condition"] == candidate["condition"]
                            for item in refreshed["missing"]):
                         # The conflict was not resolved to an enabled exact match.
-                        if conflicts >= max_conflict_retries:
+                        if candidate_conflicts >= max_conflict_retries:
                             raise
                         continue
                     break
