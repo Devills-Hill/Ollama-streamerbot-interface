@@ -96,6 +96,16 @@ class ExecutionArgumentStack:
         else:
             self._frames.append(validated)
 
+    def delete(self, name: str) -> bool:
+        """Remove a value from the newest frame that defines it."""
+        if not isinstance(name, str) or not name or len(name) > MAX_VARIABLE_NAME:
+            raise ValueError("Argument name must be 1-64 characters.")
+        for frame in reversed(self._frames):
+            if name in frame:
+                del frame[name]
+                return True
+        return False
+
     def lookup(self, name: str) -> VariableLookup:
         if not isinstance(name, str):
             raise ValueError("Argument name must be text.")
