@@ -192,6 +192,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
         service = NativeDispatchService()
         self.assertTrue(service.stop_workers(timeout=10 ** 1000))
 
+    def test_worker_diagnostics_remain_stopping_after_join_timeout(self):
+        service = NativeDispatchService()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def handler(_envelope):
+            entered.set()
+            release.wait(2)
+
+        service.start_workers(handler)
+        service.submit("slow-worker-delivery", valid_profile(), {"kind": "command"})
+        self.assertTrue(entered.wait(1))
+        self.assertFalse(service.stop_workers(timeout=0))
+        self.assertEqual(service.diagnostics_snapshot()["worker_status"], "stopping")
+        release.set()
+        deadline = time.monotonic() + 1
+        while service.worker_count and time.monotonic() < deadline:
+            time.sleep(0.005)
+        # A timed-out shutdown still owns cleanup and admission remains fenced.
+        self.assertEqual(service.diagnostics_snapshot()["worker_status"], "stopping")
+        self.assertEqual(service.submit(
+            "after-timeout", valid_profile(), {"kind": "command"}),
+            (False, "workers_stopping"))
+        self.assertTrue(service.stop_workers(timeout=1))
+        self.assertEqual(service.diagnostics_snapshot()["worker_status"], "stopped")
+
     def test_worker_shutdown_fences_new_admissions_until_restart(self):
         service = NativeDispatchService()
         entered = threading.Event()
