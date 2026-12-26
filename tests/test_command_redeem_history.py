@@ -171,6 +171,24 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     CommandRedeemHistoryStore(path).snapshot()
 
+    def test_invalid_history_does_not_partially_apply_retention_setting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "revision": 1,
+                "retention_limit": 2,
+                "records": [{
+                    "kind": "invalid", "profile_id": "command:one",
+                    "outcome": "admitted", "event_fingerprint": "a" * 24,
+                    "occurred_at": "2026-01-01T00:00:00Z"
+                }]
+            }), encoding="utf-8")
+            path.chmod(0o600)
+            store = CommandRedeemHistoryStore(path, max_records=10)
+            with self.assertRaises(ValueError):
+                store.snapshot()
+            self.assertEqual(store.max_records, 10)
+
     def test_history_rejects_duplicate_json_keys(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"
