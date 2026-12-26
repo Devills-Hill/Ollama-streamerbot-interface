@@ -4906,3 +4906,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Native Twitch EventSub status row now surfaces selected-scope optional recovery attempts, success rate, and average valid duration alongside connection and required-chat status.
 
 - EventSub overall recovery indicator now includes the latest consecutive recovered/failed outcome streak for the selected history scope.
+
+
+**2026-12-26 EventSub family recovery streak — implemented, untested:** each subscription-family card now reports its latest consecutive recovered/failed streak, calculated from valid records for that family in the selected session/lifetime scope. Other families' records do not interrupt the streak. Verification remains deferred.
