@@ -1,3 +1,7 @@
+## 2026-12-26 — Distinguish local assessment checks from portable boundary verification
+- Portable export verification now reports whether the exported audit sequence/head boundary was actually matched. The legacy local assessment-lookup path is explicitly labeled as assessment-only and returns an indeterminate boundary status rather than implying the export's captured chain boundary was verified.
+- Local assessment lookup results must be a plain dictionary before assessment validation proceeds.
+
 ## 2026-12-26 — Strict portable checkpoint verification
 - Removed the journal verifier's shallow checkpoint pre-check; portable assessment extraction is now the single validation gate for exact schema, timestamp, fingerprint, coverage and chain-prefix matching. Checkpoint mappings must be plain dictionaries, avoiding overridden mapping accessors during trust decisions.
 - Added regression coverage for a valid checkpoint beyond the exported assessment boundary, malformed fingerprints and a correctly re-fingerprinted but mismatched chain head. Checkpoint authenticity remains explicitly dependent on externally pinned provenance; a self-computed fingerprint is not a signature.
