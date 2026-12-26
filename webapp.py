@@ -6999,12 +6999,16 @@ class Handler(BaseHTTPRequestHandler):
                     runtime = RUNTIME
                     adapter = getattr(runtime, "native_twitch_adapter", None) if runtime else None
                 if payload["action"] == "sync_status":
-                    if set(payload) != {"action"}:
-                        raise ValueError("Redemption sync status does not accept additional fields.")
+                    if set(payload) - {"action", "after_revision"}:
+                        raise ValueError("Redemption sync status contains unsupported fields.")
+                    after_revision = payload.get("after_revision", 0)
+                    if type(after_revision) is not int or after_revision < 0 or after_revision > 9007199254740991:
+                        raise ValueError("Redemption sync revision is invalid.")
                     if runtime is None:
-                        self.send_json(200, {"revision": 0, "last_event": {}, "provider_state": "disconnected"})
+                        self.send_json(200, {"revision": 0, "last_event": {}, "events": [],
+                                             "history_gap": False, "provider_state": "disconnected"})
                     else:
-                        self.send_json(200, runtime.reward_redemption_sync_snapshot())
+                        self.send_json(200, runtime.reward_redemption_sync_snapshot(after_revision))
                     return
                 if adapter is None:
                     self.send_json(503, {"error": "Native Twitch broadcaster is not connected."})
