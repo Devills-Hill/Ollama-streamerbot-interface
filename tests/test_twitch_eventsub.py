@@ -3297,6 +3297,42 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["attempt"], 2)
         self.assertEqual(client.required_subscription_status["status"], "enabled")
 
+    def test_manual_retry_cannot_replace_an_in_flight_required_chat_recovery(self):
+        entered = threading.Event()
+        release = threading.Event()
+        class Reconciler:
+            def reconcile_subscriptions(self, desired, *, session_id):
+                entered.set()
+                if not release.wait(2):
+                    raise RuntimeError("test timed out")
+                return {"matched": [{"subscription_id": "chat-subscription"}],
+                        "created": [], "missing": []}
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=Reconciler(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._thread = object()
+        client._required_chat_spec = {"type": "channel.chat.message", "version": "1"}
+        client.required_subscription_status = {"status": "unavailable", "reason": "RuntimeError"}
+        client._required_chat_retry_state = {
+            "attempts": 2, "next_retry_at": 0.0, "status": "scheduled",
+        }
+
+        worker = threading.Thread(target=client._retry_required_chat_subscription)
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        self.assertEqual(client._required_chat_retry_state["status"], "running")
+        self.assertEqual(client.retry_optional_subscriptions(required_chat=True), {
+            "scheduled": 0, "reason": "required_chat_recovery_in_progress",
+        })
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(client.required_subscription_status["status"], "enabled")
+        self.assertEqual(client._required_chat_retry_state["status"], "idle")
+
     def test_failed_required_chat_recovery_records_safe_error_type(self):
         client = self._client(RuntimeError("provider response included secret material"))
         client._retry_required_chat_subscription()
