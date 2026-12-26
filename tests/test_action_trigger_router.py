@@ -25,6 +25,37 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             data={"text": text},
         )
 
+    def test_chat_message_cheer_bit_range_filters(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="cheer-bits-1",
+            data={"text": "cheers!", "bits": 250},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("minimum", "chat.message", config={"minimum_bits": 200}),
+            action("maximum", "chat.message", config={"maximum_bits": 300}),
+            action("range", "chat.message", config={"minimum_bits": 200, "maximum_bits": 300}),
+            action("too-high", "chat.message", config={"minimum_bits": 251}),
+        ])), 3)
+        for invalid in (True, -1, 2_147_483_648, "250"):
+            self.assertEqual(router.route(event, [
+                action("invalid", "chat.message", config={"minimum_bits": invalid}),
+            ]), [])
+        self.assertEqual(router.route(event, [
+            action("reversed", "chat.message", config={"minimum_bits": 300, "maximum_bits": 200}),
+        ]), [])
+        missing_bits = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="viewer-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="cheer-bits-missing",
+            data={"text": "ordinary chat"},
+        )
+        self.assertEqual(router.route(missing_bits, [
+            action("requires-bits", "chat.message", config={"minimum_bits": 1}),
+        ]), [])
+
     def test_routed_context_includes_account_id_for_membership_group_conditions(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
