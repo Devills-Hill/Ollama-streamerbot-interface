@@ -29,6 +29,12 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_twitch_reward_refresh_bypasses_server_catalog_cache(self):
+        source = self.commands_redeems_js
+        self.assertIn("async function load(forceRewardRefresh=false)", source)
+        self.assertIn('forceRewardRefresh?"?refresh_rewards=1":""', source)
+        self.assertIn('$("commands-redeems-refresh").onclick=()=>load(true)', source)
+
     def test_redemption_single_update_recovers_ambiguous_acknowledgement(self):
         source = self.commands_redeems_js
         self.assertIn('status:"recover",reward_id:rewardId,redemption_id:item.id', source)
