@@ -555,3 +555,48 @@ def test_obs_connect_stop_race_contains_socket_close_base_exception():
     assert connection.closed is True
     assert client.state == "stopped"
     assert states[-1] == "stopped"
+
+
+def test_obs_event_transport_rejects_malformed_event_identifiers(monkeypatch):
+    import pytest
+    import obs_event_client
+
+    invalid_types = ("", "Input Volume", "Input\\nVolume", "ＳceneChanged", "1SceneChanged", "Scene_Changed")
+    for event_type in invalid_types:
+        delivered = []
+        client = OBSWebSocketEventClient(
+            "localhost", 4455, "", connection_id="invalid-event-type",
+            on_event=delivered.append,
+        )
+        connection = object()
+        client._socket = connection
+        client._generation = 1
+        monkeypatch.setattr(obs_event_client, "_receive_json", lambda _connection, name=event_type: {
+            "op": 5,
+            "d": {"eventType": name, "eventIntent": 1, "eventData": {}},
+        })
+        with pytest.raises(ValueError, match="invalid event envelope"):
+            client._read_events(connection, 1)
+        assert delivered == []
+
+
+def test_obs_event_transport_requires_exact_integer_intent(monkeypatch):
+    import pytest
+    import obs_event_client
+
+    for intent in (True, 1.0, "1", -1, 2048):
+        delivered = []
+        client = OBSWebSocketEventClient(
+            "localhost", 4455, "", connection_id="invalid-event-intent",
+            on_event=delivered.append,
+        )
+        connection = object()
+        client._socket = connection
+        client._generation = 1
+        monkeypatch.setattr(obs_event_client, "_receive_json", lambda _connection, value=intent: {
+            "op": 5,
+            "d": {"eventType": "SceneChanged", "eventIntent": value, "eventData": {}},
+        })
+        with pytest.raises(ValueError, match="invalid event envelope"):
+            client._read_events(connection, 1)
+        assert delivered == []
