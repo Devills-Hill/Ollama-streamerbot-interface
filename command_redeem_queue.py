@@ -36,6 +36,10 @@ class BoundedDispatchQueue:
         self._dropped = 0
 
     @property
+    def capacity(self) -> int:
+        return self._queue.maxsize
+
+    @property
     def dropped(self) -> int:
         with self._lock:
             return self._dropped
