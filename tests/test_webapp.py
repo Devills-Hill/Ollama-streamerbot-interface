@@ -6194,3 +6194,33 @@ class InterruptedInvocationReviewApiTests(unittest.TestCase):
                     "operation": "list", "page": True, "page_size": 25,
                 }).encode())
             self.assertTrue(captured["status"].startswith("400 "), body.decode())
+
+
+    def test_list_forwards_stable_cursor_and_rejects_mixed_offset_parameters(self):
+        headers = {"Content-Type": "application/json"}
+        service = Mock()
+        service.interrupted_invocation_review_snapshot.return_value = {
+            "status": "healthy", "records": [], "page": None, "page_size": 25,
+            "total": 70, "has_more": True, "next_cursor": "2026-12-26T10:00:00Z|" + "b" * 64,
+            "replayed": False,
+        }
+        runtime = Mock()
+        runtime.native_action_service = service
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \
+             patch.object(webapp, "RUNTIME", runtime):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({
+                    "operation": "list", "page_size": 25,
+                    "cursor": "2026-12-26T10:00:00Z|" + "a" * 64,
+                }).encode())
+            self.assertTrue(captured["status"].startswith("200 "), body.decode())
+            service.interrupted_invocation_review_snapshot.assert_called_once_with(
+                page=1, page_size=25, cursor="2026-12-26T10:00:00Z|" + "a" * 64)
+
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/actions/invocations/review", method="POST",
+                headers=headers, body=json.dumps({
+                    "operation": "list", "page": 2, "cursor": "2026-12-26T10:00:00Z|" + "a" * 64,
+                }).encode())
+            self.assertTrue(captured["status"].startswith("400 "), body.decode())
