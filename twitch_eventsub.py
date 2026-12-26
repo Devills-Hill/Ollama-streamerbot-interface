@@ -391,10 +391,20 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     viewers = event.get("viewers")
     if isinstance(viewers, bool) or not isinstance(viewers, int) or viewers < 0 or viewers > 10000000:
         raise TwitchEventSubError("EventSub raid viewer count is invalid.")
+    occurred_at = metadata.get("message_timestamp")
+    if (not isinstance(occurred_at, str) or not occurred_at.strip() or len(occurred_at) > 80
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in occurred_at)):
+        raise TwitchEventSubError("EventSub raid timestamp is invalid.")
+    try:
+        parsed_occurred_at = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub raid timestamp is invalid.") from None
+    if parsed_occurred_at.tzinfo is None or parsed_occurred_at.utcoffset() is None:
+        raise TwitchEventSubError("EventSub raid timestamp must include a timezone.")
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=RAID_EVENT_TYPE,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=source_values[0],
-        occurred_at=metadata.get("message_timestamp") if isinstance(metadata.get("message_timestamp"), str) else None,
+        occurred_at=occurred_at,
         delivery_id=delivery_id,
         data={
             "from_broadcaster_user_id": source_values[0],
