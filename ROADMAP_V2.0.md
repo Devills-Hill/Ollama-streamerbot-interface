@@ -5011,3 +5011,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added CSV/JSON export for primary-versus-independent-custom EventSub recovery period comparisons. Exports include both period boundaries, attempt/recovered/failed totals, success/failure percentages, average valid duration and sample count; JSON records active history filters and comparison dates. Export remains disabled until comparison dates are valid.
 
 - Added an accessible paired-bar comparison chart for primary and independently selected EventSub recovery periods. It visualizes success rate, failure rate and average recovery duration with independent per-metric scales, labels, and a text explanation; invalid comparison dates show a clear placeholder.
+
+- Replaced static period bars with a selectable historical trend comparison. Operators can switch success rate, failure rate or average recovery duration; the chart overlays primary and comparison periods across 12 normalized intervals, with keyboard-focusable points and exact interval tooltips. Selection persists across rerenders.
