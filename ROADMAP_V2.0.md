@@ -4852,3 +4852,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 operator-triggered optional EventSub retry — implemented, untested:** added `retry_optional_subscriptions(family=None, event_type=None)`. It validates the active session and optional family/event selectors, resets retry budget only for currently unavailable contracts, and wakes the WebSocket worker to perform provider reconciliation on its own thread. Revocations are now recorded per event type and enter the normal bounded retry schedule. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 dashboard-callable EventSub retry API — implemented, untested:** added authenticated `POST /api/v1/twitch/eventsub/retry` with optional `family` and `event_type` selectors. Request fields are strictly validated, calls flow through HeadlessRuntime and NativeTwitchProviderAdapter to the live WebSocket worker, and responses distinguish inactive sessions/unknown families/invalid selectors. Successful scheduling emits a bounded audit event. The API only schedules work; it does not perform provider calls on the request thread or restart Twitch. No tests/builds/compilation/browser checks were run.
