@@ -2062,7 +2062,8 @@ def _append_audit_event_locked(event: str, metadata: dict | None = None) -> None
             os.close(fd)
 
 
-def append_audit_event(event: str, metadata: dict | None = None) -> None:
+def append_audit_event(event: str, metadata: dict | None = None) -> dict | None:
+    recovery_receipt = None
     if event.startswith("native_action_invocation_"):
         transaction = read_coordinated_recovery_transaction(RECOVERY_COORDINATED_TRANSACTION_PATH)
         if transaction.get("status") not in {"clear", "completed"} or transaction.get("restart_required") is True:
@@ -2073,7 +2074,7 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
         if event.startswith("native_action_invocation_"):
             # Independent hash-chained evidence is durable before the ordinary
             # activity log is touched; ordinary log damage cannot erase it.
-            RECOVERY_AUDIT_STORE.append(event, metadata)
+            recovery_receipt = RECOVERY_AUDIT_STORE.append(event, metadata)
             if RECOVERY_CHECKPOINT_PUBLISHER.snapshot()["configured"]:
                 # Persist the newest verified chain head before any remote attempt.
                 # A crash/outage leaves a durable item for the retry worker.
@@ -2082,6 +2083,7 @@ def append_audit_event(event: str, metadata: dict | None = None) -> None:
                 except (OSError, ValueError, RecoveryAuditIntegrityError):
                     LOG.warning("External invocation checkpoint could not be queued durably.")
         _append_audit_event_locked(event, metadata)
+    return recovery_receipt
 
 def _append_reusable_set_audit_event(event: str, metadata: dict | None = None) -> bool:
     """Best-effort audit after a committed reusable-set mutation.
