@@ -2527,7 +2527,42 @@ class TwitchEventSubShutdownDiagnosticsTests(unittest.TestCase):
 
 
 class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
-    def make_client(self):
+    def test_connection_history_survives_client_recreation(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            first = self.make_client(history_path=path)
+            first._set_state("connecting")
+            first._set_state("authorization_revoked")
+            self.assertEqual(first.diagnostics()["connection_history_storage"]["status"], "healthy")
+            second = self.make_client(history_path=path)
+            diagnostic = second.diagnostics()
+            self.assertEqual(diagnostic["connection_transition_count"], 2)
+            self.assertEqual([item["category"] for item in diagnostic["connection_history"]], [
+                "connection", "authorization",
+            ])
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "healthy")
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored["schema_version"], 1)
+            self.assertNotIn("private", path.read_text(encoding="utf-8"))
+
+    def test_connection_history_corrupt_file_degrades_without_crashing(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_text('{"schema_version":99,"records":[]}', encoding="utf-8")
+            client = self.make_client(history_path=path)
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["connection_history"], [])
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+            self.assertEqual(diagnostic["connection_history_storage"]["error"], "invalid_document")
+            client._set_state("connecting")
+            self.assertEqual(client.diagnostics()["connection_history_storage"]["status"], "healthy")
+
+    def make_client(self, history_path=None):
         return TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
             subscription_client=FakeSubscriptionClient(),
