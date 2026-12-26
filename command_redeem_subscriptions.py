@@ -50,12 +50,23 @@ def plan_native_command_subscriptions(
     planned: dict[str, list[str]] = {}
     if len(configured) > 100:
         raise ValueError("Configured subscriptions exceed the supported category limit.")
+    seen_sources: set[str] = set()
     for source, events in configured.items():
         if (type(source) is not str or not source or len(source) > 80
                 or not isinstance(events, list) or len(events) > 1000
                 or any(type(event) is not str or not event or len(event) > 120
                        for event in events)):
             raise ValueError("Configured subscriptions contain an invalid category or event list.")
+        folded_source = source.casefold()
+        if folded_source in seen_sources:
+            raise ValueError("Configured subscriptions contain duplicate category names.")
+        seen_sources.add(folded_source)
+        seen_events: set[str] = set()
+        for event in events:
+            folded_event = event.casefold()
+            if folded_event in seen_events:
+                raise ValueError("Configured subscriptions contain duplicate event names.")
+            seen_events.add(folded_event)
         planned[source] = list(events)
     if not isinstance(profiles, list) or len(profiles) > 2000:
         return planned
