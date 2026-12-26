@@ -352,6 +352,59 @@ class NativeActionFileWatcherScheduler:
                 "sha256": digest, "authority": "checksum_only_not_authenticated",
                 "imported": False, "state_changed": False, "replay_authorized": False}
 
+    def preview_outbox_reconciliation(self, document: Any) -> dict[str, Any]:
+        """Compare a verified portable export with this ledger; never merge or mutate."""
+        verified = self.verify_outbox_export(document)
+        with self._lock:
+            local = {key: dict(value) for key, value in self._outbox_records.items()}
+            local_revision = self._outbox_revision
+        imported = {record["event_id"]: dict(record) for record in document["records"]}
+        categories = {"identical": 0, "local_ahead": 0, "export_only": 0,
+                      "local_only": 0, "conflict": 0}
+        details = []
+        immutable = ("event_id", "action_id", "trigger_id", "event_type", "path",
+                     "file_path", "change_type", "created_at_ns")
+        def status_relation(exported, current):
+            if exported == current:
+                return "identical"
+            allowed = {
+                "pending": {"admitted", "outcome_unknown"},
+                "outcome_unknown": {"reviewed_unknown"},
+            }
+            return "local_ahead" if current in allowed.get(exported, set()) else "conflict"
+        for event_id in sorted(set(imported) | set(local)):
+            exported_record = imported.get(event_id)
+            local_record = local.get(event_id)
+            if exported_record is None:
+                category = "local_only"
+            elif local_record is None:
+                category = "export_only"
+            elif any(exported_record[key] != local_record[key] for key in immutable):
+                category = "conflict"
+            else:
+                category = status_relation(exported_record["status"], local_record["status"])
+                if category == "identical":
+                    if (exported_record.get("job_id") != local_record.get("job_id")
+                            or exported_record.get("reviewed_at_ns") != local_record.get("reviewed_at_ns")):
+                        category = "conflict"
+            categories[category] += 1
+            if len(details) < 100 and category != "identical":
+                details.append({"event_id": event_id, "classification": category,
+                                "export_status": exported_record.get("status") if exported_record else None,
+                                "local_status": local_record.get("status") if local_record else None})
+        return {
+            "valid": True, "export_sha256": verified["sha256"],
+            "export_source_revision": document["source_revision"],
+            "export_record_count": document["record_count"],
+            "local_revision": local_revision, "local_record_count": len(local),
+            "classifications": categories, "details": details,
+            "details_truncated": sum(categories.values()) > len(details),
+            "authority": "checksum_only_not_authenticated",
+            "preview_only": True, "imported": False, "state_changed": False,
+            "replay_authorized": False,
+            "warning": "Matching hashes do not authenticate export provenance. This comparison is not execution reconciliation."
+        }
+
     def review_unknown_outcome(self, event_id: str, confirmation: str) -> dict[str, Any]:
         """Record operator review without asserting delivery or authorizing replay."""
         if confirmation != "ACKNOWLEDGE_UNKNOWN_WITHOUT_REPLAY":
