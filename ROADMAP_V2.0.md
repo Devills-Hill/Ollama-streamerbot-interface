@@ -4900,3 +4900,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 - EventSub dashboard now shows per-event recovery attempts, recovered/failed totals, success rate, average valid duration, and latest outcome/duration in the selected session or lifetime scope.
+
+- EventSub dashboard family cards now include aggregate recovery attempts, outcomes, success rate, average valid duration, and latest result for the selected history scope.
