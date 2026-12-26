@@ -2154,6 +2154,26 @@ class HeadlessRuntimeTests(unittest.TestCase):
         timestamp = datetime.fromisoformat(snapshot["last_error_at"])
         self.assertEqual(timestamp.utcoffset(), timezone.utc.utcoffset(timestamp))
 
+    def test_capability_refresh_revalidates_provider_before_query(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.is_connected = True
+        runtime.provider_adapter = adapter
+        runtime._active_provider_adapter_is_current = Mock(return_value=False)
+        runtime._log = Mock()
+
+        runtime.refresh_capabilities()
+        discovery_thread = runtime.capability_thread
+        self.assertIsNotNone(discovery_thread)
+        discovery_thread.join(timeout=2)
+
+        self.assertFalse(discovery_thread.is_alive())
+        adapter.discover_capabilities.assert_not_called()
+        self.assertTrue(any(
+            "provider changed before the query" in call.args[0].casefold()
+            for call in runtime._log.call_args_list
+        ))
+
     def test_capability_refresh_is_ignored_after_runtime_stop(self):
         runtime = self.make_runtime()
         adapter = Mock()
