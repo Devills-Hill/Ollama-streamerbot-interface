@@ -2762,6 +2762,7 @@ class Handler(BaseHTTPRequestHandler):
                     "evidence": snapshot.get("evidence", {"status": "not_attempted"}),
                     "revision": snapshot["revision"],
                     "retained": snapshot["retained"],
+                    "capacity": snapshot.get("capacity", {}),
                     "recovery": snapshot["recovery"],
                     "records": records,
                     "interrupted_count": sum(1 for item in records if item["status"] == "interrupted"),
