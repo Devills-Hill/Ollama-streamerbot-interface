@@ -5205,3 +5205,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 **2026-12-26 EventSub crash-durable history writes — implemented, tests not run:** after atomically replacing the state file, POSIX systems now fsync the containing directory so the rename is durable across sudden crashes. Directory-sync failures remain visible as degraded/pending storage and can recover on the next persistence attempt. Added focused regression coverage.
 
 **2026-12-26 EventSub shutdown persistence retry — implemented, tests not run:** shutdown now performs a final persistence attempt when the history snapshot remains dirty, including when the lifecycle state was already stopped and no transition would otherwise trigger a write. Added a regression test covering recovery from a prior write outage during shutdown.
+
+
+**2026-12-26 EventSub live persistence recovery — implemented, tests not run:** the live socket loop now retries dirty connection-history snapshots every five seconds, so transient storage failures recover without requiring another notification, lifecycle transition or shutdown. Added cadence and successful-recovery regression tests.
