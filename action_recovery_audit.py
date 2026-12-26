@@ -258,8 +258,7 @@ class RecoveryAuditAnchorStore:
         result = audit_store.verify_checkpoint(document["checkpoint"])
         current = result.get("checkpoint_is_current") is True
         return {
-            "status": ("unavailable" if not result.get("chain_verified") else
-                       "mismatch" if not result["matched"] else
+            "status": ("mismatch" if not result["matched"] else
                        "verified" if current else "stale"),
             "matched": result["matched"],
             "checkpoint_is_current": current,
