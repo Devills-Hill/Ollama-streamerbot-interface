@@ -1519,6 +1519,7 @@ class TwitchEventSubWebSocketClient:
         self._connection_history_path = Path(history_path) if history_path is not None else None
         self._connection_history_storage_status = "disabled" if history_path is None else "ready"
         self._connection_history_storage_error = ""
+        self._connection_history_storage_failures = 0
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
@@ -1637,7 +1638,6 @@ class TwitchEventSubWebSocketClient:
                     "rejected": self._notification_rejected,
                     "callback_errors": self._notification_callback_errors,
                     "duplicates_suppressed": self._notification_duplicate_count,
-                "persisted_fingerprints": len(self._notification_persisted_fingerprints),
                 },
                 "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
             }
@@ -1657,6 +1657,8 @@ class TwitchEventSubWebSocketClient:
             self._connection_history_storage_error = ""
         except (OSError, ValueError, TypeError) as exc:
             self._connection_history_storage_status = "degraded"
+            self._connection_history_storage_failures = min(
+                self._connection_history_storage_failures + 1, 2**31 - 1)
             self._connection_history_storage_error = (
                 str(exc) if str(exc) in {"unsafe_file", "file_too_large"}
                 else type(exc).__name__
@@ -1885,7 +1887,11 @@ class TwitchEventSubWebSocketClient:
                 "rejected": self._notification_rejected,
                 "callback_errors": self._notification_callback_errors,
                 "duplicates_suppressed": self._notification_duplicate_count,
+                "persisted_fingerprints": len(self._notification_persisted_fingerprints),
                 "deduplication_cache_size": len(self._notification_delivery_ids),
+                "storage_status": self._connection_history_storage_status,
+                "storage_error": self._connection_history_storage_error,
+                "storage_failures": self._connection_history_storage_failures,
                 "deduplication_cache_limit": self._notification_deduplication_limit,
             }
 
