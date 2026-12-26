@@ -1,3 +1,5 @@
+**Backup source-read stability verification (2026-12-26):** archive creation now verifies exact source bytes read and checks opened-file descriptor identity/type/size/mtime/ctime before and after copying. Observed in-place changes abort backup publication; this is detection, not a filesystem-wide atomic snapshot. Operational backup integrity only; no Core trigger contract change. Source-level only; acceptance unverified.
+
 **Backup manifest path-conflict validation (2026-12-26):** validation rejects regular-file manifest paths that are also ancestors of other file entries, preventing structurally impossible archive trees from reaching extraction. Operational backup validation only; no Core trigger contract change. Source-level only; acceptance unverified.
 
 **Backup archive root-entry rejection (2026-12-26):** archive member and manifest paths must contain at least one relative POSIX component; `.` cannot identify the staging root as a regular-file destination. Operational backup validation only; no Core trigger contract change. Source-level only; acceptance unverified.
