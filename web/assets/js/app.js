@@ -984,7 +984,7 @@ function renderProviderRegistryHealth(runtime){
      (typeof latest.reason==="string"&&latest.reason?" · "+latest.reason:"")+
      (Number.isFinite(Number(latest.at))?" · "+new Date(Number(latest.at)*1000).toLocaleString():"")+")":"";
    const retry=transport.required_chat_retry&&typeof transport.required_chat_retry==="object"?transport.required_chat_retry:null;
-   const retryDetail=retry&&["idle","queued","retrying","waiting","stopped","unknown"].includes(retry.status)?
+   const retryDetail=retry&&["idle","scheduled","exhausted"].includes(retry.status)?
     " · chat retry "+retry.status+" (attempts "+(Number.isInteger(retry.attempts)?retry.attempts:0)+
      (Number.isFinite(retry.next_retry_in)?" · next in "+retry.next_retry_in.toFixed(1)+"s":"")+")":"";
    transportDetail="\n  EventSub transport: "+transport.state+sockets+worker+shutdown+closeErrors+retryDetail+recovery;
