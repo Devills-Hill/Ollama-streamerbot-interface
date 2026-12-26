@@ -347,9 +347,11 @@ async function loadRedemptions(rewardId, requestedCursor){
    if(!confirm(label.charAt(0).toUpperCase()+label.slice(1)+" "+ids.length+" selected Twitch redemptions?"))return;
    busy=true;fulfilSelected.disabled=true;cancelSelected.disabled=true;selectVisible.disabled=true;
    let succeeded=0;const failed=[];
-   for(const id of ids){
+   for(let index=0;index<ids.length;index++){
+    const id=ids[index];
     try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:id,status:targetStatus})});succeeded++;}
     catch(_error){failed.push(id);}
+    status("Bulk "+label+" in progress: "+(index+1)+" of "+ids.length+" processed · "+succeeded+" confirmed · "+failed.length+" unconfirmed.");
    }
    if(redemptionRewardId===rewardId){
     selected.clear();
