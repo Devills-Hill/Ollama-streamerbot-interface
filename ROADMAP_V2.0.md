@@ -5111,3 +5111,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 command/redeem delivery recovery guidance — implemented, untested:** per-profile runtime diagnostics now include a bounded, static recovery hint for the latest outcome. Guidance distinguishes unconfirmed output delivery, ambiguous handler side effects, persistent RNG failures, lost reservations and durable dedupe release failures. The command/redeem list exposes the hint as an accessible native tooltip; no exception text, prompts or event identifiers are included. Added focused service regressions. Tests not run.
+
+
+**2026-12-26 Native Twitch reward editor draft protection — implemented, untested:** the reward manager now tracks unsaved field edits and asks before discarding them when switching selected command/reward profiles. Cancel keeps the current editor and selection intact; successful create/update clears dirty state before refreshing discovery. Browser tests not run.
