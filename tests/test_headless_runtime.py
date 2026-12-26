@@ -28,6 +28,47 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_offline_capture_fails_closed_when_current_settings_are_unavailable(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.session_generation = 4
+        calls = iter([
+            {
+                "bot_login": "localcastbot", "send_platform": "twitch",
+                "chat_output_enabled": True, "offline_mode": True,
+            },
+            None,
+        ])
+        runtime.settings_provider = lambda: next(calls)
+
+        sent = runtime._send_runtime_message("hello", generation=4, offline_test=True)
+
+        self.assertFalse(sent)
+        self.assertEqual(runtime._offline_outputs, [])
+        self.assertEqual(runtime._output_diagnostics[-1]["reason"], "authorization_blocked")
+
+    def test_offline_capture_fails_closed_when_settings_provider_raises(self):
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.session_generation = 4
+        calls = {"count": 0}
+        def settings_provider():
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return {
+                    "bot_login": "localcastbot", "send_platform": "twitch",
+                    "chat_output_enabled": True, "offline_mode": True,
+                }
+            raise RuntimeError("private settings backend detail")
+        runtime.settings_provider = settings_provider
+
+        sent = runtime._send_runtime_message("hello", generation=4, offline_test=True)
+
+        self.assertFalse(sent)
+        self.assertEqual(runtime._offline_outputs, [])
+        self.assertEqual(runtime._output_diagnostics[-1]["reason"], "authorization_blocked")
+
     def test_runtime_snapshot_includes_obs_transport_health(self):
         runtime = self.make_runtime()
         expected = {
