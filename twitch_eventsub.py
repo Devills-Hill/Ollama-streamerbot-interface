@@ -1067,7 +1067,8 @@ class TwitchEventSubSubscriptionClient:
                 timeout = self._remaining_timeout(deadline)
                 bounded = getattr(self.token_provider, "get_valid_access_token_with_timeout", None)
                 token = bounded(timeout) if callable(bounded) else self.token_provider.get_valid_access_token()
-        except TwitchUserOAuthTransientError:
+        except (TwitchUserOAuthTransientError, TwitchEventSubDeadlineError,
+                    TwitchEventSubShutdownError):
             raise
         except Exception:
             raise TwitchEventSubAuthenticationError(
