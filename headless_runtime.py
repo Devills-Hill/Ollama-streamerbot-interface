@@ -169,7 +169,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     ) -> None:
         self.settings_provider = settings_provider
         self.obs_config_provider = obs_config_provider
-        self._obs_pending_events: deque[dict[str, Any]] = deque(maxlen=256)
         self._obs_event_sequence = 0
         self._obs_last_connected = False
         self.obs_connection_manager = OBSConnectionManager(
@@ -696,7 +695,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             if self.stop_event.is_set():
                 return
-            self._obs_pending_events.append(event)
         try:
             normalized_events = normalize_obs_event(
                 event, sequence=self._next_obs_event_sequence(),
@@ -1194,8 +1192,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         shutdown_pending = False
         try:
             self.obs_connection_manager.stop()
-            with self._lock:
-                self._obs_pending_events.clear()
         except BaseException as exc:
             shutdown_pending = True
             self._log(f"OBS event transport shutdown failed ({type(exc).__name__}); retry is required.")
