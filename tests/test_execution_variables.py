@@ -46,6 +46,24 @@ class ExecutionArgumentStackTests(unittest.TestCase):
         self.assertEqual(stack.lookup("count").value, 2)
         self.assertFalse(stack.lookup("child_only").found)
 
+    def test_argument_delete_removes_newest_definition_and_reveals_parent(self):
+        stack = ExecutionArgumentStack({"viewer": "alice", "count": 1})
+        stack.push({"viewer": "bob", "local": True})
+        self.assertTrue(stack.delete("viewer"))
+        self.assertEqual(stack.lookup("viewer").value, "alice")
+        self.assertTrue(stack.delete("local"))
+        self.assertFalse(stack.lookup("local").found)
+        self.assertFalse(stack.delete("local"))
+        self.assertEqual(stack.snapshot(), {"viewer": "alice", "count": 1})
+
+    def test_argument_delete_validates_names(self):
+        stack = ExecutionArgumentStack({"viewer": "alice"})
+        with self.assertRaises(ValueError):
+            stack.delete("")
+        with self.assertRaises(ValueError):
+            stack.delete("x" * 65)
+        self.assertEqual(stack.lookup("viewer").value, "alice")
+
     def test_argument_assignment_rejects_invalid_values_without_mutating_frame(self):
         stack = ExecutionArgumentStack({"count": 1})
         with self.assertRaises(ValueError):
