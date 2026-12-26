@@ -1013,7 +1013,7 @@ class NativeTwitchProviderAdapter:
             if (not isinstance(value, str)
                     or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value) is None):
                 raise ValueError("A valid Twitch " + label + " ID is required.")
-        if status not in {"fulfilled", "canceled"}:
+        if not isinstance(status, str) or status not in {"fulfilled", "canceled"}:
             raise ValueError("Redemption status must be fulfilled or canceled.")
         oauth = self.broadcaster_oauth
         grant = oauth.store.status() if oauth is not None else None
