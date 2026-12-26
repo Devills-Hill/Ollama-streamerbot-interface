@@ -109,10 +109,13 @@ class NativeActionTriggerRouter:
         # A present filter must be a meaningful value. Treating null/empty
         # values as an omitted filter can silently broaden a saved trigger.
         for key in ("platform", "channel_id", "account_id", "actor_id"):
-            if key in config and (not isinstance(config[key], str) or not config[key]):
+            if key in config and (
+                    not isinstance(config[key], str) or not config[key] or len(config[key]) > 256
+                    or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
                 return False
         if "message_contains" in config and (
-                not isinstance(config["message_contains"], str) or not config["message_contains"]):
+                not isinstance(config["message_contains"], str) or not config["message_contains"]
+                or len(config["message_contains"]) > 500):
             return False
         if trigger.get("type") in {"quote.added", "quote.shown"}:
             if "quote_id" in config and (type(config["quote_id"]) is not int or config["quote_id"] <= 0):
@@ -163,7 +166,9 @@ class NativeActionTriggerRouter:
                 return False
         if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             for key in ("reward_id", "reward_title", "status", "user_input_contains"):
-                if key in config and (not isinstance(config[key], str) or not config[key]):
+                limit = 500 if key == "user_input_contains" else 256
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key] or len(config[key]) > limit):
                     return False
             if "status" in config and config["status"] not in {"unfulfilled", "fulfilled", "canceled"}:
                 return False
