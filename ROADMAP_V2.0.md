@@ -6094,3 +6094,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Atomic required-chat retry scheduling
 - Required-chat retry eligibility now reads subscription status and retry timing under the same status lock used by retry publication and recovery completion, preventing decisions from mixed state snapshots. Added a lock-ownership regression test; tests not executed.
+
+
+## 2026-12-26 — Initial optional subscription generation fencing
+- Every initial optional EventSub family now carries the session generation captured at transition start into registration and capability publication. A stale setup attempt is discarded before executing provider work and cannot register its contracts for a replacement session. Added focused regression coverage; tests not executed.
