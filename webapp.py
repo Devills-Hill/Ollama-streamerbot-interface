@@ -6604,7 +6604,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(503, {"error": "Native action invocation journal is unavailable."})
                     return
                 try:
-                    if operation == "list" and set(payload) == {"operation"} or operation == "list" and set(payload) == set():
+                    if operation == "list" and set(payload) in ({"operation"}, set()):
                         result = service.interrupted_invocation_review_snapshot()
                     elif operation == "acknowledge" and set(payload) == {"operation", "references"}:
                         result = service.acknowledge_interrupted_invocations(payload["references"])
