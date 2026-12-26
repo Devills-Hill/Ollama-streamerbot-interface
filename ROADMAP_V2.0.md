@@ -4795,3 +4795,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 Native Actions chat identity scope — implemented, untested:** Twitch chat identity projection now requires numeric actor and broadcaster IDs and exact agreement between the EventSub broadcaster ID and normalized channel scope. Invalid/mismatched identity suppresses identity fields and elevated role evidence; broadcaster role additionally requires actor ID to equal broadcaster ID. Verification deferred.
 
+
+**2026-12-26 P1 Native Actions reward identity scope — implemented, untested:** Twitch reward-redemption compatibility variables now require bounded numeric actor/broadcaster IDs and broadcaster equality with normalized channel scope. Invalid identity suppresses user/broadcaster identity variables while retaining independently validated reward metadata. Verification deferred.
+
