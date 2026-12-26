@@ -1656,6 +1656,15 @@ class TwitchEventSubWebSocketClient:
                 os.fsync(stream.fileno())
             os.replace(temporary, path)
             temporary = None
+            # The file contents are durable, but POSIX filesystems also need
+            # the containing directory synced to make the rename survive a crash.
+            if os.name == "posix":
+                directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                directory_fd = os.open(str(path.parent), directory_flags)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
             self._connection_history_storage_status = "healthy"
             self._connection_history_storage_error = ""
             self._connection_history_storage_dirty = False
