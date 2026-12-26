@@ -5855,3 +5855,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Worker lifecycle diagnostics snapshot
 - Diagnostics now capture worker count and draining state together under the worker lifecycle lock, then release it before reading diagnostic counters. This avoids repeated liveness reads and prevents lock nesting across lifecycle/diagnostic paths.
 - Added a focused regression ensuring snapshots use the locked lifecycle snapshot rather than re-entering the public worker-count property. Test execution pending.
+
+
+## 2026-12-26 — Worker diagnostics regression test dependency
+- Added the explicit `PropertyMock` import used by the lifecycle-snapshot regression test, keeping the focused test executable and self-contained. Test execution pending.
