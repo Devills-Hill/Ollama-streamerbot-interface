@@ -5389,3 +5389,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Redemption reconciliation filter-miss semantics
 - Reconciliation now reports records absent from the currently queried Helix status as `not_in_status_filter`, avoiding the false implication that Twitch has deleted them; the old `missing` counter remains temporarily as a deprecated compatibility alias.
 - Added regression coverage proving a filtered-out redemption remains tracked and unchanged. Tests not run.
+
+
+## 2026-12-26 — Native Twitch chat command context isolation
+- Twitch chat command admission now projects only channel, verified actor, display name, allowlisted badge roles and runtime generation into dispatch context; arbitrary provider metadata is discarded before templates, AI prompts, history or handlers can receive it.
+- Added strict actor metadata validation and regression coverage for secret-field stripping, duplicate-role normalization and malformed metadata rejection. Tests not run.
