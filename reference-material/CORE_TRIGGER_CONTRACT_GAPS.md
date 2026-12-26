@@ -1102,3 +1102,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Consecutive-period comparisons use wall-clock recovery timestamps and equal-length adjacent windows (24 hours, 7 days, or 30 days). Success-rate change is expressed in percentage points; duration change is shown only when both periods have valid duration samples.
+
+
+- Grouped consecutive-period comparisons match exact family or family/event keys across adjacent equal-length date windows. Success-rate movement is shown in percentage points; duration movement is shown only when both periods have valid duration samples.
