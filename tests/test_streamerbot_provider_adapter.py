@@ -67,6 +67,7 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         self.assertEqual(event.provider, "streamerbot")
         self.assertEqual(event.platform, "unknown")
         self.assertIsNone(event.channel_id)
+        self.assertEqual(event.account_id, self.adapter.identity.account_id)
         self.assertIsNone(event.delivery_id)
         self.assertIsNone(event.deduplication_key)
         self.assertEqual(event.data["payload"]["command"], "!hello")
