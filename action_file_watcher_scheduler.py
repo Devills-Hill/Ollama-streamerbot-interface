@@ -1,0 +1,355 @@
+"""Bounded file/folder watcher scheduler confined to the native action-files root.
+
+Each enabled watcher trigger owns a sandbox-relative file or directory path. The
+scheduler never accepts host-absolute paths, follows no symlinks, and bounds
+its scan depth, entries, file reads and submitted events.
+"""
+from __future__ import annotations
+
+import fnmatch
+import logging
+import os
+import re
+import stat
+import threading
+from typing import Any, Callable, Mapping
+from urllib.parse import quote
+
+from action_execution import ExecutionContext
+
+
+class NativeActionFileWatcherScheduler:
+    MAX_DEPTH = 8
+    MAX_ENTRIES = 2000
+    MAX_EVENTS_PER_TICK = 100
+    MAX_FILE_BYTES = 1_000_000
+
+    def __init__(self, definitions: Any, file_root: Any, submit: Callable[..., str],
+                 *, poll_seconds: float = 0.75):
+        if not callable(getattr(definitions, "snapshot", None)) or not callable(submit):
+            raise ValueError("File watcher dependencies are invalid.")
+        if file_root is not None and not hasattr(file_root, "parts"):
+            raise ValueError("File watcher root must be a pathlib Path.")
+        if isinstance(poll_seconds, bool) or not isinstance(poll_seconds, (int, float)) or not 0.25 <= poll_seconds <= 5:
+            raise ValueError("File watcher polling interval is out of bounds.")
+        self.definitions = definitions
+        self.file_root = file_root.resolve(strict=False) if file_root is not None else None
+        self.submit = submit
+        self.poll_seconds = float(poll_seconds)
+        self._lock = threading.RLock()
+        self._tick_lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._safety: Callable[[], bool] | None = None
+        self._root_fd: int | None = None
+        self._generation = 0
+        self._snapshots: dict[tuple[str, str], dict[str, tuple[int, int, int, int]]] = {}
+        self._last_error = ""
+        self._events_submitted = 0
+        self._events_rejected = 0
+
+    def _open_root(self) -> int:
+        directory = getattr(os, "O_DIRECTORY", 0)
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        if not directory or not nofollow or self.file_root is None or not self.file_root.is_absolute():
+            raise RuntimeError("Safe descriptor-relative file watching is unavailable.")
+        flags = os.O_RDONLY | directory | nofollow | getattr(os, "O_CLOEXEC", 0)
+        fd = os.open(os.path.sep, flags)
+        try:
+            for part in self.file_root.parts[1:]:
+                nxt = os.open(part, flags, dir_fd=fd)
+                if not stat.S_ISDIR(os.fstat(nxt).st_mode):
+                    os.close(nxt)
+                    raise RuntimeError("Watcher root contains a non-directory component.")
+                os.close(fd)
+                fd = nxt
+            return fd
+        except BaseException:
+            os.close(fd)
+            raise
+
+    def start(self, safety_check: Callable[[], bool]) -> None:
+        if self.file_root is None:
+            return
+        if not callable(safety_check):
+            raise ValueError("A file watcher runtime safety check is required.")
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                if self._stop.is_set():
+                    raise RuntimeError("File watcher is still stopping.")
+                return
+            if self._root_fd is None:
+                self._root_fd = self._open_root()
+            self._generation += 1
+            self._stop.clear()
+            self._safety = safety_check
+            self._snapshots.clear()
+            self._thread = threading.Thread(target=self._run, name="native-action-file-watchers", daemon=True)
+            try:
+                self._thread.start()
+            except BaseException:
+                self._thread = None
+                self._stop.set()
+                os.close(self._root_fd)
+                self._root_fd = None
+                raise
+
+    @staticmethod
+    def _parts(value: Any) -> tuple[str, ...]:
+        if not isinstance(value, str) or not value.strip() or len(value) > 512:
+            raise ValueError("Watcher path is invalid.")
+        normalized = value.strip().replace("\\", "/")
+        parts = normalized.split("/")
+        if (normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized)
+                or any(part in {"", ".", ".."} for part in parts)):
+            raise ValueError("Watcher path must be sandbox-relative.")
+        return tuple(parts)
+
+    def _open_path(self, parts: tuple[str, ...]) -> tuple[int, os.stat_result]:
+        with self._lock:
+            parent = self._root_fd
+            if parent is None or self._stop.is_set():
+                raise RuntimeError("File watcher is stopping.")
+            owned = False
+            try:
+                for part in parts[:-1]:
+                    nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+                    if owned:
+                        os.close(parent)
+                    parent, owned = nxt, True
+                fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=parent)
+            finally:
+                if owned:
+                    os.close(parent)
+        try:
+            info = os.fstat(fd)
+            if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
+                raise ValueError("Watcher target must be a regular file or directory.")
+            return fd, info
+        except BaseException:
+            os.close(fd)
+            raise
+
+    def _scan(self, relative: str, pattern: str) -> dict[str, tuple[int, int, int, int]]:
+        parts = self._parts(relative)
+        fd, info = self._open_path(parts)
+        result: dict[str, tuple[int, int, int, int]] = {}
+        try:
+            if stat.S_ISREG(info.st_mode):
+                result[parts[-1]] = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+                return result
+            base = "/".join(parts)
+            def walk(dir_fd: int, prefix: str, depth: int) -> None:
+                if depth > self.MAX_DEPTH or self._stop.is_set():
+                    return
+                with os.scandir(dir_fd) as entries:
+                    for entry in entries:
+                        if self._stop.is_set() or len(result) >= self.MAX_ENTRIES:
+                            return
+                        name = entry.name
+                        if name in {".", ".."} or "/" in name or "\x00" in name:
+                            continue
+                        rel = prefix + "/" + name
+                        meta = entry.stat(follow_symlinks=False)
+                        if stat.S_ISLNK(meta.st_mode):
+                            continue
+                        if stat.S_ISREG(meta.st_mode):
+                            if fnmatch.fnmatchcase(name, pattern):
+                                result[rel] = (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns)
+                        elif stat.S_ISDIR(meta.st_mode) and depth < self.MAX_DEPTH:
+                            child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+                            try:
+                                walk(child, rel, depth + 1)
+                            finally:
+                                os.close(child)
+            walk(fd, base, 1)
+            return result
+        finally:
+            os.close(fd)
+
+    def _read_changed_file(self, watcher_path: str, relative_file: str) -> dict[str, Any]:
+        # Only a small UTF-8 snapshot is projected; arbitrary file contents are never
+        # loaded into memory and malformed/binary files still produce metadata.
+        try:
+            parts = self._parts(relative_file)
+            fd, info = self._open_path(parts)
+            try:
+                if not stat.S_ISREG(info.st_mode) or info.st_size > self.MAX_FILE_BYTES:
+                    return {"fileSize": info.st_size, "empty": info.st_size == 0, "lineCount": 0}
+                with os.fdopen(fd, "rb", closefd=False) as stream:
+                    raw = stream.read(self.MAX_FILE_BYTES + 1)
+                text = raw.decode("utf-8", errors="strict")
+                lines = text.splitlines()
+                values: dict[str, Any] = {
+                    "fileSize": info.st_size, "empty": info.st_size == 0, "lineCount": len(lines)
+                }
+                for index, line in enumerate(lines[:1000], 1):
+                    values[f"line{index}"] = line[:8192]
+                    values[f"lineEscaped{index}"] = quote(line[:8192], safe="")
+                return values
+            finally:
+                os.close(fd)
+        except (OSError, UnicodeDecodeError, TypeError, ValueError):
+            return {}
+
+    def _submit_event(self, action_id: str, trigger_id: str, trigger_type: str,
+                      config: Mapping[str, Any], watcher_path: str, file_path: str,
+                      change_type: str, old_path: str | None, metadata: tuple[int, int, int, int],
+                      safety: Callable[[], bool], generation: int) -> bool:
+        if self._stop.is_set():
+            return False
+        try:
+            if safety() is not True:
+                return False
+        except BaseException:
+            return False
+        watcher_name = config.get("watcher_name", trigger_id)
+        pattern = config.get("filter", "*")
+        args: dict[str, Any] = {
+            "event_type": trigger_type, "matched_trigger_types": [trigger_type],
+            "trigger_id": trigger_id, "watcherName": watcher_name,
+            "watcherFolder": watcher_path, "watcherFilter": pattern,
+            "fullPath": file_path, "fileName": file_path.rsplit("/", 1)[-1],
+            "changeType": change_type,
+        }
+        if change_type == "Changed":
+            args.update(self._read_changed_file(watcher_path, file_path))
+        if old_path is not None:
+            args["oldFullPath"] = old_path
+            args["oldFilename"] = old_path.rsplit("/", 1)[-1]
+        def guarded(base=safety, expected=generation):
+            with self._lock:
+                current = expected == self._generation and not self._stop.is_set()
+            if not current:
+                return False
+            try:
+                return base() is True
+            except BaseException:
+                return False
+        try:
+            self.submit(action_id, safety_check=guarded, context=ExecutionContext(arguments=args))
+            with self._lock:
+                self._events_submitted += 1
+            return True
+        except BaseException:
+            with self._lock:
+                self._events_rejected += 1
+            return False
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.poll_seconds):
+            try:
+                self._tick()
+            except BaseException as exc:
+                with self._lock:
+                    self._last_error = type(exc).__name__
+                logging.getLogger("native_actions.file_watchers").warning(
+                    "File watcher iteration failed (%s).", type(exc).__name__
+                )
+
+    def _tick(self) -> None:
+        with self._tick_lock:
+            with self._lock:
+                if self._stop.is_set() or self._safety is None:
+                    return
+                safety, generation = self._safety, self._generation
+            snapshot = self.definitions.snapshot()
+            active: set[tuple[str, str]] = set()
+            submitted = 0
+            for action in snapshot.get("actions", []):
+                if self._stop.is_set() or submitted >= self.MAX_EVENTS_PER_TICK:
+                    break
+                if not isinstance(action, Mapping) or action.get("enabled") is not True:
+                    continue
+                options = action.get("options", {})
+                if not isinstance(options, Mapping) or options.get("enabled") is not True:
+                    continue
+                action_id = action.get("id")
+                if not isinstance(action_id, str):
+                    continue
+                for trigger in action.get("triggers", []):
+                    if self._stop.is_set() or submitted >= self.MAX_EVENTS_PER_TICK:
+                        break
+                    if not isinstance(trigger, Mapping) or trigger.get("enabled") is not True:
+                        continue
+                    trigger_type = trigger.get("type")
+                    if trigger_type not in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}:
+                        continue
+                    trigger_id, config = trigger.get("id"), trigger.get("config", {})
+                    if not isinstance(trigger_id, str) or not isinstance(config, Mapping):
+                        continue
+                    path, pattern = config.get("path"), config.get("filter", "*")
+                    if not isinstance(path, str) or not isinstance(pattern, str) or len(pattern) > 128:
+                        continue
+                    key = (action_id, trigger_id)
+                    active.add(key)
+                    try:
+                        current = self._scan(path, pattern)
+                        with self._lock:
+                            previous = self._snapshots.get(key)
+                            self._snapshots[key] = current
+                        # Establish a baseline on first enable; never replay existing files.
+                        if previous is None:
+                            continue
+                        old_by_identity = {(v[0], v[1]): name for name, v in previous.items()}
+                        new_by_identity = {(v[0], v[1]): name for name, v in current.items()}
+                        renamed = [(old_by_identity[identity], new_by_identity[identity], current[new_by_identity[identity]])
+                                   for identity in old_by_identity.keys() & new_by_identity.keys()
+                                   if old_by_identity[identity] != new_by_identity[identity]]
+                        renamed_old = {old for old, _, _ in renamed}
+                        renamed_new = {new for _, new, _ in renamed}
+                        events = []
+                        for old, new, meta in renamed:
+                            events.append(("file.folder.renamed", "Renamed", new, old, meta))
+                        for name, meta in current.items():
+                            if name not in previous and name not in renamed_new:
+                                events.append(("file.folder.created", "Created", name, None, meta))
+                            elif name in previous and previous[name] != meta and name not in renamed_new:
+                                events.append(("file.folder.changed", "Changed", name, None, meta))
+                        for name, meta in previous.items():
+                            if name not in current and name not in renamed_old:
+                                events.append(("file.folder.deleted", "Deleted", name, None, meta))
+                        for event_type, change, name, old, meta in events:
+                            if event_type != trigger_type or submitted >= self.MAX_EVENTS_PER_TICK:
+                                continue
+                            if self._submit_event(action_id, trigger_id, trigger_type, config,
+                                                  path, name, change, old, meta, safety, generation):
+                                submitted += 1
+                    except (OSError, RuntimeError, TypeError, ValueError) as exc:
+                        with self._lock:
+                            self._last_error = type(exc).__name__
+            with self._lock:
+                if not self._stop.is_set():
+                    self._snapshots = {key: value for key, value in self._snapshots.items() if key in active}
+
+    def stop(self, *, timeout: float = 2.0) -> bool:
+        with self._lock:
+            thread = self._thread
+            self._stop.set()
+        if thread and thread is not threading.current_thread():
+            thread.join(max(0.0, min(timeout, 5.0)))
+        stopped = not thread or not thread.is_alive()
+        with self._lock:
+            if stopped:
+                self._thread = None
+                self._snapshots.clear()
+                self._safety = None
+                if self._root_fd is not None:
+                    os.close(self._root_fd)
+                    self._root_fd = None
+        return stopped
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            thread = self._thread
+            running = bool(thread and thread.is_alive() and not self._stop.is_set())
+            return {
+                "status": "running" if running else ("disabled" if self.file_root is None else "stopped"),
+                "tracked_triggers": len(self._snapshots),
+                "events_submitted": self._events_submitted,
+                "events_rejected": self._events_rejected,
+                "last_error": self._last_error,
+                "poll_seconds": self.poll_seconds,
+                "max_depth": self.MAX_DEPTH,
+                "max_entries": self.MAX_ENTRIES,
+            }
