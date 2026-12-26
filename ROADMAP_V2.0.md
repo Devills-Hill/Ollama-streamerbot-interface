@@ -4978,3 +4978,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub recovery export usability:** CSV and JSON exports share the exact active scope, provenance source, date-range and outcome-filtered record set. Filenames encode those filters and export date; JSON metadata records provenance. The dashboard displays the selected record count and announces successful export preparation accessibly.
+
+
+**2026-12-26 EventSub recovery-history search:** Added a persistent-in-view search across family, event type, reason, outcome and provenance. Search composes with existing scope, date, source and outcome filters; empty states, export counts and JSON metadata reflect the matching set.
