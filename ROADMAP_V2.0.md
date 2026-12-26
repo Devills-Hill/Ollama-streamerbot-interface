@@ -5879,3 +5879,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native Action provider-delivery idempotency
 - Native provider-triggered jobs now pass a deterministic SHA-256 idempotency key derived from the authoritative provider/account delivery identity and action ID into queue admission. This connects EventSub delivery deduplication to the scheduler's durable invocation journal, so an already-admitted delivery is not silently replayed after process restart.
 - Events without an authoritative delivery identity retain the existing non-idempotent admission behavior. Added focused coverage for key derivation and scheduler admission mapping. Test added; not executed.
+
+- Added a restart-boundary regression for provider-triggered action idempotency: a second service instance using the same invocation journal refuses to enqueue an already admitted delivery. Test added; not executed.
