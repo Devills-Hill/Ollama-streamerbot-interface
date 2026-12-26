@@ -189,7 +189,8 @@ class NativeActionFileWatcherScheduler:
                     raise ValueError("Watcher checkpoint key is invalid.")
                 selector, source_path, source_filter = key_values
                 try:
-                    self._parts(source_path)
+                    if "/".join(self._parts(source_path)) != source_path:
+                        raise ValueError("Non-canonical source path.")
                 except ValueError as exc:
                     raise ValueError("Watcher checkpoint source path is invalid.") from exc
                 if not source_filter or "\\x00" in source_filter or "/" in source_filter or "\\\\" in source_filter:
@@ -205,7 +206,8 @@ class NativeActionFileWatcherScheduler:
                         raise ValueError("Watcher checkpoint entry is invalid.")
                     relative_entry = entry[0]
                     try:
-                        self._parts(relative_entry)
+                        if "/".join(self._parts(relative_entry)) != relative_entry:
+                            raise ValueError("Non-canonical entry path.")
                     except ValueError as exc:
                         raise ValueError("Watcher checkpoint entry path is invalid.") from exc
                     if relative_entry != source_path and not relative_entry.startswith(source_path.rstrip("/") + "/"):
