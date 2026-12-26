@@ -304,16 +304,25 @@ class StreamerBotConnection:
         if packet.get("event"):
             self._emit_event(packet)
 
-    def _fail_pending_requests(self, reason: str) -> None:
-        with self._request_lock:
-            pending = list(self._pending_requests.values())
-            self._pending_requests.clear()
-            for waiter in pending:
-                if not waiter["completed"]:
-                    waiter["response"] = {"status": "error", "error": reason}
-                    waiter["transport_failed"] = True
-                    waiter["completed"] = True
-                    waiter["event"].set()
+    def _fail_pending_requests(self, reason: str, *,
+                               expected_generation: int | None = None) -> None:
+        # Match the admission/dispatch lock order. A retiring socket may only
+        # complete its own waiters; it must not clear requests admitted by a
+        # newer generation.
+        with self._send_lock:
+            with self._request_lock:
+                pending_ids = [
+                    request_id for request_id, waiter in self._pending_requests.items()
+                    if (expected_generation is None
+                        or waiter.get("generation") == expected_generation)
+                ]
+                for request_id in pending_ids:
+                    waiter = self._pending_requests.pop(request_id)
+                    if not waiter["completed"]:
+                        waiter["response"] = {"status": "error", "error": reason}
+                        waiter["transport_failed"] = True
+                        waiter["completed"] = True
+                        waiter["event"].set()
 
     def update_subscriptions(self, subscriptions: dict[str, list[str]]) -> dict[str, Any]:
         """Replace the active event subscriptions and require an exact provider acknowledgement."""
@@ -396,6 +405,7 @@ class StreamerBotConnection:
     def _run(self, on_status: Callable[[str], None] | None = None) -> None:
         delay = self.reconnect_min
         while not self.stop_event.is_set():
+            session_generation = None
             try:
                 self._status("Connecting", on_status)
                 new_socket = websocket.create_connection(
@@ -403,6 +413,7 @@ class StreamerBotConnection:
                 )
                 with self._send_lock:
                     self._socket_generation += 1
+                    session_generation = self._socket_generation
                     self._socket = new_socket
                 if self.stop_event.is_set():
                     raise ConnectionError("Streamer.bot connection was stopped during connect.")
@@ -452,10 +463,18 @@ class StreamerBotConnection:
                     delay = min(delay * 2, self.reconnect_max)
             finally:
                 self.connected.clear()
-                self._fail_pending_requests("Streamer.bot disconnected")
+                if session_generation is not None:
+                    self._fail_pending_requests(
+                        "Streamer.bot disconnected",
+                        expected_generation=session_generation,
+                    )
                 with self._send_lock:
-                    current, self._socket = self._socket, None
-                    self._socket_generation += 1
+                    if (session_generation is not None
+                            and self._socket_generation == session_generation):
+                        current, self._socket = self._socket, None
+                        self._socket_generation += 1
+                    else:
+                        current = None
                 if current is not None:
                     try:
                         current.close()
