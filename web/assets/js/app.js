@@ -7314,6 +7314,21 @@ Each component replacement is individually atomic with its own evidence preserva
   }catch(error){if(status)status.textContent="Checkpoint history export failed: "+error.message}
   finally{checkpointHistoryExportButton.disabled=false}
  });
+ const checkpointHistoryVerifyButton=$("actions-recovery-checkpoint-history-verify");
+ const checkpointHistoryVerifyFile=$("actions-recovery-checkpoint-history-verify-file");
+ checkpointHistoryVerifyButton?.addEventListener("click",async()=>{
+  const status=$("actions-recovery-checkpoint-export-status");
+  const file=checkpointHistoryVerifyFile?.files?.[0];
+  if(!file){if(status)status.textContent="Select a previously exported checkpoint-history JSON file first.";return}
+  if(file.size>2*1024*1024){if(status)status.textContent="Checkpoint-history export exceeds the 2 MiB verification limit.";return}
+  checkpointHistoryVerifyButton.disabled=true;
+  try{
+   const history=JSON.parse(await file.text());
+   const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/history/verify",{method:"POST",body:JSON.stringify({history})});
+   if(status)status.textContent="Portable history verified · "+result.record_count+" entries · latest checkpoint sequence "+(result.latest_checkpoint_sequence??"none")+". Hash-chain integrity only; authenticity is not established and nothing was imported.";
+  }catch(error){if(status)status.textContent="Portable checkpoint-history verification failed: "+error.message}
+  finally{checkpointHistoryVerifyButton.disabled=false}
+ });
  const checkpointExportButton=$("actions-recovery-checkpoint-export");
  const checkpointExportStatus=$("actions-recovery-checkpoint-export-status");
  const checkpointInput=$("actions-recovery-checkpoint-input");
