@@ -643,11 +643,14 @@ class ProviderRegistry:
         # must still invalidate that queued bulk-start request.
         with self._lock:
             startup_generation = self._shutdown_generation
-            if self._shutdown_active:
-                identities = ()
-            else:
-                identities = tuple(self._identities.values())
+            identities = tuple(self._identities.values())
+            shutdown_active = self._shutdown_active
         results: dict[ProviderIdentity, str] = {}
+        if shutdown_active:
+            # Return an explicit outcome for every registered provider. An
+            # empty result used to make a fenced startup indistinguishable
+            # from a registry with no providers, hiding the reason no work ran.
+            return {identity: "failed:RegistryShuttingDown" for identity in identities}
         for identity in identities:
             try:
                 self._lifecycle_operation(
