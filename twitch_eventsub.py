@@ -2768,6 +2768,7 @@ class TwitchEventSubWebSocketClient:
         # so they cannot observe a new generation paired with stale session data.
         with self._status_lock:
             self._session_generation += 1
+            session_generation = self._session_generation
             self._session_id = session_id
             self._session_ready = False
             # Invalidate the previous session before attempting any work. Even
@@ -2932,7 +2933,9 @@ class TwitchEventSubWebSocketClient:
                     "reason": self.broadcaster_subscriptions_error,
                 }
         with self._status_lock:
-            if (self._session_id == session_id and not self._stop.is_set()):
+            if (self._session_id == session_id
+                    and self._session_generation == session_generation
+                    and not self._stop.is_set()):
                 self._session_ready = True
         return result
 
