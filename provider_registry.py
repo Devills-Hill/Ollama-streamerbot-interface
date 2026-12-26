@@ -347,7 +347,20 @@ class ProviderRegistry:
                 adapter = self._adapters.get(key)
                 if adapter is None:
                     return False
-                health_state = self._health[key].get("state")
+                health = self._health[key]
+                health_state = health.get("state")
+                last_operation = health.get("last_operation")
+            # A registry-wide shutdown may have completed while this
+            # unregister waited for the account lifecycle lock. Do not invoke
+            # provider teardown a second time when that exact completed
+            # disconnect is independently confirmed by the adapter.
+            teardown_already_confirmed = False
+            if (disconnect and health_state == ProviderLifecycleState.REGISTERED.value
+                    and last_operation == "disconnect"):
+                try:
+                    teardown_already_confirmed = getattr(adapter, "is_connected", None) is False
+                except BaseException:
+                    teardown_already_confirmed = False
             if not disconnect:
                 # Skipping the adapter shutdown hook is safe only when the
                 # registry already records a terminal registered state and the
@@ -368,7 +381,7 @@ class ProviderRegistry:
             # reports a failure, keep its identity and lifecycle lock so the
             # caller can inspect it and retry shutdown instead of orphaning a
             # potentially live adapter.
-            if disconnect:
+            if disconnect and not teardown_already_confirmed:
                 with self._lock:
                     if self._adapters.get(key) is adapter:
                         health = self._health[key]
