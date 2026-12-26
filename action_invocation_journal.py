@@ -7,6 +7,7 @@ occurred before the crash became observable.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import stat
