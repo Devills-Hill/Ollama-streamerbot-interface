@@ -21,6 +21,7 @@ from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
 from twitch_http import read_bounded_json
+from twitch_redemption_status import TwitchRedemptionStatusStore
 
 SUBSCRIPTIONS_URL = "https://api.twitch.tv/helix/subscriptions"
 FOLLOWERS_URL = "https://api.twitch.tv/helix/channels/followers"
@@ -276,12 +277,16 @@ class NativeTwitchProviderAdapter:
         chat_sender=None,
         moderation_oauth_client=None,
         moderation_client=None,
+        redemption_status_store=None,
     ):
         if not isinstance(broadcaster_user_id, str) or not broadcaster_user_id.strip() or len(broadcaster_user_id) > 256:
             raise ValueError("A verified Twitch broadcaster user ID is required.")
         if not callable(on_event):
             raise ValueError("A normalized event callback is required.")
         self.data_dir = data_dir
+        self._redemption_status_store = redemption_status_store or TwitchRedemptionStatusStore(
+            Path(data_dir) / "twitch_redemption_status.json"
+        )
         self.broadcaster_user_id = broadcaster_user_id.strip()
         self.on_event = on_event
         self.on_status = on_status or (lambda _state, _detail="": None)
@@ -326,6 +331,21 @@ class NativeTwitchProviderAdapter:
                 or event.account_id != self.broadcaster_user_id
                 or event.channel_id != self.broadcaster_user_id):
             return
+        if event.event_type == "channel.reward_redemption_update":
+            data = event.data if isinstance(event.data, dict) else {}
+            reward = data.get("reward")
+            if not isinstance(reward, dict):
+                raise ValueError("Twitch redemption update is missing its reward identity.")
+            result = self._redemption_status_store.apply_update(
+                broadcaster_id=self.broadcaster_user_id,
+                redemption_id=data.get("redemption_id"),
+                reward_id=reward.get("id"),
+                status=data.get("status"),
+                delivery_id=event.delivery_id,
+                updated_at=event.occurred_at or "",
+            )
+            if result == "duplicate":
+                return
         self.on_event(event)
 
     @property
