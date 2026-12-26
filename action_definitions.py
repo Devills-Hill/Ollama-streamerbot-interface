@@ -19,6 +19,7 @@ from typing import Any
 ACTION_STORE_SCHEMA_VERSION = 1
 MAX_ACTIONS = 2000
 MAX_ACTION_STORE_BACKUP_BYTES = 40 * 1024 * 1024
+MAX_ACTION_STORE_FILE_BYTES = 64 * 1024 * 1024
 MAX_ACTION_GROUP_PACKAGE_BYTES = 2 * 1024 * 1024
 MAX_TRIGGERS_PER_ACTION = 64
 MAX_SUBACTIONS_PER_ACTION = 500
@@ -1298,9 +1299,17 @@ class ActionDefinitionStore:
 
     def _read(self) -> dict[str, Any]:
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            with self.path.open("rb") as handle:
+                encoded = handle.read(MAX_ACTION_STORE_FILE_BYTES + 1)
+            if len(encoded) > MAX_ACTION_STORE_FILE_BYTES:
+                raise ValueError("Stored action definitions exceed the supported 64 MiB file size.")
+            raw = json.loads(encoded.decode("utf-8"))
         except FileNotFoundError:
             return {"schema_version": ACTION_STORE_SCHEMA_VERSION, "revision": 0, "actions": []}
+        except ValueError as exc:
+            if "64 MiB" in str(exc):
+                raise
+            raise ValueError("Stored action definitions are unreadable.") from exc
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("Stored action definitions are unreadable.") from exc
         if (not isinstance(raw, dict) or raw.get("schema_version") != ACTION_STORE_SCHEMA_VERSION
