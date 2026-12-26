@@ -6384,3 +6384,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — File-trigger queue-admission lifecycle fences
 - File-watcher and file-tail trigger schedulers now serialize their final runtime-generation check and queue submission against Stop. Shutdown waits for any already-started admission and prevents a retired generation from submitting afterward. Added focused concurrency regressions for both schedulers; tests not executed.
+
+
+## 2026-12-26 — Runtime authorization recheck at queue admission
+- Native Action submissions now re-evaluate the safety interlock while holding the scheduler admission lock, immediately before queue insertion. This closes the gap between initial authorization/context preparation and actual admission. Added a focused revocation regression; tests not executed.
