@@ -932,3 +932,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 native Twitch chat-command actor identity:** command profile lookup remains scoped to the verified broadcaster account, and admission now rejects missing/malformed actor IDs or unrecognized/unbounded role lists before permission and per-user cooldown evaluation. No Core event shape change. Implemented; tests remain deferred.
 
+
+**2026-12-26 native Twitch command permission provenance:** chat role-based permission checks now require an active native Twitch connection, the configured broadcaster account, and a valid actor ID/role set. Stale, disconnected, preview and cross-account contexts fail closed. Reward permissions remain resolved through authenticated Helix lookups. Implemented; verification deferred.
+
