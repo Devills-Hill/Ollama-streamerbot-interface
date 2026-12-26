@@ -753,3 +753,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 compatibility callback shutdown boundary:** generation-less compatibility-provider events are now rejected whenever runtime stop has begun. This closes a late-disconnect callback path that could enqueue after the shutdown queue drain and leak an old event into a later session. Native generation-bound admission remains unchanged. Regression added; tests remain deferred. No core trigger event contract changed.
+
+
+**2026-12-26 Streamer.bot transport shutdown confirmation:** clearing the connection's readiness flag is no longer treated as proof that its worker exited. `stop()` now reports a bounded-join timeout as a lifecycle failure, causing the provider registry to retain ownership for retry rather than unregistering a still-running WebSocket worker. Regression coverage added; tests remain deferred. No Core event shape changed.

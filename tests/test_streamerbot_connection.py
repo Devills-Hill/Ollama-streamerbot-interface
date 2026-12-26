@@ -152,6 +152,27 @@ class StreamerBotConnectionTests(unittest.TestCase):
             "data": {"message": "hello"},
         })
 
+    def test_stop_reports_worker_that_exceeds_shutdown_timeout(self):
+        connection = self.make_connection()
+
+        class StuckWorker:
+            def __init__(self):
+                self.joined_with = None
+
+            def join(self, timeout=None):
+                self.joined_with = timeout
+
+            def is_alive(self):
+                return True
+
+        worker = StuckWorker()
+        connection._thread = worker
+        with self.assertRaisesRegex(RuntimeError, "worker is still shutting down"):
+            connection.stop(timeout=0.01)
+        self.assertEqual(worker.joined_with, 0.01)
+        self.assertTrue(connection.stop_event.is_set())
+        self.assertFalse(connection.connected.is_set())
+
     def test_status_callback_failure_does_not_escape_stop(self):
         def broken_status(_status):
             raise RuntimeError("status callback failure")

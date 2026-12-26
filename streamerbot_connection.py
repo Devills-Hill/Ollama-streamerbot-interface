@@ -142,6 +142,14 @@ class StreamerBotConnection:
                 pass
         if thread and thread is not threading.current_thread():
             thread.join(timeout=max(0.0, timeout))
+        if thread is not None and thread.is_alive():
+            # Clearing the public connected flag only stops new work; it does
+            # not prove the transport worker has released its socket/resources.
+            # Raise so ProviderRegistry retains ownership and a later Stop can
+            # retry instead of unregistering a still-running transport.
+            raise RuntimeError(
+                "Streamer.bot connection worker is still shutting down; retry Stop shortly."
+            )
 
     def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None) -> None:
         with self._send_lock:
