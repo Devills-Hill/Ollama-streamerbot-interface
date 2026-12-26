@@ -79,7 +79,8 @@ class ActionQueueScheduler:
         # Rotate queue priority so busy early queues cannot monopolize workers.
         self._queue_order: deque[str] = deque([DEFAULT_QUEUE_ID])
         self._jobs: dict[str, _Job] = {}
-        # Idempotency is deliberately process-local: durable restart replay remains disabled.
+        # Fast lookup for live jobs; the invocation journal is authoritative across
+        # process restarts and retains keyed admission tombstones after jobs are pruned.
         self._idempotency_keys: dict[str, str] = {}
         self._stopping = False
         self._drain_on_shutdown = False
