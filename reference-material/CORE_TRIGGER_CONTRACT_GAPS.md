@@ -711,3 +711,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 P0 deployment inventory follow-up — implemented, untested:** the Docker startup import inventory now preserves shell-form COPY source operands beginning with `--` when they occur after the leading option prefix. This is deployment/source-inventory hardening only and does not change Core trigger contracts. Regression and fixture correction are recorded in the roadmap; no tests or image build were run. P0 acceptance remains pending.
+
+
+**2026-12-26 P0 deployment inventory wildcard COPY follow-up — implemented, untested:** Docker startup import inventory now recognizes wildcard COPY source patterns when checking whether local Python modules are included. This is deployment tooling only; Core trigger contracts are unchanged. Regression and fixture correction are recorded in the roadmap. No tests or image builds were run.
