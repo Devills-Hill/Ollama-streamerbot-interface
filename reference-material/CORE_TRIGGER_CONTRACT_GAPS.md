@@ -1189,3 +1189,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 Independent custom comparison:** Added separate comparison start/end dates for EventSub recovery history. The second inclusive date window can be chosen independently of the primary range and reports totals, rates, average valid duration and differences against the primary period.
+
+
+**2026-12-26 Comparison export:** Added CSV and JSON downloads for the primary and independently selected EventSub recovery periods. Includes date boundaries, outcome totals/rates, average valid duration and sample count; JSON captures active history filters and both date windows.
