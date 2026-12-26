@@ -258,8 +258,7 @@ class TwitchRedemptionStatusStore:
         if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
                 or type(status) is not str or status not in _STATUSES - {"unfulfilled"}):
             raise ValueError("Confirmed redemption state is invalid.")
-        if (type(updated_at) is not str or len(updated_at) > 64
-                or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in updated_at)):
+        if not self._valid_timestamp(updated_at):
             raise ValueError("Confirmed redemption timestamp is invalid.")
         key = broadcaster_id + ":" + redemption_id
         with self._guard():
