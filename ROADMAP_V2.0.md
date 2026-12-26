@@ -6498,3 +6498,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Native Actions Core scope executor
 - Added an opt-in Core Set Argument executor that mutates only the current invocation's bounded typed argument scope, validates its exact configuration shape, and fails closed on cancellation or invalid values. The default registry remains inert; applications must explicitly register it. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-27 — Membership group management and operator input results
+- Added native membership group list/create/rename/delete executors with safety-gated mutations and structured, bounded results (group identifiers, names and member counts only; no member identities are exposed).
+- Successful operator input now publishes its typed answer as the step result while preserving the existing variable outputs; timeout, dismissal and cancellation paths do not publish an answer result.
+- Added focused service regressions for membership lifecycle/listing and successful operator input. Tests not executed in this connector-only session.
