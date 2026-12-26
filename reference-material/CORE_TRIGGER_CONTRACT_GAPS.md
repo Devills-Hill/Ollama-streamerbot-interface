@@ -492,3 +492,6 @@ The archived Core reference defines a selected Commands parameter and seven valu
 
 
 **2026-12-26 P3 backup archive size-cap compatibility adjustment — implemented, untested:** the compressed-size cap now budgets up to three tar header blocks per file (including extended/PAX metadata) plus fixed trailer/manifest overhead, avoiding an unnecessarily tight one-header-per-entry assumption while retaining a finite input bound. Code commit: `d0e6a3346e302fb290885c8b438790fe3358313b`.
+
+
+**2026-12-26 P3 backup archive publication durability — implemented, untested:** `create_backup()` now fsyncs the completed temporary archive inode before publishing it with atomic replacement, then fsyncs the backup directory so the final filename is included in the durability boundary. If the directory cannot be opened/synced after replacement, the operation reports an explicit ambiguous-publication error and instructs the caller to reload the backup list before retrying; it does not claim the archive was absent. Pre-publication failures still remove the temporary file. No tests/builds/compilation/browser checks were run. Code commit: `8b8e9dc567facb5799816a9dfad63a9613812116`.
