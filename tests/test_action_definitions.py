@@ -83,6 +83,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"name": "count", "variable_name": "savedCount"}},
             {"id": "get-argument", "type": "core.arguments.get-argument", "enabled": True,
              "config": {"name": "viewer", "variable_name": "savedViewer"}},
+            {"id": "clear-arguments", "type": "core.arguments.clear-arguments", "enabled": True,
+             "config": {}},
             {"id": "set-variable", "type": "core.variables.set", "enabled": True,
              "config": {"name": "greeting", "value": "hello"}},
             {"id": "increment-variable", "type": "core.variables.increment", "enabled": True,
