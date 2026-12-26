@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import json
+import hashlib
 import math
 import os
 import random
@@ -2392,8 +2393,21 @@ class NativeActionService:
             try:
                 if action is None:
                     raise KeyError("Matched native action disappeared from its definition snapshot.")
+                delivery_key = event.deduplication_key
+                idempotency_key = None
+                if delivery_key is not None:
+                    # The scheduler's invocation journal retains admission
+                    # tombstones across process restarts. Hash the provider-scoped
+                    # delivery identity together with the action ID into its
+                    # bounded, opaque idempotency-key format.
+                    identity = json.dumps(
+                        [delivery_key, action_id], ensure_ascii=False,
+                        separators=(",", ":"),
+                    ).encode("utf-8")
+                    idempotency_key = hashlib.sha256(identity).hexdigest()
                 job_id = self._submit_definition(
                     action, safety_check=safety_check, context=context,
+                    idempotency_key=idempotency_key,
                 )
                 job_ids.append(job_id)
                 admitted = True
