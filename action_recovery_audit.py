@@ -394,7 +394,7 @@ class RecoveryAuditAnchorStore:
             active = self._active_fingerprint()
             evidence = {"status": "not_present"}
             if active["exists"]:
-                evidence = preserve_unavailable_anchor_evidence(self.path)
+                evidence = preserve_unavailable_anchor_evidence(self.path, evidence_key=preview_id)
                 if evidence.get("status") != "preserved":
                     raise OSError("Active anchor evidence could not be durably preserved.")
             # Preserve the externally verified checkpoint in rotation history
@@ -972,32 +972,27 @@ class RecoveryAuditArchiveRecovery:
                     "evidence": evidence, "restart_required": True, "replayed": False}
 
 
-def preserve_unavailable_anchor_evidence(path: str | Path) -> dict:
-    """Preserve a bounded damaged anchor without modifying or following its source."""
+def preserve_unavailable_anchor_evidence(path: str | Path, evidence_key: str | None = None) -> dict:
+    """Preserve a bounded damaged anchor; an evidence key makes retries idempotent."""
     source = Path(path)
     directory = source.parent / "recovery-audit-anchor-recovery"
-    destination = None
+    temporary_name = None
     try:
+        if evidence_key is not None and (not isinstance(evidence_key, str) or not re.fullmatch(r"[0-9a-f]{64}", evidence_key)):
+            raise ValueError("Anchor evidence idempotency key is invalid.")
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        directory_fd = os.open(
-            directory,
-            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
-        )
+        directory_fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
         try:
             directory_info = os.fstat(directory_fd)
-            if not stat.S_ISDIR(directory_info.st_mode) or (
-                os.name == "posix" and stat.S_IMODE(directory_info.st_mode) & 0o077
-            ):
-                raise PermissionError("Anchor evidence directory is not private.")
+            if (not stat.S_ISDIR(directory_info.st_mode)
+                    or (os.name == "posix" and (directory_info.st_uid != os.geteuid() or stat.S_IMODE(directory_info.st_mode) & 0o077))):
+                raise PermissionError("Anchor evidence directory ownership or permissions are unsafe.")
             source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
             try:
                 before = os.fstat(source_fd)
-                if (not stat.S_ISREG(before.st_mode) or before.st_size > 8192
-                        or before.st_nlink != 1
+                if (not stat.S_ISREG(before.st_mode) or before.st_size > 8192 or before.st_nlink != 1
                         or (os.name == "posix" and (before.st_uid != os.geteuid() or stat.S_IMODE(before.st_mode) & 0o077))):
                     raise ValueError("Anchor source is not a private, owned, bounded regular file.")
-                if os.name == "posix" and stat.S_IMODE(before.st_mode) & 0o077:
-                    raise PermissionError("Anchor source permissions are unsafe.")
                 chunks = []
                 remaining = 8193
                 while remaining:
@@ -1007,10 +1002,7 @@ def preserve_unavailable_anchor_evidence(path: str | Path) -> dict:
                     chunks.append(chunk)
                     remaining -= len(chunk)
                 after = os.fstat(source_fd)
-                identity = lambda item: (
-                    item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns,
-                    item.st_ctime_ns, stat.S_IMODE(item.st_mode),
-                )
+                identity = lambda item: (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns, stat.S_IMODE(item.st_mode))
                 if identity(before) != identity(after):
                     raise OSError("Anchor source changed during preservation.")
                 payload = b"".join(chunks)
@@ -1019,41 +1011,81 @@ def preserve_unavailable_anchor_evidence(path: str | Path) -> dict:
             finally:
                 os.close(source_fd)
 
-            name = (
-                "recovery-audit-anchor-" +
-                datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" +
-                os.urandom(8).hex() + ".evidence"
-            )
-            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-            evidence_fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
-            destination = name
+            digest = hashlib.sha256(payload).hexdigest()
+            if evidence_key is None:
+                name = ("recovery-audit-anchor-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+                        + "-" + os.urandom(8).hex() + ".evidence")
+            else:
+                name = "recovery-audit-anchor-" + evidence_key + "-" + digest + ".evidence"
+
+            def verify_existing() -> bool:
+                try:
+                    existing_fd = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=directory_fd)
+                except FileNotFoundError:
+                    return False
+                try:
+                    info = os.fstat(existing_fd)
+                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != len(payload)
+                            or (os.name == "posix" and (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
+                        raise OSError("Existing recovery evidence has unsafe metadata.")
+                    existing_chunks = []
+                    while True:
+                        chunk = os.read(existing_fd, 4096)
+                        if not chunk:
+                            break
+                        existing_chunks.append(chunk)
+                    existing_payload = b"".join(existing_chunks)
+                    after_info = os.fstat(existing_fd)
+                    if (len(existing_payload) != info.st_size or hashlib.sha256(existing_payload).hexdigest() != digest
+                            or existing_payload != payload
+                            or (after_info.st_dev, after_info.st_ino, after_info.st_size, after_info.st_mtime_ns, after_info.st_ctime_ns)
+                            != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)):
+                        raise OSError("Existing recovery evidence does not match the source anchor.")
+                    return True
+                finally:
+                    os.close(existing_fd)
+
+            if verify_existing():
+                return {"status": "preserved", "filename": name, "size_bytes": len(payload),
+                        "sha256": digest, "source_unchanged": True, "already_preserved": True}
+
+            temporary_name = ".anchor-evidence-" + os.urandom(12).hex() + ".tmp"
+            temp_fd = os.open(temporary_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=directory_fd)
             try:
                 view = memoryview(payload)
                 while view:
-                    written = os.write(evidence_fd, view)
+                    written = os.write(temp_fd, view)
                     if written <= 0:
                         raise OSError("Anchor evidence copy was incomplete.")
                     view = view[written:]
-                os.fsync(evidence_fd)
+                os.fsync(temp_fd)
             finally:
-                os.close(evidence_fd)
+                os.close(temp_fd)
+            # Hard-link publication is atomic and refuses to replace an existing evidence record.
+            try:
+                os.link(temporary_name, name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd, follow_symlinks=False)
+            except FileExistsError:
+                if not verify_existing():
+                    raise OSError("Evidence destination appeared but could not be verified.")
             os.fsync(directory_fd)
+            os.unlink(temporary_name, dir_fd=directory_fd)
+            temporary_name = None
+            os.fsync(directory_fd)
+            return {"status": "preserved", "filename": name, "size_bytes": len(payload),
+                    "sha256": digest, "source_unchanged": True, "already_preserved": False}
         finally:
+            if temporary_name is not None:
+                try:
+                    os.unlink(temporary_name, dir_fd=directory_fd)
+                except OSError:
+                    pass
             os.close(directory_fd)
-        return {
-            "status": "preserved", "filename": name, "size_bytes": len(payload),
-            "sha256": hashlib.sha256(payload).hexdigest(), "source_unchanged": True,
-        }
     except FileNotFoundError:
         return {"status": "not_present", "source_unchanged": True}
     except Exception as exc:
-        if destination is not None:
-            try:
-                (directory / destination).unlink()
-            except OSError:
-                pass
         category = "source_unsafe" if isinstance(exc, (ValueError, PermissionError)) else "preservation_failed"
         return {"status": "not_preserved", "category": category, "source_unchanged": True}
+
 
 
 def _parse_anchor_timestamp(value: str) -> datetime:
