@@ -28,6 +28,42 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_queued_streamerbot_event_is_checked_against_committed_subscriptions(self):
+        runtime = self.make_runtime()
+        connection = Mock()
+        connection._subscription_lock = threading.RLock()
+        connection.subscriptions = {"Twitch": ["ChatMessage"]}
+        runtime.connection = connection
+        event = {"source": "Twitch", "type": "StreamOnline", "data": {}}
+        with patch.object(runtime, "_handle_event") as handler:
+            self.assertFalse(runtime._handle_queued_compatibility_event(event, runtime.session_generation))
+            handler.assert_not_called()
+        self.assertEqual(runtime._dropped_events, 1)
+
+    def test_queued_streamerbot_event_waits_for_subscription_update_ack(self):
+        runtime = self.make_runtime()
+        connection = Mock()
+        connection._subscription_lock = threading.RLock()
+        connection.subscriptions = {"Twitch": ["ChatMessage", "StreamOnline"]}
+        runtime.connection = connection
+        event = {"source": "Twitch", "type": "StreamOnline", "data": {}}
+        entered = threading.Event()
+        completed = threading.Event()
+        result = []
+        def consume():
+            entered.set()
+            result.append(runtime._handle_queued_compatibility_event(event, runtime.session_generation))
+            completed.set()
+        with connection._subscription_lock:
+            worker = threading.Thread(target=consume)
+            worker.start()
+            self.assertTrue(entered.wait(1))
+            connection.subscriptions = {"Twitch": ["ChatMessage"]}
+        worker.join(1)
+        self.assertTrue(completed.is_set())
+        self.assertEqual(result, [False])
+        self.assertEqual(runtime._dropped_events, 1)
+
     def test_native_fixed_template_handler_uses_safe_rendering_and_output_boundary(self):
         from command_redeem_queue import DispatchEnvelope
         from provider_contracts import DeliveryResult, OutboundMessage
