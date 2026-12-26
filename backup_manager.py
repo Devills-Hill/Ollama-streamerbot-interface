@@ -871,7 +871,10 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     os.rmdir(rollback_name, dir_fd=data_fd)
                     os.rmdir(stage_name, dir_fd=data_fd)
                     os.fsync(data_fd)
-                except OSError as cleanup_error:
+                except Exception as cleanup_error:
+                    # Identity checks and bounded-cleanup guards can fail with
+                    # RuntimeError as well as filesystem OSError. Once committed,
+                    # every cleanup failure has the same ambiguous-recovery status.
                     raise RuntimeError(
                         "Restore committed, but transaction cleanup or its durability "
                         "could not be confirmed. Inspect the restore and recovery directories "
