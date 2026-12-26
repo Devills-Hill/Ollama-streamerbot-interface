@@ -6204,11 +6204,11 @@ void initialiseDashboardAccess();
       if(!["points.get","points.user_multiplier.get","points.reset","points.delete"].includes(step.type))row.append(make("label",step.type==="points.check"?"Required amount (integer or %variable%)":"Amount (integer or %variable%)"),amount);
       row.append(make("label","Output variable"),variable);
       const breakOnFailure=make("input");breakOnFailure.type="checkbox";breakOnFailure.checked=step.config.break_on_failure!==false;
-      if(step.type==="points.check")row.append(make("label","Break action when points are insufficient"),breakOnFailure);
+      if(["points.check","points.spend"].includes(step.type))row.append(make("label",step.type==="points.spend"?"Break action when points cannot be spent":"Break action when points are insufficient"),breakOnFailure);
       readStepConfig=()=>{const result={definition_id:definition.value,variable_name:variable.value};
        if(platform.value.trim())result.platform=platform.value.trim();if(user.value.trim())result.user_id=user.value.trim();
        if(!["points.get","points.user_multiplier.get","points.reset","points.delete"].includes(step.type))result.amount=/^-?\\d+$/.test(amount.value.trim())?Number(amount.value):amount.value;
-       if(step.type==="points.check")result.break_on_failure=breakOnFailure.checked;
+       if(["points.check","points.spend"].includes(step.type))result.break_on_failure=breakOnFailure.checked;
        return result};
      }else if(step.type==="points.transfer"){
       const definition=make("input");definition.maxLength=64;definition.value=step.config.definition_id||"";
