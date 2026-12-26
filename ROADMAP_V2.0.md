@@ -5429,3 +5429,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS vendor-event identity validation
 - Vendor-event triggers now require both a valid vendor name and event type in the incoming OBS event, even when the trigger has no optional identity filters.
 - Configured OBS identity fields reject blank, oversized, control-character and surrogate-containing values. Added positive, malformed-payload and mismatch regression cases. Tests not run.
+
+
+## 2026-12-26 — OBS scene-change context validation
+- Native scene-change triggers now require a valid current scene name and reject malformed optional previous-scene names before dispatch.
+- Scene filters continue to match the current scene exactly. Added regression coverage for missing, blank, control-character, surrogate and oversized scene context. Tests not run.
