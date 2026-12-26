@@ -929,3 +929,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 P1 native Twitch command-trigger grammar alignment — implemented, untested:** command/redeem dispatch admits only bang-prefixed ASCII command names (`![A-Za-z0-9_-]{1,120}`) and resolves them against account-scoped saved command profiles. Native Actions `chat.command` matching previously accepted arbitrary first tokens and command labels outside that grammar, so a trigger could fire for text that the command pipeline would reject. The shared router now validates both configured labels and incoming first tokens against the same grammar while retaining configured case-sensitivity behavior. Focused regression cases were added; no tests/builds/compilation/browser/live-provider checks were run.
+
+**2026-12-26 native Twitch chat-command actor identity:** command profile lookup remains scoped to the verified broadcaster account, and admission now rejects missing/malformed actor IDs or unrecognized/unbounded role lists before permission and per-user cooldown evaluation. No Core event shape change. Implemented; tests remain deferred.
+
