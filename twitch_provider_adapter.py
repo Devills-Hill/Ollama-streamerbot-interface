@@ -1360,7 +1360,7 @@ class NativeTwitchProviderAdapter:
         response = requests.request(
             "DELETE", "https://api.twitch.tv/helix/channel_points/custom_rewards",
             params={"broadcaster_id": self.broadcaster_user_id, "id": reward_id},
-            headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+            headers={"Authorization": "Bearer " + token,
                      "Client-Id": credentials["client_id"]},
             timeout=(5, 15), stream=True,
         )
