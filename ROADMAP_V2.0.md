@@ -5285,3 +5285,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - After Helix confirms a fulfillment/cancellation response with matching redemption and reward IDs, persist the terminal status into the local redemption ledger. Existing records retain reward identity; confirmed historical records can be recovered into the ledger.
 - Validate broadcaster scope snapshots strictly and translate HTTP timeout/transport failures into the API's safe connection-error path, explicitly warning that mutation outcomes may be unknown.
 - Added focused store and adapter regression tests for persistence, duplicate confirmations, reward reassignment, malformed scopes and transport timeouts. Tests not run.
+- Extended the redemption mutation failure path to handle interrupted streamed acknowledgements and added a regression test; the API explicitly treats the result as potentially unknown rather than retrying the mutation.
