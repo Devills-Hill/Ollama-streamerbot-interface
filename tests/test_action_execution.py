@@ -74,6 +74,28 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.NOT_ENABLED)
         self.assertEqual(calls, [])
 
+    def test_runtime_authorization_revocation_stops_before_next_step(self):
+        registry = SubActionExecutorRegistry()
+        calls = []
+        authorization = {"allowed": True}
+
+        def revoke(config, context, cancellation):
+            calls.append("first")
+            authorization["allowed"] = False
+
+        registry.register("test.revoke", revoke)
+        registry.register("test.after", lambda config, context, cancel: calls.append("after"))
+        result = ActionExecutionEngine(registry).execute(
+            action([step("revoke", "test.revoke"), step("after", "test.after")]),
+            context=ExecutionContext(metadata={
+                "_native_action_safety_check": lambda: authorization["allowed"],
+            }),
+        )
+
+        self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
+        self.assertEqual(calls, ["first"])
+        self.assertEqual(result.error, "Runtime authorization was revoked.")
+
     def test_executor_failure_stops_following_steps_and_is_sanitized(self):
         registry = SubActionExecutorRegistry()
         calls = []
