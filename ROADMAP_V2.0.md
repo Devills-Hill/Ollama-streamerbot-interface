@@ -5540,3 +5540,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Optional Twitch subscription recovery ownership
 - Optional EventSub recovery now claims per-event `running` state before provider reconciliation, preventing manual retries from replacing an in-flight attempt. Recovery records and status updates are committed only while the captured session ID and generation still own the active session.
 - The optional subscription projection itself now checks the expected generation before publishing provider results, closing the stale-worker write path. Added regression tests for in-flight manual retry and replacement-session fencing. Tests not run.
+
+## 2026-12-26 — Optional Twitch recovery exception handling
+- Optional subscription recovery now converts provider exceptions into bounded per-event failure outcomes and continues through normal retry/backoff bookkeeping, ensuring claimed events cannot remain stuck in `running`. Diagnostics retain only the exception class, not provider error text.
+- Added regression coverage for retry scheduling, status publication, recovery history and secret-free error reporting. Tests not run.
