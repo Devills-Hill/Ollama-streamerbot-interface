@@ -1012,6 +1012,7 @@ function renderNativeTwitchEventSub(runtime){
  if(retryRequired)retryRequired.disabled=required.status!=="unavailable"||data.state!=="connected";
  state.className="status "+(data.state==="connected"?"ok":(["authorization_error","authorization_revoked","stopped"].includes(data.state)?"bad":"loading"));
  const families=data.optional_subscription_status&&typeof data.optional_subscription_status==="object"?data.optional_subscription_status:{};
+ const retryDetails=data.optional_subscription_retry_details&&typeof data.optional_subscription_retry_details==="object"?data.optional_subscription_retry_details:{};
  const fragments=document.createDocumentFragment();let unavailable=0;
  Object.keys(families).sort().slice(0,32).forEach(family=>{
   const item=families[family];if(!item||typeof item!=="object")return;
@@ -1022,16 +1023,17 @@ function renderNativeTwitchEventSub(runtime){
   const events=item.events&&typeof item.events==="object"?item.events:{};
   Object.keys(events).sort().slice(0,64).forEach(type=>{
    const event=events[type];if(!event||typeof event!=="object")return;
+   const retryInfo=retryDetails[family+":"+type]&&typeof retryDetails[family+":"+type]==="object"?retryDetails[family+":"+type]:null;
    const row=document.createElement("div");row.className="row";row.style.justifyContent="space-between";row.style.marginTop="8px";
-   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"");row.appendChild(detail);
+   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · "+(Number(retryInfo.next_retry_in)||0).toFixed(1)+"s · attempt "+(Number(retryInfo.attempts)||0):"");row.appendChild(detail);
    if(event.status==="unavailable"){
     unavailable++;
-    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry";button.dataset.eventsubRetry="event";button.dataset.family=family;button.dataset.eventType=type;button.title="Schedule an immediate retry for "+type+" without disconnecting Twitch.";row.appendChild(button);
+    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry";button.dataset.eventsubRetry="event";button.dataset.family=family;button.dataset.eventType=type;button.disabled=data.state!=="connected";button.title="Schedule an immediate retry for "+type+" without disconnecting Twitch.";row.appendChild(button);
    }
    card.appendChild(row);
   });
   if(item.status!=="enabled"){
-   const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry unavailable in family";button.dataset.eventsubRetry="family";button.dataset.family=family;button.style.marginTop="10px";card.appendChild(button);
+   const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry unavailable in family";button.dataset.eventsubRetry="family";button.dataset.family=family;button.disabled=data.state!=="connected";button.style.marginTop="10px";card.appendChild(button);
   }
   fragments.appendChild(card);
  });
