@@ -4,6 +4,7 @@ import unittest
 import threading
 import websocket
 import requests
+from unittest.mock import patch
 from twitch_user_oauth import TwitchUserOAuthTransientError
 
 from twitch_eventsub import (
@@ -1958,6 +1959,31 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
             self.client._handle_frame(frame)
         self.assertEqual(raised.exception.url, url)
 
+
+
+class TwitchEventSubRequiredContractPublicationTests(unittest.TestCase):
+    def test_stale_session_cannot_publish_required_chat_spec(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda _event: True,
+        )
+
+        def build_and_replace(**_kwargs):
+            with client._status_lock:
+                client._session_id = "replacement-session"
+                client._session_generation += 1
+                client._required_chat_spec = {"type": "replacement-contract"}
+            return {
+                "type": "channel.chat.message", "version": "1",
+                "condition": {"broadcaster_user_id": "channel-1", "user_id": "bot-1"},
+                "transport": {"method": "websocket", "session_id": "old-session"},
+            }
+
+        with patch("twitch_eventsub.build_chat_message_subscription", side_effect=build_and_replace):
+            result = client._subscribe("old-session")
+        self.assertEqual(result, {})
+        self.assertEqual(client._required_chat_spec, {"type": "replacement-contract"})
+        self.assertFalse(client._session_ready)
 
 
 class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
