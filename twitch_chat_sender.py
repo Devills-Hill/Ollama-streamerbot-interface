@@ -78,6 +78,12 @@ class TwitchChatSender:
             # surface a safe terminal result instead of leaking storage errors.
             return DeliveryResult("twitch", "twitch", "permanent_failure",
                                   detail="Twitch bot authorization storage is unavailable or invalid.")
+        except Exception:
+            # Unexpected provider/store failures are also contained at this
+            # pre-send boundary. No chat request has been attempted, and
+            # internal exception details must never escape into delivery logs.
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Twitch bot authorization could not be validated.")
         try:
             response = self.session.post(
                 SEND_CHAT_URL,
