@@ -3810,10 +3810,14 @@ class Handler(BaseHTTPRequestHandler):
                     )
                     if result.get("reason") == "session_not_active":
                         self.send_json(409, {"error": "Native Twitch EventSub session is not connected.", **result})
+                    elif result.get("reason") == "required_chat_not_unavailable":
+                        self.send_json(409, {"error": "Required chat recovery is only available while the chat subscription is unavailable.", **result})
                     elif result.get("reason") == "unknown_family":
                         self.send_json(404, {"error": "Unknown optional EventSub family.", **result})
                     elif result.get("reason") == "invalid_event_type":
                         self.send_json(400, {"error": "Invalid optional EventSub event type.", **result})
+                    elif result.get("reason") == "recovery_unavailable":
+                        self.send_json(503, {"error": "Native Twitch EventSub recovery is unavailable.", **result})
                     else:
                         if result.get("scheduled", 0):
                             append_audit_event("twitch_eventsub_optional_retry_scheduled", {
