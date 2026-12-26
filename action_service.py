@@ -100,6 +100,7 @@ class NativeActionService:
         twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
         twitch_follower_count_lookup: Callable[..., Any] | None = None,
         twitch_latest_follower_lookup: Callable[..., Any] | None = None,
+        twitch_follow_age_lookup: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -173,6 +174,9 @@ class NativeActionService:
         if twitch_latest_follower_lookup is not None and not callable(twitch_latest_follower_lookup):
             raise ValueError("Twitch latest-follower lookup must be callable.")
         self.twitch_latest_follower_lookup = twitch_latest_follower_lookup
+        if twitch_follow_age_lookup is not None and not callable(twitch_follow_age_lookup):
+            raise ValueError("Twitch follow-age lookup must be callable.")
+        self.twitch_follow_age_lookup = twitch_follow_age_lookup
         self.timer_scheduler = NativeActionTimerScheduler(self.definitions, self.submit, active_check=lambda action_id: self.scheduler.is_action_active(action_id))
         self.file_tail_scheduler = NativeActionFileTailScheduler(self.definitions, self.file_root, self.submit)
 
@@ -1789,6 +1793,111 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch latest follower could not be resolved.")
             return None
 
+        def twitch_follow_age(config, context, cancellation):
+            """Resolve a target and publish deterministic Twitch follow-age outputs."""
+            if cancellation.is_set() or not callable(self.twitch_follow_age_lookup):
+                return StepExecutionOutcome("Native Twitch follow-age lookup is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch follower lookup.")
+            base = config.get("variable_name", "followAge")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    b = context.arguments.lookup("broadcaster_id")
+                    ch = context.arguments.lookup("channel_id")
+                    broadcaster_id = b.value if b.found else ch.value if ch.found else None
+                if not isinstance(broadcaster_id, str) or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None:
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                source = config.get("target_source", "invoking_user")
+                target = None
+                if source == "variable":
+                    found = context.variables.lookup(config.get("target_variable", "targetUser"))
+                    target = found.value if found.found else None
+                elif source == "input_token":
+                    for key in ("input", "input_text", "raw_input", "message"):
+                        found = context.arguments.lookup(key)
+                        if found.found and isinstance(found.value, str):
+                            text_value = found.value.strip()
+                            target = text_value.split()[0] if text_value else None
+                            break
+                else:
+                    actor = context.metadata.get("actor")
+                    if isinstance(actor, Mapping):
+                        target = actor.get("user_id") or actor.get("id") or actor.get("login") or actor.get("name")
+                    if target is None:
+                        for key in ("user_id", "user_login", "username", "user_name", "user"):
+                            found = context.arguments.lookup(key)
+                            if found.found and isinstance(found.value, str) and found.value.strip():
+                                target = found.value.strip()
+                                break
+                if isinstance(target, Mapping):
+                    target = target.get("user_id") or target.get("id") or target.get("login") or target.get("name")
+                if not isinstance(target, str) or not target.strip() or len(target.strip()) > 128:
+                    raise ValueError("A valid follow-age target is required.")
+                result = self.twitch_follow_age_lookup(broadcaster_id, target.strip().lstrip("@"))
+                if not isinstance(result, Mapping) or type(result.get("is_following")) is not bool:
+                    raise ValueError("Twitch follow-age response is invalid.")
+                values = {"isFollowing": result["is_following"], "userId": result.get("user_id", ""),
+                          "login": result.get("login", ""), "displayName": result.get("name", ""),
+                          "followedAt": result.get("followed_at") or ""}
+                if result["is_following"]:
+                    timestamp = result.get("followed_at")
+                    if not isinstance(timestamp, str) or len(timestamp) > 64:
+                        raise ValueError("Twitch follow timestamp is invalid.")
+                    followed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                    if followed.tzinfo is None:
+                        raise ValueError("Twitch follow timestamp must include a timezone.")
+                    now = datetime.now(followed.tzinfo)
+                    if followed > now:
+                        raise ValueError("Twitch follow timestamp is in the future.")
+                    total_seconds = int((now - followed).total_seconds())
+                    import calendar
+                    years = now.year - followed.year
+                    anniversary_day = min(followed.day, calendar.monthrange(followed.year + years, followed.month)[1])
+                    anniversary = followed.replace(year=followed.year + years, day=anniversary_day)
+                    if anniversary > now:
+                        years -= 1
+                        anniversary_day = min(followed.day, calendar.monthrange(followed.year + years, followed.month)[1])
+                        anniversary = followed.replace(year=followed.year + years, day=anniversary_day)
+                    months = (now.year - anniversary.year) * 12 + now.month - anniversary.month
+                    month_year = anniversary.year + (anniversary.month - 1 + months) // 12
+                    month_month = (anniversary.month - 1 + months) % 12 + 1
+                    month_day = min(anniversary.day, calendar.monthrange(month_year, month_month)[1])
+                    cursor = anniversary.replace(year=month_year, month=month_month, day=month_day)
+                    if cursor > now:
+                        months -= 1
+                        month_year = anniversary.year + (anniversary.month - 1 + months) // 12
+                        month_month = (anniversary.month - 1 + months) % 12 + 1
+                        month_day = min(anniversary.day, calendar.monthrange(month_year, month_month)[1])
+                        cursor = anniversary.replace(year=month_year, month=month_month, day=month_day)
+                    remainder = int((now - cursor).total_seconds())
+                    days, remainder = divmod(remainder, 86400)
+                    hours, remainder = divmod(remainder, 3600)
+                    minutes, seconds = divmod(remainder, 60)
+                    age = {"years": years, "months": months, "days": days, "hours": hours, "minutes": minutes, "seconds": seconds}
+                    values.update({"age": age, "totalDays": total_seconds // 86400,
+                        "totalMinutes": total_seconds // 60, "totalSeconds": total_seconds,
+                        "long": f"{years} years, {months} months, {days} days, {hours} hours, {minutes} minutes, {seconds} seconds",
+                        "short": f"{years}y {months}mo {days}d {hours}h {minutes}m {seconds}s"})
+                else:
+                    values.update({"age": {"years": 0, "months": 0, "days": 0, "hours": 0, "minutes": 0, "seconds": 0},
+                        "totalDays": 0, "totalMinutes": 0, "totalSeconds": 0, "long": "", "short": ""})
+                context.variables.set(base, values)
+                for key, value in values.items():
+                    context.variables.set(base + key[0].upper() + key[1:], value)
+                context.variables.set("isFollowing", values["isFollowing"])
+                context.variables.set("followAgeFound", True)
+            except PermissionError:
+                context.variables.set("followAgeFound", False)
+                return StepExecutionOutcome("Native Twitch follower lookup is disabled or unauthorized.")
+            except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
+                context.variables.set("followAgeFound", False)
+                return StepExecutionOutcome("Twitch follow age could not be resolved.")
+            return None
+
         def twitch_channel_info(config, context, cancellation):
             """Fetch public broadcaster channel metadata and publish execution-local outputs."""
             if cancellation.is_set() or not callable(self.twitch_channel_info_lookup):
@@ -1892,6 +2001,7 @@ class NativeActionService:
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
             ("twitch.channel.latest_follower", twitch_latest_follower),
+            ("twitch.channel.follow_age", twitch_follow_age),
             ("points.definition.create", points_define),
             ("points.definition.get", points_definition_get),
             ("points.definition.reset", points_definition_reset),
