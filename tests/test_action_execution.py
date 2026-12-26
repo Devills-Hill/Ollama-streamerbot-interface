@@ -450,6 +450,35 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_sort_orders_numbers_and_preserves_source(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [8, 2, 5]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("sort", "core.json.array-sort", {
+                "source_name": "items", "target_name": "sorted", "order": "ascending",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("items").value, [8, 2, 5])
+        self.assertEqual(context.lookup("sorted").value, [2, 5, 8])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "sorted",
+            "order": "ascending", "length": 3, "sorted": True,
+        })
+
+    def test_core_json_array_sort_rejects_mixed_values(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [1, "two"]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("sort", "core.json.array-sort", {
+                "source_name": "items", "target_name": "sorted", "order": "ascending",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("sorted").found)
+
     def test_core_json_array_reverse_copies_without_mutating_source(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
