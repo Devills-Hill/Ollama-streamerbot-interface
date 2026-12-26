@@ -1,3 +1,8 @@
+## 2026-12-26 — Dashboard operator review
+- Added a dedicated interrupted-invocation review panel using opaque references from the new API. Operators can refresh, select reviewed records and acknowledge them; the UI explicitly states that acknowledgement never replays work.
+- Browser displays only action/queue/timestamp metadata and acknowledgement state, not internal job IDs or provider delivery IDs.
+- UI verification/tests not run in this connected GitHub workflow.
+
 ## 2026-12-26 — Operator review API for interrupted Native Actions
 - Added a bounded review snapshot exposing only opaque SHA-256 references plus safe action/queue/timestamp metadata; raw job IDs and provider delivery identities stay private.
 - Added durable, idempotent acknowledgement by opaque reference and a local API endpoint for listing/acknowledging. Acknowledgement changes review metadata only and never replays work; audit records contain counts only.
