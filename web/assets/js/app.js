@@ -7959,7 +7959,7 @@ void initialiseDashboardAccess();
     reviewInvocationRoot.append(row);
    }
    if(!records.length)reviewInvocationRoot.textContent="No interrupted invocations are retained for operator review.";
-   if(data.truncated===true){const note=document.createElement("p");note.className="muted";note.textContent="Showing the newest 100 interrupted records. Refresh after acknowledging these to inspect earlier retained records.";reviewInvocationRoot.append(note);}
+   if(data.truncated===true){const note=document.createElement("p");note.className="muted";note.textContent="Showing the newest 100 interrupted records. Older records remain retained in the journal but are not shown in this bounded view.";reviewInvocationRoot.append(note);}
    if(reviewInvocationStatus)reviewInvocationStatus.textContent=records.length+" interrupted record(s) · revision "+String(data.revision??"unknown")+" · replay disabled.";
    syncReviewInvocationButton();
   }catch(error){
