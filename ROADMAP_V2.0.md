@@ -5625,3 +5625,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Redemption mutation identity validation
 - Fulfil/cancel requests now apply the same printable-ASCII identity boundary as redemption listing and ambiguous-outcome recovery. Whitespace, control characters, and DEL are rejected before network access; removed an unused recovery accumulator.
 - Added focused pre-network regression cases. Tests not run.
+
+## 2026-12-26 — Unfulfilled redemption recovery correction
+- Fixed ambiguous redemption recovery when Helix confirms the redemption is still UNFULFILLED. The durable status store now accepts all three authoritative Helix states, rather than rejecting the nonterminal state after a successful lookup.
+- Added regression coverage proving recovery stops after the first matching state and persists unfulfilled status. Tests not run.
