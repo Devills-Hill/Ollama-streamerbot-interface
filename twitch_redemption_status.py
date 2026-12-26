@@ -271,7 +271,7 @@ class TwitchRedemptionStatusStore:
             if not self._identity(value):
                 raise ValueError("A canonical redemption identity is required.")
         if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
-                or type(status) is not str or status not in _STATUSES - {"unfulfilled"}):
+                or type(status) is not str or status not in _STATUSES):
             raise ValueError("Confirmed redemption state is invalid.")
         if not self._valid_timestamp(updated_at):
             raise ValueError("Confirmed redemption timestamp is invalid.")
