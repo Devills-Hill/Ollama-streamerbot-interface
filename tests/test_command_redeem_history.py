@@ -22,6 +22,18 @@ class CommandRedeemHistoryStoreTests(unittest.TestCase):
             self.assertEqual(snapshot["records"][0]["outcome"], "dispatched_to_handler")
             self.assertEqual(len(snapshot["records"][0]["event_fingerprint"]), 24)
 
+    def test_history_persists_output_blocked_delivery_outcome(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            store = CommandRedeemHistoryStore(path)
+            profile = {"kind": "command", "id": "command:blocked"}
+            record = store.append(profile, "event-blocked", "output_blocked")
+            self.assertEqual(record["outcome"], "output_blocked")
+            reopened = CommandRedeemHistoryStore(path)
+            snapshot = reopened.snapshot(profile_id=profile["id"], outcome="output_blocked")
+            self.assertEqual(snapshot["matching"], 1)
+            self.assertEqual(snapshot["records"][0]["outcome"], "output_blocked")
+
     def test_history_is_bounded_and_rejects_invalid_outcomes(self):
         with tempfile.TemporaryDirectory() as directory:
             store = CommandRedeemHistoryStore(Path(directory) / "history.json", max_records=2)
