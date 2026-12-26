@@ -687,7 +687,10 @@ class NativeActionService:
                     context.variables.set(success_variable, True)
                 except (TypeError, ValueError):
                     return StepExecutionOutcome("Get Input response could not be stored.")
-                return None
+                return StepExecutionOutcome(
+                    result={"answered": True, "inputType": input_type, "value": result.get("value")},
+                    has_result=True,
+                )
             if status in {"timed_out", "operator_disconnected", "dismissed"}:
                 try:
                     context.variables.set(success_variable, False)
@@ -1504,6 +1507,68 @@ class NativeActionService:
                 return StepExecutionOutcome("Group multiplier operation failed.")
             return StepExecutionOutcome(result={"definitionId": definition_id, "group": group, "operation": operation, "multiplier": multiplier}, has_result=True)
 
+        def membership_group_list(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            try:
+                snapshot = self.membership_group_store.snapshot()
+                groups = [
+                    {"groupId": group["id"], "name": group["name"], "memberCount": len(group["members"])}
+                    for group in snapshot["groups"]
+                ]
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Membership groups could not be listed.")
+            return StepExecutionOutcome(
+                result={"revision": snapshot["revision"], "groups": groups, "count": len(groups)},
+                has_result=True,
+            )
+
+        def membership_group_create(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group change was blocked by runtime safety policy.")
+            try:
+                group = self.membership_group_store.create_group(config["name"])
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Membership group could not be created.")
+            if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group was created but its result could not be published because execution was cancelled or safety changed.")
+            return StepExecutionOutcome(result={
+                "groupId": group["id"], "name": group["name"], "memberCount": len(group["members"]),
+            }, has_result=True)
+
+        def membership_group_rename(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group change was blocked by runtime safety policy.")
+            try:
+                group = self.membership_group_store.rename_group(config["group_id"], config["name"])
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Membership group could not be renamed.")
+            if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group was renamed but its result could not be published because execution was cancelled or safety changed.")
+            return StepExecutionOutcome(result={
+                "groupId": group["id"], "name": group["name"], "memberCount": len(group["members"]),
+            }, has_result=True)
+
+        def membership_group_delete(config, context, cancellation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group change was blocked by runtime safety policy.")
+            try:
+                deleted = self.membership_group_store.delete_group(config["group_id"])
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Membership group could not be deleted.")
+            if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group deletion completed but its result could not be published because execution was cancelled or safety changed.")
+            return StepExecutionOutcome(result={"groupId": config["group_id"], "deleted": deleted}, has_result=True)
+
         def membership_group_clear(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -2266,6 +2331,10 @@ class NativeActionService:
             ("points.group_multiplier.set", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "set")),
             ("points.group_multiplier.remove", lambda config, context, cancellation: points_group_multiplier(config, context, cancellation, "remove")),
             ("points.leaderboard", points_leaderboard),
+            ("membership.group.list", membership_group_list),
+            ("membership.group.create", membership_group_create),
+            ("membership.group.rename", membership_group_rename),
+            ("membership.group.delete", membership_group_delete),
             ("membership.group.clear", membership_group_clear),
             ("sub_counter.get", sub_counter_get),
             ("sub_counter.set", sub_counter_set),
