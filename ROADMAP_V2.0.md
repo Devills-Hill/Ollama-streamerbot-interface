@@ -5244,3 +5244,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Redemption update event-time accuracy
 - Status updates now use the validated EventSub message timestamp rather than the original redemption creation timestamp, so persisted status transitions record when Twitch emitted the change. Added a focused normalizer regression. Tests not run.
+
+## 2026-12-26 — Helix redemption reconciliation
+- Added on-demand reconciliation for locally tracked Twitch reward redemptions using Helix redemption-ID batches (up to 50), broadcaster authorization, strict response identity checks, and bounded response parsing. Local status is updated only for already tracked redemption IDs; unknown records are ignored and counted.
+- Added store and adapter regression coverage for recovering a missed fulfillment transition. Tests not run. Automatic scheduling and dashboard controls remain follow-up work.
