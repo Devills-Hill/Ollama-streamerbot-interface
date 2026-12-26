@@ -2713,9 +2713,36 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                     {"variable_name": "customFollow", "target_source": "invoking_user"},
                     context, threading.Event(),
                 )
-                self.assertIsNone(outcome)
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["isFollowing"], False)
                 self.assertTrue(context.variables.lookup("customFollowFound").value)
                 self.assertTrue(context.variables.lookup("followAgeFound").value)
+            finally:
+                service.shutdown()
+
+    def test_twitch_lookup_results_are_published_for_following_action_steps(self):
+        from action_execution import ExecutionContext, StepExecutionOutcome
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_user_profile_lookup=lambda **kwargs: SimpleNamespace(
+                    user_id="42", login="viewer", display_name="Viewer",
+                    broadcaster_type="", description="", profile_image_url="",
+                    offline_image_url="", created_at="",
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.user.profile")(
+                    {"login": "viewer", "variable_name": "profile"}, context, threading.Event(),
+                )
+                self.assertIsInstance(outcome, StepExecutionOutcome)
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result["id"], "42")
+                self.assertEqual(context.variables.lookup("profileFound").value, True)
             finally:
                 service.shutdown()
 
@@ -2791,7 +2818,8 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                     outcome = service.executors.get(kind)(
                         {"variable_name": prefix}, context, threading.Event(),
                     )
-                    self.assertIsNone(outcome)
+                    self.assertTrue(outcome.has_result)
+                    self.assertEqual(outcome.result, 321 if prefix == "customSubs" else 654)
                     self.assertTrue(context.variables.lookup(prefix + "Found").value)
             finally:
                 service.shutdown()
