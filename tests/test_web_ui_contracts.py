@@ -9,10 +9,12 @@ class WebUIContractTests(unittest.TestCase):
         for action_type in (
             "membership.group.list", "membership.group.create",
             "membership.group.rename", "membership.group.delete",
+            "membership.group.add_member", "membership.group.remove_member",
         ):
             self.assertIn(action_type, self.app_js)
         self.assertIn("Membership group ID (from membership.group.list)", self.app_js)
         self.assertIn("member counts only", self.app_js)
+        self.assertIn("Member identity is taken from the authenticated event", self.app_js)
     @classmethod
     def setUpClass(cls):
         root = Path(__file__).resolve().parents[1] / "web"
