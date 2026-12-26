@@ -93,9 +93,13 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
             adapter._start_redemption_reconciliation()
-            self.assertEqual(adapter.redemption_reconciliation_health()["state"], "waiting")
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "waiting")
+            self.assertIsInstance(health["next_run_at"], str)
             adapter._stop_redemption_reconciliation()
-            self.assertEqual(adapter.redemption_reconciliation_health()["state"], "stopped")
+            stopped = adapter.redemption_reconciliation_health()
+            self.assertEqual(stopped["state"], "stopped")
+            self.assertIsNone(stopped["next_run_at"])
             self.assertIsNone(adapter._redemption_reconcile_thread)
 
     def test_reconciliation_health_tracks_schedule_and_failure_streak(self):
