@@ -1,3 +1,8 @@
+## 2026-12-26 — Durable Twitch optional-recovery history
+- Extended the existing atomic EventSub diagnostics document to schema v4, preserving backward compatibility with v1–v3. The bounded 128-entry optional-subscription recovery archive is now validated on load and persisted after recovery batches, so operational history survives process restarts.
+- Added a focused archive-restore regression test.
+- Tests not run.
+
 ## 2026-12-26 — Accurate optional Twitch retry diagnostics
 - Retry diagnostics now use a lock-protected copy of scheduler state rather than reading the live mutable retry map after releasing the lock. Exhausted per-event retries are included in diagnostics without being counted as queued or assigned a retry deadline, allowing the dashboard's exhausted state and manual recovery guidance to work correctly.
 - Added a focused regression for exhausted retry visibility.
