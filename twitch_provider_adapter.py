@@ -1408,16 +1408,20 @@ class NativeTwitchProviderAdapter:
 
     def list_custom_rewards(self, *, force_refresh: bool = False) -> list[dict]:
         """Discover channel point rewards using the broadcaster's read grant."""
+        oauth = self.broadcaster_oauth
+        status = oauth.store.status() if oauth is not None else {}
+        scopes = status.get("scopes", []) if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != self.broadcaster_user_id
+                or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)
+                or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
+            raise PermissionError("The broadcaster reward-discovery grant is unavailable.")
         with self._reward_catalog_lock:
             if (not force_refresh and self._reward_catalog_cached_at
                     and time.monotonic() - self._reward_catalog_cached_at < 60):
-                return [dict(item) for item in self._reward_catalog_cache]
-            oauth = self.broadcaster_oauth
-            status = oauth.store.status() if oauth is not None else {}
-            scopes = status.get("scopes", []) if isinstance(status, dict) else []
-            if (not isinstance(status, dict) or status.get("connected") is not True
-                    or status.get("user_id") != self.broadcaster_user_id
-                    or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
+                return copy.deepcopy(self._reward_catalog_cache)
+        if True:
                 raise PermissionError("The broadcaster reward-discovery grant is unavailable.")
             credentials = read_twitch_credentials(self.data_dir)
             if credentials is None:
@@ -1498,7 +1502,7 @@ class NativeTwitchProviderAdapter:
                 raise ConnectionError("Twitch reward discovery exceeded its page limit.")
             self._reward_catalog_cache = rewards
             self._reward_catalog_cached_at = time.monotonic()
-            return [dict(item) for item in rewards]
+            return copy.deepcopy(rewards)
 
     def list_custom_reward_redemptions(self, reward_id: str, *, status: str = "UNFULFILLED",
                                        first: int = 50) -> list[dict]:
