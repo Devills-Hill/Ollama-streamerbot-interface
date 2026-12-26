@@ -1307,13 +1307,13 @@ function renderNativeTwitchEventSub(runtime){
     const outcomeOptions=["recovered","failed"].filter(result=>clean.some(record=>record.result===result));
     const selectImportScope=()=>{
      return new Promise(resolve=>{
-      const dialog=document.createElement("dialog");dialog.className="eventsub-import-dialog";
-      const form=document.createElement("form");form.method="dialog";form.className="stack";
-      const heading=document.createElement("h3");heading.textContent="Choose recovery records to import";form.appendChild(heading);
-      const help=document.createElement("p");help.className="muted";help.textContent="Select one or more values in each group. All values are selected by default.";form.appendChild(help);
+      const dialog=document.createElement("dialog");dialog.className="eventsub-import-dialog eventsub-import-scope-dialog";dialog.setAttribute("aria-labelledby","eventsub-import-scope-title");dialog.setAttribute("aria-describedby","eventsub-import-scope-help");
+      const form=document.createElement("form");form.method="dialog";form.className="stack eventsub-import-dialog__panel";
+      const heading=document.createElement("h3");heading.id="eventsub-import-scope-title";heading.textContent="Choose recovery records to import";form.appendChild(heading);
+      const help=document.createElement("p");help.id="eventsub-import-scope-help";help.className="muted";help.textContent="Select one or more values in each group. All values are selected by default.";form.appendChild(help);
       const groups=[];
       const addGroup=(title,values)=>{
-       const fieldset=document.createElement("fieldset");const legend=document.createElement("legend");legend.textContent=title;fieldset.appendChild(legend);
+       const fieldset=document.createElement("fieldset");fieldset.className="eventsub-import-scope-group";const legend=document.createElement("legend");legend.textContent=title;fieldset.appendChild(legend);
        const inputs=[];
        values.forEach(value=>{
         const label=document.createElement("label");label.className="checkbox-row";
@@ -1326,15 +1326,17 @@ function renderNativeTwitchEventSub(runtime){
        fieldset.appendChild(actions);form.appendChild(fieldset);groups.push(()=>new Set(inputs.filter(input=>input.checked).map(input=>input.value)));
       };
       addGroup("EventSub families",familyOptions);addGroup("Event types",eventOptions);addGroup("Outcomes",outcomeOptions);
-      const buttons=document.createElement("div");buttons.className="row";
-      const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancel";
-      const apply=document.createElement("button");apply.type="submit";apply.textContent="Review selected records";apply.disabled=false;
+      const buttons=document.createElement("div");buttons.className="row eventsub-import-dialog__actions";
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="Cancel";
+      const apply=document.createElement("button");apply.type="submit";apply.className="primary";apply.textContent="Review selected records";apply.disabled=false;
       cancel.addEventListener("click",()=>dialog.close("cancel"));
-      form.addEventListener("submit",event=>{event.preventDefault();const selections=groups.map(read=>read());if(selections.some(selection=>!selection.size)){window.alert("Select at least one value in every group.");return;}dialog.close("apply");});
+      form.addEventListener("submit",event=>{event.preventDefault();const selections=groups.map(read=>read());if(selections.some(selection=>!selection.size)){const emptyGroup=groups.findIndex(read=>!read().size);const fieldsets=form.querySelectorAll("fieldset");const target=fieldsets[emptyGroup];target?.querySelector("input")?.focus();const notice=form.querySelector("[data-import-validation]");if(notice)notice.textContent="Select at least one value in each group before continuing.";return;}dialog.close("apply");});
+      const validation=document.createElement("p");validation.className="muted";validation.dataset.importValidation="true";validation.setAttribute("role","status");validation.setAttribute("aria-live","polite");form.appendChild(validation);
       buttons.append(cancel,apply);form.appendChild(buttons);dialog.appendChild(form);document.body.appendChild(dialog);
+      dialog.addEventListener("cancel",event=>{event.preventDefault();dialog.close("cancel");});
       dialog.addEventListener("close",()=>{const result=dialog.returnValue==="apply"?groups.map(read=>read()):null;dialog.remove();resolve(result);},{once:true});
       if(typeof dialog.showModal==="function")dialog.showModal();else{dialog.setAttribute("open","");dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");}
-     (apply.disabled?cancel:apply).focus();
+      apply.focus();
      });
     };
     const selections=await selectImportScope();if(!selections)return;
