@@ -94,7 +94,7 @@ class NativeActionTriggerRouter:
             if trigger.get("type") == "obs.scene.changed":
                 allowed |= {"scene_name"}
             elif trigger.get("type") == "obs.event":
-                allowed |= {"event_name"}
+                allowed |= {"event_name", "event_property", "event_value"}
             elif trigger.get("type") == "obs.vendor_event":
                 allowed |= {"vendor_name", "vendor_event_type"}
         elif trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
@@ -221,8 +221,20 @@ class NativeActionTriggerRouter:
                 return False
             if trigger.get("type") == "obs.scene.changed" and "scene_name" in config and config["scene_name"] != event.data.get("scene_name"):
                 return False
-            if trigger.get("type") == "obs.event" and "event_name" in config and config["event_name"] != event.data.get("event_name"):
-                return False
+            if trigger.get("type") == "obs.event":
+                if "event_name" in config and config["event_name"] != event.data.get("event_name"):
+                    return False
+                if ("event_property" in config) != ("event_value" in config):
+                    return False
+                if "event_property" in config:
+                    path = config["event_property"]
+                    if (not isinstance(path, str) or not path or len(path) > 256
+                            or any(not part or len(part) > 64 or not part.replace("_", "a").replace("-", "a").isalnum()
+                                   for part in path.split("."))):
+                        return False
+                    properties = event.data.get("obs_event")
+                    if not isinstance(properties, Mapping) or properties.get(path) != config["event_value"]:
+                        return False
             if trigger.get("type") == "obs.vendor_event":
                 if "vendor_name" in config and config["vendor_name"] != event.data.get("vendor_name"):
                     return False
