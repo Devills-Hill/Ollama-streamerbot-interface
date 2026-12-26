@@ -1,0 +1,18 @@
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_sub_counter_increment_is_available_in_action_palette():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert '<option value="sub_counter.increment">Increment application sub-counter</option>' in html
+
+
+def test_sub_counter_increment_editor_round_trips_amount_and_rollover():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '"sub_counter.increment"].includes(step.type)' in app
+    assert 'step.config.amount??1' in app
+    assert 'step.config.rollover_at??0' in app
+    assert 'amount:/^\\\\d+$/.test(amount.value.trim())?Number(amount.value):amount.value.trim()' in app
+    assert 'rollover_at:/^\\\\d+$/.test(rollover.value.trim())?Number(rollover.value):rollover.value.trim()' in app
