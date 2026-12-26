@@ -8150,6 +8150,32 @@ This overwrites saved policies with the live scheduler values. The running sched
    }
    if(watcherEvents.length>100){const cap=document.createElement("p");cap.className="muted";cap.textContent="Showing the latest 100 retained watcher identities; journal retains "+watcherEvents.length+".";watcherSection.append(cap);}
    invocationRoot.append(watcherSection);
+   const archiveHistorySection=document.createElement("section");archiveHistorySection.className="card";archiveHistorySection.style.margin="8px 0";
+   const archiveHistoryHeading=document.createElement("strong");archiveHistoryHeading.textContent="Archive-only invocation history";archiveHistorySection.append(archiveHistoryHeading);
+   const archiveHistoryNote=document.createElement("p");archiveHistoryNote.className="muted";
+   archiveHistoryNote.textContent="Read-only historical identities present in the verified external archive but absent from the active journal. Pending/running snapshots are shown as interrupted because their execution outcome is unknown. This view never restores, retries or replays work.";
+   archiveHistorySection.append(archiveHistoryNote);
+   try{
+    const archiveHistory=await api("/api/v1/actions/invocations/idempotency-archive/history?limit=100");
+    if(archiveHistory.status==="not_configured"){
+     archiveHistoryNote.textContent="No external idempotency archive is configured; archive-only history is unavailable.";
+    }else{
+     const archiveRecords=Array.isArray(archiveHistory.records)?archiveHistory.records:[];
+     const count=document.createElement("p");count.className="muted";
+     count.textContent=(archiveHistory.total??archiveRecords.length)+" archive-only identities · "+(archiveHistory.returned??archiveRecords.length)+" shown · verification "+archiveHistory.status+".";
+     archiveHistorySection.append(count);
+     for(const archived of archiveRecords){
+      const row=document.createElement("p");row.className="muted";
+      row.textContent="Event "+String(archived.idempotency_key||"").slice(0,32)+"… · "+archived.status+(archived.archived_status?" (archived "+archived.archived_status+")":"")+" · action "+archived.action_id+" · job "+archived.job_id+" · created "+archived.created_at;
+      archiveHistorySection.append(row);
+     }
+     if(archiveHistory.truncated===true){const cap=document.createElement("p");cap.className="muted";cap.textContent="Showing the newest 100 archive-only identities. The full archive remains unchanged.";archiveHistorySection.append(cap);}
+     if(!archiveRecords.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No archive-only identities are currently present.";archiveHistorySection.append(empty);}
+    }
+   }catch(archiveError){
+    const unavailable=document.createElement("p");unavailable.className="muted";unavailable.textContent="Archive-only history unavailable: "+archiveError.message+" No recovery action was attempted.";archiveHistorySection.append(unavailable);
+   }
+   invocationRoot.append(archiveHistorySection);
    const capacity=data.capacity&&typeof data.capacity==="object"?data.capacity:{};
    const summary=document.createElement("p");summary.className="muted";
    summary.textContent=(data.interrupted_count??interrupted.length)+" interrupted · "+(data.unacknowledged_count??unacknowledged.length)+" awaiting operator acknowledgement · "+watcherEvents.length+" watcher identities · "+(data.retained??records.length)+" / "+(capacity.maximum_records??"unknown")+" journal records. Automatic replay: disabled.";
