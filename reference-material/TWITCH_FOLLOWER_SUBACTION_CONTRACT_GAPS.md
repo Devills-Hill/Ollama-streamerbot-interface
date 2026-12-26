@@ -2,15 +2,15 @@
 
 **Review date:** 2026-12-24  
 **Scope:** Three follower lookup sub-action pages in the supplied historical archive, compared with current Helix helpers, EventSub follow support, action definitions and execution-engine boundaries on `develop`.  
-**Disposition:** Follow-event ingestion has partial native infrastructure; the three follower lookup sub-actions are not implemented as native executable actions.
+**Disposition:** Follower count, latest follower and follow-age lookup are implemented on develop; tests and live acceptance remain pending. Follow-event ingestion remains a separate partial trigger capability.
 
 ## Reference operations
 
 | Reference operation | Required behavior and outputs | Current disposition |
 |---|---|---|
-| Get Follow Age Info for Target | Resolve target from invoking user, next input token, or named variable. Return following state, follow timestamp, human-readable long/short age, total age in days/minutes/seconds, resolved display/login/ID, and calendar components (years through seconds). | No target resolver, follow relationship lookup, age calculation or action output mapping identified. |
-| Get Follower Count | Return current follower count for the configured channel. | No follower-count query/action identified in `twitch_helix.py` or action definitions. |
-| Get Latest Follower | Return latest follower display name, login and user ID. | No latest-follower query/action identified. Existing follow EventSub ingestion is not equivalent to querying the latest follower: it only observes notifications received while subscribed/connected. |
+| Get Follow Age Info for Target | Resolve target from invoking user, next input token, or named variable. Return following state, follow timestamp, human-readable long/short age, total age in days/minutes/seconds, resolved display/login/ID, and calendar components (years through seconds). | Implemented as `twitch.channel.follow_age`; tests/live acceptance pending. |
+| Get Follower Count | Return current follower count for the configured channel. | Implemented as `twitch.channel.follower_count`; tests/live acceptance pending. |
+| Get Latest Follower | Return latest follower display name, login and user ID. | Implemented as `twitch.channel.latest_follower`; tests/live acceptance pending. |
 
 ## Existing native follow-event capability
 
