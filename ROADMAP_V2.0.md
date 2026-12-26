@@ -6034,3 +6034,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Hardened native Twitch broadcaster-grant validation: capability reporting and reward mutations now share one fail-closed status/scope/account check, preventing credential-store errors or malformed grants from crashing capability discovery or appearing authorized.
 - Extended fail-closed broadcaster-grant handling to native Twitch startup: credential-store exceptions and malformed or mismatched grants now disable optional broadcaster EventSub setup without preventing the separately authorized bot chat connection.
 - Hardened native Twitch bot startup authorization: credential-store failures, disconnected grants, malformed scopes and invalid grant shapes now fail before EventSub or reconciliation workers start; added regression coverage.
+
+## 2026-12-26 — Broadcaster aggregate lookup token safety
+- Subscriber and follower aggregate lookups now share the adapter's verified broadcaster grant/scope check and reject token-provider exceptions, empty tokens and non-string tokens before making Helix requests. Added focused regression coverage. Tests added; not executed.
