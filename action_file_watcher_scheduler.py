@@ -257,7 +257,7 @@ class NativeActionFileWatcherScheduler:
                 os.close(fd)
 
     def _record_outbox_pending(self, event_id: str, action_id: str, trigger_id: str,
-                               event_type: str, path: str, file_path: str, change_type: str) -> bool:
+                               event_type: str, path: str, file_path: str, change_type: str) -> bool | None:
         with self._lock:
             existing = self._outbox_records.get(event_id)
             if existing is not None:
@@ -781,6 +781,8 @@ class NativeActionFileWatcherScheduler:
                 "outbox_outcome_unknown": sum(item["status"] == "outcome_unknown" for item in self._outbox_records.values()),
                 "outbox_recovered_unknown": self._outbox_recovered_unknown,
                 "outbox_capacity": self.MAX_OUTBOX_RECORDS,
+                "outbox_full": len(self._outbox_records) >= self.MAX_OUTBOX_RECORDS,
+                "outbox_review_required": sum(item["status"] == "outcome_unknown" for item in self._outbox_records.values()),
                 "events_submitted": self._events_submitted,
                 "events_rejected": self._events_rejected,
                 "last_error": self._last_error,
