@@ -27,6 +27,69 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_membership_group_management_publishes_bounded_results(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                context = ExecutionContext(metadata={"_native_action_safety_check": lambda: True})
+                created = service.executors.get("membership.group.create")(
+                    {"name": "VIP"}, context, threading.Event(),
+                )
+                self.assertTrue(created.has_result)
+                group_id = created.result["groupId"]
+                self.assertEqual(created.result, {
+                    "groupId": group_id, "name": "VIP", "memberCount": 0,
+                })
+
+                listed = service.executors.get("membership.group.list")(
+                    {}, context, threading.Event(),
+                )
+                self.assertTrue(listed.has_result)
+                self.assertEqual(listed.result["count"], 1)
+                self.assertEqual(listed.result["groups"], [{
+                    "groupId": group_id, "name": "VIP", "memberCount": 0,
+                }])
+
+                renamed = service.executors.get("membership.group.rename")(
+                    {"group_id": group_id, "name": "Founders"}, context, threading.Event(),
+                )
+                self.assertEqual(renamed.result["name"], "Founders")
+                deleted = service.executors.get("membership.group.delete")(
+                    {"group_id": group_id}, context, threading.Event(),
+                )
+                self.assertEqual(deleted.result, {"groupId": group_id, "deleted": True})
+            finally:
+                service.shutdown()
+
+    def test_operator_input_answer_publishes_structured_result(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                service.input_prompt_broker.request = lambda **kwargs: {
+                    "status": "answered", "value": "ready",
+                }
+                context = ExecutionContext()
+                outcome = service.executors.get("input.get")({
+                    "prompt": "Enter status", "input_type": "text",
+                    "variable_name": "operatorValue", "success_variable": "operatorSuccess",
+                }, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result, {
+                    "answered": True, "inputType": "text", "value": "ready",
+                })
+                self.assertEqual(context.lookup("operatorValue").value, "ready")
+                self.assertTrue(context.lookup("operatorSuccess").value)
+            finally:
+                service.shutdown()
+
     def test_points_lookup_and_award_publish_structured_results(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
