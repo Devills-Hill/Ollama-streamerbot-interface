@@ -1,3 +1,7 @@
+## 2026-12-26 — Native Actions crash-durable atomic writes
+- Extended the atomic action-store replacement to fsync the parent directory after the temporary file is flushed and atomically renamed. This persists the directory entry on POSIX filesystems that support directory fsync, while tolerating filesystems that explicitly report the operation unsupported.
+- Added a focused regression asserting both file and directory descriptors are synced. Tests were added but not executed.
+
 ## 2026-12-26 — Native action manual-run control consistency
 - Centralized the manual execution eligibility check and reused it for the editor's enabled state, click-time guard and post-request restoration. The Run Now control can no longer be re-enabled after execution when the selected action is disabled or a Save All operation is active. Added focused regression coverage; tests not executed.
 
