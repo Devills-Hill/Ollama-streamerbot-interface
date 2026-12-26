@@ -178,6 +178,15 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertNotIn("private refresh details", result.detail)
         self.assertEqual(session.calls, [])
 
+    def test_empty_or_non_string_access_token_fails_before_network(self):
+        for token in ("", "   ", None, 123):
+            with self.subTest(token=token):
+                tokens = FakeTokens(token=token)
+                sender, session, _ = self.make_sender(tokens=tokens)
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "permanent_failure")
+                self.assertEqual(session.calls, [])
+
     def test_permanent_token_failure_is_not_retryable(self):
         class RejectedTokens(FakeTokens):
             def get_valid_access_token(self):
