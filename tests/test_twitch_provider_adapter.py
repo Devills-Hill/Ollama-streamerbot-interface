@@ -1808,6 +1808,43 @@ class NativeTwitchBroadcasterGrantValidationTests(unittest.TestCase):
 
 
 
+class NativeTwitchAggregateLookupTokenTests(unittest.TestCase):
+    def make_adapter(self, root, oauth):
+        return NativeTwitchProviderAdapter(
+            data_dir=root, broadcaster_user_id="123",
+            on_event=lambda event: None, oauth_client=FakeOAuth(),
+            broadcaster_oauth_client=oauth, websocket_client=FakeSocket(),
+            chat_sender=Mock(),
+        )
+
+    def test_aggregate_lookups_fail_closed_when_token_provider_raises(self):
+        for method, scope in (
+            ("get_subscriber_count", "channel:read:subscriptions"),
+            ("get_follower_count", "moderator:read:followers"),
+        ):
+            with self.subTest(method=method), tempfile.TemporaryDirectory() as root:
+                oauth = FakeOAuth("123")
+                oauth.store.status.return_value["scopes"] = [scope]
+                oauth.get_valid_access_token.side_effect = RuntimeError("secret detail")
+                adapter = self.make_adapter(root, oauth)
+                with self.assertRaisesRegex(PermissionError, "access token is unavailable"):
+                    getattr(adapter, method)("123")
+
+    def test_aggregate_lookups_reject_empty_and_non_string_tokens(self):
+        for token in ("", "   ", None, 123):
+            for method, scope in (
+                ("get_subscriber_count", "channel:read:subscriptions"),
+                ("get_follower_count", "moderator:read:followers"),
+            ):
+                with self.subTest(token=token, method=method), tempfile.TemporaryDirectory() as root:
+                    oauth = FakeOAuth("123")
+                    oauth.store.status.return_value["scopes"] = [scope]
+                    oauth.get_valid_access_token.return_value = token
+                    adapter = self.make_adapter(root, oauth)
+                    with self.assertRaisesRegex(PermissionError, "access token is unavailable"):
+                        getattr(adapter, method)("123")
+
+
 class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
     def test_eventsub_diagnostics_are_bounded_and_allowlisted(self):
         with tempfile.TemporaryDirectory() as root:
