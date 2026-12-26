@@ -5233,3 +5233,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Redemption status update normalization
 - Corrected the shared reward payload validation boundary so add notifications remain restricted to unfulfilled creation events while update notifications explicitly accept fulfilled/canceled status transitions. Added regression coverage for both terminal update states. Runtime routing still needs integration; tests not run.
+
+## 2026-12-26 — Durable Twitch redemption status synchronization
+- Added a bounded durable status store keyed by broadcaster and redemption identity, with provider-delivery deduplication and persisted fulfilled/canceled transitions.
+- Added a service boundary that records status updates separately from new redemption dispatch, so updates cannot invoke redeem handlers. Added restart, duplicate, validation and no-dispatch regressions. Tests not run; EventSub runtime wiring and cross-process storage locking remain follow-up integration work.
