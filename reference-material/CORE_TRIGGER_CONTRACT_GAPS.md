@@ -1180,3 +1180,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub trend export:** Added CSV/JSON downloads for the complete currently rendered trend bucket set. Exports contain exact interval boundaries, attempt/outcome totals and rates, average valid recovery duration and sample count; JSON includes active filter and chart settings.
+
+
+**2026-12-26 EventSub period comparison:** Dashboard compares fixed date ranges against the immediately preceding equal-length period and reports attempt/outcome totals, success/failure rates, average valid duration and deltas. Existing source and history filters apply to both windows; all-history view prompts selection of a fixed range.
