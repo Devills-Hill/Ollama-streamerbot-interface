@@ -6174,3 +6174,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — EventSub retry API conflict semantics
 - The retry endpoint now maps the EventSub client's actual not-ready/session-changed results and duplicate required-chat recovery requests to HTTP 409 instead of returning a misleading successful response. Existing selector validation and audit behavior remain unchanged.
 - Extended the route contract regression. Tests added; not executed.
+
+## 2026-12-26 — Native action group duplication integrity
+- Duplicating an action group now regenerates IDs recursively in both IF and ELSE branches of nested condition sub-actions. Previously ELSE descendants retained source IDs, risking collisions between original and duplicated action definitions. Added focused source-contract regression tests; not executed.
