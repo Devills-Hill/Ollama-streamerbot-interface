@@ -1025,9 +1025,33 @@ class ActionInvocationJournal:
         """
         with self._guard():
             doc = self._read()
-            records = [
-                {
-                    "idempotency_key": item["idempotency_key"],
+            # When a configured archive is present, it may contain historical
+            # tombstones from before a local journal reset. Never let a fresh
+            # export silently replace that superset with only the local subset.
+            retained: dict[str, dict[str, Any]] = {}
+            source_revision = doc["revision"]
+            if self.idempotency_archive_path is not None:
+                installed = self._read_configured_idempotency_archive()
+                checked = self.verify_idempotency_archive(
+                    installed, _journal_document=doc
+                )
+                if checked.get("status") != "verified":
+                    raise ValueError(
+                        "Configured idempotency archive is incomplete against the active journal."
+                    )
+                source_revision = max(
+                    source_revision, installed["source_journal_revision"]
+                )
+                retained = {
+                    item["idempotency_key"]: dict(item)
+                    for item in installed["records"]
+                }
+            for item in doc["records"]:
+                key = item.get("idempotency_key")
+                if not key:
+                    continue
+                candidate = {
+                    "idempotency_key": key,
                     "job_id": item["job_id"],
                     "action_id": item["action_id"],
                     "queue_id": item["queue_id"],
@@ -1035,11 +1059,21 @@ class ActionInvocationJournal:
                     "created_at": item["created_at"],
                     "updated_at": item["updated_at"],
                 }
-                for item in doc["records"] if item.get("idempotency_key")
-            ]
+                prior = retained.get(key)
+                if prior is not None and any(
+                    prior[name] != candidate[name]
+                    for name in ("idempotency_key", "job_id", "action_id", "queue_id", "created_at")
+                ):
+                    raise ValueError(
+                        "Configured idempotency archive conflicts with the active journal."
+                    )
+                retained[key] = candidate
+            records = sorted(retained.values(), key=lambda item: item["idempotency_key"])
+            if len(records) > MAX_RECORDS:
+                raise ValueError("Idempotency archive exceeds its record limit.")
             payload = {
                 "schema_version": 1,
-                "source_journal_revision": doc["revision"],
+                "source_journal_revision": source_revision,
                 "exported_at": _now(),
                 "record_count": len(records),
                 "records": records,
