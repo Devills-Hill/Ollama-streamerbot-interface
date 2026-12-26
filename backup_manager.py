@@ -464,9 +464,27 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 )
             except OSError as error:
                 raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
-            if not stat.S_ISREG(os.fstat(backup_descriptor).st_mode):
+            backup_initial_stat = os.fstat(backup_descriptor)
+            if not stat.S_ISREG(backup_initial_stat.st_mode):
                 os.close(backup_descriptor)
                 raise ValueError("Backup archive must be a regular file.")
+
+            def verify_backup_archive_unchanged():
+                current = os.fstat(backup_descriptor if backup_descriptor >= 0 else backup_stream.fileno())
+                initial_identity = (
+                    backup_initial_stat.st_dev, backup_initial_stat.st_ino,
+                    backup_initial_stat.st_size, backup_initial_stat.st_mtime_ns,
+                    backup_initial_stat.st_ctime_ns,
+                )
+                current_identity = (
+                    current.st_dev, current.st_ino, current.st_size,
+                    current.st_mtime_ns, current.st_ctime_ns,
+                )
+                if not stat.S_ISREG(current.st_mode) or current_identity != initial_identity:
+                    raise RuntimeError(
+                        "Backup archive changed while restore was validating or extracting it."
+                    )
+
             # Pin the application-data directory before creating transaction
             # directories. Create each child relative to that descriptor and open
             # it immediately, so setup cleanup never follows a mutable pathname.
@@ -618,6 +636,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 with os.fdopen(backup_descriptor, "rb") as backup_stream:
                     backup_descriptor = -1
                     manifest = _validate_archive(backup_stream)
+                    verify_backup_archive_unchanged()
                     backup_stream.seek(0)
                     with tarfile.open(fileobj=backup_stream, mode="r:gz") as archive:
                         for record in manifest["files"]:
@@ -750,6 +769,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             finally:
                                 if owned_parent_fd:
                                     os.close(parent_fd)
+                    # Reject any concurrent archive rewrite observed during the
+                    # extraction pass before existing application data is moved.
+                    verify_backup_archive_unchanged()
 
                 # Inventory the existing tree through the pinned application-data
                 # descriptor. Never resolve a child through a pathname or follow a
