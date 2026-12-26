@@ -1005,11 +1005,13 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             if close_error is None:
                                 close_error = error
                 if stage_cleanup_error is not None:
+                    status = "Restore committed, but " if committed else "Restore did not complete, and "
                     raise RuntimeError(
-                        "Restore staging cleanup could not be confirmed; inspect the "
+                        status + "staging cleanup could not be confirmed; inspect the "
                         "preserved restore staging directory before retrying."
                     ) from stage_cleanup_error
                 if close_error is not None:
+                    status = "Restore committed, but " if committed else "Restore processing ended, but "
                     raise RuntimeError(
-                        "Restore transaction descriptors could not all be closed cleanly."
+                        status + "transaction descriptors could not all be closed cleanly."
                     ) from close_error
