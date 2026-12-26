@@ -1018,7 +1018,7 @@ function renderNativeTwitchEventSub(runtime){
  const historyScope=$("twitch-eventsub-history-scope");
  const liveRecoveryHistory=historyScope&&historyScope.value==="all"?lifetimeRecoveryHistory:sessionRecoveryHistory;
  const importedRecoveryHistory=Array.isArray(window._eventSubImportedRecoveryHistory)?window._eventSubImportedRecoveryHistory:[];
- const recoveryHistory=liveRecoveryHistory.concat(importedRecoveryHistory).slice(-128);
+ const recoveryHistory=liveRecoveryHistory.concat(importedRecoveryHistory).sort((a,b)=>{const time=item=>Number(item?.recorded_at)>0?Number(item.recorded_at):Number(item?.at)>0?Number(item.at):0;return time(a)-time(b);}).slice(-128);
  const recoveryStreakTrend=entries=>{
   if(!entries.length)return null;
   const currentResult=entries[0].result;
