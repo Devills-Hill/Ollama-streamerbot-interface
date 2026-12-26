@@ -2105,6 +2105,9 @@ class TwitchEventSubWebSocketClient:
         now = self._clock()
         optional_retry_deadlines = []
         optional_retry_queued = 0
+        optional_unavailable_count = 0
+        optional_blocked_count = 0
+        optional_exhausted_count = 0
         optional_retry_details = {}
         for family, registration in tuple(self._optional_subscription_specs.items()):
             family_state = optional_status.get(family, {})
@@ -2114,6 +2117,7 @@ class TwitchEventSubWebSocketClient:
                 event_state = event_states.get(event_type)
                 if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
                     continue
+                optional_unavailable_count += 1
                 retry = optional_retry_lookup.get((family, event_type), {})
                 retry_status = retry.get("status", "scheduled")
                 if retry_status not in {"scheduled", "manual_pending", "running", "exhausted", "blocked", "stopped"}:
@@ -2124,6 +2128,10 @@ class TwitchEventSubWebSocketClient:
                     "status": retry_status,
                     "attempts": max(0, min(5, int(retry.get("attempts", 0)))),
                 }
+                if retry_status == "blocked":
+                    optional_blocked_count += 1
+                elif retry_status == "exhausted":
+                    optional_exhausted_count += 1
                 if retry_status in {"scheduled", "manual_pending", "running"}:
                     optional_retry_queued += 1
                     retry_in = max(0.0, float(retry.get("next_retry_at", now)) - now)
@@ -2189,6 +2197,27 @@ class TwitchEventSubWebSocketClient:
                 "issue": "optional_subscriptions_recovering",
                 "action": "EventSub is connected. Allow the scheduled optional-subscription retries to run.",
                 "retry_in": min(optional_retry_deadlines) if optional_retry_deadlines else None,
+            }
+        elif state == "connected" and optional_blocked_count:
+            connection_health = {
+                "status": "attention",
+                "issue": "optional_subscriptions_blocked",
+                "action": "Reconnect the broadcaster Twitch account and grant the missing EventSub permissions, then retry the affected subscriptions.",
+                "retry_in": None,
+            }
+        elif state == "connected" and optional_exhausted_count:
+            connection_health = {
+                "status": "degraded",
+                "issue": "optional_subscription_retries_exhausted",
+                "action": "Inspect the affected optional subscription errors and manually retry after resolving the underlying issue.",
+                "retry_in": None,
+            }
+        elif state == "connected" and optional_unavailable_count:
+            connection_health = {
+                "status": "degraded",
+                "issue": "optional_subscriptions_unavailable",
+                "action": "Inspect the affected optional subscription errors and retry the unavailable subscriptions.",
+                "retry_in": None,
             }
         elif state == "connected":
             connection_health = {
