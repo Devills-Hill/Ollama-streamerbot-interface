@@ -845,6 +845,30 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_stream_lifecycle_notification(frame, broadcaster_user_id="channel-1")
 
+    def test_stream_lifecycle_rejects_invalid_started_at_timestamps(self):
+        invalid_timestamps = (
+            "", "not-a-date", "2026-12-23T11:59:00",
+            "2026-02-30T11:59:00Z", "2026-12-23T11:59:00Z\\n",
+        )
+        for timestamp in invalid_timestamps:
+            with self.subTest(timestamp=timestamp):
+                frame = {
+                    "metadata": {"message_id": "stream-delivery",
+                                 "message_type": "notification",
+                                 "subscription_type": "stream.online"},
+                    "payload": {"event": {
+                        "broadcaster_user_id": "channel-1",
+                        "broadcaster_user_login": "broadcaster",
+                        "broadcaster_user_name": "Broadcaster",
+                        "id": "stream-1", "type": "live",
+                        "started_at": timestamp,
+                    }},
+                }
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_stream_lifecycle_notification(
+                        frame, broadcaster_user_id="channel-1",
+                    )
+
     def test_stream_lifecycle_subscriptions_are_created_for_both_event_types(self):
         class SequenceSession:
             def __init__(self):
