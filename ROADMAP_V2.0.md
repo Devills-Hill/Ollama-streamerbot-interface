@@ -5156,3 +5156,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch redemption query identifier validation — implemented, untested:** the Helix redemption list operation now rejects control characters in reward IDs as well as malformed continuation cursors before network access. This closes the remaining query-side gap alongside mutation-side identifier checks. Added a focused no-network adapter regression. Tests not run.
+
+
+**2026-12-26 Twitch redemption timestamp validation — implemented, untested:** redemption records now require a parseable ISO-8601 timestamp with an explicit timezone offset. Invalid calendar dates and timezone-naive timestamps are rejected before reaching the dashboard. Added regression coverage for malformed, impossible-date and timezone-naive values. Tests not run.
