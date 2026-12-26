@@ -488,9 +488,9 @@ function startRedemptionStatusPolling(){
  refreshRedemptionStatus();
  redemptionStatusTimer=setInterval(refreshRedemptionStatus,10000);
 }
-async function load(){
+async function load(forceRewardRefresh=false){
  try{
-  const data=await api("/api/v1/commands-redeems");revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];dispatchHealth=data.dispatch_diagnostics||null;diagnostics=dispatchHealth?.profiles||[];profileReadiness=data.profile_readiness||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
+  const data=await api("/api/v1/commands-redeems"+(forceRewardRefresh?"?refresh_rewards=1":""));revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];dispatchHealth=data.dispatch_diagnostics||null;diagnostics=dispatchHealth?.profiles||[];profileReadiness=data.profile_readiness||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
   const discoveryText="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" app-manageable channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   $("commands-redeems-discovery-status").dataset.discoveryText=discoveryText;
   $("commands-redeems-discovery-status").textContent=discoveryText;
@@ -736,7 +736,7 @@ function init(){
   const button=$(id);if(button)button.addEventListener("click",()=>{activeView=view;renderList();});
  }
  initNativeRewardEditor();
- $("commands-redeems-refresh").onclick=load;$("commands-redeems-search").oninput=renderList;
+ $("commands-redeems-refresh").onclick=()=>load(true);$("commands-redeems-search").oninput=renderList;
  $("commands-redeems-migration-refresh").onclick=loadMigrationInventory;$("commands-redeems-migration-preview").onclick=previewMigration;
  $("commands-redeems-migration-apply").onclick=applyMigration;$("commands-redeems-migration-rollback").onclick=rollbackMigration;
  $("commands-redeems-save").onclick=save;$("commands-redeems-preview").onclick=preview;
