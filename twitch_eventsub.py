@@ -2133,8 +2133,11 @@ class TwitchEventSubWebSocketClient:
             if required_chat:
                 if family is not None or event_type is not None:
                     return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
-                if self._required_chat_retry_state.get("status") == "running":
+                required_state = self._required_chat_retry_state.get("status")
+                if required_state == "running":
                     return {"scheduled": 0, "reason": "required_chat_recovery_in_progress"}
+                if required_state == "manual_pending":
+                    return {"scheduled": 0, "reason": "required_chat_recovery_already_scheduled"}
                 if (self.required_subscription_status.get("status") != "unavailable"
                         or not isinstance(self._required_chat_spec, dict)):
                     return {"scheduled": 0, "reason": "required_chat_not_unavailable"}
@@ -2168,7 +2171,7 @@ class TwitchEventSubWebSocketClient:
                             continue
                         key = (name, candidate_type)
                         retry = self._optional_retry_state.get(key, {})
-                        if retry.get("status") == "running":
+                        if retry.get("status") in {"running", "manual_pending"}:
                             continue
                         self._optional_retry_state[key] = {
                             "attempts": 0, "next_retry_at": now, "status": "manual_pending",
