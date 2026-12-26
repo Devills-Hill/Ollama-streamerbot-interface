@@ -2168,6 +2168,38 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.capability_status, "disconnected")
         adapter.discover_capabilities.assert_not_called()
 
+    def test_capability_refresh_skips_subscription_reconcile_after_provider_swap(self):
+        runtime = self.make_runtime()
+        adapter = Mock()
+        adapter.is_connected = True
+        adapter.discover_capabilities.return_value = {}
+        replacement = Mock()
+        replacement.is_connected = True
+        runtime.provider_adapter = adapter
+        runtime._log = Mock()
+
+        def replace_provider_during_profile_snapshot():
+            runtime.provider_adapter = replacement
+            return {"profiles": []}
+
+        runtime.command_redeem_profile_store.snapshot = Mock(
+            side_effect=replace_provider_during_profile_snapshot
+        )
+
+        runtime.refresh_capabilities()
+        discovery_thread = runtime.capability_thread
+        self.assertIsNotNone(discovery_thread)
+        discovery_thread.join(timeout=2)
+
+        self.assertFalse(discovery_thread.is_alive())
+        adapter.discover_capabilities.assert_called_once_with()
+        adapter.reconcile_command_subscriptions.assert_not_called()
+        replacement.reconcile_command_subscriptions.assert_not_called()
+        self.assertTrue(any(
+            "provider changed" in call.args[0].casefold()
+            for call in runtime._log.call_args_list
+        ))
+
     def test_failed_capability_discovery_does_not_retry_in_a_tight_loop(self):
         runtime = self.make_runtime()
         runtime.connection = Mock()
