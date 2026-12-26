@@ -763,6 +763,30 @@ def test_obs_event_transport_bounds_nested_payloads_and_scalars(monkeypatch):
     assert delivered == []
 
 
+def test_obs_event_transport_delivers_valid_nested_payload(monkeypatch):
+    import obs_event_client
+
+    delivered = []
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="valid-nested-payload",
+        on_event=lambda event: (delivered.append(event), client._stop.set()),
+    )
+    connection = object()
+    client._socket = connection
+    client._generation = 4
+    payload = {"sceneName": "Main", "nested": {"items": [True, None, 7, 1.5]}}
+    monkeypatch.setattr(obs_event_client, "_receive_json", lambda _connection: {
+        "op": 5,
+        "d": {"eventType": "SceneChanged", "eventIntent": 1, "eventData": payload},
+    })
+
+    client._read_events(connection, 4)
+
+    assert len(delivered) == 1
+    assert delivered[0]["event_data"] == payload
+    assert delivered[0]["generation"] == 4
+
+
 def test_obs_event_transport_rejects_malformed_event_identifiers(monkeypatch):
     import pytest
     import obs_event_client
