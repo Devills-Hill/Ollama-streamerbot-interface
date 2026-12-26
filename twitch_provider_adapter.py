@@ -607,9 +607,7 @@ class NativeTwitchProviderAdapter:
             self._redemption_reconcile_stop.clear()
             self._redemption_reconcile_health.update(
                 state="waiting",
-                next_run_at=(datetime.now().astimezone() + timedelta(
-                    seconds=self._redemption_reconcile_interval
-                )).isoformat(),
+                next_run_at=datetime.now().astimezone().isoformat(),
             )
             worker = threading.Thread(
                 target=self._redemption_reconciliation_loop,
@@ -619,7 +617,13 @@ class NativeTwitchProviderAdapter:
             worker.start()
 
     def _redemption_reconciliation_loop(self) -> None:
-        while not self._redemption_reconcile_stop.wait(self._redemption_reconcile_interval):
+        # Reconcile once immediately after startup so redemptions changed while
+        # the bot was offline are repaired without waiting a full interval.
+        first_run = True
+        while first_run or not self._redemption_reconcile_stop.wait(self._redemption_reconcile_interval):
+            first_run = False
+            if self._redemption_reconcile_stop.is_set():
+                return
             started_at = datetime.now().astimezone()
             with self._redemption_reconcile_lock:
                 self._redemption_reconcile_health.update(
