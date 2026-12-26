@@ -751,5 +751,14 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("redemptionStatusLoadToken=0", source)
 
 
+    def test_dashboard_surfaces_required_chat_recovery_outcome(self):
+        self.assertIn('runtime.native_twitch_eventsub?.required_chat_recovery_history', self.app_js)
+        self.assertIn('["recovered","failed"].includes(item.result)', self.app_js)
+        self.assertIn('"Required chat "+latestChatRecovery.result', self.app_js)
+        self.assertIn('latestChatRecovery.reason', self.app_js)
+        self.assertIn('.slice(-1)[0]', self.app_js)
+
+
+
 if __name__ == "__main__":
     unittest.main()
