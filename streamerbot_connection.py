@@ -471,7 +471,9 @@ class StreamerBotConnection:
                     if isinstance(packet, dict):
                         self._dispatch_packet(packet, expected_generation=session_generation)
             except Exception as exc:
-                self.connected.clear()
+                # Connection readiness is cleared only by retirement of the
+                # socket generation that owns it; a stale worker must not
+                # downgrade a replacement session.
                 if not self.stop_event.is_set():
                     self._log(f"Streamer.bot connection error ({type(exc).__name__}): {exc}")
                     self._status(f"Reconnecting in {delay:g}s", on_status)
