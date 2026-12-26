@@ -287,6 +287,30 @@ class TwitchEventSubReconciliationDeadlineTests(unittest.TestCase):
         self.assertEqual(session.posts, 0)
 
 
+class TwitchEventSubResponseCleanupTests(unittest.TestCase):
+    def test_response_close_failure_does_not_mask_successful_subscription(self):
+        class CloseFailureResponse(FakeResponse):
+            def close(self):
+                raise RuntimeError("cleanup failed")
+        payload = {"data": [{
+            "id": "sub-cleanup", "status": "enabled",
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "123", "user_id": "456"},
+            "transport": {"method": "websocket", "session_id": "session-1"},
+        }]}
+        session = FakeSession(CloseFailureResponse(status=202, payload=payload))
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=session,
+        )
+        result = client._create_subscription(
+            {"type": "channel.chat.message", "version": "1",
+             "condition": {"broadcaster_user_id": "123", "user_id": "456"},
+             "transport": {"method": "websocket", "session_id": "session-1"}},
+            expected_type="channel.chat.message", session_id="session-1",
+        )
+        self.assertEqual(result["subscription_id"], "sub-cleanup")
+
+
 class TwitchEventSubTokenValidationTests(unittest.TestCase):
     def test_blank_access_token_is_rejected_before_subscription_request(self):
         class BlankTokenProvider:
