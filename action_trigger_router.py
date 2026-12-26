@@ -75,7 +75,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
         elif trigger.get("type") == "chat.command":
-            allowed = common_keys | {"command", "case_sensitive", "required_roles", "excluded_roles"}
+            allowed = common_keys | {"command", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
         elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
@@ -133,6 +133,10 @@ class NativeActionTriggerRouter:
                 if (not isinstance(quote_text, str)
                         or config["quote_contains"].casefold() not in quote_text.casefold()):
                     return False
+        if trigger.get("type") == "chat.command" and "arguments_contains" in config and (
+                not isinstance(config["arguments_contains"], str)
+                or not config["arguments_contains"] or len(config["arguments_contains"]) > 500):
+            return False
         if trigger.get("type") == "custom.event" and (
                 not isinstance(config.get("event_name"), str) or not config["event_name"]):
             return False
@@ -362,6 +366,10 @@ class NativeActionTriggerRouter:
                     return False
             elif actual.casefold() != command.casefold():
                 return False
+            if "arguments_contains" in config:
+                arguments = text.strip()[len(actual):].strip()
+                if config["arguments_contains"].casefold() not in arguments.casefold():
+                    return False
         if trigger.get("type") == "channel.raid":
             source_id = event.data.get("from_broadcaster_user_id")
             viewers = event.data.get("viewers")
