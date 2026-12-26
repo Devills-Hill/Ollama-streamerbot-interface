@@ -496,3 +496,28 @@ def test_obs_client_rejects_non_finite_shutdown_timeout():
     for value in (math.nan, math.inf, -math.inf):
         with pytest.raises(ValueError, match="finite"):
             client.stop(timeout=value)
+
+
+
+def test_obs_worker_cleanup_contains_socket_close_base_exception():
+    class InterruptedCloseSocket:
+        def close(self):
+            raise KeyboardInterrupt("socket close interrupted")
+
+    connection = InterruptedCloseSocket()
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="close-interrupted",
+        on_event=lambda _event: None,
+    )
+    client._connect = lambda: connection
+    client._identify = lambda _connection: None
+
+    def stop_after_handshake(_connection, _generation):
+        client._stop.set()
+
+    client._read_events = stop_after_handshake
+
+    client._run()
+
+    assert client.state == "stopped"
+    assert client._socket is None
