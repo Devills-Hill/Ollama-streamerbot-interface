@@ -2129,12 +2129,15 @@ class TwitchEventSubWebSocketClient:
         if required_chat:
             if family is not None or event_type is not None:
                 return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
-            if (self.required_subscription_status.get("status") != "unavailable"
-                    or not isinstance(self._required_chat_spec, dict)):
-                return {"scheduled": 0, "reason": "required_chat_not_unavailable"}
-            self._required_chat_retry_state = {
-                "attempts": 0, "next_retry_at": self._clock(), "status": "manual_pending",
-            }
+            with self._status_lock:
+                if (self._required_chat_retry_state.get("status") == "running"):
+                    return {"scheduled": 0, "reason": "required_chat_recovery_in_progress"}
+                if (self.required_subscription_status.get("status") != "unavailable"
+                        or not isinstance(self._required_chat_spec, dict)):
+                    return {"scheduled": 0, "reason": "required_chat_not_unavailable"}
+                self._required_chat_retry_state = {
+                    "attempts": 0, "next_retry_at": self._clock(), "status": "manual_pending",
+                }
             self._optional_retry_wakeup.set()
             return {"scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": ""}
         if family is not None and (
@@ -2763,11 +2766,17 @@ class TwitchEventSubWebSocketClient:
         session_id = self._session_id
         if not session_id or self._stop.is_set() or not isinstance(self._required_chat_spec, dict):
             return
-        retry = self._required_chat_retry_state
-        if retry.get("status") not in {"manual_pending", "scheduled"}:
-            return
-        if self._clock() < retry.get("next_retry_at", 0.0):
-            return
+        with self._status_lock:
+            retry = dict(self._required_chat_retry_state)
+            if retry.get("status") not in {"manual_pending", "scheduled"}:
+                return
+            if self._clock() < retry.get("next_retry_at", 0.0):
+                return
+            # Claim the single recovery slot before releasing the lock. A
+            # concurrent operator retry must not replace the attempt being run.
+            self._required_chat_retry_state = {
+                **retry, "status": "running",
+            }
         try:
             reconcile = getattr(self.subscription_client, "reconcile_subscriptions", None)
             if not callable(reconcile):
