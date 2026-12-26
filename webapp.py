@@ -6196,7 +6196,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/v1/actions/invocations/idempotency-archive/history/export/verify":
                 try:
-                    if (isinstance(payload, dict) and set(payload) == {"review_export", "audit_archive"}):
+                    if (isinstance(payload, dict) and set(payload) == {
+                        "review_export", "audit_archive", "trusted_checkpoint"
+                    }):
+                        result = ACTION_INVOCATION_JOURNAL.verify_archive_only_history_export(
+                            payload["review_export"], audit_archive=payload["audit_archive"],
+                            trusted_checkpoint=payload["trusted_checkpoint"],
+                        )
+                    elif (isinstance(payload, dict) and set(payload) == {"review_export", "audit_archive"}):
                         result = ACTION_INVOCATION_JOURNAL.verify_archive_only_history_export(
                             payload["review_export"], audit_archive=payload["audit_archive"]
                         )
