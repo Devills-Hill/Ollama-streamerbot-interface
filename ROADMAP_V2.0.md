@@ -4241,3 +4241,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P3 watcher outbox durable-receipt rollback hardening — implemented, untested:** admission receipt persistence now restores the in-memory record to its last durable status/job ID if the atomic outbox save fails. Because queue admission may already have occurred before the receipt write fails, the exception remains an ambiguous delivery outcome; the change prevents the live process from falsely reporting an admitted durable record and does not retry or replay it. Operator review timestamps are clamped to at least the original creation timestamp so a backwards wall-clock adjustment cannot write evidence that fails the persisted ordering invariant. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 P3 watcher persisted-ledger/export validation parity — implemented, untested:** startup loading now rejects a ledger revision lower than its retained record count, matching portable export verification, and both paths explicitly require a string status before status-set membership validation. Malformed persisted state therefore fails closed consistently instead of surfacing a type error or accepting revision metadata the export verifier rejects. No tests/builds/compilation/browser checks were run.
