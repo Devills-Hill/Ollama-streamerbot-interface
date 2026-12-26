@@ -221,16 +221,26 @@ class StreamerBotConnection:
             raise ValueError("Streamer.bot request timeout must be greater than 0 and at most 120 seconds.")
         if {"request", "id"} & payload.keys():
             raise ValueError("Request payload cannot override request or correlation ID.")
-        if not self.connected.is_set():
-            raise ConnectionError("Streamer.bot is not connected")
-        generation = self._socket_generation if _connection_generation is None else _connection_generation
-        if generation != self._socket_generation:
-            raise ConnectionError("Streamer.bot connection changed; retry on the current session.")
         request_id = "nr5-" + uuid.uuid4().hex
         waiter = {"event": threading.Event(), "response": None, "completed": False,
-                  "transport_failed": False, "generation": generation}
-        with self._request_lock:
-            self._pending_requests[request_id] = waiter
+                  "transport_failed": False, "generation": None}
+        # Register atomically with stop/socket retirement. If cleanup wins
+        # first, admission fails; if registration wins, the ensuing teardown
+        # necessarily sees and terminally completes this waiter.
+        with self._send_lock:
+            if self.stop_event.is_set() or not self.connected.is_set():
+                raise ConnectionError("Streamer.bot is not connected")
+            generation = self._socket_generation
+            if (_connection_generation is not None
+                    and _connection_generation != generation):
+                raise ConnectionError("Streamer.bot connection changed; retry on the current session.")
+            if self._socket is None:
+                raise ConnectionError("Streamer.bot WebSocket is not connected")
+            waiter["generation"] = generation
+            with self._request_lock:
+                if request_id in self._pending_requests:
+                    raise RuntimeError("Streamer.bot request correlation ID collision.")
+                self._pending_requests[request_id] = waiter
         try:
             self._send({"request": request_name, "id": request_id, **payload},
                        expected_generation=generation)
