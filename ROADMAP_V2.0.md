@@ -5506,3 +5506,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Native OBS runtime callbacks now verify the active manager connection ID and transport generation before normalization/Action dispatch, with regression coverage for stale identities, stale generations, and the valid delivery path.
 
 - Runtime health snapshots now expose bounded native OBS transport state, connection identity, generation and safe error class; diagnostics failures degrade to an unavailable summary without leaking exception messages.
+
+## 2026-12-26 — OBS dashboard status integration
+- Extended the authenticated OBS status API with the live runtime transport snapshot, including connection state and generation already projected by runtime diagnostics. Saved endpoint configuration remains separate from live transport health; unavailable runtime diagnostics degrade to a safe unavailable state. No password or endpoint secret is included in the runtime projection.
+- Added endpoint contract regression tests. Tests not run.
