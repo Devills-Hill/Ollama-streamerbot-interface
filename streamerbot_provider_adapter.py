@@ -228,6 +228,8 @@ class StreamerBotProviderAdapter:
                 channel_id=None,
                 actor_id=None,
                 occurred_at=timestamp if isinstance(timestamp, str) else None,
+                # The registered instance is the only stable compatibility account scope.
+                account_id=self.identity.account_id,
                 # The existing event envelope has no verified delivery ID.
                 delivery_id=None,
                 data={"source": source, "payload": data},
