@@ -1,3 +1,7 @@
+## 2026-12-26 — Recover cleanly from EventSub worker thread-start failure
+- EventSub now rolls back its worker reference and restores stopped transport state if the OS/runtime refuses to start its worker thread. This keeps the transport restartable and avoids a phantom worker.
+- Added a focused thread-start failure regression. Tests not run.
+
 ## 2026-12-26 — Make native Twitch provider startup transactional
 - If redemption reconciliation cannot start after EventSub starts, connect now stops EventSub before propagating the startup error. A failed provider connection no longer leaves the EventSub worker running in the background; rollback failure is surfaced explicitly.
 - Added a lifecycle regression covering EventSub cleanup on reconciliation startup failure. Tests not run.
