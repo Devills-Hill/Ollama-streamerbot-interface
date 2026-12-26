@@ -3373,6 +3373,32 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(client._required_chat_retry_state["status"], "idle")
         self.assertEqual(client.diagnostics()["required_chat_recovery_history"], [])
 
+    def test_optional_retry_due_includes_manual_pending_after_wakeup_is_consumed(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        key = ("channel_follows", "channel.follow")
+        client._optional_retry_state[key] = {
+            "attempts": 0, "next_retry_at": 123.5, "status": "manual_pending",
+        }
+        # The wakeup event is deliberately not set: due-state remains the
+        # source of truth if a wakeup was consumed before scheduler polling.
+        self.assertTrue(client._optional_subscription_retry_due(123.5))
+        client._optional_retry_state[key] = {
+            "attempts": 1, "next_retry_at": 153.5, "status": "scheduled",
+        }
+        self.assertFalse(client._optional_subscription_retry_due(123.5))
+
     def test_optional_provider_exception_releases_running_claim_and_schedules_retry(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
