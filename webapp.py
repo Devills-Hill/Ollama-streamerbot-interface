@@ -6130,8 +6130,29 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     result = RecoveryAuditAnchorStore.verify_exported_history(payload["history"])
-                except (ValueError, TypeError, KeyError):
-                    self.send_json(400, {"error": "Checkpoint history export failed schema, size, fingerprint or hash-chain validation."})
+                    local = RECOVERY_AUDIT_ANCHOR.export_history() if RECOVERY_AUDIT_ANCHOR is not None else None
+                    if local is None:
+                        comparison = {"status": "local_history_unavailable"}
+                    else:
+                        portable_records = payload["history"]["records"]
+                        local_records = local["records"]
+                        common = min(len(portable_records), len(local_records))
+                        divergence = next((index for index in range(common)
+                                            if _canonical(portable_records[index]) != _canonical(local_records[index])), None)
+                        if divergence is not None:
+                            comparison = {"status": "conflicting_history", "first_conflicting_entry": divergence + 1,
+                                          "portable_entries": len(portable_records), "local_entries": len(local_records)}
+                        elif len(portable_records) == len(local_records):
+                            comparison = {"status": "matches_local_history", "common_entries": common}
+                        elif len(portable_records) > len(local_records):
+                            comparison = {"status": "portable_history_extends_local", "common_entries": common,
+                                          "portable_entries": len(portable_records), "local_entries": len(local_records)}
+                        else:
+                            comparison = {"status": "local_history_extends_portable", "common_entries": common,
+                                          "portable_entries": len(portable_records), "local_entries": len(local_records)}
+                    result["local_history_comparison"] = comparison
+                except (ValueError, TypeError, KeyError, OSError, RecoveryAuditIntegrityError):
+                    self.send_json(400, {"error": "Checkpoint history export failed schema, size, fingerprint, local-read or hash-chain validation."})
                     return
                 self.send_json(200, result)
                 return
