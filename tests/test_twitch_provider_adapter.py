@@ -287,13 +287,15 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
             calls = []
-            def page(reward_id, *, status, first=50, after=None):
-                calls.append(status)
+            def page(reward_id, *, status, first=50, after=None, redemption_id=None):
+                calls.append((status, first, redemption_id))
                 records = ([{"id": "redemption-1"}] if status == "CANCELED" else [])
                 return {"redemptions": records, "next_cursor": None}
             with patch.object(adapter, "list_custom_reward_redemptions_page", side_effect=page):
                 result = adapter.recover_custom_reward_redemption("456", "redemption-1")
-            self.assertEqual(calls, ["UNFULFILLED", "FULFILLED", "CANCELED"])
+            self.assertEqual(calls, [("UNFULFILLED", 1, "redemption-1"),
+                                     ("FULFILLED", 1, "redemption-1"),
+                                     ("CANCELED", 1, "redemption-1")])
             self.assertTrue(result["confirmed"])
             self.assertEqual(result["status"], "CANCELED")
             self.assertEqual(adapter._redemption_status_store.get(
