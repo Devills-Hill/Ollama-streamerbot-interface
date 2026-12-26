@@ -7,6 +7,7 @@ its scan depth, entries, file reads and submitted events.
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import tempfile
 import logging
@@ -306,7 +307,8 @@ class NativeActionFileWatcherScheduler:
     def _submit_event(self, action_id: str, trigger_id: str, trigger_type: str,
                       config: Mapping[str, Any], watcher_path: str, file_path: str,
                       change_type: str, old_path: str | None, metadata: tuple[int, int, int, int],
-                      safety: Callable[[], bool], generation: int, source_watcher_name: str) -> bool:
+                      safety: Callable[[], bool], generation: int, source_watcher_name: str,
+                      event_identity: str) -> bool:
         if self._stop.is_set():
             return False
         try:
@@ -321,7 +323,7 @@ class NativeActionFileWatcherScheduler:
             "trigger_id": trigger_id, "watcherName": watcher_name,
             "watcherFolder": watcher_path, "watcherFilter": pattern,
             "fullPath": file_path, "fileName": file_path.rsplit("/", 1)[-1],
-            "changeType": change_type,
+            "changeType": change_type, "eventId": event_identity,
         }
         if change_type == "Changed":
             args.update(self._read_changed_file(watcher_path, file_path))
@@ -338,7 +340,8 @@ class NativeActionFileWatcherScheduler:
             except BaseException:
                 return False
         try:
-            self.submit(action_id, safety_check=guarded, context=ExecutionContext(arguments=args))
+            self.submit(action_id, safety_check=guarded, context=ExecutionContext(arguments=args),
+                        idempotency_key=event_identity)
             with self._lock:
                 self._events_submitted += 1
             return True
@@ -505,8 +508,14 @@ class NativeActionFileWatcherScheduler:
                                 if submitted >= self.MAX_EVENTS_PER_TICK:
                                     admission_complete = False
                                     break
+                                identity_payload = json.dumps([
+                                    source_selector, path, pattern, event_type, name, old,
+                                    list(meta), target_action_id, target_id,
+                                ], ensure_ascii=True, separators=(",", ":"))
+                                event_identity = "file-watcher:" + hashlib.sha256(identity_payload.encode("utf-8")).hexdigest()
                                 if self._submit_event(target_action_id, target_id, event_type, target_config,
-                                                      path, name, change, old, meta, safety, generation, source_selector):
+                                                      path, name, change, old, meta, safety, generation,
+                                                      source_selector, event_identity):
                                     submitted += 1
                                 else:
                                     # Keep the old source snapshot so every matching
