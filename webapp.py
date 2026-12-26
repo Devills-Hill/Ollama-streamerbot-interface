@@ -2762,25 +2762,41 @@ class Handler(BaseHTTPRequestHandler):
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive/history/export":
             try:
                 query = parse_qs(urlsplit(self.path).query)
-                values = query.get("status", ["all"])
-                if len(values) != 1 or not isinstance(values[0], str):
-                    raise ValueError("Archive export filter is invalid.")
+                def export_filter(name: str, default: str, allowed: set[str]) -> str:
+                    values = query.get(name, [default])
+                    if len(values) != 1 or not isinstance(values[0], str) or values[0] not in allowed:
+                        raise ValueError("Archive export filter is invalid.")
+                    return values[0]
+                status_filter = export_filter("status", "all", {"all", "ambiguous", "terminal"})
+                assessment_filter = export_filter("assessment", "all", {"all", "assessed", "unassessed"})
                 exported = ACTION_INVOCATION_JOURNAL.export_archive_only_history(
-                    status_filter=values[0]
+                    status_filter=status_filter
                 )
                 assessments = RECOVERY_AUDIT_STORE.archive_only_assessments(
                     [item["idempotency_key"] for item in exported["records"]]
                 )
-                for item in exported["records"]:
-                    digest = hashlib.sha256(
-                        item["idempotency_key"].encode("utf-8")
-                    ).hexdigest()
-                    assessment = assessments.get(digest)
-                    if assessment:
-                        exported["operator_assessments"].append({
-                            "identity_sha256": digest,
-                            **assessment,
-                        })
+                assessment_by_digest = assessments
+                if assessment_filter != "all":
+                    if assessment_filter == "assessed":
+                        exported["records"] = [
+                            item for item in exported["records"]
+                            if hashlib.sha256(item["idempotency_key"].encode("utf-8")).hexdigest() in assessment_by_digest
+                        ]
+                    else:
+                        exported["records"] = [
+                            item for item in exported["records"]
+                            if hashlib.sha256(item["idempotency_key"].encode("utf-8")).hexdigest() not in assessment_by_digest
+                        ]
+                exported["operator_assessments"] = [
+                    {"identity_sha256": digest, **assessment}
+                    for digest, assessment in assessment_by_digest.items()
+                    if any(
+                        hashlib.sha256(item["idempotency_key"].encode("utf-8")).hexdigest() == digest
+                        for item in exported["records"]
+                    )
+                ]
+                exported["record_count"] = len(exported["records"])
+                exported["filter"]["assessment_status"] = assessment_filter
                 exported["integrity"]["audit_chain_verified"] = True
                 self.send_json(200, exported)
             except (OSError, PermissionError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
