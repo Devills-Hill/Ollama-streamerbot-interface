@@ -200,6 +200,28 @@ class ProviderRegistryTests(unittest.TestCase):
         }
         self.assertNotIn("redemption_reconciliation", registry.health_snapshot()[0])
 
+    def test_health_snapshot_preserves_stale_redemption_reconciliation_count(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        adapter.redemption_reconciliation_health = lambda: {
+            "state": "healthy",
+            "last_run": "2026-12-26T14:30:00+01:00",
+            "last_successful_run": "2026-12-26T14:30:00+01:00",
+            "next_run_at": "2026-12-26T14:35:00+01:00",
+            "runs_completed": 1,
+            "consecutive_failures": 0,
+            "last_result": {
+                "checked": 2, "reconciled": 1, "unchanged": 0,
+                "stale_ignored": 1, "not_in_status_filter": 0, "missing": 0,
+            },
+        }
+        registry.register(adapter)
+        detail = registry.health_snapshot()[0]["redemption_reconciliation"]
+        self.assertEqual(detail["last_result"], {
+            "checked": 2, "reconciled": 1, "unchanged": 0,
+            "stale_ignored": 1, "missing": 0,
+        })
+
     def test_capability_snapshot_exposes_valid_provider_neutral_inventory(self):
         from provider_contracts import Capability
 
