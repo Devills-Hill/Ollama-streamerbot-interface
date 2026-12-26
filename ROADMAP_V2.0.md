@@ -1,3 +1,7 @@
+## 2026-12-26 — Confirm production Native Actions journal wiring
+- Verified the production web application constructs the durable invocation journal at startup and injects that same instance into the headless runtime and NativeActionService. Provider-triggered deliveries pass deterministic action-scoped keys through queue admission; the journal remains authoritative across restarts, while the in-memory map is only a live-job lookup accelerator.
+- Corrected the scheduler comment that incorrectly described idempotency as process-local. Runtime wiring was inspected; automated tests were not run.
+
 ## 2026-12-26 — Make history restoration atomic
 - [x] Restore Commands & Redeems history health automatically after a later successful append, rather than leaving transient storage failures permanently marked degraded.
 - [x] Keep history retention changes atomic in memory: publish the new live limit only after the durable write succeeds; add regression coverage for write failure.
