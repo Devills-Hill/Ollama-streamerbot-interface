@@ -4855,3 +4855,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 dashboard-callable EventSub retry API — implemented, untested:** added authenticated `POST /api/v1/twitch/eventsub/retry` with optional `family` and `event_type` selectors. Request fields are strictly validated, calls flow through HeadlessRuntime and NativeTwitchProviderAdapter to the live WebSocket worker, and responses distinguish inactive sessions/unknown families/invalid selectors. Successful scheduling emits a bounded audit event. The API only schedules work; it does not perform provider calls on the request thread or restart Twitch. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 P1 EventSub recovery dashboard — implemented, untested:** native Twitch EventSub diagnostics are now included in the runtime snapshot and adapter health response, including per-family/per-event availability, retry state, handoff failures and broadcaster subscription status. Added a Stream workspace panel showing unavailable event types with individual retry, family retry and retry-all controls backed by the authenticated retry API. App asset cache key updated. No tests/builds/compilation/browser checks were run.
