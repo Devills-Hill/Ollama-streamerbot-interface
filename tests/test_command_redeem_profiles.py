@@ -181,6 +181,15 @@ class CommandRedeemProfileTests(unittest.TestCase):
             self.assertEqual(chmod.call_count, 1)
             self.assertEqual(chmod.call_args.args[1], 0o600)
 
+    def test_event_roll_store_skips_directory_fsync_on_windows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = EventRollStore(Path(directory) / "rolls.json")
+            with patch("command_redeem_profiles.os.name", "nt"):
+                with patch("command_redeem_profiles.os.fsync", wraps=__import__("os").fsync) as sync:
+                    store._write({"command:event": {"roll": 4}})
+            self.assertEqual(sync.call_count, 1)
+            self.assertTrue(store.path.exists())
+
     def test_retry_reuses_persisted_value_for_same_event(self):
         profile = self.profile()
         with tempfile.TemporaryDirectory() as directory:
