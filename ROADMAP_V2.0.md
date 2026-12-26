@@ -1,3 +1,7 @@
+## 2026-12-26 — Roll back failed Twitch reconciliation worker startup
+- If the reconciliation thread cannot start, the adapter now clears the phantom worker reference, restores the stopped health state, and leaves the stop signal set rather than appearing to have a scheduled worker.
+- Added a focused regression for thread-start failure. Tests not run.
+
 ## 2026-12-26 — Strict Twitch EventSub history schema validation
 - Durable history loading now rejects boolean schema versions and non-ASCII/control-bearing recovery family, event-type and reason identifiers before state restoration.
 - Added regression coverage for malformed schema versions and unsafe persisted identifiers. Tests not run.
