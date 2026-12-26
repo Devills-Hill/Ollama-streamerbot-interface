@@ -199,6 +199,28 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
             self.adapter.resolve_viewer("ExampleUser", "kick")
 
 
+    def test_worker_status_ignores_malformed_values_without_reporting_lifecycle(self):
+        reporter = Mock(return_value=True)
+        self.adapter.set_lifecycle_reporter(reporter)
+        self.adapter.connect()
+        worker_status = self.connection.start.call_args.kwargs["on_status"]
+
+        for invalid in (None, 1, [], {}, "", "x" * 129, type("Status", (str,), {})("Connected")):
+            with self.subTest(invalid=repr(invalid)):
+                worker_status(invalid)
+
+        reporter.assert_not_called()
+        self.assertEqual(self.logs, [])
+
+    def test_worker_status_keeps_valid_reconnect_transition(self):
+        reporter = Mock(return_value=True)
+        self.adapter.set_lifecycle_reporter(reporter)
+        self.adapter.connect()
+        worker_status = self.connection.start.call_args.kwargs["on_status"]
+        worker_status("Reconnecting in 2s")
+        reporter.assert_called_once_with(ProviderLifecycleState.CONNECTING)
+
+
 if __name__ == "__main__":
     unittest.main()
 
