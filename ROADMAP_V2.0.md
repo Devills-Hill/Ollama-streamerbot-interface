@@ -1,3 +1,7 @@
+## 2026-12-26 — Regression coverage for audit-boundary reporting
+- Added focused tests proving portable audit archives report an exact matched export boundary, while local assessment lookup explicitly leaves that boundary indeterminate; malformed local lookup snapshots are rejected.
+- Tests were added but not executed.
+ 
 ## 2026-12-26 — Distinguish local assessment checks from portable boundary verification
 - Portable export verification now reports whether the exported audit sequence/head boundary was actually matched. The legacy local assessment-lookup path is explicitly labeled as assessment-only and returns an indeterminate boundary status rather than implying the export's captured chain boundary was verified.
 - Local assessment lookup results must be a plain dictionary before assessment validation proceeds.
