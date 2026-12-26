@@ -5770,3 +5770,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native dispatch worker construction rollback
 - Command/redeem worker startup now handles `Thread` construction failure separately from `Thread.start()` failure. It restores the stopped signal/state, clears handler references and worker inventory, and remains restartable.
 - Added regression coverage for rollback and a successful subsequent start. Tests not run.
+
+
+## 2026-12-26 — Partial native dispatch worker startup rollback coverage
+- Added a regression for failure on the second `Thread.start()` after the first consumer has launched. It verifies the launched consumer is joined, service state and handler references are cleared, and a fresh worker can start immediately afterward.
+- Tests added; not executed.
