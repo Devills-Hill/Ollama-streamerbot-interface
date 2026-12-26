@@ -1803,7 +1803,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             "sent": False,
         }
 
-    def _execute_native_command_redeem(self, envelope: Any, generation: int) -> None:
+    def _execute_native_command_redeem(self, envelope: Any, generation: int) -> bool:
         """Render a configured fixed response and send through final output interlocks."""
         from provider_contracts import OutboundMessage
         profile = envelope.profile
