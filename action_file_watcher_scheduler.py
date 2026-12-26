@@ -43,7 +43,7 @@ class NativeActionFileWatcherScheduler:
         self._safety: Callable[[], bool] | None = None
         self._root_fd: int | None = None
         self._generation = 0
-        self._snapshots: dict[tuple[str, str], dict[str, tuple[int, int, int, int]]] = {}
+        self._snapshots: dict[tuple[str, str, str], dict[str, tuple[int, int, int, int]]] = {}
         self._last_error = ""
         self._events_submitted = 0
         self._events_rejected = 0
@@ -257,7 +257,25 @@ class NativeActionFileWatcherScheduler:
                     return
                 safety, generation = self._safety, self._generation
             snapshot = self.definitions.snapshot()
-            active: set[tuple[str, str]] = set()
+            active: set[tuple[str, str, str]] = set()
+            processed_sources: set[tuple[str, str, str]] = set()
+            named_source_keys: set[tuple[str, str]] = set()
+            for candidate_action in snapshot.get("actions", []):
+                if not isinstance(candidate_action, Mapping) or candidate_action.get("enabled") is not True:
+                    continue
+                candidate_options = candidate_action.get("options", {})
+                if not isinstance(candidate_options, Mapping) or candidate_options.get("enabled") is not True:
+                    continue
+                for candidate_trigger in candidate_action.get("triggers", []):
+                    if not isinstance(candidate_trigger, Mapping) or candidate_trigger.get("enabled") is not True:
+                        continue
+                    candidate_config = candidate_trigger.get("config", {})
+                    if (candidate_trigger.get("type") in {"file.folder.changed", "file.folder.created",
+                            "file.folder.deleted", "file.folder.renamed"} and isinstance(candidate_config, Mapping)
+                            and candidate_config.get("watcher_name", "default") != "Any"
+                            and isinstance(candidate_config.get("path"), str)
+                            and isinstance(candidate_config.get("filter", "*"), str)):
+                        named_source_keys.add((candidate_config["path"], candidate_config.get("filter", "*")))
             submitted = 0
             budget_exhausted = False
             for action in snapshot.get("actions", []):
@@ -292,8 +310,13 @@ class NativeActionFileWatcherScheduler:
                     source_selector = config.get("watcher_name", "default")
                     if not isinstance(path, str) or not isinstance(pattern, str) or len(pattern) > 128:
                         continue
-                    key = (action_id, trigger_id)
+                    if source_selector == "Any" and (path, pattern) in named_source_keys:
+                        continue
+                    key = (str(source_selector), path, pattern)
                     active.add(key)
+                    if key in processed_sources:
+                        continue
+                    processed_sources.add(key)
                     try:
                         current = self._scan(path, pattern)
                         with self._lock:
