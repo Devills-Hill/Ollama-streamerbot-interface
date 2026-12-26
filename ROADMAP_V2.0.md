@@ -1,3 +1,8 @@
+## 2026-12-26 — Restore Twitch recent recovery history after restart
+- Rehydrates both the durable recovery archive and the dashboard's recent 32-entry recovery window from validated persisted records. Operators now see recent recovery outcomes immediately after a restart instead of an empty session-only history.
+- Extended the persistence regression to verify both diagnostic views.
+- Tests not run.
+
 ## 2026-12-26 — Durable Twitch optional-recovery history
 - Extended the existing atomic EventSub diagnostics document to schema v4, preserving backward compatibility with v1–v3. The bounded 128-entry optional-subscription recovery archive is now validated on load and persisted after recovery batches, so operational history survives process restarts.
 - Added a focused archive-restore regression test.
