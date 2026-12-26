@@ -446,6 +446,12 @@ class NativeTwitchProviderAdapter:
                     "status": "unknown", "reason": "",
                 }
             ),
+            "required_chat_retry_state": (
+                dict(snapshot.get("required_chat_retry_state"))
+                if isinstance(snapshot.get("required_chat_retry_state"), dict) else {
+                    "attempts": 0, "status": "unknown",
+                }
+            ),
             "subscription_revocations": [
                 {
                     "type": item.get("type", "")[:160],
@@ -460,7 +466,7 @@ class NativeTwitchProviderAdapter:
             ] if isinstance(snapshot.get("subscription_revocations"), list) else [],
         }
 
-    def retry_optional_subscriptions(self, family=None, event_type=None) -> dict[str, object]:
+    def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False) -> dict[str, object]:
         """Schedule optional EventSub repair on the active socket worker."""
         websocket = self._websocket
         if websocket is None or websocket.state != "connected":
@@ -468,7 +474,7 @@ class NativeTwitchProviderAdapter:
         retry = getattr(websocket, "retry_optional_subscriptions", None)
         if not callable(retry):
             return {"scheduled": 0, "reason": "recovery_unavailable"}
-        result = retry(family=family, event_type=event_type)
+        result = retry(family=family, event_type=event_type, required_chat=required_chat)
         return result if isinstance(result, dict) else {
             "scheduled": 0, "reason": "recovery_unavailable",
         }
