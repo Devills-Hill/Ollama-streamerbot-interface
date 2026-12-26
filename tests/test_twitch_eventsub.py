@@ -1758,6 +1758,13 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(self.welcome()))])
         self.assertEqual(self.client._welcome(sock), ("session-1", 10))
 
+    def test_welcome_rejects_control_characters_in_session_id(self):
+        frame = self.welcome()
+        frame["payload"]["session"]["id"] = "session-1\\ninvalid"
+        sock = FakeSocket([(websocket.ABNF.OPCODE_TEXT, json.dumps(frame))])
+        with self.assertRaises(TwitchEventSubError):
+            self.client._welcome(sock)
+
     def test_welcome_rejects_non_welcome_first_message(self):
         frame = {"metadata": {"message_id": "keep-1", "message_type": "session_keepalive"},
                  "payload": {}}
