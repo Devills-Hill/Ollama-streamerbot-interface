@@ -340,11 +340,6 @@ class EventRollStore:
                 os.fsync(directory_fd)
             finally:
                 os.close(directory_fd)
-            directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
         finally:
             try:
                 os.unlink(temporary)
