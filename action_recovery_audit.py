@@ -1476,7 +1476,7 @@ class RecoveryAuditStore:
             raise ValueError("Archive assessment sequence boundary is invalid.")
         trusted_sequence = max_sequence
         if trusted_checkpoint is not None:
-            if not isinstance(trusted_checkpoint, dict) or set(trusted_checkpoint) != {
+            if type(trusted_checkpoint) is not dict or set(trusted_checkpoint) != {
                 "schema_version", "sequence", "head", "created_at", "checkpoint_id"
             }:
                 raise ValueError("Trusted recovery checkpoint schema is invalid.")
