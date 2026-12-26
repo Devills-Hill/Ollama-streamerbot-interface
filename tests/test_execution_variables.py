@@ -119,6 +119,18 @@ class ExecutionVariableScopeTests(unittest.TestCase):
             scope.delete("x" * 65)
         self.assertEqual(scope.lookup("value").value, 1)
 
+    def test_clear_removes_local_values_and_reveals_inherited_values(self):
+        parent = ExecutionVariableScope({"shared": "parent", "inherited": 9})
+        child = parent.child()
+        child.set("shared", "child")
+        child.set("temporary", True)
+        self.assertEqual(child.clear(), 2)
+        self.assertEqual(child.snapshot(include_parent=False), {})
+        self.assertEqual(child.lookup("shared").value, "parent")
+        self.assertEqual(child.lookup("inherited").value, 9)
+        self.assertEqual(parent.snapshot(), {"shared": "parent", "inherited": 9})
+        self.assertEqual(child.clear(), 0)
+
     def test_resolution_prefers_variables_then_arguments(self):
         args = ExecutionArgumentStack({"name": "argument", "fallback": 4})
         variables = ExecutionVariableScope({"name": "variable"})
