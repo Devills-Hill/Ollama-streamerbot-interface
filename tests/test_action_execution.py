@@ -230,6 +230,31 @@ class ExecutionHistoryIntegrationTests(unittest.TestCase):
             ActionExecutionEngine(SubActionExecutorRegistry(), history_store=object())
 
 
+    def test_storage_health_diagnostic_failure_is_isolated(self):
+        class BrokenDiagnostics:
+            def append(self, result):
+                pass
+            def storage_health(self):
+                raise RuntimeError("private storage details")
+
+        engine = ActionExecutionEngine(SubActionExecutorRegistry(), history_store=BrokenDiagnostics())
+        health = engine.history_health()
+        self.assertEqual(health["status"], "not_checked")
+        self.assertEqual(health["storage"], {"status": "degraded", "category": "RuntimeError"})
+
+    def test_storage_health_snapshot_is_sanitized(self):
+        class MalformedDiagnostics:
+            def append(self, result):
+                pass
+            def storage_health(self):
+                return {"status": object(), "category": "private diagnostic text"}
+
+        health = ActionExecutionEngine(
+            SubActionExecutorRegistry(), history_store=MalformedDiagnostics()
+        ).history_health()
+        self.assertEqual(health["storage"], {"status": "unknown", "category": "private diagnostic text"})
+
+
 if __name__ == "__main__":
     unittest.main()
 
