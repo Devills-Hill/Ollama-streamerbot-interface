@@ -19,6 +19,11 @@ class NativeActionContentSearchTests(unittest.TestCase):
         self.assertIn('state.actions.filter(a=>actionMatchesSearch(a,q,g))', self.source)
         self.assertNotIn('(a.name+" "+a.group+" "+a.id).toLowerCase().includes(q)', self.source)
 
+    def test_manual_run_button_uses_one_consistent_safety_guard(self):
+        self.assertIn('action.enabled===true&&!state.dirty&&!state.saveAllInFlight', self.source)
+        self.assertIn('if(!canRunSelected())return;', self.source)
+        self.assertIn('byId("actions-run").disabled=!canRunSelected()', self.source)
+
 
 if __name__ == "__main__":
     unittest.main()
