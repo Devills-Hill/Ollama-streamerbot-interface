@@ -1968,6 +1968,10 @@ class TwitchEventSubWebSocketClient:
                 str(key): dict(value)
                 for key, value in self._optional_retry_state.items()
             }
+            optional_retry_lookup = {
+                key: dict(value) for key, value in self._optional_retry_state.items()
+                if isinstance(key, tuple) and len(key) == 2 and isinstance(value, dict)
+            }
             retry_scheduler_metrics = dict(self._retry_scheduler_metrics)
         now = self._clock()
         optional_retry_deadlines = []
@@ -1981,19 +1985,22 @@ class TwitchEventSubWebSocketClient:
                 event_state = event_states.get(event_type)
                 if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
                     continue
-                retry = self._optional_retry_state.get((family, event_type), {})
-                if retry.get("status") == "exhausted":
-                    continue
-                optional_retry_queued += 1
-                retry_in = max(0.0, float(retry.get("next_retry_at", now)) - now)
-                optional_retry_deadlines.append(retry_in)
-                optional_retry_details[f"{family}:{event_type}"] = {
+                retry = optional_retry_lookup.get((family, event_type), {})
+                retry_status = retry.get("status", "scheduled")
+                if retry_status not in {"scheduled", "manual_pending", "running", "exhausted"}:
+                    retry_status = "scheduled"
+                retry_detail = {
                     "family": family,
                     "event_type": event_type,
-                    "status": retry.get("status", "scheduled"),
-                    "attempts": int(retry.get("attempts", 0)),
-                    "next_retry_in": round(retry_in, 2),
+                    "status": retry_status,
+                    "attempts": max(0, min(5, int(retry.get("attempts", 0)))),
                 }
+                if retry_status != "exhausted":
+                    optional_retry_queued += 1
+                    retry_in = max(0.0, float(retry.get("next_retry_at", now)) - now)
+                    optional_retry_deadlines.append(retry_in)
+                    retry_detail["next_retry_in"] = round(retry_in, 2)
+                optional_retry_details[f"{family}:{event_type}"] = retry_detail
         required_retry_queued = int(
             required_subscription_status.get("status") == "unavailable"
             and required_chat_retry_state.get("status") in {"manual_pending", "scheduled"}
