@@ -5237,3 +5237,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Durable Twitch redemption status synchronization
 - Added a bounded durable status store keyed by broadcaster and redemption identity, with provider-delivery deduplication and persisted fulfilled/canceled transitions.
 - Added a service boundary that records status updates separately from new redemption dispatch, so updates cannot invoke redeem handlers. Added restart, duplicate, validation and no-dispatch regressions. Tests not run; EventSub runtime wiring and cross-process storage locking remain follow-up integration work.
+
+## 2026-12-26 — Live EventSub redemption status synchronization
+- Wired the native Twitch adapter to persist each redemption update before forwarding it to downstream event consumers. Repeated update delivery IDs are suppressed at ingress; persistence failure propagates to the EventSub callback boundary rather than silently reporting success.
+- Added adapter integration coverage and cross-process lock-file serialization for redemption status read/modify/write operations. Tests not run.
