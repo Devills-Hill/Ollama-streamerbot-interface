@@ -5490,3 +5490,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS connection identity validation
 - Centralized OBS connection ID validation across the client and connection manager. IDs are now bounded printable ASCII, preventing control characters and Unicode lookalikes from entering event envelopes or connection state.
 - Added constructor and manager reconciliation regression coverage. Tests not run.
+
+## 2026-12-26 — OBS event envelope container validation
+- The native OBS event reader now rejects non-object WebSocket messages, missing/non-object event payloads, and missing eventData before field access or callback dispatch. Malformed protocol frames now fail through a deliberate validation error rather than incidental attribute/key errors.
+- Added malformed-container regression coverage. Tests not run.
