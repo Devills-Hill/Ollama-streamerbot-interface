@@ -6513,3 +6513,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added native add/remove member actions that derive the member exclusively from the verified invocation identity (provider, platform, broadcaster account and actor ID); caller-supplied member IDs are rejected.
 - Mutations are runtime-safety-gated and return only group ID, operation and whether membership changed. Added persisted-definition, service and dashboard-editor regression coverage.
 - Tests added but not executed in this connector-only session.
+
+
+## 2026-12-27 — Membership group action discoverability
+- Added list/create/rename/add-member/remove-member/delete membership operations to the Native Actions sub-action picker; their existing editor forms and runtime definitions were already implemented but could not be selected for new workflows.
+- Added a UI contract regression covering all seven membership group picker entries. Tests not executed in this connector-only session.
