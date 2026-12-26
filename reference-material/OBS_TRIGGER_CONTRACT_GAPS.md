@@ -10,21 +10,21 @@ All nine pages use the imported OBS connection selector (`obs-studio/connection`
 
 | Reference trigger | Parameters / filters | Documented outputs | Native disposition |
 |---|---|---|---|
-| OBS Connected | Connection selector | `obs.id`, `obs.name`, `obs.host`, `obs.studioVersion`, `obs.websocketVersion` | Unsupported as a trigger; no persistent OBS event subscription/connection lifecycle source. |
-| OBS Disconnected | Connection selector | `obs.id`, `obs.name`, `obs.host` | Unsupported as a trigger. |
-| OBS Event | Connection selector; required Event selector | Dynamic `obsEvent.*` flattened event properties | Unsupported as a trigger; arbitrary event subscription and bounded flattening are absent. |
-| OBS Recording Started | Connection selector | Connection metadata plus OBS Studio/WebSocket versions | Unsupported as a trigger. |
-| OBS Recording Stopped | Connection selector | Connection metadata plus OBS Studio/WebSocket versions | Unsupported as a trigger. |
-| OBS Scene Changed | Connection selector; optional Scene Name filter | Connection metadata, `obs.sceneName`, and `obs.oldSceneName` (the latter documented from 0.2.5) | Unsupported as a trigger. |
-| OBS Streaming Started | Connection selector | Connection metadata plus OBS Studio/WebSocket versions | Unsupported as a trigger. |
-| OBS Streaming Stopped | Connection selector | Connection metadata plus OBS Studio/WebSocket versions | Unsupported as a trigger. |
-| OBS Vendor Event | Connection selector; optional Vendor and Event text filters | `obsVendorEvent.vendor`, `obsVendorEvent.event` | Unsupported as a trigger; vendor event subscriptions are absent. |
+| OBS Connected | Connection selector | Reference connection metadata variables | Trigger implemented, untested; connection lifecycle event is routed. Host/name/version metadata not supplied by the current normalized event is not fabricated. |
+| OBS Disconnected | Connection selector | Reference connection metadata variables | Trigger implemented, untested; disconnect lifecycle event is routed. Host/name metadata remains unavailable in the normalized event. |
+| OBS Event | Connection selector; required Event selector | Dynamic `obsEvent.*` flattened event properties | Trigger implemented, untested; exact event selector, all 11 v5 intent categories, bounded dotted-property flattening and individual `obsEvent.<path>` arguments are present. |
+| OBS Recording Started | Connection selector | Reference connection metadata variables | Trigger implemented, untested; normalized recording-start event is routed. Connection version metadata is not synthesized. |
+| OBS Recording Stopped | Connection selector | Reference connection metadata variables | Trigger implemented, untested; normalized recording-stop event is routed. Connection version metadata is not synthesized. |
+| OBS Scene Changed | Connection selector; optional Scene Name filter | Reference connection metadata, `obs.sceneName`, and `obs.oldSceneName` | Trigger implemented, untested; scene name/UUID and previous scene name are forwarded only when supplied by OBS. Legacy dotted aliases are not yet claimed. |
+| OBS Streaming Started | Connection selector | Reference connection metadata variables | Trigger implemented, untested; normalized streaming-start event is routed. Connection version metadata is not synthesized. |
+| OBS Streaming Stopped | Connection selector | Reference connection metadata variables | Trigger implemented, untested; normalized streaming-stop event is routed. Connection version metadata is not synthesized. |
+| OBS Vendor Event | Connection selector; optional Vendor and Event text filters | `obsVendorEvent.vendor`, `obsVendorEvent.event` | Trigger implemented, untested; vendor name/type filters and bounded vendor data are routed. Exact legacy variable aliases remain acceptance work. |
 
 ## Current repository capability boundary
 
 The repository has `obs_connection_config.py` for validated endpoint configuration and protected password storage, plus `obs_stream_status.py` for a one-shot OBS WebSocket v5 `GetStreamStatus` request. The status client identifies with `eventSubscriptions: 0` and closes after the request. This is not a persistent event listener and does not provide any of the nine trigger families.
 
-The native `trigger_catalogue.py` contains no OBS trigger types, and `action_trigger_router.py` contains no OBS normalized event mappings. Therefore the correct current disposition for all nine is **unsupported**, not partially supported merely because a connection test or stream-status query exists.
+Historical baseline note: the source snapshot initially lacked OBS trigger catalogue/router support. This statement is superseded by the implementation and disposition correction below; current status is implemented but untested, with documented variable gaps.
 
 ## Implementation requirements before exposing OBS triggers
 
@@ -79,3 +79,8 @@ The reference OBS Event page requires an Event selector and exposes dynamic `obs
 ## OBS trigger save-path correction — 2026-12-26
 
 A final source inspection found that the OBS trigger types were present in the router and editor catalogue, and had dedicated configuration validation, but were missing from `action_definitions.py::_ALLOWED_TRIGGER_TYPES`. Consequently saved action definitions containing OBS triggers could be rejected before reaching the OBS validation/router paths. Added all nine supported OBS trigger types to the action-definition allowlist. This is a save-path enablement correction; it does not change event intake, matching semantics, or claim runtime acceptance. No tests, builds, compilation, browser or live OBS checks were run.
+
+
+## Final source-state reconciliation — 2026-12-26
+
+The top-level source-contract table and early historical implementation notes above were stale relative to current develop. Current source now has all nine normalized trigger families in the catalogue/router/action-definition allowlist; the persistent client subscribes to all 11 v5 intent categories; generic event triggers require exact event names; dotted properties are flattened and projected as obsEvent.<path>; and optional property filters use exact string equality. Treat historical notes saying “unsupported” or “Scenes/Outputs/Vendors only” as chronology, not current disposition. Current status remains **implemented, untested**. Remaining contract gaps are reference-specific connection metadata (host/name/Studio/WebSocket versions), exact legacy variable aliases where not mapped, and live/provider acceptance. No tests/builds/compilation/browser/live OBS checks were run.
