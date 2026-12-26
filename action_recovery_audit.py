@@ -890,11 +890,13 @@ class RecoveryAuditStore:
             hashlib.sha256(key.encode("utf-8")).hexdigest()
             for key in idempotency_keys
         }
-        if not digests:
-            return {}
         latest: dict[str, dict] = {}
         with self._guard():
+            # Validate the complete chain even for an empty identity set so
+            # callers can use this method as an explicit audit-integrity gate.
             snapshot = self._read_locked()
+            if not digests:
+                return {}
             for record in snapshot["records"]:
                 if record["event"] != "native_action_invocation_archive_only_assessed":
                     continue
