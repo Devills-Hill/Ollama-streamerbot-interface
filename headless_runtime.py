@@ -254,7 +254,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # without allowing producers to overtake an existing overflow backlog.
         self._event_admission_lock = threading.Condition(threading.Lock())
         # A handler runs to completion before Stop publishes its terminal fence.
-        self._event_execution_lock = threading.RLock()
+        self._event_execution_lock = threading.Lock()
+        self._deferred_event_consumer_stop = False
         self._lifecycle_lock = threading.RLock()
         self._inference_lock = threading.Lock()
         self._logs: list[str] = []
@@ -897,6 +898,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._status("Starting")
 
     def stop(self) -> None:
+        # A handler may synchronously request Stop from the event-consumer
+        # thread. Defer that request until dispatch releases its execution
+        # fence; committing shutdown inline would let the handler continue
+        # executing after the terminal signal was published.
+        if threading.current_thread() is self.worker:
+            with self._lock:
+                self._deferred_event_consumer_stop = True
+            return
         with self._lifecycle_lock:
             self._stop_locked()
 
@@ -3687,6 +3696,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             self._handle_queued_compatibility_event(event, generation)
                         else:
                             self._handle_event(event, generation)
+                with self._lock:
+                    deferred_stop = self._deferred_event_consumer_stop
+                    self._deferred_event_consumer_stop = False
+                if deferred_stop:
+                    self.stop()
             except BaseException as exc:
                 with self._lock:
                     self._last_error = f"{type(exc).__name__}: event handler failed"
