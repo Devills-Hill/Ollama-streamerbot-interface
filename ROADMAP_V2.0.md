@@ -5219,3 +5219,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ### Twitch outbound delivery ambiguity correction
 - Native chat and moderation transports now classify post-send HTTP 5xx responses as `unknown`, not retryable: Twitch may have committed the side effect before returning a server error, and automatic retries could duplicate public chat or moderation actions. Explicit HTTP 429 remains retryable; moderation HTTP 409 is a rejected conflict.
 - Added regression coverage for chat, timeout, permanent ban, and unban outcomes.
+
+
+## 2026-12-26 — Canonical command/redeem queue delivery identity
+- Aligned the bounded queue's public admission and release boundaries with the dispatch service's provider-delivery identity contract: only plain, bounded, canonical strings without controls or unpaired surrogates are accepted. IDs are preserved exactly rather than silently trimmed, preventing normalization collisions and mismatched release keys. Added focused queue regression coverage. Tests not run.
