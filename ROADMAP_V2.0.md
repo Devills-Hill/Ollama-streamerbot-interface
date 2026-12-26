@@ -4843,3 +4843,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 EventSub handoff diagnostics — implemented, untested:** diagnostics now expose bounded handoff failure counts and the last exception class (never provider text), plus current optional and broadcaster subscription capability status. A successful handoff clears the prior failure class; failed handoffs retain it while the worker falls back to a fresh session. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 live optional EventSub recovery — implemented, untested:** the WebSocket serve loop now periodically retries only optional event types recorded as unavailable, without restarting the transport or resubmitting successful siblings. Desired contracts are retained per family/session; per-event state is preserved in diagnostics and merged after repair. Retry cadence is bounded to 30 seconds. No tests/builds/compilation/browser/live-provider checks were run.
