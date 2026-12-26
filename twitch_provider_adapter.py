@@ -918,7 +918,9 @@ class NativeTwitchProviderAdapter:
                 or any(not isinstance(scope, str) for scope in scopes)
                 or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
             raise PermissionError("The broadcaster grant lacks redemption-read authorization.")
-        tracked = self._redemption_status_store.tracked()
+        # Bound each scheduled pass to one API-sized work unit so shutdown and
+        # subsequent passes remain responsive even with a large local history.
+        tracked = self._redemption_status_store.tracked()[:batch_size]
         grouped = {}
         for item in tracked:
             grouped.setdefault(item["reward_id"], []).append(item["redemption_id"])
