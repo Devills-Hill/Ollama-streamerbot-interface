@@ -3027,6 +3027,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"revision": document["revision"], "actions": document["actions"]})
             except (OSError, ValueError):
                 self.send_json(500, {"error": "Native action definitions could not be loaded safely."})
+        elif self.path == "/api/v1/actions/file-watchers/outbox/export":
+            try:
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                scheduler = (runtime.native_action_service.file_watcher_scheduler
+                             if runtime is not None and runtime.native_action_service is not None else None)
+                if scheduler is None:
+                    self.send_json(503, {"error": "File watcher delivery ledger is unavailable."})
+                    return
+                self.send_json(200, scheduler.export_outbox())
+            except (OSError, ValueError, UnicodeError):
+                self.send_json(503, {"error": "Watcher outbox export is temporarily unavailable."})
         elif self.path == "/api/v1/actions/file-watchers":
             try:
                 registry = FILE_WATCHER_REGISTRY.snapshot()
