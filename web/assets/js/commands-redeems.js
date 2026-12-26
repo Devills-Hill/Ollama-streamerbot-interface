@@ -337,6 +337,9 @@ function startRedemptionReconciliation(rewardId){
    const eventHistoryGap=state.history_gap===true||(eventMarkers.length>0
     &&Number.isSafeInteger(eventMarkers[0].revision)&&eventMarkers[0].revision>previousRevision+1);
    redemptionSyncRevision=revision;redemptionSyncState=stateKey;
+   if(state.redemption_reconciliation&&typeof state.redemption_reconciliation==="object"){
+    renderRedemptionReconciliationHealth(state.redemption_reconciliation);
+   }
    const periodicReconcile=Date.now()-redemptionLastListAt>=60000;
    if(changed&&(eventMatchesReward||eventHistoryGap)){
     if(redemptionEventRefreshTimer)clearTimeout(redemptionEventRefreshTimer);
