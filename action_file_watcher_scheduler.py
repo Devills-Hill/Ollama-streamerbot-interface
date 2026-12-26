@@ -289,6 +289,7 @@ class NativeActionFileWatcherScheduler:
                     if not isinstance(trigger_id, str) or not isinstance(config, Mapping):
                         continue
                     path, pattern = config.get("path"), config.get("filter", "*")
+                    source_selector = config.get("watcher_name", "default")
                     if not isinstance(path, str) or not isinstance(pattern, str) or len(pattern) > 128:
                         continue
                     key = (action_id, trigger_id)
@@ -345,7 +346,7 @@ class NativeActionFileWatcherScheduler:
                                     if target_config.get("path") != path or target_config.get("filter", "*") != pattern:
                                         continue
                                     selector = target_config.get("watcher_name", "default")
-                                    if selector not in {watcher_name, "Any"}:
+                                    if selector not in {source_selector, "Any"}:
                                         continue
                                     targets.append((target_action_id, target_id, target_config))
                             for target_action_id, target_id, target_config in targets:
