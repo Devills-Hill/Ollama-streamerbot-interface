@@ -576,8 +576,8 @@ class RecoveryAuditAnchorStore:
                 finally:
                     os.close(fd)
                 final_state = self._active_fingerprint()
-                if (final_state["exists"], final_state["sha256"], final_state["size_bytes"]) != (False, None, 0):
-                    raise RecoveryAuditIntegrityError("Checkpoint anchor path was recreated before recovery replacement.")
+                if (final_state["exists"], final_state["sha256"], final_state["size_bytes"]) != (active["exists"], active["sha256"], active["size_bytes"]):
+                    raise RecoveryAuditIntegrityError("Checkpoint anchor changed immediately before recovery replacement.")
                 os.replace(temp, self.path)
                 temp = None
                 directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
