@@ -5067,3 +5067,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native chat prefix/suffix matching — implemented, untested:** chat-message triggers now support case-insensitive `message_starts_with` and `message_ends_with` filters, composable with contains/length/word filters. Invalid, empty or oversized selectors fail closed; catalogue fields and focused regression added. Tests not executed.
+
+
+**2026-12-26 Native chat exact/exclusion filters — implemented, untested:** chat-message triggers now support case-insensitive exact-message matching and negative substring matching. Both compose with existing positive text selectors and message-size constraints; empty, malformed and oversized selectors fail closed. Catalogue and focused regression coverage added. Tests not executed in this remote-edit session.
