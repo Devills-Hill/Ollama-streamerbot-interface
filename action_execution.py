@@ -188,6 +188,18 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Argument name is invalid.")
         return None
 
+    def clear_arguments(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or config:
+            return StepExecutionOutcome("Clear Arguments configuration must be empty.")
+        try:
+            removed = context.arguments.clear_current()
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Invocation arguments could not be cleared.")
+        return StepExecutionOutcome(result={"operation": "clear_current_frame", "removed": removed}, has_result=True)
+
     def get_argument(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -291,6 +303,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return None
 
     registry.register("core.arguments.get-argument", get_argument)
+    registry.register("core.arguments.clear-arguments", clear_arguments)
     registry.register("core.arguments.set-argument", set_argument)
     registry.register("core.arguments.delete-argument", delete_argument)
     registry.register("core.variables.get", get_variable)
