@@ -1,3 +1,7 @@
+## 2026-12-27 — Chat and moderation result integration
+- Confirmed native chat sends/replies and Twitch timeout/ban/unban executors now return bounded delivery metadata (provider, platform, status, delivery ID and operation) through the shared step-result contract. Ambiguous and failed operations remain failures and never publish success results.
+- Added focused service regression coverage for confirmed delivery results; tests not executed.
+
 ## 2026-12-27 — Twitch lookup result integration
 - Twitch profile, live viewer, subscriber/follower counts, latest follower, follow-age and channel-info native executors now return structured step results as well as preserving their existing named variable outputs. Later action steps can consume these through `last_result` and `step.<id>.result`.
 - Updated service regressions to assert structured results and added profile-result coverage. Tests not executed.
