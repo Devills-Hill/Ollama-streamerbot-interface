@@ -324,6 +324,14 @@ class TwitchEventSubTokenValidationTests(unittest.TestCase):
             client._access_token()
         self.assertEqual(getattr(session, "posts", 0), 0)
 
+    def test_expired_deadline_keeps_deadline_error_classification(self):
+        client = TwitchEventSubSubscriptionClient(
+            "client-id", FakeTokenProvider(), session=FakeSession(FakeResponse()),
+            monotonic=lambda: 10.0,
+        )
+        with self.assertRaises(TwitchEventSubDeadlineError):
+            client._access_token(deadline=9.0)
+
     def test_unexpected_token_provider_failure_is_normalized(self):
         class BrokenTokenProvider:
             def get_valid_access_token(self):
