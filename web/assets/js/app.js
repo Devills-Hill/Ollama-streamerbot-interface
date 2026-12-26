@@ -5788,6 +5788,8 @@ void initialiseDashboardAccess();
     row.append(make("p","Watches only beneath data/action-files. Use the same watcher selector on triggers that should share a watcher; Any subscribes to events from every named watcher with the same sandbox path and filter. Existing files establish the initial baseline; changes are polled. Symlinks are ignored; scans are bounded."));
     readConfig=()=>{
      const path=String(draft.path||"").trim();const watcher_name=String(draft.watcher_name||"default").trim();const filter=String(draft.filter||"*").trim();
+     if(!registryLoaded)throw new Error("Wait for the shared watcher registry to load before saving this trigger.");
+     if(selector.value!=="Any"&&!Array.from(selector.options).some(option=>option.value===selector.value&&!option.disabled))throw new Error("Choose an enabled shared watcher or Any.");
      if(!path||path.length>512||path.startsWith("/")||/^[A-Za-z]:/.test(path)||path.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new Error("Enter a sandbox-relative path without traversal.");
      if(!watcher_name||watcher_name.length>80||!filter||filter.length>128)throw new Error("Watcher selector and filter are required and bounded.");
      return {path:path.replaceAll("\\","/"),watcher_name,filter};
