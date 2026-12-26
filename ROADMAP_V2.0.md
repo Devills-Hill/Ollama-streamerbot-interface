@@ -6372,3 +6372,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Per-step Native Action authorization revalidation
 - The execution engine now rechecks the runtime safety callback before every enabled executable step, including nested sequences. Revoked runtime authorization halts the action as cancelled before subsequent steps can run. Added a focused regression test; tests not executed.
+
+
+## 2026-12-26 — Native Action loop authorization polling
+- Long-running `logic.while` groups now revalidate runtime authorization on every iteration, not only at nested executable-step boundaries. Revocation therefore terminates even an empty or computation-light loop promptly. Added a focused regression proving the next iteration is not entered after revocation; tests not executed.
