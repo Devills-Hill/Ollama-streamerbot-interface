@@ -37,7 +37,7 @@ _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
     "variable.increment", "argument.set", "random.number", "core.arguments.set-argument",
     "core.arguments.delete-argument", "core.variables.set", "core.variables.increment",
-    "core.variables.delete", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.delete", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.clear", "sub_counter.get", "sub_counter.set", "sub_counter.increment",
+    "core.variables.delete", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.delete", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.list", "membership.group.create", "membership.group.rename", "membership.group.delete", "membership.group.clear", "sub_counter.get", "sub_counter.set", "sub_counter.increment",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -121,6 +121,24 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 config["channel_id"] = channel_id
             if kind == "sub_counter.set":
                 config["count"] = count
+        if kind == "membership.group.list":
+            if config:
+                raise ValueError("Membership group list does not accept configuration.")
+        if kind == "membership.group.create":
+            name = _bounded_text(config.get("name"), "Membership group name", 80)
+            if set(config) != {"name"}:
+                raise ValueError("Membership group create contains unsupported configuration fields.")
+            config["name"] = name
+        if kind in {"membership.group.rename", "membership.group.delete"}:
+            group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
+                raise ValueError("Membership group ID must be a stable URL-safe identifier.")
+            expected = {"group_id", "name"} if kind == "membership.group.rename" else {"group_id"}
+            if set(config) != expected:
+                raise ValueError("Membership group operation contains unsupported configuration fields.")
+            config["group_id"] = group_id
+            if kind == "membership.group.rename":
+                config["name"] = _bounded_text(config.get("name"), "Membership group name", 80)
         if kind == "membership.group.clear":
             group_id = _bounded_text(config.get("group_id"), "Membership group ID", 64)
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", group_id):
