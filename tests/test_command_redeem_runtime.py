@@ -109,6 +109,15 @@ class DispatchGateTests(unittest.TestCase):
             (False, "rate_limit"),
         )
 
+    def test_inspect_matches_reserve_after_clock_moves_backwards(self):
+        gate = DispatchGate()
+        p = profile(rate_limit_per_minute=1)
+        self.assertEqual(gate.evaluate(p, {}, now=100), (True, "accepted"))
+        # The retained event is in the future relative to this observation.
+        # Admission conservatively counts it, so inspection must do likewise.
+        self.assertEqual(gate.inspect(p, {}, now=99), (False, "rate_limit"))
+        self.assertEqual(gate.reserve(p, {}, now=99)[:2], (False, "rate_limit"))
+
     def test_inspect_does_not_reserve_or_consume_cooldown(self):
         gate = DispatchGate()
         p = profile(cooldown_seconds=10)
