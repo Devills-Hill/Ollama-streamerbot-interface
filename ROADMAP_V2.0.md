@@ -6112,3 +6112,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Optional recovery registry snapshot
 - Optional recovery now snapshots the registered family clients and deep-copied subscription specifications under the same status lock as the active session ID/generation. Recovery iteration therefore uses a coherent, immutable contract snapshot even while a replacement session rebuilds the registry. Added a focused lock-ownership regression test; not executed.
+
+
+## 2026-12-26 — Optional subscription contract ownership
+- `_subscribe_optional` now validates session generation under the status lock before setup and takes an owned deep copy of desired contracts. The recovery registry stores a separate deep copy, preventing callers or session rebuilds from mutating an in-flight recovery contract. Added a focused regression test; not executed.
