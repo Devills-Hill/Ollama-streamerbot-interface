@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 import requests
 
 from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, OutboundMessage,
-                                ProviderIdentity, ProviderResourceIdentity)
+                                ProviderIdentity, ProviderLifecycleState, ProviderResourceIdentity)
 from twitch_chat_sender import TwitchChatSender
 from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
                              STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE,
@@ -301,6 +301,7 @@ class NativeTwitchProviderAdapter:
         self._reward_catalog_lock = threading.RLock()
         self._reward_catalog_cache: list[dict] = []
         self._reward_catalog_cached_at = 0.0
+        self._lifecycle_reporter = None
         self._identity = ProviderIdentity(
             provider=self.PROVIDER_KEY,
             platform="twitch",
@@ -368,6 +369,12 @@ class NativeTwitchProviderAdapter:
             "shutdown_detail": shutdown_detail,
         }
 
+    def set_lifecycle_reporter(self, reporter: Callable[[ProviderLifecycleState], bool]) -> None:
+        """Capture the registry reporter for the next provider lifecycle operation."""
+        if not callable(reporter):
+            raise TypeError("A callable operation-bound lifecycle reporter is required.")
+        self._lifecycle_reporter = reporter
+
     def connect(self) -> None:
         status = self.oauth.store.status()
         bot_user_id = status.get("user_id") if isinstance(status, dict) else None
@@ -403,13 +410,32 @@ class NativeTwitchProviderAdapter:
             raise RuntimeError("The authorized Twitch bot identity changed; rebuild the provider adapter.")
         else:
             self._websocket.broadcaster_subscription_client = broadcaster_subscription_client
-        self._websocket.start()
+        reporter = self._lifecycle_reporter
+        self._lifecycle_reporter = None
+
+        def worker_status(state, detail=""):
+            self.on_status(state, detail)
+            if reporter is None:
+                return
+            if state == "connected":
+                reporter(ProviderLifecycleState.CONNECTED)
+            elif state in {"connecting", "awaiting_welcome", "subscribing", "reconnecting"}:
+                reporter(ProviderLifecycleState.CONNECTING)
+            elif state in {"stopped", "authorization_revoked", "authorization_error"}:
+                reporter(ProviderLifecycleState.REGISTERED if state == "stopped"
+                         else ProviderLifecycleState.ERROR)
+
+        self._websocket.start(on_status=worker_status)
 
     def disconnect(self) -> None:
+        reporter = self._lifecycle_reporter
+        self._lifecycle_reporter = None
         if self._websocket is not None and not self._websocket.stop():
             # ProviderRegistry must retain this adapter when a worker has not
             # exited, so shutdown can be diagnosed and retried.
             raise RuntimeError("The Twitch EventSub worker did not stop cleanly.")
+        if reporter is not None:
+            reporter(ProviderLifecycleState.REGISTERED)
 
     def get_subscriber_count(self, broadcaster_id: str) -> int:
         """Read the authorized broadcaster's total subscriber count without retaining user records."""
