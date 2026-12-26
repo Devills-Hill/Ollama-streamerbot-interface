@@ -6040,3 +6040,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Redemption Helix token safety
 - Redemption page listing and fulfil/cancel mutations now use centralized broadcaster scope validation and safe token acquisition; credential-store and token-provider failures fail closed before HTTP. Added focused regression tests. Tests added; not executed.
+
+
+## 2026-12-26 — Broadcaster reward token safety
+- Reward discovery, create/update/delete, and background redemption reconciliation now share the centralized broadcaster grant and safe token acquisition boundary. Read operations accept either redemption-read or redemption-manage scope; mutations require redemption-manage. Token-provider exceptions and unusable tokens fail closed before Helix requests. Tests not run.
