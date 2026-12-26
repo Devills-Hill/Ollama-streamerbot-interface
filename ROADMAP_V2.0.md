@@ -6140,3 +6140,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Accurate stopped-retry diagnostics
 - Optional recovery diagnostics now preserve `stopped` and `blocked` states rather than coercing them into scheduled retries. Only genuinely scheduled, manual-pending, or running work contributes to queued counts/deadlines. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-26 — Optional subscription health visibility
+- Connected EventSub diagnostics now distinguish unavailable optional contracts with blocked authorization, exhausted retries, or no active retry from a healthy session. Blocked contracts surface an operator attention state; exhausted/unmanaged failures surface degraded health. Added regression coverage; tests not executed.
