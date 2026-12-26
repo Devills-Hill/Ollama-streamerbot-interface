@@ -2912,12 +2912,26 @@ class TwitchEventSubWebSocketClient:
                 continue
             result = {}
             recovery_started_at = self._clock()
-            self._subscribe_optional(
-                name, None, result, desired_specs=due,
-                reconciliation_client=client, session_id=session_id,
-                expected_session_generation=session_generation,
-            )
-            repaired = result.get(name, {})
+            try:
+                self._subscribe_optional(
+                    name, None, result, desired_specs=due,
+                    reconciliation_client=client, session_id=session_id,
+                    expected_session_generation=session_generation,
+                )
+                repaired = result.get(name, {})
+                if not isinstance(repaired, dict):
+                    repaired = {}
+            except Exception as exc:
+                # A provider failure must flow through the normal bounded
+                # retry bookkeeping below; never strand claimed events as
+                # "running". Keep only the exception class in diagnostics.
+                repaired = {
+                    spec["type"]: {
+                        "status": "unavailable",
+                        "reason": type(exc).__name__,
+                    }
+                    for spec in due
+                }
             merged = dict(before)
             if isinstance(repaired, dict):
                 merged.update(repaired)
