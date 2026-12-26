@@ -4873,3 +4873,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 coordinated EventSub retry scheduler — implemented, untested:** the live WebSocket worker now checks required-chat and optional-contract retry deadlines independently and dispatches one recovery unit per scheduler turn. When both queues are due, turns alternate; optional recovery processes one family per turn rather than sweeping every family in one blocking pass. This bounds queue monopolization while keeping all provider reconciliation serialized on the owning worker. Retry checks are scheduled at one-second intervals and manual wakeups remain supported. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 EventSub scheduler observability — implemented, untested:** runtime diagnostics now publish queued required/optional recovery counts, seconds until each queue's next retry, and bounded scheduler fairness counters (required runs, optional runs, both-queue alternations, last selected queue). The provider adapter preserves this bounded snapshot and the dashboard diagnostics render it alongside existing per-contract retry state. Updated the app cache key. No tests/builds/compilation/browser/live-provider checks were run.
