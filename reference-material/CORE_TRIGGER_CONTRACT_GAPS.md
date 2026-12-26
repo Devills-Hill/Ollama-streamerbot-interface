@@ -1037,3 +1037,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Optional EventSub recovery history contract:** retain at most 32 per-session repair outcomes; each record contains family, event type, recovered/failed result, attempt number, sanitized exception reason (never provider text), and monotonic timestamp. Expose through native Twitch runtime diagnostics and dashboard. Reset history on new session.
+
+
+**2026-12-26 Dashboard recovery-history contract:** operators can filter recent optional subscription recovery entries by all, recovered, or failed; subscription rows show their latest per-event recovery outcome and attempt.
