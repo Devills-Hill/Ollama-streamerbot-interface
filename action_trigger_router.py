@@ -382,6 +382,41 @@ class NativeActionTriggerRouter:
                         key: value for key, value in subscription_identity.items()
                         if isinstance(value, str) and value
                     })
+                    # Expose only page-local subscription values that are
+                    # directly represented by the validated EventSub payload.
+                    # Twitch tier codes are translated to the documented
+                    # Streamer.bot labels; no Prime status is inferred.
+                    subscription_fields: dict[str, Any] = {}
+                    tier = event.data.get("tier")
+                    tier_labels = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}
+                    if isinstance(tier, str) and tier in tier_labels:
+                        subscription_fields["tier"] = tier_labels[tier]
+                    if event.event_type == "channel.subscription.gift":
+                        anonymous = event.data.get("is_anonymous")
+                        gifts = event.data.get("total")
+                        cumulative_gifts = event.data.get("cumulative_total")
+                        if type(anonymous) is bool:
+                            subscription_fields["anonymous"] = anonymous
+                        if type(gifts) is int and gifts >= 1:
+                            subscription_fields["totalGifts"] = gifts
+                        if type(cumulative_gifts) is int and cumulative_gifts >= 0:
+                            subscription_fields["totalSubsGifted"] = cumulative_gifts
+                    elif event.event_type == "channel.subscription.message":
+                        streak = event.data.get("streak_months")
+                        cumulative = event.data.get("cumulative_months")
+                        duration = event.data.get("duration_months")
+                        message = event.data.get("message")
+                        if type(streak) is int and streak >= 0:
+                            subscription_fields["monthStreak"] = streak
+                        if type(cumulative) is int and cumulative >= 1:
+                            subscription_fields["cumulative"] = cumulative
+                        if type(duration) is int and duration >= 1:
+                            subscription_fields["multiMonthDuration"] = duration
+                            subscription_fields["isMultiMonth"] = duration > 1
+                        if isinstance(message, Mapping) and isinstance(message.get("text"), str):
+                            subscription_fields["message"] = message["text"]
+                            subscription_fields["rawInput"] = message["text"]
+                    action_arguments.update(subscription_fields)
                 elif event.event_type == "channel.ad_break.begin":
                     # Ad-break EventSub identifies the broadcaster and may
                     # identify the user who requested the break. Do not
