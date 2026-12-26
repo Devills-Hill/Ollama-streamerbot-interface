@@ -1,3 +1,6 @@
+
+## 2026-12-26 — Native command first-message context
+- Typed command contexts now expose Streamer.bot's validated `FirstMessageTimestamp`, preserving the documented timestamp (and existing URL/email redaction and length bounds) for command workflows. Added focused preservation, redaction and bounds tests; not executed.
 ## 2026-12-26 — Native Actions atomic-write failure coverage
 - Added regressions for replacement and pre-commit file-sync failures: the previous store remains byte-for-byte intact, its revision remains readable, and temporary files are cleaned up. Tests were added but not executed.
 
