@@ -3037,3 +3037,34 @@ class TwitchEventSubConcurrentCallbackStopTests(unittest.TestCase):
         self.assertEqual(len(external_results), 1)
         self.assertTrue(external_results[0])
         self.assertEqual(client.state, "stopped")
+
+class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
+    def test_dirty_history_retries_at_bounded_five_second_cadence(self):
+        from unittest.mock import patch
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._connection_history_storage_dirty = True
+        with patch.object(client, "_persist_connection_history") as persist:
+            self.assertTrue(client._retry_pending_connection_history(10.0))
+            self.assertFalse(client._retry_pending_connection_history(10.1))
+            self.assertFalse(client._retry_pending_connection_history(14.99))
+            self.assertTrue(client._retry_pending_connection_history(15.0))
+        self.assertEqual(persist.call_count, 2)
+        self.assertEqual(client._next_history_storage_retry, 20.0)
+
+    def test_successful_retry_clears_dirty_state_without_waiting_for_shutdown(self):
+        from unittest.mock import patch
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client._connection_history_storage_dirty = True
+        def recover():
+            client._connection_history_storage_dirty = False
+        with patch.object(client, "_persist_connection_history", side_effect=recover) as persist:
+            self.assertTrue(client._retry_pending_connection_history(25.0))
+            self.assertFalse(client._retry_pending_connection_history(30.0))
+        persist.assert_called_once_with()
+
