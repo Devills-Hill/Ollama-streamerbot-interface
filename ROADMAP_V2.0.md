@@ -6076,3 +6076,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - EventSub welcome handling now applies the same strict safe-text validation to session IDs as subscription planning; control-character session IDs fail closed. Added a focused regression test (not executed).
 
 - EventSub reconnect messages now validate the destination against the same strict Twitch WebSocket URL allowlist used by socket creation before emitting a handoff signal; malformed schemes, hosts, ports, credentials, paths and fragments are rejected. Added regression coverage (not executed).
+
+- Optional EventSub capability publication and recovery-registration now use the status lock to make session-generation checks atomic with state writes, preventing late work from a retired session from overwriting the replacement session's capability state. Added stale-generation regression coverage (not executed).
