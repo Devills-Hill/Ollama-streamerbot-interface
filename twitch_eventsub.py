@@ -1473,6 +1473,8 @@ class TwitchEventSubWebSocketClient:
         self._optional_subscription_specs = {}
         self._optional_retry_state = {}
         self._optional_retry_wakeup = threading.Event()
+        self.required_subscription_status = {"status": "enabled", "reason": ""}
+        self._subscription_revocations = []
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
@@ -1725,6 +1727,8 @@ class TwitchEventSubWebSocketClient:
             }
             broadcaster_status = self.broadcaster_subscriptions_status
             broadcaster_error = self.broadcaster_subscriptions_error
+            required_subscription_status = dict(self.required_subscription_status)
+            subscription_revocations = [dict(item) for item in self._subscription_revocations[-32:]]
             optional_retry_state = {
                 str(key): dict(value)
                 for key, value in self._optional_retry_state.items()
@@ -1754,6 +1758,8 @@ class TwitchEventSubWebSocketClient:
             "optional_subscription_retry_state": optional_retry_state,
             "broadcaster_subscriptions_status": broadcaster_status,
             "broadcaster_subscriptions_error": broadcaster_error,
+            "required_subscription_status": required_subscription_status,
+            "subscription_revocations": subscription_revocations,
         }
 
 
@@ -1953,30 +1959,51 @@ class TwitchEventSubWebSocketClient:
                 self._notification_admitted += 1
                 return
         if kind == "revocation":
-            subscription = _object(_object(frame.get("payload"), "payload").get("subscription"), "subscription")
+            subscription = _object(
+                _object(frame.get("payload"), "payload").get("subscription"),
+                "subscription",
+            )
             revoked_type = subscription.get("type")
-            if isinstance(revoked_type, str) and revoked_type in {CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE, RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, AD_BREAK_BEGIN_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES}:
-                status = subscription.get("status", "revoked")
-                if not isinstance(status, str) or len(status) > 80:
-                    status = "revoked"
-                family = (
-                    "chat_notifications" if revoked_type == CHAT_NOTIFICATION_TYPE else
-                    "follows" if revoked_type == FOLLOW_EVENT_TYPE else
-                    "raids" if revoked_type == RAID_EVENT_TYPE else
-                    "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
-                    "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
-                    "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
-                    "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else
-                    None
-                )
-                if family is not None:
+            if not isinstance(revoked_type, str) or revoked_type not in {
+                CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE,
+                RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE,
+                AD_BREAK_BEGIN_TYPE, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES,
+            }:
+                return
+            raw_status = subscription.get("status", "revoked")
+            known_statuses = {
+                "authorization_revoked", "user_removed", "version_removed",
+                "moderator_removed", "beta_maintenance",
+            }
+            status = raw_status if isinstance(raw_status, str) and raw_status in known_statuses else "unknown"
+            family = (
+                "chat_notifications" if revoked_type == CHAT_NOTIFICATION_TYPE else
+                "follows" if revoked_type == FOLLOW_EVENT_TYPE else
+                "raids" if revoked_type == RAID_EVENT_TYPE else
+                "stream_lifecycle" if revoked_type in STREAM_EVENT_TYPES else
+                "reward_redemptions" if revoked_type in {REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE} else
+                "channel_subscriptions" if revoked_type in SUBSCRIPTION_EVENT_TYPES else
+                "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else None
+            )
+            reason = "subscription_" + status
+            with self._status_lock:
+                self._subscription_revocations.append({
+                    "type": revoked_type, "status": status, "family": family or "required",
+                    "received_at": round(self._clock(), 3),
+                })
+                self._subscription_revocations = self._subscription_revocations[-32:]
+                if family is None:
+                    self.required_subscription_status = {
+                        "status": "unavailable", "reason": reason,
+                    }
+                else:
                     current_family = self.optional_subscription_status.get(family, {})
                     event_states = (
                         dict(current_family.get("events", {}))
                         if isinstance(current_family, dict) else {}
                     )
                     event_states[revoked_type] = {
-                        "status": "unavailable", "reason": "subscription_revoked",
+                        "status": "unavailable", "reason": reason,
                     }
                     family_states = [
                         item.get("status") for item in event_states.values()
@@ -1985,13 +2012,18 @@ class TwitchEventSubWebSocketClient:
                     self.optional_subscription_status[family] = {
                         "status": "partial" if any(item == "enabled" for item in family_states)
                         else "unavailable",
-                        "reason": "subscription_revoked",
+                        "reason": reason,
                         "events": event_states,
                     }
-                    self._optional_retry_state[(family, revoked_type)] = {
-                        "attempts": 0, "next_retry_at": self._clock() + 30.0,
-                        "status": "scheduled",
-                    }
+                    # Only beta maintenance is expected to clear without an
+                    # operator permission/configuration change. Other revocations
+                    # remain manually retryable without hammering Helix.
+                    if status == "beta_maintenance":
+                        self._optional_retry_state[(family, revoked_type)] = {
+                            "attempts": 0, "next_retry_at": self._clock() + 30.0,
+                            "status": "scheduled",
+                        }
+                        self._optional_retry_wakeup.set()
                 if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
@@ -2002,9 +2034,14 @@ class TwitchEventSubWebSocketClient:
                         else "partial" if any(item in {"enabled", "partial"} for item in broadcaster_states)
                         else "unavailable"
                     )
-                    self.broadcaster_subscriptions_error = "subscription_revoked"
-                self._set_state("authorization_revoked", status)
+                    self.broadcaster_subscriptions_error = reason
+            if status == "authorization_revoked":
+                self._set_state("authorization_revoked", reason)
                 self._request_stop()
+            else:
+                # A single contract being removed must not tear down unrelated
+                # chat, lifecycle and redemption subscriptions on this socket.
+                self._set_state("connected", reason)
             return
         if kind == "session_reconnect":
             session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
