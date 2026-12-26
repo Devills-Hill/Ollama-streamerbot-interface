@@ -3192,12 +3192,14 @@ class TwitchEventSubWebSocketClient:
         return False
 
     def _required_chat_retry_due(self, now):
-        retry = self._required_chat_retry_state
-        return (
-            self.required_subscription_status.get("status") == "unavailable"
-            and retry.get("status") in {"manual_pending", "scheduled"}
-            and now >= retry.get("next_retry_at", 0.0)
-        )
+        """Read required-contract status and its retry schedule atomically."""
+        with self._status_lock:
+            retry = self._required_chat_retry_state
+            return (
+                self.required_subscription_status.get("status") == "unavailable"
+                and retry.get("status") in {"manual_pending", "scheduled"}
+                and now >= retry.get("next_retry_at", 0.0)
+            )
 
     def _serve(self, sock):
         self._last_activity = self._clock()
