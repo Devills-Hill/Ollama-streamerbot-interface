@@ -132,9 +132,13 @@ class StreamerBotConnection:
 
     def stop(self, timeout: float = 5.0) -> None:
         with self._lifecycle_lock:
-            self.stop_event.set()
-            self.connected.clear()
+            # Serialize shutdown admission with outbound writes. Setting the
+            # stop flag while holding _send_lock ensures a request either
+            # finishes its send before shutdown begins or observes the fence;
+            # it cannot pass a stale connected check and write afterward.
             with self._send_lock:
+                self.stop_event.set()
+                self.connected.clear()
                 current = self._socket
             thread = self._thread
             # Publish the stopped state before releasing the lifecycle lock so
@@ -158,9 +162,11 @@ class StreamerBotConnection:
 
     def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None) -> None:
         with self._send_lock:
-            if (expected_generation is not None
-                    and expected_generation != self._socket_generation):
-                raise ConnectionError("Streamer.bot connection changed before the request could be sent.")
+            if expected_generation is not None:
+                if expected_generation != self._socket_generation:
+                    raise ConnectionError("Streamer.bot connection changed before the request could be sent.")
+                if self.stop_event.is_set() or not self.connected.is_set():
+                    raise ConnectionError("Streamer.bot connection is stopping; request was not sent.")
             current = self._socket
             if current is None:
                 raise ConnectionError("Streamer.bot WebSocket is not connected")
