@@ -37,3 +37,19 @@ def test_obs_connected_notification_rejects_socket_after_stop():
     assert client._set_state_if_current("connected", connection, generation=1) is False
     assert states == []
     assert client.state == "stopped"
+
+
+def test_obs_stop_suppresses_late_reconnecting_and_duplicate_stopped_callbacks():
+    states = []
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="test",
+        on_event=lambda _event: None,
+        on_state=lambda state, _details: states.append(state),
+    )
+
+    client.stop()
+    client._set_state("reconnecting", error="ConnectionError")
+    client._set_state("stopped")
+
+    assert states == ["stopped"]
+    assert client.state == "stopped"
