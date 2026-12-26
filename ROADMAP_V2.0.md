@@ -1,3 +1,7 @@
+## 2026-12-26 — Sub-counter import failure feedback
+- Dashboard import now clears the selected backup only after the server confirms a successful replacement. Failed requests retain the validated preview so operators can retry without reselecting the file.
+- Delayed object-URL revocation slightly to avoid racing browser download consumers. UI verification not run.
+
 ## 2026-12-26 — Sub-counter portability and import validation
 - Confirmed the dashboard includes channel-scoped JSON export/download, bounded import-file validation and preview, explicit replacement confirmation, and destructive reset with rollover-history warning. No generic EventSub increments are inferred.
 - Hardened store import boundaries against boolean schema versions and dictionary subclasses; added focused regression coverage. Tests added but not executed.
