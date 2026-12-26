@@ -339,12 +339,19 @@ def inspect_interrupted_candidate_temps(directory: str | Path) -> dict[str, Any]
 class ActionInvocationJournal:
     """Atomic bounded state journal. Stores metadata only, never arguments or configs."""
 
-    def __init__(self, path: str | Path, *, max_records: int = MAX_RECORDS) -> None:
+    def __init__(self, path: str | Path, *, max_records: int = MAX_RECORDS,
+                 idempotency_archive_path: str | Path | None = None) -> None:
         if isinstance(max_records, bool) or not isinstance(max_records, int) or not 1 <= max_records <= MAX_RECORDS:
             raise ValueError("Journal retention is outside the supported range.")
         self.path = Path(path)
         self.lock_path = self.path.with_name(self.path.name + ".lock")
         self.max_records = max_records
+        self.idempotency_archive_path = Path(idempotency_archive_path) if idempotency_archive_path else None
+        if self.idempotency_archive_path is not None:
+            journal_root = self.path.parent.resolve()
+            archive_path = self.idempotency_archive_path.resolve()
+            if archive_path == journal_root or journal_root in archive_path.parents:
+                raise ValueError("Idempotency archive must be stored outside the active runtime data directory.")
         self._lock = threading.RLock()
         self._recovery = self.reconcile_startup()
 
@@ -600,14 +607,65 @@ class ActionInvocationJournal:
             return dict(existing)
 
 
+    def _read_configured_idempotency_archive(self) -> dict[str, Any]:
+        """Read a configured external archive without following links or trusting mutable files."""
+        if self.idempotency_archive_path is None:
+            raise ValueError("No external idempotency archive is configured.")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(self.idempotency_archive_path, flags)
+        try:
+            before = os.fstat(fd)
+            if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+                    or before.st_size > MAX_BYTES
+                    or (os.name == "posix" and
+                        (before.st_uid != os.geteuid() or stat.S_IMODE(before.st_mode) & 0o077))):
+                raise ValueError("Configured idempotency archive is unsafe or exceeds its size limit.")
+            chunks = []
+            total = 0
+            while total <= MAX_BYTES:
+                chunk = os.read(fd, min(65536, MAX_BYTES + 1 - total))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+            after = os.fstat(fd)
+            if (total > MAX_BYTES or total != before.st_size
+                    or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns,
+                        after.st_ctime_ns, stat.S_IMODE(after.st_mode))
+                    != (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns,
+                        before.st_ctime_ns, stat.S_IMODE(before.st_mode))):
+                raise ValueError("Configured idempotency archive changed while being read.")
+            try:
+                return _strict_json_loads(b"".join(chunks).decode("utf-8"))
+            except (UnicodeError, ValueError, TypeError) as exc:
+                raise ValueError("Configured idempotency archive is not valid strict JSON.") from exc
+        finally:
+            os.close(fd)
+
     def find_by_idempotency_key(self, idempotency_key: str) -> dict[str, Any] | None:
-        """Return a retained invocation for a key; never implies it is safe to replay."""
+        """Find a retained key locally or in a configured, fully verified external archive.
+
+        An unavailable, corrupt, stale or incomplete configured archive fails closed:
+        the caller must not interpret an unverifiable archive as an unused key.
+        """
         if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 256:
             raise ValueError("Invocation idempotency key is invalid.")
         with self._guard():
             doc = self._read()
             item = next((r for r in doc["records"] if r.get("idempotency_key") == idempotency_key), None)
-            return dict(item) if item is not None else None
+            if item is not None:
+                return dict(item)
+        if self.idempotency_archive_path is None:
+            return None
+        archive = self._read_configured_idempotency_archive()
+        verification = self.verify_idempotency_archive(archive)
+        if verification.get("status") != "verified":
+            raise ValueError("Configured idempotency archive is incomplete against the active journal.")
+        archived = next((r for r in archive["records"]
+                         if r["idempotency_key"] == idempotency_key), None)
+        if archived is None:
+            return None
+        return dict(archived)
 
     def reconcile_startup(self) -> dict[str, Any]:
         """Mark prior pending/running work interrupted; never replay it."""
