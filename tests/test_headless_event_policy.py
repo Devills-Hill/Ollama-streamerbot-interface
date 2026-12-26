@@ -33203,18 +33203,18 @@ def test_compatibility_dedup_requires_real_payload_id_not_delivery_or_fingerprin
         "message": {"text": "same payload"},
     }
     assert stable_event_key(
-        "Streamer.bot", "ChatMessage", no_id, timestamp,
+        "streamerbot", "ChatMessage", no_id, timestamp,
         provider_account_id="instance-one", require_stable_id=True,
         allow_provider_delivery_id=False,
     ) is None
     with_id = {**no_id, "eventId": "actual-event-42"}
     first = stable_event_key(
-        "Streamer.bot", "ChatMessage", with_id, timestamp,
+        "streamerbot", "ChatMessage", with_id, timestamp,
         provider_account_id="instance-one", require_stable_id=True,
         allow_provider_delivery_id=False,
     )
     later = stable_event_key(
-        "Streamer.bot", "ChatMessage", with_id, "2026-12-26T09:01:00Z",
+        "streamerbot", "ChatMessage", with_id, "2026-12-26T09:01:00Z",
         provider_account_id="instance-one", require_stable_id=True,
         allow_provider_delivery_id=False,
     )

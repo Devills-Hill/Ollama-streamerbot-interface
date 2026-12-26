@@ -5198,7 +5198,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             provider="streamerbot", platform="unknown",
             account_id=adapter.identity.account_id, channel_id=None,
             event_type="ChatMessage",
-            data={"source": "Streamer.bot", "payload": payload},
+            data={"source": "streamerbot", "payload": payload},
         )
         try:
             self.assertTrue(runtime._queue_compatibility_normalized_event(
@@ -5233,7 +5233,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             provider="streamerbot", platform="unknown",
             account_id=adapter.identity.account_id, channel_id=None,
             event_type="ChatMessage",
-            data={"source": "Streamer.bot", "payload": {"message": "same"}},
+            data={"source": "streamerbot", "payload": {"message": "same"}},
         )
         try:
             self.assertTrue(runtime._queue_compatibility_normalized_event(
