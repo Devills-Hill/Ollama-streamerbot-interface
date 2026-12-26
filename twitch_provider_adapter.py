@@ -452,6 +452,14 @@ class NativeTwitchProviderAdapter:
                     "attempts": 0, "status": "unknown",
                 }
             ),
+            "retry_scheduler": (
+                dict(snapshot.get("retry_scheduler"))
+                if isinstance(snapshot.get("retry_scheduler"), dict) else {
+                    "required_queued": 0, "optional_queued": 0,
+                    "required_next_retry_in": None, "optional_next_retry_in": None,
+                    "metrics": {},
+                }
+            ),
             "subscription_revocations": [
                 {
                     "type": item.get("type", "")[:160],
