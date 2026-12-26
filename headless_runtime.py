@@ -3556,6 +3556,22 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise ValueError("A normalized provider event is required.")
         if event.provider != "twitch" or event.platform != "twitch":
             raise ValueError("No native runtime event mapper is registered for this provider.")
+        # The adapter performs its own callback fence, but runtime intake is a
+        # second trust boundary: do not let a normalized event for another
+        # account/channel enter routing merely because it has the right type.
+        with self._lock:
+            active_adapter = self.native_twitch_adapter
+            active_identity = active_adapter.identity if active_adapter is not None else None
+        if active_identity is not None and (
+            event.provider != active_identity.provider
+            or event.platform != active_identity.platform
+            or event.account_id != active_identity.account_id
+            or event.channel_id != active_identity.account_id
+        ):
+            with self._lock:
+                self._dropped_events += 1
+            self._log("Runtime rejected a native provider event outside the active account scope.")
+            return False
         runtime_event = normalized_twitch_event_to_runtime(event)
         # EventSub callbacks execute on the socket worker. Never make that
         # transport wait for local consumer capacity: a full primary queue
