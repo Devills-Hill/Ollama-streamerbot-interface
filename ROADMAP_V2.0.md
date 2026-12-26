@@ -1,3 +1,8 @@
+## 2026-12-26 — Snapshot-consistent archive-only history
+- Archive-only history now returns a SHA-256 snapshot token bound to the verified archive checksum, source/current journal revisions and active filters. Follow-up page requests must present the same token; journal/archive changes invalidate the traversal rather than silently shifting offset pages.
+- Exposed the snapshot token through the history API and updated the dashboard to retain it across Previous/Next navigation, reset it when filters change, and offer a restart after a stale-snapshot response.
+- Added focused tests for multi-page snapshot traversal, journal-change invalidation and malformed tokens. Tests were added but not executed.
+
 ## 2026-12-26 — Dashboard interruption ageing visibility
 - Surfaced interrupted, awaiting-review and acknowledged counts in the Native Actions health panel, including the oldest unacknowledged age. This makes stale recovery work visible without exposing job IDs or delivery identities.
 - Health snapshot now reports those bounded diagnostics and safely ignores malformed timestamps. Focused service assertions added; tests were not executed.
