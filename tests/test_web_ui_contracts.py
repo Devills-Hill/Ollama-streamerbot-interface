@@ -826,6 +826,7 @@ if __name__ == "__main__":
         for action_type in (
             "core.variables.get", "core.arguments.get-argument",
             "core.arguments.clear-arguments",
+            "core.arguments.copy-argument",
             "core.variables.clear",
             "core.variables.copy",
             "core.variables.toggle",
