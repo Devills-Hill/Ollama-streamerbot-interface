@@ -28,6 +28,40 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_obs_transport_event_requires_current_connection_generation(self):
+        runtime = self.make_runtime()
+        runtime.obs_connection_manager.snapshot = Mock(return_value={
+            "configured": True, "connection_id": "current", "generation": 3,
+        })
+        event = {
+            "connection_id": "stale", "generation": 3,
+            "event_type": "SceneChanged", "event_intent": 1,
+            "event_data": {"sceneName": "Main"},
+        }
+        with patch.object(runtime, "_dispatch_obs_normalized") as dispatch:
+            runtime._on_obs_transport_event(event)
+            dispatch.assert_not_called()
+
+        event["connection_id"] = "current"
+        event["generation"] = 2
+        with patch.object(runtime, "_dispatch_obs_normalized") as dispatch:
+            runtime._on_obs_transport_event(event)
+            dispatch.assert_not_called()
+
+    def test_obs_transport_event_dispatches_only_matching_generation(self):
+        runtime = self.make_runtime()
+        runtime.obs_connection_manager.snapshot = Mock(return_value={
+            "configured": True, "connection_id": "current", "generation": 3,
+        })
+        event = {
+            "connection_id": "current", "generation": 3,
+            "event_type": "SceneChanged", "event_intent": 1,
+            "event_data": {"sceneName": "Main"},
+        }
+        with patch.object(runtime, "_dispatch_obs_normalized") as dispatch:
+            runtime._on_obs_transport_event(event)
+            dispatch.assert_called_once()
+
     def test_queued_streamerbot_event_is_checked_against_committed_subscriptions(self):
         runtime = self.make_runtime()
         connection = Mock()
