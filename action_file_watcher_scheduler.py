@@ -25,14 +25,17 @@ class NativeActionFileWatcherScheduler:
     MAX_FILE_BYTES = 1_000_000
 
     def __init__(self, definitions: Any, file_root: Any, submit: Callable[..., str],
-                 *, poll_seconds: float = 0.75):
+                 *, registry: Any | None = None, poll_seconds: float = 0.75):
         if not callable(getattr(definitions, "snapshot", None)) or not callable(submit):
             raise ValueError("File watcher dependencies are invalid.")
         if file_root is not None and not hasattr(file_root, "parts"):
             raise ValueError("File watcher root must be a pathlib Path.")
         if isinstance(poll_seconds, bool) or not isinstance(poll_seconds, (int, float)) or not 0.25 <= poll_seconds <= 5:
             raise ValueError("File watcher polling interval is out of bounds.")
+        if registry is not None and not callable(getattr(registry, "snapshot", None)):
+            raise ValueError("File watcher registry must provide snapshot().")
         self.definitions = definitions
+        self.registry = registry
         self.file_root = file_root.resolve(strict=False) if file_root is not None else None
         self.submit = submit
         self.poll_seconds = float(poll_seconds)
@@ -257,10 +260,28 @@ class NativeActionFileWatcherScheduler:
                     return
                 safety, generation = self._safety, self._generation
             snapshot = self.definitions.snapshot()
+            source_actions = list(snapshot.get("actions", []))
+            if self.registry is not None:
+                registry_document = self.registry.snapshot()
+                registered = [item for item in registry_document.get("watchers", [])
+                              if isinstance(item, Mapping) and item.get("enabled") is True]
+                if registered:
+                    source_actions = [{
+                        "id": "_shared_file_watcher_registry",
+                        "enabled": True,
+                        "options": {"enabled": True},
+                        "triggers": [{
+                            "id": item["id"],
+                            "type": "file.folder.changed",
+                            "enabled": True,
+                            "config": {"path": item["path"], "filter": item["filter"],
+                                       "watcher_name": item["name"]},
+                        } for item in registered],
+                    }]
             active: set[tuple[str, str, str]] = set()
             processed_sources: set[tuple[str, str, str]] = set()
             named_source_keys: set[tuple[str, str]] = set()
-            for candidate_action in snapshot.get("actions", []):
+            for candidate_action in source_actions:
                 if not isinstance(candidate_action, Mapping) or candidate_action.get("enabled") is not True:
                     continue
                 candidate_options = candidate_action.get("options", {})
@@ -278,7 +299,7 @@ class NativeActionFileWatcherScheduler:
                         named_source_keys.add((candidate_config["path"], candidate_config.get("filter", "*")))
             submitted = 0
             budget_exhausted = False
-            for action in snapshot.get("actions", []):
+            for action in source_actions:
                 if self._stop.is_set():
                     break
                 if submitted >= self.MAX_EVENTS_PER_TICK:
