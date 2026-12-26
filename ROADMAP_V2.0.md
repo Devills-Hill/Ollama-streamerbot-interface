@@ -1,3 +1,5 @@
+**2026-12-26 P3 sub-counter increment editor regression coverage — added, untested:** added `tests/test_dashboard_action_editor.py` to assert palette discoverability and amount/rollover editor serialization, including preserving templated values. Tests were not executed in this GitHub-only pass.
+
 **2026-12-26 P3 sub-counter increment editor — implemented, untested:** exposed `sub_counter.increment` in the native action palette and added dedicated amount/rollover controls to the action editor. Integer literals are serialized as numbers while `%variable%` expressions remain strings; channel scope and output variable match the get/set editor. Generic EventSub delivery still does not increment the counter.
 
 ## 2026-12-26 — Expose sub-counter increment in saved action definitions
