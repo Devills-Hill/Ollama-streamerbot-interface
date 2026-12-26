@@ -2635,12 +2635,14 @@ class NativeActionService:
             "file_tails": self.file_tail_scheduler.snapshot(),
         }
 
-    def interrupted_invocation_review_snapshot(self, *, page: int = 1, page_size: int = 50) -> dict[str, Any]:
+    def interrupted_invocation_review_snapshot(self, *, page: int = 1, page_size: int = 50,
+                                               cursor: str | None = None) -> dict[str, Any]:
         if self._invocation_journal is None:
             return {"status": "disabled", "records": [], "page": page,
                     "page_size": page_size, "total": 0, "has_more": False,
-                    "truncated": False, "replayed": False}
-        return self._invocation_journal.interrupted_review_snapshot(page=page, page_size=page_size)
+                    "next_cursor": None, "truncated": False, "replayed": False}
+        return self._invocation_journal.interrupted_review_snapshot(
+            page=page, page_size=page_size, cursor=cursor)
 
     def acknowledge_interrupted_invocations(self, references: list[str]) -> dict[str, Any]:
         if self._invocation_journal is None:
