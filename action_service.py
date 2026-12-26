@@ -2277,18 +2277,26 @@ class NativeActionService:
 
     @staticmethod
     def _offline_safe_definition(action: Mapping[str, Any] | None) -> bool:
-        if not isinstance(action, Mapping) or action.get("options", {}).get("offline_safe") is not True:
+        if not isinstance(action, Mapping):
+            return False
+        options = action.get("options")
+        if not isinstance(options, Mapping) or options.get("offline_safe") is not True:
             return False
         safe_types = {"delay", "variable.set", "variable.increment", "argument.set", "random.number", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default"}
         def safe_steps(steps: Any, depth: int = 0) -> bool:
             if not isinstance(steps, list) or depth > 12:
                 return False
             for step in steps:
-                if not isinstance(step, Mapping) or step.get("enabled", True) is not True:
-                    continue
-                if step.get("type") not in safe_types:
+                if not isinstance(step, Mapping):
                     return False
+                enabled = step.get("enabled", True)
+                if type(enabled) is not bool:
+                    return False
+                if enabled is False:
+                    continue
                 step_type = step.get("type")
+                if not isinstance(step_type, str) or step_type not in safe_types:
+                    return False
                 if step_type in {"group", "condition", "logic.while", "logic.switch", "logic.case", "logic.default"} and not safe_steps(step.get("children", []), depth + 1):
                     return False
                 if step_type == "condition" and not safe_steps(step.get("else_children", []), depth + 1):
