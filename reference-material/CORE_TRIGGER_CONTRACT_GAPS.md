@@ -1,3 +1,5 @@
+**Backup manifest path-conflict validation (2026-12-26):** validation rejects regular-file manifest paths that are also ancestors of other file entries, preventing structurally impossible archive trees from reaching extraction. Operational backup validation only; no Core trigger contract change. Source-level only; acceptance unverified.
+
 **Backup archive root-entry rejection (2026-12-26):** archive member and manifest paths must contain at least one relative POSIX component; `.` cannot identify the staging root as a regular-file destination. Operational backup validation only; no Core trigger contract change. Source-level only; acceptance unverified.
 
 **Backup archive path canonicalization (2026-12-26):** archive member names and manifest paths must use canonical POSIX relative spelling; non-canonical aliases are rejected before restore staging. This is operational backup validation hardening only and does not change any Core trigger contract. Source-level only; acceptance unverified.
