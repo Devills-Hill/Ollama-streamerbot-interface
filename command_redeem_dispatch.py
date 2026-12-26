@@ -46,8 +46,8 @@ def validate_command_triggered(data: Any) -> dict[str, Any]:
     for field in ROOT_INTEGERS:
         if field in data:
             value = data[field]
-            if type(value) is not int:
-                raise ValueError(field + " must be an integer.")
+            if type(value) is not int or not 0 <= value <= 2_147_483_647:
+                raise ValueError(field + " must be a non-negative 32-bit integer.")
             result[field] = value
     for field in ROOT_BOOLEANS:
         if field in data:
