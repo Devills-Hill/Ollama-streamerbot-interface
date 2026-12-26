@@ -1022,3 +1022,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Required chat recovery contract:** retain the current session's exact required chat desired spec. Manual recovery is scheduled through the active WebSocket worker and reconciles only that spec; confirm one exact matching subscription before publishing enabled status. Expose bounded attempts/status diagnostics and retry with capped exponential backoff. API selector `required_chat: true` is mutually exclusive with optional `family`/`event_type` selectors; dashboard control is available only while the live session is connected and required chat is unavailable. Authentication, transient transport and shutdown exceptions must retain existing handling.
+
+
+**2026-12-26 Required chat retry policy refinement:** isolate transient provider/API failures to the required chat contract. Schedule bounded retries on the existing WebSocket worker and preserve the live socket; do not propagate transient reconciliation errors into transport reconnect handling. Automatically retry required-chat `beta_maintenance` revocations, but keep permission/configuration revocations manual. Authentication and shutdown exceptions remain terminal and must not be swallowed.
