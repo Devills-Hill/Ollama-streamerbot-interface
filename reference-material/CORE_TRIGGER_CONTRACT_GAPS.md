@@ -395,3 +395,8 @@ Persisted source and entry paths must now be canonical sandbox-relative strings,
 ### Watcher checkpoint metadata bounds (2026-12-26)
 
 Persisted file metadata validation now rejects booleans and values outside signed 64-bit bounds, requiring non-negative device/inode/size while permitting signed nanosecond modification times. This tightens malformed checkpoint rejection without excluding legitimate pre-epoch mtimes. Invalid evidence fails closed; no replay, repair or pruning. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher checkpoint filter validation correction (2026-12-26)
+
+Corrected the filter guard so it rejects actual NUL characters and backslashes, not just textual escape sequences. This narrows malformed persisted source metadata acceptance. No repair, replay or pruning. No tests/builds/compilation/browser checks were run.
