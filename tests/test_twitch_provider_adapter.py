@@ -1,4 +1,5 @@
 """Contract tests for the composed native Twitch provider adapter."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
