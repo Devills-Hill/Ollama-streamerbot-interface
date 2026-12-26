@@ -127,6 +127,28 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertFalse(snapshot_thread.is_alive())
         self.assertEqual(result, [])
 
+    def test_health_snapshot_exposes_sanitized_redemption_reconciliation(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        adapter.redemption_reconciliation_health = lambda: {
+            "state": "degraded",
+            "last_run": "2026-12-26T14:30:00+01:00",
+            "last_result": {"error": "PermissionError"},
+            "secret": "must-not-escape",
+        }
+        registry.register(adapter)
+        row = registry.health_snapshot()[0]
+        self.assertEqual(row["redemption_reconciliation"], {
+            "state": "degraded",
+            "last_run": "2026-12-26T14:30:00+01:00",
+            "last_result": {"error": "authorization_required"},
+        })
+        adapter.redemption_reconciliation_health = lambda: {
+            "state": "healthy", "last_run": "not-a-date",
+            "last_result": {"checked": 5000},
+        }
+        self.assertNotIn("redemption_reconciliation", registry.health_snapshot()[0])
+
     def test_capability_snapshot_exposes_valid_provider_neutral_inventory(self):
         from provider_contracts import Capability
 
