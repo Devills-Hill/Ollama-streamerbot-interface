@@ -1138,3 +1138,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub import scope dialog UX:** Selective family/event/outcome chooser uses accessible labelled dialog semantics, grouped fieldsets, live validation, predictable focus, Escape cancellation, responsive checkbox grids and touch-friendly bulk-selection controls.
+
+
+**2026-12-26 EventSub import feedback contract:** Import success, invalid-file/record errors and browser-storage fallback must be surfaced in the EventSub dashboard panel using accessible status/alert semantics. Import failures must not mutate imported history; successful persistence remains browser-local and never changes server history.
