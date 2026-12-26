@@ -160,12 +160,15 @@ class StreamerBotConnection:
                 "Streamer.bot connection worker is still shutting down; retry Stop shortly."
             )
 
-    def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None) -> None:
+    def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None,
+              expected_socket: Any | None = None) -> None:
         with self._send_lock:
             # Handshake writes are not yet connected/generation-bound, but
             # they must still respect shutdown once stop has been published.
             if self.stop_event.is_set():
                 raise ConnectionError("Streamer.bot connection is stopping; request was not sent.")
+            if expected_socket is not None and expected_socket is not self._socket:
+                raise ConnectionError("Streamer.bot connection changed before the request could be sent.")
             if expected_generation is not None:
                 if expected_generation != self._socket_generation:
                     raise ConnectionError("Streamer.bot connection changed before the request could be sent.")
@@ -176,15 +179,28 @@ class StreamerBotConnection:
                 raise ConnectionError("Streamer.bot WebSocket is not connected")
             current.send(json.dumps(payload))
 
-    def _handshake_request(self, payload: dict[str, Any], timeout: float = 8.0) -> dict[str, Any]:
+    def _handshake_request(self, payload: dict[str, Any], timeout: float = 8.0, *,
+                           expected_socket: Any | None = None,
+                           expected_generation: int | None = None) -> dict[str, Any]:
         if self.stop_event.is_set():
             raise ConnectionError("Streamer.bot connection was stopped during handshake.")
-        handshake_generation = self._socket_generation
+        # Bind the complete request/response exchange to the connection worker
+        # that installed the socket. Never recapture mutable shared state here:
+        # a delayed old handshake must not migrate onto a replacement session.
+        with self._send_lock:
+            handshake_socket = self._socket if expected_socket is None else expected_socket
+            handshake_generation = (self._socket_generation if expected_generation is None
+                                    else expected_generation)
+            if (self.stop_event.is_set() or handshake_socket is not self._socket
+                    or handshake_generation != self._socket_generation):
+                raise ConnectionError("Streamer.bot connection changed before handshake.")
         request_id = "nr5-" + uuid.uuid4().hex
-        self._send({**payload, "id": request_id})
+        self._send({**payload, "id": request_id},
+                   expected_socket=handshake_socket,
+                   expected_generation=handshake_generation)
         deadline = time.monotonic() + timeout
         while not self.stop_event.is_set() and time.monotonic() < deadline:
-            current = self._socket
+            current = handshake_socket
             if current is None:
                 raise ConnectionError("Streamer.bot disconnected during handshake")
             current.settimeout(max(0.1, min(1.0, deadline - time.monotonic())))
@@ -369,7 +385,8 @@ class StreamerBotConnection:
         self.discovered = discovered
         return {name: dict(value) for name, value in discovered.items()}
 
-    def _authenticate(self, auth: dict[str, str]) -> None:
+    def _authenticate(self, auth: dict[str, str], *, expected_socket: Any | None = None,
+                      expected_generation: int | None = None) -> None:
         mode = StreamerBotProtocol.authentication_mode(auth, self.password)
         if mode == "privileged-only":
             self._log("Streamer.bot authentication is enabled but no password is configured; privileged requests may be unavailable.")
@@ -382,7 +399,10 @@ class StreamerBotConnection:
         response = base64.b64encode(
             hashlib.sha256((secret + auth["challenge"]).encode("utf-8")).digest()
         ).decode("ascii")
-        result = self._handshake_request({"request": "Authenticate", "authentication": response})
+        result = self._handshake_request(
+            {"request": "Authenticate", "authentication": response},
+            expected_socket=expected_socket, expected_generation=expected_generation,
+        )
         if result.get("status") != "ok":
             raise PermissionError("Streamer.bot rejected WebSocket authentication")
 
@@ -433,17 +453,21 @@ class StreamerBotConnection:
                     self._socket = new_socket
                 if self.stop_event.is_set():
                     raise ConnectionError("Streamer.bot connection was stopped during connect.")
-                hello = self._decode_packet(self._socket.recv())
+                hello = self._decode_packet(session_socket.recv())
                 info, auth = StreamerBotProtocol.validate_hello_packet(hello)
                 self._log(
                     "Connected to " + str(info.get("name", "Streamer.bot")) +
                     " " + str(info.get("version", ""))
                 )
-                self._authenticate(auth)
+                self._authenticate(
+                    auth, expected_socket=session_socket,
+                    expected_generation=session_generation,
+                )
                 result = self._handshake_request({
                     "request": "Subscribe",
                     "events": self.subscriptions,
-                })
+                }, expected_socket=session_socket,
+                    expected_generation=session_generation)
                 StreamerBotProtocol.validate_subscription_response(
                     result, self.subscriptions
                 )
