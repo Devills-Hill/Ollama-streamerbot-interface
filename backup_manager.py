@@ -674,7 +674,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                         remove_installed_entry(data_fd, name)
                     except FileNotFoundError:
                         continue
-                    except OSError as error:
+                    except Exception as error:
                         cleanup_error = error
                         break
                 if cleanup_error is not None:
