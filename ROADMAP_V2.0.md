@@ -1,3 +1,7 @@
+## 2026-12-26 — EventSub delivery identity regression coverage
+- Extended malformed delivery-ID regression coverage across all eight native notification normalizers: ad breaks, follows, subscriptions, reward redemptions, raids, stream lifecycle, shared-chat notices and chat messages.
+- Tests not run; the regression fixtures exercise the early envelope boundary before payload interpretation.
+
 ## 2026-12-26 — Twitch EventSub delivery identity validation
 - All native EventSub notification normalizers now reject delivery IDs containing control characters, invalid Unicode surrogates, empty values or oversized text using the shared bounded text validator. Valid opaque Twitch delivery IDs remain unchanged.
 - Added focused regression coverage for malformed and valid follow delivery identities. Tests not run.
