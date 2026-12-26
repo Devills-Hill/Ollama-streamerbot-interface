@@ -729,7 +729,7 @@ class ActionQueueScheduler:
                             job.cancellation.set()
             self._condition.notify_all()
         if wait:
-            deadline = time.monotonic() + max(0.0, min(numeric_timeout, 30.0))
+            deadline = time.monotonic() + max(0.0, min(timeout, 30.0))
             current_thread = threading.current_thread()
             for worker in self._workers:
                 # A job may request shutdown from its own worker. Joining the
