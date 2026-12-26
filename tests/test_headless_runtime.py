@@ -1219,6 +1219,20 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.stream_live.is_set())
         runtime.native_action_service.shutdown()
 
+    def test_native_twitch_stream_reconciliation_rejects_replaced_adapter(self):
+        from unittest.mock import patch
+        runtime = self.make_runtime()
+        runtime._connection_generation = 11
+        runtime.connected.set()
+        original = Mock()
+        replacement = Mock()
+        runtime.native_twitch_adapter = replacement
+        with patch("headless_runtime.read_twitch_credentials") as credentials:
+            runtime._reconcile_native_twitch_stream_state(11, "123", original)
+        credentials.assert_not_called()
+        self.assertEqual(runtime.stream_state, "unknown")
+        runtime.native_action_service.shutdown()
+
     def test_native_twitch_stream_reconciliation_sets_authoritative_live_and_offline(self):
         from unittest.mock import patch
         runtime = self.make_runtime()
