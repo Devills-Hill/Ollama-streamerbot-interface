@@ -279,6 +279,7 @@ def build_diagnostics(
                 "provider": provider_name[:64],
                 "platform": provider.get("platform")[:64] if isinstance(provider.get("platform"), str) else "unknown",
                 "state": state,
+                "ownership_retained": provider.get("ownership_retained") is True,
                 "last_operation": provider.get("last_operation") if isinstance(provider.get("last_operation"), str) and provider.get("last_operation") in {"register", "connect", "disconnect", "unregister"} else "unknown",
                 "last_error": _safe_component_error(provider.get("last_error")),
                 "error_category": error_category,
