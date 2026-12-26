@@ -6149,3 +6149,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Required chat recovery operator visibility
 - EventSub connection health now distinguishes required-chat authorization blocks, exhausted retry budgets and shutdown-stopped retries, with actionable operator guidance. Retry scheduler diagnostics expose the required-chat retry state directly, matching optional-subscription visibility.
 - Added focused regressions for blocked and exhausted required-chat health classification. Tests added; not executed.
+
+
+## 2026-12-26 — EventSub dashboard recovery state parity
+- The native Twitch dashboard now surfaces required-chat retry state and explains blocked authorization, exhausted retries and shutdown-stopped recovery. Required-chat retry controls prevent duplicate requests while work is running/queued, and optional event rows now display blocked/stopped states with actionable guidance.
+- Added focused dashboard source regressions. Tests added; not executed.
