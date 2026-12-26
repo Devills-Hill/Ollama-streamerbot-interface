@@ -6130,7 +6130,10 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     result = RecoveryAuditAnchorStore.verify_exported_history(payload["history"])
-                    local = RECOVERY_AUDIT_ANCHOR.export_history() if RECOVERY_AUDIT_ANCHOR is not None else None
+                    try:
+                        local = RECOVERY_AUDIT_ANCHOR.export_history() if RECOVERY_AUDIT_ANCHOR is not None else None
+                    except (OSError, ValueError, RecoveryAuditIntegrityError):
+                        local = None
                     if local is None:
                         comparison = {"status": "local_history_unavailable"}
                     else:
