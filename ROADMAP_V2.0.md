@@ -5211,3 +5211,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub callback exception boundary — implemented, tests not run:** callback isolation now catches ordinary application exceptions without swallowing process-control exceptions such as KeyboardInterrupt/SystemExit. Added a regression proving KeyboardInterrupt propagates and is not misreported as a rejected notification.
+
+
+**2026-12-26 EventSub identity-less delivery safety — implemented, tests not run:** notifications without an authoritative provider-scoped delivery key are no longer treated as sharing the same `None` identity. They are admitted independently and excluded from the deduplication cache; events with real delivery IDs retain bounded in-memory and persisted duplicate suppression. Added regression coverage.
