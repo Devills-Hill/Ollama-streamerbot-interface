@@ -2759,6 +2759,38 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(400, {"error": "Journal evidence could not be validated for restoration."})
             return
+        elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive/history/export":
+            try:
+                query = parse_qs(urlsplit(self.path).query)
+                values = query.get("status", ["all"])
+                if len(values) != 1 or not isinstance(values[0], str):
+                    raise ValueError("Archive export filter is invalid.")
+                exported = ACTION_INVOCATION_JOURNAL.export_archive_only_history(
+                    status_filter=values[0]
+                )
+                assessments = RECOVERY_AUDIT_STORE.archive_only_assessments(
+                    [item["idempotency_key"] for item in exported["records"]]
+                )
+                for item in exported["records"]:
+                    digest = hashlib.sha256(
+                        item["idempotency_key"].encode("utf-8")
+                    ).hexdigest()
+                    assessment = assessments.get(digest)
+                    if assessment:
+                        exported["operator_assessments"].append({
+                            "identity_sha256": digest,
+                            **assessment,
+                        })
+                exported["integrity"]["audit_chain_verified"] = True
+                self.send_json(200, exported)
+            except (OSError, PermissionError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                self.send_json(503, {
+                    "status": "unavailable",
+                    "error": "Archive-only history export could not be safely verified.",
+                    "retention_authorized": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive/history":
             try:
                 query = parse_qs(urlsplit(self.path).query)
