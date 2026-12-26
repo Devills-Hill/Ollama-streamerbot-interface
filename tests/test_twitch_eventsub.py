@@ -1931,6 +1931,23 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         self.assertEqual(self.client.optional_subscription_status["follows"]["reason"], "subscription_revoked")
         self.assertEqual(self.client.optional_subscription_status["raids"]["status"], "enabled")
 
+    def test_reconnect_message_rejects_untrusted_or_malformed_urls(self):
+        for url in (
+            "https://eventsub.wss.twitch.tv/ws",
+            "wss://evil.example/ws",
+            "wss://eventsub.wss.twitch.tv:444/ws",
+            "wss://user@eventsub.wss.twitch.tv/ws",
+            "wss://eventsub.wss.twitch.tv/other",
+            "wss://eventsub.wss.twitch.tv/ws#fragment",
+            "wss://eventsub.wss.twitch.tv/ws\\n",
+        ):
+            frame = {
+                "metadata": {"message_id": "reconnect-invalid", "message_type": "session_reconnect"},
+                "payload": {"session": {"reconnect_url": url}},
+            }
+            with self.subTest(url=url), self.assertRaises(TwitchEventSubError):
+                self.client._handle_frame(frame)
+
     def test_reconnect_message_preserves_exact_url(self):
         url = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30&opaque=1"
         frame = {
