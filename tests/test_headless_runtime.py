@@ -462,6 +462,32 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(runtime.snapshot()["output_diagnostics"][-1]["kind"], "command_redeem")
         runtime.native_action_service.shutdown()
 
+    def test_native_action_delivery_diagnostics_preserve_provider_outcome(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        for status, reason in (
+            ("rejected", "provider_rejected"),
+            ("retryable_failure", "provider_retryable_failure"),
+            ("permanent_failure", "provider_permanent_failure"),
+            ("unknown", "provider_unknown_outcome"),
+        ):
+            with self.subTest(status=status):
+                runtime = self.make_runtime()
+
+                class FakeAdapter:
+                    is_connected = True
+                    def send_chat(self, message):
+                        return DeliveryResult("twitch", message.platform, status)
+
+                runtime.native_twitch_adapter = FakeAdapter()
+                result = runtime._send_native_action_chat(
+                    OutboundMessage(platform="twitch", message="response"),
+                    lambda: True,
+                )
+                self.assertEqual(result.status, status)
+                self.assertEqual(runtime.snapshot()["output_diagnostics"][-1]["reason"], reason)
+                runtime.native_action_service.shutdown()
+
     def test_native_chat_output_records_pre_transport_block_diagnostics(self):
         from provider_contracts import OutboundMessage
 
