@@ -6,6 +6,7 @@ headless addressed-chat runtime are the only supported application runtime.
 """
 from __future__ import annotations
 
+import atexit
 import json
 import hashlib
 import io
@@ -66,7 +67,7 @@ from twitch_credentials import read_twitch_credentials, save_twitch_credentials,
 from twitch_oauth_browser import (TwitchOAuthBrowserError, clear_session_cookie_header, new_session_binding, parse_callback_query, read_session_binding, session_cookie_header, validate_redirect_uri)
 from twitch_user_oauth import (OPTIONAL_BROADCASTER_SCOPES, REQUESTED_BROADCASTER_SCOPES, REQUIRED_BROADCASTER_SCOPES, TwitchOAuthTransactionStore, TwitchUserOAuthClient, TwitchUserOAuthError)
 from backup_manager import create_backup, inspect_backup, list_backups, restore_backup
-from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler)
+from backup_scheduler import (BACKUP_SCHEDULE_LOCK, application_data_snapshot_lock, read_backup_schedule, save_backup_schedule, start_backup_scheduler, stop_backup_scheduler)
 from diagnostics import build_diagnostics
 from safety_controls import OUTBOUND_EFFECT_LOCK, emergency_stop_active, set_emergency_stop
 from setup_wizard import build_setup_overview, mark_setup_complete, reopen_setup
@@ -7586,6 +7587,7 @@ if __name__ == "__main__":
     )
     start_runtime_on_server_boot()
     start_backup_scheduler(DATA_DIR)
+    atexit.register(stop_backup_scheduler)
     from waitress import serve
     # EventSource clients routinely close their stream when navigating/reloading.
     # Waitress reports that normal SSE lifecycle as INFO; keep genuine application
