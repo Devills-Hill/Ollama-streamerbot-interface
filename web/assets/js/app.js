@@ -1196,7 +1196,26 @@ function renderNativeTwitchEventSub(runtime){
   const historyQuery=typeof window._eventSubHistoryQuery==="string"?window._eventSubHistoryQuery.trim().toLocaleLowerCase():"";
   const selectedFamily=typeof window._eventSubHistoryFamily==="string"?window._eventSubHistoryFamily:"all";
   const selectedEvent=typeof window._eventSubHistoryEvent==="string"?window._eventSubHistoryEvent:"all";
-  const entries=(rangeCutoff===null?sourceHistory:sourceHistory.filter(item=>{const timestamp=Number(item?.recorded_at)>0?Number(item.recorded_at)*1000:Number(item?.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;})).filter(item=>(selectedFamily==="all"||item?.family===selectedFamily)&&(selectedEvent==="all"||item?.event_type===selectedEvent)&&(filter==="all"||item?.result===filter)&&(!historyQuery||[item.family,item.event_type,item.reason,item.result,item._history_source==="imported"?"imported":"live"].some(value=>String(value??"").toLocaleLowerCase().includes(historyQuery)))).slice().reverse();
+  const historySort=typeof window._eventSubHistorySort==="string"?window._eventSubHistorySort:"newest";
+  const entries=(rangeCutoff===null?sourceHistory:sourceHistory.filter(item=>{const timestamp=Number(item?.recorded_at)>0?Number(item.recorded_at)*1000:Number(item?.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;})).filter(item=>(selectedFamily==="all"||item?.family===selectedFamily)&&(selectedEvent==="all"||item?.event_type===selectedEvent)&&(filter==="all"||item?.result===filter)&&(!historyQuery||[item.family,item.event_type,item.reason,item.result,item._history_source==="imported"?"imported":"live"].some(value=>String(value??"").toLocaleLowerCase().includes(historyQuery))));
+  const historyTimestamp=item=>Number(item?.recorded_at)>0?Number(item.recorded_at):Number(item?.at)>0?Number(item.at):0;
+  const historyNumber=value=>Number.isFinite(Number(value))?Number(value):null;
+  entries.sort((a,b)=>{
+   if(historySort==="oldest")return historyTimestamp(a)-historyTimestamp(b);
+   if(historySort==="duration-desc"||historySort==="duration-asc"){
+    const av=historyNumber(a?.duration_ms),bv=historyNumber(b?.duration_ms);
+    if(av===null)return bv===null?historyTimestamp(b)-historyTimestamp(a):1;
+    if(bv===null)return -1;
+    return (historySort==="duration-desc"?bv-av:av-bv)||historyTimestamp(b)-historyTimestamp(a);
+   }
+   if(historySort==="attempt-desc"||historySort==="attempt-asc"){
+    const av=historyNumber(a?.attempt),bv=historyNumber(b?.attempt);
+    if(av===null)return bv===null?historyTimestamp(b)-historyTimestamp(a):1;
+    if(bv===null)return -1;
+    return (historySort==="attempt-desc"?bv-av:av-bv)||historyTimestamp(b)-historyTimestamp(a);
+   }
+   return historyTimestamp(b)-historyTimestamp(a);
+  });
   const individualPreviousPeriods=new Map();
   if(rangeMs!==null){
    const periodStart=Date.now()-rangeMs,previousStart=periodStart-rangeMs;
@@ -1286,13 +1305,18 @@ function renderNativeTwitchEventSub(runtime){
   eventSelect.value=[...eventSelect.options].some(option=>option.value===selectedEvent)?selectedEvent:"all";
   eventSelect.addEventListener("change",()=>{window._eventSubHistoryEvent=eventSelect.value;renderNativeTwitchEventSub(runtime)});
   eventLabel.appendChild(eventSelect);rangeControls.appendChild(eventLabel);
+  const sortLabel=document.createElement("label");sortLabel.textContent="Sort history ";
+  const sortSelect=document.createElement("select");sortSelect.setAttribute("aria-label","Sort EventSub recovery history");
+  [["newest","Newest first"],["oldest","Oldest first"],["duration-desc","Longest duration"],["duration-asc","Shortest duration"],["attempt-desc","Highest attempt"],["attempt-asc","Lowest attempt"]].forEach(([value,label])=>sortSelect.appendChild(new Option(label,value)));
+  sortSelect.value=historySort;sortSelect.addEventListener("change",()=>{window._eventSubHistorySort=sortSelect.value;renderNativeTwitchEventSub(runtime)});
+  sortLabel.appendChild(sortSelect);rangeControls.appendChild(sortLabel);
   const searchLabel=document.createElement("label");searchLabel.textContent="Search history ";
   const searchInput=document.createElement("input");searchInput.type="search";searchInput.placeholder="Family, event, reason, outcome…";searchInput.setAttribute("aria-label","Search EventSub recovery history");searchInput.value=typeof window._eventSubHistoryQuery==="string"?window._eventSubHistoryQuery:"";searchInput.style.maxWidth="260px";
   searchInput.addEventListener("input",()=>{window._eventSubHistoryQuery=searchInput.value;const cursor=searchInput.selectionStart;renderNativeTwitchEventSub(runtime);const replacementInput=document.querySelector('[aria-label="Search EventSub recovery history"]');if(replacementInput){replacementInput.focus();try{replacementInput.setSelectionRange(cursor,cursor);}catch(_error){}}});
   searchLabel.appendChild(searchInput);rangeControls.appendChild(searchLabel);
   const provenanceSummary=document.createElement("p");provenanceSummary.className="muted";
   const liveCount=recoveryHistory.filter(item=>item._history_source==="live").length,importedCount=recoveryHistory.filter(item=>item._history_source==="imported").length;
-  provenanceSummary.textContent="Available records · live "+liveCount+" · imported "+importedCount+" · showing "+sourceValue;
+  provenanceSummary.textContent="Available records · live "+liveCount+" · imported "+importedCount+" · showing "+sourceValue+" · sorted "+historySort;
   content.append(rangeControls,provenanceSummary,summary,periodComparison,trend,streakTrend);
   appendStreakBreakdown("Family streaks",familyHistory);
   appendStreakBreakdown("Event streaks",eventHistory);
@@ -1308,7 +1332,7 @@ function renderNativeTwitchEventSub(runtime){
   const reportExport=(format)=>{exportNotice.textContent="Prepared "+format.toUpperCase()+" export of "+entries.length+" recovery "+(entries.length===1?"record":"records")+". Filename: "+exportFilename+"."+format+".";};
   const jsonExportButton=document.createElement("button");jsonExportButton.type="button";jsonExportButton.textContent="Export recovery history JSON";
   jsonExportButton.addEventListener("click",()=>{
-   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,family_filter:selectedFamily,event_type_filter:selectedEvent,search_query:historyQuery,records:entries.slice().reverse()};
+   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,family_filter:selectedFamily,event_type_filter:selectedEvent,sort_order:historySort,search_query:historyQuery,records:entries.slice()};
    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
    const url=URL.createObjectURL(blob),link=document.createElement("a");
    link.href=url;link.download=exportFilename+".json";
