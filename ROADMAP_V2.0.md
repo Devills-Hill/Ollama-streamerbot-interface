@@ -6078,3 +6078,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - EventSub reconnect messages now validate the destination against the same strict Twitch WebSocket URL allowlist used by socket creation before emitting a handoff signal; malformed schemes, hosts, ports, credentials, paths and fragments are rejected. Added regression coverage (not executed).
 
 - Optional EventSub capability publication and recovery-registration now use the status lock to make session-generation checks atomic with state writes, preventing late work from a retired session from overwriting the replacement session's capability state. Added stale-generation regression coverage (not executed).
+
+
+## 2026-12-26 — Atomic EventSub session publication
+- Session generation, active session ID and session-scoped recovery/capability resets are now published under the status lock before subscription work begins. This prevents retry APIs and diagnostics from observing a partially transitioned session, including when required subscription setup fails. Added focused regression coverage; tests not executed.
