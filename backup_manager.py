@@ -562,6 +562,10 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                 raise RuntimeError("Restore transaction directory changed during cleanup.")
                             for nested_name in os.listdir(child_fd):
                                 remove_tree_entry(child_fd, nested_name, depth + 1, budget)
+                            current = os.stat(entry_name, dir_fd=parent_fd, follow_symlinks=False)
+                            if (not stat.S_ISDIR(current.st_mode)
+                                    or (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino)):
+                                raise RuntimeError("Restore transaction directory was replaced during cleanup.")
                         finally:
                             os.close(child_fd)
                         os.rmdir(entry_name, dir_fd=parent_fd)
@@ -740,6 +744,10 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                 raise RuntimeError("Installed restore directory changed during cleanup.")
                             for nested_name in os.listdir(child_fd):
                                 remove_installed_entry(child_fd, nested_name, depth + 1, budget)
+                            current = os.stat(entry_name, dir_fd=parent_fd, follow_symlinks=False)
+                            if (not stat.S_ISDIR(current.st_mode)
+                                    or (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino)):
+                                raise RuntimeError("Installed restore directory was replaced during cleanup.")
                         finally:
                             os.close(child_fd)
                         os.rmdir(entry_name, dir_fd=parent_fd)
