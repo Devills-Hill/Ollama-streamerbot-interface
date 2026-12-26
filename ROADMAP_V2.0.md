@@ -6064,3 +6064,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub HTTP cleanup resilience
 - Centralized EventSub Helix response cleanup so a response object's failing close() cannot mask a successful subscription result or the original protocol/network error. Added a focused regression test for successful subscription acceptance with cleanup failure. Test added but not executed.
+
+- Follow-up review preserved EventSub deadline and shutdown exceptions through token acquisition instead of misclassifying them as authentication failures; added a deadline-classification regression test. Tests not executed.
