@@ -2394,7 +2394,7 @@ class TwitchEventSubWebSocketClient:
                 session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
                 session_id = session.get("id")
                 timeout = session.get("keepalive_timeout_seconds")
-                if (not isinstance(session_id, str) or not session_id or len(session_id) > 256
+                if (not _safe_eventsub_text(session_id, maximum=256)
                         or isinstance(timeout, bool) or not isinstance(timeout, int)
                         or not 10 <= timeout <= _MAX_KEEPALIVE_SECONDS):
                     raise TwitchEventSubError("Twitch welcome session is invalid.")
