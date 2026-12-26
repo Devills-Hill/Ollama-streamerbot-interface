@@ -971,3 +971,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 subscription builder account-ID contract:** broadcaster and moderator identity values used by follow, raid, stream-lifecycle and ad-break subscription builders must be bounded decimal Twitch IDs. WebSocket session IDs remain opaque bounded safe text, not numeric account IDs. Follow notification broadcaster identity is validated and scoped. Verification deferred.
 
+
+**2026-12-26 EventSub reconciliation account-scope contract:** all nested condition keys ending in `_user_id` must carry bounded decimal Twitch IDs in both desired and inventory records. Current-session subscriptions whose type/condition family is not desired are surfaced in `unrelated`; only matching desired families are eligible for stale classification. Verification deferred.
+
