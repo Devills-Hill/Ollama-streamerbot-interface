@@ -68,23 +68,20 @@ class NativeActionFileWatcherScheduler:
         self._events_submitted = 0
         self._events_rejected = 0
 
-    def _validate_state_directory(self) -> None:
-        """Reject symlinked or untrusted ancestors for watcher state files."""
+    def _open_state_directory(self) -> int:
+        """Open the trusted state directory and return a pinned directory descriptor."""
         if self._process_lock_path is None:
-            return
+            raise RuntimeError("Watcher state directory is unavailable.")
         parent = self._process_lock_path.parent
         if not parent.is_absolute():
             raise RuntimeError("Watcher state directory must be absolute.")
         directory = getattr(os, "O_DIRECTORY", 0)
         nofollow = getattr(os, "O_NOFOLLOW", 0)
-        if not directory or not nofollow:
-            raise RuntimeError("Safe watcher state-directory validation is unavailable.")
+        if not directory or not nofollow or not hasattr(os, "supports_dir_fd") or os.open not in os.supports_dir_fd:
+            raise RuntimeError("Safe watcher state-directory operations are unavailable.")
         flags = os.O_RDONLY | directory | nofollow | getattr(os, "O_CLOEXEC", 0)
         fd = os.open(os.path.sep, flags)
         try:
-            # Intermediate ancestors may be root-owned (for example /tmp),
-            # but must not be replaceable by other users. Sticky directories
-            # retain their standard protected-entry semantics.
             root_info = os.fstat(fd)
             if os.name == "posix" and stat.S_IMODE(root_info.st_mode) & 0o022 and not root_info.st_mode & stat.S_ISVTX:
                 raise RuntimeError("Watcher state ancestor is writable by other users.")
@@ -106,8 +103,16 @@ class NativeActionFileWatcherScheduler:
             if ((path_info.st_dev, path_info.st_ino) != (info.st_dev, info.st_ino)
                     or not stat.S_ISDIR(path_info.st_mode)):
                 raise RuntimeError("Watcher state directory changed during validation.")
+            result, fd = fd, -1
+            return result
         finally:
-            os.close(fd)
+            if fd >= 0:
+                os.close(fd)
+
+    def _validate_state_directory(self) -> None:
+        """Validate watcher state directory ancestors without retaining a descriptor."""
+        fd = self._open_state_directory()
+        os.close(fd)
 
     def _acquire_process_lock(self) -> None:
         """Enforce one watcher owner per shared checkpoint/outbox directory."""
@@ -426,18 +431,22 @@ class NativeActionFileWatcherScheduler:
             # Revalidate after the potentially slow write and immediately
             # before replacement; the initial check alone leaves a window
             # for a parent-directory substitution during the write.
-            self._validate_state_directory()
-            os.replace(temporary, self._outbox_path)
-            # Replacement is the point at which the new revision becomes
-            # visible. Advance memory before directory fsync so a later fsync
-            # error cannot make this process reuse the prior revision.
-            self._outbox_revision += 1
-            if os.name == "posix":
-                directory_fd = os.open(self._outbox_path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                try:
-                    os.fsync(directory_fd)
-                finally:
-                    os.close(directory_fd)
+            directory_fd = self._open_state_directory()
+            try:
+                temporary_name = os.path.basename(temporary)
+                target_name = self._outbox_path.name
+                temp_info = os.stat(temporary_name, dir_fd=directory_fd, follow_symlinks=False)
+                if not stat.S_ISREG(temp_info.st_mode) or temp_info.st_nlink != 1:
+                    raise RuntimeError("Watcher outbox temporary file is unsafe.")
+                os.replace(temporary_name, target_name,
+                           src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+                temporary = ""
+                # The pinned directory descriptor prevents pathname substitution
+                # from redirecting the atomic replacement to another directory.
+                self._outbox_revision += 1
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         except BaseException:
             try:
                 os.unlink(temporary)
@@ -702,17 +711,22 @@ class NativeActionFileWatcherScheduler:
             # Revalidate after the potentially slow write and immediately
             # before replacement; the initial check alone leaves a window
             # for a parent-directory substitution during the write.
-            self._validate_state_directory()
-            os.replace(temporary, self._checkpoint_path)
-            # Keep the in-memory revision aligned with the visible pathname
-            # even if the following directory fsync reports an error.
-            self._checkpoint_revision += 1
-            if os.name == "posix":
-                directory_fd = os.open(self._checkpoint_path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                try:
-                    os.fsync(directory_fd)
-                finally:
-                    os.close(directory_fd)
+            directory_fd = self._open_state_directory()
+            try:
+                temporary_name = os.path.basename(temporary)
+                target_name = self._checkpoint_path.name
+                temp_info = os.stat(temporary_name, dir_fd=directory_fd, follow_symlinks=False)
+                if not stat.S_ISREG(temp_info.st_mode) or temp_info.st_nlink != 1:
+                    raise RuntimeError("Watcher checkpoint temporary file is unsafe.")
+                os.replace(temporary_name, target_name,
+                           src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
+                temporary = ""
+                # The pinned directory descriptor prevents pathname substitution
+                # from redirecting the atomic replacement to another directory.
+                self._checkpoint_revision += 1
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         except BaseException:
             try:
                 os.unlink(temporary)
