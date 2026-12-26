@@ -6431,3 +6431,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Twitch redemption reconciliation health now refreshes through the lightweight 10-second redemption sync poll, without reloading command/redeem profiles or the reward catalog; the sync endpoint includes a defensive health snapshot. Added a UI contract regression (not executed in this connector-only session).
 
 - Redemption recovery UI now distinguishes a Helix-confirmed remote state from a state that is still current locally; stale or unordered confirmations are surfaced as superseded and are not counted as current bulk recoveries. Added a UI contract regression (not executed in this connector-only session).
+
+- Twitch redemption recovery audit events now retain reward/redemption identity and distinguish current, stale, and unordered remote confirmations, improving incident review without changing recovery or mutation behavior. Added a focused source contract regression (not executed in this connector-only session).
