@@ -400,3 +400,8 @@ Persisted file metadata validation now rejects booleans and values outside signe
 ### Watcher checkpoint filter validation correction (2026-12-26)
 
 Corrected the filter guard so it rejects actual NUL characters and backslashes, not just textual escape sequences. This narrows malformed persisted source metadata acceptance. No repair, replay or pruning. No tests/builds/compilation/browser checks were run.
+
+
+### Watcher checkpoint source-key contract alignment (2026-12-26)
+
+Persisted source selectors now validate against the legacy/default, reserved `Any`, or safe registry watcher-name forms. Filters now match the registry's 128-character limit and reject ASCII control characters and path separators. This aligns checkpoint evidence validation with the authoritative registry schema. Invalid evidence fails closed; no replay, repair or pruning. No tests/builds/compilation/browser checks were run.
