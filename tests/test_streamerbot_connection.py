@@ -14,6 +14,19 @@ class StreamerBotConnectionTests(unittest.TestCase):
             **kwargs,
         )
 
+    def test_request_send_is_fenced_after_shutdown_begins(self):
+        connection = self.make_connection()
+        connection.connected.set()
+        connection._socket_generation = 4
+        socket = Mock()
+        connection._socket = socket
+        connection.stop_event.set()
+
+        with self.assertRaisesRegex(ConnectionError, "is stopping"):
+            connection._send({"request": "SendMessage"}, expected_generation=4)
+
+        socket.send.assert_not_called()
+
     def test_update_subscriptions_requires_catalog_and_exact_acknowledgement(self):
         connection = self.make_connection()
         connection.connected.set()
