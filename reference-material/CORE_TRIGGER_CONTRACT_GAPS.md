@@ -983,3 +983,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 EventSub conflict recovery contract:** `max_conflict_retries` applies independently to each desired subscription signature; `conflicts_recovered` remains the aggregate number of refresh/retry cycles across the call. A conflict is accepted only when a refreshed inventory contains the exact enabled contract; otherwise only that candidate consumes its bounded retry allowance.
 
+
+**2026-12-26 EventSub reconciliation outcome contract:** response includes `outcomes`, one entry per desired signature, with status `matched`, `created`, `matched_after_conflict`, or `missing`; entries carry subscription ID when known. Existing `matched`, `missing`, `stale`, `unrelated`, `created`, and `conflicts_recovered` fields remain. A provider 409 is successful only when refreshed inventory identifies the exact enabled desired contract; otherwise bounded retry continues only while the signature remains missing, and ambiguous state fails closed.
+
