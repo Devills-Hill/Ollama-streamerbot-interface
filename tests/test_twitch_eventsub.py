@@ -2038,6 +2038,57 @@ class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
 
 
 class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
+    def test_stop_waits_for_registered_socket_close_worker_to_start(self):
+        entered_start = threading.Event()
+        allow_start = threading.Event()
+        stop_finished = threading.Event()
+        original_start = threading.Thread.start
+        stop_results = []
+
+        class Socket:
+            def close(self):
+                return None
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+
+        def gated_start(thread, *args, **kwargs):
+            if thread.name == "twitch-eventsub-socket-close":
+                entered_start.set()
+                allow_start.wait(timeout=2)
+            return original_start(thread, *args, **kwargs)
+
+        def stop_client():
+            stop_results.append(client.stop(timeout=1))
+            stop_finished.set()
+
+        threading.Thread.start = gated_start
+        retire_thread = threading.Thread(target=lambda: client._retire_socket(sock))
+        stop_thread = threading.Thread(target=stop_client)
+        try:
+            retire_thread.start()
+            self.assertTrue(entered_start.wait(timeout=1))
+            stop_thread.start()
+            # stop() must wait for the socket-lock-protected start operation;
+            # it cannot treat the not-yet-started close worker as completed.
+            self.assertFalse(stop_finished.wait(timeout=0.05))
+        finally:
+            allow_start.set()
+            threading.Thread.start = original_start
+        retire_thread.join(timeout=1)
+        stop_thread.join(timeout=1)
+        self.assertFalse(retire_thread.is_alive())
+        self.assertFalse(stop_thread.is_alive())
+        self.assertTrue(stop_finished.is_set())
+        self.assertEqual(stop_results, [True])
+        self.assertEqual(client._pending_socket_closes, set())
+
+
     def test_stop_and_worker_cleanup_share_single_close_ownership(self):
         class Socket:
             def __init__(self):
