@@ -68,10 +68,41 @@ class NativeActionFileWatcherScheduler:
         self._events_submitted = 0
         self._events_rejected = 0
 
+    def _validate_state_directory(self) -> None:
+        """Reject symlinked or untrusted ancestors for watcher state files."""
+        if self._process_lock_path is None:
+            return
+        parent = self._process_lock_path.parent
+        if not parent.is_absolute():
+            raise RuntimeError("Watcher state directory must be absolute.")
+        directory = getattr(os, "O_DIRECTORY", 0)
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        if not directory or not nofollow:
+            raise RuntimeError("Safe watcher state-directory validation is unavailable.")
+        flags = os.O_RDONLY | directory | nofollow | getattr(os, "O_CLOEXEC", 0)
+        fd = os.open(os.path.sep, flags)
+        try:
+            for component in parent.parts[1:]:
+                nxt = os.open(component, flags, dir_fd=fd)
+                os.close(fd)
+                fd = nxt
+            info = os.fstat(fd)
+            if (not stat.S_ISDIR(info.st_mode)
+                    or (os.name == "posix" and
+                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o022))):
+                raise RuntimeError("Watcher state directory is not runtime-owned or is writable by other users.")
+            path_info = os.stat(parent, follow_symlinks=False)
+            if ((path_info.st_dev, path_info.st_ino) != (info.st_dev, info.st_ino)
+                    or not stat.S_ISDIR(path_info.st_mode)):
+                raise RuntimeError("Watcher state directory changed during validation.")
+        finally:
+            os.close(fd)
+
     def _acquire_process_lock(self) -> None:
         """Enforce one watcher owner per shared checkpoint/outbox directory."""
         if self._process_lock_fd is not None or self._process_lock_path is None:
             return
+        self._validate_state_directory()
         if fcntl is None:
             raise RuntimeError("Cross-process watcher state locking is unavailable.")
         flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
@@ -369,6 +400,7 @@ class NativeActionFileWatcherScheduler:
         encoded = (json.dumps(document, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
         if len(encoded) > self.MAX_OUTBOX_BYTES:
             raise ValueError("Watcher delivery outbox byte capacity is exhausted.")
+        self._validate_state_directory()
         self._outbox_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd, temporary = tempfile.mkstemp(prefix=".action-file-watcher-outbox-", suffix=".tmp",
                                          dir=str(self._outbox_path.parent))
@@ -640,6 +672,7 @@ class NativeActionFileWatcherScheduler:
         encoded = (json.dumps(document, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
         if len(encoded) > 2_000_000:
             raise ValueError("Watcher checkpoint exceeds its byte limit.")
+        self._validate_state_directory()
         self._checkpoint_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd, temporary = tempfile.mkstemp(prefix=".action-file-watcher-", suffix=".tmp",
                                          dir=str(self._checkpoint_path.parent))
