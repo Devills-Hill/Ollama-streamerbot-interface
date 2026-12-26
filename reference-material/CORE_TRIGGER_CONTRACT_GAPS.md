@@ -989,3 +989,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Optional EventSub partial-failure contract:** per desired type/version/condition, only an explicit `missing` outcome may be retried, at most once. `matched`, `created` and `matched_after_conflict` are terminal successes and are not resubmitted; permanent failures do not block sibling optional event types. Authentication, transient and shutdown errors remain session-level.
+
+
+**2026-12-26 EventSub reconnect contract:** a replacement WebSocket is not published as connected until required chat and optional subscription families have been reconciled against its welcomed session ID. This verifies Twitch-transferred subscriptions and restores missing contracts without blind duplicate creation; required failures abort handoff and optional failures remain isolated.
