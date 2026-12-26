@@ -39,8 +39,8 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             root = Path(temporary)
             (root / "Dockerfile").write_text(
                 "FROM python:3.12-slim\n"
-                "COPY \n"
-                "  webapp.py helper.py transitive_dependency.py /app/\n",
+                "COPY \\
+"                "  webapp.py helper.py transitive_dependency.py /app/\n",
                 encoding="utf-8",
             )
             (root / "webapp.py").write_text(
