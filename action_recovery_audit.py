@@ -46,6 +46,7 @@ class RecoveryAuditAnchorStore:
             return []
         if (stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode)
                 or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) & 0o077
+                or (os.name == "posix" and info.st_uid != os.geteuid())
                 or info.st_size > 2 * 1024 * 1024):
             raise RecoveryAuditIntegrityError("Recovery checkpoint history file is unsafe or oversized.")
         fd = os.open(self.history_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
@@ -355,6 +356,9 @@ class RecoveryAuditAnchorStore:
         with self._lock:
             if self._degraded:
                 raise RecoveryAuditIntegrityError("Anchor restoration requires a fresh process after a persistence failure.")
+            history = self._read_history_locked()
+            if history and checkpoint["sequence"] < history[-1]["checkpoint"]["sequence"]:
+                raise RecoveryAuditIntegrityError("External checkpoint is older than the retained rotation-history tail.")
             try:
                 self._read_locked()
             except RecoveryAuditIntegrityError:
@@ -388,6 +392,9 @@ class RecoveryAuditAnchorStore:
                 evidence = preserve_unavailable_anchor_evidence(self.path)
                 if evidence.get("status") != "preserved":
                     raise OSError("Active anchor evidence could not be durably preserved.")
+            # Preserve the externally verified checkpoint in rotation history
+            # before installing it as the active anchor.
+            self._append_history_locked(checkpoint)
             current = self._active_fingerprint()
             if (current["exists"] != active["exists"] or current["sha256"] != active["sha256"]
                     or current["size_bytes"] != active["size_bytes"]):
@@ -501,6 +508,9 @@ class RecoveryAuditAnchorStore:
                 "Only a checkpoint matching the current recovery audit head can be newly pinned or rotated."
             )
         with self._lock:
+            history = self._read_history_locked()
+            if history and checkpoint["sequence"] < history[-1]["checkpoint"]["sequence"]:
+                raise RecoveryAuditIntegrityError("Checkpoint cannot move behind the retained rotation-history tail.")
             current = self._read_locked()
             sequence = checkpoint["sequence"]
             if current is not None:
