@@ -1,5 +1,6 @@
 """Native Twitch provider adapter composing EventSub input and Helix chat output."""
 from __future__ import annotations
+from pathlib import Path
 
 from datetime import datetime
 from typing import Callable
@@ -528,6 +529,7 @@ class NativeTwitchProviderAdapter:
                 broadcaster_subscription_client=broadcaster_subscription_client,
                 on_event=self._receive_normalized_event,
                 on_status=self.on_status,
+                history_path=Path(self.data_dir) / "twitch_eventsub_connection_history.json",
             )
         elif self._websocket.bot_user_id != bot_user_id:
             raise RuntimeError("The authorized Twitch bot identity changed; rebuild the provider adapter.")
