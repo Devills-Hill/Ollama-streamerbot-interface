@@ -8880,7 +8880,10 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
  };
  const load=async()=>{
   status("Loading watcher registry…");
-  try{const data=await api("/api/v1/actions/file-watchers");revision=data.revision;watchers=Array.isArray(data.watchers)?data.watchers:[];actionRevision=data.action_revision||0;references=Array.isArray(data.references)?data.references:[];render();renderRepairs();status("Loaded "+watchers.length+" shared watcher(s); "+references.length+" reference(s) need repair.");}
+  try{const data=await api("/api/v1/actions/file-watchers");revision=data.revision;watchers=Array.isArray(data.watchers)?data.watchers:[];actionRevision=data.action_revision||0;references=Array.isArray(data.references)?data.references:[];render();renderRepairs();
+   const delivery=data.delivery||{};const unknown=Number(delivery.outbox_outcome_unknown||0);const pending=Number(delivery.outbox_pending||0);
+   const deliveryText=" Delivery outbox: "+Number(delivery.outbox_records||0)+"/"+Number(delivery.outbox_capacity||0)+" retained; "+Number(delivery.outbox_admitted||0)+" admitted, "+pending+" pending, "+unknown+" outcome unknown.";
+   status("Loaded "+watchers.length+" shared watcher(s); "+references.length+" reference(s) need repair."+deliveryText+(unknown?" Review required: unresolved deliveries are never replayed automatically.":delivery.outbox_full?" Outbox full: new watcher events fail closed.":""));}
   catch(error){status("Could not load watcher registry: "+error.message);}
  };
  const save=async()=>{
