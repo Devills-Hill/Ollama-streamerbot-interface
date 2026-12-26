@@ -2474,7 +2474,9 @@ class Handler(BaseHTTPRequestHandler):
             body_limit = 300 * 1024
         elif self.path in {"/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview"}:
             body_limit = 5 * 1024 * 1024
-        elif self.path in {"/api/v1/actions/invocations/idempotency-archive/history/export/verify", "/api/v1/actions/invocations/idempotency-archive/verify", "/api/v1/actions/invocations/idempotency-archive/bootstrap"}:
+        elif self.path == "/api/v1/actions/invocations/idempotency-archive/history/export/verify":
+            body_limit = 9 * 1024 * 1024
+        elif self.path in {"/api/v1/actions/invocations/idempotency-archive/verify", "/api/v1/actions/invocations/idempotency-archive/bootstrap"}:
             body_limit = 5 * 1024 * 1024
         elif self.path == "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview":
             body_limit = 6 * 1024 * 1024
@@ -6194,10 +6196,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/v1/actions/invocations/idempotency-archive/history/export/verify":
                 try:
-                    result = ACTION_INVOCATION_JOURNAL.verify_archive_only_history_export(
-                        payload,
-                        assessment_lookup=RECOVERY_AUDIT_STORE.archive_only_assessments,
-                    )
+                    if (isinstance(payload, dict) and set(payload) == {"review_export", "audit_archive"}):
+                        result = ACTION_INVOCATION_JOURNAL.verify_archive_only_history_export(
+                            payload["review_export"], audit_archive=payload["audit_archive"]
+                        )
+                    else:
+                        result = ACTION_INVOCATION_JOURNAL.verify_archive_only_history_export(
+                            payload, assessment_lookup=RECOVERY_AUDIT_STORE.archive_only_assessments
+                        )
                 except (OSError, PermissionError, ValueError, TypeError, KeyError, UnicodeError, json.JSONDecodeError):
                     self.send_json(400, {
                         "status": "invalid",
