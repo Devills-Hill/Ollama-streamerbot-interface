@@ -540,6 +540,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
             installed = []
             restored_file_count = 0
             committed = False
+            try:
                 def remove_tree_entry(parent_fd, entry_name, depth=0, budget=None):
                     if budget is None:
                         budget = [0]
