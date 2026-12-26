@@ -2526,6 +2526,49 @@ class TwitchEventSubShutdownDiagnosticsTests(unittest.TestCase):
         self.assertEqual(diagnostics["shutdown_detail"], "stopped")
 
 
+class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
+    def make_client(self):
+        return TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+
+    def test_stopped_connection_reports_startup_action(self):
+        diagnostic = self.make_client().diagnostics()["connection_health"]
+        self.assertEqual(diagnostic["status"], "offline")
+        self.assertEqual(diagnostic["issue"], "runtime_stopped")
+        self.assertIn("Start the native Twitch runtime", diagnostic["action"])
+
+    def test_authorization_failure_reports_reauthorization_action(self):
+        client = self.make_client()
+        client._set_state("authorization_revoked")
+        diagnostic = client.diagnostics()["connection_health"]
+        self.assertEqual(diagnostic["status"], "attention")
+        self.assertEqual(diagnostic["issue"], "authorization_required")
+        self.assertIn("Reconnect the broadcaster Twitch account", diagnostic["action"])
+
+    def test_connected_session_without_worker_is_attention(self):
+        client = self.make_client()
+        client._set_state("connected")
+        diagnostic = client.diagnostics()["connection_health"]
+        self.assertEqual(diagnostic["status"], "attention")
+        self.assertEqual(diagnostic["issue"], "worker_not_running")
+
+    def test_connected_session_with_healthy_worker_needs_no_action(self):
+        client = self.make_client()
+        client._set_state("connected")
+        worker = threading.Thread(target=lambda: threading.Event().wait(1))
+        client._thread = worker
+        worker.start()
+        try:
+            diagnostic = client.diagnostics()["connection_health"]
+            self.assertEqual(diagnostic["status"], "healthy")
+            self.assertEqual(diagnostic["issue"], "none")
+        finally:
+            # Release the short-lived worker deterministically.
+            worker.join(timeout=1)
+
 class TwitchEventSubStartStopLifecycleTests(unittest.TestCase):
     def test_blocked_connect_keeps_stopping_state_and_prevents_restart_until_exit(self):
         entered = threading.Event()
