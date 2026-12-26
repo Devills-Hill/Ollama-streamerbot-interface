@@ -999,7 +999,7 @@ function renderProviderCapabilities(runtime){
 ");
 }
 function renderNativeTwitchEventSub(runtime){
- const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all"),updated=$("twitch-eventsub-updated"),requiredBadge=$("twitch-eventsub-required-chat"),retryRequired=$("twitch-eventsub-retry-required");
+ const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all"),updated=$("twitch-eventsub-updated"),requiredBadge=$("twitch-eventsub-required-chat"),retryRequired=$("twitch-eventsub-retry-required"),recoverySummary=$("twitch-eventsub-recovery-summary");
  if(updated)updated.textContent="Last runtime snapshot received "+new Date().toLocaleTimeString()+" · updates arrive over the live runtime event stream.";
  if(!state||!root||!diagnostics)return;
  const data=runtime&&runtime.native_twitch_eventsub;
@@ -1033,6 +1033,22 @@ function renderNativeTwitchEventSub(runtime){
   if(Number.isFinite(duration)&&duration>=0)familyMetrics.durations.push(duration);
   familyMetrics.latest=entry;
  });
+ if(recoverySummary){
+  const totals={attempts:0,recovered:0,failed:0,durations:[]};
+  recoveryHistory.forEach(entry=>{
+   if(!entry||typeof entry!=="object"||(entry.result!=="recovered"&&entry.result!=="failed"))return;
+   totals.attempts++;
+   if(entry.result==="recovered")totals.recovered++;else totals.failed++;
+   const duration=Number(entry.duration_ms);
+   if(Number.isFinite(duration)&&duration>=0)totals.durations.push(duration);
+  });
+  const average=totals.durations.length?totals.durations.reduce((sum,value)=>sum+value,0)/totals.durations.length:null;
+  const format=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
+  recoverySummary.textContent=totals.attempts
+   ?"Optional recovery · "+totals.attempts+" attempts · "+(totals.recovered/totals.attempts*100).toFixed(1)+"% success · avg "+format(average)
+   :"Optional recovery · no attempts recorded";
+  recoverySummary.title=totals.attempts?totals.recovered+" recovered · "+totals.failed+" failed · "+totals.durations.length+" duration samples":"No optional subscription recovery attempts in this scope.";
+ }
  const fragments=document.createDocumentFragment();let unavailable=0;
  Object.keys(families).sort().slice(0,32).forEach(family=>{
   const item=families[family];if(!item||typeof item!=="object")return;
