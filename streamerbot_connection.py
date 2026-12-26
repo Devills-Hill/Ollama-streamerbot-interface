@@ -396,4 +396,4 @@ class StreamerBotConnection:
                         current.close()
                     except Exception:
                         pass
-        self._status("Disconnected")
+        self._status("Disconnected", on_status)
