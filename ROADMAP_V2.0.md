@@ -4904,3 +4904,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - EventSub dashboard family cards now include aggregate recovery attempts, outcomes, success rate, average valid duration, and latest result for the selected history scope.
 
 - Native Twitch EventSub status row now surfaces selected-scope optional recovery attempts, success rate, and average valid duration alongside connection and required-chat status.
+
+- EventSub overall recovery indicator now includes the latest consecutive recovered/failed outcome streak for the selected history scope.
