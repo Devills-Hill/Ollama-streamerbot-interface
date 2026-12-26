@@ -563,6 +563,15 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.run_one(lambda _: None),
                          (True, "dispatched_to_handler"))
 
+    def test_explicit_output_block_is_reported_and_not_counted_as_delivery(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        self.assertEqual(service.submit("blocked-output", profile, {"kind": "command"}),
+                         (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: False), (False, "output_blocked"))
+        snapshot = service.diagnostics_snapshot()
+        self.assertEqual(snapshot["profiles"][0]["last_outcome"], "output_blocked")
+
     def test_handler_failure_releases_cooldown_reservation(self):
         service = NativeDispatchService()
         configured = valid_profile(cooldown_seconds=30)
