@@ -263,6 +263,18 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable increment is invalid.")
         return None
 
+    def clear_variables(config: Mapping[str, Any], context: ExecutionContext,
+                        cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or config:
+            return StepExecutionOutcome("Clear Variables configuration must be empty.")
+        try:
+            removed = context.variables.clear()
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Execution variables could not be cleared.")
+        return StepExecutionOutcome(result={"operation": "clear", "removed": removed}, has_result=True)
+
     def delete_variable(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -285,6 +297,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
     registry.register("core.variables.delete", delete_variable)
+    registry.register("core.variables.clear", clear_variables)
 
 
 class ActionExecutionEngine:
