@@ -751,6 +751,17 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("redemptionStatusLoadToken=0", source)
 
 
+    def test_commands_redeems_dashboard_surfaces_twitch_reconciliation_health(self):
+        backend = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"redemption_reconciliation": redemption_reconciliation', backend)
+        self.assertIn('redemption_reconciliation_health', backend)
+        self.assertIn('id="commands-redeems-reconciliation-health"', self.html)
+        self.assertIn("function renderRedemptionReconciliationHealth(snapshot)", self.commands_redeems_js)
+        self.assertIn("data.redemption_reconciliation", self.commands_redeems_js)
+        self.assertIn('snapshot.consecutive_failures', self.commands_redeems_js)
+        self.assertIn('snapshot.next_run_at', self.commands_redeems_js)
+        self.assertIn('result.not_in_status_filter', self.commands_redeems_js)
+
     def test_dashboard_surfaces_required_chat_recovery_outcome(self):
         self.assertIn('runtime.native_twitch_eventsub?.required_chat_recovery_history', self.app_js)
         self.assertIn('["recovered","failed"].includes(item.result)', self.app_js)
