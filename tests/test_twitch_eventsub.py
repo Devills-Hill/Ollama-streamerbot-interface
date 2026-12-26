@@ -3247,7 +3247,7 @@ class TwitchEventSubDeliveryIdentityAllNormalizersTests(unittest.TestCase):
             (normalize_reward_redemption_notification, "channel.channel_points_custom_reward_redemption.add", "1", {"broadcaster_user_id": "123"}),
             (normalize_raid_notification, "channel.raid", "1", {"broadcaster_user_id": "123"}),
             (normalize_stream_lifecycle_notification, "stream.online", "1", {"broadcaster_user_id": "123"}),
-            (normalize_shared_chat_raid_notification, "channel.shared_chat.begin", "1", {"broadcaster_user_id": "123"}),
+            (normalize_shared_chat_raid_notification, "channel.chat.notification", "1", {"broadcaster_user_id": "123"}),
             (normalize_chat_notification, "channel.chat.message", "1", {"broadcaster_user_id": "123", "bot_user_id": "456"}),
         )
         for normalizer, event_type, version, kwargs in cases:
