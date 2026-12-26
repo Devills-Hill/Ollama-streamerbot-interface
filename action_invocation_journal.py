@@ -1042,16 +1042,28 @@ class ActionInvocationJournal:
                 directory_fd = -1
                 os.close(closing_directory_fd)
 
-    def list_archive_only_invocations(self, *, limit: int = 100) -> dict[str, Any]:
-        """Return a bounded, read-only view of verified archive-only invocation evidence."""
-        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 200:
-            raise ValueError("Archive history limit must be between 1 and 200.")
+    def list_archive_only_invocations(
+        self, *, limit: int = 50, offset: int = 0,
+        status_filter: str = "all", assessment_filter: str = "all",
+        assessment_lookup: Any = None,
+    ) -> dict[str, Any]:
+        """Return a verified, filtered and paginated archive-only history page."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("Archive history limit must be between 1 and 100.")
+        if not isinstance(offset, int) or isinstance(offset, bool) or not 0 <= offset <= 1000000:
+            raise ValueError("Archive history offset is invalid.")
+        if status_filter not in {"all", "ambiguous", "terminal"}:
+            raise ValueError("Archive history status filter is invalid.")
+        if assessment_filter not in {"all", "assessed", "unassessed"}:
+            raise ValueError("Archive history assessment filter is invalid.")
+        if assessment_filter != "all" and not callable(assessment_lookup):
+            raise ValueError("Archive assessment lookup is unavailable.")
         if self.idempotency_archive_path is None:
             return {
                 "status": "not_configured", "configured": False,
-                "records": [], "total": 0, "returned": 0,
-                "retention_authorized": False, "replayed": False,
-                "records_removed": 0,
+                "records": [], "total": 0, "returned": 0, "offset": offset,
+                "has_more": False, "retention_authorized": False,
+                "replayed": False, "records_removed": 0,
             }
         with self._guard():
             journal = self._read()
@@ -1086,14 +1098,35 @@ class ActionInvocationJournal:
                     key=lambda item: (item["created_at"], item["idempotency_key"]),
                     reverse=True,
                 )
+                if status_filter == "ambiguous":
+                    history = [item for item in history if item.get("archived_status") in {"pending", "running"}]
+                elif status_filter == "terminal":
+                    history = [item for item in history if item.get("archived_status") not in {"pending", "running"}]
+                if assessment_filter != "all":
+                    assessments = assessment_lookup(
+                        [item["idempotency_key"] for item in history]
+                    )
+                    for item in history:
+                        digest = hashlib.sha256(
+                            item["idempotency_key"].encode("utf-8")
+                        ).hexdigest()
+                        item["operator_assessment"] = assessments.get(digest)
+                    if assessment_filter == "assessed":
+                        history = [item for item in history if item.get("operator_assessment")]
+                    else:
+                        history = [item for item in history if not item.get("operator_assessment")]
                 total = len(history)
+                page = history[offset:offset + limit]
                 return {
                     "status": "verified",
                     "configured": True,
-                    "records": history[:limit],
+                    "records": page,
                     "total": total,
-                    "returned": min(total, limit),
-                    "truncated": total > limit,
+                    "returned": len(page),
+                    "offset": offset,
+                    "limit": limit,
+                    "has_more": offset + len(page) < total,
+                    "truncated": offset + len(page) < total,
                     "source_journal_revision": archive["source_journal_revision"],
                     "current_journal_revision": journal["revision"],
                     "retention_authorized": False,
