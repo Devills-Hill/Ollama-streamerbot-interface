@@ -485,12 +485,24 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                     )
                 except OSError as error:
                     raise ValueError("Backup archive is unavailable or must not be a symbolic link.") from error
+                try:
+                    backup_initial_stat = os.fstat(backup_descriptor)
+                    archive_entry_stat = os.stat(
+                        filename, dir_fd=backup_root_fd, follow_symlinks=False,
+                    )
+                    if (not stat.S_ISREG(backup_initial_stat.st_mode)
+                            or not stat.S_ISREG(archive_entry_stat.st_mode)
+                            or (backup_initial_stat.st_dev, backup_initial_stat.st_ino)
+                            != (archive_entry_stat.st_dev, archive_entry_stat.st_ino)):
+                        raise RuntimeError(
+                            "Backup archive entry changed while its restore descriptor was opened."
+                        )
+                except Exception:
+                    os.close(backup_descriptor)
+                    backup_descriptor = -1
+                    raise
             finally:
                 os.close(backup_root_fd)
-            backup_initial_stat = os.fstat(backup_descriptor)
-            if not stat.S_ISREG(backup_initial_stat.st_mode):
-                os.close(backup_descriptor)
-                raise ValueError("Backup archive must be a regular file.")
 
             def verify_backup_archive_unchanged():
                 current = os.fstat(backup_descriptor if backup_descriptor >= 0 else backup_stream.fileno())
