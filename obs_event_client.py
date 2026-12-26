@@ -311,7 +311,9 @@ class OBSConnectionManager:
                 or len(connection_id) > 256):
             raise ValueError("OBS connection ID must be stable, non-empty text.")
         connection_id = connection_id.strip()
-        # Compare credentials without retaining a second plaintext copy.\n        password_fingerprint = hashlib.sha256(password.encode(\"utf-8\")).hexdigest()\n        fingerprint = (host, port, password_fingerprint, connection_id)
+        # Compare credentials without retaining a second plaintext copy.
+        password_fingerprint = hashlib.sha256(password.encode("utf-8")).hexdigest()
+        fingerprint = (host, port, password_fingerprint, connection_id)
         with self._lock:
             if self._fingerprint == fingerprint and self._client is not None:
                 return False
