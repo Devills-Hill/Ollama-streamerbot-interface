@@ -61,7 +61,7 @@ class NativeTwitchAdBreakMappingTests(unittest.TestCase):
         self.assertEqual(mapped["data"]["lengthSeconds"], 90)
         self.assertIs(mapped["data"]["isAutomatic"], False)
         self.assertEqual(mapped["data"]["requestor"]["login"], "moderator")
-        self.assertEqual(mapped["data"]["requestor"]["identity"]["userId"], "requester-1")
+        self.assertEqual(mapped["data"]["requestor"]["identity"]["actor_id"], "requester-1")
         self.assertEqual(mapped["data"]["broadcaster"]["id"], "channel-1")
 
     def test_ad_break_mapping_rejects_mismatched_broadcaster(self):
@@ -316,7 +316,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["source"], "Twitch")
         self.assertEqual(mapped["type"], "ChatMessage")
         self.assertEqual(mapped["data"]["message"]["text"], "hello")
-        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["user"]["actor_id"], "viewer-1")
         self.assertEqual(mapped["data"]["user"]["roles"], ["subscriber", "moderator"])
         self.assertEqual(mapped["delivery_id"], "eventsub-message-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "eventsub-message-1")
@@ -350,8 +350,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         identity = mapped["data"]["user"]["identity"]
         self.assertEqual(identity["provider"], "twitch")
         self.assertEqual(identity["platform"], "twitch")
-        self.assertEqual(identity["accountId"], "channel-1")
-        self.assertEqual(identity["userId"], "viewer-1")
+        self.assertEqual(identity["account_id"], "channel-1")
+        self.assertEqual(identity["actor_id"], "viewer-1")
         self.assertEqual(identity["key"], event.actor_identity.key)
 
     def test_actor_identity_is_omitted_when_payload_actor_disagrees(self):
@@ -375,7 +375,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Follow")
-        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["user"]["actor_id"], "viewer-1")
         self.assertEqual(mapped["data"]["meta"]["delivery_id"], "follow-1")
 
 
@@ -387,7 +387,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                   "from_broadcaster_user_name": "Raider", "to_broadcaster_user_id": "channel-1", "viewers": 37})
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Raid")
-        self.assertEqual(mapped["data"]["from_broadcaster"]["userId"], "raider-1")
+        self.assertEqual(mapped["data"]["from_broadcaster"]["actor_id"], "raider-1")
         self.assertEqual(mapped["data"]["viewers"], 37)
 
     def test_raid_event_maps_to_native_runtime_event(self):
@@ -401,11 +401,11 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         )
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "Raid")
-        self.assertEqual(mapped["data"]["from_broadcaster"]["userId"], "raider-1")
+        self.assertEqual(mapped["data"]["from_broadcaster"]["actor_id"], "raider-1")
         self.assertEqual(mapped["data"]["from_broadcaster"]["identity"]["provider"], "twitch")
-        self.assertEqual(mapped["data"]["from_broadcaster"]["identity"]["accountId"], "channel-1")
-        self.assertEqual(mapped["data"]["from_broadcaster"]["identity"]["userId"], "raider-1")
-        self.assertEqual(mapped["data"]["to_broadcaster"]["userId"], "channel-1")
+        self.assertEqual(mapped["data"]["from_broadcaster"]["identity"]["account_id"], "channel-1")
+        self.assertEqual(mapped["data"]["from_broadcaster"]["identity"]["actor_id"], "raider-1")
+        self.assertEqual(mapped["data"]["to_broadcaster"]["actor_id"], "channel-1")
         self.assertEqual(mapped["data"]["viewers"], 42)
         self.assertEqual(mapped["delivery_id"], "raid-1")
     def test_subscription_variants_map_to_shared_native_trigger_contract(self):
@@ -422,8 +422,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         self.assertEqual(mapped["type"], "Subscription")
         self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.subscription.message")
         self.assertEqual(mapped["data"]["subscription"]["message"]["text"], "Thanks!")
-        self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["accountId"], "channel-1")
-        self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["account_id"], "channel-1")
+        self.assertEqual(mapped["data"]["subscription"]["actor_identity"]["actor_id"], "viewer-1")
         self.assertEqual(mapped["delivery_id"], "sub-1")
 
     def test_reward_redemption_maps_to_native_action_event(self):
@@ -441,7 +441,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         mapped = normalized_twitch_event_to_runtime(event)
         self.assertEqual(mapped["type"], "RewardRedemption")
         self.assertEqual(mapped["data"]["reward"]["title"], "Say hello")
-        self.assertEqual(mapped["data"]["user"]["userId"], "viewer-1")
+        self.assertEqual(mapped["data"]["user"]["actor_id"], "viewer-1")
         self.assertEqual(mapped["delivery_id"], "redeem-1")
 
     def test_reward_redemption_update_maps_to_native_action_event(self):
