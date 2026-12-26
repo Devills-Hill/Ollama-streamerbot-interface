@@ -1,3 +1,7 @@
+## Follow trigger reconciliation update — 2026-12-26
+
+The native `channel.follow` path now validates the broadcaster login/display-name fields as well as broadcaster ID, follower ID/login/display name and timezone-aware `followed_at`. The router publishes the available `TwitchBroadcaster` and `TwitchUser` identity fields as execution arguments: `broadcastUser`, `broadcastUserName`, `broadcastUserId`, `user`, `userName`, `userId` and `userType=twitch`. The reference `TwitchUser` common-variable contract also declares subscription, moderation, VIP, badges and prior-activity values; these are intentionally not synthesized from a follow notification and remain unavailable unless a separate authoritative enrichment path is implemented. Broadcaster affiliate/partner flags are likewise not present in the follow payload and remain unavailable. Implementation commits: `bdf42d3b2843427f13c4a2cd2dd3b1dd6cce322d` and `a705e2ee711721281dd000169c5c9d00a1e7c223`. Implemented — untested; runtime variable visibility remains unverified.
+
 # Twitch trigger contract gap audit — P3
 
 **Source:** supplied `streambot.web-main.zip`, `docs/streamerbot/3.api/2.triggers/twitch/`  
