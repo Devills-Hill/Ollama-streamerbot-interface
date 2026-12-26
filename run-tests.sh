@@ -198,6 +198,7 @@ SHELL_STATUS=0
 STATIC_STATUS=0
 JS_STATUS=0
 COMPILE_STATUS=0
+DOCKER_IMPORT_STATUS=0
 COMPOSE_STATUS=2
 COVERAGE_STATUS=0
 {
@@ -258,6 +259,19 @@ COVERAGE_STATUS=0
   else
     echo "SKIP  Docker Compose check (Docker Compose plugin unavailable)"
     COMPOSE_STATUS=2
+  fi
+
+  echo
+  echo "Docker startup Python import inventory"
+  echo "======================================="
+  if "$PYTHON" "$ROOT_DIR/tools/validate_docker_python_modules.py"; then
+    echo "PASS  Docker startup Python import inventory"
+  else
+    status=$?
+    echo "FAIL  Docker startup Python import inventory (exit $status)"
+    printf 'Docker startup Python import inventory failed (exit %s).\n' "$status" >> "$FAILURES"
+    STATIC_STATUS=1
+    DOCKER_IMPORT_STATUS=1
   fi
 
   echo
@@ -395,6 +409,7 @@ fi
   echo "Shell syntax checks: $([[ "$SHELL_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "JavaScript syntax checks: $([[ "$JS_STATUS" -eq 0 ]] && echo PASS || ([[ "$JS_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
   echo "Python compile checks: $([[ "$COMPILE_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
+  echo "Docker startup import inventory: $([[ "$DOCKER_IMPORT_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
   echo "Docker Compose config: $([[ "$COMPOSE_STATUS" -eq 0 ]] && echo PASS || ([[ "$COMPOSE_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
   echo "Coverage report: $([[ "$COVERAGE_STATUS" -eq 0 ]] && echo PASS || ([[ "$COVERAGE_STATUS" -eq 2 ]] && echo SKIP || echo FAIL))"
   echo "Dashboard-token redaction: $([[ "$REDACTION_STATUS" -eq 0 ]] && echo PASS || echo FAIL)"
