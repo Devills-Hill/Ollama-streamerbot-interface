@@ -268,6 +268,40 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(request.call_args_list[1].kwargs["params"],
                              {"broadcaster_id": "channel-1", "id": "reward-1"})
 
+    def test_custom_reward_delete_requires_app_managed_reward_and_confirms_twitch(self):
+        from unittest.mock import patch
+        class Response:
+            status_code = 204
+            closed = False
+            def close(self): self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            adapter.list_custom_rewards = Mock(return_value=[{"id": "owned-reward"}])
+            response = Response()
+            with patch("twitch_provider_adapter.requests.request", return_value=response) as request:
+                self.assertTrue(adapter.delete_custom_reward("owned-reward"))
+            self.assertEqual(request.call_args.args[0], "DELETE")
+            self.assertEqual(request.call_args.kwargs["params"],
+                             {"broadcaster_id": "channel-1", "id": "owned-reward"})
+            self.assertTrue(response.closed)
+            adapter.list_custom_rewards.assert_called_once_with(force_refresh=True)
+
+    def test_custom_reward_delete_refuses_rewards_not_owned_by_application(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth("channel-1")
+            oauth.store.status.return_value["scopes"].append("channel:manage:redemptions")
+            adapter = self.make_adapter(root)
+            adapter.broadcaster_oauth = oauth
+            adapter.list_custom_rewards = Mock(return_value=[{"id": "another-app-reward"}])
+            with patch("twitch_provider_adapter.requests.request") as request:
+                with self.assertRaises(PermissionError):
+                    adapter.delete_custom_reward("someone-elses-reward")
+                request.assert_not_called()
+
     def test_custom_reward_mutation_rejects_invalid_fields_before_network(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
