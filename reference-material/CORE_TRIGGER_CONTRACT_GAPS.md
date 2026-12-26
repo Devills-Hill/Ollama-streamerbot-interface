@@ -1016,3 +1016,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Live EventSub status contract:** use the authenticated `/api/v1/events` server-sent-event stream as the primary live status path. Changed runtime snapshots must flow through `renderRuntime` into the EventSub panel; display the most recent snapshot receipt time. The ordinary runtime polling endpoint remains a fallback/manual refresh, not the primary live update mechanism.
+
+
+**2026-12-26 EventSub revocation contract:** distinguish global `authorization_revoked` from per-subscription revocations. Only global authorization revocation stops the transport. Other revocations update the affected desired event type or required chat contract, preserve unrelated active subscriptions, and publish bounded status/history diagnostics. Do not automatically hammer contracts blocked by permission/configuration removals; keep them manually retryable. Beta-maintenance optional contracts may enter the existing bounded backoff schedule. Reset session-scoped revocation health on a fresh session.
