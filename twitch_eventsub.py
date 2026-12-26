@@ -1724,6 +1724,10 @@ class TwitchEventSubWebSocketClient:
             }
             broadcaster_status = self.broadcaster_subscriptions_status
             broadcaster_error = self.broadcaster_subscriptions_error
+            optional_retry_state = {
+                str(key): dict(value)
+                for key, value in self._optional_retry_state.items()
+            }
         if close_failures:
             shutdown_detail = "socket_close_failed"
         elif pending or (registered_sockets and self._stop.is_set()):
@@ -1746,6 +1750,7 @@ class TwitchEventSubWebSocketClient:
             "last_handoff_error": handoff_error,
             "handoff_failure_count": handoff_failures,
             "optional_subscription_status": optional_status,
+            "optional_subscription_retry_state": optional_retry_state,
             "broadcaster_subscriptions_status": broadcaster_status,
             "broadcaster_subscriptions_error": broadcaster_error,
         }
@@ -2063,6 +2068,16 @@ class TwitchEventSubWebSocketClient:
                 "status": family_status, "reason": reasons[0] if reasons else "",
                 "events": dict(value),
             }
+            now = self._clock()
+            for event_type, event_state in value.items():
+                key = (name, event_type)
+                if event_state.get("status") == "enabled":
+                    self._optional_retry_state.pop(key, None)
+                elif event_state.get("status") == "unavailable":
+                    self._optional_retry_state.setdefault(key, {
+                        "attempts": 0, "next_retry_at": now + 30.0,
+                        "status": "scheduled",
+                    })
         else:
             self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
 
@@ -2071,6 +2086,7 @@ class TwitchEventSubWebSocketClient:
         # work for this session. Even required-chat failure must not leave
         # stale optional capabilities advertised as enabled.
         self.optional_subscription_status = {}
+        self._optional_retry_state = {}
         self.broadcaster_subscriptions_status = (
             "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
         )
