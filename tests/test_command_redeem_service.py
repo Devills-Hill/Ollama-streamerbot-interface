@@ -209,6 +209,27 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["input"], "there viewer")
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-1")
 
+    def test_native_twitch_numeric_identities_require_ascii_digits(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        for channel, actor in [("１２３４５", "viewer"), ("12345", "１２３")]:
+            with self.subTest(channel=channel, actor=actor):
+                self.assertNotEqual(service.submit_twitch_chat_command_event(
+                    "delivery-ascii-check", "!hello",
+                    {"user_id": actor, "channel": channel}, [profile]),
+                    (True, "queued"))
+        reward_profile = valid_profile(
+            id="twitch:12345:redeem:42000", kind="redeem", display_name="Hydrate")
+        base = {
+            "user_id": "123", "channel": "12345",
+            "provider_redemption_id": "redemption-1",
+            "redeemer_user_id": "123",
+        }
+        self.assertEqual(service.submit_twitch_reward_event(
+            "reward-delivery", {"id": "４２０００", "title": "Hydrate", "cost": 100},
+            base, [reward_profile]), (False, "reward_identity_missing"))
+        self.assertEqual(service.queue.size, 0)
+
     def test_native_twitch_command_rejects_missing_identity_and_ambiguous_profiles(self):
         service = NativeDispatchService()
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
