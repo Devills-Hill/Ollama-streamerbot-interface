@@ -6504,3 +6504,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added native membership group list/create/rename/delete executors with safety-gated mutations and structured, bounded results (group identifiers, names and member counts only; no member identities are exposed).
 - Successful operator input now publishes its typed answer as the step result while preserving the existing variable outputs; timeout, dismissal and cancellation paths do not publish an answer result.
 - Added focused service regressions for membership lifecycle/listing and successful operator input. Tests not executed in this connector-only session.
+
+- Membership group list/create/rename/delete are now accepted as persisted native subaction definitions with strict per-operation configuration validation; focused definition-validation coverage added. Tests not executed.
