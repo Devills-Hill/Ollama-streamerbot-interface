@@ -2117,20 +2117,23 @@ class TwitchEventSubWebSocketClient:
 
 
     def retry_optional_subscriptions(self, family=None, event_type=None, required_chat=False):
-        """Schedule required-chat or unavailable optional-contract recovery.
+        """Atomically schedule recovery for the currently active EventSub session.
 
         Returns a bounded summary; reconciliation always runs on the WebSocket
         worker so callers never race provider subscription state themselves.
         """
-        if self._stop.is_set() or not self._session_id or not self._thread:
-            return {"scheduled": 0, "reason": "session_not_active"}
         if not isinstance(required_chat, bool):
             return {"scheduled": 0, "reason": "invalid_required_chat_selector"}
-        if required_chat:
-            if family is not None or event_type is not None:
-                return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
-            with self._status_lock:
-                if (self._required_chat_retry_state.get("status") == "running"):
+        wake_worker = False
+        with self._status_lock:
+            session_id = self._session_id
+            session_generation = self._session_generation
+            if self._stop.is_set() or not session_id or not self._thread:
+                return {"scheduled": 0, "reason": "session_not_active"}
+            if required_chat:
+                if family is not None or event_type is not None:
+                    return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
+                if self._required_chat_retry_state.get("status") == "running":
                     return {"scheduled": 0, "reason": "required_chat_recovery_in_progress"}
                 if (self.required_subscription_status.get("status") != "unavailable"
                         or not isinstance(self._required_chat_spec, dict)):
@@ -2138,45 +2141,53 @@ class TwitchEventSubWebSocketClient:
                 self._required_chat_retry_state = {
                     "attempts": 0, "next_retry_at": self._clock(), "status": "manual_pending",
                 }
-            self._optional_retry_wakeup.set()
-            return {"scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": ""}
-        if family is not None and (
-                not isinstance(family, str) or family not in self._optional_subscription_specs):
-            return {"scheduled": 0, "reason": "unknown_family"}
-        if event_type is not None and (
-                not isinstance(event_type, str) or not event_type or len(event_type) > 160):
-            return {"scheduled": 0, "reason": "invalid_event_type"}
-        selected = (
-            [(family, self._optional_subscription_specs[family])]
-            if family is not None else list(self._optional_subscription_specs.items())
-        )
-        now = self._clock()
-        scheduled = []
-        for name, (_, specs) in selected:
-            current = self.optional_subscription_status.get(name, {})
-            event_states = current.get("events", {}) if isinstance(current, dict) else {}
-            for spec in specs:
-                candidate_type = spec.get("type")
-                if event_type is not None and candidate_type != event_type:
-                    continue
-                state = event_states.get(candidate_type)
-                if not isinstance(state, dict) or state.get("status") != "unavailable":
-                    continue
-                key = (name, candidate_type)
-                retry = self._optional_retry_state.get(key, {})
-                if retry.get("status") == "running":
-                    continue
-                self._optional_retry_state[key] = {
-                    "attempts": 0, "next_retry_at": now, "status": "manual_pending",
+                wake_worker = True
+                response = {"scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": ""}
+            else:
+                if family is not None and (
+                        not isinstance(family, str) or family not in self._optional_subscription_specs):
+                    return {"scheduled": 0, "reason": "unknown_family"}
+                if event_type is not None and (
+                        not isinstance(event_type, str) or not event_type or len(event_type) > 160):
+                    return {"scheduled": 0, "reason": "invalid_event_type"}
+                selected = (
+                    [(family, self._optional_subscription_specs[family])]
+                    if family is not None else list(self._optional_subscription_specs.items())
+                )
+                now = self._clock()
+                scheduled = []
+                for name, (_, specs) in selected:
+                    current = self.optional_subscription_status.get(name, {})
+                    event_states = current.get("events", {}) if isinstance(current, dict) else {}
+                    for spec in specs:
+                        candidate_type = spec.get("type")
+                        if event_type is not None and candidate_type != event_type:
+                            continue
+                        state = event_states.get(candidate_type)
+                        if not isinstance(state, dict) or state.get("status") != "unavailable":
+                            continue
+                        key = (name, candidate_type)
+                        retry = self._optional_retry_state.get(key, {})
+                        if retry.get("status") == "running":
+                            continue
+                        self._optional_retry_state[key] = {
+                            "attempts": 0, "next_retry_at": now, "status": "manual_pending",
+                        }
+                        scheduled.append(candidate_type)
+                wake_worker = bool(scheduled)
+                response = {
+                    "scheduled": len(scheduled),
+                    "event_types": sorted(set(scheduled))[:64],
+                    "reason": "" if scheduled else "no_unavailable_matching_subscriptions",
                 }
-                scheduled.append(candidate_type)
-        if scheduled:
+            # Session ownership was checked while holding the same lock used
+            # by recovery completion and reconnect status publication.
+            if (session_id != self._session_id
+                    or session_generation != self._session_generation):
+                return {"scheduled": 0, "reason": "session_changed"}
+        if wake_worker:
             self._optional_retry_wakeup.set()
-        return {
-            "scheduled": len(scheduled),
-            "event_types": sorted(set(scheduled))[:64],
-            "reason": "" if scheduled else "no_unavailable_matching_subscriptions",
-        }
+        return response
 
     def _connect(self, url):
         if (not isinstance(url, str) or not url or len(url) > 4096
