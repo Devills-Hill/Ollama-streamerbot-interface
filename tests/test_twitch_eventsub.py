@@ -4293,6 +4293,46 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         })
         self.assertTrue(client._required_chat_retry_due(10.0))
 
+    def test_optional_authorization_failure_blocks_claimed_retry_and_propagates(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 3
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{
+                "type": "channel.follow", "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "temporary",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "temporary"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 0, "next_retry_at": 0.0, "status": "manual_pending",
+            },
+        }
+
+        def fail_authorization(*args, **kwargs):
+            raise TwitchEventSubAuthenticationError("authorization revoked")
+
+        client._subscribe_optional = fail_authorization
+        with self.assertRaises(TwitchEventSubAuthenticationError):
+            client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["status"],
+            "blocked",
+        )
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["events"]["channel.follow"]["reason"],
+            "TwitchEventSubAuthenticationError",
+        )
+
     def test_optional_recovery_registry_snapshot_is_taken_under_status_lock(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
