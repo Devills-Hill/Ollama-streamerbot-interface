@@ -238,7 +238,11 @@ def _prune(data_dir: Path, retention_count: int) -> int:
                     candidate_stat = os.fstat(candidate_fd)
                     if not stat.S_ISREG(candidate_stat.st_mode):
                         raise RuntimeError("Backup retention inventory contains a non-regular archive entry.")
-                    inventory_identities[filename] = (candidate_stat.st_dev, candidate_stat.st_ino)
+                    inventory_identities[filename] = (
+                        candidate_stat.st_dev, candidate_stat.st_ino,
+                        candidate_stat.st_size, candidate_stat.st_mtime_ns,
+                        candidate_stat.st_ctime_ns,
+                    )
                 finally:
                     os.close(candidate_fd)
             backups = list_backups(data_dir)
@@ -280,9 +284,17 @@ def _prune(data_dir: Path, retention_count: int) -> int:
                     except FileNotFoundError:
                         continue
                     expected_identity = inventory_identities.get(filename)
+                    opened_identity = (
+                        opened.st_dev, opened.st_ino, opened.st_size,
+                        opened.st_mtime_ns, opened.st_ctime_ns,
+                    )
+                    named_identity = (
+                        named.st_dev, named.st_ino, named.st_size,
+                        named.st_mtime_ns, named.st_ctime_ns,
+                    )
                     if (not stat.S_ISREG(opened.st_mode) or not stat.S_ISREG(named.st_mode)
-                            or expected_identity != (opened.st_dev, opened.st_ino)
-                            or (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino)):
+                            or expected_identity != opened_identity
+                            or opened_identity != named_identity):
                         # The entry no longer names the file inspected during
                         # retention inventory. Leave it for a later safe pass.
                         continue
