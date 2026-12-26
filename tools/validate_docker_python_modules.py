@@ -89,6 +89,7 @@ def _is_copied(path: str, copied: set[str]) -> bool:
         source == path
         or source == str(pure.parent)
         or str(pure).startswith(source.rstrip("/") + "/")
+        or pure.match(source)
         for source in copied
     )
 
