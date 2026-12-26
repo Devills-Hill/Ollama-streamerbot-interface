@@ -255,3 +255,27 @@ class TwitchModerationAsciiIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             with self.assertRaises(ValueError):
                 TwitchModerationClient(root, "١٠٠١", Mock(), session=Mock())
+
+
+class TwitchModerationGrantShapeTests(unittest.TestCase):
+    def test_malformed_or_unscoped_grants_fail_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            for malformed in (None, [], {"connected": True, "scopes": "moderator:manage:banned_users", "user_id": "2002"},
+                              {"connected": True, "scopes": ["moderator:manage:banned_users"], "user_id": "²002"},
+                              {"connected": False, "scopes": ["moderator:manage:banned_users"], "user_id": "2002"}):
+                oauth = Mock()
+                oauth.store.status.return_value = malformed
+                session = Mock()
+                client = TwitchModerationClient(root, "1001", oauth, session=session)
+                self.assertEqual(client.timeout_user("3003", 60).status, "permanent_failure")
+                self.assertEqual(client.ban_user("3003").status, "permanent_failure")
+                self.assertEqual(client.unban_user("3003").status, "permanent_failure")
+                session.post.assert_not_called()
+                session.delete.assert_not_called()
+
+    def test_status_read_failure_fails_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = Mock()
+            oauth.store.status.side_effect = OSError("credential store unavailable")
+            client = TwitchModerationClient(root, "1001", oauth, session=Mock())
+            self.assertEqual(client.timeout_user("3003", 60).status, "permanent_failure")
