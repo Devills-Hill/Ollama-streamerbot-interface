@@ -2859,6 +2859,36 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(diagnostic["optional_recovery_history_archive"], [record])
             self.assertEqual(diagnostic["optional_recovery_history"], [record])
 
+    def test_corrupt_recovery_archive_does_not_partially_restore_history(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            path.write_text(json.dumps({
+                "schema_version": 4,
+                "transition_count": 9,
+                "records": [{
+                    "at": "2026-12-26T12:00:00+00:00", "from": "stopped",
+                    "to": "connected", "category": "recovered",
+                }],
+                "notification_metrics": {"admitted": 7},
+                "delivery_fingerprints": ["a" * 64],
+                "optional_recovery_history_archive": [{
+                    "session_generation": 1, "family": "stream_lifecycle",
+                    "event_type": "stream.online", "result": "unexpected",
+                    "attempt": 1, "reason": "", "at": 1.0,
+                    "recorded_at": 1.0, "duration_ms": 1.0,
+                }],
+            }), encoding="utf-8")
+            client = self.make_client(history_path=path)
+            diagnostic = client.diagnostics()
+            self.assertEqual(diagnostic["connection_history"], [])
+            self.assertEqual(diagnostic["connection_transition_count"], 0)
+            self.assertEqual(diagnostic["notifications"]["admitted"], 0)
+            self.assertEqual(diagnostic["optional_recovery_history_archive"], [])
+            self.assertEqual(diagnostic["connection_history_storage"]["status"], "degraded")
+
     def test_connection_history_records_sanitized_state_categories(self):
         client = self.make_client()
         client._set_state("connecting", "private socket url and token")
