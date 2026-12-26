@@ -6294,3 +6294,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Twitch chat custom transport failure safety
 - Native chat POST now contains unexpected exceptions from custom HTTP sessions/adapters as an ambiguous delivery outcome. Because the request may already have reached Twitch, it is never exposed as a retryable failure that could publish a duplicate. Added a sanitized regression test; tests not executed.
+
+
+## 2026-12-26 — Twitch chat acknowledgement exception containment
+- Native Helix chat delivery now contains unexpected exceptions from custom response status accessors and body readers as sanitized ambiguous outcomes. Response cleanup remains best-effort, and the sender will not encourage an automatic retry after a request may have been accepted. Added focused status/body failure regressions; tests added but not executed.
