@@ -407,11 +407,12 @@ class PointsStore:
             definition = d["definitions"].get(definition_id)
             if definition is None:
                 raise KeyError("Points definition not found.")
-            if len(d["ledger"]) + len(normalized) > MAX_LEDGER or len(d["operation_ids"]) + len(normalized) > MAX_LEDGER:
-                raise ValueError("Points ledger capacity cannot record the entire bulk award.")
             changes = []
-            for key, platform, user_id in normalized:
-                entry_id = f"{batch_id}:{len(changes)}"
+            for index, (key, platform, user_id) in enumerate(normalized):
+                # The member index is stable across retries. Using len(changes)
+                # would shift later operation IDs when a prior partial batch
+                # already contained an earlier member's entry.
+                entry_id = f"{batch_id}:{index}"
                 if entry_id in d["operation_ids"]:
                     continue
                 old = d["balances"].get(key, definition["starting_balance"])
@@ -419,6 +420,11 @@ class PointsStore:
                 if new > MAX_BALANCE:
                     raise ValueError("A recipient balance would exceed the supported range.")
                 changes.append((key, platform, user_id, entry_id, new))
+            # Capacity is based only on genuinely new ledger entries. A fully
+            # committed idempotent retry must remain a no-op even when the
+            # ledger has since reached its capacity.
+            if len(d["ledger"]) + len(changes) > MAX_LEDGER or len(d["operation_ids"]) + len(changes) > MAX_LEDGER:
+                raise ValueError("Points ledger capacity cannot record the entire bulk award.")
             for key, platform, user_id, entry_id, new in changes:
                 d["balances"][key] = new
                 d["ledger"].append({"operation_id": entry_id, "timestamp": datetime.now(timezone.utc).isoformat(),
