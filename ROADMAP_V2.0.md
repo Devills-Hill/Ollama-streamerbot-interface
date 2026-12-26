@@ -6037,3 +6037,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Broadcaster aggregate lookup token safety
 - Subscriber and follower aggregate lookups now share the adapter's verified broadcaster grant/scope check and reject token-provider exceptions, empty tokens and non-string tokens before making Helix requests. Added focused regression coverage. Tests added; not executed.
+
+## 2026-12-26 — Redemption Helix token safety
+- Redemption page listing and fulfil/cancel mutations now use centralized broadcaster scope validation and safe token acquisition; credential-store and token-provider failures fail closed before HTTP. Added focused regression tests. Tests added; not executed.
