@@ -66,6 +66,30 @@ def _valid_obs_property_key(value: Any) -> bool:
     )
 
 
+def _project_obs_mapping(value: Mapping[str, Any], *, depth: int = 0) -> dict[str, Any]:
+    """Project bounded, safe OBS properties for Action template contexts."""
+    if depth > 4:
+        return {}
+    projected: dict[str, Any] = {}
+    for key, item in value.items():
+        if len(projected) >= 128 or not _valid_obs_property_key(key):
+            continue
+        if isinstance(item, Mapping):
+            nested = _project_obs_mapping(item, depth=depth + 1)
+            if nested:
+                projected[key] = nested
+        elif type(item) is list:
+            safe_items = [
+                child for child in item[:32]
+                if _valid_obs_event_value(child)
+            ]
+            if safe_items:
+                projected[key] = safe_items
+        elif _valid_obs_event_value(item):
+            projected[key] = item
+    return projected
+
+
 def _valid_obs_event_value(value: Any) -> bool:
     """OBS event filters support bounded JSON scalar values with exact types."""
     if type(value) is str:
@@ -731,7 +755,7 @@ class NativeActionTriggerRouter:
                     })
                     if isinstance(event.data.get("obs_event"), Mapping):
                         flattened_obs = event.data["obs_event"]
-                        action_arguments["obsEventData"] = dict(flattened_obs)
+                        action_arguments["obsEventData"] = _project_obs_mapping(flattened_obs)
                         # Streamer.bot exposes generic OBS event properties as
                         # individual obsEvent.* variables, not only a nested map.
                         # Keep the flat template namespace scalar-only and
@@ -746,7 +770,7 @@ class NativeActionTriggerRouter:
                             action_arguments[f"obsEvent.{key}"] = value
                             flattened_count += 1
                     if isinstance(event.data.get("vendor_data"), Mapping):
-                        action_arguments["obsVendorData"] = dict(event.data["vendor_data"])
+                        action_arguments["obsVendorData"] = _project_obs_mapping(event.data["vendor_data"])
                 if event.event_type == "channel.chat.message":
                     # EventSub v1 supplies a bounded subset of the documented
                     # TwitchChat/TwitchBroadcaster/TwitchUser contracts. Values
