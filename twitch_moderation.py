@@ -16,7 +16,8 @@ _ACKNOWLEDGEMENT_CHUNK_BYTES = 4096
 
 
 def _valid_twitch_user_id(value: object) -> bool:
-    return isinstance(value, str) and value.isdigit() and 1 <= len(value) <= 32
+    return (isinstance(value, str) and value.isascii() and value.isdecimal()
+            and 1 <= len(value) <= 32)
 
 
 def _read_bounded_acknowledgement(response) -> bytes:
