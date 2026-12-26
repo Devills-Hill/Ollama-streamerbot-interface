@@ -162,7 +162,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             response = Mock()
             response.status_code = 200
             response.iter_content.return_value = [json.dumps({"data": [{
-                "id": "redemption-1", "status": "fulfilled",
+                "id": "redemption-1", "status": "FULFILLED",
                 "reward": {"id": "456"},
             }]}).encode()]
             with patch("twitch_provider_adapter.requests.get", return_value=response) as request:
@@ -198,7 +198,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 response = Mock()
                 response.status_code = 200
                 response.iter_content.return_value = [json.dumps({"data": [{
-                    "id": redemption_id, "status": status.lower(),
+                    "id": redemption_id, "status": status,
                     "reward": {"id": "456"},
                 }]}).encode()]
                 return response
