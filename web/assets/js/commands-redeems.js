@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0, activeView="all";
+let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0, activeView="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 function renderDispatchHealth(snapshot){
  const node=$("commands-redeems-dispatch-health");if(!node)return;
@@ -352,9 +352,12 @@ async function load(){
  }catch(error){status("Could not load profiles: "+error.message)}
 }
 async function loadMigrationInventory(){
+ const inventoryLoad=++migrationPreviewToken;
+ migrationPreview=null;$("commands-redeems-migration-apply").disabled=true;
  const panel=$("commands-redeems-migration");if(!panel)return;
  try{
   const data=await api("/api/v1/commands-redeems/migration");
+  if(inventoryLoad!==migrationPreviewToken)return;
   migrationRevision=data.revision;
   const legacy=data.legacy_profiles||[],targets=data.targets||[],checkpoints=data.checkpoints||[];
   const root=$("commands-redeems-migration-rows");root.replaceChildren();
@@ -373,7 +376,9 @@ async function loadMigrationInventory(){
    });
    label.append(select);row.append(description,label);root.append(row);
   });
-  const result=$("commands-redeems-migration-result");
+  const mappingRows=$("commands-redeems-migration-rows");
+ if(!mappingRows.dataset.previewChangeBound){mappingRows.dataset.previewChangeBound="true";mappingRows.addEventListener("change",event=>{if(event.target.matches("select"))invalidateMigrationPreview();});}
+ const result=$("commands-redeems-migration-result");
   if(legacy.length){panel.hidden=false;result.textContent=legacy.length+" unscoped legacy profile(s) need an explicit destination. Only currently discovered resources can be selected.";}
   else if(checkpoints.length){panel.hidden=false;result.textContent="No unscoped legacy profiles remain. A migration checkpoint is available for profile-only rollback.";}
   else{panel.hidden=true;result.textContent="No unscoped legacy profiles or migration checkpoints.";}
@@ -381,23 +386,38 @@ async function loadMigrationInventory(){
   checkpoints.forEach(item=>{const option=document.createElement("option");option.value=item.filename;option.textContent=item.filename+" · "+item.size_bytes+" bytes";select.append(option);});
   $("commands-redeems-migration-rollback-row").hidden=!checkpoints.length;
   $("commands-redeems-migration-apply").disabled=true;migrationPreview=null;
- }catch(error){panel.hidden=false;$("commands-redeems-migration-result").textContent="Migration inventory unavailable: "+error.message;}
+ }catch(error){if(inventoryLoad===migrationPreviewToken){panel.hidden=false;$("commands-redeems-migration-result").textContent="Migration inventory unavailable: "+error.message;}}
 }
 function selectedMigrationMappings(){
  return Array.from($("commands-redeems-migration-rows").children).map(row=>({
   kind:row.dataset.kind,old_id:row.dataset.oldId,new_id:row.querySelector("select").value
  })).filter(item=>item.new_id);
 }
+function invalidateMigrationPreview(){
+ migrationPreviewToken++;migrationPreview=null;
+ $("commands-redeems-migration-apply").disabled=true;
+ $("commands-redeems-migration-result").textContent="Destination mapping changed. Preview the migration again before importing.";
+}
 async function previewMigration(){
  if(busy)return;
  const mappings=selectedMigrationMappings();
- if(!mappings.length){$("commands-redeems-migration-result").textContent="Choose at least one discovered destination before previewing.";return;}
+ if(!mappings.length){invalidateMigrationPreview();$("commands-redeems-migration-result").textContent="Choose at least one discovered destination before previewing.";return;}
+ const currentPreview=++migrationPreviewToken;
+ const expectedRevision=migrationRevision;
+ const fingerprint=JSON.stringify(mappings);
+ $("commands-redeems-migration-apply").disabled=true;
+ $("commands-redeems-migration-result").textContent="Validating migration destinations…";
  try{
-  const result=await api("/api/v1/commands-redeems/migration/preview",{method:"POST",body:JSON.stringify({mappings,expected_revision:migrationRevision})});
-  migrationPreview={mappings,revision:migrationRevision};
+  const result=await api("/api/v1/commands-redeems/migration/preview",{method:"POST",body:JSON.stringify({mappings,expected_revision:expectedRevision})});
+  if(currentPreview!==migrationPreviewToken||expectedRevision!==migrationRevision||fingerprint!==JSON.stringify(selectedMigrationMappings()))return;
+  migrationPreview={mappings,revision:expectedRevision};
   $("commands-redeems-migration-result").textContent=JSON.stringify(result,null,2)+"\n\nNo data has been changed. Import requires a full application backup and explicit confirmation.";
   $("commands-redeems-migration-apply").disabled=false;
- }catch(error){migrationPreview=null;$("commands-redeems-migration-apply").disabled=true;$("commands-redeems-migration-result").textContent="Migration preview rejected: "+error.message;}
+ }catch(error){
+  if(currentPreview!==migrationPreviewToken)return;
+  migrationPreview=null;$("commands-redeems-migration-apply").disabled=true;
+  $("commands-redeems-migration-result").textContent="Migration preview rejected: "+error.message;
+ }
 }
 async function applyMigration(){
  if(busy||!migrationPreview)return;
