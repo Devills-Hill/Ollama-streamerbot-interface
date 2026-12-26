@@ -2467,13 +2467,18 @@ class TwitchEventSubWebSocketClient:
             raise TwitchEventSubError("Twitch sent an unsupported EventSub message.")
 
     def _subscribe_optional(self, name, callback, result, *, desired_specs=None,
-                            reconciliation_client=None, **kwargs):
+                            reconciliation_client=None, expected_session_generation=None, **kwargs):
         """Attempt one optional family, isolating permanent failures per event type."""
+        if (expected_session_generation is not None
+                and expected_session_generation != self._session_generation):
+            return
         if desired_specs is not None and callable(
                 getattr(reconciliation_client, "reconcile_subscriptions", None)):
-            self._optional_subscription_specs[name] = (
-                reconciliation_client, [dict(spec) for spec in desired_specs]
-            )
+            if (expected_session_generation is None
+                    or expected_session_generation == self._session_generation):
+                self._optional_subscription_specs[name] = (
+                    reconciliation_client, [dict(spec) for spec in desired_specs]
+                )
             value = {}
             reconcile = reconciliation_client.reconcile_subscriptions
             for index, desired in enumerate(desired_specs):
@@ -2562,11 +2567,16 @@ class TwitchEventSubWebSocketClient:
             except Exception as exc:
                 reason = type(exc).__name__
                 result[name] = {"status": "unavailable", "reason": reason}
-                self.optional_subscription_status[name] = {
-                    "status": "unavailable", "reason": reason,
-                }
+                if (expected_session_generation is None
+                        or expected_session_generation == self._session_generation):
+                    self.optional_subscription_status[name] = {
+                        "status": "unavailable", "reason": reason,
+                    }
                 return
 
+        if (expected_session_generation is not None
+                and expected_session_generation != self._session_generation):
+            return
         if (isinstance(value, dict) and value
                 and all(isinstance(item, dict)
                         and item.get("status") in {"enabled", "unavailable"}
@@ -2905,6 +2915,7 @@ class TwitchEventSubWebSocketClient:
             self._subscribe_optional(
                 name, None, result, desired_specs=due,
                 reconciliation_client=client, session_id=session_id,
+                expected_session_generation=session_generation,
             )
             repaired = result.get(name, {})
             merged = dict(before)
