@@ -1,3 +1,7 @@
+## 2026-12-27 — Native Core variable deletion
+- Added `core.variables.delete` and local-scope deletion semantics. Deleting a child override reveals the inherited parent value rather than mutating the parent scope; deleting a missing local value is a safe no-op.
+- Added focused scope and executor regressions, including parent isolation and invalid-name handling. Tests not executed.
+
 ## 2026-12-27 — Native Core variable scope actions
 - Added explicitly allowlisted `core.variables.set` and `core.variables.increment` executors. Both operate only on the current invocation's bounded variable scope, validate configuration/value types, and honor cancellation; increment defaults to one.
 - Added focused tests for successful scope updates, invalid values, no-mutation guarantees, and cancellation. Tests not executed.
