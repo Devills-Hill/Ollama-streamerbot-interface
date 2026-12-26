@@ -589,11 +589,15 @@ class NativeActionFileWatcherScheduler:
             # Wall-clock adjustments must never create evidence that violates
             # the persisted invariant reviewed_at_ns >= created_at_ns.
             record["reviewed_at_ns"] = max(time.time_ns(), record["created_at_ns"])
+            previous_revision = self._outbox_revision
             try:
                 self._save_outbox()
             except BaseException:
-                record["status"] = "outcome_unknown"
-                record["reviewed_at_ns"] = None
+                # Roll back only when replacement did not advance the visible
+                # ledger revision; otherwise retain the committed in-memory view.
+                if self._outbox_revision == previous_revision:
+                    record["status"] = "outcome_unknown"
+                    record["reviewed_at_ns"] = None
                 raise
             return {"reviewed": True, "status": record["status"], "event_id": event_id}
 
@@ -606,16 +610,19 @@ class NativeActionFileWatcherScheduler:
                 raise RuntimeError("Watcher outbox admission record disappeared.")
             previous_status = record["status"]
             previous_job_id = record["job_id"]
+            previous_revision = self._outbox_revision
             record["status"] = "admitted"
             record["job_id"] = job_id
             try:
                 self._save_outbox()
             except BaseException:
-                # Keep the in-memory view aligned with the last durable state.
-                # The queue admission itself may already have happened, so the
-                # caller must still treat a failed receipt as an ambiguous outcome.
-                record["status"] = previous_status
-                record["job_id"] = previous_job_id
+                # If replacement advanced the visible ledger revision, retain
+                # the admitted receipt in memory. A failed directory fsync
+                # leaves crash durability uncertain, but must not erase a
+                # queue admission that may already have happened.
+                if self._outbox_revision == previous_revision:
+                    record["status"] = previous_status
+                    record["job_id"] = previous_job_id
                 raise
 
     def _save_checkpoint(self, snapshots):
