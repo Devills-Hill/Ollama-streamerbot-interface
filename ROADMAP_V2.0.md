@@ -6116,3 +6116,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Optional subscription contract ownership
 - `_subscribe_optional` now validates session generation under the status lock before setup and takes an owned deep copy of desired contracts. The recovery registry stores a separate deep copy, preventing callers or session rebuilds from mutating an in-flight recovery contract. Added a focused regression test; not executed.
+
+
+## 2026-12-26 — Reconnect session publication cleanup
+- Removed a redundant unlocked `_session_id` write after reconnect handoff. `_subscribe()` is already the single atomic publisher of session ID, generation, and readiness under `_status_lock`; keeping a second write outside that transaction weakened the invariant. Existing session-publication regression coverage applies; not executed in this continuation.
