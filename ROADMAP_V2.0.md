@@ -6132,3 +6132,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Optional EventSub authorization recovery state
 - Optional-family recovery now propagates Twitch authorization failures to the WebSocket worker instead of treating them as transient provider failures. Claimed event retries are marked `blocked`, and capability diagnostics retain a safe authorization error type. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-26 — EventSub shutdown recovery claim cleanup
+- Required-chat and optional-subscription recovery now release claimed retry slots as `stopped` when the worker is shutting down. This prevents diagnostics from retaining misleading `running` claims for work that can no longer execute; stale session generations remain fenced. Added focused regression tests; not executed.
