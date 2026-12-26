@@ -48,19 +48,23 @@ class TwitchRedemptionStatusStore:
         return type(value) is str and re.fullmatch(r"[0-9]{1,64}", value) is not None
 
     @staticmethod
-    def _timestamp_is_newer(incoming: str, previous: str) -> bool:
+    def _compare_timestamps(incoming: str, previous: str) -> int | None:
+        """Compare timezone-aware ISO timestamps; return None when unordered."""
         if not incoming or not previous:
-            return False
+            return None
         try:
             incoming_time = datetime.fromisoformat(incoming.replace("Z", "+00:00"))
             previous_time = datetime.fromisoformat(previous.replace("Z", "+00:00"))
-            return (incoming_time.tzinfo is not None
-                    and incoming_time.utcoffset() is not None
-                    and previous_time.tzinfo is not None
-                    and previous_time.utcoffset() is not None
-                    and incoming_time > previous_time)
+            if (incoming_time.tzinfo is None or incoming_time.utcoffset() is None
+                    or previous_time.tzinfo is None or previous_time.utcoffset() is None):
+                return None
+            return (incoming_time > previous_time) - (incoming_time < previous_time)
         except (TypeError, ValueError, OverflowError):
-            return False
+            return None
+
+    @classmethod
+    def _timestamp_is_newer(cls, incoming: str, previous: str) -> bool:
+        return cls._compare_timestamps(incoming, previous) == 1
 
     @staticmethod
     def _valid_timestamp(value: Any) -> bool:
@@ -219,16 +223,8 @@ class TwitchRedemptionStatusStore:
             # EventSub notifications can arrive out of order. When both event
             # timestamps are parseable, never let an older terminal update
             # overwrite a newer status observed for this redemption.
-            stale = False
-            if previous is not None and updated_at and previous.get("updated_at"):
-                try:
-                    incoming_time = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
-                    previous_time = datetime.fromisoformat(previous["updated_at"].replace("Z", "+00:00"))
-                    if (incoming_time.tzinfo is not None and incoming_time.utcoffset() is not None
-                            and previous_time.tzinfo is not None and previous_time.utcoffset() is not None):
-                        stale = incoming_time < previous_time
-                except (TypeError, ValueError, OverflowError):
-                    pass
+            stale = (previous is not None and
+                     self._compare_timestamps(updated_at, previous.get("updated_at", "")) == -1)
             if not stale:
                 data["redemptions"][key] = {
                     "reward_id": reward_id, "status": status,
@@ -302,16 +298,8 @@ class TwitchRedemptionStatusStore:
             # The Helix response may have been in flight while a newer
             # EventSub update arrived. Its observation timestamp is captured
             # before applying the response, so compare it before overwriting.
-            if updated_at and previous.get("updated_at"):
-                try:
-                    incoming_time = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
-                    previous_time = datetime.fromisoformat(previous["updated_at"].replace("Z", "+00:00"))
-                    if (incoming_time.tzinfo is not None and incoming_time.utcoffset() is not None
-                            and previous_time.tzinfo is not None and previous_time.utcoffset() is not None
-                            and incoming_time < previous_time):
-                        return "stale"
-                except (TypeError, ValueError, OverflowError):
-                    pass
+            if self._compare_timestamps(updated_at, previous.get("updated_at", "")) == -1:
+                return "stale"
             data["redemptions"][key] = {
                 "reward_id": reward_id, "status": status, "updated_at": updated_at,
             }
@@ -337,16 +325,9 @@ class TwitchRedemptionStatusStore:
             previous = data["redemptions"].get(key)
             if previous is not None and previous["reward_id"] != reward_id:
                 raise ValueError("Redemption reward identity changed.")
-            if previous is not None and previous.get("updated_at") and updated_at:
-                try:
-                    incoming_time = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
-                    previous_time = datetime.fromisoformat(previous["updated_at"].replace("Z", "+00:00"))
-                    if (incoming_time.tzinfo is not None and incoming_time.utcoffset() is not None
-                            and previous_time.tzinfo is not None and previous_time.utcoffset() is not None
-                            and incoming_time < previous_time):
-                        return "stale"
-                except (TypeError, ValueError, OverflowError):
-                    pass
+            if (previous is not None and
+                    self._compare_timestamps(updated_at, previous.get("updated_at", "")) == -1):
+                return "stale"
             if previous is not None and previous["status"] == status:
                 if self._timestamp_is_newer(updated_at, previous.get("updated_at", "")):
                     previous["updated_at"] = updated_at
