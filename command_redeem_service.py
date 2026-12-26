@@ -126,6 +126,17 @@ class NativeDispatchService:
             else:
                 item["suppressed"] += 1
             item["last_outcome"] = outcome
+            guidance = {
+                "output_blocked": "The response was not confirmed delivered. Check the configured output destination, provider connection and transport status before retrying.",
+                "handler_failed": "Delivery may have produced an external side effect. Check provider chat/history before manually retrying to avoid duplicates.",
+                "rng_failed": "Persistent random-value storage failed before delivery. Check storage availability, then allow the provider to retry.",
+                "rng_unavailable": "This profile requires persistent random values but no roll store is available. Configure the roll store before retrying.",
+                "reservation_lost": "The cooldown/rate-limit reservation could not be committed after handler execution. Review delivery history before retrying.",
+                "durable_dedupe_release_failed": "The durable duplicate-suppression claim could not be released. Check dedupe storage health; automatic retry is intentionally blocked.",
+            }
+            item["last_outcome_guidance"] = guidance.get(
+                outcome, "Review the last outcome and current profile/provider readiness."
+            )
             item["last_seen_at"] = time.time()
 
     def diagnostics_snapshot(self) -> dict[str, Any]:
