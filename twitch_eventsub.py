@@ -5,6 +5,7 @@ exercise Twitch frames without a live socket or account authorization.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
@@ -1530,6 +1531,8 @@ class TwitchEventSubWebSocketClient:
         # EventSub may redeliver the same provider message after reconnect.
         # Remember only successfully admitted deliveries and keep the cache bounded.
         self._notification_delivery_ids = OrderedDict()
+        self._notification_persisted_fingerprints = OrderedDict()
+        self._notification_persisted_deduplication_limit = 512
         self._notification_duplicate_count = 0
         self._notification_deduplication_limit = 4096
         if self._connection_history_path is not None:
@@ -1560,7 +1563,7 @@ class TwitchEventSubWebSocketClient:
             document = json.loads(raw.decode("utf-8"))
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
-            if (schema_version not in {1, 2} or not isinstance(records, list) or len(records) > 64):
+            if (schema_version not in {1, 2, 3} or not isinstance(records, list) or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
             for item in records:
@@ -1592,6 +1595,18 @@ class TwitchEventSubWebSocketClient:
             self._notification_rejected = loaded_metrics["rejected"]
             self._notification_callback_errors = loaded_metrics["callback_errors"]
             self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
+            fingerprints = document.get("delivery_fingerprints", []) if schema_version >= 3 else []
+            if not isinstance(fingerprints, list) or len(fingerprints) > self._notification_persisted_deduplication_limit:
+                raise ValueError("invalid_document")
+            validated_fingerprints = []
+            for fingerprint in fingerprints:
+                if (not isinstance(fingerprint, str) or len(fingerprint) != 64
+                        or any(character not in "0123456789abcdef" for character in fingerprint)):
+                    raise ValueError("invalid_document")
+                validated_fingerprints.append(fingerprint)
+            self._notification_persisted_fingerprints = OrderedDict(
+                (fingerprint, None) for fingerprint in validated_fingerprints
+            )
             self._connection_history_storage_status = "healthy"
             self._connection_history_storage_error = ""
         except FileNotFoundError:
@@ -1614,7 +1629,7 @@ class TwitchEventSubWebSocketClient:
             if path.is_symlink():
                 raise ValueError("unsafe_file")
             document = {
-                "schema_version": 2,
+                "schema_version": 3,
                 "transition_count": self._connection_transition_count,
                 "records": self._connection_history[-64:],
                 "notification_metrics": {
@@ -1622,7 +1637,9 @@ class TwitchEventSubWebSocketClient:
                     "rejected": self._notification_rejected,
                     "callback_errors": self._notification_callback_errors,
                     "duplicates_suppressed": self._notification_duplicate_count,
+                "persisted_fingerprints": len(self._notification_persisted_fingerprints),
                 },
+                "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
             }
             encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
             if len(encoded) > 65536:
@@ -2241,7 +2258,11 @@ class TwitchEventSubWebSocketClient:
                 if self._stop.is_set():
                     return
                 delivery_key = event.deduplication_key
-                if delivery_key in self._notification_delivery_ids:
+                delivery_fingerprint = hashlib.sha256(
+                    str(delivery_key).encode("utf-8", errors="replace")
+                ).hexdigest()
+                if (delivery_key in self._notification_delivery_ids
+                        or delivery_fingerprint in self._notification_persisted_fingerprints):
                     self._notification_duplicate_count += 1
                     self._notification_delivery_ids.move_to_end(delivery_key)
                     self._persist_connection_history()
@@ -2265,8 +2286,12 @@ class TwitchEventSubWebSocketClient:
                 self._notification_admitted += 1
                 self._notification_delivery_ids[delivery_key] = None
                 self._notification_delivery_ids.move_to_end(delivery_key)
+                self._notification_persisted_fingerprints[delivery_fingerprint] = None
+                self._notification_persisted_fingerprints.move_to_end(delivery_fingerprint)
                 while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
                     self._notification_delivery_ids.popitem(last=False)
+                while len(self._notification_persisted_fingerprints) > self._notification_persisted_deduplication_limit:
+                    self._notification_persisted_fingerprints.popitem(last=False)
                 self._persist_connection_history()
                 return
         if kind == "revocation":
