@@ -52,34 +52,51 @@ def _backup_root(data_dir: Path) -> Path:
 
 
 def _source_files(data_dir: Path, backup_root: Path):
-    root = data_dir.resolve()
-    backup_real = backup_root.resolve()
+    # fwalk supplies a pinned descriptor for each visited directory. Inspect
+    # entries relative to that descriptor rather than resolving names through
+    # the process namespace, which could follow a concurrently substituted
+    # symlink or escape the application-data tree.
+    root = Path(data_dir)
     files = []
     total = 0
-    for current, dirs, names in os.walk(root, followlinks=False):
-        current_path = Path(current)
-        dirs[:] = sorted(
-            name for name in dirs
-            if not (current_path / name).is_symlink()
-            and (current_path / name).resolve() != backup_real
-            and backup_real not in (current_path / name).resolve().parents
-        )
-        for name in sorted(names):
-            path = current_path / name
-            if path.is_symlink() or not path.is_file():
-                continue
-            resolved = path.resolve()
-            if resolved == backup_real or backup_real in resolved.parents:
-                continue
-            relative = resolved.relative_to(root).as_posix()
-            if (relative == _MANIFEST_NAME or relative.startswith("backups/")
-                    or relative in {"web-ui-token", "runtime.log", "obs-websocket-secret", "emergency-stop.json", "allowed-networks.json", "recovery-audit-checkpoint-anchor.json"}):
-                continue
-            size = path.stat().st_size
-            total += size
-            if len(files) >= _MAX_FILES or total > _MAX_TOTAL_BYTES:
-                raise ValueError("Application data exceeds the safe backup size or file-count limit.")
-            files.append((path, relative, size))
+    try:
+        walker = os.fwalk(root, topdown=True, follow_symlinks=False)
+        for current, dirs, names, directory_fd in walker:
+            relative_directory = Path(current).relative_to(root)
+            if relative_directory == Path("."):
+                relative_directory = Path()
+            retained_dirs = []
+            for name in sorted(dirs):
+                relative = (relative_directory / name).as_posix()
+                if relative == "backups" or relative.startswith("backups/"):
+                    continue
+                try:
+                    entry_stat = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    raise ValueError("Application data changed during backup enumeration.")
+                if stat.S_ISDIR(entry_stat.st_mode):
+                    retained_dirs.append(name)
+            dirs[:] = retained_dirs
+            for name in sorted(names):
+                relative = (relative_directory / name).as_posix()
+                if (relative == _MANIFEST_NAME or relative.startswith("backups/")
+                        or relative in {"web-ui-token", "runtime.log", "obs-websocket-secret",
+                                        "emergency-stop.json", "allowed-networks.json",
+                                        "recovery-audit-checkpoint-anchor.json"}):
+                    continue
+                try:
+                    entry_stat = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    raise ValueError("Application data changed during backup enumeration.")
+                if not stat.S_ISREG(entry_stat.st_mode):
+                    continue
+                size = entry_stat.st_size
+                total += size
+                if len(files) >= _MAX_FILES or total > _MAX_TOTAL_BYTES:
+                    raise ValueError("Application data exceeds the safe backup size or file-count limit.")
+                files.append((root / relative, relative, size))
+    except OSError as error:
+        raise ValueError("Application data could not be safely enumerated for backup.") from error
     return files
 
 
