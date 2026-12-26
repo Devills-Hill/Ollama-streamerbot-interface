@@ -1388,10 +1388,15 @@ function renderNativeTwitchEventSub(runtime){
     if(!confirmed)return;
     window._eventSubImportedRecoveryHistory=combined.slice(-128);
     window._eventSubRecoveryImportNotice=(mergeMode?"Merged ":"Replaced with ")+unique.length+" new records; skipped "+duplicates+" duplicates"+(dropped?" and trimmed "+dropped+" oldest records":"")+". Live server history was not changed.";
+    window._eventSubRecoveryImportNoticeType="success";
     try{window.localStorage.setItem(importedHistoryStorageKey,JSON.stringify(window._eventSubImportedRecoveryHistory));}
-    catch(_error){window._eventSubRecoveryImportNotice+=" Browser storage is unavailable or full; this import will last only until the page closes.";}
+    catch(_error){window._eventSubRecoveryImportNotice+=" Browser storage is unavailable or full; this import will last only until the page closes.";window._eventSubRecoveryImportNoticeType="warning";}
     renderNativeTwitchEventSub(runtime);
-   }catch(error){window.alert("Could not import recovery history: "+(error&&error.message?error.message:"Invalid file."));}
+   }catch(error){
+    window._eventSubRecoveryImportNotice="Could not import recovery history: "+(error&&error.message?error.message:"Invalid file.");
+    window._eventSubRecoveryImportNoticeType="error";
+    renderNativeTwitchEventSub(runtime);
+   }
    finally{importInput.value="";}
   });
   const importLabel=document.createElement("label");importLabel.textContent="Import JSON ";importLabel.append(importMode,importInput);
@@ -1419,7 +1424,18 @@ function renderNativeTwitchEventSub(runtime){
    renderNativeTwitchEventSub(runtime);
   });
   exportControls.append(jsonExportButton,exportButton,importLabel,clearImportButton);content.appendChild(exportControls);
-  if(importedRecoveryHistory.length){const importedNotice=document.createElement("p");importedNotice.className="muted";importedNotice.textContent=window._eventSubRecoveryImportNotice||("Showing "+importedRecoveryHistory.length+" imported records alongside live history; imported data is local to this browser view.");content.appendChild(importedNotice);}
+  if(window._eventSubRecoveryImportNotice){
+   const importedNotice=document.createElement("p");
+   importedNotice.className="eventsub-import-notice eventsub-import-notice--"+(window._eventSubRecoveryImportNoticeType||"info");
+   importedNotice.setAttribute("role",window._eventSubRecoveryImportNoticeType==="error"?"alert":"status");
+   importedNotice.setAttribute("aria-live",window._eventSubRecoveryImportNoticeType==="error"?"assertive":"polite");
+   importedNotice.textContent=window._eventSubRecoveryImportNotice;
+   content.appendChild(importedNotice);
+  }else if(importedRecoveryHistory.length){
+   const importedNotice=document.createElement("p");importedNotice.className="muted";
+   importedNotice.textContent="Showing "+importedRecoveryHistory.length+" imported records alongside live history; imported data is local to this browser view.";
+   content.appendChild(importedNotice);
+  }
   if(!entries.length){
    const empty=document.createElement("p");empty.className="muted";
    empty.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
