@@ -374,6 +374,16 @@ async function loadRedemptions(rewardId, requestedCursor){
    }
    const detail=document.createElement("p");detail.textContent=item.user_name+" · "+item.redeemed_at+(item.user_input?" · "+item.user_input:"");row.append(detail);
    if(redemptionStatus==="UNFULFILLED"){
+    const verify=document.createElement("button");verify.type="button";verify.className="secondary";verify.textContent="Verify status";
+    verify.title="Check Twitch's authoritative status after an update could not be confirmed.";
+    verify.onclick=async()=>{if(busy)return;busy=true;verify.disabled=true;
+     try{const recovered=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"recover",reward_id:rewardId,redemption_id:item.id})});
+      if(redemptionRewardId===rewardId){status(recovered.confirmed
+       ?"Twitch confirms this redemption is "+recovered.status.toLowerCase()+". The local status ledger has been synchronized."
+       :"Twitch did not return this redemption in any status category. Its state remains unconfirmed.");await loadRedemptions(rewardId);}
+     }catch(error){if(redemptionRewardId===rewardId)status("Could not verify redemption status: "+error.message);}
+     finally{busy=false;verify.disabled=false;}
+    };row.append(verify);
     [["FULFILLED","Fulfil"],["CANCELED","Cancel"]].forEach(([value,label])=>{
      const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
      button.onclick=async()=>{if(busy)return;if(!confirm(label+" this Twitch reward redemption?"))return;busy=true;button.disabled=true;
