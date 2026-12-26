@@ -5241,3 +5241,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Live EventSub redemption status synchronization
 - Wired the native Twitch adapter to persist each redemption update before forwarding it to downstream event consumers. Repeated update delivery IDs are suppressed at ingress; persistence failure propagates to the EventSub callback boundary rather than silently reporting success.
 - Added adapter integration coverage and cross-process lock-file serialization for redemption status read/modify/write operations. Tests not run.
+
+## 2026-12-26 — Redemption update event-time accuracy
+- Status updates now use the validated EventSub message timestamp rather than the original redemption creation timestamp, so persisted status transitions record when Twitch emitted the change. Added a focused normalizer regression. Tests not run.
