@@ -1,3 +1,8 @@
+## 2026-12-26 — Accurate optional Twitch retry diagnostics
+- Retry diagnostics now use a lock-protected copy of scheduler state rather than reading the live mutable retry map after releasing the lock. Exhausted per-event retries are included in diagnostics without being counted as queued or assigned a retry deadline, allowing the dashboard's exhausted state and manual recovery guidance to work correctly.
+- Added a focused regression for exhausted retry visibility.
+- Tests not run.
+
 ## 2026-12-26 — Prevent duplicate per-event Twitch retry clicks
 - Event-level retry controls now disable while that subscription is already running or has a manual retry queued, with explicit button labels for both states. Exhausted retries remain manually actionable. Extended the dashboard contract regression.
 - Tests not run.
