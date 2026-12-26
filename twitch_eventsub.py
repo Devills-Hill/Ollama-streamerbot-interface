@@ -70,6 +70,8 @@ def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
     if (metadata.get("message_type") != "notification"
             or metadata.get("subscription_type") != AD_BREAK_BEGIN_TYPE):
         raise TwitchEventSubError("EventSub notification is not an ad-break-begin event.")
+    if metadata.get("subscription_version") != AD_BREAK_BEGIN_VERSION:
+        raise TwitchEventSubError("EventSub ad-break version is unsupported.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
@@ -124,6 +126,8 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
     metadata = _object(frame.get("metadata"), "metadata")
     if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != FOLLOW_EVENT_TYPE:
         raise TwitchEventSubError("EventSub notification is not a follow event.")
+    if metadata.get("subscription_version") != FOLLOW_EVENT_VERSION:
+        raise TwitchEventSubError("EventSub follow version is unsupported.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
@@ -168,6 +172,8 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     event_type = metadata.get("subscription_type")
     if metadata.get("message_type") != "notification" or not isinstance(event_type, str) or event_type not in SUBSCRIPTION_EVENT_TYPES:
         raise TwitchEventSubError("EventSub notification is not a supported subscription event.")
+    if metadata.get("subscription_version") != "1":
+        raise TwitchEventSubError("EventSub subscription version is unsupported.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
@@ -253,6 +259,8 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
     metadata = _object(frame.get("metadata"), "metadata")
     if metadata.get("subscription_type") != REWARD_REDEMPTION_UPDATE_TYPE:
         raise TwitchEventSubError("EventSub notification is not a custom reward redemption update.")
+    if metadata.get("subscription_version") != "1":
+        raise TwitchEventSubError("EventSub reward redemption update version is unsupported.")
     normalized_frame = dict(frame)
     normalized_metadata = dict(metadata)
     normalized_metadata["subscription_type"] = REWARD_REDEMPTION_TYPE
@@ -328,6 +336,8 @@ def normalize_raid_notification(frame: dict[str, Any], *, broadcaster_user_id: s
     metadata = _object(frame.get("metadata"), "metadata")
     if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != RAID_EVENT_TYPE:
         raise TwitchEventSubError("EventSub notification is not a raid event.")
+    if metadata.get("subscription_version") != RAID_EVENT_VERSION:
+        raise TwitchEventSubError("EventSub raid version is unsupported.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
@@ -374,6 +384,8 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
     if (metadata.get("message_type") != "notification"
             or not isinstance(event_type, str) or event_type not in STREAM_EVENT_TYPES):
         raise TwitchEventSubError("EventSub notification is not a supported stream lifecycle event.")
+    if metadata.get("subscription_version") != "1":
+        raise TwitchEventSubError("EventSub stream lifecycle version is unsupported.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
@@ -545,6 +557,8 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
     metadata = _object(frame.get("metadata"), "metadata")
     if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != CHAT_NOTIFICATION_TYPE:
         raise TwitchEventSubError("EventSub notification is not a chat notification.")
+    if metadata.get("subscription_version") != CHAT_NOTIFICATION_VERSION:
+        raise TwitchEventSubError("EventSub chat notification version is unsupported.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
@@ -618,6 +632,8 @@ def normalize_chat_notification(frame: dict[str, Any], *,
     metadata = _object(frame.get("metadata"), "metadata")
     if metadata.get("message_type") != "notification" or metadata.get("subscription_type") != CHAT_MESSAGE_TYPE:
         raise TwitchEventSubError("EventSub notification is not a chat message.")
+    if metadata.get("subscription_version") != CHAT_MESSAGE_VERSION:
+        raise TwitchEventSubError("EventSub chat message version is unsupported.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
