@@ -2669,7 +2669,7 @@ class UnavailableActionInvocationJournal:
     def acknowledge_interrupted(self, job_ids: list[str]) -> dict[str, Any]:
         raise OSError("Durable invocation journal is unavailable.")
 
-    def interrupted_review_snapshot(self) -> dict[str, Any]:
+    def interrupted_review_snapshot(self, *, page: int = 1, page_size: int = 50) -> dict[str, Any]:
         raise OSError("Durable invocation journal is unavailable.")
 
     def acknowledge_interrupted_references(self, references: list[str]) -> dict[str, Any]:
