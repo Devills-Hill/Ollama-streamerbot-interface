@@ -1138,6 +1138,27 @@ function renderNativeTwitchEventSub(runtime){
   const formatDuration=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
   const summary=document.createElement("p");summary.className="muted";
   summary.textContent="Summary · "+validOutcomes.length+" attempts · "+recoveredCount+" recovered · "+failedCount+" failed · success rate "+(validOutcomes.length?(recoveredCount/validOutcomes.length*100).toFixed(1)+"%":"—")+" · average duration "+formatDuration(averageDuration)+" (records with duration)";
+  const periodComparison=document.createElement("p");periodComparison.className="muted";
+  if(rangeMs!==null){
+   const now=Date.now(),periodStart=now-rangeMs,previousStart=periodStart-rangeMs;
+   const timestampOf=item=>Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null;
+   const currentPeriod=allOutcomes.filter(item=>{const t=timestampOf(item);return t!==null&&t>=periodStart&&t<=now;});
+   const previousPeriod=allOutcomes.filter(item=>{const t=timestampOf(item);return t!==null&&t>=previousStart&&t<periodStart;});
+   const periodRate=items=>items.length?items.filter(item=>item.result==="recovered").length/items.length*100:null;
+   const periodDuration=items=>{const values=items.map(item=>Number(item.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);return values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null};
+   const currentRate=periodRate(currentPeriod),previousRate=periodRate(previousPeriod);
+   const currentDuration=periodDuration(currentPeriod),previousDuration=periodDuration(previousPeriod);
+   const signed=value=>(value>0?"+":"")+value.toFixed(1);
+   if(previousPeriod.length){
+    const rateChange=currentRate===null||previousRate===null?null:currentRate-previousRate;
+    const durationChange=currentDuration===null||previousDuration===null?null:currentDuration-previousDuration;
+    periodComparison.textContent="Period comparison · "+currentPeriod.length+" vs "+previousPeriod.length+" attempts · success rate "+(rateChange===null?"—":signed(rateChange)+" percentage points")+(durationChange===null?"":" · average duration "+signed(durationChange)+"ms")+".";
+   }else{
+    periodComparison.textContent="Period comparison · previous "+rangeValue+" period has no recorded outcomes yet.";
+   }
+  }else{
+   periodComparison.textContent="Period comparison · choose a bounded date range to compare consecutive periods.";
+  }
   const trend=document.createElement("p");trend.className="muted";
   const historyStreakTrend=recoveryStreakTrend(validOutcomes.slice().reverse());
   const streakTrend=document.createElement("p");streakTrend.className="muted";
@@ -1215,7 +1236,7 @@ function renderNativeTwitchEventSub(runtime){
   [["all","All available"],["24h","Last 24 hours"],["7d","Last 7 days"],["30d","Last 30 days"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;rangeSelect.appendChild(option)});
   rangeSelect.value=rangeValue;rangeSelect.addEventListener("change",()=>{window._eventSubHistoryRange=rangeSelect.value;renderNativeTwitchEventSub(runtime)});
   rangeLabel.appendChild(rangeSelect);rangeControls.appendChild(rangeLabel);
-  content.append(rangeControls,summary,trend,streakTrend);
+  content.append(rangeControls,summary,periodComparison,trend,streakTrend);
   appendStreakBreakdown("Family streaks",familyHistory);
   appendStreakBreakdown("Event streaks",eventHistory);
   if(!entries.length){
