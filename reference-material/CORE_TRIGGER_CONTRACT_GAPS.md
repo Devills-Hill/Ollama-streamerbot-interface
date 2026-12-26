@@ -717,3 +717,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 P0 deployment-tooling note — Docker COPY bracket-glob parsing:** the static Docker startup import inventory now falls back to shell-form parsing when a COPY argument containing '[' is not valid JSON-array syntax, with regression coverage for `[h]elper.py`. This is deployment tooling only; Core trigger contracts are unchanged. Tests and image builds remain deferred.
+
+
+**2026-12-26 P0 deployment-tooling audit — COPY option prefix:** the static Docker import inventory now recognizes `--from` only within the leading COPY option prefix; later source operands with that spelling remain local sources. A regression covers the case, and the continued-COPY fixture was repaired. This is deployment tooling only; Core trigger contracts are unchanged. No tests/builds were run.
