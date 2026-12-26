@@ -212,6 +212,24 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 ]), [])
                 self.assertEqual(len(router._seen), 0)
 
+    def test_chat_command_uses_native_twitch_command_prefix_and_name_grammar(self):
+        router = NativeActionTriggerRouter()
+        for invalid_command in ("hello", "!hello world", "!hello!", "!" , "!" + "a" * 121):
+            with self.subTest(command=invalid_command):
+                self.assertEqual(router.route(self.event(text="!hello"), [
+                    action("invalid-definition", "chat.command", config={"command": invalid_command})
+                ]), [])
+        definition = [action("command", "chat.command", config={"command": "!hello"})]
+        for invalid_message in ("hello", "!hello!", "!hello.world", "!!hello", "!hello/"):
+            with self.subTest(message=invalid_message):
+                self.assertEqual(router.route(
+                    self.event(text=invalid_message, delivery_id="invalid-" + invalid_message),
+                    definition,
+                ), [])
+        self.assertEqual(len(router.route(
+            self.event(text="!HELLO Ada", delivery_id="valid-native-command"), definition
+        )), 1)
+
     def test_chat_command_case_sensitive_and_message_filters_coexist(self):
         event = self.event(text="!Hello world")
         router = NativeActionTriggerRouter()
