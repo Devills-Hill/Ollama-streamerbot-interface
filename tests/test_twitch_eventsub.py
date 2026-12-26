@@ -2620,10 +2620,14 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
                 history_path=path,
             )
             second._handle_frame(frame)
+            # The restored fingerprint must also seed the current-process LRU;
+            # a subsequent redelivery must remain a duplicate without a KeyError.
+            second._handle_frame(frame)
             metrics = second.diagnostics()["notifications"]
             self.assertEqual(len(delivered), 1)
-            self.assertEqual(metrics["duplicates_suppressed"], 1)
+            self.assertEqual(metrics["duplicates_suppressed"], 2)
             self.assertEqual(metrics["persisted_fingerprints"], 1)
+            self.assertEqual(metrics["deduplication_cache_size"], 1)
             stored = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(stored["schema_version"], 3)
             self.assertNotIn("provider-delivery-id", path.read_text(encoding="utf-8"))
