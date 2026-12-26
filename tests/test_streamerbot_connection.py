@@ -173,6 +173,14 @@ class StreamerBotConnectionTests(unittest.TestCase):
         self.assertTrue(connection.stop_event.is_set())
         self.assertFalse(connection.connected.is_set())
 
+    def test_stop_notifies_configured_status_callback(self):
+        statuses = []
+        connection = self.make_connection(on_status=statuses.append)
+
+        connection.stop(timeout=0)
+
+        self.assertEqual(statuses, ["Disconnected"])
+
     def test_status_callback_failure_does_not_escape_stop(self):
         def broken_status(_status):
             raise RuntimeError("status callback failure")
