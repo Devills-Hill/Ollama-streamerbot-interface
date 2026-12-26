@@ -1147,3 +1147,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub export contract:** CSV and JSON must serialize the same active filtered entries. Export metadata and filenames identify session/lifetime scope, live/imported source, date range and outcome filter; dashboard announces exported format and record count using an accessible status region.
+
+
+**2026-12-26 EventSub history filtering contract:** Recovery search spans family, event type, reason, outcome and provenance and composes with scope/date/source/outcome filters. CSV/JSON export the exact searched result set; JSON includes the search query and the dashboard reports matching record count.
