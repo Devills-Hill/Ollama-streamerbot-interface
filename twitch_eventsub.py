@@ -2232,9 +2232,16 @@ class TwitchEventSubWebSocketClient:
                     if self._stop.is_set():
                         break
                 else:
-                    # Twitch's reconnect URL carries the old subscriptions.
+                    # A reconnect URL may be followed after the previous
+                    # replacement requested another handoff before welcoming.
+                    # That path arrives here (rather than the inline handoff
+                    # block below), so it must perform the same reconciliation
+                    # before advertising the session as connected.
+                    self._set_state("subscribing")
                     self._keepalive_timeout = timeout
-                    self._session_id = session_id
+                    self._subscribe(session_id)
+                    if self._stop.is_set():
+                        break
                 backoff = 1.0
                 self._set_state("connected")
                 next_url = EVENTSUB_URL
