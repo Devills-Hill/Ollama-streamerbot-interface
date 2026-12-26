@@ -318,8 +318,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             with patch("twitch_provider_adapter.requests.get", return_value=response) as request:
                 result = adapter.reconcile_reward_redemptions()
             self.assertEqual(result, {
-                "checked": 1, "reconciled": 1, "unchanged": 0,
-                "stale_ignored": 0, "not_in_status_filter": 0, "missing": 0,
+                "checked": 1, "reconciled": 1, "refreshed": 0, "unchanged": 0,
+                "stale_ignored": 0, "unordered": 0,
+                "not_in_status_filter": 0, "missing": 0,
             })
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "fulfilled")
@@ -328,6 +329,40 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             response.close.assert_called_once()
 
 
+
+    def test_helix_reconciliation_reports_refreshed_and_unordered_watermarks(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.apply_update(
+                broadcaster_id="123", redemption_id="redemption-1",
+                reward_id="456", status="fulfilled", delivery_id="initial",
+                updated_at="not-a-timestamp",
+            )
+
+            class BroadcasterOAuth:
+                def __init__(self):
+                    self.bot_id = "123"
+                    self.store = Mock()
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [{
+                "id": "redemption-1", "status": "FULFILLED",
+                "reward": {"id": "456"},
+            }]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                result = adapter.reconcile_reward_redemptions()
+            self.assertEqual(result["checked"], 1)
+            self.assertEqual(result["refreshed"], 1)
+            self.assertEqual(result["unordered"], 0)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-1")["updated_at"] != "not-a-timestamp", True)
 
     def test_eventsub_update_during_helix_request_wins_over_inflight_observation(self):
         import json
