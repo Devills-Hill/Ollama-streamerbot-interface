@@ -221,6 +221,35 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
 
 
+    def test_accepts_local_add_source_for_startup_import(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\n"
+                "ADD webapp.py helper.py /app/\n",
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text("import helper\n", encoding="utf-8")
+            (root / "helper.py").write_text("VALUE = 1\n", encoding="utf-8")
+
+            self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
+
+    def test_does_not_count_remote_add_url_as_local_module(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\n"
+                "ADD https://example.invalid/helper.py /app/helper.py\n",
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text("import helper\n", encoding="utf-8")
+            (root / "helper.py").write_text("VALUE = 1\n", encoding="utf-8")
+
+            self.assertEqual(
+                missing_startup_modules(root, ("webapp.py",)),
+                ("helper.py",),
+            )
+
     def test_accepts_bracket_glob_shell_copy_source(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
