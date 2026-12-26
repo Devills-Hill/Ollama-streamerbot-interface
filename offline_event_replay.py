@@ -142,33 +142,6 @@ def _seeded_random_source_factory(seed: int):
     return create
 
 
-def _reject_nondeterministic_steps(steps: Any) -> None:
-    """Reject random operations whose selection is not wired to replay's seeded RNG."""
-    if not isinstance(steps, list):
-        return
-    for step in steps:
-        if not isinstance(step, dict):
-            continue
-        kind = step.get("type")
-        config = step.get("config", {})
-        if not isinstance(config, dict):
-            config = {}
-
-        # Numeric random, randomized delays and weighted groups use the
-        # invocation-scoped seeded RNG. These two legacy selectors still use
-        # their own selection paths, so accepting them would make replay
-        # nondeterministic even when random_seed is fixed.
-        if kind == "file.read_random_line" or (
-            kind == "quote.get" and config.get("mode") == "random"
-        ):
-            raise ValueError(
-                "Offline replay does not support nondeterministic random selection."
-            )
-
-        _reject_nondeterministic_steps(step.get("children", []))
-        _reject_nondeterministic_steps(step.get("else_children", []))
-
-
 def execute_event_fixture(
     raw: str | bytes,
     definitions: list[dict[str, Any]],
@@ -223,10 +196,9 @@ def execute_event_fixture(
             saved = store.save(definition, revision)
             revision = saved["revision"]
 
-        # Replay must be reproducible. Reject random primitives/groups even
-        # when nested; matching-only replay remains available for such actions.
-        for saved_action in store.snapshot()["actions"]:
-            _reject_nondeterministic_steps(saved_action.get("subactions", []))
+        # All supported random selectors receive the invocation-scoped seeded RNG
+        # through NativeActionService. Random file-line and quote selection are
+        # therefore reproducible for a fixed fixture, definition order and seed.
 
         history = ActionExecutionHistoryStore(root / "history.json")
         action_files_root = root / "action-files"
