@@ -12,6 +12,10 @@ from pathlib import Path, PurePosixPath
 import shlex
 
 
+class DockerImportInventoryError(RuntimeError):
+    """Raised when startup import analysis cannot produce trustworthy coverage."""
+
+
 def _docker_copy_sources(dockerfile: Path) -> set[str]:
     """Collect normalized local COPY/ADD source paths; '.' represents the whole context."""
     text = dockerfile.read_text(encoding="utf-8")
@@ -162,11 +166,15 @@ def missing_startup_modules(
         visited.add(relative)
         source = root / relative
         if not source.is_file():
-            continue
+            raise DockerImportInventoryError(
+                f"Required startup/import source is missing: {relative}"
+            )
         try:
             tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
-        except (OSError, UnicodeError, SyntaxError):
-            continue
+        except (OSError, UnicodeError, SyntaxError) as exc:
+            raise DockerImportInventoryError(
+                f"Unable to inspect startup/import source {relative}: {exc}"
+            ) from exc
 
         modules: set[str] = set()
         for node in ast.walk(tree):
@@ -202,7 +210,11 @@ def missing_startup_modules(
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
-    missing = missing_startup_modules(root)
+    try:
+        missing = missing_startup_modules(root)
+    except DockerImportInventoryError as exc:
+        print(f"ERROR: Docker startup import inventory is incomplete: {exc}")
+        return 1
     if missing:
         print("Dockerfile omits startup-imported local Python modules/packages:")
         for filename in missing:
