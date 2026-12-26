@@ -272,6 +272,23 @@ class ProviderRegistry:
                 adapter = self._adapters.get(key)
                 if adapter is None:
                     return False
+                health_state = self._health[key].get("state")
+            if not disconnect:
+                # Skipping the adapter shutdown hook is safe only when the
+                # registry already records a terminal registered state and the
+                # adapter independently confirms it is not connected. Otherwise
+                # removing the registry entry would orphan a live/uncertain
+                # worker and make later cleanup impossible.
+                try:
+                    adapter_connected = getattr(adapter, "is_connected", None)
+                except BaseException:
+                    adapter_connected = None
+                if health_state != ProviderLifecycleState.REGISTERED.value or adapter_connected is not False:
+                    return False
+                with self._lock:
+                    if (self._adapters.get(key) is not adapter
+                            or self._health.get(key, {}).get("state") != ProviderLifecycleState.REGISTERED.value):
+                        return False
             # Disconnect before removing the registration. If the provider
             # reports a failure, keep its identity and lifecycle lock so the
             # caller can inspect it and retry shutdown instead of orphaning a
