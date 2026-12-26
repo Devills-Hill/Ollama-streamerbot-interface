@@ -90,6 +90,7 @@ def _validate_provider_event_tree(value: Any) -> None:
 import requests
 
 from obs_event_client import OBSConnectionManager
+from obs_event_normalizer import normalize_obs_event, normalize_obs_transport_state
 
 from chat_message_utils import split_chat_message as split_chat_message_chunks
 from llama_runtime import llama_chat_completion, llama_response_text, select_loaded_model_id
@@ -169,6 +170,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self.settings_provider = settings_provider
         self.obs_config_provider = obs_config_provider
         self._obs_pending_events: deque[dict[str, Any]] = deque(maxlen=256)
+        self._obs_event_sequence = 0
+        self._obs_last_connected = False
         self.obs_connection_manager = OBSConnectionManager(
             on_event=self._on_obs_transport_event,
             on_state=self._on_obs_transport_state,
@@ -668,19 +671,61 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
     def _status(self, status: str) -> None:
         self._notify(self.on_status, status)
 
+    def _next_obs_event_sequence(self) -> int:
+        with self._lock:
+            self._obs_event_sequence += 1
+            return self._obs_event_sequence
+
+    def _dispatch_obs_normalized(self, normalized: NormalizedEvent) -> None:
+        with self._lock:
+            generation = self.session_generation
+            active = not self.stop_event.is_set()
+        if not active:
+            return
+        try:
+            self.native_action_service.dispatch_event(
+                normalized,
+                safety_check=lambda: self._native_action_safety_check(generation),
+            )
+        except (TypeError, ValueError, PermissionError, RuntimeError) as exc:
+            self._log(f"OBS native action dispatch was blocked: {type(exc).__name__}.")
+
     def _on_obs_transport_event(self, event: dict[str, Any]) -> None:
-        """Retain bounded raw OBS events until normalized trigger routing is connected."""
         if not isinstance(event, dict):
             return
         with self._lock:
             if self.stop_event.is_set():
                 return
             self._obs_pending_events.append(event)
+        try:
+            normalized_events = normalize_obs_event(
+                event, sequence=self._next_obs_event_sequence(),
+            )
+            for normalized in normalized_events:
+                self._dispatch_obs_normalized(normalized)
+        except (TypeError, ValueError, RecursionError) as exc:
+            self._log(f"OBS event rejected during normalization: {type(exc).__name__}.")
 
     def _on_obs_transport_state(self, state: str, details: dict[str, Any]) -> None:
-        if state in {"connected", "reconnecting", "stopped"}:
-            connection_id = str(details.get("connection_id", "default"))[:64]
-            self._log(f"OBS WebSocket {state} (connection {connection_id}).")
+        if state not in {"connected", "reconnecting", "stopped"}:
+            return
+        connection_id = str(details.get("connection_id", "default"))[:64]
+        self._log(f"OBS WebSocket {state} (connection {connection_id}).")
+        is_connected = state == "connected"
+        with self._lock:
+            changed = is_connected != self._obs_last_connected
+            self._obs_last_connected = is_connected
+        if changed:
+            try:
+                normalized = normalize_obs_transport_state(
+                    "connected" if is_connected else "reconnecting",
+                    {**details, "connection_id": connection_id},
+                    sequence=self._next_obs_event_sequence(),
+                )
+                if normalized is not None:
+                    self._dispatch_obs_normalized(normalized)
+            except (TypeError, ValueError) as exc:
+                self._log(f"OBS connection lifecycle event rejected: {type(exc).__name__}.")
 
     def _start_obs_event_transport(self) -> None:
         try:
