@@ -5860,6 +5860,35 @@ void initialiseDashboardAccess();
     subtype.addEventListener("change",()=>{draft.event_types=Array.from(subtype.selectedOptions).map(option=>option.value)});
     subtypeWrap.append(subtype);row.append(subtypeWrap);
     readConfig=()=>{const result={};["platform","channel_id","actor_id"].forEach(key=>{if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim()});if(draft.tier)result.tier=draft.tier;if(typeof draft.is_gift==="boolean")result.is_gift=draft.is_gift;if(Array.isArray(draft.event_types)&&draft.event_types.length)result.event_types=[...new Set(draft.event_types)];return result};
+   }else if(["global.variable.changed","global.variable.created","global.variable.updated","global.variable.deleted","user.global.variable.updated"].includes(trigger.type)){
+    const draft={...trigger.config};
+    const field=(label,key,max=128)=>{const wrap=make("label",label);const input=make("input");input.type="text";input.maxLength=max;input.value=draft[key]===undefined?"":String(draft[key]);input.addEventListener("input",()=>{draft[key]=input.value});wrap.append(input);row.append(wrap);return input};
+    field("Variable name (optional, exact)","name");
+    const isUser=trigger.type==="user.global.variable.updated";
+    const isFixed=trigger.type!=="global.variable.changed";
+    const persisted=make("select");
+    [["","Any persistence"],["true","Persistent"],["false","Non-persistent"]].forEach(([value,label])=>persisted.append(new Option(label,value)));
+    persisted.value=typeof draft.persisted==="boolean"?String(draft.persisted):"";
+    persisted.addEventListener("change",()=>{draft.persisted=persisted.value===""?undefined:persisted.value==="true"});
+    row.append(make("label","Persistence filter (optional)"),persisted);
+    if(!isFixed){
+     const scope=make("select");[["","Any scope"],["global","Application global"],["user","User global"]].forEach(([value,label])=>scope.append(new Option(label,value)));
+     scope.value=draft.scope||"";scope.addEventListener("change",()=>{draft.scope=scope.value||undefined});row.append(make("label","Scope (optional)"),scope);
+     const operation=make("select");[["","Any operation"],["created","Created"],["updated","Updated"],["deleted","Deleted"]].forEach(([value,label])=>operation.append(new Option(label,value)));
+     operation.value=draft.operation||"";operation.addEventListener("change",()=>{draft.operation=operation.value||undefined});row.append(make("label","Operation (optional)"),operation);
+    }else{
+     row.append(make("p",isUser?"This trigger is fixed to user-scope updates. Application global created/updated/deleted triggers are fixed to their corresponding global operation.":"This trigger is fixed to its corresponding global operation."));
+    }
+    if(isUser){field("User platform (optional, exact)","user_platform",40);field("User ID (optional, exact)","user_id",256);}
+    row.append(make("p","External changes made outside this application's native global-variable store are not observed. User login/display-name filters are unavailable; matching uses canonical platform and user ID."));
+    readConfig=()=>{
+     const result={};
+     if(typeof draft.name==="string"&&draft.name.trim())result.name=draft.name.trim();
+     if(typeof draft.persisted==="boolean")result.persisted=draft.persisted;
+     if(!isFixed){if(draft.scope)result.scope=draft.scope;if(draft.operation)result.operation=draft.operation;}
+     if(isUser){for(const key of ["user_platform","user_id"])if(typeof draft[key]==="string"&&draft[key].trim())result[key]=draft[key].trim();}
+     return result;
+    };
    }else if(trigger.type==="timer.interval"){
     const draft={...trigger.config};
     const wrap=make("label","Interval seconds (5–86400)");
