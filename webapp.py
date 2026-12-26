@@ -7109,7 +7109,13 @@ class Handler(BaseHTTPRequestHandler):
                             payload["reward_id"], payload["redemption_id"],
                         )
                         append_audit_event("twitch_reward_redemption_recovery_checked", {
-                            "status": result["status"], "confirmed": result["confirmed"],
+                            "reward_id": result["reward_id"],
+                            "redemption_id": result["redemption_id"],
+                            "status": result["status"],
+                            "confirmed": result["confirmed"],
+                            "state_current": result.get("state_current", False),
+                            "stale": result.get("stale", False),
+                            "unordered": result.get("unordered", False),
                         })
                         self.send_json(200, result)
                     else:
