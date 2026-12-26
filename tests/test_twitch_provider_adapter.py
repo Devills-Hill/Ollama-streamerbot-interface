@@ -636,6 +636,36 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(event)
 
+    def test_reward_catalog_cache_never_bypasses_revoked_scope_and_is_deep_copied(self):
+        class Response:
+            status_code = 200
+            def __init__(self):
+                self.closed = False
+            def iter_content(self, chunk_size=4096):
+                yield json.dumps({"data": [{
+                    "id": "12345", "title": "Bonus", "cost": 100,
+                    "max_per_stream_setting": {"is_enabled": True, "max_per_stream": 3},
+                }], "pagination": {}}).encode("utf-8")
+            def close(self):
+                self.closed = True
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:redemptions"]
+            adapter.broadcaster_oauth = broadcaster
+            response = Response()
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get:
+                first = adapter.list_custom_rewards()
+                first[0]["max_per_stream_setting"]["max_per_stream"] = 999
+                cached = adapter.list_custom_rewards()
+                self.assertEqual(cached[0]["max_per_stream_setting"]["max_per_stream"], 3)
+                self.assertEqual(get.call_count, 1)
+                broadcaster.store.status.return_value["scopes"] = ["user:read:chat"]
+                with self.assertRaises(PermissionError):
+                    adapter.list_custom_rewards()
+                self.assertEqual(get.call_count, 1)
+            self.assertTrue(response.closed)
+
 
 class NativeTwitchAdapterStoppingStateTests(unittest.TestCase):
     def test_stopping_transport_is_not_reported_as_connected(self):
