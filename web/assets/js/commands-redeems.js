@@ -178,7 +178,7 @@ function initNativeRewardEditor(){
  };
  create.onclick=()=>submit("create");update.onclick=()=>submit("update");clear.onclick=()=>setFields(null);
  section._setReward=setFields;
- section._canLeave=()=>!rewardDraftDirty||confirm("Discard unsaved Twitch reward changes?");
+ section._canLeave=()=>{if(!rewardDraftDirty)return true;if(!confirm("Discard unsaved Twitch reward changes?"))return false;rewardDraftDirty=false;return true;};
 }
 async function selectItem(item,existing){
  const rewardManager=$("commands-redeems-reward-manager");
