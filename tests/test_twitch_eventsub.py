@@ -482,6 +482,51 @@ class TwitchEventSubTests(unittest.TestCase):
             malformed["metadata"]["message_timestamp"] = timestamp
             with self.subTest(timestamp=timestamp), self.assertRaises(TwitchEventSubError):
                 normalize_raid_notification(malformed, broadcaster_user_id="channel-1")
+    def test_subscription_notifications_reject_unsafe_optional_and_required_text(self):
+        for event_type, field in (
+            ("channel.subscribe", "user_login"),
+            ("channel.subscription.gift", "user_name"),
+            ("channel.subscription.message", "user_login"),
+            ("channel.subscription.end", "user_name"),
+        ):
+            frame = self._subscription_frame(event_type)
+            frame["payload"]["event"][field] = "unsafe\\nvalue"
+            with self.subTest(event_type=event_type, field=field):
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+        frame = self._subscription_frame("channel.subscription.message")
+        frame["payload"]["event"]["message"]["text"] = "unsafe\\ttext"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+        frame = self._subscription_frame("channel.subscription.gift")
+        frame["payload"]["event"]["gifter_user_login"] = "unsafe\\nlogin"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+
+    @staticmethod
+    def _subscription_frame(event_type):
+        event = {
+            "broadcaster_user_id": "channel-1",
+            "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel",
+            "user_id": "viewer-1", "user_login": "viewer", "user_name": "Viewer",
+            "tier": "1000", "is_gift": False,
+        }
+        if event_type == "channel.subscription.gift":
+            event.update({"is_anonymous": False, "total": 1,
+                          "gifter_user_id": "gifter-1", "gifter_user_login": "gifter",
+                          "gifter_user_name": "Gifter"})
+        if event_type == "channel.subscription.message":
+            event.update({"cumulative_months": 2, "message": {"text": "hello"}})
+        return {
+            "metadata": {"message_id": "subscription-delivery", "message_type": "notification",
+                         "subscription_type": event_type, "subscription_version": "1",
+                         "message_timestamp": "2026-12-26T12:00:00Z"},
+            "payload": {"event": event},
+        }
+
     def test_reward_redemption_subscription_and_notification_validation(self):
         from twitch_eventsub import REWARD_REDEMPTION_TYPE, normalize_reward_redemption_notification
         frame = {
