@@ -1168,18 +1168,41 @@ function renderNativeTwitchEventSub(runtime){
    eventHistory.get(key).push(item);
   });
   const appendStreakBreakdown=(headingText,groups)=>{
-   const heading=document.createElement("h4");heading.textContent=headingText;content.appendChild(heading);
-   if(!groups.size){const empty=document.createElement("p");empty.className="muted";empty.textContent="No grouped recovery outcomes.";content.appendChild(empty);return;}
-   const list=document.createElement("ul");
-   [...groups.entries()].map(([name,items])=>({name,trend:recoveryStreakTrend(items.slice().reverse()),attempts:items.length})).sort((a,b)=>b.attempts-a.attempts||a.name.localeCompare(b.name)).slice(0,12).forEach(group=>{
-    const line=document.createElement("li");
-    if(!group.trend){line.textContent=group.name+" · no streak data";list.appendChild(line);return;}
-    const previous=group.trend.previous===null?"no previous run":group.trend.previous+" "+group.trend.previousResult;
-    const movement=group.trend.previous===null?"":" · "+(group.trend.delta>0?"↑":group.trend.delta<0?"↓":"→")+Math.abs(group.trend.delta);
-    line.textContent=group.name+" · "+group.attempts+" attempts · streak "+group.trend.current+" "+group.trend.result+" · previous "+previous+movement;
-    list.appendChild(line);
-   });
-   content.appendChild(list);
+   const section=document.createElement("section");section.className="eventsub-streak-breakdown";
+   const heading=document.createElement("h4");heading.textContent=headingText;section.appendChild(heading);
+   if(!groups.size){const empty=document.createElement("p");empty.className="muted";empty.textContent="No grouped recovery outcomes.";section.appendChild(empty);content.appendChild(section);return;}
+   const records=[...groups.entries()].map(([name,items])=>({name,trend:recoveryStreakTrend(items.slice().reverse()),attempts:items.length}));
+   const controls=document.createElement("div");controls.className="row";controls.style.gap="8px";controls.style.flexWrap="wrap";
+   const search=document.createElement("input");search.type="search";search.placeholder="Filter "+headingText.toLowerCase();search.setAttribute("aria-label","Filter "+headingText.toLowerCase());search.style.maxWidth="240px";
+   const outcome=document.createElement("select");outcome.setAttribute("aria-label","Filter streak outcome");
+   [["all","All outcomes"],["recovered","Recovered"],["failed","Failed"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;outcome.appendChild(option)});
+   const sort=document.createElement("select");sort.setAttribute("aria-label","Sort "+headingText.toLowerCase());
+   [["attempts","Most attempts"],["streak","Longest streak"],["name","Name A–Z"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;sort.appendChild(option)});
+   const limit=document.createElement("select");limit.setAttribute("aria-label","Number of "+headingText.toLowerCase()+" to show");
+   [[12,"Top 12"],[24,"Top 24"],[0,"Show all"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=String(value);option.textContent=label;limit.appendChild(option)});
+   controls.append(search,outcome,sort,limit);section.appendChild(controls);
+   const count=document.createElement("p");count.className="muted";section.appendChild(count);
+   const list=document.createElement("ul");section.appendChild(list);
+   const render=()=>{
+    const query=search.value.trim().toLocaleLowerCase();
+    const filtered=records.filter(group=>(!query||group.name.toLocaleLowerCase().includes(query))&&(outcome.value==="all"||group.trend?.result===outcome.value));
+    filtered.sort((a,b)=>sort.value==="name"?a.name.localeCompare(b.name):sort.value==="streak"?(b.trend?.current||0)-(a.trend?.current||0)||b.attempts-a.attempts:b.attempts-a.attempts||a.name.localeCompare(b.name));
+    const visible=Number(limit.value)>0?filtered.slice(0,Number(limit.value)):filtered;
+    count.textContent="Showing "+visible.length+" of "+filtered.length+" groups";
+    const fragment=document.createDocumentFragment();
+    visible.forEach(group=>{
+     const line=document.createElement("li");
+     if(!group.trend){line.textContent=group.name+" · no streak data";fragment.appendChild(line);return;}
+     const previous=group.trend.previous===null?"no previous run":group.trend.previous+" "+group.trend.previousResult;
+     const movement=group.trend.previous===null?"":" · "+(group.trend.delta>0?"↑":group.trend.delta<0?"↓":"→")+Math.abs(group.trend.delta);
+     line.textContent=group.name+" · "+group.attempts+" attempts · streak "+group.trend.current+" "+group.trend.result+" · previous "+previous+movement;
+     fragment.appendChild(line);
+    });
+    if(!visible.length){const empty=document.createElement("li");empty.className="muted";empty.textContent="No groups match these filters.";fragment.appendChild(empty);}
+    list.replaceChildren(fragment);
+   };
+   [search,outcome,sort,limit].forEach(control=>control.addEventListener(control===search?"input":"change",render));
+   render();content.appendChild(section);
   };
   const content=document.createDocumentFragment();content.append(summary,trend,streakTrend);
   appendStreakBreakdown("Family streaks",familyHistory);
