@@ -1321,7 +1321,7 @@ function renderNativeTwitchEventSub(runtime){
         const text=document.createElement("span");text.textContent=value;
         label.append(input,text);fieldset.appendChild(label);inputs.push(input);
        });
-       const actions=document.createElement("div");actions.className="row";
+       const actions=document.createElement("div");actions.className="row eventsub-import-dialog__actions";
        [["Select all",true],["Clear",false]].forEach(([caption,checked])=>{const button=document.createElement("button");button.type="button";button.textContent=caption;button.addEventListener("click",()=>inputs.forEach(input=>input.checked=checked));actions.appendChild(button);});
        fieldset.appendChild(actions);form.appendChild(fieldset);groups.push(()=>new Set(inputs.filter(input=>input.checked).map(input=>input.value)));
       };
@@ -1333,7 +1333,8 @@ function renderNativeTwitchEventSub(runtime){
       form.addEventListener("submit",event=>{event.preventDefault();const selections=groups.map(read=>read());if(selections.some(selection=>!selection.size)){window.alert("Select at least one value in every group.");return;}dialog.close("apply");});
       buttons.append(cancel,apply);form.appendChild(buttons);dialog.appendChild(form);document.body.appendChild(dialog);
       dialog.addEventListener("close",()=>{const result=dialog.returnValue==="apply"?groups.map(read=>read()):null;dialog.remove();resolve(result);},{once:true});
-      if(typeof dialog.showModal==="function")dialog.showModal();else{dialog.setAttribute("open","");}
+      if(typeof dialog.showModal==="function")dialog.showModal();else{dialog.setAttribute("open","");dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");}
+     (apply.disabled?cancel:apply).focus();
      });
     };
     const selections=await selectImportScope();if(!selections)return;
@@ -1356,10 +1357,10 @@ function renderNativeTwitchEventSub(runtime){
     const failed=selectedRecords.length-recovered;
     const families=[...new Set(selectedRecords.map(record=>record.family))].sort();
     const confirmed=await new Promise(resolve=>{
-     const dialog=document.createElement("dialog");dialog.className="eventsub-import-dialog";
-     const panel=document.createElement("section");panel.className="stack";
-     const title=document.createElement("h3");title.textContent="Review EventSub recovery import";panel.appendChild(title);
-     const subtitle=document.createElement("p");subtitle.className="muted";subtitle.textContent=(mergeMode?"Merge and skip duplicates":"Replace imported history")+" · "+file.name;panel.appendChild(subtitle);
+     const dialog=document.createElement("dialog");dialog.className="eventsub-import-dialog";dialog.setAttribute("aria-labelledby","eventsub-import-preview-title");dialog.setAttribute("aria-describedby","eventsub-import-preview-description");
+     const panel=document.createElement("section");panel.className="stack eventsub-import-dialog__panel";
+     const title=document.createElement("h3");title.id="eventsub-import-preview-title";title.textContent="Review EventSub recovery import";panel.appendChild(title);
+     const subtitle=document.createElement("p");subtitle.id="eventsub-import-preview-description";subtitle.className="muted";subtitle.textContent=(mergeMode?"Merge and skip duplicates":"Replace imported history")+" · "+file.name;panel.appendChild(subtitle);
      const metrics=document.createElement("dl");metrics.className="eventsub-import-preview";
      const metric=(label,value)=>{const term=document.createElement("dt");term.textContent=label;const detail=document.createElement("dd");detail.textContent=String(value);metrics.append(term,detail);};
      metric("Records in file",clean.length);metric("Records selected",selectedRecords.length);
@@ -1374,8 +1375,10 @@ function renderNativeTwitchEventSub(runtime){
      const actions=document.createElement("div");actions.className="row";
      const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancel";
      const apply=document.createElement("button");apply.type="button";apply.textContent="Import "+unique.length+" records";apply.disabled=unique.length===0&&!(!mergeMode&&selectedRecords.length===0);
+     cancel.className="secondary";apply.className="primary";
      cancel.addEventListener("click",()=>dialog.close("cancel"));
      apply.addEventListener("click",()=>dialog.close("apply"));
+     dialog.addEventListener("cancel",event=>{event.preventDefault();dialog.close("cancel");});
      actions.append(cancel,apply);panel.appendChild(actions);dialog.appendChild(panel);document.body.appendChild(dialog);
      dialog.addEventListener("close",()=>{const accepted=dialog.returnValue==="apply";dialog.remove();resolve(accepted);},{once:true});
      if(typeof dialog.showModal==="function")dialog.showModal();else{dialog.setAttribute("open","");}
