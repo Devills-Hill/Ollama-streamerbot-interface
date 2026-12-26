@@ -2623,16 +2623,21 @@ class TwitchEventSubWebSocketClient:
     def _subscribe_optional(self, name, callback, result, *, desired_specs=None,
                             reconciliation_client=None, expected_session_generation=None, **kwargs):
         """Attempt one optional family, isolating permanent failures per event type."""
-        if (expected_session_generation is not None
-                and expected_session_generation != self._session_generation):
-            return
+        if desired_specs is not None:
+            # Own a stable copy: callers may rebuild their session contract
+            # registry while this worker is between registration and requests.
+            desired_specs = copy.deepcopy(list(desired_specs))
+        with self._status_lock:
+            if (expected_session_generation is not None
+                    and expected_session_generation != self._session_generation):
+                return
         if desired_specs is not None and callable(
                 getattr(reconciliation_client, "reconcile_subscriptions", None)):
             with self._status_lock:
                 if (expected_session_generation is None
                         or expected_session_generation == self._session_generation):
                     self._optional_subscription_specs[name] = (
-                        reconciliation_client, [dict(spec) for spec in desired_specs]
+                        reconciliation_client, copy.deepcopy(desired_specs)
                     )
             value = {}
             reconcile = reconciliation_client.reconcile_subscriptions
