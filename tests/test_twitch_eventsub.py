@@ -574,6 +574,37 @@ class TwitchEventSubTests(unittest.TestCase):
             "payload": {"event": event},
         }
 
+    def test_reward_redemption_add_rejects_terminal_statuses(self):
+        from twitch_eventsub import normalize_reward_redemption_notification
+        frame = {
+            "metadata": {
+                "message_id": "redeem-delivery-status",
+                "message_type": "notification",
+                "subscription_type": "channel.channel_points_custom_reward_redemption.add",
+                "subscription_version": "1",
+            },
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel",
+                "user_id": "viewer-1", "user_login": "viewer",
+                "user_name": "Viewer", "id": "redemption-1",
+                "status": "unfulfilled", "user_input": "",
+                "redeemed_at": "2026-12-26T12:00:00Z",
+                "reward": {"id": "reward-1", "title": "Hydrate",
+                           "prompt": "", "cost": 100},
+            }},
+        }
+        event = normalize_reward_redemption_notification(
+            frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.data["status"], "unfulfilled")
+        for status in ("fulfilled", "canceled"):
+            invalid = json.loads(json.dumps(frame))
+            invalid["payload"]["event"]["status"] = status
+            with self.subTest(status=status), self.assertRaises(TwitchEventSubError):
+                normalize_reward_redemption_notification(
+                    invalid, broadcaster_user_id="channel-1")
+
     def test_reward_redemption_subscription_and_notification_validation(self):
         from twitch_eventsub import REWARD_REDEMPTION_TYPE, normalize_reward_redemption_notification
         frame = {
