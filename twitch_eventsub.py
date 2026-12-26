@@ -3021,7 +3021,22 @@ class TwitchEventSubWebSocketClient:
                 self._required_chat_recovery_history.append(recovery_record)
                 if len(self._required_chat_recovery_history) > 32:
                     del self._required_chat_recovery_history[:-32]
-        except (TwitchEventSubAuthenticationError, TwitchEventSubShutdownError):
+        except TwitchEventSubAuthenticationError as exc:
+            # Authorization failures are terminal for this worker, not a
+            # transient retry. Release the single-flight claim so diagnostics
+            # do not report a recovery attempt stuck in "running" after the
+            # outer worker transitions to authorization_error.
+            with self._status_lock:
+                if (session_id == self._session_id
+                        and session_generation == self._session_generation):
+                    self.required_subscription_status = {
+                        "status": "unavailable", "reason": type(exc).__name__,
+                    }
+                    self._required_chat_retry_state = {
+                        **retry, "status": "blocked", "next_retry_at": 0.0,
+                    }
+            raise
+        except TwitchEventSubShutdownError:
             raise
         except Exception as exc:
             # Provider timeouts, rate limits and temporary Helix failures are
