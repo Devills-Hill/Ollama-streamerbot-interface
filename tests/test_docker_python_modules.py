@@ -307,5 +307,31 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
 
 
+    def test_fails_closed_when_startup_or_transitive_source_cannot_be_parsed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\\nCOPY webapp.py helper.py /app/\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "webapp.py"):
+                missing_startup_modules(root, ("webapp.py",))
+
+            (root / "webapp.py").write_text("import helper\\n", encoding="utf-8")
+            (root / "helper.py").write_text("def broken(:\\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "helper.py"):
+                missing_startup_modules(root, ("webapp.py",))
+
+    def test_fails_closed_when_startup_source_is_missing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "Required startup/import source"):
+                missing_startup_modules(root, ("webapp.py",))
+
+
 if __name__ == "__main__":
     unittest.main()
