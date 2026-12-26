@@ -224,11 +224,9 @@ class ProviderRegistry:
             if current == "error" and state is not ProviderLifecycleState.ERROR:
                 return False
             if (operation in {"disconnect", "unregister"}
-                    and current in {"disconnecting", "error"}
                     and state is ProviderLifecycleState.CONNECTED):
                 return False
             if (operation == "connect"
-                    and current in {"connecting", "error"}
                     and state is ProviderLifecycleState.REGISTERED):
                 return False
             health.update({
