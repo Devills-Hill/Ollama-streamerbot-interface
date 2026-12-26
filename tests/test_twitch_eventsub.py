@@ -2117,15 +2117,16 @@ class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
 
     def test_independent_socket_close_failures_remain_visible_across_retries(self):
         class Socket:
-            def __init__(self, failure):
+            def __init__(self, failure, failures=1):
                 self.failure = failure
+                self.failures = failures
                 self.close_count = 0
 
             def close(self):
                 self.close_count += 1
-                if self.failure is not None:
-                    failure, self.failure = self.failure, None
-                    raise failure("sensitive provider detail")
+                if self.failures:
+                    self.failures -= 1
+                    raise self.failure("sensitive provider detail")
 
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
@@ -2133,7 +2134,7 @@ class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
             on_event=lambda event: True,
         )
         first = Socket(OSError)
-        second = Socket(RuntimeError)
+        second = Socket(RuntimeError, failures=2)
         self.assertTrue(client._publish_socket(first))
         self.assertTrue(client._publish_socket(second))
 
