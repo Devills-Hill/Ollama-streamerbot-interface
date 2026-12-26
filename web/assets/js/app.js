@@ -1051,8 +1051,18 @@ function renderNativeTwitchEventSub(runtime){
  const notificationAdmitted=notificationCount("admitted"),notificationDuplicates=notificationCount("duplicates_suppressed");
  state.textContent=(data.state||"unknown")+" · "+healthStatus+" · "+(data.worker_alive?"worker active":"worker inactive")+" · notifications "+notificationAdmitted+" · duplicates "+notificationDuplicates;
  const required=data.required_subscription_status&&typeof data.required_subscription_status==="object"?data.required_subscription_status:{};
- if(requiredBadge){requiredBadge.textContent="Required chat: "+(required.status||"unknown")+(required.reason?" · "+required.reason:"");requiredBadge.className="status "+(required.status==="enabled"?"ok":required.status==="unavailable"?"bad":"loading")}
- if(retryRequired)retryRequired.disabled=required.status!=="unavailable"||data.state!=="connected";
+ const requiredRetry=data.required_chat_retry_state&&typeof data.required_chat_retry_state==="object"?data.required_chat_retry_state:{};
+ const requiredRetryStatus=["scheduled","manual_pending","running","exhausted","blocked","stopped"].includes(requiredRetry.status)?requiredRetry.status:"idle";
+ if(requiredBadge){
+  requiredBadge.textContent="Required chat: "+(required.status||"unknown")+(required.reason?" · "+required.reason:"")+(required.status==="unavailable"?" · retry "+requiredRetryStatus:"");
+  requiredBadge.className="status "+(required.status==="enabled"?"ok":required.status==="unavailable"?(requiredRetryStatus==="blocked"?"bad":"warning"):"loading");
+  requiredBadge.title=required.status!=="unavailable"?"Required chat subscription status.":requiredRetryStatus==="blocked"?"Authorization is required before this subscription can recover.":requiredRetryStatus==="exhausted"?"Automatic retries are exhausted; a manual retry can start another recovery cycle.":requiredRetryStatus==="stopped"?"Recovery stopped during shutdown; restart the runtime to resume.":"Required chat recovery status: "+requiredRetryStatus+".";
+ }
+ if(retryRequired){
+  retryRequired.disabled=required.status!=="unavailable"||data.state!=="connected"||requiredRetryStatus==="running"||requiredRetryStatus==="manual_pending";
+  retryRequired.textContent=requiredRetryStatus==="running"?"Recovering…":requiredRetryStatus==="manual_pending"?"Retry queued":requiredRetryStatus==="blocked"?"Retry after authorization":"Retry required chat";
+  retryRequired.title=requiredRetryStatus==="blocked"?"Reconnect Twitch and grant required chat permissions before retrying.":"Schedule an immediate retry for the required chat subscription.";
+ }
  state.className="status "+(data.state==="connected"?"ok":(["authorization_error","authorization_revoked","stopped"].includes(data.state)?"bad":"loading"));
  const families=data.optional_subscription_status&&typeof data.optional_subscription_status==="object"?data.optional_subscription_status:{};
  const retryDetails=data.optional_subscription_retry_details&&typeof data.optional_subscription_retry_details==="object"?data.optional_subscription_retry_details:{};
@@ -1150,7 +1160,7 @@ function renderNativeTwitchEventSub(runtime){
    const eventStreakCount=eventTrend?.current||0;
    const eventTrendLabel=eventTrend&&eventTrend.previous!==null?" · "+(eventTrend.delta>0?"↑":eventTrend.delta<0?"↓":"→")+Math.abs(eventTrend.delta)+" vs previous "+eventTrend.previousResult+" run ("+eventTrend.previous+")":"";
    const eventStreakLabel=eventStreakCount?" · streak "+eventStreakCount+" "+latestEventOutcome+eventTrendLabel:"";
-   const retryStatus=retryInfo&&["idle","scheduled","manual_pending","running","exhausted"].includes(retryInfo.status)?retryInfo.status:null;
+   const retryStatus=retryInfo&&["idle","scheduled","manual_pending","running","exhausted","blocked","stopped"].includes(retryInfo.status)?retryInfo.status:null;
    const retryAttempts=retryInfo&&Number.isInteger(Number(retryInfo.attempts))?Math.max(0,Math.min(5,Number(retryInfo.attempts))):0;
    const retryDelay=retryInfo&&Number.isFinite(Number(retryInfo.next_retry_in))?Math.max(0,Math.min(3600,Number(retryInfo.next_retry_in))):null;
    const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(lastRecovery?" · last recovery "+lastRecovery.result+" (attempt "+(Number(lastRecovery.attempt)||0)+")":"")+eventStreakLabel+(retryStatus?" · retry "+retryStatus+" · attempt "+retryAttempts:"");
@@ -1158,6 +1168,8 @@ function renderNativeTwitchEventSub(runtime){
    if(retryStatus==="running")detail.title=(detail.title?detail.title+" ":"")+"Recovery is currently running.";
    else if(retryStatus==="manual_pending")detail.title=(detail.title?detail.title+" ":"")+"A manual recovery request is queued.";
    else if(retryStatus==="exhausted")detail.title=(detail.title?detail.title+" ":"")+"Automatic retries are exhausted; use Retry to schedule another attempt.";
+   else if(retryStatus==="blocked")detail.title=(detail.title?detail.title+" ":"")+"Authorization is required before recovery can continue; reconnect Twitch, then use Retry.";
+   else if(retryStatus==="stopped")detail.title=(detail.title?detail.title+" ":"")+"Recovery stopped during shutdown; use Retry after the EventSub session is connected.";
    row.appendChild(detail);
    if(performance){
     const average=performance.durations.length?performance.durations.reduce((total,value)=>total+value,0)/performance.durations.length:null;
