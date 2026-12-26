@@ -1252,17 +1252,27 @@ function renderNativeTwitchEventSub(runtime){
    [["all","All outcomes"],["recovered","Recovered"],["failed","Failed"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;outcome.appendChild(option)});
    const sort=document.createElement("select");sort.setAttribute("aria-label","Sort "+headingText.toLowerCase());
    [["attempts","Most attempts"],["streak","Longest streak"],["name","Name A–Z"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;sort.appendChild(option)});
-   const limit=document.createElement("select");limit.setAttribute("aria-label","Number of "+headingText.toLowerCase()+" to show");
-   [[12,"Top 12"],[24,"Top 24"],[0,"Show all"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=String(value);option.textContent=label;limit.appendChild(option)});
-   controls.append(search,outcome,sort,limit);section.appendChild(controls);
-   const count=document.createElement("p");count.className="muted";section.appendChild(count);
+   const pageSize=document.createElement("select");pageSize.setAttribute("aria-label","Groups per page for "+headingText.toLowerCase());
+   [[10,"10 per page"],[25,"25 per page"],[50,"50 per page"],[0,"Show all"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=String(value);option.textContent=label;pageSize.appendChild(option)});
+   const pageKey=headingText==="Family streaks"?"family":"event";
+   const savedPageSize=Number(window["_eventSubStreakPageSize_"+pageKey]);
+   pageSize.value=String([10,25,50,0].includes(savedPageSize)?savedPageSize:10);
+   const previous=document.createElement("button");previous.type="button";previous.textContent="Previous";
+   const next=document.createElement("button");next.type="button";next.textContent="Next";
+   controls.append(search,outcome,sort,pageSize,previous,next);section.appendChild(controls);
+   const count=document.createElement("p");count.className="muted";count.setAttribute("role","status");section.appendChild(count);
    const list=document.createElement("ul");section.appendChild(list);
    const render=()=>{
     const query=search.value.trim().toLocaleLowerCase();
     const filtered=records.filter(group=>(!query||group.name.toLocaleLowerCase().includes(query))&&(outcome.value==="all"||group.trend?.result===outcome.value));
     filtered.sort((a,b)=>sort.value==="name"?a.name.localeCompare(b.name):sort.value==="streak"?(b.trend?.current||0)-(a.trend?.current||0)||b.attempts-a.attempts:b.attempts-a.attempts||a.name.localeCompare(b.name));
-    const visible=Number(limit.value)>0?filtered.slice(0,Number(limit.value)):filtered;
-    count.textContent="Showing "+visible.length+" of "+filtered.length+" groups";
+    const size=Number(pageSize.value),pages=size===0?1:Math.max(1,Math.ceil(filtered.length/size));
+    const pageKeyName="_eventSubStreakPage_"+pageKey;
+    let page=Math.max(1,Number.parseInt(window[pageKeyName],10)||1);page=Math.min(page,pages);window[pageKeyName]=page;
+    const start=size===0?0:(page-1)*size,visible=size===0?filtered:filtered.slice(start,start+size);
+    window["_eventSubStreakPageSize_"+pageKey]=size;
+    previous.disabled=page<=1;next.disabled=page>=pages;
+    count.textContent=filtered.length?"Showing "+(start+1)+"–"+(start+visible.length)+" of "+filtered.length+" groups · Page "+page+" of "+pages:"Showing 0 of 0 groups";
     const fragment=document.createDocumentFragment();
     visible.forEach(group=>{
      const line=document.createElement("li");
@@ -1276,7 +1286,10 @@ function renderNativeTwitchEventSub(runtime){
     if(!visible.length){const empty=document.createElement("li");empty.className="muted";empty.textContent="No groups match these filters.";fragment.appendChild(empty);}
     list.replaceChildren(fragment);
    };
-   [search,outcome,sort,limit].forEach(control=>control.addEventListener(control===search?"input":"change",render));
+   const resetPage=()=>{window["_eventSubStreakPage_"+pageKey]=1;render()};
+   search.addEventListener("input",resetPage);outcome.addEventListener("change",resetPage);sort.addEventListener("change",resetPage);pageSize.addEventListener("change",()=>{window["_eventSubStreakPageSize_"+pageKey]=Number(pageSize.value);window["_eventSubStreakPage_"+pageKey]=1;render()});
+   previous.addEventListener("click",()=>{window["_eventSubStreakPage_"+pageKey]=Math.max(1,(Number(window["_eventSubStreakPage_"+pageKey])||1)-1);render()});
+   next.addEventListener("click",()=>{window["_eventSubStreakPage_"+pageKey]=(Number(window["_eventSubStreakPage_"+pageKey])||1)+1;render()});
    render();content.appendChild(section);
   };
   const content=document.createDocumentFragment();
