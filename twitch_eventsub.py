@@ -2626,11 +2626,12 @@ class TwitchEventSubWebSocketClient:
             return
         if desired_specs is not None and callable(
                 getattr(reconciliation_client, "reconcile_subscriptions", None)):
-            if (expected_session_generation is None
-                    or expected_session_generation == self._session_generation):
-                self._optional_subscription_specs[name] = (
-                    reconciliation_client, [dict(spec) for spec in desired_specs]
-                )
+            with self._status_lock:
+                if (expected_session_generation is None
+                        or expected_session_generation == self._session_generation):
+                    self._optional_subscription_specs[name] = (
+                        reconciliation_client, [dict(spec) for spec in desired_specs]
+                    )
             value = {}
             reconcile = reconciliation_client.reconcile_subscriptions
             for index, desired in enumerate(desired_specs):
@@ -2719,44 +2720,46 @@ class TwitchEventSubWebSocketClient:
             except Exception as exc:
                 reason = type(exc).__name__
                 result[name] = {"status": "unavailable", "reason": reason}
-                if (expected_session_generation is None
-                        or expected_session_generation == self._session_generation):
-                    self.optional_subscription_status[name] = {
-                        "status": "unavailable", "reason": reason,
-                    }
+                with self._status_lock:
+                    if (expected_session_generation is None
+                            or expected_session_generation == self._session_generation):
+                        self.optional_subscription_status[name] = {
+                            "status": "unavailable", "reason": reason,
+                        }
                 return
 
-        if (expected_session_generation is not None
-                and expected_session_generation != self._session_generation):
-            return
-        if (isinstance(value, dict) and value
-                and all(isinstance(item, dict)
-                        and item.get("status") in {"enabled", "unavailable"}
-                        for item in value.values())):
-            states = [item["status"] for item in value.values()]
-            family_status = (
-                "enabled" if all(state == "enabled" for state in states)
-                else "partial" if any(state in {"enabled", "partial"} for state in states)
-                else "unavailable"
-            )
-            reasons = [item.get("reason", "") for item in value.values()
-                       if item.get("status") != "enabled" and item.get("reason")]
-            self.optional_subscription_status[name] = {
-                "status": family_status, "reason": reasons[0] if reasons else "",
-                "events": dict(value),
-            }
-            now = self._clock()
-            for event_type, event_state in value.items():
-                key = (name, event_type)
-                if event_state.get("status") == "enabled":
-                    self._optional_retry_state.pop(key, None)
-                elif event_state.get("status") == "unavailable":
-                    self._optional_retry_state.setdefault(key, {
-                        "attempts": 0, "next_retry_at": now + 30.0,
-                        "status": "scheduled",
-                    })
-        else:
-            self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
+        with self._status_lock:
+            if (expected_session_generation is not None
+                    and expected_session_generation != self._session_generation):
+                return
+            if (isinstance(value, dict) and value
+                    and all(isinstance(item, dict)
+                            and item.get("status") in {"enabled", "unavailable"}
+                            for item in value.values())):
+                states = [item["status"] for item in value.values()]
+                family_status = (
+                    "enabled" if all(state == "enabled" for state in states)
+                    else "partial" if any(state in {"enabled", "partial"} for state in states)
+                    else "unavailable"
+                )
+                reasons = [item.get("reason", "") for item in value.values()
+                           if item.get("status") != "enabled" and item.get("reason")]
+                self.optional_subscription_status[name] = {
+                    "status": family_status, "reason": reasons[0] if reasons else "",
+                    "events": dict(value),
+                }
+                now = self._clock()
+                for event_type, event_state in value.items():
+                    key = (name, event_type)
+                    if event_state.get("status") == "enabled":
+                        self._optional_retry_state.pop(key, None)
+                    elif event_state.get("status") == "unavailable":
+                        self._optional_retry_state.setdefault(key, {
+                            "attempts": 0, "next_retry_at": now + 30.0,
+                            "status": "scheduled",
+                        })
+            else:
+                self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
 
     def _subscribe(self, session_id):
         # Generation is process-local and deliberately excludes provider session IDs.
