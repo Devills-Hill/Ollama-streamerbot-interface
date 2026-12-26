@@ -88,6 +88,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             chat_sender=sender or Mock(),
         )
 
+    def test_redemption_status_update_is_persisted_before_callback(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append)
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption_update",
+                channel_id="channel-1", account_id="channel-1",
+                actor_id="viewer-1", occurred_at="2026-12-26T12:00:00Z",
+                delivery_id="eventsub-update-1",
+                data={
+                    "broadcaster_user_id": "channel-1",
+                    "redemption_id": "redemption-1",
+                    "status": "fulfilled",
+                    "reward": {"id": "reward-1", "title": "Bonus", "cost": 100},
+                },
+            )
+            adapter._receive_normalized_event(event)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "channel-1", "redemption-1")["status"], "fulfilled")
+            self.assertEqual(received, [event])
+            adapter._receive_normalized_event(event)
+            self.assertEqual(received, [event])
+
     def test_identity_is_broadcaster_scoped_and_platform_neutral(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
