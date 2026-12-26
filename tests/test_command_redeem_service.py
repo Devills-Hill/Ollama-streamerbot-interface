@@ -228,6 +228,11 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit_twitch_reward_event(
             "reward-delivery", {"id": "４２０００", "title": "Hydrate", "cost": 100},
             base, [reward_profile]), (False, "reward_identity_missing"))
+        self.assertEqual(service.submit_twitch_reward_event(
+            "unicode-channel-delivery", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {**base, "channel": "１２３４５", "provider_redemption_id": "redemption-2",
+             "redeemer_user_id": "123"}, [reward_profile]),
+            (False, "account_identity_missing"))
         self.assertEqual(service.queue.size, 0)
 
     def test_native_twitch_command_rejects_missing_identity_and_ambiguous_profiles(self):
