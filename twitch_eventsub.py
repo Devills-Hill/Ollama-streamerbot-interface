@@ -86,8 +86,17 @@ def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
     if (isinstance(duration, bool) or not isinstance(duration, int)
             or not 0 <= duration <= 86400
             or not isinstance(automatic, bool)
-            or not isinstance(started_at, str) or not started_at.strip() or len(started_at) > 80):
+            or not isinstance(started_at, str) or not started_at.strip() or len(started_at) > 80
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in started_at)):
         raise TwitchEventSubError("EventSub ad-break details are invalid.")
+    # Twitch documents started_at as the start of this ad break. Validate it
+    # before publishing it as occurred_at; a non-empty string is not enough.
+    try:
+        parsed_started_at = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError("EventSub ad-break start timestamp is invalid.") from None
+    if parsed_started_at.tzinfo is None or parsed_started_at.utcoffset() is None:
+        raise TwitchEventSubError("EventSub ad-break start timestamp must include a timezone.")
     data = {
         "broadcaster_user_id": broadcaster_user_id,
         "duration_seconds": duration,
