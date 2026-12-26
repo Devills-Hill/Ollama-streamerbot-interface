@@ -29,6 +29,16 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_twitch_eventsub_dashboard_renders_connection_recovery_history(self):
+        renderer = self.app_js[
+            self.app_js.index("function renderNativeTwitchEventSub"):
+            self.app_js.index("async function scheduleNativeEventSubRetry")
+        ]
+        self.assertIn('"Connection transitions: "+(Number.isSafeInteger(data.connection_transition_count)', renderer)
+        self.assertIn('"Recent connection history: "+(Array.isArray(data.connection_history)', renderer)
+        self.assertIn('item.category||"state_change"', renderer)
+        self.assertIn('item.to||"unknown"', renderer)
+
     def test_twitch_eventsub_dashboard_renders_connection_health_guidance(self):
         renderer = self.app_js[
             self.app_js.index("function renderNativeTwitchEventSub"):
