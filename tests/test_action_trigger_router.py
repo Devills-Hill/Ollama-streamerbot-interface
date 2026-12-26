@@ -358,6 +358,29 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 action("invalid", "chat.message", config={"first_message": invalid}),
             ]), [])
 
+    def test_twitch_identity_projection_rejects_non_ascii_decimal_ids(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="１２３４５", actor_id="６７８９",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="unicode-follow-identity",
+            data={
+                "broadcaster_user_id": "１２３４５",
+                "broadcaster_user_name": "Broadcaster",
+                "broadcaster_user_login": "broadcaster",
+                "user_id": "６７８９",
+                "user_name": "Viewer",
+                "user_login": "viewer",
+            },
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("follow", "channel.follow"),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        for key in ("broadcastUserId", "broadcastUser", "broadcastUserName",
+                    "userId", "user", "userName", "userType"):
+            self.assertNotIn(key, arguments)
+
     def test_routed_context_includes_account_id_for_membership_group_conditions(self):
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.follow",
