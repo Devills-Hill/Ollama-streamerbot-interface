@@ -450,6 +450,41 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_delete_path_removes_nested_property_from_copy(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"user": {"name": "Ada", "active": True}}})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("delete-path", "core.json.delete-path", {
+                "source_name": "payload", "target_name": "updated", "path": "user.name",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("payload").value, {"user": {"name": "Ada", "active": True}})
+        self.assertEqual(context.lookup("updated").value, {"user": {"active": True}})
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "payload", "target_name": "updated", "path": "user.name", "deleted": True,
+        })
+
+    def test_core_json_delete_path_supports_array_indexes_and_rejects_missing_paths(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": {"items": ["a", "b", "c"]}})
+        removed = ActionExecutionEngine(registry).execute(action([
+            step("delete-index", "core.json.delete-path", {
+                "source_name": "payload", "target_name": "updated", "path": "items.1",
+            }),
+        ]), context=context)
+        self.assertEqual(removed.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("updated").value, {"items": ["a", "c"]})
+        missing = ActionExecutionEngine(registry).execute(action([
+            step("delete-missing", "core.json.delete-path", {
+                "source_name": "payload", "target_name": "notWritten", "path": "items.9",
+            }),
+        ]), context=context)
+        self.assertEqual(missing.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("notWritten").found)
+
     def test_core_json_set_path_updates_copy_and_creates_nested_objects(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
