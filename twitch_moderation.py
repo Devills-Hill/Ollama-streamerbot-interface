@@ -99,8 +99,12 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator authorization or channel permissions.")
             if response.status_code in (400, 404):
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the moderation target or request.")
-            if response.status_code in (409, 429) or response.status_code >= 500:
-                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation service is temporarily unavailable.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation rate limit was reached.")
+            if response.status_code == 409:
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch reported a moderation conflict.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="Twitch moderation outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
         finally:
             response.close()
@@ -168,8 +172,12 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator authorization or channel permissions.")
             if response.status_code in (400, 404):
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the moderation target or request.")
-            if response.status_code in (409, 429) or response.status_code >= 500:
-                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation service is temporarily unavailable.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch moderation rate limit was reached.")
+            if response.status_code == 409:
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch reported a moderation conflict.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="Twitch moderation outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
         finally:
             response.close()
