@@ -270,9 +270,6 @@ class OBSWebSocketEventClient:
                 raise ValueError("OBS sent an invalid event envelope.")
             if not event_intent & OBS_EVENT_SUBSCRIPTIONS:
                 continue
-            with self._lock:
-                if self._stop.is_set() or self._socket is not connection or self._generation != generation:
-                    continue
             event = {
                 "version": 1,
                 "connection_id": self.connection_id,
@@ -281,7 +278,13 @@ class OBSWebSocketEventClient:
                 "event_intent": event_intent,
                 "event_data": event_data,
             }
-            _safe_callback(self.on_event, event)
+            # Keep ownership validation and delivery in one critical section.
+            # Otherwise stop/reconcile could retire this socket after the check
+            # but before the callback, leaking an event from a stale generation.
+            with self._lock:
+                if self._stop.is_set() or self._socket is not connection or self._generation != generation:
+                    continue
+                _safe_callback(self.on_event, event)
 
 
 class OBSConnectionManager:
