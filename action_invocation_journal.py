@@ -693,6 +693,90 @@ class ActionInvocationJournal:
             return {**payload, "sha256": hashlib.sha256(canonical).hexdigest(),
                     "replayed": False, "records_removed": 0}
 
+    def verify_idempotency_archive(self, archive: Any) -> dict[str, Any]:
+        """Verify an exported archive and prove it covers the current live key set.
+
+        Historical extra keys are allowed; every currently retained keyed record
+        must be represented with identical immutable identity and status metadata.
+        Verification is read-only and never authorizes deletion or replay.
+        """
+        if not isinstance(archive, dict) or set(archive) != {
+            "schema_version", "source_journal_revision", "exported_at",
+            "record_count", "records", "sha256", "replayed", "records_removed",
+        }:
+            raise ValueError("Idempotency archive fields are invalid.")
+        if (archive["schema_version"] != 1 or isinstance(archive["schema_version"], bool)
+                or not isinstance(archive["source_journal_revision"], int)
+                or isinstance(archive["source_journal_revision"], bool)
+                or archive["source_journal_revision"] < 0
+                or not isinstance(archive["record_count"], int)
+                or isinstance(archive["record_count"], bool)
+                or not 0 <= archive["record_count"] <= MAX_RECORDS
+                or not isinstance(archive["records"], list)
+                or len(archive["records"]) != archive["record_count"]
+                or archive["replayed"] is not False or archive["records_removed"] != 0
+                or isinstance(archive["records_removed"], bool)
+                or not isinstance(archive["sha256"], str)
+                or len(archive["sha256"]) != 64
+                or any(ch not in "0123456789abcdef" for ch in archive["sha256"])):
+            raise ValueError("Idempotency archive metadata is invalid.")
+        _parse_utc_timestamp(archive["exported_at"])
+        fields = {"idempotency_key", "job_id", "action_id", "queue_id",
+                  "status", "created_at", "updated_at"}
+        seen: set[str] = set()
+        for item in archive["records"]:
+            if not isinstance(item, dict) or set(item) != fields:
+                raise ValueError("Idempotency archive record fields are invalid.")
+            limits = {"idempotency_key": 256, "job_id": 64, "action_id": 128, "queue_id": 64}
+            for name, limit in limits.items():
+                value = item[name]
+                if not isinstance(value, str) or not 1 <= len(value) <= limit:
+                    raise ValueError("Idempotency archive record identity is invalid.")
+            if item["idempotency_key"] in seen or item["status"] not in {"pending", "running"} | TERMINAL:
+                raise ValueError("Idempotency archive contains duplicate or invalid records.")
+            seen.add(item["idempotency_key"])
+            created, updated = _parse_utc_timestamp(item["created_at"]), _parse_utc_timestamp(item["updated_at"])
+            if updated < created:
+                raise ValueError("Idempotency archive record timestamps are out of order.")
+        payload = {key: archive[key] for key in (
+            "schema_version", "source_journal_revision", "exported_at", "record_count", "records"
+        )}
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                ensure_ascii=True, allow_nan=False).encode("utf-8")
+        actual = hashlib.sha256(canonical).hexdigest()
+        if not secrets.compare_digest(actual, archive["sha256"]):
+            raise ValueError("Idempotency archive checksum does not match.")
+        with self._guard():
+            live = self._read()
+            if archive["source_journal_revision"] > live["revision"]:
+                raise ValueError("Archive source revision is newer than the active journal.")
+            archived = {item["idempotency_key"]: item for item in archive["records"]}
+            missing = []
+            mismatched = []
+            for item in live["records"]:
+                key = item.get("idempotency_key")
+                if not key:
+                    continue
+                candidate = archived.get(key)
+                if candidate is None:
+                    missing.append(key)
+                elif any(candidate[name] != item[name] for name in fields):
+                    mismatched.append(key)
+            return {
+                "status": "verified" if not missing and not mismatched else "incomplete",
+                "checksum_valid": True,
+                "covers_current_identities": not missing and not mismatched,
+                "archive_records": len(archive["records"]),
+                "current_identities": sum(1 for item in live["records"] if item.get("idempotency_key")),
+                "missing_current_identities": len(missing),
+                "mismatched_current_identities": len(mismatched),
+                "source_journal_revision": archive["source_journal_revision"],
+                "current_journal_revision": live["revision"],
+                "replayed": False,
+                "records_removed": 0,
+                "retention_authorized": False,
+            }
+
     def snapshot(self) -> dict[str, Any]:
         with self._guard():
             doc = self._read()
