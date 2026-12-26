@@ -212,7 +212,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 result = adapter.reconcile_reward_redemptions()
             self.assertEqual(result, {
                 "checked": 1, "reconciled": 1, "unchanged": 0,
-                "not_in_status_filter": 0, "missing": 0,
+                "stale_ignored": 0, "not_in_status_filter": 0, "missing": 0,
             })
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "fulfilled")
