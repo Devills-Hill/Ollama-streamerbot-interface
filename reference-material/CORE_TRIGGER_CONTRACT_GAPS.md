@@ -729,3 +729,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 P0 deployment-tooling audit — Docker ADD sources:** the Docker startup import inventory now recognizes local `ADD` source paths and does not treat remote URL/Git sources as local build-context coverage. This is deployment tooling only; Core trigger contracts are unchanged. Tests and image builds remain deferred.
+
+
+**2026-12-26 P0 comma-character-class glob regression accuracy correction — implemented, untested:** source review caught that the comma-glob regression used `[a,b]elper.py` while asserting it copied `helper.py`; that character class cannot match the leading `h`, so the test did not represent a valid coverage case. Corrected the fixture to `[h,a]elper.py`, which genuinely matches `helper.py` while retaining the comma needed to exercise the shell-glob/JSON-intent distinction. Test commit `1c8a06a9a9e1dd0285a253b6dc447791633af057`. No tests, compilation or Docker build were run; P0 acceptance remains pending.
