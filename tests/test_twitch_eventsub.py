@@ -2115,6 +2115,51 @@ class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
         self.assertEqual(diagnostic["socket_close_error"], "")
         self.assertEqual(diagnostic["shutdown_detail"], "stopped")
 
+    def test_independent_socket_close_failures_remain_visible_across_retries(self):
+        class Socket:
+            def __init__(self, failure):
+                self.failure = failure
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+                if self.failure is not None:
+                    failure, self.failure = self.failure, None
+                    raise failure("sensitive provider detail")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        first = Socket(OSError)
+        second = Socket(RuntimeError)
+        self.assertTrue(client._publish_socket(first))
+        self.assertTrue(client._publish_socket(second))
+
+        self.assertFalse(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["socket_close_error_count"], 2)
+        self.assertEqual(diagnostic["socket_close_error_types"], ["OSError", "RuntimeError"])
+        self.assertEqual(diagnostic["registered_socket_count"], 2)
+
+        # One socket's successful retry must not erase the other socket's
+        # independent failure record.
+        self.assertFalse(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(first.close_count, 2)
+        self.assertEqual(second.close_count, 2)
+        self.assertEqual(diagnostic["socket_close_error_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error_types"], ["RuntimeError"])
+        self.assertEqual(diagnostic["registered_socket_count"], 1)
+
+        self.assertTrue(client.stop(timeout=0.5))
+        diagnostic = client.diagnostics()
+        self.assertEqual(second.close_count, 3)
+        self.assertEqual(diagnostic["socket_close_error_count"], 0)
+        self.assertEqual(diagnostic["socket_close_error_types"], [])
+        self.assertEqual(diagnostic["registered_socket_count"], 0)
+
     def test_close_worker_start_failure_retains_socket_for_shutdown_retry(self):
         class Socket:
             def __init__(self):
