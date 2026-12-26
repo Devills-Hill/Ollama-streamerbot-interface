@@ -327,7 +327,6 @@ class EventRollStore:
             raise ValueError("Command/redeem random-roll cache exceeds the size limit.")
         fd, temporary = tempfile.mkstemp(prefix=".event-rolls-", dir=self.path.parent)
         try:
-            os.fchmod(fd, 0o600) if hasattr(os, "fchmod") else None
             if hasattr(os, "fchmod"):
                 os.fchmod(fd, 0o600)
             with os.fdopen(fd, "wb") as handle:
