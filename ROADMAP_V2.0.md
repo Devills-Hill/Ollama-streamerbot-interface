@@ -6154,3 +6154,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — EventSub dashboard recovery state parity
 - The native Twitch dashboard now surfaces required-chat retry state and explains blocked authorization, exhausted retries and shutdown-stopped recovery. Required-chat retry controls prevent duplicate requests while work is running/queued, and optional event rows now display blocked/stopped states with actionable guidance.
 - Added focused dashboard source regressions. Tests added; not executed.
+
+
+## 2026-12-26 — EventSub retry API conflict semantics
+- The retry endpoint now maps the EventSub client's actual not-ready/session-changed results and duplicate required-chat recovery requests to HTTP 409 instead of returning a misleading successful response. Existing selector validation and audit behavior remain unchanged.
+- Extended the route contract regression. Tests added; not executed.
