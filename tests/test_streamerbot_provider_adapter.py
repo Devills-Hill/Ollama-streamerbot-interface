@@ -16,6 +16,19 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
             on_event=self.events.append, on_log=self.logs.append,
         )
 
+    def test_diagnostics_sanitizes_and_bounds_connection_shutdown_snapshot(self):
+        self.connection.diagnostics.return_value = {
+            "worker_alive": False,
+            "socket_close_error_count": 2,
+            "socket_close_error_types": ["RuntimeError", "OSError", "bad type"],
+            "shutdown_detail": "socket_close_failed",
+        }
+        snapshot = self.adapter.diagnostics()
+        self.assertEqual(snapshot["transport"], "streamerbot")
+        self.assertEqual(snapshot["socket_close_error_count"], 2)
+        self.assertEqual(snapshot["socket_close_error_types"], ["OSError", "RuntimeError"])
+        self.assertEqual(snapshot["shutdown_detail"], "socket_close_failed")
+
     def test_identity_and_lifecycle_delegate_to_existing_connection(self):
         self.assertEqual(self.adapter.identity.provider, "streamerbot")
         self.assertEqual(self.adapter.identity.account_id, "instance-1")
