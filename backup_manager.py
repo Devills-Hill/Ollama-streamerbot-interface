@@ -169,8 +169,17 @@ def _validate_archive(path: Path | object) -> dict:
                     total += size
                     if total > _MAX_TOTAL_BYTES:
                         raise ValueError("Backup exceeds the safe uncompressed size limit.")
-                if len(paths) != len(set(paths)) or set(names) != set(paths) | {_MANIFEST_NAME}:
+                path_set = set(paths)
+                if len(paths) != len(path_set) or set(names) != path_set | {_MANIFEST_NAME}:
                     raise ValueError("Backup archive contents do not match its manifest.")
+                # A regular-file path cannot also be a parent directory for
+                # another archive member (for example, "prefs" and
+                # "prefs/theme.json"). Reject the conflict before extraction.
+                for name in paths:
+                    components = PurePosixPath(name).parts
+                    if any("/".join(components[:index]) in path_set
+                           for index in range(1, len(components))):
+                        raise ValueError("Backup manifest contains conflicting file and directory paths.")
                 for record in records:
                     member = by_name[record["path"]]
                     if member.size != record["size"]:
