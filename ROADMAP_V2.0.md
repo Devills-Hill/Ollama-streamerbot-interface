@@ -5132,3 +5132,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Bounded Twitch redemption EventSub journal — implemented, untested:** runtime sync snapshots now retain the latest 64 privacy-minimized redemption lifecycle markers, each tagged with its revision. The dashboard can detect a missed-event gap and reconcile from Helix rather than waiting for the periodic fallback; relevant reward events still use coalesced targeted refresh. Added a focused runtime test for bounded retention, monotonic revisions and exclusion of redemption IDs/reward titles. Tests not run.
+
+
+**2026-12-26 Incremental Twitch redemption EventSub sync — implemented, untested:** the runtime snapshot now accepts a validated caller revision and returns only newer retained markers plus an explicit history-gap flag. The API validates the revision and the dashboard advances its cursor on each poll, avoiding retransmission of the full 64-event journal every ten seconds while retaining safe Helix reconciliation when the journal has rolled over. Added focused runtime tests for incremental reads, gap detection, current cursors and boolean rejection. Tests not run.
