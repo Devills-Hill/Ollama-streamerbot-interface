@@ -160,7 +160,9 @@ class NativeActionFileWatcherScheduler:
                     or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
                     != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
                     or (path_info.st_dev, path_info.st_ino) != (info.st_dev, info.st_ino)
-                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1):
+                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1
+                    or (os.name == "posix" and
+                        (path_info.st_uid != os.geteuid() or stat.S_IMODE(path_info.st_mode) & 0o077))):
                 raise ValueError("Watcher checkpoint changed while being read.")
             def unique_object(pairs):
                 result = {}
@@ -255,7 +257,9 @@ class NativeActionFileWatcherScheduler:
                     or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
                     != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
                     or (path_info.st_dev, path_info.st_ino) != (info.st_dev, info.st_ino)
-                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1):
+                    or not stat.S_ISREG(path_info.st_mode) or path_info.st_nlink != 1
+                    or (os.name == "posix" and
+                        (path_info.st_uid != os.geteuid() or stat.S_IMODE(path_info.st_mode) & 0o077))):
                 raise ValueError("Watcher delivery outbox changed while being read.")
         finally:
             os.close(fd)
