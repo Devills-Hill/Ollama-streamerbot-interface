@@ -309,8 +309,10 @@ class TwitchEventSubTests(unittest.TestCase):
                 "message_timestamp": "2026-12-23T12:00:00Z",
             },
             "payload": {"event": {
-                "broadcaster_user_id": "channel-1", "chatter_user_id": "viewer-1",
-                "chatter_user_login": "viewer", "chatter_user_name": "Viewer",
+                "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
+                "chatter_user_id": "viewer-1", "chatter_user_login": "viewer",
+                "chatter_user_name": "Viewer",
                 "message_id": "chat-message-1", "message": {"text": "hello"},
             }},
         }
@@ -780,6 +782,28 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual(event.data["message"], "hello")
         self.assertEqual(event.data["message_id"], "chat-message-1")
         self.assertEqual(event.data["user"], "viewer")
+
+    def test_chat_message_requires_complete_safe_participant_profiles(self):
+        for field in ("broadcaster_user_login", "broadcaster_user_name",
+                      "chatter_user_login", "chatter_user_name"):
+            for invalid in (None, "", "bad\nvalue", "bad\\ud800"):
+                with self.subTest(field=field, invalid=repr(invalid)):
+                    frame = self.frame()
+                    frame["payload"]["event"][field] = invalid
+                    with self.assertRaises(TwitchEventSubError):
+                        normalize_chat_notification(
+                            frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                        )
+
+    def test_chat_message_rejects_unsafe_chatter_id(self):
+        for invalid in ("", " ", "bad\nvalue", "bad\\ud800"):
+            with self.subTest(invalid=repr(invalid)):
+                frame = self.frame()
+                frame["payload"]["event"]["chatter_user_id"] = invalid
+                with self.assertRaises(TwitchEventSubError):
+                    normalize_chat_notification(
+                        frame, broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                    )
 
     def test_chat_notification_rejects_malformed_delivery_timestamps(self):
         invalid_timestamps = (
