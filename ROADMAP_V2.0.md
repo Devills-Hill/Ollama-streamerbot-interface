@@ -5478,3 +5478,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Bounded OBS transport event properties
 - OBS WebSocket event envelopes now reject root event-data maps exceeding 512 properties and malformed property names (non-ASCII, control characters, empty or oversized keys) before callback delivery.
 - Added transport regression coverage for oversized maps and invalid property identifiers. Tests not run.
+
+## 2026-12-26 — OBS endpoint and callback validation
+- OBS transport construction now rejects URL-injection characters, control/whitespace and oversized host values before building the WebSocket endpoint. Required event callbacks and optional state callbacks must be callable.
+- Added focused constructor regression tests. Tests not run.
