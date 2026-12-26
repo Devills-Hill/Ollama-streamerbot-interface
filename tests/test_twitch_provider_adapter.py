@@ -418,6 +418,73 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(received[0].delivery_id, "eventsub-newer")
             response.close.assert_called_once()
 
+    def test_concurrent_reconciliation_calls_reserve_distinct_redemption_batches(self):
+        import json
+        import threading
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            for redemption_id in ("redemption-1", "redemption-2"):
+                adapter._redemption_status_store.apply_update(
+                    broadcaster_id="123", redemption_id=redemption_id,
+                    reward_id="456", status="unfulfilled",
+                    delivery_id="initial-" + redemption_id,
+                )
+
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            first_request_entered = threading.Event()
+            release_first_request = threading.Event()
+            requested_ids = []
+            request_lock = threading.Lock()
+
+            def helix_response(*args, **kwargs):
+                redemption_id = next(
+                    value for key, value in kwargs["params"] if key == "id"
+                )
+                with request_lock:
+                    requested_ids.append(redemption_id)
+                    is_first = len(requested_ids) == 1
+                if is_first:
+                    first_request_entered.set()
+                    if not release_first_request.wait(2):
+                        raise AssertionError("first Helix request was not released")
+                response = Mock()
+                response.status_code = 200
+                response.iter_content.return_value = [json.dumps({"data": []}).encode()]
+                return response
+
+            outcomes = []
+            failures = []
+            def reconcile():
+                try:
+                    outcomes.append(adapter.reconcile_reward_redemptions(batch_size=1))
+                except Exception as exc:
+                    failures.append(exc)
+
+            with patch("twitch_provider_adapter.requests.get", side_effect=helix_response):
+                first = threading.Thread(target=reconcile)
+                second = threading.Thread(target=reconcile)
+                first.start()
+                self.assertTrue(first_request_entered.wait(1))
+                second.start()
+                second.join(1)
+                release_first_request.set()
+                first.join(1)
+
+            self.assertFalse(first.is_alive())
+            self.assertFalse(second.is_alive())
+            self.assertEqual(failures, [])
+            self.assertEqual(set(requested_ids), {"redemption-1", "redemption-2"})
+            self.assertEqual(len(requested_ids), 2)
+            self.assertEqual(len(outcomes), 2)
+
     def test_reconciliation_cursor_reservation_is_serialized(self):
         import threading
         with tempfile.TemporaryDirectory() as root:
