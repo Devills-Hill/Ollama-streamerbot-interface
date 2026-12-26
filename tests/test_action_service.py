@@ -1768,6 +1768,9 @@ class NativeActionServiceJournalRecoveryDiagnosticsTests(unittest.TestCase):
                 recovery = scheduler["invocation_recovery"]
                 self.assertEqual(recovery["status"], "healthy")
                 self.assertEqual(recovery["interrupted_count"], 1)
+                self.assertEqual(recovery["unacknowledged_count"], 1)
+                self.assertEqual(recovery["acknowledged_count"], 0)
+                self.assertGreaterEqual(recovery["oldest_unacknowledged_age_seconds"], 0)
                 self.assertEqual(recovery["status_counts"]["interrupted"], 1)
                 self.assertIn("interrupted_invocations_pending_review", scheduler["degraded_reasons"])
                 self.assertNotIn("job-interrupted", str(recovery))
