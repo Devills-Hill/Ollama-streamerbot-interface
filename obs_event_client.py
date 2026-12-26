@@ -73,12 +73,20 @@ class OBSWebSocketEventClient:
     ) -> None:
         if not isinstance(connection_id, str) or not connection_id.strip() or len(connection_id) > 256:
             raise ValueError("A stable configured OBS connection ID is required.")
-        if not isinstance(host, str) or not host.strip():
-            raise ValueError("OBS host is required.")
+        if (
+            not isinstance(host, str)
+            or not host.strip()
+            or len(host) > 253
+            or any(ord(char) < 33 or ord(char) == 127 for char in host)
+            or any(char in host for char in "/\\\\@?#")
+        ):
+            raise ValueError("OBS host must be a bounded hostname or IP address.")
         if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
             raise ValueError("OBS port must be between 1 and 65535.")
         if not isinstance(password, str) or len(password.encode("utf-8")) > 4096:
             raise ValueError("OBS password must be bounded text.")
+        if not callable(on_event) or (on_state is not None and not callable(on_state)):
+            raise ValueError("OBS event and state callbacks must be callable.")
         for label, value in (("connect_timeout", connect_timeout), ("read_timeout", read_timeout),
                              ("minimum_backoff", minimum_backoff), ("maximum_backoff", maximum_backoff)):
             if (isinstance(value, bool) or not isinstance(value, (int, float))
