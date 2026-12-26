@@ -1,0 +1,129 @@
+"""Durable, bounded Twitch reward-redemption status synchronization."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+MAX_REDEMPTIONS = 5000
+MAX_DELIVERIES = 10000
+_STATUSES = {"unfulfilled", "fulfilled", "canceled"}
+
+
+class TwitchRedemptionStatusStore:
+    """Persist latest status per broadcaster/redemption and dedupe update deliveries.
+
+    Raw redemption IDs are stored only in this private operational state file;
+    snapshots expose no provider identities.
+    """
+
+    def __init__(self, path: str | Path, *, max_redemptions: int = MAX_REDEMPTIONS,
+                 max_deliveries: int = MAX_DELIVERIES):
+        if (type(max_redemptions) is not int or not 1 <= max_redemptions <= MAX_REDEMPTIONS
+                or type(max_deliveries) is not int or not 1 <= max_deliveries <= MAX_DELIVERIES):
+            raise ValueError("Redemption retention limits are invalid.")
+        self.path = Path(path)
+        self.max_redemptions = max_redemptions
+        self.max_deliveries = max_deliveries
+        self._lock = threading.RLock()
+
+    @staticmethod
+    def _identity(value: Any) -> bool:
+        return (type(value) is str and 1 <= len(value) <= 256
+                and value == value.strip()
+                and all(ord(ch) >= 32 and ord(ch) != 127
+                        and not 0xD800 <= ord(ch) <= 0xDFFF for ch in value))
+
+    def _read(self):
+        try:
+            raw = self.path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return {"schema_version": 1, "revision": 0, "redemptions": {}, "deliveries": []}
+        if len(raw.encode("utf-8")) > 2 * 1024 * 1024:
+            raise ValueError("Redemption status state is oversized.")
+        data = json.loads(raw)
+        if (type(data) is not dict or data.get("schema_version") != 1
+                or type(data.get("revision")) is not int or data["revision"] < 0
+                or type(data.get("redemptions")) is not dict
+                or type(data.get("deliveries")) is not list
+                or len(data["redemptions"]) > self.max_redemptions
+                or len(data["deliveries"]) > self.max_deliveries):
+            raise ValueError("Redemption status state is invalid.")
+        return data
+
+    def _write(self, data):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        encoded = json.dumps(data, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        if len(encoded) > 2 * 1024 * 1024:
+            raise ValueError("Redemption status state would exceed its size limit.")
+        fd, temporary = tempfile.mkstemp(prefix=".twitch-redemptions-", suffix=".tmp",
+                                         dir=str(self.path.parent))
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, self.path)
+            if os.name == "posix":
+                directory_fd = os.open(self.path.parent, os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+
+    def apply_update(self, *, broadcaster_id: str, redemption_id: str,
+                     reward_id: str, status: str, delivery_id: str,
+                     updated_at: str = "") -> str:
+        """Apply one validated EventSub update; return applied/duplicate."""
+        for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
+            if not self._identity(value):
+                raise ValueError("A canonical provider identity is required.")
+        if not broadcaster_id.isdigit() or not reward_id.isdigit():
+            raise ValueError("Twitch account and reward IDs must be numeric.")
+        if status not in _STATUSES - {"unfulfilled"}:
+            raise ValueError("A terminal redemption status is required.")
+        if (type(updated_at) is not str or len(updated_at) > 64
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in updated_at)):
+            raise ValueError("Redemption update timestamp is invalid.")
+        key = broadcaster_id + ":" + redemption_id
+        with self._lock:
+            data = self._read()
+            if delivery_id in data["deliveries"]:
+                return "duplicate"
+            previous = data["redemptions"].get(key)
+            if previous is not None and previous["reward_id"] != reward_id:
+                raise ValueError("Redemption reward identity changed.")
+            data["redemptions"][key] = {
+                "reward_id": reward_id, "status": status,
+                "updated_at": updated_at,
+            }
+            data["redemptions"] = dict(list(data["redemptions"].items())[-self.max_redemptions:])
+            data["deliveries"] = (data["deliveries"] + [delivery_id])[-self.max_deliveries:]
+            data["revision"] += 1
+            self._write(data)
+            return "applied"
+
+    def get(self, broadcaster_id: str, redemption_id: str) -> dict[str, Any] | None:
+        if not self._identity(broadcaster_id) or not self._identity(redemption_id):
+            raise ValueError("A canonical redemption identity is required.")
+        with self._lock:
+            item = self._read()["redemptions"].get(broadcaster_id + ":" + redemption_id)
+            return dict(item) if item is not None else None
+
+    def snapshot(self) -> dict[str, int]:
+        with self._lock:
+            data = self._read()
+            return {"revision": data["revision"],
+                    "tracked_redemptions": len(data["redemptions"]),
+                    "retained_deliveries": len(data["deliveries"])}
