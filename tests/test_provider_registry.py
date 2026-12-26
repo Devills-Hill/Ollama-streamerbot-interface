@@ -331,6 +331,36 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(current["last_error"], "RuntimeError")
         self.assertTrue(current["ownership_retained"])
 
+    def test_nonterminal_callbacks_cannot_clear_failed_lifecycle_error(self):
+        from provider_contracts import ProviderLifecycleState
+
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.connect.side_effect = RuntimeError("connect failed after worker start")
+        with self.assertRaises(RuntimeError):
+            registry.connect(identity)
+
+        generation = registry.lifecycle_generation(identity, adapter=adapter)
+        for state in (
+            ProviderLifecycleState.CONNECTING,
+            ProviderLifecycleState.RECONNECTING,
+        ):
+            with self.subTest(state=state):
+                self.assertFalse(registry.report_lifecycle_state(
+                    identity, state, adapter=adapter,
+                    operation_generation=generation,
+                ))
+                health = registry.health_snapshot()[0]
+                self.assertEqual(health["state"], "error")
+                self.assertEqual(health["last_error"], "RuntimeError")
+
+        # A fresh operation generation is the only way to clear the failure.
+        adapter.connect.side_effect = None
+        adapter.is_connected = True
+        registry.connect(identity)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+
     def test_late_registered_callback_cannot_clear_failed_connect(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
