@@ -146,6 +146,36 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(statuses, [])
             adapter._stop_redemption_reconciliation()
 
+    def test_reconciliation_health_remains_stopping_during_inflight_shutdown(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            entered = threading.Event()
+            release = threading.Event()
+
+            def reconcile():
+                entered.set()
+                self.assertTrue(release.wait(2), "reconciliation was not released")
+                return {"checked": 0, "reconciled": 0, "unchanged": 0,
+                        "stale_ignored": 0, "not_in_status_filter": 0, "missing": 0}
+
+            adapter.reconcile_reward_redemptions = reconcile
+            adapter._start_redemption_reconciliation()
+            self.assertTrue(entered.wait(2), "startup reconciliation did not begin")
+            stopper = threading.Thread(target=adapter._stop_redemption_reconciliation)
+            stopper.start()
+            for _ in range(100):
+                if adapter.redemption_reconciliation_health()["state"] == "stopping":
+                    break
+                time.sleep(0.01)
+            self.assertEqual(adapter.redemption_reconciliation_health()["state"], "stopping")
+            self.assertIsNone(adapter.redemption_reconciliation_health()["next_run_at"])
+            release.set()
+            stopper.join(2)
+            self.assertFalse(stopper.is_alive())
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "stopped")
+            self.assertIsNone(health["next_run_at"])
+
     def test_reconciliation_health_tracks_schedule_and_failure_streak(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
