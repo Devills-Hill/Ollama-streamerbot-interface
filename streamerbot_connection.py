@@ -63,6 +63,9 @@ class StreamerBotConnection:
         self._socket = None
         self._socket_generation = 0
         self._send_lock = threading.Lock()
+        # Serializes event callback admission with session replacement/retirement.
+        # Re-entrant callbacks may synchronously request stop().
+        self._event_admission_lock = threading.RLock()
         self._request_lock = threading.Lock()
         self._subscription_lock = threading.RLock()
         self._subscriptions_synchronized = False
@@ -132,34 +135,28 @@ class StreamerBotConnection:
             self._thread.start()
 
     def stop(self, timeout: float = 5.0) -> None:
-        with self._lifecycle_lock:
-            # Serialize shutdown admission with outbound writes. Setting the
-            # stop flag while holding _send_lock ensures a request either
-            # finishes its send before shutdown begins or observes the fence;
-            # it cannot pass a stale connected check and write afterward.
-            with self._send_lock:
-                self.stop_event.set()
-                self.connected.clear()
-                current = self._socket
-            thread = self._thread
-            # Publish the stopped state before releasing the lifecycle lock so
-            # a concurrent Start cannot be overwritten by a late status update.
-            self._status("Disconnected")
-        if current is not None:
-            try:
-                current.close()
-            except Exception:
-                pass
-        if thread and thread is not threading.current_thread():
-            thread.join(timeout=max(0.0, timeout))
-        if thread is not None and thread.is_alive():
-            # Clearing the public connected flag only stops new work; it does
-            # not prove the transport worker has released its socket/resources.
-            # Raise so ProviderRegistry retains ownership and a later Stop can
-            # retry instead of unregistering a still-running transport.
-            raise RuntimeError(
-                "Streamer.bot connection worker is still shutting down; retry Stop shortly."
-            )
+        # The outer event fence makes callback admission atomic with stop.
+        # RLock permits an event callback to synchronously call stop itself.
+        with self._event_admission_lock:
+            with self._lifecycle_lock:
+                with self._send_lock:
+                    self.stop_event.set()
+                    self.connected.clear()
+                    self._subscriptions_synchronized = False
+                    current = self._socket
+                thread = self._thread
+                self._status("Disconnected")
+            if current is not None:
+                try:
+                    current.close()
+                except Exception:
+                    pass
+            if thread and thread is not threading.current_thread():
+                thread.join(timeout=max(0.0, timeout))
+            if thread is not None and thread.is_alive():
+                raise RuntimeError(
+                    "Streamer.bot connection worker is still shutting down; retry Stop shortly."
+                )
 
     def _send(self, payload: dict[str, Any], *, expected_generation: int | None = None,
               expected_socket: Any | None = None, require_connected: bool = True) -> None:
@@ -221,7 +218,7 @@ class StreamerBotConnection:
                     raise RuntimeError("Streamer.bot returned an invalid handshake status")
                 return packet
             if isinstance(packet, dict) and packet.get("event"):
-                self._emit_event(packet)
+                self._emit_event(packet, expected_generation=handshake_generation)
                 continue
             if isinstance(packet, dict) and (packet.get("id") or packet.get("status")):
                 raise RuntimeError("Streamer.bot returned an unrelated handshake response")
@@ -320,7 +317,7 @@ class StreamerBotConnection:
                     waiter["event"].set()
                     return
         if packet.get("event"):
-            self._emit_event(packet)
+            self._emit_event(packet, expected_generation=expected_generation)
 
     def _fail_pending_requests(self, reason: str, *,
                                expected_generation: int | None = None) -> None:
@@ -371,14 +368,15 @@ class StreamerBotConnection:
 
     def _invalidate_subscription_session(self, generation: int) -> None:
         """Retire a session whose subscription outcome can no longer be trusted."""
-        with self._send_lock:
-            if generation != self._socket_generation or self._socket is None:
-                return
-            socket = self._socket
-            self.connected.clear()
-            self._socket = None
-            self._socket_generation += 1
-            self._subscriptions_synchronized = False
+        with self._event_admission_lock:
+            with self._send_lock:
+                if generation != self._socket_generation or self._socket is None:
+                    return
+                socket = self._socket
+                self.connected.clear()
+                self._socket = None
+                self._socket_generation += 1
+                self._subscriptions_synchronized = False
         try:
             socket.close()
         except BaseException:
@@ -462,36 +460,48 @@ class StreamerBotConnection:
         if result.get("status") != "ok":
             raise PermissionError("Streamer.bot rejected WebSocket authentication")
 
-    def _emit_event(self, packet: dict[str, Any]) -> None:
-        try:
-            normalized = StreamerBotProtocol.normalize_event(packet)
-        except (TypeError, ValueError):
-            # A malformed individual event must not tear down an otherwise
-            # healthy WebSocket session and trigger a needless reconnect.
-            self._log("Ignored malformed Streamer.bot event envelope.")
-            return
-        self._event({
-            "timestamp": normalized.timestamp,
-            "source": normalized.source,
-            "type": normalized.event_type,
-            "data": normalized.data,
-            "raw": normalized.raw,
-        })
+    def _emit_event(self, packet: dict[str, Any], *,
+                    expected_generation: int | None = None) -> None:
+        # Keep callback admission serialized with stop/replacement/retirement.
+        # Events observed during Hello/auth/Subscribe are discarded until the
+        # exact socket generation has an acknowledged subscription snapshot.
+        with self._event_admission_lock:
+            if expected_generation is not None:
+                with self._send_lock:
+                    if (self.stop_event.is_set()
+                            or expected_generation != self._socket_generation
+                            or self._socket is None
+                            or not self.connected.is_set()
+                            or not self._subscriptions_synchronized):
+                        return
+            try:
+                normalized = StreamerBotProtocol.normalize_event(packet)
+            except (TypeError, ValueError):
+                self._log("Ignored malformed Streamer.bot event envelope.")
+                return
+            self._event({
+                "timestamp": normalized.timestamp,
+                "source": normalized.source,
+                "type": normalized.event_type,
+                "data": normalized.data,
+                "raw": normalized.raw,
+            })
 
     def _retire_socket_generation(self, session_socket: Any,
                                    session_generation: int | None) -> Any | None:
         """Detach a socket only while its worker still owns the active generation."""
         if session_generation is None:
             return None
-        with self._send_lock:
-            if (self._socket is not session_socket
-                    or self._socket_generation != session_generation):
-                return None
-            self.connected.clear()
-            self._subscriptions_synchronized = False
-            current, self._socket = self._socket, None
-            self._socket_generation += 1
-            return current
+        with self._event_admission_lock:
+            with self._send_lock:
+                if (self._socket is not session_socket
+                        or self._socket_generation != session_generation):
+                    return None
+                self.connected.clear()
+                self._subscriptions_synchronized = False
+                current, self._socket = self._socket, None
+                self._socket_generation += 1
+                return current
 
     def _run(self, on_status: Callable[[str], None] | None = None) -> None:
         delay = self.reconnect_min
@@ -503,11 +513,14 @@ class StreamerBotConnection:
                 new_socket = websocket.create_connection(
                     self.url, timeout=2, enable_multithread=True
                 )
-                with self._send_lock:
-                    self._socket_generation += 1
-                    session_generation = self._socket_generation
-                    session_socket = new_socket
-                    self._socket = new_socket
+                with self._event_admission_lock:
+                    with self._send_lock:
+                        self._socket_generation += 1
+                        session_generation = self._socket_generation
+                        session_socket = new_socket
+                        self._socket = new_socket
+                        self.connected.clear()
+                        self._subscriptions_synchronized = False
                 if self.stop_event.is_set():
                     raise ConnectionError("Streamer.bot connection was stopped during connect.")
                 hello = self._decode_packet(session_socket.recv())
