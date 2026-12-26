@@ -265,6 +265,39 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIsNone(registry.get(identity))
         self.assertEqual(registry.snapshot(), ())
 
+    def test_late_connected_callback_cannot_clear_failed_disconnect(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.disconnect.side_effect = RuntimeError("close pending")
+        with self.assertRaises(RuntimeError):
+            registry.disconnect(identity)
+        failed = registry.health_snapshot()[0]
+        self.assertEqual(failed["state"], "error")
+        self.assertFalse(registry.report_lifecycle_state(
+            identity, ProviderLifecycleState.CONNECTED, adapter=adapter,
+        ))
+        current = registry.health_snapshot()[0]
+        self.assertEqual(current["state"], "error")
+        self.assertEqual(current["last_error"], "RuntimeError")
+        self.assertTrue(current["ownership_retained"])
+
+    def test_late_registered_callback_cannot_clear_failed_connect(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.connect.side_effect = RuntimeError("connect failed")
+        with self.assertRaises(RuntimeError):
+            registry.connect(identity)
+        failed = registry.health_snapshot()[0]
+        self.assertEqual(failed["state"], "error")
+        self.assertFalse(registry.report_lifecycle_state(
+            identity, ProviderLifecycleState.REGISTERED, adapter=adapter,
+        ))
+        current = registry.health_snapshot()[0]
+        self.assertEqual(current["state"], "error")
+        self.assertEqual(current["last_error"], "RuntimeError")
+
     def test_unregister_retains_async_adapter_until_shutdown_confirmation(self):
         from provider_contracts import ProviderLifecycleState
 
