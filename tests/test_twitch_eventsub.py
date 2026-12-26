@@ -2942,6 +2942,17 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             self.assertEqual(sum(outcomes), 1)
 
+    def test_direct_history_write_resets_old_retry_deadline(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._next_history_storage_retry = 123.0
+            client._connection_history_storage_dirty = True
+            client._persist_connection_history()
+            self.assertFalse(client._connection_history_storage_dirty)
+            self.assertEqual(client._next_history_storage_retry, 0.0)
+
     def test_successful_history_retry_resets_retry_deadline(self):
         import tempfile
         from pathlib import Path
