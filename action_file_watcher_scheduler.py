@@ -123,7 +123,8 @@ class NativeActionFileWatcherScheduler:
             try:
                 file_fd = os.open(
                     name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                    | getattr(os, "O_CLOEXEC", 0), dir_fd=directory_fd)
+                    | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0),
+                    dir_fd=directory_fd)
             except FileNotFoundError:
                 return None
             before = os.fstat(file_fd)
@@ -174,7 +175,7 @@ class NativeActionFileWatcherScheduler:
         fd = -1
         try:
             flags = (os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
-                     | getattr(os, "O_CLOEXEC", 0))
+                     | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0))
             fd = os.open(self._process_lock_path.name, flags, 0o600, dir_fd=directory_fd)
             info = os.fstat(fd)
             if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
