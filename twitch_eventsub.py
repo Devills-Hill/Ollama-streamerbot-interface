@@ -3327,9 +3327,21 @@ class TwitchEventSubWebSocketClient:
                     self._retire_socket(candidate)
         # Preserve terminal authorization states for diagnostics. A plain
         # stopped state would hide why the worker exited and could make a
-        # revoked connection look like an ordinary user shutdown.
+        # revoked connection look like an ordinary user shutdown. Likewise,
+        # the worker exiting is not equivalent to completed shutdown while
+        # socket-close workers or owned sockets still need cleanup.
         if self.state not in {"authorization_revoked", "authorization_error"}:
-            self._set_state("stopped")
+            with self._socket_lock:
+                cleanup_pending = bool(self._sockets) or any(
+                    worker.is_alive() for worker in self._pending_socket_closes
+                )
+            if self._stop.is_set() and cleanup_pending:
+                self._set_state(
+                    "stopping",
+                    "EventSub worker exited; socket cleanup is still pending.",
+                )
+            else:
+                self._set_state("stopped")
 
 
 class _ReconnectRequested(Exception):
