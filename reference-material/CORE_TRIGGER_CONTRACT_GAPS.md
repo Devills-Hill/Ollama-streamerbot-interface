@@ -74,3 +74,6 @@ No runtime source changed and no tests were executed.
 - Clear fan-out is not transactional: values are removed before bounded queue admission, and partial admission is reported rather than silently represented as full delivery. Durable outbox/retry or atomic batch admission remains open.
 
 No tests, builds, compilation or browser checks were run.
+
+
+- **2026-12-26 user-global trigger identity parity:** create/update events emitted by `global.set` now include the same validated `user_identity` tuple used for user-global storage, and action contexts expose it as `globalVariableUserIdentity`. This aligns create/update with the identity metadata already emitted for user-global delete/clear. Application-global events do not include user identity. No tests/builds/compilation were run; reference-page variable mapping still requires page-by-page reconciliation.
