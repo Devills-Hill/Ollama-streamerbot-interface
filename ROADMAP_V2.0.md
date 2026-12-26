@@ -1,3 +1,7 @@
+## 2026-12-26 — Dashboard interruption ageing visibility
+- Surfaced interrupted, awaiting-review and acknowledged counts in the Native Actions health panel, including the oldest unacknowledged age. This makes stale recovery work visible without exposing job IDs or delivery identities.
+- Health snapshot now reports those bounded diagnostics and safely ignores malformed timestamps. Focused service assertions added; tests were not executed.
+
 ## 2026-12-26 — Interrupted Native Actions age diagnostics
 - Extended the NativeActionService health snapshot with acknowledged-interruption count and the age of the oldest unacknowledged interruption, alongside existing status and pending-review counts. Invalid timestamps are ignored safely; job IDs and delivery identities remain excluded.
 - Kept the unavailable-journal diagnostic schema consistent and extended focused health assertions. Tests were added but not executed.
