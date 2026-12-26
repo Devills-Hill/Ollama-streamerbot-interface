@@ -4951,3 +4951,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub import duplicate handling — implemented, untested:** JSON import now offers Merge and skip duplicates (default) or Replace imported history. Duplicate identity uses timestamp, outcome, family, event type, attempt, and session generation. Merge preserves existing imported records, skips matching incoming records, sorts chronologically, and enforces the 128-record cap with an import notice describing duplicates and trimmed records. Live server history remains unchanged. Verification remains deferred.
+
+
+**2026-12-26 EventSub import preview — implemented, untested:** before applying an import, the dashboard now presents a confirmation preview with import mode, file record count, recovered/failed breakdown, earliest/latest timestamps, family list, duplicate estimate, new-record count, final retained count, and cap-truncation count. Cancelling leaves browser-local imported history unchanged. Verification remains deferred.
