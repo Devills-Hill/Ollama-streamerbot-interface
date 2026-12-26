@@ -7,6 +7,8 @@ its scan depth, entries, file reads and submitted events.
 from __future__ import annotations
 
 import fnmatch
+import json
+import tempfile
 import logging
 import os
 import re
@@ -47,6 +49,8 @@ class NativeActionFileWatcherScheduler:
         self._root_fd: int | None = None
         self._generation = 0
         self._snapshots: dict[tuple[str, str, str], dict[str, tuple[int, int, int, int]]] = {}
+        self._checkpoint_path = (self.file_root.parent / ".action-file-watcher-checkpoint.json") if self.file_root is not None else None
+        self._checkpoint_revision = 0
         self._last_error = ""
         self._events_submitted = 0
         self._events_rejected = 0
@@ -71,6 +75,93 @@ class NativeActionFileWatcherScheduler:
             os.close(fd)
             raise
 
+    def _load_checkpoint(self):
+        if self._checkpoint_path is None:
+            return {}
+        try:
+            fd = os.open(self._checkpoint_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except FileNotFoundError:
+            return {}
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 2_000_000:
+                raise ValueError("Watcher checkpoint is unsafe or oversized.")
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                raw = stream.read(2_000_001)
+            doc = json.loads(raw.decode("utf-8"))
+            if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "sources"}
+                    or doc["schema_version"] != 1 or type(doc["revision"]) is not int
+                    or doc["revision"] < 0 or not isinstance(doc["sources"], list)
+                    or len(doc["sources"]) > 256):
+                raise ValueError("Watcher checkpoint schema is invalid.")
+            restored = {}
+            count = 0
+            for source in doc["sources"]:
+                if not isinstance(source, dict) or set(source) != {"selector", "path", "filter", "entries"}:
+                    raise ValueError("Watcher checkpoint source is invalid.")
+                key = (source["selector"], source["path"], source["filter"])
+                if not all(isinstance(part, str) and part and len(part) <= 512 for part in key):
+                    raise ValueError("Watcher checkpoint key is invalid.")
+                entries = {}
+                if not isinstance(source["entries"], list):
+                    raise ValueError("Watcher checkpoint entries are invalid.")
+                for entry in source["entries"]:
+                    if (not isinstance(entry, list) or len(entry) != 5 or not isinstance(entry[0], str)
+                            or not entry[0] or len(entry[0]) > 1024
+                            or any(type(value) is not int or value < 0 for value in entry[1:])):
+                        raise ValueError("Watcher checkpoint entry is invalid.")
+                    entries[entry[0]] = tuple(entry[1:])
+                count += len(entries)
+                if count > self.MAX_ENTRIES * 256 or key in restored:
+                    raise ValueError("Watcher checkpoint capacity or uniqueness check failed.")
+                restored[key] = entries
+            self._checkpoint_revision = doc["revision"]
+            return restored
+        finally:
+            os.close(fd)
+
+    def _save_checkpoint(self, snapshots):
+        if self._checkpoint_path is None:
+            return
+        if len(snapshots) > 256 or sum(len(items) for items in snapshots.values()) > self.MAX_ENTRIES * 256:
+            raise ValueError("Watcher checkpoint capacity is exhausted.")
+        sources = []
+        for (selector, path, pattern), entries in sorted(snapshots.items()):
+            sources.append({"selector": selector, "path": path, "filter": pattern,
+                            "entries": [[name, *meta] for name, meta in sorted(entries.items())]})
+        document = {"schema_version": 1, "revision": self._checkpoint_revision + 1, "sources": sources}
+        encoded = (json.dumps(document, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
+        if len(encoded) > 2_000_000:
+            raise ValueError("Watcher checkpoint exceeds its byte limit.")
+        self._checkpoint_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd, temporary = tempfile.mkstemp(prefix=".action-file-watcher-", suffix=".tmp",
+                                         dir=str(self._checkpoint_path.parent))
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                fd = -1
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, self._checkpoint_path)
+            if os.name == "posix":
+                directory_fd = os.open(self._checkpoint_path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            self._checkpoint_revision += 1
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
     def start(self, safety_check: Callable[[], bool]) -> None:
         if self.file_root is None:
             return
@@ -86,7 +177,7 @@ class NativeActionFileWatcherScheduler:
             self._generation += 1
             self._stop.clear()
             self._safety = safety_check
-            self._snapshots.clear()
+            self._snapshots = self._load_checkpoint()
             self._thread = threading.Thread(target=self._run, name="native-action-file-watchers", daemon=True)
             try:
                 self._thread.start()
@@ -345,7 +436,10 @@ class NativeActionFileWatcherScheduler:
                         # Establish a baseline on first enable; never replay existing files.
                         if previous is None:
                             with self._lock:
-                                self._snapshots[key] = current
+                                updated = dict(self._snapshots)
+                                updated[key] = current
+                                self._save_checkpoint(updated)
+                                self._snapshots = updated
                             continue
                         old_by_identity = {(v[0], v[1]): name for name, v in previous.items()}
                         new_by_identity = {(v[0], v[1]): name for name, v in current.items()}
@@ -409,13 +503,20 @@ class NativeActionFileWatcherScheduler:
                                 break
                         if admission_complete:
                             with self._lock:
-                                self._snapshots[key] = current
+                                updated = dict(self._snapshots)
+                                updated[key] = current
+                                # Persist only after every matching action accepted its job.
+                                self._save_checkpoint(updated)
+                                self._snapshots = updated
                     except (OSError, RuntimeError, TypeError, ValueError) as exc:
                         with self._lock:
                             self._last_error = type(exc).__name__
             with self._lock:
                 if not self._stop.is_set() and not budget_exhausted:
-                    self._snapshots = {key: value for key, value in self._snapshots.items() if key in active}
+                    retained = {key: value for key, value in self._snapshots.items() if key in active}
+                    if retained != self._snapshots:
+                        self._save_checkpoint(retained)
+                        self._snapshots = retained
 
     def stop(self, *, timeout: float = 2.0) -> bool:
         with self._lock:
@@ -441,6 +542,8 @@ class NativeActionFileWatcherScheduler:
             return {
                 "status": "running" if running else ("disabled" if self.file_root is None else "stopped"),
                 "tracked_triggers": len(self._snapshots),
+                "checkpoint_revision": self._checkpoint_revision,
+                "checkpoint_status": "enabled" if self._checkpoint_path is not None else "disabled",
                 "events_submitted": self._events_submitted,
                 "events_rejected": self._events_rejected,
                 "last_error": self._last_error,
