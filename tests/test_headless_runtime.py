@@ -1625,7 +1625,14 @@ class HeadlessRuntimeTests(unittest.TestCase):
         adapter = Mock()
         replacement = Mock()
         runtime.provider_adapter = adapter
-        with patch.object(runtime, "_active_provider_adapter_is_current", return_value=False):
+
+        def replace_provider(_expected):
+            runtime.provider_adapter = replacement
+            return False
+
+        with patch.object(
+            runtime, "_active_provider_adapter_is_current", side_effect=replace_provider
+        ):
             with self.assertRaisesRegex(ConnectionError, "provider changed"):
                 runtime.resolve_twitch_user_id("ExampleUser")
         adapter.resolve_viewer.assert_not_called()
