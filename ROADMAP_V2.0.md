@@ -5657,3 +5657,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native command subscription discovery bounds
 - Hardened Streamer.bot event-catalog planning against case-variant duplicate categories and oversized category/descriptor collections. Configured subscriptions now have explicit category/event count and string bounds before planning. Added focused regression tests. Tests not run.
+
+
+## 2026-12-26 — Canonical configured subscription uniqueness
+- Native command subscription planning now rejects case-insensitive duplicate category names and duplicate event names instead of preserving ambiguous or redundant subscriptions. Added focused regression tests. Tests not run.
