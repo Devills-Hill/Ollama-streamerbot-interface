@@ -5384,3 +5384,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Twitch reward permission role separation
 - Corrected native Twitch reward authorization so moderator membership no longer implicitly grants subscriber or VIP permission. Each configured role now requires evidence from its corresponding Helix endpoint and grant. Added regression coverage for non-subscriber/non-VIP moderators. Tests not run.
+
+
+## 2026-12-26 — Redemption reconciliation filter-miss semantics
+- Reconciliation now reports records absent from the currently queried Helix status as `not_in_status_filter`, avoiding the false implication that Twitch has deleted them; the old `missing` counter remains temporarily as a deprecated compatibility alias.
+- Added regression coverage proving a filtered-out redemption remains tracked and unchanged. Tests not run.
