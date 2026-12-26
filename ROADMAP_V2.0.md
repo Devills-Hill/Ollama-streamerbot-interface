@@ -1,3 +1,7 @@
+## 2026-12-27 — Core scope actions wired into NativeActionService
+- The application-owned default `NativeActionService` registry now registers the reviewed in-memory Core argument and variable operations alongside existing guarded native executors. Caller-injected registries remain caller-controlled and do not receive implicit Core registrations.
+- Added a service-level regression asserting the complete Core scope action set is available and executable through the default registry. Test not executed.
+
 ## 2026-12-27 — Native Core argument deletion
 - Added layered argument deletion and the explicitly registered `core.arguments.delete-argument` executor. It removes the newest frame definition, revealing an inherited value when an override is removed; parent frames are not mutated.
 - Added focused tests for frame shadowing, no-op deletion, invalid names, and executor behavior. Tests not executed.
