@@ -5153,3 +5153,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch redemption mutation input validation — implemented, untested:** fulfil/cancel requests now reject control characters in reward and redemption identifiers before making a provider request. This complements the response identity checks and prevents malformed opaque identifiers from reaching Helix. Added a focused no-network regression test. Tests not run.
+
+
+**2026-12-26 Twitch redemption query identifier validation — implemented, untested:** the Helix redemption list operation now rejects control characters in reward IDs as well as malformed continuation cursors before network access. This closes the remaining query-side gap alongside mutation-side identifier checks. Added a focused no-network adapter regression. Tests not run.
