@@ -5325,3 +5325,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - When update/delete acknowledgements are ambiguous, the dashboard refreshes Twitch's authoritative reward catalog and distinguishes confirmed update, still-existing reward and confirmed deletion; unresolved outcomes warn against blind retries.
 - Corrected the delete-success broadcaster identity guard so local editor state is reset only when the same broadcaster remains active.
 - Added UI contract assertions and refreshed the reward-manager asset version. Tests not run.
+- Ambiguous reward creation now compares the refreshed catalog against the pre-request reward IDs and recognizes only a single newly discovered reward matching the requested title, cost and prompt; multiple matches remain unresolved for operator review.
