@@ -240,7 +240,11 @@ class NativeActionService:
             if not isinstance(result, DeliveryResult) or result.status != "sent":
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the timeout.")
-            return None
+            return StepExecutionOutcome(result={
+                "provider": result.provider, "platform": result.platform,
+                "status": result.status, "deliveryId": result.delivery_id,
+                "operation": "timeout", "durationSeconds": duration,
+            }, has_result=True)
 
         def moderation_action(operation: str, config: Mapping[str, Any], context: ExecutionContext,
                               cancellation: threading.Event):
@@ -277,7 +281,11 @@ class NativeActionService:
             if not isinstance(result, DeliveryResult) or result.status != "sent":
                 detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
                 return StepExecutionOutcome(detail or "Twitch did not confirm the moderation operation.")
-            return None
+            return StepExecutionOutcome(result={
+                "provider": result.provider, "platform": result.platform,
+                "status": result.status, "deliveryId": result.delivery_id,
+                "operation": operation,
+            }, has_result=True)
 
         def moderation_ban(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             return moderation_action("ban", config, context, cancellation)
@@ -1088,7 +1096,10 @@ class NativeActionService:
                 return StepExecutionOutcome("Chat provider returned an invalid delivery result.")
             if delivery.status != "sent":
                 return StepExecutionOutcome(f"Chat delivery was not confirmed ({delivery.status}).")
-            return None
+            return StepExecutionOutcome(result={
+                "provider": delivery.provider, "platform": delivery.platform,
+                "status": delivery.status, "deliveryId": delivery.delivery_id,
+            }, has_result=True)
 
         def send_chat_reply(config: Mapping[str, Any], context: ExecutionContext,
                             cancellation: threading.Event):
