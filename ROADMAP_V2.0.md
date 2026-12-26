@@ -1,3 +1,6 @@
+## 2026-12-26 — OBS retry-delay lifecycle accuracy
+- Clear the scheduled retry delay as soon as a socket reconnects, while retaining the attempt count until a sustained healthy session resets the backoff history. Prevents the dashboard from displaying a stale countdown during a live connection. Tests not run.
+
 ## 2026-12-26 — OBS reconnect backoff visibility
 - OBS transport diagnostics now retain the current reconnect attempt and scheduled backoff delay, reset after a sustained healthy session, and expose both values in the live dashboard status. Added a focused manager snapshot regression; tests not run.
 
