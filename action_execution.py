@@ -467,6 +467,36 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "index": index, "length": len(updated), "replaced": True}, has_result=True)
 
+    def remove_array_item(config: Mapping[str, Any], context: ExecutionContext,
+                          cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name", "index"}:
+            return StepExecutionOutcome("Remove Array Item configuration is invalid.")
+        source_name, target_name, index = config.get("source_name"), config.get("target_name"), config.get("index")
+        if not isinstance(source_name, str) or not source_name or len(source_name) > 64:
+            return StepExecutionOutcome("Source variable name must be 1-64 characters.")
+        if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
+            return StepExecutionOutcome("Target variable name must be 1-64 characters.")
+        if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+            return StepExecutionOutcome("Array removal index must be a non-negative integer.")
+        try:
+            source = context.variables.lookup(source_name)
+            if not source.found or not isinstance(source.value, list):
+                return StepExecutionOutcome("Source variable must contain an array.")
+            if index >= len(source.value):
+                return StepExecutionOutcome("Array removal index is out of range.")
+            updated = list(source.value)
+            removed = updated.pop(index)
+            encoded = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > 16_384:
+                return StepExecutionOutcome("Updated JSON array exceeds the supported size.")
+            context.variables.set(target_name, updated)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome("Array removal value is invalid.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "index": index, "length": len(updated), "removed": True}, has_result=True)
+
     def insert_array_item(config: Mapping[str, Any], context: ExecutionContext,
                           cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -587,6 +617,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.json.array-append", append_array_item)
     registry.register("core.json.array-insert", insert_array_item)
     registry.register("core.json.array-replace", replace_array_item)
+    registry.register("core.json.array-remove", remove_array_item)
     registry.register("core.variables.toggle", toggle_variable)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
