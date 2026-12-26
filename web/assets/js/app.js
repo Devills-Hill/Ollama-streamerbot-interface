@@ -7113,7 +7113,7 @@ void initialiseDashboardAccess();
       row.append(make("label","Application membership group"),group,warning,
        make("label","I understand this permanently clears all members from this group"),confirm);
       readStepConfig=()=>({group_id:group.value,confirmation:confirm.checked?"CLEAR GROUP MEMBERS":""});
-     }else if(step.type==="sub_counter.get"||step.type==="sub_counter.set"){
+     }else if(["sub_counter.get","sub_counter.set","sub_counter.increment"].includes(step.type)){
       const channel=make("input");channel.maxLength=128;channel.value=step.config.channel_id||"";
       const variable=make("input");variable.maxLength=64;variable.value=step.config.variable_name||"subCounter";
       row.append(make("label","Broadcaster/channel ID (blank = explicit action argument)"),channel,
@@ -7122,6 +7122,14 @@ void initialiseDashboardAccess();
        const count=make("input");count.type="text";count.maxLength=128;count.value=String(step.config.count??0);
        row.append(make("label","New counter count (integer or %variable%)"),count);
        readStepConfig=()=>({channel_id:channel.value.trim()||undefined,variable_name:variable.value.trim()||"subCounter",count:/^\\d+$/.test(count.value.trim())?Number(count.value):count.value.trim()});
+      }else if(step.type==="sub_counter.increment"){
+       const amount=make("input");amount.type="text";amount.maxLength=128;amount.value=String(step.config.amount??1);
+       const rollover=make("input");rollover.type="text";rollover.maxLength=128;rollover.value=String(step.config.rollover_at??0);
+       row.append(make("label","Increment amount (positive integer or %variable%)"),amount,
+        make("label","Rollover threshold (0 disables; integer or %variable%)"),rollover);
+       readStepConfig=()=>({channel_id:channel.value.trim()||undefined,variable_name:variable.value.trim()||"subCounter",
+        amount:/^\\d+$/.test(amount.value.trim())?Number(amount.value):amount.value.trim(),
+        rollover_at:/^\\d+$/.test(rollover.value.trim())?Number(rollover.value):rollover.value.trim()});
       }else{
        readStepConfig=()=>({channel_id:channel.value.trim()||undefined,variable_name:variable.value.trim()||"subCounter"});
       }
