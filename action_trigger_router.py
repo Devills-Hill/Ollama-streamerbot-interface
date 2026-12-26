@@ -28,6 +28,7 @@ EVENT_TRIGGER_TYPES = {
     "quote.added": {"quote.added"},
     "quote.shown": {"quote.shown"},
     "custom.event": {"custom.event"},
+    "global.variable.changed": {"global.variable.changed"},
     "stream.online": {"stream.online"},
     "stream.offline": {"stream.offline"},
     "obs.connected": {"obs.connected"},
@@ -72,6 +73,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"command", "case_sensitive"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
+        elif trigger.get("type") == "global.variable.changed":
+            allowed = {"name", "scope", "operation"}
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
@@ -169,6 +172,13 @@ class NativeActionTriggerRouter:
         for key, actual in checks.items():
             expected = config.get(key)
             if expected is not None and expected != actual:
+                return False
+        if trigger.get("type") == "global.variable.changed":
+            if "name" in config and config["name"] != event.data.get("name"):
+                return False
+            if "scope" in config and config["scope"] != event.data.get("scope"):
+                return False
+            if "operation" in config and config["operation"] != event.data.get("operation"):
                 return False
         if trigger.get("type") == "custom.event" and config.get("event_name") != event.data.get("event_name"):
             return False
