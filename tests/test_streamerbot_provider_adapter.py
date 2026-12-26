@@ -3,7 +3,7 @@ from unittest.mock import Mock
 import threading
 
 from streamerbot_provider_adapter import StreamerBotProviderAdapter
-from provider_contracts import OutboundMessage
+from provider_contracts import OutboundMessage, ProviderLifecycleState
 
 
 class StreamerBotProviderAdapterTests(unittest.TestCase):
@@ -21,8 +21,33 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         self.assertEqual(self.adapter.identity.account_id, "instance-1")
         self.adapter.connect()
         self.adapter.disconnect()
-        self.connection.start.assert_called_once_with()
+        self.connection.start.assert_called_once()
+        self.assertTrue(callable(self.connection.start.call_args.kwargs["on_status"]))
         self.connection.stop.assert_called_once_with()
+
+    def test_worker_status_uses_reporter_captured_for_connect_operation(self):
+        reporter = Mock(return_value=True)
+        self.adapter.set_lifecycle_reporter(reporter)
+
+        self.adapter.connect()
+
+        worker_status = self.connection.start.call_args.kwargs["on_status"]
+        worker_status("Connected")
+        worker_status("Reconnecting in 2s")
+
+        self.assertEqual(
+            [call.args[0] for call in reporter.call_args_list],
+            [ProviderLifecycleState.CONNECTED, ProviderLifecycleState.CONNECTING],
+        )
+
+    def test_disconnect_reports_registered_only_after_transport_stop(self):
+        reporter = Mock(return_value=True)
+        self.adapter.set_lifecycle_reporter(reporter)
+
+        self.adapter.disconnect()
+
+        self.connection.stop.assert_called_once_with()
+        reporter.assert_called_once_with(ProviderLifecycleState.REGISTERED)
 
     def test_compatibility_sender_rejects_threaded_reply_instead_of_dropping_target(self):
         self.connection.is_connected = True
