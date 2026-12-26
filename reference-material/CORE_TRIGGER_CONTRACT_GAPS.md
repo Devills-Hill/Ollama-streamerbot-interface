@@ -80,3 +80,15 @@ No tests, builds, compilation or browser checks were run.
 
 
 **2026-12-26 P3 global-variable persistence filtering — implemented, untested:** `global.variable.changed` trigger definitions now accept an optional strict boolean `persisted` filter. The router rejects non-boolean filter values and matches only events whose persistence flag is the same boolean; this distinguishes persistent from ephemeral mutations without inferring storage from scope. The native trigger catalogue exposes the filter in the editor. Existing name/scope/operation filters and typed event arguments are unchanged. This does not add external-store observation or transactional clear-event delivery. No tests, builds, compilation or browser checks were run.
+
+
+### Page-by-page global-variable trigger reconciliation (2026-12-26)
+
+| Reference page | Native disposition | Parameters and variables |
+|---|---|---|
+| Global Variable Created | Implemented, untested | `global.variable.created` matches application scope + `created`; optional name and persisted filters. Projects `global.name`, `global.value`, `global.persisted`, and `global.lastWrite` when supplied. |
+| Global Variable Updated | Implemented, untested | `global.variable.updated` matches application scope + `updated`; optional name and persisted filters. Projects `global.name`, `global.newValue`, `global.oldValue`, `global.persisted`, and `global.lastWrite`. |
+| Global Variable Deleted | Implemented, untested | `global.variable.deleted` matches application scope + `deleted`; optional name and persisted filters. Projects `global.name` and `global.persisted`; no deleted value is invented. |
+| User Global Variable Updated | Partial, untested | `user.global.variable.updated` matches user scope + `updated`; supports name, persisted, platform and immutable user-ID filters. Projects `global.name`, new/old values, persistence, last-write timestamp, user ID and user platform/type. Historical User Login filtering and `global.userLogin`/`global.userName` cannot be implemented from the current canonical identity contract, which intentionally carries no login/display name. |
+
+All four page-specific trigger types are aliases over the validated native `global.variable.changed` mutation event; the router enforces the page-specific scope and operation so unrelated global/user changes cannot match. The general consolidated trigger remains scope-neutral. Dotted legacy variable aliases are added to action arguments only where the corresponding event data exists; JSON values remain typed. `global.lastWrite` currently uses the normalized event's UTC occurrence timestamp. These events cover mutations made through this native service only: external file/process/store mutation observation is not established. The page-specific trigger catalogue and action-definition validator are updated. No tests, builds, compilation or browser checks were run.
