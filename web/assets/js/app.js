@@ -8540,7 +8540,7 @@ $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwi
    try{data=await submit(false)}catch(error){
     if(!error.responseData?.requires_confirmation)throw error;
     const refs=Array.isArray(error.responseData.references)?error.responseData.references:[];
-    const summary=refs.map(x=>(x.action_name||x.action_id)+" · "+(x.trigger_type||"watcher trigger")+" · "+(x.trigger_id||"unknown trigger")).join("\n");
+    const summary=refs.map(x=>(x.action_name||x.action_id)+" · "+(x.trigger_type||"watcher trigger")+" · "+(x.selector||"named selector")+" · "+(x.trigger_id||"unknown trigger")).join("\n");
     const more=(error.responseData.reference_count||refs.length)>refs.length?"\n…and "+((error.responseData.reference_count||0)-refs.length)+" more reference(s).":"";
     if(!window.confirm("This change may disable or strand the following action triggers:\n\n"+(summary||"Dependent triggers exist.")+more+"\n\nThe action definitions will not be changed. Continue?"))return;
     data=await submit(true);
