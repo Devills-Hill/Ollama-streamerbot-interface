@@ -141,6 +141,17 @@ class OBSWebSocketEventClient:
             self._state = state
         _safe_callback(self.on_state, state, {"connection_id": self.connection_id, **details})
 
+    def _set_state_if_current(self, state: str, connection: Any, **details: Any) -> bool:
+        """Publish a lifecycle transition only while its socket is still owned."""
+        with self._lock:
+            if self._stop.is_set() or self._socket is not connection:
+                return False
+            self._state = state
+            # Serialize notification with stop/reconcile so an obsolete
+            # connected callback cannot overtake the stopped transition.
+            _safe_callback(self.on_state, state, {"connection_id": self.connection_id, **details})
+            return True
+
     def _connect(self) -> Any:
         factory = self.websocket_factory
         if factory is None:
@@ -193,7 +204,11 @@ class OBSWebSocketEventClient:
                         break
                     self._generation += 1
                     generation = self._generation
-                self._set_state("connected", generation=generation, event_subscriptions=OBS_EVENT_SUBSCRIPTIONS)
+                if not self._set_state_if_current(
+                    "connected", connection, generation=generation,
+                    event_subscriptions=OBS_EVENT_SUBSCRIPTIONS,
+                ):
+                    break
                 backoff = self.minimum_backoff
                 self._read_events(connection, generation)
                 if not self._stop.is_set():
