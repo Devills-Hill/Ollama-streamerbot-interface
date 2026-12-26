@@ -1569,6 +1569,43 @@ class NativeActionService:
                 return StepExecutionOutcome("Membership group deletion completed but its result could not be published because execution was cancelled or safety changed.")
             return StepExecutionOutcome(result={"groupId": config["group_id"], "deleted": deleted}, has_result=True)
 
+        def membership_group_member_change(config, context, cancellation, operation):
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution cancelled.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group change was blocked by runtime safety policy.")
+            identity = global_user_identity(context)
+            if not all(isinstance(identity.get(key), str) and identity[key].strip()
+                       for key in ("provider", "platform", "account_id", "actor_id")):
+                return StepExecutionOutcome("Membership changes require a verified provider, account and invoking-user identity.")
+            member = {
+                "provider": identity["provider"], "platform": identity["platform"],
+                "account_id": identity["account_id"], "user_id": identity["actor_id"],
+            }
+            try:
+                group_id = config["group_id"]
+                if not execution_safety_check(context, cancellation, safety_check)():
+                    return StepExecutionOutcome("Membership group change was blocked by runtime safety policy.")
+                changed = (
+                    self.membership_group_store.add_member(group_id, member)
+                    if operation == "add"
+                    else self.membership_group_store.remove_member(group_id, member)
+                )
+            except (KeyError, TypeError, ValueError, OSError):
+                return StepExecutionOutcome("Membership group member operation failed.")
+            if cancellation.is_set() or not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Membership group member operation completed but its result could not be published because execution was cancelled or safety changed.")
+            return StepExecutionOutcome(result={
+                "groupId": group_id, "operation": operation, "changed": changed,
+            }, has_result=True)
+
+        def membership_group_add_member(config, context, cancellation):
+            return membership_group_member_change(config, context, cancellation, "add")
+
+        def membership_group_remove_member(config, context, cancellation):
+            return membership_group_member_change(config, context, cancellation, "remove")
+
         def membership_group_clear(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -2335,6 +2372,8 @@ class NativeActionService:
             ("membership.group.create", membership_group_create),
             ("membership.group.rename", membership_group_rename),
             ("membership.group.delete", membership_group_delete),
+            ("membership.group.add_member", membership_group_add_member),
+            ("membership.group.remove_member", membership_group_remove_member),
             ("membership.group.clear", membership_group_clear),
             ("sub_counter.get", sub_counter_get),
             ("sub_counter.set", sub_counter_set),
