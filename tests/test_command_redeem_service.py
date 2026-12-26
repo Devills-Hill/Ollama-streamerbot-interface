@@ -464,6 +464,61 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(
             received[0].context["provider_redemption_id"], redemption_id)
 
+    def test_native_twitch_reward_context_is_allowlisted_before_dispatch(self):
+        service = NativeDispatchService()
+        profile = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", template="Hydrate {user}!",
+        )
+        context = {
+            "user_id": "234567", "user": "Viewer", "input": "blue",
+            "channel": "12345", "redeemer_user_id": "234567",
+            "redeemer_login": "viewer_login", "redeemer_display_name": "Viewer",
+            "provider_redemption_id": "redemption-allowlist",
+            "redeemed_at": "2026-12-24T12:00:00Z", "runtime_generation": 7,
+            "access_token": "secret-token", "raw_payload": {"private": "data"},
+            "provider_debug": "must-not-propagate",
+        }
+        self.assertEqual(service.submit_twitch_reward_event(
+            "eventsub-allowlist", {"id": "42000", "title": "Hydrate", "cost": 100},
+            context, [profile]), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append),
+                         (True, "dispatched_to_handler"))
+        dispatched = received[0].context
+        self.assertEqual(dispatched["input"], "blue")
+        self.assertEqual(dispatched["runtime_generation"], 7)
+        self.assertEqual(dispatched["channel"], "12345")
+        for key in ("access_token", "raw_payload", "provider_debug"):
+            self.assertNotIn(key, dispatched)
+        self.assertNotIn("secret-token", repr(dispatched))
+        self.assertNotIn("must-not-propagate", repr(dispatched))
+
+    def test_native_twitch_reward_rejects_malformed_allowlisted_context(self):
+        service = NativeDispatchService()
+        profile = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", template="Hydrate {user}!",
+        )
+        base = {
+            "channel": "12345", "redeemer_user_id": "234567",
+            "user_id": "234567", "provider_redemption_id": "redemption-invalid",
+        }
+        for patch, expected in (
+            ({"redeemer_display_name": "Viewer\\ud800"}, "invalid_redeemer_identity"),
+            ({"redeemer_login": "bad\\x7f"}, "invalid_redeemer_identity"),
+            ({"input": "x" * 501}, "invalid_redemption_input"),
+            ({"input": "bad\\ud800"}, "invalid_redemption_input"),
+            ({"redeemed_at": "bad\\ud800"}, "invalid_redemption_timestamp"),
+            ({"runtime_generation": True}, "invalid_runtime_generation"),
+        ):
+            with self.subTest(patch=patch):
+                self.assertEqual(service.submit_twitch_reward_event(
+                    "event-" + str(len(patch)) + expected,
+                    {"id": "42000", "title": "Hydrate", "cost": 100},
+                    {**base, **patch}, [profile]), (False, expected))
+        self.assertEqual(service.queue.size, 0)
+
     def test_native_twitch_reward_never_falls_back_to_display_name(self):
         service = NativeDispatchService()
         profile = valid_profile(kind="redeem", display_name="Hydrate")
