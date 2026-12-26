@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionLastListAt=0, activeView="all";
+let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 function renderDispatchHealth(snapshot){
  const node=$("commands-redeems-dispatch-health");if(!node)return;
