@@ -1559,8 +1559,8 @@ class TwitchEventSubWebSocketClient:
                 raise ValueError("file_too_large")
             document = json.loads(raw.decode("utf-8"))
             records = document.get("records") if isinstance(document, dict) else None
-            if (not isinstance(document, dict) or document.get("schema_version") != 1
-                    or not isinstance(records, list) or len(records) > 64):
+            schema_version = document.get("schema_version") if isinstance(document, dict) else None
+            if (schema_version not in {1, 2} or not isinstance(records, list) or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
             for item in records:
@@ -1573,9 +1573,25 @@ class TwitchEventSubWebSocketClient:
                         or category not in {"authorization", "connection", "recovered", "lifecycle", "transport", "state_change"}):
                     raise ValueError("invalid_record")
                 validated.append({"at": timestamp, "from": previous, "to": current, "category": category})
+            transition_count = document.get("transition_count", len(validated))
+            if isinstance(transition_count, bool) or not isinstance(transition_count, int) or transition_count < 0:
+                raise ValueError("invalid_document")
+            metrics = document.get("notification_metrics", {}) if schema_version >= 2 else {}
+            if not isinstance(metrics, dict):
+                raise ValueError("invalid_document")
+            metric_names = ("admitted", "rejected", "callback_errors", "duplicates_suppressed")
+            loaded_metrics = {}
+            for name in metric_names:
+                value = metrics.get(name, 0)
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 2**31 - 1:
+                    raise ValueError("invalid_document")
+                loaded_metrics[name] = value
             self._connection_history = validated
-            self._connection_transition_count = max(0, min(
-                int(document.get("transition_count", len(validated))), 2**31 - 1))
+            self._connection_transition_count = min(transition_count, 2**31 - 1)
+            self._notification_admitted = loaded_metrics["admitted"]
+            self._notification_rejected = loaded_metrics["rejected"]
+            self._notification_callback_errors = loaded_metrics["callback_errors"]
+            self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
             self._connection_history_storage_status = "healthy"
             self._connection_history_storage_error = ""
         except FileNotFoundError:
@@ -1598,9 +1614,15 @@ class TwitchEventSubWebSocketClient:
             if path.is_symlink():
                 raise ValueError("unsafe_file")
             document = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "transition_count": self._connection_transition_count,
                 "records": self._connection_history[-64:],
+                "notification_metrics": {
+                    "admitted": self._notification_admitted,
+                    "rejected": self._notification_rejected,
+                    "callback_errors": self._notification_callback_errors,
+                    "duplicates_suppressed": self._notification_duplicate_count,
+                },
             }
             encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
             if len(encoded) > 65536:
@@ -2222,6 +2244,7 @@ class TwitchEventSubWebSocketClient:
                 if delivery_key in self._notification_delivery_ids:
                     self._notification_duplicate_count += 1
                     self._notification_delivery_ids.move_to_end(delivery_key)
+                    self._persist_connection_history()
                     return
                 try:
                     admitted = self.on_event(event)
@@ -2231,17 +2254,20 @@ class TwitchEventSubWebSocketClient:
                     # cannot recover this delivery and would amplify local overload.
                     self._notification_callback_errors += 1
                     self._notification_rejected += 1
+                    self._persist_connection_history()
                     return
                 if admitted is False:
                     # The bounded local queue explicitly rejected this event. Keep
                     # the healthy socket alive; the runtime owns overload reporting.
                     self._notification_rejected += 1
+                    self._persist_connection_history()
                     return
                 self._notification_admitted += 1
                 self._notification_delivery_ids[delivery_key] = None
                 self._notification_delivery_ids.move_to_end(delivery_key)
                 while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
                     self._notification_delivery_ids.popitem(last=False)
+                self._persist_connection_history()
                 return
         if kind == "revocation":
             subscription = _object(
