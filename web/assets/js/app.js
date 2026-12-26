@@ -6898,7 +6898,20 @@ void initialiseDashboardAccess();
       row.append(make("label","Lookup by"),source,make("label","Twitch login"),login,make("label","Twitch user ID"),userId,make("label","Output variable prefix"),output,
        make("p","Enter exactly one Twitch login or numeric user ID. Requires Native Twitch viewer lookup and valid application credentials; private account data is not requested."));
       readStepConfig=()=>({[source.value]:source.value==="login"?login.value.trim():userId.value.trim(),variable_name:output.value.trim()||"twitchUser"});
-     }else if(step.type==="twitch.channel.follow_age"){){
+     }else if(step.type==="twitch.channel.follow_age"){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";
+      const source=make("select");[["invoking_user","Invoking user"],["input_token","First input token"],["variable","Named execution variable"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;source.append(option)});source.value=step.config.target_source||"invoking_user";
+      const targetVariable=make("input");targetVariable.maxLength=64;targetVariable.value=step.config.target_variable||"targetUser";
+      const output=make("input");output.maxLength=48;output.value=step.config.variable_name||"followAge";
+      const targetLabel=make("label","Target variable name");targetLabel.hidden=source.value!=="variable";targetVariable.hidden=source.value!=="variable";
+      source.addEventListener("change",()=>{targetLabel.hidden=targetVariable.hidden=source.value!=="variable"});
+      row.append(make("label","Broadcaster ID (blank uses action broadcaster_id/channel_id)"),broadcaster,
+       make("label","Target source"),source,targetLabel,targetVariable,
+       make("label","Output variable prefix"),output,
+       make("p","The first input token accepts a Twitch login or numeric user ID. Invoking user uses the verified event actor. Requires the connected broadcaster grant with moderator:read:followers."));
+      readStepConfig=()=>({...(broadcaster.value.trim()?{broadcaster_id:broadcaster.value.trim()}:{}),
+       target_source:source.value,target_variable:targetVariable.value.trim()||"targetUser",variable_name:output.value.trim()||"followAge"});
+     }else if(step.type==="moderation.ban"){
       const reason=make("textarea");reason.maxLength=500;reason.value=step.config.reason||"";reason.setAttribute("aria-label","Permanent ban reason");
       row.append(make("label","Reason (optional)"),reason);
       const confirmed=make("input");confirmed.type="checkbox";confirmed.checked=step.config.operator_confirmed===true;
