@@ -15,6 +15,7 @@ from typing import Any
 SCHEMA_VERSION = 1
 MAX_RECORDS = 2000
 MAX_BYTES = 2 * 1024 * 1024
+MAX_REVISION = (1 << 63) - 1
 _ALLOWED_OUTCOMES = {"admitted", "dispatched_to_handler", "output_blocked", "suppressed", "handler_failed",
                      "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "queue_full",
                      "duplicate", "invalid_profile", "unmatched_or_ambiguous"}
@@ -101,11 +102,19 @@ class CommandRedeemHistoryStore:
                 raise ValueError("Command/redeem history exceeds the maximum size.")
         finally:
             os.close(fd)
-        value = json.loads(raw.decode("utf-8"))
+        def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            result: dict[str, Any] = {}
+            for key, item in pairs:
+                if key in result:
+                    raise ValueError("Command/redeem history contains duplicate JSON keys.")
+                result[key] = item
+            return result
+
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
         retention_limit = value.get("retention_limit", self.max_records) if isinstance(value, dict) else None
         if (type(value) is not dict or type(value.get("schema_version")) is not int
                 or value.get("schema_version") != SCHEMA_VERSION
-                or type(value.get("revision")) is not int or value["revision"] < 0
+                or type(value.get("revision")) is not int or not 0 <= value["revision"] <= MAX_REVISION
                 or type(retention_limit) is not int
                 or not 1 <= retention_limit <= self._max_records_cap
                 or type(value.get("records")) is not list
@@ -144,20 +153,27 @@ class CommandRedeemHistoryStore:
         try:
             if hasattr(os, "fchmod"):
                 os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as stream:
+            stream = os.fdopen(fd, "wb")
+            fd = -1  # Ownership transferred to the stream.
+            with stream:
                 stream.write(encoded)
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
-            try:
+            # Do not report a durable history mutation until the directory
+            # entry itself is synced; a crash could otherwise roll back rename.
+            if os.name == "posix":
                 directory_fd = os.open(self.path.parent, os.O_RDONLY)
                 try:
                     os.fsync(directory_fd)
                 finally:
                     os.close(directory_fd)
-            except OSError:
-                pass
         except Exception:
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             try:
                 os.unlink(temporary)
             except OSError:
@@ -184,6 +200,8 @@ class CommandRedeemHistoryStore:
         }
         with self._guard():
             document = self._read()
+            if document["revision"] >= MAX_REVISION:
+                raise OverflowError("Command/redeem history revision is exhausted.")
             document["records"].append(record)
             document["records"] = document["records"][-self.max_records:]
             document["retention_limit"] = self.max_records
@@ -227,6 +245,8 @@ class CommandRedeemHistoryStore:
                 raise RuntimeError("History changed; refresh before changing retention.")
             removed = max(0, len(document["records"]) - limit)
             document["records"] = document["records"][-limit:]
+            if document["revision"] >= MAX_REVISION:
+                raise OverflowError("Command/redeem history revision is exhausted.")
             document["retention_limit"] = limit
             self.max_records = limit
             document["revision"] += 1
@@ -253,6 +273,8 @@ class CommandRedeemHistoryStore:
                                        if item["profile_id"] != profile_id]
             removed = before - len(document["records"])
             if removed:
+                if document["revision"] >= MAX_REVISION:
+                    raise OverflowError("Command/redeem history revision is exhausted.")
                 document["revision"] += 1
                 self._write(document)
             return {"revision": document["revision"], "removed": removed,
