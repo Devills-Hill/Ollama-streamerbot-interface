@@ -193,7 +193,7 @@ class NativeActionFileWatcherScheduler:
         allowed = {"event_id", "action_id", "trigger_id", "event_type", "path", "file_path",
                    "change_type", "status", "job_id", "created_at_ns", "reviewed_at_ns"}
         for record in document["records"]:
-            if not isinstance(record, dict) or set(record) not in {frozenset(allowed), frozenset(allowed - {"reviewed_at_ns"})}:
+            if not isinstance(record, dict) or frozenset(record) not in {frozenset(allowed), frozenset(allowed - {"reviewed_at_ns"})}:
                 raise ValueError("Watcher delivery outbox record schema is invalid.")
             record.setdefault("reviewed_at_ns", None)
             if (not isinstance(record["event_id"], str)
