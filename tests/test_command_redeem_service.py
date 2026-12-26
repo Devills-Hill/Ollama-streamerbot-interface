@@ -677,6 +677,35 @@ class NativeDispatchServiceTests(unittest.TestCase):
                          (True, "dispatched_to_handler"))
         self.assertEqual(received[0].profile["id"], "command:hello")
 
+    def test_reward_status_sync_rejects_malformed_runtime_generation_before_storage(self):
+        class StatusStore:
+            def __init__(self):
+                self.calls = 0
+
+            def apply_update(self, **_kwargs):
+                self.calls += 1
+                return "applied"
+
+        service = NativeDispatchService()
+        store = StatusStore()
+        base = {
+            "channel": "12345",
+            "provider_redemption_id": "redemption-1",
+            "status": "FULFILLED",
+        }
+        for generation in (True, -1, 2_147_483_648, "7"):
+            with self.subTest(generation=generation):
+                self.assertEqual(service.sync_twitch_reward_status(
+                    "status-delivery", {"id": "42000"},
+                    {**base, "runtime_generation": generation}, store),
+                    (False, "invalid_runtime_generation"))
+        self.assertEqual(store.calls, 0)
+        self.assertEqual(service.sync_twitch_reward_status(
+            "status-delivery-valid", {"id": "42000"},
+            {**base, "runtime_generation": 7}, store),
+            (True, "status_synchronized"))
+        self.assertEqual(store.calls, 1)
+
     def test_invalid_profile_and_kind_mismatch_never_enqueue(self):
         service = NativeDispatchService()
         self.assertEqual(service.submit("delivery-1", {"bad": True}, {})[1],
