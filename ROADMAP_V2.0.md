@@ -5362,3 +5362,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Immediate Twitch redemption recovery on startup
 - The reconciliation worker now performs its first bounded Helix sync immediately after provider startup, recovering missed redemption status changes without waiting for the normal polling interval.
 - Subsequent runs retain the configured interval; added a focused worker lifecycle regression test. Tests not run.
+
+
+## 2026-12-26 — Twitch EventSub retry API outcomes
+- Manual required-chat recovery now returns HTTP 409 when chat is not currently unavailable, and HTTP 503 when the active provider cannot schedule recovery, rather than reporting these states as a successful request.
+- Added a focused API contract regression test. Tests not run.
