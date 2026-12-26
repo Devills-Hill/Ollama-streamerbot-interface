@@ -41,11 +41,6 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
             flags = shlex.split(flag_text, comments=True)
         except ValueError:
             continue
-        # A --from source belongs to another build stage/image, not this build
-        # context. Treating it as local can mask an omitted startup module.
-        if any(token == "--from" or token.startswith("--from=") for token in flags):
-            continue
-
         json_operands = None
         if json_start >= 0:
             try:
@@ -58,6 +53,9 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
                 if not isinstance(parsed_operands, list) or len(parsed_operands) < 2 or any(
                     not isinstance(item, str) for item in parsed_operands
                 ):
+                    continue
+                # JSON-form COPY options are the prefix before the array.
+                if any(token == "--from" or token.startswith("--from=") for token in flags):
                     continue
                 json_operands = parsed_operands
 
@@ -72,13 +70,19 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
             # from the operand list. Preserve legitimate source names beginning
             # with "--" after the option prefix has ended.
             option_index = 0
+            cross_stage = False
             while option_index < len(tokens) and tokens[option_index].startswith("--"):
                 option = tokens[option_index]
                 if option == "--from":
                     # The value is a separate token in this spelling.
+                    cross_stage = True
                     option_index += 2
                     continue
+                if option.startswith("--from="):
+                    cross_stage = True
                 option_index += 1
+            if cross_stage:
+                continue
             operands = tokens[option_index:]
         for source in operands[:-1]:
             normalized = str(PurePosixPath(source))
