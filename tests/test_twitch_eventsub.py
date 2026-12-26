@@ -4199,6 +4199,23 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         })
         self.assertTrue(client._required_chat_retry_due(10.0))
 
+    def test_stale_optional_setup_does_not_register_or_execute_contracts(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_generation = 3
+        called = []
+        client._subscribe_optional(
+            "stale_family", lambda **kwargs: called.append(True), {},
+            desired_specs=[{"type": "channel.follow", "version": "2", "condition": {}}],
+            reconciliation_client=object(), expected_session_generation=2,
+            session_id="old-session",
+        )
+        self.assertEqual(called, [])
+        self.assertNotIn("stale_family", client._optional_subscription_specs)
+        self.assertNotIn("stale_family", client.optional_subscription_status)
+
     def test_subscribe_publishes_generation_and_session_before_provider_work(self):
         observed = []
         class BlockingSubscriptionClient:
