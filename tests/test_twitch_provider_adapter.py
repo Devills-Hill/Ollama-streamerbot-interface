@@ -815,3 +815,40 @@ class NativeTwitchChatHttpDeliveryClassificationTests(unittest.TestCase):
         self.assertIn("rate limit", result.detail)
         session.post.assert_called_once()
         self.assertTrue(response.closed)
+
+
+class NativeTwitchEventAccountBoundaryTests(unittest.TestCase):
+    def test_adapter_rejects_events_without_exact_verified_account_identity(self):
+        received = []
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, "twitch_credentials.json").write_text(
+                '{"client_id":"fixture","client_secret":"secret"}')
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=received.append, oauth_client=FakeOAuth(),
+                websocket_client=FakeSocket(),
+            )
+            valid = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                channel_id="channel-1", account_id="channel-1",
+                data={"broadcaster_user_id":"channel-1"},
+            )
+            missing_account = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                channel_id="channel-1", data={"broadcaster_user_id":"channel-1"},
+            )
+            other_account = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                channel_id="channel-1", account_id="channel-2",
+                data={"broadcaster_user_id":"channel-1"},
+            )
+            other_channel = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                channel_id="channel-2", account_id="channel-1",
+                data={"broadcaster_user_id":"channel-1"},
+            )
+            adapter._receive_normalized_event(missing_account)
+            adapter._receive_normalized_event(other_account)
+            adapter._receive_normalized_event(other_channel)
+            adapter._receive_normalized_event(valid)
+        self.assertEqual(received, [valid])
