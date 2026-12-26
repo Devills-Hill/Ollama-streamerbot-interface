@@ -641,7 +641,30 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                         pass
                                     if created:
                                         os.fsync(parent_fd)
+                                    # Bind the opened staging directory to the
+                                    # no-follow entry observed through its parent.
+                                    # O_DIRECTORY|O_NOFOLLOW prevents symlink traversal;
+                                    # this identity comparison also rejects a directory
+                                    # swapped between the stat and open operations.
+                                    component_stat = os.stat(
+                                        component, dir_fd=parent_fd, follow_symlinks=False,
+                                    )
+                                    if not stat.S_ISDIR(component_stat.st_mode):
+                                        raise RuntimeError(
+                                            "A staged restore parent is not a real directory."
+                                        )
                                     child_fd = os.open(component, directory_flags, dir_fd=parent_fd)
+                                    try:
+                                        opened_child = os.fstat(child_fd)
+                                        if (not stat.S_ISDIR(opened_child.st_mode)
+                                                or (opened_child.st_dev, opened_child.st_ino)
+                                                != (component_stat.st_dev, component_stat.st_ino)):
+                                            raise RuntimeError(
+                                                "A staged restore parent changed while being opened."
+                                            )
+                                    except Exception:
+                                        os.close(child_fd)
+                                        raise
                                     if owned_parent_fd:
                                         os.close(parent_fd)
                                     parent_fd = child_fd
