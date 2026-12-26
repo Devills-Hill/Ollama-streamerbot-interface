@@ -38,21 +38,21 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "Dockerfile").write_text(
-                "FROM python:3.12-slim\\n"
-                "COPY \\\\n"
-                "  webapp.py helper.py transitive_dependency.py /app/\\n",
+                "FROM python:3.12-slim\n"
+                "COPY \\\n"
+                "  webapp.py helper.py transitive_dependency.py /app/\n",
                 encoding="utf-8",
             )
             (root / "webapp.py").write_text(
-                "from helper import run\\n",
+                "from helper import run\n",
                 encoding="utf-8",
             )
             (root / "helper.py").write_text(
-                "import transitive_dependency\\n",
+                "import transitive_dependency\n",
                 encoding="utf-8",
             )
             (root / "transitive_dependency.py").write_text(
-                "VALUE = 1\\n",
+                "VALUE = 1\n",
                 encoding="utf-8",
             )
 
@@ -205,6 +205,21 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             (root / "--helper.py").write_text("VALUE = 1\n", encoding="utf-8")
 
             self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
+
+    def test_preserves_from_named_source_after_copy_operands_begin(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\n"
+                "COPY webapp.py --from /app/\n",
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text("import helper\n", encoding="utf-8")
+            (root / "--from").write_text("VALUE = 1\n", encoding="utf-8")
+            (root / "helper.py").write_text("VALUE = 2\n", encoding="utf-8")
+
+            self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
+
 
     def test_accepts_bracket_glob_shell_copy_source(self):
         with tempfile.TemporaryDirectory() as temporary:
