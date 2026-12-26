@@ -111,6 +111,16 @@ class ExecutionVariableScopeTests(unittest.TestCase):
         self.assertFalse(child.delete("temporary"))
         self.assertEqual(parent.lookup("shared").value, "parent")
 
+    def test_clear_current_removes_only_newest_argument_frame(self):
+        stack = ExecutionArgumentStack({"shared": "parent", "inherited": 3})
+        stack.push({"shared": "child", "temporary": True})
+        self.assertEqual(stack.clear_current(), 2)
+        self.assertEqual(stack.lookup("shared").value, "parent")
+        self.assertEqual(stack.lookup("inherited").value, 3)
+        self.assertFalse(stack.lookup("temporary").found)
+        self.assertEqual(stack.clear_current(), 0)
+        self.assertEqual(stack.snapshot(), {"shared": "parent", "inherited": 3})
+
     def test_delete_validates_names(self):
         scope = ExecutionVariableScope({"value": 1})
         with self.assertRaises(ValueError):
