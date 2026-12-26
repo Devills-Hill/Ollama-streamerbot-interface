@@ -377,6 +377,45 @@ def test_obs_manager_reports_client_factory_failure_and_clears_on_recovery():
 
 
 
+def test_obs_connection_id_requires_bounded_printable_ascii():
+    import pytest
+
+    from obs_event_client import OBSConnectionManager
+
+    invalid = ["", "   ", "obs\\nmain", "obs\\x00main", "obs-é", "x" * 129]
+    for connection_id in invalid:
+        with pytest.raises(ValueError):
+            OBSWebSocketEventClient(
+                "localhost", 4455, "", connection_id=connection_id,
+                on_event=lambda _event: None,
+            )
+
+    created = []
+    class FakeClient:
+        def __init__(self, host, port, password, **kwargs):
+            created.append(kwargs["connection_id"])
+        def start(self):
+            pass
+        def stop(self, timeout=5.0):
+            pass
+        @property
+        def state(self):
+            return "connecting"
+        @property
+        def generation(self):
+            return 0
+
+    manager = OBSConnectionManager(
+        on_event=lambda _event: None, client_factory=FakeClient,
+    )
+    with pytest.raises(ValueError):
+        manager.reconcile({"host": "localhost", "connection_id": "bad\\nname"})
+    assert created == []
+    assert manager.reconcile({"host": "localhost", "connection_id": "studio-obs"})
+    assert created == ["studio-obs"]
+    manager.stop()
+
+
 def test_obs_client_rejects_unsafe_host_and_non_callable_callbacks():
     import pytest
     from obs_event_client import OBSWebSocketEventClient
