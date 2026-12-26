@@ -2225,33 +2225,64 @@ class TwitchEventSubWebSocketClient:
         return result
 
     def _retry_unavailable_optional_subscriptions(self):
-        """Repair unavailable optional contracts on the current live session."""
+        """Repair unavailable optional contracts with bounded exponential backoff."""
         session_id = self._session_id
         if not session_id or self._stop.is_set():
             return
+        now = self._clock()
+        max_attempts = 5
         for name, registration in tuple(self._optional_subscription_specs.items()):
             if self._stop.is_set():
                 return
             client, specs = registration
             current = self.optional_subscription_status.get(name, {})
             event_states = current.get("events", {}) if isinstance(current, dict) else {}
-            failed = [
-                spec for spec in specs
-                if isinstance(event_states.get(spec.get("type")), dict)
-                and event_states[spec["type"]].get("status") == "unavailable"
-            ]
-            if not failed:
+            due = []
+            for spec in specs:
+                event_type = spec.get("type")
+                event_state = event_states.get(event_type)
+                if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
+                    continue
+                key = (name, event_type)
+                retry = self._optional_retry_state.setdefault(key, {
+                    "attempts": 0, "next_retry_at": now + 30.0, "status": "scheduled",
+                })
+                if retry.get("attempts", 0) >= max_attempts:
+                    retry["status"] = "exhausted"
+                    continue
+                if now >= retry.get("next_retry_at", now + 30.0):
+                    due.append(spec)
+            if not due:
                 continue
             before = dict(event_states)
             result = {}
             self._subscribe_optional(
-                name, None, result, desired_specs=failed,
+                name, None, result, desired_specs=due,
                 reconciliation_client=client, session_id=session_id,
             )
             repaired = result.get(name, {})
             merged = dict(before)
             if isinstance(repaired, dict):
                 merged.update(repaired)
+            completed_at = self._clock()
+            for spec in due:
+                event_type = spec["type"]
+                key = (name, event_type)
+                outcome = merged.get(event_type, {})
+                if isinstance(outcome, dict) and outcome.get("status") == "enabled":
+                    self._optional_retry_state.pop(key, None)
+                    continue
+                retry = self._optional_retry_state.setdefault(key, {
+                    "attempts": 0, "next_retry_at": completed_at, "status": "scheduled",
+                })
+                retry["attempts"] = min(max_attempts, retry.get("attempts", 0) + 1)
+                if retry["attempts"] >= max_attempts:
+                    retry["status"] = "exhausted"
+                    retry["next_retry_at"] = 0.0
+                else:
+                    delay = min(30.0 * (2 ** retry["attempts"]), 900.0)
+                    retry["status"] = "scheduled"
+                    retry["next_retry_at"] = completed_at + delay
             states = [item.get("status") for item in merged.values() if isinstance(item, dict)]
             family_status = (
                 "enabled" if states and all(state == "enabled" for state in states)
