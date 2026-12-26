@@ -1468,6 +1468,9 @@ class TwitchEventSubWebSocketClient:
         self.broadcaster_subscriptions_status = "not_configured"
         self.broadcaster_subscriptions_error = ""
         self.optional_subscription_status = {}
+        # Retain the desired optional contracts so a live session can repair
+        # only unavailable event types without rebuilding the WebSocket.
+        self._optional_subscription_specs = {}
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
@@ -1947,6 +1950,9 @@ class TwitchEventSubWebSocketClient:
         """Attempt one optional family, isolating permanent failures per event type."""
         if desired_specs is not None and callable(
                 getattr(reconciliation_client, "reconcile_subscriptions", None)):
+            self._optional_subscription_specs[name] = (
+                reconciliation_client, [dict(spec) for spec in desired_specs]
+            )
             value = {}
             reconcile = reconciliation_client.reconcile_subscriptions
             for index, desired in enumerate(desired_specs):
@@ -2216,14 +2222,62 @@ class TwitchEventSubWebSocketClient:
         self._session_id = session_id
         return result
 
+    def _retry_unavailable_optional_subscriptions(self):
+        """Repair unavailable optional contracts on the current live session."""
+        session_id = self._session_id
+        if not session_id or self._stop.is_set():
+            return
+        for name, registration in tuple(self._optional_subscription_specs.items()):
+            if self._stop.is_set():
+                return
+            client, specs = registration
+            current = self.optional_subscription_status.get(name, {})
+            failed = [
+                spec for spec in specs
+                if isinstance(current.get(spec.get("type")), dict)
+                and current[spec["type"]].get("status") == "unavailable"
+            ]
+            if not failed:
+                continue
+            before = dict(current)
+            result = {}
+            self._subscribe_optional(
+                name, None, result, desired_specs=failed,
+                reconciliation_client=client, session_id=session_id,
+            )
+            repaired = result.get(name, {})
+            merged = dict(before)
+            if isinstance(repaired, dict):
+                merged.update(repaired)
+            states = [item.get("status") for item in merged.values() if isinstance(item, dict)]
+            family_status = (
+                "enabled" if states and all(state == "enabled" for state in states)
+                else "partial" if any(state == "enabled" for state in states)
+                else "unavailable"
+            )
+            reasons = [
+                item.get("reason") for item in merged.values()
+                if isinstance(item, dict) and item.get("status") != "enabled"
+                and isinstance(item.get("reason"), str)
+            ]
+            self.optional_subscription_status[name] = {
+                "status": family_status, "reason": reasons[0] if reasons else "",
+            }
+            self.optional_subscription_status[name]["events"] = merged
+
     def _serve(self, sock):
         self._last_activity = self._clock()
+        next_optional_retry = self._clock() + 30.0
         while not self._stop.is_set():
-            if self._clock() - self._last_activity > self._keepalive_timeout:
+            now = self._clock()
+            if now - self._last_activity > self._keepalive_timeout:
                 raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
             frame = self._read_json(sock)
             if frame is not None:
                 self._handle_frame(frame)
+            elif now >= next_optional_retry:
+                self._retry_unavailable_optional_subscriptions()
+                next_optional_retry = self._clock() + 30.0
 
     def _run(self, on_status=None):
         self._worker_context.on_status = on_status or self.on_status
