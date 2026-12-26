@@ -1,3 +1,7 @@
+## 2026-12-26 — Native action delivery outcome diagnostics
+- Applied the same precise provider outcome classification to native action and command/redeem chat delivery, so their diagnostics distinguish rejection, retryable failure, permanent failure, and unknown outcomes.
+- Added focused regression coverage for all four non-sent statuses. Tests added but not executed.
+
 ## 2026-12-26 — Provider delivery failure classification
 - Runtime outbound diagnostics now preserve the provider's non-sent outcome category: rejected, retryable failure, permanent failure, and unknown outcome receive distinct safe reason codes.
 - Expanded focused regression coverage for the diagnostic reason allowlist. Tests added but not executed.
