@@ -1688,7 +1688,9 @@ class TwitchEventSubWebSocketClient:
 
     def _persist_connection_history(self):
         """Persist a consistent state snapshot atomically."""
-        with self._history_persistence_lock, self._status_lock:
+        # Lock order is status -> persistence everywhere; notification and
+        # lifecycle paths may persist while already holding the reentrant status lock.
+        with self._status_lock, self._history_persistence_lock:
             path = self._connection_history_path
             if path is None:
                 return
