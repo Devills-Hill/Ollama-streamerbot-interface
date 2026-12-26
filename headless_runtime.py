@@ -4209,6 +4209,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                    else self.get_twitch_user_profile(login=target))
         if profile is None:
             raise LookupError("The Twitch follow-age target could not be found.")
+        # Profile resolution is an integration boundary (settings/client lookup).
+        # Do not continue with a broadcaster adapter that was replaced meanwhile.
+        if not self._active_provider_adapter_is_current(adapter):
+            raise ConnectionError(
+                "The native Twitch provider changed during follow-age lookup; retry the request."
+            )
         relationship = adapter.get_follow_info(broadcaster_id, profile.user_id)
         if relationship is None:
             return {"is_following": False, "user_id": profile.user_id,
