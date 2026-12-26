@@ -3061,3 +3061,36 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
                             if item["action_id"] == "welcome-action")
             self.assertTrue(reviewed["acknowledged"])
             self.assertEqual(reviewed["acknowledged_at"], "2099-01-01T00:00:00Z")
+
+
+    def test_review_paginates_all_retained_interrupted_records_and_validates_bounds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "native_action_invocations.json"
+            records = []
+            for index in range(125):
+                stamp = f"2026-12-26T10:{index // 60:02d}:{index % 60:02d}Z"
+                records.append({
+                    "job_id": f"interrupted-{index:03d}", "action_id": f"action-{index:03d}",
+                    "queue_id": "default", "status": "interrupted",
+                    "created_at": stamp, "updated_at": stamp,
+                })
+            path.write_text(json.dumps({"schema_version": 1, "revision": 3, "records": records}),
+                            encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            first = journal.interrupted_review_snapshot(page=1, page_size=50)
+            second = journal.interrupted_review_snapshot(page=2, page_size=50)
+            third = journal.interrupted_review_snapshot(page=3, page_size=50)
+            self.assertEqual([len(first["records"]), len(second["records"]), len(third["records"])],
+                             [50, 50, 25])
+            self.assertEqual(first["total"], 125)
+            self.assertTrue(first["has_more"])
+            self.assertTrue(second["has_more"])
+            self.assertFalse(third["has_more"])
+            references = [item["reference"] for page in (first, second, third) for item in page["records"]]
+            self.assertEqual(len(references), len(set(references)))
+            self.assertEqual(len(references), 125)
+            for page, page_size in ((0, 50), (True, 50), (1, 0), (1, 101), (1, True)):
+                with self.assertRaises(ValueError):
+                    journal.interrupted_review_snapshot(page=page, page_size=page_size)
