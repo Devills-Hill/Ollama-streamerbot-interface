@@ -1168,3 +1168,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 - Recovery streak aggregates now surface success/failure counts and average, median, minimum, and maximum duration metrics per family/event group.
 
 - EventSub recovery diagnostics now visualise timestamped outcomes as success-rate trends and attempt-volume buckets; chart data follows active date-range and provenance filters.
+
+
+**2026-12-26 EventSub recovery trend controls:** Added a persistent-in-view metric selector for success rate, failure rate and average valid recovery duration. The chart retains attempt-volume context and omits buckets without valid samples.
