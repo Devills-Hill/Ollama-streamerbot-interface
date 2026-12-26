@@ -8179,7 +8179,11 @@ This overwrites saved policies with the live scheduler values. The running sched
       const row=document.createElement("p");row.className="muted";
       row.textContent="Event "+String(archived.idempotency_key||"").slice(0,32)+"… · "+archived.status+(archived.archived_status?" (archived "+archived.archived_status+")":"")+" · action "+archived.action_id+" · job "+archived.job_id+" · created "+archived.created_at;
       archiveHistorySection.append(row);
-      if(archived.archived_status==="pending"||archived.archived_status==="running"){
+      if(archived.operator_assessment&&typeof archived.operator_assessment==="object"){
+       const priorAssessment=document.createElement("p");priorAssessment.className="muted";
+       priorAssessment.textContent="Previously assessed: "+String(archived.operator_assessment.assessment||"unknown")+" · audit sequence "+String(archived.operator_assessment.audit_sequence||"unknown")+" · "+String(archived.operator_assessment.recorded_at||"timestamp unavailable")+". Operator assertion; not independently verified. A new assessment is not offered for this identity.";
+       archiveHistorySection.append(priorAssessment);
+      }else if(archived.archived_status==="pending"||archived.archived_status==="running"){
        const assessmentControls=document.createElement("div");assessmentControls.style.display="flex";assessmentControls.style.gap="8px";assessmentControls.style.alignItems="center";assessmentControls.style.flexWrap="wrap";
        const assessmentSelect=document.createElement("select");
        for(const [value,label] of [["outcome_unknown","Outcome still unknown"],["operator_reports_completed","Operator reports completed"],["operator_reports_not_executed","Operator reports not executed"]]){
