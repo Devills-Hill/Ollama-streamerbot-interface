@@ -40,6 +40,8 @@ class NativeActionFileTailScheduler:
         self.poll_seconds = float(poll_seconds)
         self._lock = threading.RLock()
         self._tick_lock = threading.Lock()
+        # Serializes the final generation check with queue admission and Stop.
+        self._admission_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._safety_check: Callable[[], bool] | None = None
@@ -276,7 +278,15 @@ class NativeActionFileTailScheduler:
                                 "file_line_number": state["line_number"] + 1,
                             })
                             try:
-                                self.submit(action_id, safety_check=tail_safety, context=context)
+                                # Stop cannot retire this generation between the
+                                # final check and insertion into the runtime queue.
+                                with self._admission_lock:
+                                    with self._lock:
+                                        current = (generation == self._generation
+                                                   and not self._stop.is_set())
+                                    if not current:
+                                        break
+                                    self.submit(action_id, safety_check=tail_safety, context=context)
                             except BaseException:
                                 # Keep this line and subsequent lines pending;
                                 # queue pressure must not silently lose events.
@@ -304,9 +314,10 @@ class NativeActionFileTailScheduler:
             raise ValueError("File-tail shutdown timeout must be a finite non-negative number.")
         if timeout < 0:
             raise ValueError("File-tail shutdown timeout must be a finite non-negative number.")
-        with self._lock:
-            thread = self._thread
-            self._stop.set()
+        with self._admission_lock:
+            with self._lock:
+                thread = self._thread
+                self._stop.set()
         if thread and thread is not threading.current_thread():
             thread.join(max(0.0, min(timeout, 5.0)))
         stopped = not thread or not thread.is_alive()
