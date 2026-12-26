@@ -949,7 +949,9 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             self.assertEqual(first, second)
             self.assertEqual(first[0]["id"], "reward-1")
             self.assertEqual(get.call_count, 1)
-            self.assertEqual(get.call_args.kwargs["params"], {"broadcaster_id": "channel-1"})
+            self.assertEqual(get.call_args.kwargs["params"], {
+                "broadcaster_id": "channel-1", "only_manageable_rewards": "true", "first": 50,
+            })
             self.assertTrue(response.closed)
 
     def test_reward_discovery_rejects_duplicate_or_malformed_reward_ids(self):
