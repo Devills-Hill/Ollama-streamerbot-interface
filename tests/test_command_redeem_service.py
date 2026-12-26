@@ -1045,6 +1045,21 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(diagnostics["history_status"], "disabled")
         self.assertEqual(diagnostics["dedupe_status"], "degraded")
 
+
+    def test_queue_pressure_and_drop_metrics_are_exposed_in_diagnostics(self):
+        service = NativeDispatchService(queue_size=1)
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "metrics-queued", profile, {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.submit(
+            "metrics-dropped", profile, {"kind": "command"}), (False, "queue_full"))
+        snapshot = service.diagnostics_snapshot()
+        self.assertEqual(snapshot["queue_depth"], 1)
+        self.assertEqual(snapshot["queue_capacity"], 1)
+        self.assertEqual(snapshot["queue_dropped"], 1)
+        self.assertNotIn("metrics-queued", repr(snapshot))
+        self.assertNotIn("metrics-dropped", repr(snapshot))
+
     def test_dispatch_persistence_readiness_warnings_fail_closed(self):
         from command_redeem_service import dispatch_persistence_warnings
 
