@@ -276,25 +276,41 @@ def create_backup(data_dir: Path) -> dict:
                     except OSError as error:
                         raise ValueError("An application-data file became unavailable or unsafe during backup.") from error
                     try:
-                        if not stat.S_ISREG(os.fstat(source_descriptor).st_mode):
+                        source_stat = os.fstat(source_descriptor)
+                        if not stat.S_ISREG(source_stat.st_mode):
                             raise ValueError("An application-data backup source must be a regular file.")
                         with os.fdopen(source_descriptor, "rb") as stream:
                             source_descriptor = -1
                             info = archive.gettarinfo(str(path), arcname=relative, fileobj=stream)
-                            if not info.isfile() or info.size != expected_size:
+                            if not info.isfile() or info.size != expected_size or info.size != source_stat.st_size:
                                 raise ValueError("An application-data file changed while the backup was being prepared.")
                             info.mode = 0o600
 
                             class HashingReader:
                                 def __init__(self, source):
                                     self.source = source
+                                    self.bytes_read = 0
 
                                 def read(self, size=-1):
                                     chunk = self.source.read(size)
                                     digest.update(chunk)
+                                    self.bytes_read += len(chunk)
                                     return chunk
 
-                            archive.addfile(info, HashingReader(stream))
+                            hashing_reader = HashingReader(stream)
+                            archive.addfile(info, hashing_reader)
+                            final_source_stat = os.fstat(stream.fileno())
+                            source_identity_before = (
+                                source_stat.st_dev, source_stat.st_ino, source_stat.st_mode,
+                                source_stat.st_size, source_stat.st_mtime_ns, source_stat.st_ctime_ns,
+                            )
+                            source_identity_after = (
+                                final_source_stat.st_dev, final_source_stat.st_ino, final_source_stat.st_mode,
+                                final_source_stat.st_size, final_source_stat.st_mtime_ns, final_source_stat.st_ctime_ns,
+                            )
+                            if (hashing_reader.bytes_read != expected_size
+                                    or source_identity_before != source_identity_after):
+                                raise ValueError("An application-data file changed while its backup copy was being read.")
                     finally:
                         if source_descriptor >= 0:
                             os.close(source_descriptor)
