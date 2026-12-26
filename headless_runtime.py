@@ -595,6 +595,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "recent_logs": list(self._logs[-30:]),
                     "recent_activity": [dict(item) for item in self._activity[-80:]],
             }
+        try:
+            # Keep OBS transport health in the same bounded runtime snapshot
+            # consumed by the dashboard and diagnostics endpoints.
+            snapshot["obs_event_transport"] = self.obs_connection_manager.snapshot()
+        except BaseException as exc:
+            snapshot["obs_event_transport"] = {
+                "configured": False,
+                "state": "unavailable",
+                "generation": 0,
+                "last_error": type(exc).__name__[:80],
+            }
         snapshot["provider_registry"] = list(self.provider_registry.health_snapshot())
         snapshot["provider_capabilities"] = list(self.provider_registry.capability_snapshot())
         with self._lock:
