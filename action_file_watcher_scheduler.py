@@ -144,8 +144,10 @@ class NativeActionFileWatcherScheduler:
                     return
                 with os.scandir(dir_fd) as entries:
                     for entry in entries:
-                        if self._stop.is_set() or len(result) >= self.MAX_ENTRIES:
+                        if self._stop.is_set():
                             return
+                        if len(result) >= self.MAX_ENTRIES:
+                            raise ValueError("Watcher scan exceeded its entry limit.")
                         name = entry.name
                         if name in {".", ".."} or "/" in name or "\x00" in name:
                             continue
