@@ -4969,3 +4969,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub import scope dialog UX:** Selective family/event/outcome chooser uses accessible labelled dialog semantics, grouped fieldsets, live validation, predictable focus, Escape cancellation, responsive checkbox grids and touch-friendly bulk-selection controls.
+
+
+- EventSub recovery JSON import now reports validation failures, successful merge/replace counts, duplicate skips, retention trimming and browser-storage fallback through an accessible dashboard-native status notice instead of a browser alert.
