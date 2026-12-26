@@ -6216,3 +6216,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Event-roll cache permission setup cleanup
 - Removed a duplicate file-mode syscall during atomic event-roll cache writes; the temporary file is still set to owner-only permissions before data is written. Added a focused regression asserting exactly one permission-setting call. Test added; not executed.
+
+
+## 2026-12-26 — Cross-platform event-roll cache durability
+- Kept temporary-file flush/fsync and atomic replacement on all platforms, while limiting parent-directory fsync to POSIX where directory descriptors support it. This prevents successful Windows replacements from being reported as failed due to unsupported directory opens. Added a focused Windows-path regression. Test added; not executed.
