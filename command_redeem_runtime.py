@@ -207,7 +207,7 @@ class DispatchGate:
                 if user_last is not None and timestamp - user_last[0] < per_user:
                     return False, "per_user_cooldown"
             events = self._profile_events.get(profile_key, ())
-            recent = sum(1 for stamp, _ in events if 0 <= timestamp - stamp < 60)
+            # Match reserve(): a future-dated retained event (for example\n            # after a wall-clock/test-clock rollback) still occupies capacity.\n            # Inspection must never claim eligibility when admission will deny.\n            recent = sum(1 for stamp, _ in events if timestamp - stamp < 60)
             if recent >= limit:
                 return False, "rate_limit"
         return True, "eligible"
