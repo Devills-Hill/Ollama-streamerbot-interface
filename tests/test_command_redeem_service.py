@@ -1,0 +1,754 @@
+"""Tests for fail-closed native dispatch service orchestration."""
+import unittest
+import tempfile
+import threading
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+from command_redeem_profiles import EventRollStore
+from command_redeem_service import NativeDispatchService
+from command_redeem_history import CommandRedeemHistoryStore
+from command_redeem_dedupe import DurableDispatchDedupeStore
+
+
+def valid_profile(**updates):
+    value = {
+        "schema_version": 1, "id": "command:hello", "kind": "command",
+        "display_name": "!hello", "enabled": True, "mode": "fixed_template",
+        "template": "Hello!", "cooldown_seconds": 0,
+        "per_user_cooldown_seconds": 0, "rate_limit_per_minute": 3,
+        "permission": "everyone", "random_values": [],
+    }
+    value.update(updates)
+    return value
+
+
+class NativeDispatchServiceTests(unittest.TestCase):
+    def test_durable_delivery_claim_suppresses_replay_after_service_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dedupe.json"
+            first = NativeDispatchService(
+                dedupe_store=DurableDispatchDedupeStore(path))
+            self.assertEqual(first.submit(
+                "durable-event", valid_profile(), {"kind": "command"}),
+                (True, "queued"))
+            received = []
+            self.assertEqual(first.run_one(received.append),
+                             (True, "dispatched_to_handler"))
+
+            restarted = NativeDispatchService(
+                dedupe_store=DurableDispatchDedupeStore(path))
+            self.assertEqual(restarted.submit(
+                "durable-event", valid_profile(), {"kind": "command"}),
+                (False, "duplicate"))
+            self.assertEqual(restarted.queue.size, 0)
+
+    def test_delivery_identity_rejects_non_utf8_surrogates_before_dedupe(self):
+        class RecordingStore:
+            def __init__(self):
+                self.claims = []
+
+            def claim(self, event_id):
+                self.claims.append(event_id)
+                return True
+
+        store = RecordingStore()
+        service = NativeDispatchService(dedupe_store=store)
+        self.assertEqual(service.submit(
+            "invalid-\\ud800-delivery", valid_profile(), {"kind": "command"}),
+            (False, "delivery_identity_missing"))
+        self.assertEqual(store.claims, [])
+        self.assertEqual(service.queue.size, 0)
+
+    def test_context_with_unpaired_surrogate_is_rejected_without_exception(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit(
+            "valid-delivery", valid_profile(),
+            {"kind": "command", "input": "\\ud800"}),
+            (False, "invalid_context"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_durable_dedupe_read_failure_prevents_queue_admission(self):
+        class BrokenStore:
+            def claim(self, event_id):
+                raise OSError("storage unavailable")
+
+        service = NativeDispatchService(dedupe_store=BrokenStore())
+        self.assertEqual(service.submit(
+            "unavailable-event", valid_profile(), {"kind": "command"}),
+            (False, "durable_dedupe_unavailable"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_queue_full_releases_durable_claim_for_safe_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            service = NativeDispatchService(queue_size=1, dedupe_store=store)
+            self.assertEqual(service.submit(
+                "first-event", valid_profile(), {"kind": "command"}),
+                (True, "queued"))
+            self.assertEqual(service.submit(
+                "second-event", valid_profile(), {"kind": "command"}),
+                (False, "queue_full"))
+            self.assertTrue(store.claim("second-event"))
+
+    def test_command_event_resolves_catalog_profile_and_enters_native_queue(self):
+        service = NativeDispatchService()
+        event = {
+            "id": "provider-command-id", "command": "!hello", "message": "world",
+            "user": {"id": "viewer-7", "name": "viewer", "display": "Viewer"},
+        }
+        catalog = [{"id": "provider-command-id", "name": "!hello"}]
+        profiles = [valid_profile(id="streamerbot:command:provider-command-id")]
+        self.assertEqual(service.submit_command_event(
+            "eventsub-delivery-7", event, catalog, profiles), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].profile["id"], "streamerbot:command:provider-command-id")
+        self.assertEqual(received[0].context["user_id"], "viewer-7")
+        self.assertEqual(received[0].context["input"], "world")
+        self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-delivery-7")
+
+    def test_command_event_never_uses_resource_id_as_delivery_identity(self):
+        service = NativeDispatchService()
+        event = {"id": "provider-command-id", "command": "!hello"}
+        catalog = [{"id": "provider-command-id", "name": "!hello"}]
+        profiles = [valid_profile(id="streamerbot:command:provider-command-id")]
+        self.assertEqual(service.submit_command_event(
+            "", event, catalog, profiles), (False, "delivery_identity_missing"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_command_event_rejects_unmatched_or_ambiguous_catalog_without_queueing(self):
+        service = NativeDispatchService()
+        event = {"id": "provider-command-id", "command": "!hello"}
+        catalog = [
+            {"id": "provider-command-id", "name": "!hello"},
+            {"id": "other-id", "name": "!hello"},
+        ]
+        profiles = [valid_profile(id="streamerbot:command:provider-command-id")]
+        self.assertEqual(service.submit_command_event(
+            "delivery-unique", event, catalog, profiles),
+            (False, "unmatched_or_ambiguous"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_managed_workers_dispatch_admitted_events_and_stop_cleanly(self):
+        service = NativeDispatchService()
+        received = []
+        completed = threading.Event()
+
+        def handler(envelope):
+            received.append(envelope)
+            completed.set()
+
+        self.assertEqual(service.start_workers(handler, workers=2), 2)
+        self.assertEqual(service.submit(
+            "worker-delivery", valid_profile(), {"kind": "command"}), (True, "queued"))
+        self.assertTrue(completed.wait(2))
+        self.assertTrue(service.stop_workers(timeout=2))
+        self.assertEqual(service.worker_count, 0)
+        self.assertEqual([item.provider_event_id for item in received], ["worker-delivery"])
+
+    def test_worker_shutdown_rejects_non_finite_and_invalid_timeouts(self):
+        service = NativeDispatchService()
+        for timeout in (True, -1, float("inf"), float("-inf"), float("nan"), "1"):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    service.stop_workers(timeout=timeout)
+
+    def test_worker_shutdown_clamps_large_finite_timeout(self):
+        service = NativeDispatchService()
+        self.assertTrue(service.stop_workers(timeout=10 ** 1000))
+
+    def test_worker_shutdown_fences_new_admissions_until_restart(self):
+        service = NativeDispatchService()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def handler(_envelope):
+            entered.set()
+            release.wait(2)
+
+        service.start_workers(handler)
+        self.assertEqual(service.submit(
+            "drain-fence-first", valid_profile(), {"kind": "command"}), (True, "queued"))
+        self.assertTrue(entered.wait(1))
+        stopped = []
+        stopper = threading.Thread(target=lambda: stopped.append(service.stop_workers(timeout=2)))
+        stopper.start()
+        deadline = time.monotonic() + 1
+        while time.monotonic() < deadline:
+            with service._worker_lock:
+                draining = service._worker_draining
+            if draining:
+                break
+            time.sleep(0.005)
+        self.assertTrue(draining)
+        self.assertEqual(service.submit(
+            "drain-fence-late", valid_profile(), {"kind": "command"}), (False, "workers_stopping"))
+        release.set()
+        stopper.join(2)
+        self.assertEqual(stopped, [True])
+        self.assertEqual(service.submit(
+            "drain-fence-after-stop", valid_profile(), {"kind": "command"}), (True, "queued"))
+        service.start_workers(lambda _envelope: None)
+        self.assertTrue(service.stop_workers(timeout=2))
+
+    def test_partial_worker_start_failure_rolls_back_and_reopens_admission(self):
+        service = NativeDispatchService()
+        original_start = threading.Thread.start
+        calls = {"count": 0}
+
+        def start_then_fail(thread):
+            calls["count"] += 1
+            if calls["count"] == 2:
+                raise RuntimeError("simulated second worker start failure")
+            return original_start(thread)
+
+        with patch.object(threading.Thread, "start", autospec=True, side_effect=start_then_fail):
+            with self.assertRaisesRegex(RuntimeError, "simulated second worker"):
+                service.start_workers(lambda _envelope: None, workers=2)
+        self.assertEqual(service.worker_count, 0)
+        self.assertFalse(service._worker_draining)
+        self.assertEqual(service.submit(
+            "startup-rollback-recovered", valid_profile(), {"kind": "command"}), (True, "queued"))
+
+    def test_managed_worker_shutdown_drains_already_queued_events(self):
+        service = NativeDispatchService()
+        entered = threading.Event()
+        release = threading.Event()
+        received = []
+
+        def handler(envelope):
+            entered.set()
+            release.wait(2)
+            received.append(envelope.provider_event_id)
+
+        service.submit("first", valid_profile(), {"kind": "command"})
+        service.submit("second", valid_profile(), {"kind": "command"})
+        service.start_workers(handler)
+        self.assertTrue(entered.wait(2))
+        stopped = []
+        stopper = threading.Thread(
+            target=lambda: stopped.append(service.stop_workers(timeout=2)))
+        stopper.start()
+        release.set()
+        stopper.join(3)
+        self.assertFalse(stopper.is_alive())
+        self.assertEqual(stopped, [True])
+        self.assertEqual(set(received), {"first", "second"})
+        self.assertEqual(service.queue.size, 0)
+
+    def test_managed_workers_reject_invalid_configuration_and_duplicate_start(self):
+        service = NativeDispatchService()
+        with self.assertRaises(ValueError):
+            service.start_workers(lambda _: None, workers=0)
+        service.start_workers(lambda _: None)
+        with self.assertRaises(RuntimeError):
+            service.start_workers(lambda _: None)
+        self.assertTrue(service.stop_workers(timeout=2))
+        with self.assertRaises(ValueError):
+            service.stop_workers(timeout=-1)
+
+    def test_native_twitch_chat_command_uses_eventsub_delivery_identity(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "eventsub-message-1", "!HELLO there viewer",
+            {"user_id": "123456", "user": "Viewer", "channel": "12345"},
+            [profile],
+        ), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["command"], "!HELLO")
+        self.assertEqual(received[0].context["input"], "there viewer")
+        self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-1")
+
+    def test_native_twitch_numeric_identities_require_ascii_digits(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        for channel, actor in [("１２３４５", "viewer"), ("12345", "１２３")]:
+            with self.subTest(channel=channel, actor=actor):
+                self.assertNotEqual(service.submit_twitch_chat_command_event(
+                    "delivery-ascii-check", "!hello",
+                    {"user_id": actor, "channel": channel}, [profile]),
+                    (True, "queued"))
+        reward_profile = valid_profile(
+            id="twitch:12345:redeem:42000", kind="redeem", display_name="Hydrate")
+        base = {
+            "user_id": "123", "channel": "12345",
+            "provider_redemption_id": "redemption-1",
+            "redeemer_user_id": "123",
+        }
+        self.assertEqual(service.submit_twitch_reward_event(
+            "reward-delivery", {"id": "４２０００", "title": "Hydrate", "cost": 100},
+            base, [reward_profile]), (False, "reward_identity_missing"))
+        self.assertEqual(service.submit_twitch_reward_event(
+            "unicode-channel-delivery", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {**base, "channel": "１２３４５", "provider_redemption_id": "redemption-2",
+             "redeemer_user_id": "123"}, [reward_profile]),
+            (False, "account_identity_missing"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_native_twitch_command_rejects_missing_identity_and_ambiguous_profiles(self):
+        service = NativeDispatchService()
+        profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "", "!hello", {"user_id": "viewer", "channel": "12345"}, [profile]),
+            (False, "delivery_identity_missing"))
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-1", "!hello", {"user_id": "viewer", "channel": "12345"},
+            [profile, valid_profile(id="twitch:12345:command:hello", display_name="!hello")]),
+            (False, "unmatched_or_ambiguous"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_native_twitch_reward_uses_canonical_reward_identity(self):
+        service = NativeDispatchService()
+        profile = valid_profile(
+            id="twitch:12345:redeem:42000", kind="redeem",
+            display_name="Hydrate", template="Hydrate {user}!",
+        )
+        self.assertEqual(service.submit_twitch_reward_event(
+            "eventsub-message-2", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {
+                "user_id": "234567", "user": "Viewer", "input": "blue", "channel": "12345",
+                "redeemer_user_id": "234567", "redeemer_login": "viewer_login",
+                "redeemer_display_name": "Viewer", "provider_redemption_id": "redemption-uuid-2",
+                "redeemed_at": "2026-12-24T12:00:00Z",
+            },
+            [profile],
+        ), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].profile["id"], "twitch:12345:redeem:42000")
+        self.assertEqual(received[0].context["reward"], "Hydrate")
+        self.assertEqual(received[0].context["reward_cost"], 100)
+        self.assertEqual(received[0].context["input"], "blue")
+        self.assertEqual(received[0].context["provider_redemption_id"], "redemption-uuid-2")
+        self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-2")
+        self.assertEqual(received[0].context["redeemer_user_id"], "234567")
+        self.assertEqual(received[0].context["redeemer_login"], "viewer_login")
+        self.assertEqual(received[0].context["redeemer_display_name"], "Viewer")
+        self.assertEqual(received[0].context["redeemed_at"], "2026-12-24T12:00:00Z")
+
+    def test_native_twitch_admission_accepts_ai_and_allowlisted_builtin_profiles(self):
+        service = NativeDispatchService()
+        ai_profile = valid_profile(display_name="!hello", mode="ai_prompt",
+                                   prompt="Respond")
+        builtin_profile = valid_profile(display_name="!greet", mode="built_in",
+                                        handler="greet_user")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-ai", "!hello", {"user_id": "viewer", "channel": "12345"},
+            [ai_profile]), (True, "queued"))
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-built-in", "!greet", {"user_id": "viewer", "channel": "12345"},
+            [builtin_profile]), (True, "queued"))
+        self.assertEqual(service.queue.size, 2)
+
+    def test_native_twitch_admission_rejects_observe_only_profiles(self):
+        service = NativeDispatchService()
+        profile = valid_profile(display_name="!hello", mode="observe_only")
+        self.assertEqual(service.submit_twitch_chat_command_event(
+            "delivery-observe", "!hello", {"user_id": "viewer", "channel": "12345"},
+            [profile]), (False, "unsupported_mode"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_native_twitch_reward_requires_documented_redemption_and_redeemer_identity(self):
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", id="twitch:12345:redeem:42000",
+                                display_name="Hydrate", template="Hydrate {user}!")
+        base = {"user_id": "viewer-2", "user": "Viewer", "channel": "12345"}
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-no-redemption-id", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {**base, "provider_redemption_id": "", "redeemer_user_id": "viewer-2"}, [profile]),
+            (False, "redemption_identity_missing"))
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-no-redeemer", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {**base, "provider_redemption_id": "redemption-1"}, [profile]),
+            (False, "redeemer_identity_missing"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_native_twitch_reward_never_falls_back_to_display_name(self):
+        service = NativeDispatchService()
+        profile = valid_profile(kind="redeem", display_name="Hydrate")
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-1", {"id": "42000", "title": "Hydrate", "cost": 100},
+            {"user_id": "viewer", "channel": "12345"}, [profile]),
+            (False, "unmatched_or_ambiguous"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_valid_event_reaches_handler_with_normalized_profile(self):
+        service = NativeDispatchService()
+        ok, reason = service.submit("delivery-1", valid_profile(),
+                                    {"kind": "command", "user_id": "viewer"})
+        self.assertEqual((ok, reason), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].profile["id"], "command:hello")
+
+    def test_invalid_profile_and_kind_mismatch_never_enqueue(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit("delivery-1", {"bad": True}, {})[1],
+                         "invalid_profile")
+        self.assertEqual(service.submit("delivery-2", valid_profile(),
+                                        {"kind": "redeem"})[1],
+                         "event_profile_kind_mismatch")
+        self.assertEqual(service.queue.size, 0)
+
+    def test_disabled_observe_only_and_permission_denied_never_reach_handler(self):
+        for profile, resolver, expected in [
+            (valid_profile(enabled=False), None, "disabled"),
+            (valid_profile(mode="observe_only"), None, "observe_only"),
+            (valid_profile(permission="moderator"), lambda *_: False, "permission_denied"),
+        ]:
+            service = NativeDispatchService()
+            self.assertTrue(service.submit("delivery-1", profile,
+                                           {"kind": "command", "user_id": "v"})[0])
+            reached = []
+            self.assertEqual(service.run_one(reached.append,
+                                             permission_resolver=resolver),
+                             (False, expected))
+            self.assertEqual(reached, [])
+
+    def test_non_everyone_permission_without_resolver_fails_closed(self):
+        service = NativeDispatchService()
+        service.submit("delivery-1", valid_profile(permission="vip"),
+                       {"kind": "command", "user_id": "v"})
+        self.assertEqual(service.run_one(lambda _: None),
+                         (False, "permission_unverified"))
+
+    def test_context_is_bounded_and_json_safe(self):
+        service = NativeDispatchService()
+        self.assertEqual(service.submit("delivery-1", valid_profile(),
+                                        {"kind": "command", "bad": object()})[1],
+                         "invalid_context")
+        self.assertEqual(service.submit("delivery-2", valid_profile(),
+                                        {"kind": "command", "text": "x" * 17000})[1],
+                         "context_too_large")
+
+    def test_duplicate_delivery_is_suppressed(self):
+        service = NativeDispatchService()
+        context = {"kind": "command"}
+        self.assertEqual(service.submit("same-id", valid_profile(), context),
+                         (True, "queued"))
+        self.assertEqual(service.submit("same-id", valid_profile(), context),
+                         (False, "duplicate"))
+
+    def test_handler_failure_suppresses_retry_for_ambiguous_delivery(self):
+        service = NativeDispatchService()
+        configured = valid_profile(cooldown_seconds=30)
+        service.submit("retry-me", configured, {"kind": "command"})
+        self.assertEqual(service.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("temporary"))),
+            (False, "handler_failed"))
+        self.assertEqual(service.submit("retry-me", configured,
+                                        {"kind": "command"}),
+                         (False, "duplicate"))
+        # The cooldown reservation is released even though the delivery ID is retained.
+        self.assertEqual(service.submit("new-delivery", configured,
+                                        {"kind": "command"}), (True, "queued"))
+
+    def test_rng_unavailable_releases_durable_claim_for_same_delivery_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+            service = NativeDispatchService(dedupe_store=store)
+            profile = valid_profile(random_values=[
+                {"name": "roll", "minimum": 1, "maximum": 10},
+            ])
+            self.assertEqual(service.submit("durable-rng-retry", profile,
+                                             {"kind": "command"}), (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (False, "rng_unavailable"))
+
+            service.roll_store = EventRollStore(Path(directory) / "rolls.json")
+            self.assertEqual(service.submit("durable-rng-retry", profile,
+                                             {"kind": "command"}), (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (True, "dispatched_to_handler"))
+
+    def test_durable_claim_release_failure_suppresses_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            underlying = DurableDispatchDedupeStore(Path(directory) / "dedupe.json")
+
+            class ReleaseFailureStore:
+                def claim(self, event_id):
+                    return underlying.claim(event_id)
+
+                def release(self, event_id):
+                    raise OSError("storage unavailable")
+
+            service = NativeDispatchService(dedupe_store=ReleaseFailureStore())
+            profile = valid_profile(random_values=[
+                {"name": "roll", "minimum": 1, "maximum": 10},
+            ])
+            self.assertEqual(service.submit("release-failure", profile,
+                                             {"kind": "command"}), (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (False, "durable_dedupe_release_failed"))
+            self.assertEqual(service.submit("release-failure", profile,
+                                             {"kind": "command"}),
+                             (False, "duplicate"))
+
+    def test_rng_unavailable_allows_same_delivery_retry(self):
+        service = NativeDispatchService()
+        with_rng = valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        service.submit("retry-rng", with_rng, {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: None), (False, "rng_unavailable"))
+        # Retry with a corrected runtime configuration and the same provider ID.
+        with tempfile.TemporaryDirectory() as directory:
+            service.roll_store = EventRollStore(Path(directory) / "rolls.json")
+            self.assertEqual(service.submit("retry-rng", with_rng,
+                                            {"kind": "command"}),
+                             (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: None),
+                             (True, "dispatched_to_handler"))
+
+    def test_fatal_handler_failure_isolated_and_duplicate_delivery_suppressed(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        service.submit("fatal-delivery", profile, {"kind": "command"})
+        reached = []
+        self.assertEqual(service.run_one(
+            lambda _: (_ for _ in ()).throw(SystemExit("sensitive payload token-456"))),
+            (False, "handler_failed"))
+        # Fatal exception details stay hidden and an ambiguous delivery is not
+        # automatically replayed after the handler boundary was entered.
+        self.assertEqual(service.submit("fatal-delivery", profile,
+                                        {"kind": "command"}), (False, "duplicate"))
+        self.assertEqual(service.submit("later-delivery", profile,
+                                        {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(reached.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(len(reached), 1)
+
+    def test_reservation_loss_after_handler_suppresses_ambiguous_retry(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        service.submit("reservation-lost", profile, {"kind": "command"})
+        side_effects = []
+        with patch.object(service.gate, "commit", return_value=False):
+            self.assertEqual(service.run_one(lambda _: side_effects.append("sent")),
+                             (False, "reservation_lost"))
+        self.assertEqual(side_effects, ["sent"])
+        self.assertEqual(service.submit("reservation-lost", profile,
+                                        {"kind": "command"}), (False, "duplicate"))
+
+    def test_handler_failure_isolated(self):
+        service = NativeDispatchService()
+        service.submit("delivery-1", valid_profile(), {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: (_ for _ in ()).throw(RuntimeError())),
+                         (False, "handler_failed"))
+        service.submit("delivery-2", valid_profile(), {"kind": "command"})
+        reached = []
+        self.assertEqual(service.run_one(reached.append)[0], True)
+        self.assertEqual(len(reached), 1)
+
+    def test_service_attaches_authoritative_rng_and_reuses_it_on_retry(self):
+        profile = valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        with tempfile.TemporaryDirectory() as directory:
+            store = EventRollStore(Path(directory) / "rolls.json")
+            service = NativeDispatchService(roll_store=store)
+            received = []
+            with patch("command_redeem_profiles.secrets.randbelow", return_value=4) as random:
+                self.assertEqual(service.submit("delivery-1", profile, {
+                    "kind": "command", "random_values": {"roll": 999}
+                }), (True, "queued"))
+                self.assertEqual(service.run_one(received.append),
+                                 (True, "dispatched_to_handler"))
+                # A fresh service models a process restart; the persistent roll
+                # cache must preserve the value for the same provider delivery.
+                restarted = NativeDispatchService(roll_store=store)
+                restarted.submit("delivery-1", profile, {"kind": "command"})
+                second = []
+                self.assertEqual(restarted.run_one(second.append),
+                                 (True, "dispatched_to_handler"))
+            self.assertEqual(received[0].context["random_values"], {"roll": 5})
+            self.assertEqual(second[0].context["random_values"], {"roll": 5})
+            random.assert_called_once()
+
+    def test_rng_unavailable_releases_cooldown_reservation(self):
+        service = NativeDispatchService()
+        configured = valid_profile(cooldown_seconds=30, random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ])
+        service.submit("delivery-1", configured, {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: None), (False, "rng_unavailable"))
+        service.submit("delivery-2", valid_profile(cooldown_seconds=30),
+                       {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+
+    def test_handler_failure_releases_cooldown_reservation(self):
+        service = NativeDispatchService()
+        configured = valid_profile(cooldown_seconds=30)
+        service.submit("delivery-1", configured, {"kind": "command"})
+        self.assertEqual(service.run_one(
+            lambda _: (_ for _ in ()).throw(RuntimeError("failed"))),
+            (False, "handler_failed"))
+        service.submit("delivery-2", configured, {"kind": "command"})
+        self.assertEqual(service.run_one(lambda _: None),
+                         (True, "dispatched_to_handler"))
+
+    def test_configured_rng_fails_closed_without_persistent_roll_store(self):
+        service = NativeDispatchService()
+        service.submit("delivery-1", valid_profile(random_values=[
+            {"name": "roll", "minimum": 1, "maximum": 10},
+        ]), {"kind": "command"})
+        reached = []
+        self.assertEqual(service.run_one(reached.append), (False, "rng_unavailable"))
+        self.assertEqual(reached, [])
+
+    def test_unconfigured_rng_overwrites_caller_supplied_values(self):
+        service = NativeDispatchService()
+        service.submit("delivery-1", valid_profile(), {
+            "kind": "command", "random_values": {"forged": 123}
+        })
+        received = []
+        self.assertEqual(service.run_one(received.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(received[0].context["random_values"], {})
+
+
+    def test_dispatch_history_records_admission_and_final_outcome(self):
+        with tempfile.TemporaryDirectory() as directory:
+            history = CommandRedeemHistoryStore(Path(directory) / "history.json")
+            service = NativeDispatchService(history_store=history)
+            profile = valid_profile()
+            self.assertEqual(service.submit("delivery-1", profile, {"kind": "command"}), (True, "queued"))
+            received = []
+            self.assertEqual(service.run_one(received.append), (True, "dispatched_to_handler"))
+            records = history.snapshot(profile_id=profile["id"])["records"]
+            self.assertEqual([item["outcome"] for item in reversed(records)],
+                             ["admitted", "dispatched_to_handler"])
+
+    def test_dedupe_release_failure_marks_dedupe_not_history_degraded(self):
+        class ReleaseFailureStore:
+            def claim(self, _event_id):
+                return True
+
+            def release(self, _event_id):
+                return False
+
+            def snapshot(self):
+                return {"revision": 1, "retained": 1, "retention_limit": 10}
+
+        with tempfile.TemporaryDirectory() as directory:
+            history = CommandRedeemHistoryStore(Path(directory) / "history.json")
+            service = NativeDispatchService(
+                dedupe_store=ReleaseFailureStore(), history_store=history)
+            profile = valid_profile(random_values=[
+                {"name": "roll", "minimum": 1, "maximum": 10},
+            ])
+            self.assertEqual(service.submit(
+                "release-failure", profile, {"kind": "command"}),
+                (True, "queued"))
+            self.assertEqual(service.run_one(lambda _: self.fail("handler must not run")),
+                             (False, "durable_dedupe_release_failed"))
+            diagnostics = service.diagnostics_snapshot()
+            self.assertEqual(diagnostics["history_status"], "enabled")
+            self.assertEqual(diagnostics["dedupe_status"], "degraded")
+            self.assertEqual(service.queue.size, 0)
+
+    def test_fatal_dedupe_claim_failure_fails_closed(self):
+        class FatalStore:
+            def claim(self, _):
+                raise SystemExit("sensitive storage detail")
+        service = NativeDispatchService(dedupe_store=FatalStore())
+        self.assertEqual(service.submit(
+            "fatal-claim", valid_profile(), {"kind": "command"}),
+            (False, "durable_dedupe_unavailable"))
+        self.assertEqual(service.queue.size, 0)
+        diagnostics = service.diagnostics_snapshot()
+        self.assertEqual(diagnostics["history_status"], "disabled")
+        self.assertEqual(diagnostics["dedupe_status"], "degraded")
+
+    def test_dispatch_persistence_readiness_warnings_fail_closed(self):
+        from command_redeem_service import dispatch_persistence_warnings
+
+        self.assertEqual(dispatch_persistence_warnings({
+            "history_status": "enabled", "dedupe_status": "healthy",
+        }), [])
+        self.assertEqual(dispatch_persistence_warnings({
+            "history_status": "degraded", "dedupe_status": "degraded",
+        }), ["dispatch_history_degraded", "dispatch_dedupe_degraded"])
+        self.assertEqual(dispatch_persistence_warnings({
+            "history_status": "enabled", "dedupe_status": "disabled",
+        }), ["dispatch_dedupe_unavailable"])
+        self.assertEqual(dispatch_persistence_warnings(None),
+                         ["dispatch_diagnostics_unavailable"])
+
+    def test_durable_dedupe_diagnostics_expose_bounded_health_without_event_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DurableDispatchDedupeStore(Path(directory) / "dedupe.json", max_entries=3)
+            service = NativeDispatchService(dedupe_store=store)
+            self.assertEqual(service.submit(
+                "private-delivery-id", valid_profile(), {"kind": "command"}),
+                (True, "queued"))
+            diagnostics = service.diagnostics_snapshot()
+            self.assertEqual(diagnostics["dedupe_status"], "healthy")
+            self.assertEqual(diagnostics["dedupe_revision"], 1)
+            self.assertEqual(diagnostics["dedupe_retained"], 1)
+            self.assertEqual(diagnostics["dedupe_retention_limit"], 3)
+            self.assertNotIn("private-delivery-id", repr(diagnostics))
+
+    def test_dedupe_snapshot_failure_is_reported_without_leaking_exception_text(self):
+        class BrokenSnapshotStore:
+            def claim(self, event_id):
+                return True
+            def snapshot(self):
+                raise OSError("private filesystem path")
+
+        service = NativeDispatchService(dedupe_store=BrokenSnapshotStore())
+        diagnostics = service.diagnostics_snapshot()
+        self.assertEqual(diagnostics["dedupe_status"], "degraded")
+        self.assertNotIn("private filesystem path", repr(diagnostics))
+        self.assertEqual(diagnostics["history_status"], "disabled")
+
+    def test_fatal_rng_failure_is_retryable_before_handler_boundary(self):
+        class FatalRollStore:
+            def values_for_event(self, *_):
+                raise SystemExit("sensitive RNG detail")
+        service = NativeDispatchService(roll_store=FatalRollStore())
+        profile = valid_profile(random_values=[{"name": "roll"}])
+        self.assertEqual(service.submit(
+            "fatal-rng", profile, {"kind": "command"}), (True, "queued"))
+        invoked = []
+        self.assertEqual(service.run_one(invoked.append),
+                         (False, "rng_failed"))
+        self.assertEqual(invoked, [])
+        self.assertEqual(service.queue.size, 0)
+
+    def test_fatal_history_write_failure_is_contained(self):
+        class FatalHistory:
+            def append(self, *_):
+                raise SystemExit("sensitive history detail")
+        service = NativeDispatchService(history_store=FatalHistory())
+        self.assertEqual(service.submit(
+            "fatal-history", valid_profile(), {"kind": "command"}),
+            (True, "queued"))
+        self.assertTrue(service.diagnostics_snapshot()["history_status"] == "degraded")
+
+
+    def test_diagnostic_record_ignores_malformed_profile_identity(self):
+        service = NativeDispatchService()
+
+        class DictSubclass(dict):
+            pass
+
+        service._record_diagnostic({"kind": [], "id": "safe"}, "admitted")
+        service._record_diagnostic({"kind": "command", "id": "bad\\ud800"}, "admitted")
+        service._record_diagnostic({"kind": "command", "id": "x" * 201}, "admitted")
+        service._record_diagnostic(DictSubclass({"kind": "command", "id": "safe"}), "admitted")
+        service._record_diagnostic({"kind": "command", "id": "safe"}, "admitted")
+
+        snapshot = service.diagnostics_snapshot()
+        self.assertEqual(snapshot["tracked_profiles"], 1)
+        self.assertEqual(snapshot["profiles"][0]["profile_id"], "safe")
+        self.assertEqual(snapshot["profiles"][0]["admitted"], 1)
+
+if __name__ == "__main__":
+    unittest.main()
