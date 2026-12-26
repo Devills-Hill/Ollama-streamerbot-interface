@@ -495,3 +495,55 @@ class StreamerBotExplicitRequestRejectionTests(unittest.TestCase):
         connection._send = send
         with self.assertRaisesRegex(RuntimeError, "connection ended"):
             connection.request("SendMessage", timeout=1)
+
+
+class StreamerBotInboundGenerationFenceTests(unittest.TestCase):
+    def test_stale_generation_event_is_not_delivered(self):
+        received = []
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]},
+            on_event=received.append,
+        )
+        connection._socket = Mock()
+        connection._socket_generation = 8
+        connection._dispatch_packet({
+            "event": {"source": "Twitch", "type": "ChatMessage"},
+            "data": {"message": "from retired socket"},
+        }, expected_generation=7)
+        self.assertEqual(received, [])
+
+    def test_stale_generation_response_cannot_complete_pending_request(self):
+        import threading
+
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        connection._socket = Mock()
+        connection._socket_generation = 8
+        waiter = {
+            "event": threading.Event(), "response": None, "completed": False,
+        }
+        connection._pending_requests["request-id"] = waiter
+        connection._dispatch_packet({
+            "id": "request-id", "status": "ok",
+        }, expected_generation=7)
+        self.assertFalse(waiter["event"].is_set())
+        self.assertFalse(waiter["completed"])
+        self.assertIsNone(waiter["response"])
+
+    def test_handshake_rejects_packet_after_socket_generation_changes(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        socket = Mock()
+        connection._socket = socket
+        connection._socket_generation = 3
+        connection._send = Mock()
+
+        def recv():
+            connection._socket_generation = 4
+            return '{"event":{"source":"Twitch","type":"ChatMessage"},"data":{}}'
+
+        socket.recv.side_effect = recv
+        with self.assertRaisesRegex(ConnectionError, "connection changed"):
+            connection._handshake_request({"request": "Subscribe"}, timeout=0.1)
