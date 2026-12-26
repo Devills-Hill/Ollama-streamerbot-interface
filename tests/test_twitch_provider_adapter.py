@@ -98,6 +98,27 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter.redemption_reconciliation_health()["state"], "stopped")
             self.assertIsNone(adapter._redemption_reconcile_thread)
 
+    def test_reconciliation_health_tracks_schedule_and_failure_streak(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "stopped")
+            self.assertIsNone(health["next_run_at"])
+            self.assertEqual(health["runs_completed"], 0)
+            self.assertEqual(health["consecutive_failures"], 0)
+            adapter._redemption_reconciliation_loop = lambda: None
+            with adapter._redemption_reconcile_lock:
+                adapter._redemption_reconcile_health.update(
+                    state="degraded", last_run="2026-12-26T14:30:00+01:00",
+                    next_run_at="2026-12-26T14:35:00+01:00",
+                    runs_completed=4, consecutive_failures=2,
+                    last_result={"error": "RuntimeError"},
+                )
+            snapshot = adapter.redemption_reconciliation_health()
+            self.assertEqual(snapshot["runs_completed"], 4)
+            self.assertEqual(snapshot["consecutive_failures"], 2)
+            self.assertEqual(snapshot["next_run_at"], "2026-12-26T14:35:00+01:00")
+
     def test_new_redemption_is_tracked_before_callback_for_reconciliation(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
