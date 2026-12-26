@@ -370,17 +370,29 @@ class GlobalVariableStore:
             self._write(document)
             return copy.deepcopy(next_value)
 
-    def clear_non_persisted_globals(self) -> int:
+    def clear_non_persisted_globals_with_values(self) -> list[tuple[str, Any]]:
+        """Atomically clear ephemeral application globals and return their old values."""
         with self._thread_lock:
-            count = len(self._ephemeral_globals)
+            removed = [(name, copy.deepcopy(value)) for name, value in self._ephemeral_globals.items()]
             self._ephemeral_globals.clear()
-            return count
+            return removed
+
+    def clear_non_persisted_user_globals_with_values(self) -> list[tuple[str, str, Any]]:
+        """Atomically clear ephemeral user globals, retaining their opaque user-scope key."""
+        with self._thread_lock:
+            removed = [
+                (user_key, name, copy.deepcopy(value))
+                for user_key, values in self._ephemeral_users.items()
+                for name, value in values.items()
+            ]
+            self._ephemeral_users.clear()
+            return removed
+
+    def clear_non_persisted_globals(self) -> int:
+        return len(self.clear_non_persisted_globals_with_values())
 
     def clear_non_persisted_user_globals(self) -> int:
-        with self._thread_lock:
-            count = sum(len(values) for values in self._ephemeral_users.values())
-            self._ephemeral_users.clear()
-            return count
+        return len(self.clear_non_persisted_user_globals_with_values())
 
     def snapshot(self) -> dict[str, Any]:
         with self._guard():
