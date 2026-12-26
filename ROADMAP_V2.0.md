@@ -1,3 +1,7 @@
+## 2026-12-26 — Required chat recovery in provider health
+- Projected the bounded required-chat recovery history through `ProviderRegistry.health_snapshot()` using a closed schema: only known EventSub type, bounded attempt/session counters, safe error-type tokens and finite timestamps are exposed. Malformed history is omitted without suppressing otherwise-valid transport diagnostics.
+- Added focused provider-health schema regressions. Tests not run.
+
 ## 2026-12-26 — Required Twitch chat recovery history
 - Required chat subscription repair now records bounded, secret-safe success/failure history (latest 32) in EventSub diagnostics, including session generation, attempt, outcome, error type and timestamp. This closes the observability gap between required chat recovery and optional subscription recovery.
 - Added focused success/failure diagnostics regressions. Tests not run.
