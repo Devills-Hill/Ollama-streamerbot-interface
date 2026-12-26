@@ -6286,3 +6286,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Twitch chat token-store failure handling
 - Native chat delivery now converts local OAuth token-store I/O and validation failures into a sanitized permanent authorization result before any network request, rather than allowing corrupt/unreadable credential storage exceptions to escape the delivery boundary. Added focused OSError/ValueError regressions; tests added but not executed.
+
+
+## 2026-12-26 — Twitch chat authorization exception containment
+- Native chat delivery now contains unexpected token-store and token-provider exceptions at the pre-send boundary, returning a sanitized terminal authorization result instead of leaking internal errors or bypassing the delivery result contract. Added regression coverage for both metadata and token acquisition failures; tests not executed.
