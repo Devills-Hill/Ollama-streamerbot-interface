@@ -1034,3 +1034,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Per-subscription retry UI contract:** expose bounded per-event retry details keyed by family and event type, including status, attempt count and seconds until next retry. Dashboard must display a live countdown and allow an individual event-type retry without restarting the socket. Keep family-wide and retry-all actions; disable retry controls when session is not connected. Do not expose provider secrets or raw error payloads.
+
+
+**2026-12-26 Optional EventSub recovery history contract:** retain at most 32 per-session repair outcomes; each record contains family, event type, recovered/failed result, attempt number, sanitized exception reason (never provider text), and monotonic timestamp. Expose through native Twitch runtime diagnostics and dashboard. Reset history on new session.
