@@ -242,6 +242,20 @@ class ExecutionHistoryIntegrationTests(unittest.TestCase):
         self.assertEqual(health["status"], "not_checked")
         self.assertEqual(health["storage"], {"status": "degraded", "category": "RuntimeError"})
 
+
+    def test_storage_health_property_failure_is_isolated(self):
+        class BrokenProperty:
+            def append(self, result):
+                pass
+            @property
+            def storage_health(self):
+                raise OSError("private details")
+
+        health = ActionExecutionEngine(
+            SubActionExecutorRegistry(), history_store=BrokenProperty()
+        ).history_health()
+        self.assertEqual(health["storage"], {"status": "degraded", "category": "OSError"})
+
     def test_storage_health_snapshot_is_sanitized(self):
         class MalformedDiagnostics:
             def append(self, result):
