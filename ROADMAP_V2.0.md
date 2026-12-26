@@ -1,3 +1,7 @@
+## 2026-12-27 — Custom event result integration
+- Native custom-event dispatch now publishes the resolved event name, dispatch confirmation, local provider and event type through the common step-result contract. Existing compatibility variables remain unchanged.
+- Tests not executed.
+
 ## 2026-12-27 — Local signal result integration
 - Native signal send/wait actions now publish composable results through the shared step-result contract. Send exposes the signal name, delivery state and payload keys; wait exposes the received payload while preserving existing variable assignments.
 - Added focused service regression coverage for queued send/receive result propagation; tests not executed.
