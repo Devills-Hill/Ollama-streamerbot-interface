@@ -1395,3 +1395,41 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         matches = NativeActionTriggerRouter().route(event, [action("follow", "channel.follow")])
         self.assertEqual(len(matches), 1)
         self.assertIsNone(matches[0][1].arguments.snapshot()["account_id"])
+
+
+    def test_obs_vendor_event_requires_valid_provider_identity(self):
+        router = NativeActionTriggerRouter()
+        trigger = action("vendor", "obs.vendor_event")
+        valid = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.vendor_event",
+            channel_id=None, actor_id=None, occurred_at=None,
+            delivery_id="obs-vendor-valid",
+            data={"vendor_name": "com.example", "vendor_event_type": "ButtonPressed"},
+        )
+        self.assertEqual(len(router.route(valid, [trigger])), 1)
+
+        for data in (
+            {"vendor_name": "", "vendor_event_type": "ButtonPressed"},
+            {"vendor_name": "com.example", "vendor_event_type": " "},
+            {"vendor_name": "com.example\\n", "vendor_event_type": "ButtonPressed"},
+            {"vendor_name": "com.example", "vendor_event_type": "x" * 257},
+            {"vendor_name": "com.example\\ud800", "vendor_event_type": "ButtonPressed"},
+            {"vendor_name": "com.example"},
+        ):
+            malformed = NormalizedEvent(
+                provider="obs", platform="obs", event_type="obs.vendor_event",
+                channel_id=None, actor_id=None, occurred_at=None,
+                delivery_id="obs-vendor-invalid",
+                data=data,
+            )
+            self.assertEqual(router.route(malformed, [trigger]), [], repr(data))
+
+        mismatched = action("vendor-filter", "obs.vendor_event", config={
+            "vendor_name": "com.other",
+            "vendor_event_type": "ButtonPressed",
+        })
+        self.assertEqual(router.route(valid, [mismatched]), [])
+        malformed_config = action("vendor-config", "obs.vendor_event", config={
+            "vendor_name": "com.example\\n",
+        })
+        self.assertEqual(router.route(valid, [malformed_config]), [])
