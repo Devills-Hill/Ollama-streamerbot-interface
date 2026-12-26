@@ -1096,3 +1096,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Grouped EventSub streak history panels now support independent text search, recovered/failed outcome filtering, sorting by attempt count, streak length or name, and configurable result limits.
+
+
+- Date-range filtering applies to valid recovery outcomes, aggregate trends, family/event streak breakdowns, and visible history entries. Bounded ranges use recorded wall-clock timestamps, with monotonic timestamp fallback, and exclude records lacking usable timestamps.
