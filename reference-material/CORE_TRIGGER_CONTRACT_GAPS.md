@@ -1,3 +1,5 @@
+**Streamer.bot shutdown callback scope — 2026-12-26:** `StreamerBotConnection.stop()` referenced an undefined local `on_status` variable when publishing terminal state. It now invokes the configured observer via `_status("Disconnected")`; regression coverage asserts the configured callback receives the terminal notification. Implemented, untested.
+
 **Provider registry no-disconnect unregister ownership fence — 2026-12-26:** `unregister(disconnect=False)` now removes a provider only when registry lifecycle is already `registered` and the adapter confirms `is_connected is False`; state and ownership are revalidated before removal. Live, unknown, malformed or inaccessible status keeps the registration so shutdown remains retryable. Regression coverage added. Implemented, untested; no tests/build/runtime checks were run.
 
 
