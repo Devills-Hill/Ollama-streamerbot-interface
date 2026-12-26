@@ -9,7 +9,7 @@ from pathlib import Path
 from action_definitions import ActionDefinitionStore
 from action_history import ActionExecutionHistoryStore
 from action_service import NativeActionService
-from action_queue import ActionQueueScheduler
+from action_queue import ActionQueueScheduler, QueueSchedulerError
 
 
 def definition():
@@ -26,6 +26,45 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_provider_delivery_is_not_replayed_after_service_restart(self):
+        from provider_contracts import NormalizedEvent
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = ActionDefinitionStore(root / "actions.json")
+            history_path = root / "history.json"
+            journal_path = root / "invocations.json"
+            item = definition()
+            item["triggers"] = [{"id": "follow", "type": "channel.follow",
+                                 "enabled": True, "config": {}}]
+            store.save(item, 0)
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                account_id="account", channel_id="channel", actor_id="viewer",
+                occurred_at=None, delivery_id="restart-safe-delivery", data={},
+            )
+            first = NativeActionService(
+                store, ActionExecutionHistoryStore(history_path),
+                invocation_journal=ActionInvocationJournal(journal_path),
+            )
+            try:
+                self.assertEqual(len(first.dispatch_event(
+                    event, safety_check=lambda: True,
+                )), 1)
+            finally:
+                first.shutdown()
+
+            restarted = NativeActionService(
+                store, ActionExecutionHistoryStore(history_path),
+                invocation_journal=ActionInvocationJournal(journal_path),
+            )
+            try:
+                with self.assertRaises(QueueSchedulerError):
+                    restarted.dispatch_event(event, safety_check=lambda: True)
+                self.assertEqual(restarted.scheduler._jobs, {})
+            finally:
+                restarted.shutdown()
+
     def test_provider_delivery_identity_is_passed_to_durable_queue_admission(self):
         from provider_contracts import NormalizedEvent
         import hashlib
