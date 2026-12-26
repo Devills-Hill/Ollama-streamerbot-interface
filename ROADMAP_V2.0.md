@@ -1,3 +1,6 @@
+## 2026-12-26 — Native action manual-run control consistency
+- Centralized the manual execution eligibility check and reused it for the editor's enabled state, click-time guard and post-request restoration. The Run Now control can no longer be re-enabled after execution when the selected action is disabled or a Save All operation is active. Added focused regression coverage; tests not executed.
+
 ## 2026-12-26 — Native action search selection parity
 - Centralized action-list search matching so rendering and “Select visible” use the same searchable fields, including serialized triggers and nested sub-actions. Selecting visible actions now consistently includes matches found inside workflow definitions while preserving group filtering. Added focused source-contract regression coverage; tests not executed.
 
