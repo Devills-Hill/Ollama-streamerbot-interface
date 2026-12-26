@@ -100,6 +100,38 @@ class NativeTwitchRewardCatalogTests(unittest.TestCase):
             websocket_client=FakeSocket(),
         )
 
+    @patch("twitch_provider_adapter.requests.patch")
+    def test_redemption_admin_updates_twitch_and_persists_confirmed_state(self, patch_request):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, scopes=["channel:manage:redemptions"])
+            adapter._redemption_status_store.record_creation(
+                broadcaster_id="123", redemption_id="redeem-1", reward_id="reward-1",
+                status="unfulfilled", delivery_id="delivery-1",
+                created_at="2026-12-26T12:00:00Z",
+            )
+            response = self.Response({
+                "data": [{"id": "redeem-1", "status": "fulfilled",
+                          "reward": {"id": "reward-1"}}],
+                "pagination": {},
+            })
+            patch_request.return_value = response
+            result = adapter.update_reward_redemption(
+                reward_id="reward-1", redemption_id="redeem-1", status="fulfilled",
+            )
+            self.assertEqual(result["status"], "fulfilled")
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redeem-1")["status"], "fulfilled")
+            self.assertTrue(response.closed)
+            self.assertEqual(patch_request.call_args.kwargs["json"], {"status": "fulfilled"})
+
+    def test_redemption_admin_requires_manage_scope(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, scopes=["channel:read:redemptions"])
+            with self.assertRaises(PermissionError):
+                adapter.update_reward_redemption(
+                    reward_id="reward-1", redemption_id="redeem-1", status="fulfilled",
+                )
+
     @patch("twitch_provider_adapter.requests.get")
     def test_reward_catalog_paginates_minimizes_and_caches(self, get):
         with tempfile.TemporaryDirectory() as root:
