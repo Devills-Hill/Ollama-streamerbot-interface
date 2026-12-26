@@ -23,6 +23,7 @@ class WebUIContractTests(unittest.TestCase):
         cls.dashboard_live_js = (root / "assets" / "js" / "dashboard-live.js").read_text(encoding="utf-8")
         cls.model_manager_js = (root / "assets" / "js" / "model-manager.js").read_text(encoding="utf-8")
         cls.event_subscriptions_js = (root / "assets" / "js" / "event-subscriptions.js").read_text(encoding="utf-8")
+        cls.commands_redeems_js = (root / "assets" / "js" / "commands-redeems.js").read_text(encoding="utf-8")
         # Reconstruct the complete modular production asset graph for cross-asset contract checks.
         nl = chr(10)
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
