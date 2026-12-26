@@ -125,6 +125,33 @@ class HeadlessRuntimeTests(unittest.TestCase):
             runtime._on_obs_transport_event(event)
             dispatch.assert_called_once()
 
+    def test_obs_action_dispatch_rejects_generation_retired_before_admission(self):
+        from provider_contracts import NormalizedEvent
+
+        runtime = self.make_runtime()
+        runtime.session_generation = 7
+        original_admission = runtime._dispatch_native_action_event
+
+        def retire_generation_before_admission(event, *, safety_check, generation):
+            runtime.session_generation += 1
+            return original_admission(
+                event, safety_check=safety_check, generation=generation,
+            )
+
+        with patch.object(
+            runtime.native_action_service, "dispatch_event",
+        ) as dispatch, patch.object(
+            runtime, "_dispatch_native_action_event",
+            side_effect=retire_generation_before_admission,
+        ):
+            runtime._dispatch_obs_normalized(NormalizedEvent(
+                provider="obs", platform="obs", event_type="scene.changed",
+                data={"scene_name": "Main"},
+            ))
+
+        dispatch.assert_not_called()
+        runtime.native_action_service.shutdown()
+
     def test_queued_streamerbot_event_is_checked_against_committed_subscriptions(self):
         runtime = self.make_runtime()
         connection = Mock()
