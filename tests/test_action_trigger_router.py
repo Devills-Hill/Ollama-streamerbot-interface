@@ -25,6 +25,42 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             data={"text": text},
         )
 
+    def test_routed_action_context_excludes_sensitive_metadata_recursively(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="actor-1",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="secret-context-1",
+            data={
+                "text": "hello",
+                "user": {
+                    "user_name": "Viewer",
+                    "access_token": "top-secret",
+                    "profile": {"refreshToken": "refresh-secret", "colour": "blue"},
+                },
+                "provider_debug": "internal trace",
+                "raw_payload": {"authorization": "Bearer hidden", "message_id": "m1"},
+                "client_secret": "client-secret",
+                "safe_metadata": {"badge": "subscriber"},
+            },
+        )
+        matches = router.route(event, [action("safe-action", "chat.message")])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments
+        payload = arguments["event"]
+        self.assertEqual(payload["text"], "hello")
+        self.assertEqual(payload["user"]["user_name"], "Viewer")
+        self.assertEqual(payload["user"]["profile"]["colour"], "blue")
+        self.assertEqual(payload["raw_payload"]["message_id"], "m1")
+        self.assertEqual(payload["safe_metadata"]["badge"], "subscriber")
+        rendered = repr(payload)
+        for secret in ("top-secret", "refresh-secret", "internal trace",
+                       "Bearer hidden", "client-secret"):
+            self.assertNotIn(secret, rendered)
+        self.assertNotIn("access_token", rendered)
+        self.assertNotIn("provider_debug", rendered)
+        self.assertNotIn("client_secret", rendered)
+
     def test_chat_message_cheer_bit_range_filters(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(
