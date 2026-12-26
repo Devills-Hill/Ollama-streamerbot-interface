@@ -5831,3 +5831,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Native dispatch restart fencing during shutdown
 - Prevented a new worker generation from starting after a timed-out shutdown merely because the old worker thread has since exited. The draining lifecycle remains owned until `stop_workers()` finalizes cleanup, avoiding premature reset of stop/admission state.
 - Added regression coverage for delayed worker exit, rejected premature restart, explicit cleanup finalization, and subsequent successful restart. Tests added; not executed.
+
+## 2026-12-26 — Unexpected native dispatch processor failures
+- Unexpected exceptions escaping the Commands & Redeems dispatch state machine are now surfaced as a distinct failed outcome instead of being silently converted into a generic suppression by the queue boundary.
+- Bounded worker diagnostics record the internal failure class without exception text; ambiguous deliveries remain durably deduplicated and are not automatically replayed.
+- Added a focused regression for processor failure reporting, privacy-safe diagnostics, and duplicate suppression. Tests added; not executed.
