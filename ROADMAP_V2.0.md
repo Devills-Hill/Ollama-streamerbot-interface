@@ -4999,3 +4999,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - EventSub recovery trend now supports hourly, daily and weekly bucket granularity. The selection persists across dashboard rerenders; bucket spacing and bar widths adapt to the selected interval and active date range.
 
 - EventSub recovery trend bars and data points now expose keyboard-focusable, hover/click tooltips with exact bucket boundaries, attempts, recovered/failed counts and rates, average duration and sample count. A live status line mirrors the selected bucket details.
+
+- Added CSV and JSON exports for the currently filtered EventSub recovery trend. Exports include every displayed time bucket, exact interval boundaries, attempts, recovered/failed counts and rates, average valid duration and sample count; JSON records active date/source/family/event/outcome/search/metric/granularity filters.
