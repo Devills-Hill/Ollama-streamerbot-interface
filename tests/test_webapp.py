@@ -6092,6 +6092,9 @@ class TwitchEventSubRetryDashboardTests(unittest.TestCase):
         self.assertIn('"Next retry in "', script)
         self.assertIn('Recovery is currently running.', script)
         self.assertIn('Automatic retries are exhausted', script)
+        self.assertIn('button.disabled=data.state!=="connected"||retryStatus==="running"||retryStatus==="manual_pending"', script)
+        self.assertIn('"Recovering…"', script)
+        self.assertIn('"Retry queued"', script)
 
     def test_provider_health_panel_renders_validated_required_chat_retry_details(self):
         root = Path(webapp.__file__).parent
