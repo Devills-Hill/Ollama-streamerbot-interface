@@ -1541,7 +1541,7 @@ class NativeActionService:
                 context.variables.set("subCounter.rolloverCount", row["rollover_count"])
             except (KeyError, TypeError, ValueError, OSError):
                 return StepExecutionOutcome("Sub-counter value is unavailable.")
-            return None
+            return StepExecutionOutcome(result=dict(row), has_result=True)
 
         def sub_counter_set(config, context, cancellation):
             if cancellation.is_set():
@@ -1609,7 +1609,7 @@ class NativeActionService:
             context.variables.set("subCounter.count", row["count"])
             context.variables.set("subCounter.rollover", row["rollover"])
             context.variables.set("subCounter.rolloverCount", row["rollover_count"])
-            return None
+            return StepExecutionOutcome(result=dict(row), has_result=True)
         def points_leaderboard(config, context, cancellation):
             if cancellation.is_set(): return StepExecutionOutcome("Execution cancelled.")
             try:
