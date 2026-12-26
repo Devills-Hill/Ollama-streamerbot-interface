@@ -4023,3 +4023,35 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(history[0]["reason"], "RuntimeError")
         self.assertNotIn("secret", str(history))
         self.assertEqual(client.required_subscription_status["status"], "unavailable")
+
+
+class TwitchEventSubCloseFailureResultTests(unittest.TestCase):
+    def test_retirement_reports_close_exception_and_allows_retry(self):
+        class FlakySocket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+                if self.close_count == 1:
+                    raise OSError("sensitive socket detail")
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = FlakySocket()
+        self.assertTrue(client._publish_socket(sock))
+
+        self.assertFalse(client._retire_socket(sock))
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["registered_socket_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error_count"], 1)
+        self.assertEqual(diagnostic["socket_close_error"], "OSError")
+
+        self.assertTrue(client._retire_socket(sock))
+        diagnostic = client.diagnostics()
+        self.assertEqual(sock.close_count, 2)
+        self.assertEqual(diagnostic["registered_socket_count"], 0)
+        self.assertEqual(diagnostic["socket_close_error_count"], 0)
