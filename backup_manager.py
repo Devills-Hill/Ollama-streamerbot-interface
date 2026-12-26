@@ -502,14 +502,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                             os.fsync(data_fd)
                             return candidate, descriptor, (identity.st_dev, identity.st_ino)
                         except Exception:
-                            # The new entry is empty; remove it only if its
-                            # current identity still matches the opened object.
-                            try:
-                                current = os.stat(candidate, dir_fd=data_fd, follow_symlinks=False)
-                                if stat.S_ISDIR(current.st_mode):
-                                    os.rmdir(candidate, dir_fd=data_fd)
-                            except OSError:
-                                pass
+                            # If opening or pinning fails, leave the newly
+                            # created name untouched rather than risk deleting
+                            # a replacement entry during setup cleanup.
                             raise
                     raise RuntimeError("Could not allocate a unique restore transaction directory.")
 
