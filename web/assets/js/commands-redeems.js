@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all";
+let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionStatus="UNFULFILLED", redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 function renderDispatchHealth(snapshot){
  const node=$("commands-redeems-dispatch-health");if(!node)return;
@@ -283,26 +283,34 @@ async function loadRedemptions(rewardId, requestedCursor){
  const cursor=arguments.length>1?requestedCursor:redemptionCursors[redemptionPageIndex];
  let panel=$("commands-redeems-redemptions");
  if(!panel){panel=document.createElement("section");panel.id="commands-redeems-redemptions";panel.className="card";panel.style.marginTop="12px";anchor.parentElement.append(panel);}
- panel.textContent="Loading unfulfilled redemptions…";
+ panel.textContent="Loading "+redemptionStatus.toLowerCase()+" redemptions…";
  try{
-  const request={action:"list",reward_id:rewardId,status:"UNFULFILLED",first:50};if(cursor)request.after=cursor;
+  const request={action:"list",reward_id:rewardId,status:redemptionStatus,first:50};if(cursor)request.after=cursor;
   const data=await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify(request)});
   if(loadToken!==redemptionLoadToken||redemptionRewardId!==rewardId)return;
   redemptionLastListAt=Date.now();
-  panel.replaceChildren();const heading=document.createElement("h3");heading.textContent="Unfulfilled reward redemptions";panel.append(heading);
+  panel.replaceChildren();const heading=document.createElement("h3");heading.textContent=redemptionStatus.charAt(0)+redemptionStatus.slice(1).toLowerCase()+" reward redemptions";panel.append(heading);
+  const filterWrap=document.createElement("label");filterWrap.textContent="Status ";
+  const filter=document.createElement("select");
+  [["UNFULFILLED","Unfulfilled"],["FULFILLED","Fulfilled"],["CANCELED","Canceled"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;filter.append(option);});
+  filter.value=redemptionStatus;filter.onchange=()=>{redemptionStatus=filter.value;redemptionCursors=[null];redemptionPageIndex=0;loadRedemptions(rewardId,null);};
+  filterWrap.append(filter);panel.append(filterWrap);
   const items=data.redemptions||[];
   if(!items.length){const empty=document.createElement("p");empty.textContent="No unfulfilled redemptions on this page.";panel.append(empty);}
   items.forEach(item=>{
    const row=document.createElement("div");row.className="card";row.style.margin="8px 0";
    const detail=document.createElement("p");detail.textContent=item.user_name+" · "+item.redeemed_at+(item.user_input?" · "+item.user_input:"");row.append(detail);
-   [["FULFILLED","Fulfil"],["CANCELED","Cancel"]].forEach(([value,label])=>{
-    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
-    button.onclick=async()=>{if(busy)return;if(!confirm(label+" this Twitch reward redemption?"))return;busy=true;button.disabled=true;
-     try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});if(redemptionRewardId===rewardId){status("Redemption "+label.toLowerCase()+"ed.");await loadRedemptions(rewardId);}}
-     catch(error){if(redemptionRewardId===rewardId){status("Twitch did not confirm the update. Refresh the redemption list before retrying. "+error.message);button.disabled=false;}}
-     finally{busy=false;}
-    };row.append(button);
-   });panel.append(row);
+   if(redemptionStatus==="UNFULFILLED"){
+    [["FULFILLED","Fulfil"],["CANCELED","Cancel"]].forEach(([value,label])=>{
+     const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
+     button.onclick=async()=>{if(busy)return;if(!confirm(label+" this Twitch reward redemption?"))return;busy=true;button.disabled=true;
+      try{await api("/api/v1/commands-redeems/redemptions",{method:"POST",body:JSON.stringify({action:"update",reward_id:rewardId,redemption_id:item.id,status:value})});if(redemptionRewardId===rewardId){status("Redemption "+label.toLowerCase()+"ed.");await loadRedemptions(rewardId);}}
+      catch(error){if(redemptionRewardId===rewardId){status("Twitch did not confirm the update. Refresh the redemption list before retrying. "+error.message);button.disabled=false;}}
+      finally{busy=false;}
+     };row.append(button);
+    });
+   }else{const state=document.createElement("span");state.textContent=" "+redemptionStatus.toLowerCase();row.append(state);}
+   panel.append(row);
   });
   const paging=document.createElement("div");paging.style.marginTop="8px";
   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous page";previous.disabled=redemptionPageIndex<=0;previous.onclick=()=>{if(redemptionPageIndex>0){redemptionPageIndex--;loadRedemptions(rewardId,redemptionCursors[redemptionPageIndex]);}};
