@@ -2363,7 +2363,22 @@ class NativeActionService:
         self, event: NormalizedEvent, *, safety_check: Callable[[], bool],
     ) -> list[str]:
         definitions = self.definitions.snapshot()["actions"]
-        by_id = {item.get("id"): item for item in definitions if isinstance(item, Mapping)}
+        # A corrupt or externally injected snapshot can contain duplicate action
+        # IDs. The router claims by (delivery, action_id), while execution resolves
+        # by ID; allowing duplicates could therefore match one row and execute a
+        # different row. Fail closed for every ambiguous identity.
+        id_counts: dict[str, int] = {}
+        for item in definitions:
+            if isinstance(item, Mapping) and isinstance(item.get("id"), str):
+                action_id = item["id"]
+                id_counts[action_id] = id_counts.get(action_id, 0) + 1
+        definitions = [
+            item for item in definitions
+            if isinstance(item, Mapping)
+            and isinstance(item.get("id"), str)
+            and id_counts.get(item["id"]) == 1
+        ]
+        by_id = {item["id"]: item for item in definitions}
         if event.event_type == "stream.offline":
             # Apply lifecycle policy before delivery claims so rejected actions
             # cannot consume identities or suppress a later safe route.
