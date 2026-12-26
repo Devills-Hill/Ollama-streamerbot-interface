@@ -1,7 +1,7 @@
 # Core sub-action parity matrix (initial pass)
 
 **Reference:** `data/reference/sub_actions.core.index.json` (82 Core documentation records; archive reviewed 2026-12-23).  
-**Scope:** Core sub-actions only. This is the first bounded slice of the V2.0 Actions parity audit, not the complete archive-wide trigger/sub-action matrix.
+**Scope:** Core sub-actions only. All 82 Core documentation keys are crosswalked below. This remains a source-to-native disposition matrix, not proof of exact serialization/runtime parity; active Twitch and OBS trigger review remains outstanding.
 
 ## Interpretation
 
