@@ -53,6 +53,33 @@ class ProviderRegistryTests(unittest.TestCase):
             "status": "available", "capabilities": [], "error": "",
         }])
 
+    def test_health_snapshot_discards_diagnostics_from_prior_lifecycle_generation(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        entered = threading.Event()
+        release = threading.Event()
+        adapter.diagnostics.side_effect = lambda: (
+            entered.set(), release.wait(2), {
+                "transport": "eventsub", "state": "connected",
+                "worker_alive": True, "registered_socket_count": 1,
+                "pending_socket_close_count": 0, "shutdown_detail": "none",
+            }
+        )[2]
+        result = []
+        health_thread = threading.Thread(
+            target=lambda: result.extend(registry.health_snapshot())
+        )
+        health_thread.start()
+        self.assertTrue(entered.wait(2))
+
+        registry.disconnect(identity)
+        release.set()
+        health_thread.join(2)
+        self.assertFalse(health_thread.is_alive())
+        self.assertEqual(result[0]["state"], "registered")
+        self.assertNotIn("adapter_diagnostics", result[0])
+
     def test_health_snapshot_includes_only_validated_adapter_diagnostics(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
