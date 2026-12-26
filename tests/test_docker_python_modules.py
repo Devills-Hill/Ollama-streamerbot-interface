@@ -263,6 +263,19 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
 
             self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
 
+    def test_accepts_comma_character_class_shell_copy_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\\n"
+                "COPY webapp.py [a,b]elper.py /app/\\n",
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text("import helper\\n", encoding="utf-8")
+            (root / "helper.py").write_text("VALUE = 1\\n", encoding="utf-8")
+
+            self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
+
     def test_accepts_wildcard_copy_sources_for_startup_import_closure(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
