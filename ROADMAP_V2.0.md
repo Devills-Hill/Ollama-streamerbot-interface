@@ -5665,3 +5665,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Canonical provider subscription identifiers
 - Subscription category/event names now require bounded printable ASCII and reject surrounding whitespace/control characters at both discovery and configured-plan boundaries. This prevents malformed provider identifiers from being silently normalized into unintended subscriptions. Added regression tests. Tests not run.
+
+
+## 2026-12-26 - Twitch reward delivery idempotency
+- Native reward dispatch now claims a broadcaster-scoped redemption identity rather than the EventSub transport delivery ID. Twitch redelivery with a new transport ID therefore cannot execute the same channel-point redemption twice; the original transport ID remains in event context. Added a durable-dedupe regression test. Tests not run.
