@@ -6594,7 +6594,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/review":
-                if not isinstance(payload, dict) or set(payload) - {"operation", "references"}:
+                if not isinstance(payload, dict) or set(payload) - {"operation", "references", "page", "page_size"}:
                     raise ValueError("Invocation review request is invalid.")
                 operation = payload.get("operation", "list")
                 with RUNTIME_LOCK:
@@ -6604,14 +6604,15 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(503, {"error": "Native action invocation journal is unavailable."})
                     return
                 try:
-                    if operation == "list" and set(payload) in ({"operation"}, set()):
-                        result = service.interrupted_invocation_review_snapshot()
+                    if operation == "list" and set(payload).issubset({"operation", "page", "page_size"}):
+                        result = service.interrupted_invocation_review_snapshot(
+                            page=payload.get("page", 1), page_size=payload.get("page_size", 50))
                     elif operation == "acknowledge" and set(payload) == {"operation", "references"}:
                         result = service.acknowledge_interrupted_invocations(payload["references"])
                         append_audit_event("native_action_interrupted_invocations_acknowledged", {
                             "count": result["acknowledged_count"], "replayed": False})
                     else:
-                        self.send_json(400, {"error": "Use operation=list or operation=acknowledge with references."})
+                        self.send_json(400, {"error": "Use operation=list with optional page/page_size, or operation=acknowledge with references."})
                         return
                 except ValueError as exc:
                     self.send_json(400, {"error": str(exc), "replayed": False})
