@@ -1743,6 +1743,30 @@ class OfflineSafeConditionTests(unittest.TestCase):
 
 
 
+    def test_offline_safe_rejects_malformed_options_and_step_entries(self):
+        action = definition()
+        action["options"]["offline_safe"] = True
+        for options in (None, [], "offline"):
+            malformed = dict(action)
+            malformed["options"] = options
+            with self.subTest(options=options):
+                self.assertFalse(NativeActionService._offline_safe_definition(malformed))
+        for step in (None, "not-a-step", 7):
+            malformed = dict(action)
+            malformed["subactions"] = [step]
+            with self.subTest(step=step):
+                self.assertFalse(NativeActionService._offline_safe_definition(malformed))
+
+    def test_offline_safe_rejects_non_boolean_enabled_flag(self):
+        action = definition()
+        action["options"]["offline_safe"] = True
+        action["subactions"] = [{
+            "id": "ambiguous-enabled", "type": "chat.send", "enabled": 1,
+            "name": "Malformed", "config": {"message": "must not run offline"},
+        }]
+        self.assertFalse(NativeActionService._offline_safe_definition(action))
+
+
 
 class NativeActionQueuedAuthorizationRevocationTests(unittest.TestCase):
     def _wait_for_terminal(self, service, job_id):
