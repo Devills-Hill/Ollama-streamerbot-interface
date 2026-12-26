@@ -8182,6 +8182,24 @@ This overwrites saved policies with the live scheduler values. The running sched
     finally{archiveExportButton.disabled=false;}
    });
    archiveHistorySection.append(archiveExportButton,archiveExportStatus);
+   const reviewExportFile=document.createElement("input");reviewExportFile.type="file";reviewExportFile.accept="application/json,.json";reviewExportFile.setAttribute("aria-label","Select an archive-only review evidence export to verify");
+   const reviewExportVerifyButton=document.createElement("button");reviewExportVerifyButton.type="button";reviewExportVerifyButton.textContent="Verify review export (preview)";reviewExportVerifyButton.disabled=true;
+   const reviewExportVerifyStatus=document.createElement("p");reviewExportVerifyStatus.className="muted";
+   reviewExportFile.addEventListener("change",()=>{reviewExportVerifyButton.disabled=!reviewExportFile.files?.length;reviewExportVerifyStatus.textContent="Selected file has not been verified. Verification is read-only and does not import it.";});
+   reviewExportVerifyButton.addEventListener("click",async()=>{
+    const file=reviewExportFile.files?.[0];if(!file)return;
+    if(file.size>4*1024*1024){reviewExportVerifyStatus.textContent="Selected review export exceeds the 4 MB verification limit.";return;}
+    reviewExportVerifyButton.disabled=true;reviewExportVerifyStatus.textContent="Checking export checksum, schema, record identities and matching audit assertions…";
+    try{
+     const raw=await file.text();let document;
+     try{document=JSON.parse(raw);}catch(_){throw new Error("Selected file is not valid JSON.");}
+     const result=await api("/api/v1/actions/invocations/idempotency-archive/history/export/verify",{method:"POST",body:raw});
+     reviewExportVerifyStatus.textContent="Preview verified · "+result.record_count+" records · "+result.assessment_count+" assessments · export SHA-256 "+result.export_sha256+" · matching current audit chain. This file was not imported; no journal, archive or audit records were changed.";
+    }catch(error){reviewExportVerifyStatus.textContent="Review export verification failed: "+error.message+" No import or recovery action was attempted.";}
+    finally{reviewExportVerifyButton.disabled=!reviewExportFile.files?.length;}
+   });
+   archiveHistorySection.append(reviewExportFile,reviewExportVerifyButton,reviewExportVerifyStatus);
+
 
    const archiveFilters=document.createElement("div");archiveFilters.style.display="flex";archiveFilters.style.gap="8px";archiveFilters.style.flexWrap="wrap";
    const statusFilter=document.createElement("select");
