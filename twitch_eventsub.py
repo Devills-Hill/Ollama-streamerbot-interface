@@ -1524,6 +1524,10 @@ class TwitchEventSubWebSocketClient:
         self._socket_close_failures = {}
         self._state_lock = threading.Lock()
         self._status_lock = threading.RLock()
+        # Serialize complete snapshot/write cycles so concurrent lifecycle,
+        # notification and recovery updates cannot replace a newer file with
+        # an older snapshot.
+        self._history_persistence_lock = threading.Lock()
         self._state = "stopped"
         self._connection_history = []
         self._connection_transition_count = 0
@@ -1678,67 +1682,68 @@ class TwitchEventSubWebSocketClient:
         return True
 
     def _persist_connection_history(self):
-        """Atomically persist bounded state-only history with owner-only permissions."""
-        path = self._connection_history_path
-        if path is None:
-            return
-        temporary = None
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            if path.is_symlink():
-                raise ValueError("unsafe_file")
-            document = {
-                "schema_version": 4,
-                "transition_count": self._connection_transition_count,
-                "records": self._connection_history[-64:],
-                "notification_metrics": {
-                    "admitted": self._notification_admitted,
-                    "rejected": self._notification_rejected,
-                    "callback_errors": self._notification_callback_errors,
-                    "duplicates_suppressed": self._notification_duplicate_count,
-                },
-                "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
-                "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
-            }
-            encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
-            if len(encoded) > 65536:
-                raise ValueError("file_too_large")
-            fd, temporary = tempfile.mkstemp(prefix=".twitch-eventsub-history-", suffix=".tmp", dir=str(path.parent))
-            if hasattr(os, "fchmod"):
-                os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(encoded)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temporary, path)
+        with self._history_persistence_lock:
+            """Atomically persist bounded state-only history with owner-only permissions."""
+            path = self._connection_history_path
+            if path is None:
+                return
             temporary = None
-            # The file contents are durable, but POSIX filesystems also need
-            # the containing directory synced to make the rename survive a crash.
-            if os.name == "posix":
-                directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-                directory_fd = os.open(str(path.parent), directory_flags)
-                try:
-                    os.fsync(directory_fd)
-                finally:
-                    os.close(directory_fd)
-            self._connection_history_storage_status = "healthy"
-            self._connection_history_storage_error = ""
-            self._connection_history_storage_dirty = False
-        except (OSError, ValueError, TypeError) as exc:
-            self._connection_history_storage_status = "degraded"
-            self._connection_history_storage_dirty = True
-            self._connection_history_storage_failures = min(
-                self._connection_history_storage_failures + 1, 2**31 - 1)
-            self._connection_history_storage_error = (
-                str(exc) if str(exc) in {"unsafe_file", "file_too_large"}
-                else type(exc).__name__
-            )
-        finally:
-            if temporary is not None:
-                try:
-                    os.unlink(temporary)
-                except OSError:
-                    pass
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if path.is_symlink():
+                    raise ValueError("unsafe_file")
+                document = {
+                    "schema_version": 4,
+                    "transition_count": self._connection_transition_count,
+                    "records": self._connection_history[-64:],
+                    "notification_metrics": {
+                        "admitted": self._notification_admitted,
+                        "rejected": self._notification_rejected,
+                        "callback_errors": self._notification_callback_errors,
+                        "duplicates_suppressed": self._notification_duplicate_count,
+                    },
+                    "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
+                    "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
+                }
+                encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                if len(encoded) > 65536:
+                    raise ValueError("file_too_large")
+                fd, temporary = tempfile.mkstemp(prefix=".twitch-eventsub-history-", suffix=".tmp", dir=str(path.parent))
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(encoded)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, path)
+                temporary = None
+                # The file contents are durable, but POSIX filesystems also need
+                # the containing directory synced to make the rename survive a crash.
+                if os.name == "posix":
+                    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                    directory_fd = os.open(str(path.parent), directory_flags)
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
+                self._connection_history_storage_status = "healthy"
+                self._connection_history_storage_error = ""
+                self._connection_history_storage_dirty = False
+            except (OSError, ValueError, TypeError) as exc:
+                self._connection_history_storage_status = "degraded"
+                self._connection_history_storage_dirty = True
+                self._connection_history_storage_failures = min(
+                    self._connection_history_storage_failures + 1, 2**31 - 1)
+                self._connection_history_storage_error = (
+                    str(exc) if str(exc) in {"unsafe_file", "file_too_large"}
+                    else type(exc).__name__
+                )
+            finally:
+                if temporary is not None:
+                    try:
+                        os.unlink(temporary)
+                    except OSError:
+                        pass
 
     @staticmethod
     def _connection_failure_category(state):
