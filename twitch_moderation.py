@@ -15,6 +15,10 @@ _MAX_ACKNOWLEDGEMENT_BYTES = 16 * 1024
 _ACKNOWLEDGEMENT_CHUNK_BYTES = 4096
 
 
+def _valid_twitch_user_id(value: object) -> bool:
+    return isinstance(value, str) and value.isdigit() and 1 <= len(value) <= 32
+
+
 def _read_bounded_acknowledgement(response) -> bytes:
     """Consume no more than the acknowledgement limit plus one byte."""
     body = bytearray()
@@ -43,19 +47,18 @@ def _verified_acknowledgement(response, broadcaster_id: str, moderator_id: str, 
 
 class TwitchModerationClient:
     def __init__(self, data_dir, broadcaster_user_id: str, oauth_client, *, session=None):
-        if not isinstance(broadcaster_user_id, str) or not broadcaster_user_id.strip():
-            raise ValueError("A verified broadcaster ID is required.")
+        if not _valid_twitch_user_id(broadcaster_user_id):
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
         if not callable(getattr(oauth_client, "get_valid_access_token", None)):
             raise ValueError("A dedicated moderation OAuth client is required.")
         self.data_dir = data_dir
-        self.broadcaster_user_id = broadcaster_user_id.strip()
+        self.broadcaster_user_id = broadcaster_user_id
         self.oauth = oauth_client
         self.session = session or requests.Session()
 
     def timeout_user(self, user_id: str, duration_seconds: int, reason: str = "") -> DeliveryResult:
-        if (not isinstance(user_id, str) or not user_id.strip() or len(user_id) > 256
-                or any(ord(char) < 32 for char in user_id)):
-            return DeliveryResult("twitch", "twitch", "rejected", detail="A verified target user ID is required.")
+        if not _valid_twitch_user_id(user_id):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="A numeric Twitch target user ID is required.")
         if (isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int)
                 or not 1 <= duration_seconds <= 1_209_600):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Timeout duration is outside the supported range.")
@@ -65,7 +68,7 @@ class TwitchModerationClient:
         if status.get("connected") is not True or MODERATION_SCOPE not in status.get("scopes", []):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderation authorization is missing.")
         moderator_id = status.get("user_id")
-        if not isinstance(moderator_id, str) or not moderator_id:
+        if not _valid_twitch_user_id(moderator_id):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Authorized moderator identity is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
