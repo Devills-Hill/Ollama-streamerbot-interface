@@ -557,6 +557,35 @@ def test_obs_connect_stop_race_contains_socket_close_base_exception():
     assert states[-1] == "stopped"
 
 
+
+def test_obs_event_transport_bounds_root_event_properties(monkeypatch):
+    import pytest
+    import obs_event_client
+
+    for event_data in (
+        {f"property_{index}": index for index in range(513)},
+        {"x" * 257: "oversized"},
+        {"bad\\nkey": "control"},
+        {"Ｎame": "unicode"},
+    ):
+        delivered = []
+        client = OBSWebSocketEventClient(
+            "localhost", 4455, "", connection_id="invalid-event-properties",
+            on_event=delivered.append,
+        )
+        connection = object()
+        client._socket = connection
+        client._generation = 1
+        monkeypatch.setattr(obs_event_client, "_receive_json", lambda _connection, value=event_data: {
+            "op": 5,
+            "d": {"eventType": "SceneChanged", "eventIntent": 1, "eventData": value},
+        })
+        with pytest.raises(ValueError, match="invalid event envelope"):
+            client._read_events(connection, 1)
+        assert delivered == []
+
+
+
 def test_obs_event_transport_rejects_malformed_event_identifiers(monkeypatch):
     import pytest
     import obs_event_client
