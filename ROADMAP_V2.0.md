@@ -6543,3 +6543,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core execution variable copy
 - Added `core.variables.copy` to copy a current or inherited variable into the current execution scope. Missing sources leave the destination untouched; the step result reports source, destination and whether a copy occurred.
 - Added strict config validation, cancellation handling, persisted-definition support, editor picker/form/help and focused runtime/UI/definition regressions. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core boolean variable toggle
+- Added `core.variables.toggle`: initializes missing values to `true`, flips existing booleans, and rejects non-boolean values without mutation. Publishes the resulting variable name/value.
+- Added strict configuration and cancellation handling, persisted-definition support, dashboard picker/form/help, and focused runtime/UI/definition regressions. Tests not executed in this connector-only session.
