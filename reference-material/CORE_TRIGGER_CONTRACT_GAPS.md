@@ -776,3 +776,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Streamer.bot transport shutdown confirmation:** clearing the connection's readiness flag is no longer treated as proof that its worker exited. `stop()` now reports a bounded-join timeout as a lifecycle failure, causing the provider registry to retain ownership for retry rather than unregistering a still-running WebSocket worker. Regression coverage added; tests remain deferred. No Core event shape changed.
+
+
+**2026-12-26 provider lifecycle generation fence:** asynchronous provider lifecycle reports now require the generation captured at operation start. The registry rejects reports from earlier connect/disconnect/unregister attempts after a retry advances the generation, preventing stale callbacks from changing current provider health. This is a provider lifecycle/diagnostics contract change only; normalized event and Core trigger payload contracts are unchanged. Adapter callback wiring must propagate the captured token; tests remain deferred. Commits: c1ab3ad22e8b5986edd600b992cad24dbddfba66, c866ece8d902d6d9e5fd9fcde1779a207c3dc75b.
