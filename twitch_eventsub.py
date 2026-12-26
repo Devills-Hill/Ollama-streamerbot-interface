@@ -33,6 +33,22 @@ REWARD_REDEMPTION_TYPE = "channel.channel_points_custom_reward_redemption.add"
 REWARD_REDEMPTION_UPDATE_TYPE = "channel.channel_points_custom_reward_redemption.update"
 RAID_EVENT_TYPE = "channel.raid"
 RAID_EVENT_VERSION = "1"
+
+
+def _validated_eventsub_timestamp(value: Any, label: str, *, optional: bool = False) -> str | None:
+    """Validate an EventSub RFC3339 timestamp before exposing it to trigger actions."""
+    if optional and value is None:
+        return None
+    if (not isinstance(value, str) or not value.strip() or len(value) > 80
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)):
+        raise TwitchEventSubError(f"EventSub {label} timestamp is invalid.")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise TwitchEventSubError(f"EventSub {label} timestamp is invalid.") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise TwitchEventSubError(f"EventSub {label} timestamp must include a timezone.")
+    return value
 AD_BREAK_BEGIN_TYPE = "channel.ad_break.begin"
 AD_BREAK_BEGIN_VERSION = "1"
 
@@ -283,13 +299,13 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
     actor_id = data.get("user_id")
     if actor_id is not None and (not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 256):
         raise TwitchEventSubError("EventSub subscriber identity is invalid.")
-    occurred_at = metadata.get("message_timestamp")
-    if not isinstance(occurred_at, str) or not occurred_at.strip() or len(occurred_at) > 80:
-        raise TwitchEventSubError("EventSub subscription timestamp is invalid.")
+    occurred_at = _validated_eventsub_timestamp(
+        metadata.get("message_timestamp"), "subscription",
+    )
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=actor_id if isinstance(actor_id, str) else None,
-        occurred_at=occurred_at if isinstance(occurred_at, str) else None,
+        occurred_at=occurred_at,
         delivery_id=delivery_id, data=data,
     )
 
@@ -345,10 +361,10 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     status = event.get("status")
     user_input = event.get("user_input", "")
     if (not isinstance(redemption_id, str) or not redemption_id.strip() or len(redemption_id) > 256
-            or not isinstance(redeemed_at, str) or not redeemed_at.strip() or len(redeemed_at) > 80
             or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
             or not isinstance(user_input, str) or len(user_input) > 5000):
         raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
+    redeemed_at = _validated_eventsub_timestamp(redeemed_at, "reward redemption")
     reward = _object(event.get("reward"), "reward")
     reward_id, title, prompt, cost = (
         reward.get("id"), reward.get("title"), reward.get("prompt"), reward.get("cost")
@@ -671,9 +687,9 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
     for value in (target_login, target_name):
         if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
             raise TwitchEventSubError("EventSub raid target broadcaster identity is invalid.")
-    timestamp = metadata.get("message_timestamp")
-    if timestamp is not None and (not isinstance(timestamp, str) or len(timestamp) > 80):
-        raise TwitchEventSubError("EventSub timestamp is invalid.")
+    timestamp = _validated_eventsub_timestamp(
+        metadata.get("message_timestamp"), "shared-chat raid", optional=True,
+    )
 
     shared_chat = notice_type == "shared_chat_raid" or origin_values[0] is not None
     return NormalizedEvent(
