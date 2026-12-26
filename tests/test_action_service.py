@@ -2374,7 +2374,29 @@ class NativeActionNestedAuthorizationTests(unittest.TestCase):
                 self.assertFalse(service._scheduler_stopped)
                 self.assertFalse(existing.is_stopped)
             finally:
-                service.shutdown()class NativeQueueControlSubActionTests(unittest.TestCase):
+                service.shutdown()
+
+
+    def test_submit_rechecks_safety_at_atomic_queue_admission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            calls = []
+            def safety_check():
+                calls.append(True)
+                return len(calls) == 1
+            try:
+                with self.assertRaises(PermissionError):
+                    service.submit("native-test", safety_check=safety_check)
+                self.assertEqual(len(calls), 2)
+                self.assertEqual(service.scheduler.snapshot()["jobs"], [])
+            finally:
+                service.shutdown()
+
+
+class NativeQueueControlSubActionTests(unittest.TestCase):
     def test_queue_control_subactions_are_registered_and_operational(self):
         from action_execution import ActionExecutionEngine, ExecutionContext
         from action_definitions import validate_action_definition
