@@ -448,8 +448,9 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
     # archive lock while producing the pre-restore safety checkpoint.
     # Keep restore transaction moves anchored to pinned directory descriptors.
     # Fail closed rather than falling back to pathname-based replacement.
-    required_dir_fd = (os.open, os.stat, os.rename, os.mkdir, os.unlink)
-    if not all(operation in os.supports_dir_fd for operation in required_dir_fd):
+    required_dir_fd = (os.open, os.stat, os.rename, os.mkdir, os.unlink, os.rmdir)
+    if (not all(operation in os.supports_dir_fd for operation in required_dir_fd)
+            or os.listdir not in os.supports_fd):
         raise RuntimeError("This platform cannot safely perform descriptor-relative backup restores.")
 
     from backup_scheduler import application_data_snapshot_lock
@@ -574,12 +575,35 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                 if owned_parent_fd:
                                     os.close(parent_fd)
 
-                # Refuse to manipulate any pre-existing symlink in the data tree.
-                for current, dirs, names in os.walk(data_dir, followlinks=False):
-                    for name in dirs + names:
-                        candidate = Path(current) / name
-                        if candidate.is_symlink():
+                # Inventory the existing tree through the pinned application-data
+                # descriptor. Never resolve a child through a pathname or follow a
+                # substituted directory/symlink during this safety check.
+                def inspect_existing_tree(directory_fd, depth=0, budget=None):
+                    if budget is None:
+                        budget = [0]
+                    if depth > 128:
+                        raise ValueError("Restore refused because application data exceeds the safe directory depth.")
+                    for entry_name in os.listdir(directory_fd):
+                        budget[0] += 1
+                        if budget[0] > 100000:
+                            raise ValueError("Restore refused because application data exceeds the safe inventory limit.")
+                        entry_stat = os.stat(entry_name, dir_fd=directory_fd, follow_symlinks=False)
+                        if stat.S_ISLNK(entry_stat.st_mode):
                             raise ValueError("Restore refused because application data contains a symbolic link.")
+                        if stat.S_ISDIR(entry_stat.st_mode):
+                            child_fd = os.open(entry_name, directory_flags, dir_fd=directory_fd)
+                            try:
+                                opened = os.fstat(child_fd)
+                                if (not stat.S_ISDIR(opened.st_mode)
+                                        or (opened.st_dev, opened.st_ino)
+                                        != (entry_stat.st_dev, entry_stat.st_ino)):
+                                    raise RuntimeError("Application data changed during restore inventory.")
+                                inspect_existing_tree(child_fd, depth + 1, budget)
+                            finally:
+                                os.close(child_fd)
+
+                inspect_existing_tree(data_fd)
+
 
                 preserved = {"backups", "web-ui-token", "obs-websocket-secret", "runtime.log", "emergency-stop.json", "allowed-networks.json", "recovery-audit-checkpoint-anchor.json", stage.name, rollback.name}
                 for child in list(data_dir.iterdir()):
@@ -618,12 +642,49 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 # Remove only entries installed by this transaction. Entries that
                 # were never moved into rollback remain untouched in data_dir.
                 import shutil
-                for name in reversed(installed):
-                    child = data_dir / name
-                    if child.is_dir() and not child.is_symlink():
-                        shutil.rmtree(child)
+                def remove_installed_entry(parent_fd, entry_name, depth=0, budget=None):
+                    if budget is None:
+                        budget = [0]
+                    if depth > 128:
+                        raise RuntimeError("Installed restore data exceeds the safe cleanup depth.")
+                    budget[0] += 1
+                    if budget[0] > 100000:
+                        raise RuntimeError("Installed restore data exceeds the safe cleanup limit.")
+                    entry_stat = os.stat(entry_name, dir_fd=parent_fd, follow_symlinks=False)
+                    if stat.S_ISDIR(entry_stat.st_mode):
+                        child_fd = os.open(entry_name, directory_flags, dir_fd=parent_fd)
+                        try:
+                            opened = os.fstat(child_fd)
+                            if (not stat.S_ISDIR(opened.st_mode)
+                                    or (opened.st_dev, opened.st_ino)
+                                    != (entry_stat.st_dev, entry_stat.st_ino)):
+                                raise RuntimeError("Installed restore directory changed during cleanup.")
+                            for nested_name in os.listdir(child_fd):
+                                remove_installed_entry(child_fd, nested_name, depth + 1, budget)
+                        finally:
+                            os.close(child_fd)
+                        os.rmdir(entry_name, dir_fd=parent_fd)
                     else:
-                        child.unlink(missing_ok=True)
+                        # unlink() removes a symlink itself and never follows it.
+                        os.unlink(entry_name, dir_fd=parent_fd)
+
+                cleanup_error = None
+                for name in reversed(installed):
+                    try:
+                        remove_installed_entry(data_fd, name)
+                    except FileNotFoundError:
+                        continue
+                    except OSError as error:
+                        cleanup_error = error
+                        break
+                if cleanup_error is not None:
+                    # Do not move originals back over a partially cleaned install.
+                    # Keep rollback intact for manual recovery instead.
+                    raise RuntimeError(
+                        "Restore failed and installed-entry cleanup was incomplete. "
+                        f"Original data remains in recovery directory {rollback}; "
+                        "do not remove that directory."
+                    ) from cleanup_error
 
                 # Restore each original entry independently. If any move fails,
                 # leave every not-yet-restored entry in rollback for manual recovery.
