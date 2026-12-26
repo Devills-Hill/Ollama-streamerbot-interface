@@ -1332,7 +1332,7 @@ function renderNativeTwitchEventSub(runtime){
   const reportExport=(format)=>{exportNotice.textContent="Prepared "+format.toUpperCase()+" export of "+entries.length+" recovery "+(entries.length===1?"record":"records")+". Filename: "+exportFilename+"."+format+".";};
   const jsonExportButton=document.createElement("button");jsonExportButton.type="button";jsonExportButton.textContent="Export recovery history JSON";
   jsonExportButton.addEventListener("click",()=>{
-   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,family_filter:selectedFamily,event_type_filter:selectedEvent,sort_order:historySort,search_query:historyQuery,records:entries.slice()};
+   const payload={schema:"streamerbot-ai.eventsub-recovery-history",version:1,exported_at:new Date().toISOString(),scope:exportScope,source:exportSource,date_range:rangeValue,outcome_filter:filter,family_filter:selectedFamily,event_type_filter:selectedEvent,sort_order:historySort,page_size:pageSize,search_query:historyQuery,records:entries.slice()};
    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
    const url=URL.createObjectURL(blob),link=document.createElement("a");
    link.href=url;link.download=exportFilename+".json";
@@ -1496,13 +1496,34 @@ function renderNativeTwitchEventSub(runtime){
    importedNotice.textContent="Showing "+importedRecoveryHistory.length+" imported records alongside live history; imported data is local to this browser view.";
    content.appendChild(importedNotice);
   }
+  const requestedPageSize=Number(window._eventSubHistoryPageSize);
+  const pageSize=[10,25,50,100].includes(requestedPageSize)?requestedPageSize:25;
+  window._eventSubHistoryPageSize=pageSize;
+  const pageCount=Math.max(1,Math.ceil(entries.length/pageSize));
+  const page=Math.min(pageCount,Math.max(1,Number.parseInt(window._eventSubHistoryPage,10)||1));
+  window._eventSubHistoryPage=page;
+  const pageStart=(page-1)*pageSize,pageEntries=entries.slice(pageStart,pageStart+pageSize);
+  const pagination=document.createElement("div");pagination.className="row";pagination.style.gap="8px";pagination.style.flexWrap="wrap";pagination.style.alignItems="center";
+  const pageSizeLabel=document.createElement("label");pageSizeLabel.textContent="Records per page ";
+  const pageSizeSelect=document.createElement("select");pageSizeSelect.setAttribute("aria-label","EventSub recovery history page size");
+  [[10,"10"],[25,"25"],[50,"50"],[100,"100"]].forEach(([value,label])=>pageSizeSelect.appendChild(new Option(label,value)));
+  pageSizeSelect.value=String(pageSize);
+  pageSizeSelect.addEventListener("change",()=>{window._eventSubHistoryPageSize=Number(pageSizeSelect.value);window._eventSubHistoryPage=1;renderNativeTwitchEventSub(runtime)});
+  pageSizeLabel.appendChild(pageSizeSelect);
+  const previousButton=document.createElement("button");previousButton.type="button";previousButton.textContent="Previous";previousButton.disabled=page<=1;
+  previousButton.addEventListener("click",()=>{window._eventSubHistoryPage=page-1;renderNativeTwitchEventSub(runtime)});
+  const nextButton=document.createElement("button");nextButton.type="button";nextButton.textContent="Next";nextButton.disabled=page>=pageCount;
+  nextButton.addEventListener("click",()=>{window._eventSubHistoryPage=page+1;renderNativeTwitchEventSub(runtime)});
+  const pageStatus=document.createElement("span");pageStatus.className="muted";pageStatus.setAttribute("role","status");
+  pageStatus.textContent=entries.length?"Showing "+(pageStart+1)+"–"+Math.min(pageStart+pageSize,entries.length)+" of "+entries.length+" records · Page "+page+" of "+pageCount:"Showing 0 of 0 records";
+  pagination.append(pageSizeLabel,previousButton,pageStatus,nextButton);content.appendChild(pagination);
   if(!entries.length){
    const empty=document.createElement("p");empty.className="muted";
    empty.textContent=historyQuery?"No recovery records match “"+historyQuery+"” with the selected filters.":filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
    content.appendChild(empty);
   }else{
    const list=document.createElement("ul");
-   entries.forEach(item=>{
+   pageEntries.forEach(item=>{
     const line=document.createElement("li");
     const recordedAt=Number(item.recorded_at);const timestamp=recordedAt>0?new Date(recordedAt*1000).toLocaleString():(Number(item.at)>0?new Date(Number(item.at)*1000).toLocaleTimeString():"time unavailable");
     const duration=Number(item.duration_ms);
