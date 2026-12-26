@@ -5367,3 +5367,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Twitch EventSub retry API outcomes
 - Manual required-chat recovery now returns HTTP 409 when chat is not currently unavailable, and HTTP 503 when the active provider cannot schedule recovery, rather than reporting these states as a successful request.
 - Added a focused API contract regression test. Tests not run.
+
+
+## 2026-12-26 — Blocked command output does not consume dispatch limits
+- Corrected native command/redeem dispatch so a handler returning `False` records `output_blocked` but releases its cooldown/rate-limit reservation. Only confirmed handler completion commits the reservation. Added a regression proving a subsequent event can dispatch immediately after blocked output. Tests not run.
