@@ -5,6 +5,8 @@ import json
 import os
 import tempfile
 import threading
+import stat
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +28,7 @@ class TwitchRedemptionStatusStore:
                 or type(max_deliveries) is not int or not 1 <= max_deliveries <= MAX_DELIVERIES):
             raise ValueError("Redemption retention limits are invalid.")
         self.path = Path(path)
+        self.lock_path = self.path.with_name(self.path.name + ".lock")
         self.max_redemptions = max_redemptions
         self.max_deliveries = max_deliveries
         self._lock = threading.RLock()
@@ -36,6 +39,42 @@ class TwitchRedemptionStatusStore:
                 and value == value.strip()
                 and all(ord(ch) >= 32 and ord(ch) != 127
                         and not 0xD800 <= ord(ch) <= 0xDFFF for ch in value))
+
+    @contextmanager
+    def _guard(self):
+        """Serialize read/modify/write across threads and runtime processes."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock:
+            fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT |
+                         getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise OSError("Unsafe redemption status lock.")
+                if os.name == "posix":
+                    if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
+                        raise OSError("Redemption status lock permissions are unsafe.")
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                else:
+                    import msvcrt
+                    if info.st_size == 0:
+                        os.write(fd, b"0")
+                        os.fsync(fd)
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                yield
+            finally:
+                try:
+                    if os.name == "posix":
+                        import fcntl
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    else:
+                        import msvcrt
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                finally:
+                    os.close(fd)
 
     def _read(self):
         try:
@@ -97,7 +136,7 @@ class TwitchRedemptionStatusStore:
                 or any(ord(ch) < 32 or ord(ch) == 127 for ch in updated_at)):
             raise ValueError("Redemption update timestamp is invalid.")
         key = broadcaster_id + ":" + redemption_id
-        with self._lock:
+        with self._guard():
             data = self._read()
             if delivery_id in data["deliveries"]:
                 return "duplicate"
@@ -117,12 +156,12 @@ class TwitchRedemptionStatusStore:
     def get(self, broadcaster_id: str, redemption_id: str) -> dict[str, Any] | None:
         if not self._identity(broadcaster_id) or not self._identity(redemption_id):
             raise ValueError("A canonical redemption identity is required.")
-        with self._lock:
+        with self._guard():
             item = self._read()["redemptions"].get(broadcaster_id + ":" + redemption_id)
             return dict(item) if item is not None else None
 
     def snapshot(self) -> dict[str, int]:
-        with self._lock:
+        with self._guard():
             data = self._read()
             return {"revision": data["revision"],
                     "tracked_redemptions": len(data["redemptions"]),
