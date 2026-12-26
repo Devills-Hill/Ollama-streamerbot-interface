@@ -247,3 +247,45 @@ def test_obs_manager_reads_client_state_without_holding_manager_lock():
     snapshot = manager.snapshot()
     assert snapshot["state"] == "connected"
     assert lock_available == [True, True]
+
+
+
+def test_obs_manager_retains_failed_candidate_when_cleanup_is_unconfirmed():
+    import pytest
+
+    from obs_event_client import OBSConnectionManager
+
+    attempts = []
+
+    class UncertainCleanupClient:
+        connection_id = "uncertain"
+        state = "connecting"
+        generation = 0
+
+        def start(self):
+            raise OSError("start failed")
+
+        def stop(self, timeout=5.0):
+            attempts.append(timeout)
+            if len(attempts) == 1:
+                raise TimeoutError("worker still alive")
+
+    manager = OBSConnectionManager(
+        on_event=lambda _event: None,
+        client_factory=lambda *_args, **_kwargs: UncertainCleanupClient(),
+    )
+
+    with pytest.raises(RuntimeError, match="remains owned"):
+        manager.reconcile({
+            "host": "localhost", "port": 4455, "password": "",
+            "connection_id": "uncertain",
+        })
+
+    assert manager.snapshot()["configured"] is True
+    assert manager.snapshot()["last_error"] == "start:OSError;cleanup:TimeoutError"
+
+    manager.stop()
+
+    assert attempts == [5.0, 5.0]
+    assert manager.snapshot()["configured"] is False
+    assert manager.snapshot()["state"] == "disabled"
