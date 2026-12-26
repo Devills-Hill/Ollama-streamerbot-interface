@@ -5935,3 +5935,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Events without an authoritative delivery identity retain the existing non-idempotent admission behavior. Added focused coverage for key derivation and scheduler admission mapping. Test added; not executed.
 
 - Added a restart-boundary regression for provider-triggered action idempotency: a second service instance using the same invocation journal refuses to enqueue an already admitted delivery. Test added; not executed.
+
+
+## 2026-12-26 — Archive history audit snapshot consistency
+- Archive-only history continuation tokens now bind the complete operator-assessment view as well as archive/journal revisions and filters. Assessment lookup is performed once per request and the same snapshot drives filtering and page rendering; a concurrent audit assessment change invalidates continuation rather than silently shifting page membership.
+- Added focused tests for assessment-change invalidation and consistent assessed filtering. Tests added; not executed.
