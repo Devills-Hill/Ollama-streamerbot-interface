@@ -1739,7 +1739,12 @@ class NativeTwitchProviderAdapter:
                     or len(token_user_id) > 32
                     or (expected_user_id is not None and token_user_id != expected_user_id)):
                 raise PermissionError("The required Twitch role authorization is unavailable.")
-            token = oauth.get_valid_access_token()
+            try:
+                token = oauth.get_valid_access_token()
+            except Exception:
+                raise PermissionError("The required Twitch role access token is unavailable.") from None
+            if not isinstance(token, str) or not token.strip():
+                raise PermissionError("The required Twitch role access token is unavailable.")
             response = requests.get(
                 endpoint,
                 params={"broadcaster_id": self.broadcaster_user_id, "user_id": user_id},
