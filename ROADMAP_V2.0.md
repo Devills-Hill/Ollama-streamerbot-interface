@@ -5291,3 +5291,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Hardened paginated Helix redemption reads against authorization failures, rate limits, server errors, request timeouts and interrupted response streams, with bounded response parsing and safe errors.
 - Dashboard queue now validates page response shape and stops on a repeated opaque cursor instead of allowing an endless pagination loop.
 - Added focused adapter regression tests and refreshed the dashboard asset cache version. Tests not run.
+
+## 2026-12-26 — Targeted Twitch redemption mutation recovery
+- Added a dashboard recovery action that checks the exact redemption ID against Twitch's unfulfilled, fulfilled and canceled states after an ambiguous mutation response. Each query is bounded to one record and uses the exact ID filter.
+- A confirmed terminal state is persisted into the local ledger; an unresolved result remains explicitly unknown and is never automatically retried.
+- Exposed the recovery action through the existing commands/redeems API, added a per-redemption Verify status control, and permit either read or manage redemption scope for status lookup.
+- Added adapter regression tests for terminal recovery, unknown state preservation and reward identity mismatch. Tests not run.
