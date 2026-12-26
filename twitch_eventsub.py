@@ -1615,9 +1615,6 @@ class TwitchEventSubWebSocketClient:
                         or any(character not in "0123456789abcdef" for character in fingerprint)):
                     raise ValueError("invalid_document")
                 validated_fingerprints.append(fingerprint)
-            self._notification_persisted_fingerprints = OrderedDict(
-                (fingerprint, None) for fingerprint in validated_fingerprints
-            )
             recovery_history = document.get("optional_recovery_history_archive", []) if schema_version >= 4 else []
             if not isinstance(recovery_history, list) or len(recovery_history) > 128:
                 raise ValueError("invalid_document")
