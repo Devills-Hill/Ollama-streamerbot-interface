@@ -565,6 +565,8 @@ class NativeDispatchService:
             return False, "redemption_status_storage_unavailable"
         if result == "duplicate":
             return False, "duplicate"
+        if result == "stale":
+            return True, "stale_update_ignored"
         if result != "applied":
             return False, "redemption_status_storage_unavailable"
         return True, "status_synchronized"
