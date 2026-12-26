@@ -521,3 +521,37 @@ def test_obs_worker_cleanup_contains_socket_close_base_exception():
 
     assert client.state == "stopped"
     assert client._socket is None
+
+
+
+def test_obs_connect_stop_race_contains_socket_close_base_exception():
+    states = []
+
+    class InterruptedCloseSocket:
+        closed = False
+
+        def settimeout(self, _timeout):
+            return None
+
+        def close(self):
+            self.closed = True
+            raise KeyboardInterrupt("socket close interrupted")
+
+    connection = InterruptedCloseSocket()
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="stop-connect-close",
+        on_event=lambda _event: None,
+        on_state=lambda state, _details: states.append(state),
+        websocket_factory=lambda *_args, **_kwargs: connection,
+    )
+
+    def connect_then_stop():
+        client._stop.set()
+        return connection
+
+    client._connect = connect_then_stop
+    client._run()
+
+    assert connection.closed is True
+    assert client.state == "stopped"
+    assert states[-1] == "stopped"
