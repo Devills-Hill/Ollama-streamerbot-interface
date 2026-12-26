@@ -1008,6 +1008,32 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         elif "user_platform" in config or "user_id" in config:
             raise ValueError("User identity filters are only supported by the user global-variable updated trigger.")
         return config
+    if trigger_type.startswith("obs."):
+        allowed = {"connection_id"}
+        if trigger_type == "obs.scene.changed":
+            allowed.add("scene_name")
+        elif trigger_type == "obs.event":
+            allowed |= {"event_name", "event_property", "event_value"}
+        elif trigger_type == "obs.vendor_event":
+            allowed |= {"vendor_name", "vendor_event_type"}
+        if set(config) - allowed:
+            raise ValueError("OBS trigger config contains unsupported fields.")
+        if "connection_id" in config:
+            config["connection_id"] = _bounded_text(config["connection_id"], "OBS connection ID", 256)
+        for key in ("scene_name", "event_name", "vendor_name", "vendor_event_type"):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"OBS {key}", 256)
+        if trigger_type == "obs.event":
+            if ("event_property" in config) != ("event_value" in config):
+                raise ValueError("OBS event property and value filters must be configured together.")
+            if "event_property" in config:
+                property_path = _bounded_text(config["event_property"], "OBS event property", 256)
+                parts = property_path.split(".")
+                if len(parts) > 8 or any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", part) for part in parts):
+                    raise ValueError("OBS event property must be a safe dotted property path.")
+                config["event_property"] = property_path
+                config["event_value"] = _bounded_text(config["event_value"], "OBS event property value", 512, allow_empty=True)
+        return config
     if trigger_type == "custom.event":
         if set(config) != {"event_name"}:
             raise ValueError("Custom event trigger requires only event_name.")
