@@ -124,6 +124,18 @@ class StreamerBotProviderAdapterTests(unittest.TestCase):
         self.assertEqual(result.status, "unknown")
         self.assertNotIn("sensitive", result.detail)
 
+    def test_chat_delivery_treats_transport_timeout_and_disconnect_as_ambiguous(self):
+        for error in (TimeoutError("late response"), ConnectionError("connection lost")):
+            with self.subTest(error=type(error).__name__):
+                self.connection.request.reset_mock()
+                self.connection.request.side_effect = error
+                result = self.adapter.send_chat(OutboundMessage(
+                    platform="twitch", message="Hello chat",
+                ))
+                self.assertEqual(result.status, "unknown")
+                self.assertIn("outcome is unknown", result.detail)
+                self.connection.request.assert_called_once()
+
 
     def test_viewer_lookup_returns_normalized_identity_and_prefers_login(self):
         self.connection.connected = threading.Event()
