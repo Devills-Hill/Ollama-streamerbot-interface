@@ -8,10 +8,65 @@ import json
 from typing import Any
 
 
+_MAX_OBS_FRAME_BYTES = 1024 * 1024
+_MAX_OBS_JSON_DEPTH = 16
+_MAX_OBS_JSON_NODES = 10000
+_MAX_OBS_OBJECT_KEYS = 256
+_MAX_OBS_ARRAY_ITEMS = 4096
+_MAX_OBS_STRING_CHARS = 65536
+
+
+def _validate_obs_json_value(value: Any, *, depth: int = 0, budget: list[int] | None = None) -> None:
+    """Bound decoded OBS payload complexity before any event/request processing."""
+    if budget is None:
+        budget = [_MAX_OBS_JSON_NODES]
+    budget[0] -= 1
+    if budget[0] < 0 or depth > _MAX_OBS_JSON_DEPTH:
+        raise ValueError("OBS WebSocket message exceeds the supported JSON complexity.")
+    if isinstance(value, str):
+        if len(value) > _MAX_OBS_STRING_CHARS:
+            raise ValueError("OBS WebSocket message contains an oversized string.")
+    elif isinstance(value, dict):
+        if len(value) > _MAX_OBS_OBJECT_KEYS:
+            raise ValueError("OBS WebSocket message contains too many object fields.")
+        for key, child in value.items():
+            if not isinstance(key, str) or len(key) > 256:
+                raise ValueError("OBS WebSocket message contains an invalid object key.")
+            _validate_obs_json_value(child, depth=depth + 1, budget=budget)
+    elif isinstance(value, list):
+        if len(value) > _MAX_OBS_ARRAY_ITEMS:
+            raise ValueError("OBS WebSocket message contains an oversized array.")
+        for child in value:
+            _validate_obs_json_value(child, depth=depth + 1, budget=budget)
+
+
 def _receive_json(connection: Any) -> dict[str, Any]:
-    value = json.loads(connection.recv())
+    raw = connection.recv()
+    if isinstance(raw, bytes):
+        if len(raw) > _MAX_OBS_FRAME_BYTES:
+            raise ValueError("OBS WebSocket frame exceeds the 1 MiB limit.")
+        try:
+            raw = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("OBS WebSocket frame is not valid UTF-8.") from exc
+    elif isinstance(raw, str):
+        if len(raw.encode("utf-8")) > _MAX_OBS_FRAME_BYTES:
+            raise ValueError("OBS WebSocket frame exceeds the 1 MiB limit.")
+    else:
+        raise ValueError("OBS returned a non-text WebSocket frame.")
+    try:
+        value = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(
+            ValueError("OBS WebSocket frame contains a non-finite number.")
+        ))
+    except (json.JSONDecodeError, UnicodeError) as exc:
+        raise ValueError("OBS returned an invalid WebSocket JSON message.") from exc
     if not isinstance(value, dict):
         raise ValueError("OBS returned an invalid WebSocket message.")
+    _validate_obs_json_value(value)
+    op = value.get("op")
+    data = value.get("d")
+    if isinstance(op, bool) or not isinstance(op, int) or not 0 <= op <= 9 or not isinstance(data, dict):
+        raise ValueError("OBS returned an invalid WebSocket op/data envelope.")
     return value
 
 
