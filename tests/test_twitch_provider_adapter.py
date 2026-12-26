@@ -764,6 +764,35 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
 
 
+    def test_old_eventsub_worker_callbacks_are_rejected_across_failed_shutdown_retry(self):
+        from provider_registry import ProviderRegistry
+
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            socket.stop = Mock(side_effect=[False, None])
+            adapter = self.make_adapter(root, socket=socket)
+            registry = ProviderRegistry()
+            identity = registry.register(adapter)
+            registry.connect(identity)
+            old_worker_status = socket.on_status
+
+            with self.assertRaises(RuntimeError):
+                registry.disconnect(identity)
+            self.assertEqual(registry.health_snapshot()[0]["state"], "error")
+
+            # The original EventSub worker still owns its connect-generation
+            # callback. Neither progress nor a terminal "stopped" report from
+            # it may overwrite the failed shutdown or its retry.
+            old_worker_status("connected")
+            self.assertEqual(registry.health_snapshot()[0]["state"], "error")
+
+            registry.disconnect(identity)
+            old_worker_status("stopped")
+            health = registry.health_snapshot()[0]
+            self.assertEqual(health["state"], "registered")
+            self.assertEqual(health["last_error"], "")
+
+
 class NativeTwitchAdapterShutdownPropagationTests(unittest.TestCase):
     def test_disconnect_raises_when_eventsub_worker_does_not_stop(self):
         with tempfile.TemporaryDirectory() as root:
