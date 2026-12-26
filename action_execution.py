@@ -244,6 +244,28 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "value": found.value if found.found else None,
         }, has_result=True)
 
+    def copy_variable(config: Mapping[str, Any], context: ExecutionContext,
+                      cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name"}:
+            return StepExecutionOutcome("Copy Variable configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        if not isinstance(source_name, str) or not source_name or len(source_name) > 64:
+            return StepExecutionOutcome("Source variable name must be 1-64 characters.")
+        if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
+            return StepExecutionOutcome("Target variable name must be 1-64 characters.")
+        try:
+            source = context.variables.lookup(source_name)
+            if source.found:
+                context.variables.set(target_name, source.value)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Variable copy is invalid.")
+        return StepExecutionOutcome(result={
+            "source_name": source_name, "target_name": target_name,
+            "copied": source.found,
+        }, has_result=True)
+
     def set_variable(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -307,6 +329,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.arguments.set-argument", set_argument)
     registry.register("core.arguments.delete-argument", delete_argument)
     registry.register("core.variables.get", get_variable)
+    registry.register("core.variables.copy", copy_variable)
     registry.register("core.variables.set", set_variable)
     registry.register("core.variables.increment", increment_variable)
     registry.register("core.variables.delete", delete_variable)
