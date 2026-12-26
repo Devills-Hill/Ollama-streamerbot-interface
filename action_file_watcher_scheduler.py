@@ -191,7 +191,7 @@ class NativeActionFileWatcherScheduler:
             raise ValueError("Watcher delivery outbox schema or capacity is invalid.")
         records = {}
         allowed = {"event_id", "action_id", "trigger_id", "event_type", "path", "file_path",
-                   "change_type", "status", "job_id", "created_at_ns"}
+                   "change_type", "status", "job_id", "created_at_ns", "reviewed_at_ns"}
         for record in document["records"]:
             if not isinstance(record, dict) or set(record) != allowed:
                 raise ValueError("Watcher delivery outbox record schema is invalid.")
@@ -199,10 +199,12 @@ class NativeActionFileWatcherScheduler:
                     or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", record["event_id"])
                     or any(not isinstance(record[key], str) or not record[key] or len(record[key]) > 4096
                            for key in ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type"))
-                    or record["status"] not in {"pending", "admitted", "outcome_unknown"}
+                    or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
                     or (record["job_id"] is not None and
                         (not isinstance(record["job_id"], str) or len(record["job_id"]) > 256))
                     or type(record["created_at_ns"]) is not int or record["created_at_ns"] < 0
+                    or (record["reviewed_at_ns"] is not None and (type(record["reviewed_at_ns"]) is not int or record["reviewed_at_ns"] < 0))
+                    or (record["status"] == "reviewed_unknown") != (record["reviewed_at_ns"] is not None)
                     or record["event_id"] in records):
                 raise ValueError("Watcher delivery outbox record is invalid or duplicated.")
             records[record["event_id"]] = dict(record)
@@ -276,7 +278,7 @@ class NativeActionFileWatcherScheduler:
                 "event_id": event_id, "action_id": action_id, "trigger_id": trigger_id,
                 "event_type": event_type, "path": path, "file_path": file_path,
                 "change_type": change_type, "status": "pending", "job_id": None,
-                "created_at_ns": time.time_ns(),
+                "created_at_ns": time.time_ns(), "reviewed_at_ns": None,
             }
             try:
                 self._save_outbox()
@@ -284,6 +286,30 @@ class NativeActionFileWatcherScheduler:
                 self._outbox_records.pop(event_id, None)
                 raise
             return False
+
+    def review_unknown_outcome(self, event_id: str, confirmation: str) -> dict[str, Any]:
+        """Record operator review without asserting delivery or authorizing replay."""
+        if confirmation != "ACKNOWLEDGE_UNKNOWN_WITHOUT_REPLAY":
+            raise ValueError("Exact watcher outcome acknowledgement is required.")
+        if not isinstance(event_id, str) or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", event_id):
+            raise ValueError("Watcher event identity is invalid.")
+        with self._lock:
+            record = self._outbox_records.get(event_id)
+            if record is None:
+                raise KeyError("Watcher event identity was not found.")
+            if record["status"] == "reviewed_unknown":
+                return {"reviewed": True, "status": "reviewed_unknown", "event_id": event_id}
+            if record["status"] != "outcome_unknown":
+                raise RuntimeError("Only unresolved unknown outcomes can be reviewed.")
+            record["status"] = "reviewed_unknown"
+            record["reviewed_at_ns"] = time.time_ns()
+            try:
+                self._save_outbox()
+            except BaseException:
+                record["status"] = "outcome_unknown"
+                record["reviewed_at_ns"] = None
+                raise
+            return {"reviewed": True, "status": record["status"], "event_id": event_id}
 
     def _mark_outbox_admitted(self, event_id: str, job_id: str) -> None:
         if not isinstance(job_id, str) or not job_id or len(job_id) > 256:
@@ -779,13 +805,14 @@ class NativeActionFileWatcherScheduler:
                 "outbox_pending": sum(item["status"] == "pending" for item in self._outbox_records.values()),
                 "outbox_admitted": sum(item["status"] == "admitted" for item in self._outbox_records.values()),
                 "outbox_outcome_unknown": sum(item["status"] == "outcome_unknown" for item in self._outbox_records.values()),
+                "outbox_reviewed_unknown": sum(item["status"] == "reviewed_unknown" for item in self._outbox_records.values()),
                 "outbox_recovered_unknown": self._outbox_recovered_unknown,
                 "outbox_capacity": self.MAX_OUTBOX_RECORDS,
                 "outbox_full": len(self._outbox_records) >= self.MAX_OUTBOX_RECORDS,
                 "outbox_review_required": sum(item["status"] == "outcome_unknown" for item in self._outbox_records.values()),
                 "outbox_recent": [
                     {key: item[key] for key in ("event_id", "action_id", "trigger_id", "event_type",
-                                                  "file_path", "change_type", "status", "job_id", "created_at_ns")}
+                                                  "file_path", "change_type", "status", "job_id", "created_at_ns", "reviewed_at_ns")}
                     for item in sorted(self._outbox_records.values(),
                                        key=lambda value: value["created_at_ns"], reverse=True)[:100]
                 ],
