@@ -1135,13 +1135,20 @@ function renderNativeTwitchEventSub(runtime){
  const historyRoot=$("twitch-eventsub-history"),historyFilter=$("twitch-eventsub-history-filter");
  if(historyRoot){
   const filter=historyFilter&&["all","recovered","failed"].includes(historyFilter.value)?historyFilter.value:"all";
-  const rangeValue=["all","24h","7d","30d"].includes(window._eventSubHistoryRange)?window._eventSubHistoryRange:"all";
-  const rangeMs=rangeValue==="24h"?86400000:rangeValue==="7d"?7*86400000:rangeValue==="30d"?30*86400000:null;
-  const rangeCutoff=rangeMs===null?null:Date.now()-rangeMs;
+  const rangeValue=["all","24h","7d","30d","custom"].includes(window._eventSubHistoryRange)?window._eventSubHistoryRange:"all";
+  const customStartValue=typeof window._eventSubHistoryCustomStart==="string"?window._eventSubHistoryCustomStart:"";
+  const customEndValue=typeof window._eventSubHistoryCustomEnd==="string"?window._eventSubHistoryCustomEnd:"";
+  const customStartMs=customStartValue?new Date(customStartValue+"T00:00:00").getTime():NaN;
+  const customEndExclusive=customEndValue?new Date(customEndValue+"T00:00:00").getTime()+86400000:NaN;
+  const customRangeValid=rangeValue==="custom"&&Number.isFinite(customStartMs)&&Number.isFinite(customEndExclusive)&&customEndExclusive>customStartMs;
+  const rangeMs=rangeValue==="24h"?86400000:rangeValue==="7d"?7*86400000:rangeValue==="30d"?30*86400000:customRangeValid?customEndExclusive-customStartMs:null;
+  const rangeStartMs=rangeValue==="custom"&&customRangeValid?customStartMs:rangeMs===null?null:Date.now()-rangeMs;
+  const rangeEndMs=rangeValue==="custom"&&customRangeValid?customEndExclusive:Date.now();
+  const rangeCutoff=rangeValue==="custom"?(customRangeValid?customStartMs:Infinity):rangeMs===null?null:Date.now()-rangeMs;
   const sourceValue=["all","live","imported"].includes(window._eventSubHistorySource)?window._eventSubHistorySource:"all";
   const sourceHistory=recoveryHistory.filter(item=>sourceValue==="all"||(item._history_source||"live")===sourceValue);
   const allOutcomes=sourceHistory.filter(item=>item&&typeof item==="object"&&(item.result==="recovered"||item.result==="failed"));
-  const validOutcomes=rangeCutoff===null?allOutcomes:allOutcomes.filter(item=>{const timestamp=Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;});
+  const validOutcomes=rangeCutoff===null?allOutcomes:allOutcomes.filter(item=>{const timestamp=Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff&&(rangeValue!=="custom"||timestamp<customEndExclusive);});
   const recoveredCount=validOutcomes.filter(item=>item.result==="recovered").length;
   const failedCount=validOutcomes.length-recoveredCount;
   const durations=validOutcomes.map(item=>Number(item.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);
@@ -1151,9 +1158,9 @@ function renderNativeTwitchEventSub(runtime){
   summary.textContent="Summary · "+validOutcomes.length+" attempts · "+recoveredCount+" recovered · "+failedCount+" failed · success rate "+(validOutcomes.length?(recoveredCount/validOutcomes.length*100).toFixed(1)+"%":"—")+" · average duration "+formatDuration(averageDuration)+" (records with duration)";
   const periodComparison=document.createElement("p");periodComparison.className="muted";
   if(rangeMs!==null){
-   const now=Date.now(),periodStart=now-rangeMs,previousStart=periodStart-rangeMs;
+   const now=Date.now(),periodStart=rangeStartMs??(now-rangeMs),periodEnd=rangeEndMs??now,previousStart=periodStart-rangeMs;
    const timestampOf=item=>Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null;
-   const currentPeriod=allOutcomes.filter(item=>{const t=timestampOf(item);return t!==null&&t>=periodStart&&t<=now;});
+   const currentPeriod=allOutcomes.filter(item=>{const t=timestampOf(item);return t!==null&&t>=periodStart&&t<periodEnd;});
    const previousPeriod=allOutcomes.filter(item=>{const t=timestampOf(item);return t!==null&&t>=previousStart&&t<periodStart;});
    const periodRate=items=>items.length?items.filter(item=>item.result==="recovered").length/items.length*100:null;
    const periodDuration=items=>{const values=items.map(item=>Number(item.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);return values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null};
@@ -1310,9 +1317,13 @@ function renderNativeTwitchEventSub(runtime){
   const rangeControls=document.createElement("div");rangeControls.className="row";rangeControls.style.gap="8px";rangeControls.style.flexWrap="wrap";
   const rangeLabel=document.createElement("label");rangeLabel.textContent="Date range ";
   const rangeSelect=document.createElement("select");rangeSelect.setAttribute("aria-label","EventSub recovery history date range");
-  [["all","All available"],["24h","Last 24 hours"],["7d","Last 7 days"],["30d","Last 30 days"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;rangeSelect.appendChild(option)});
+  [["all","All available"],["24h","Last 24 hours"],["7d","Last 7 days"],["30d","Last 30 days"],["custom","Custom dates"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;rangeSelect.appendChild(option)});
   rangeSelect.value=rangeValue;rangeSelect.addEventListener("change",()=>{window._eventSubHistoryRange=rangeSelect.value;renderNativeTwitchEventSub(runtime)});
   rangeLabel.appendChild(rangeSelect);rangeControls.appendChild(rangeLabel);
+  const customDateLabel=(label,value,key)=>{const wrapper=document.createElement("label");wrapper.textContent=label+" ";const input=document.createElement("input");input.type="date";input.value=value;input.setAttribute("aria-label","Custom recovery history "+label.toLowerCase());input.addEventListener("change",()=>{window[key]=input.value;if(window._eventSubHistoryRange!=="custom")window._eventSubHistoryRange="custom";renderNativeTwitchEventSub(runtime)});wrapper.appendChild(input);return wrapper;};
+  const customStartControl=customDateLabel("From",customStartValue,"_eventSubHistoryCustomStart"),customEndControl=customDateLabel("To",customEndValue,"_eventSubHistoryCustomEnd");
+  customStartControl.hidden=customEndControl.hidden=rangeValue!=="custom";rangeControls.appendChild(customStartControl);rangeControls.appendChild(customEndControl);
+  if(rangeValue==="custom"&&!customRangeValid){const dateHint=document.createElement("span");dateHint.className="muted";dateHint.textContent="Choose a valid start and end date (end date must not precede start date).";rangeControls.appendChild(dateHint);}
   const trendFigure=document.createElement("figure");trendFigure.className="eventsub-recovery-trend";trendFigure.style.margin="12px 0";trendFigure.style.padding="12px";trendFigure.style.border="1px solid var(--border, #777)";trendFigure.style.borderRadius="8px";
   const trendCaption=document.createElement("figcaption");trendCaption.textContent="Recovery trend";trendCaption.style.fontWeight="600";trendFigure.appendChild(trendCaption);
   const metricLabel=document.createElement("label");metricLabel.textContent="Metric ";
@@ -1331,7 +1342,7 @@ function renderNativeTwitchEventSub(runtime){
   const svgNode=(tag,attrs,textValue)=>{const node=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs||{}).forEach(([key,value])=>node.setAttribute(key,String(value)));if(textValue!==undefined)node.textContent=textValue;trendSvg.appendChild(node);return node};
   const dated=validOutcomes.map(item=>({item,time:Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null})).filter(entry=>entry.time!==null&&Number.isFinite(entry.time));
   if(dated.length){
-   const end=rangeMs===null?Math.max(Date.now(),...dated.map(entry=>entry.time)):Date.now(),start=rangeMs===null?Math.min(...dated.map(entry=>entry.time),end-14*86400000):end-rangeMs;
+   const end=rangeMs===null?Math.max(Date.now(),...dated.map(entry=>entry.time)):rangeEndMs,start=rangeMs===null?Math.min(...dated.map(entry=>entry.time),end-14*86400000):rangeStartMs;
    const span=Math.max(1,end-start);
    const comparison=document.createElement("section");comparison.className="eventsub-recovery-period-comparison";comparison.style.margin="10px 0";comparison.style.padding="10px";comparison.style.border="1px solid var(--border, #777)";comparison.style.borderRadius="6px";
    const comparisonTitle=document.createElement("strong");comparisonTitle.textContent="Period comparison";comparison.appendChild(comparisonTitle);
