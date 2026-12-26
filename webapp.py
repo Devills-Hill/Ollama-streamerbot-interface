@@ -2833,11 +2833,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Archive history pagination is invalid.")
                 status_filter = one_query_value("status", "all")
                 assessment_filter = one_query_value("assessment", "all")
+                snapshot_token = one_query_value("snapshot", "")
                 history = ACTION_INVOCATION_JOURNAL.list_archive_only_invocations(
                     limit=int(raw_limit),
                     offset=int(raw_offset),
                     status_filter=status_filter,
                     assessment_filter=assessment_filter,
+                    expected_snapshot=snapshot_token or None,
                     assessment_lookup=(
                         RECOVERY_AUDIT_STORE.archive_only_assessments
                         if assessment_filter != "all" else None
