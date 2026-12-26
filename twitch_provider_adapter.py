@@ -1714,12 +1714,30 @@ class NativeTwitchProviderAdapter:
                 or records[0]["reward"].get("id") != reward_id
                 or records[0].get("status") != status):
             raise ConnectionError("Twitch redemption status update could not be confirmed.")
-        self._redemption_status_store.record_confirmed_status(
+        applied = self._redemption_status_store.record_confirmed_status(
             broadcaster_id=self.broadcaster_user_id, redemption_id=redemption_id,
             reward_id=reward_id, status=status.lower(),
             updated_at=observed_at,
         )
+        if applied in {"stale", "unordered"}:
+            # A newer EventSub delivery may have committed while PATCH was in
+            # flight. The Helix acknowledgement confirms the mutation, but it
+            # must not be presented as the current local state when our
+            # timestamp fence deliberately retained that newer observation.
+            current = self._redemption_status_store.get(
+                self.broadcaster_user_id, redemption_id)
+            return {
+                "redemption_id": redemption_id, "reward_id": reward_id,
+                "status": current["status"].upper() if current else "UNKNOWN",
+                "confirmed": False, "stale": applied == "stale",
+                "unordered": applied == "unordered",
+                "resource_identity": _twitch_resource_key(
+                    self.broadcaster_user_id, "channel_point_redemption", redemption_id),
+                "reward_identity": _twitch_resource_key(
+                    self.broadcaster_user_id, "channel_point_reward", reward_id),
+            }
         return {"redemption_id": redemption_id, "reward_id": reward_id, "status": status,
+                "confirmed": True,
                 "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
                 "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id)}
 
