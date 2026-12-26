@@ -4789,3 +4789,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 founder permission implication — implemented, untested:** Twitch `founder` badge now satisfies subscriber-level command permission, alongside subscriber/moderator/broadcaster. It does not grant VIP or moderator permissions. Verification deferred.
 
+
+**2026-12-26 P1 Native Actions role projection — implemented, untested:** the chat action-variable projection now accepts only a bounded list of known Twitch role strings before mapping Streamer.bot-compatible numeric roles. Malformed values (including a bare string such as `moderator`) safely project as viewer instead of gaining elevated role through substring membership. Founder remains subscriber-level and does not imply VIP. Verification deferred.
+
