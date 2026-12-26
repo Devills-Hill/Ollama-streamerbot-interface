@@ -75,7 +75,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "chat.message":
             allowed = common_keys | {"message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
         elif trigger.get("type") == "chat.command":
-            allowed = common_keys | {"command", "commands", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals"}
+            allowed = common_keys | {"command", "commands", "case_sensitive", "required_roles", "excluded_roles", "arguments_contains", "arguments_equals", "arguments_starts_with", "arguments_ends_with", "minimum_arguments", "maximum_arguments", "argument_index", "argument_equals"}
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
         elif trigger.get("type") in {"global.variable.changed", "global.variable.created",
@@ -133,10 +133,13 @@ class NativeActionTriggerRouter:
                 if (not isinstance(quote_text, str)
                         or config["quote_contains"].casefold() not in quote_text.casefold()):
                     return False
-        if trigger.get("type") == "chat.command" and "arguments_contains" in config and (
-                not isinstance(config["arguments_contains"], str)
-                or not config["arguments_contains"] or len(config["arguments_contains"]) > 500):
-            return False
+        if trigger.get("type") == "chat.command":
+            for key in ("arguments_contains", "arguments_equals",
+                        "arguments_starts_with", "arguments_ends_with"):
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key]
+                        or len(config[key]) > 500):
+                    return False
         if trigger.get("type") == "chat.command":
             for key in ("minimum_arguments", "maximum_arguments", "argument_index"):
                 value = config.get(key)
@@ -402,10 +405,16 @@ class NativeActionTriggerRouter:
                     return False
             elif actual.casefold() not in {item.casefold() for item in configured_commands}:
                 return False
-            if "arguments_contains" in config:
-                arguments = text.strip()[len(actual):].strip()
-                if config["arguments_contains"].casefold() not in arguments.casefold():
-                    return False
+            arguments = text.strip()[len(actual):].strip()
+            folded_arguments = arguments.casefold()
+            if "arguments_contains" in config and config["arguments_contains"].casefold() not in folded_arguments:
+                return False
+            if "arguments_equals" in config and folded_arguments != config["arguments_equals"].casefold():
+                return False
+            if "arguments_starts_with" in config and not folded_arguments.startswith(config["arguments_starts_with"].casefold()):
+                return False
+            if "arguments_ends_with" in config and not folded_arguments.endswith(config["arguments_ends_with"].casefold()):
+                return False
             argument_tokens = text.strip().split()[1:]
             argument_count = len(argument_tokens)
             if "minimum_arguments" in config and argument_count < config["minimum_arguments"]:
