@@ -29,6 +29,11 @@ class ProviderRegistry:
         self._lifecycle_locks: dict[tuple[str, str, str], object] = {}
         self._lifecycle_owners: dict[tuple[str, str, str], int] = {}
         self._health: dict[tuple[str, str, str], dict[str, object]] = {}
+        # Registry-wide shutdown fences connect calls that were already queued
+        # on per-account locks when disconnect_all began.
+        self._shutdown_generation = 0
+        self._shutdown_active = False
+        self._shutdown_lock = threading.Lock()
 
     @staticmethod
     def _key(identity: ProviderIdentity) -> tuple[str, str, str]:
@@ -94,6 +99,9 @@ class ProviderRegistry:
         with self._lock:
             adapter = self._adapters.get(key)
             lifecycle_lock = self._lifecycle_locks.get(key)
+            observed_shutdown_generation = self._shutdown_generation
+            if operation == "connect" and self._shutdown_active:
+                raise RuntimeError("Provider registry shutdown is in progress; reconnect is blocked.")
         if adapter is None or lifecycle_lock is None:
             raise KeyError("Provider adapter is not registered.")
         with self._lifecycle_guard(key, lifecycle_lock):
@@ -101,6 +109,13 @@ class ProviderRegistry:
             with self._lock:
                 if self._adapters.get(key) is not adapter:
                     raise KeyError("Provider adapter is not registered.")
+                if operation == "connect" and (
+                    self._shutdown_active
+                    or self._shutdown_generation != observed_shutdown_generation
+                ):
+                    raise RuntimeError(
+                        "Provider registry shutdown superseded this reconnect request."
+                    )
                 health = self._health[key]
                 if (operation == "connect"
                         and health.get("last_operation") in {"disconnect", "unregister"}
@@ -591,16 +606,27 @@ class ProviderRegistry:
         return results
 
     def disconnect_all(self) -> dict[ProviderIdentity, str]:
-        identities = self.snapshot()
-        results: dict[ProviderIdentity, str] = {}
-        for identity in identities:
+        # Publish shutdown intent before taking the snapshot. A connect call
+        # already queued behind an account lock observes the generation change
+        # and cannot run after this shutdown pass has completed.
+        with self._shutdown_lock:
+            with self._lock:
+                self._shutdown_generation += 1
+                self._shutdown_active = True
             try:
-                self.disconnect(identity)
-                results[identity] = "stopped"
-            except KeyError:
-                results[identity] = "failed:NotRegistered"
-            except BaseException as exc:
-                # Continue best-effort shutdown across all registered
-                # providers even if one adapter raises SystemExit-like errors.
-                results[identity] = f"failed:{type(exc).__name__}"
-        return results
+                identities = self.snapshot()
+                results: dict[ProviderIdentity, str] = {}
+                for identity in identities:
+                    try:
+                        self.disconnect(identity)
+                        results[identity] = "stopped"
+                    except KeyError:
+                        results[identity] = "failed:NotRegistered"
+                    except BaseException as exc:
+                        # Continue best-effort shutdown across all registered
+                        # providers even if one adapter raises SystemExit-like errors.
+                        results[identity] = f"failed:{type(exc).__name__}"
+                return results
+            finally:
+                with self._lock:
+                    self._shutdown_active = False
