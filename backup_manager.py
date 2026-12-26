@@ -690,6 +690,7 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                     raise ValueError("A backup file could not be read.")
                                 try:
                                     copied_size = 0
+                                    extracted_digest = hashlib.sha256()
                                     with os.fdopen(file_fd, "wb") as output, source:
                                         file_fd = -1
                                         while True:
@@ -701,12 +702,17 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                                 raise ValueError(
                                                     "Extracted backup file exceeds its manifest size."
                                                 )
+                                            extracted_digest.update(chunk)
                                             written = output.write(chunk)
                                             if written != len(chunk):
                                                 raise OSError("Could not write the complete restored file.")
                                         if copied_size != record["size"]:
                                             raise ValueError(
                                                 "Extracted backup file size does not match its manifest."
+                                            )
+                                        if extracted_digest.hexdigest() != record["sha256"]:
+                                            raise ValueError(
+                                                "Extracted backup file integrity does not match its manifest."
                                             )
                                         output.flush()
                                         os.fchmod(output.fileno(), 0o600)
