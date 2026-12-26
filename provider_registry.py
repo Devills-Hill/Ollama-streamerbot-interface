@@ -81,7 +81,14 @@ class ProviderRegistry:
             with self._lock:
                 if self._adapters.get(key) is not adapter:
                     raise KeyError("Provider adapter is not registered.")
-                self._health[key].update({
+                health = self._health[key]
+                if (operation == "connect"
+                        and health.get("last_operation") in {"disconnect", "unregister"}
+                        and health.get("state") in {"disconnecting", "error"}):
+                    raise RuntimeError(
+                        "Provider teardown is incomplete; retry shutdown before reconnecting."
+                    )
+                health.update({
                     "state": "connecting" if operation == "connect" else "disconnecting",
                     "last_operation": operation, "last_error": "", "last_error_detail": None,
                     "updated_at_monotonic": time.monotonic(),
