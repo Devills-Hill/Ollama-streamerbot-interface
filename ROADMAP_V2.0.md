@@ -1,3 +1,7 @@
+## 2026-12-26 — Bound durable dispatch revision counters
+- Durable command/redeem dedupe now rejects persisted revisions above a signed 64-bit bound and refuses claim/release mutations at exhaustion before changing or publishing state. This prevents unbounded counter growth and avoids writing a revision the loader would later reject.
+- Added focused regressions for oversized persisted revisions and mutation attempts at the maximum revision. Test added; not executed.
+
 ## 2026-12-26 — Reject ambiguous durable dedupe JSON
 - Durable dedupe loading now rejects duplicate JSON object keys instead of silently accepting the parser's last value. Persisted state with conflicting schema/revision/fingerprint fields therefore fails closed.
 - Added a focused duplicate-schema-key regression. Test added; not executed.
