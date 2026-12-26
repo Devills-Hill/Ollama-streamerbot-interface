@@ -1044,10 +1044,15 @@ function renderNativeTwitchEventSub(runtime){
   });
   const average=totals.durations.length?totals.durations.reduce((sum,value)=>sum+value,0)/totals.durations.length:null;
   const format=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
+  const recentOutcomes=recoveryHistory.slice().reverse().filter(entry=>entry&&typeof entry==="object"&&(entry.result==="recovered"||entry.result==="failed"));
+  const latestOutcome=recentOutcomes[0]?.result||null;
+  const streak=latestOutcome?recentOutcomes.findIndex(entry=>entry.result!==latestOutcome):0;
+  const streakCount=latestOutcome?(streak<0?recentOutcomes.length:streak):0;
+  const streakLabel=streakCount?" · streak "+streakCount+" "+latestOutcome:"";
   recoverySummary.textContent=totals.attempts
-   ?"Optional recovery · "+totals.attempts+" attempts · "+(totals.recovered/totals.attempts*100).toFixed(1)+"% success · avg "+format(average)
+   ?"Optional recovery · "+totals.attempts+" attempts · "+(totals.recovered/totals.attempts*100).toFixed(1)+"% success · avg "+format(average)+streakLabel
    :"Optional recovery · no attempts recorded";
-  recoverySummary.title=totals.attempts?totals.recovered+" recovered · "+totals.failed+" failed · "+totals.durations.length+" duration samples":"No optional subscription recovery attempts in this scope.";
+  recoverySummary.title=totals.attempts?totals.recovered+" recovered · "+totals.failed+" failed · "+totals.durations.length+" duration samples"+(streakCount?" · latest "+streakCount+" consecutive "+latestOutcome+" outcomes":""):"No optional subscription recovery attempts in this scope.";
  }
  const fragments=document.createDocumentFragment();let unavailable=0;
  Object.keys(families).sort().slice(0,32).forEach(family=>{
