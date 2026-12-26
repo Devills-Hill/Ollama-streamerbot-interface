@@ -5681,3 +5681,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Confirmed redemption recovery ordering
 - Authoritative Helix recovery writes now apply the same timestamp ordering fence as EventSub updates and periodic reconciliation. A delayed recovery response cannot regress a newer terminal state; stale outcomes are explicitly reported. Added a focused regression test. Tests not run.
+
+
+## 2026-12-26 — Helix reconciliation observation timing
+- Moved the Helix observation timestamp to immediately before the network request. This makes the existing stale-result fence effective when EventSub delivers a newer update while the Helix request is in flight; timestamps generated after the response incorrectly made stale data appear newer. Tests not run.
