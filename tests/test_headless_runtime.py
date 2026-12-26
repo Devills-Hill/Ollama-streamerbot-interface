@@ -4285,6 +4285,38 @@ class NativeEventQueueAdmissionWaitTests(unittest.TestCase):
         finally:
             runtime.native_action_service.shutdown()
 
+class NativeNormalizedEventAdapterOwnershipTests(unittest.TestCase):
+    def test_replaced_adapter_cannot_admit_event_after_mapping(self):
+        from types import SimpleNamespace
+        from provider_contracts import NormalizedEvent, ProviderIdentity
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        original = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"))
+        replacement = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-2"))
+        runtime.native_twitch_adapter = original
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", channel_id="channel-1",
+            account_id="channel-1", event_type="channel.follow",
+            delivery_id="retired-adapter-event", data={"user_id": "viewer-1"},
+        )
+        try:
+            from unittest.mock import patch
+            from headless_runtime import normalized_twitch_event_to_runtime
+            with patch("headless_runtime.normalized_twitch_event_to_runtime",
+                       side_effect=lambda value: (
+                           setattr(runtime, "native_twitch_adapter", replacement)
+                           or normalized_twitch_event_to_runtime(value)
+                       )):
+                self.assertFalse(runtime.queue_normalized_provider_event(event))
+            self.assertTrue(runtime.event_queue.empty())
+            self.assertEqual(runtime.snapshot()["stale_connection_events"], 1)
+        finally:
+            runtime.native_action_service.shutdown()
+
+
 class NativeEventQueueShutdownContentionTests(unittest.TestCase):
     def test_native_admission_reports_rejection_if_stop_signals_during_queue_wait(self):
         from provider_contracts import NormalizedEvent
