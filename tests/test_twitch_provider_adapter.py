@@ -769,7 +769,7 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as root:
             socket = FakeSocket()
-            socket.stop = Mock(side_effect=[False, None])
+            socket.stop = Mock(side_effect=[False, True])
             adapter = self.make_adapter(root, socket=socket)
             registry = ProviderRegistry()
             identity = registry.register(adapter)
