@@ -4780,3 +4780,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 command permission provenance — implemented, untested:** native Twitch chat-command badge permissions are now accepted only for the active native Twitch session, matching the configured broadcaster account, with a numeric actor ID and bounded known role list. Non-command contexts, disconnected/stale sessions and cross-account contexts fail closed. Reward permissions continue to use authenticated Helix role resolution. Verification deferred.
 
+
+**2026-12-26 P1 Twitch chat role normalization — implemented, untested:** the native EventSub-to-runtime chat mapper previously passed arbitrary role strings through unchanged. It now accepts only the bounded supported vocabulary (`broadcaster`, `moderator`, `vip`, `subscriber`, `founder`), canonicalizes ordering and removes duplicates. Missing roles remain empty and grant no privilege. Verification deferred.
+
