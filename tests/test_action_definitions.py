@@ -30,6 +30,26 @@ def sample_action():
 
 
 class ActionDefinitionTests(unittest.TestCase):
+    def test_core_scope_action_types_are_valid_persisted_subactions(self):
+        item = sample_action()
+        item["subactions"] = [
+            {"id": "set-variable", "type": "core.variables.set", "enabled": True,
+             "config": {"name": "greeting", "value": "hello"}},
+            {"id": "increment-variable", "type": "core.variables.increment", "enabled": True,
+             "config": {"name": "count", "amount": 1}},
+            {"id": "delete-variable", "type": "core.variables.delete", "enabled": True,
+             "config": {"name": "temporary"}},
+            {"id": "set-argument", "type": "core.arguments.set-argument", "enabled": True,
+             "config": {"name": "viewer", "value": "alice"}},
+            {"id": "delete-argument", "type": "core.arguments.delete-argument", "enabled": True,
+             "config": {"name": "viewer"}},
+        ]
+        normalized = validate_action_definition(item)
+        self.assertEqual(
+            [step["type"] for step in normalized["subactions"]],
+            [step["type"] for step in item["subactions"]],
+        )
+
     @unittest.skipUnless(__import__("os").name == "posix", "directory fsync is POSIX-specific")
     def test_atomic_store_write_fsyncs_file_and_parent_directory(self):
         import os
