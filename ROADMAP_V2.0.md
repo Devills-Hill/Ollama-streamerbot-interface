@@ -5297,3 +5297,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - A confirmed terminal state is persisted into the local ledger; an unresolved result remains explicitly unknown and is never automatically retried.
 - Exposed the recovery action through the existing commands/redeems API, added a per-redemption Verify status control, and permit either read or manage redemption scope for status lookup.
 - Added adapter regression tests for terminal recovery, unknown state preservation and reward identity mismatch. Tests not run.
+
+## 2026-12-26 — Automatic redemption mutation recovery
+- Single-item fulfil/cancel now automatically queries Twitch's authoritative redemption state when the mutation acknowledgement is missing or ambiguous; it synchronizes confirmed state and explicitly blocks blind retries when unresolved.
+- Bulk fulfil/cancel now performs targeted recovery for each unacknowledged item and reports acknowledged, recovered and unresolved counts separately.
+- Added dashboard UI contract coverage for single and bulk recovery, and refreshed the asset cache version. Tests not run.
