@@ -1,3 +1,7 @@
+## 2026-12-26 — Align dispatch history durability with fail-closed persistence
+- History writes now propagate POSIX directory-fsync failures instead of claiming durability after an uncertain rename, and temporary descriptors are closed on pre-stream setup errors. Persisted history rejects duplicate JSON keys and revisions above a signed 64-bit bound; append, retention and deletion mutations stop before revision overflow.
+- Added focused regressions for duplicate keys, revision bounds and uncertain post-rename directory sync. Tests added; not executed.
+
 ## 2026-12-26 — Fail closed on unsuccessful durable claim release during admission
 - Queue-admission rollback now requires `dedupe_store.release()` to explicitly confirm success. A false return is treated like a persistence failure, reports `durable_dedupe_release_failed`, and marks dedupe health degraded instead of silently reporting the original queue rejection while a stale claim may remain.
 - Added a focused queue-admission rollback regression. Test added; not executed.
