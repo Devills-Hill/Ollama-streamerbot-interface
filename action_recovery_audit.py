@@ -64,12 +64,20 @@ class RecoveryAuditAnchorStore:
                 raise RecoveryAuditIntegrityError("Recovery checkpoint history changed during reading.")
         finally:
             os.close(fd)
-        if payload and not payload.endswith(b"\\n"):
+        if payload and not payload.endswith(b"\n"):
             raise RecoveryAuditIntegrityError("Recovery checkpoint history has an incomplete final record.")
+        def reject_duplicate_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("Duplicate JSON object key.")
+                result[key] = value
+            return result
+
         records, previous = [], GENESIS
         for sequence, line in enumerate(payload.splitlines(), 1):
             try:
-                entry = json.loads(line)
+                entry = json.loads(line, object_pairs_hook=reject_duplicate_keys)
                 if not isinstance(entry, dict) or set(entry) != {"sequence", "previous_hash", "pinned_at", "checkpoint", "hash"}:
                     raise ValueError
                 if type(entry["sequence"]) is not int or entry["sequence"] != sequence or entry["previous_hash"] != previous:
@@ -102,6 +110,69 @@ class RecoveryAuditAnchorStore:
         document["history_sha256"] = hashlib.sha256(_canonical(document)).hexdigest()
         return document
 
+    def inspect_history(self, audit_store: "RecoveryAuditStore") -> dict:
+        """Read-only reconciliation of rotation history, active anchor and audit chain."""
+        with self._lock:
+            if self._degraded:
+                return {"status": "unavailable", "history_valid": False, "anchor_status": "degraded"}
+            try:
+                records = self._read_history_locked()
+                anchor = self._read_locked()
+            except (OSError, RecoveryAuditIntegrityError):
+                return {"status": "history_or_anchor_unavailable", "history_valid": False,
+                        "anchor_status": "unavailable", "replayed": False}
+        matched_entries = 0
+        mismatched_entries = []
+        for entry in records:
+            try:
+                result = audit_store.verify_checkpoint(entry["checkpoint"])
+            except (OSError, ValueError, RecoveryAuditIntegrityError):
+                result = {"matched": False}
+            if result.get("matched") is True:
+                matched_entries += 1
+            else:
+                mismatched_entries.append(entry["sequence"])
+        anchor_checkpoint = anchor["checkpoint"] if anchor else None
+        tail = records[-1]["checkpoint"] if records else None
+        anchor_history_sequence = None
+        if anchor_checkpoint:
+            for entry in records:
+                candidate = entry["checkpoint"]
+                if (candidate["sequence"] == anchor_checkpoint["sequence"]
+                        and candidate["checkpoint_id"] == anchor_checkpoint["checkpoint_id"]):
+                    anchor_history_sequence = entry["sequence"]
+                    break
+        if mismatched_entries:
+            status = "audit_chain_mismatch"
+        elif not records and not anchor:
+            status = "empty"
+        elif not records and anchor:
+            status = "legacy_anchor_not_in_history"
+        elif records and not anchor:
+            status = "prepared_rotation_anchor_missing"
+        elif anchor_history_sequence is None:
+            status = "active_anchor_not_in_history"
+        elif tail["checkpoint_id"] == anchor_checkpoint["checkpoint_id"]:
+            status = "synchronized"
+        elif tail["sequence"] > anchor_checkpoint["sequence"]:
+            status = "prepared_rotation_pending_anchor_replace"
+        else:
+            status = "history_tail_behind_active_anchor"
+        return {
+            "status": status,
+            "history_valid": True,
+            "history_entries": len(records),
+            "history_head": records[-1]["hash"] if records else GENESIS,
+            "history_tail_checkpoint_sequence": tail["sequence"] if tail else None,
+            "active_anchor_sequence": anchor_checkpoint["sequence"] if anchor_checkpoint else None,
+            "active_anchor_history_entry": anchor_history_sequence,
+            "audit_matched_entries": matched_entries,
+            "audit_mismatched_entry_sequences": mismatched_entries[:100],
+            "audit_mismatch_count": len(mismatched_entries),
+            "replayed": False,
+            "mutation_performed": False,
+        }
+
     def _append_history_locked(self, checkpoint: dict) -> None:
         records = self._read_history_locked()
         if records and checkpoint["sequence"] <= records[-1]["checkpoint"]["sequence"]:
@@ -114,7 +185,10 @@ class RecoveryAuditAnchorStore:
         entry = {"sequence": len(records) + 1, "previous_hash": previous,
                  "pinned_at": datetime.now(timezone.utc).isoformat(), "checkpoint": dict(checkpoint)}
         entry["hash"] = hashlib.sha256(_canonical(entry)).hexdigest()
-        encoded = _canonical(entry) + b"\\n"
+        encoded = _canonical(entry) + b"\n"
+        current_size = self.history_path.stat().st_size if self.history_path.exists() else 0
+        if current_size + len(encoded) > 2 * 1024 * 1024:
+            raise OSError("Recovery checkpoint history size limit reached; export and archive history before rotation.")
         self.history_path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(self.history_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
