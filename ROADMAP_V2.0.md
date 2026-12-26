@@ -1,4 +1,7 @@
 
+## 2026-12-26 — Durable blocked-output history support
+- Fixed the history store's outcome allowlist to accept `output_blocked`, matching the dispatch service and dashboard. Previously the newly exposed outcome could be rejected by persistence validation, preventing the history record from being retained. Added a reopen-and-filter regression test for the durable outcome. Tests not run.
+
 ## 2026-12-26 — Commands & Redeems blocked-output history visibility
 - Added `output_blocked` to the dashboard dispatch-history outcome filter and render it as a clear human-readable outcome. Creators can now find and distinguish events whose handler intentionally declined or could not deliver output, rather than seeing an opaque raw outcome token. Focused UI contract tests not run.
 ## 2026-12-26 — Native dispatch partial worker-start rollback fence
