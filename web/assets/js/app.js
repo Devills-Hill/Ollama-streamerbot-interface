@@ -1305,18 +1305,39 @@ function renderNativeTwitchEventSub(runtime){
     const familyOptions=[...new Set(clean.map(record=>record.family))].sort();
     const eventOptions=[...new Set(clean.map(record=>record.event_type))].sort();
     const outcomeOptions=["recovered","failed"].filter(result=>clean.some(record=>record.result===result));
-    const chooseValues=(label,options)=>{
-     const answer=window.prompt(label+"\\nAvailable: "+options.join(", ")+"\\nEnter comma-separated values, or * for all:", "*");
-     if(answer===null)return null;
-     if(answer.trim()==="*"||!answer.trim())return new Set(options);
-     const selected=new Set(answer.split(",").map(value=>value.trim()).filter(Boolean));
-     const invalid=[...selected].filter(value=>!options.includes(value));
-     if(invalid.length)throw new Error("Unknown "+label.toLowerCase()+" value(s): "+invalid.join(", "));
-     return selected;
+    const selectImportScope=()=>{
+     return new Promise(resolve=>{
+      const dialog=document.createElement("dialog");dialog.className="eventsub-import-dialog";
+      const form=document.createElement("form");form.method="dialog";form.className="stack";
+      const heading=document.createElement("h3");heading.textContent="Choose recovery records to import";form.appendChild(heading);
+      const help=document.createElement("p");help.className="muted";help.textContent="Select one or more values in each group. All values are selected by default.";form.appendChild(help);
+      const groups=[];
+      const addGroup=(title,values)=>{
+       const fieldset=document.createElement("fieldset");const legend=document.createElement("legend");legend.textContent=title;fieldset.appendChild(legend);
+       const inputs=[];
+       values.forEach(value=>{
+        const label=document.createElement("label");label.className="checkbox-row";
+        const input=document.createElement("input");input.type="checkbox";input.value=value;input.checked=true;
+        const text=document.createElement("span");text.textContent=value;
+        label.append(input,text);fieldset.appendChild(label);inputs.push(input);
+       });
+       const actions=document.createElement("div");actions.className="row";
+       [["Select all",true],["Clear",false]].forEach(([caption,checked])=>{const button=document.createElement("button");button.type="button";button.textContent=caption;button.addEventListener("click",()=>inputs.forEach(input=>input.checked=checked));actions.appendChild(button);});
+       fieldset.appendChild(actions);form.appendChild(fieldset);groups.push(()=>new Set(inputs.filter(input=>input.checked).map(input=>input.value)));
+      };
+      addGroup("EventSub families",familyOptions);addGroup("Event types",eventOptions);addGroup("Outcomes",outcomeOptions);
+      const buttons=document.createElement("div");buttons.className="row";
+      const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancel";
+      const apply=document.createElement("button");apply.type="submit";apply.textContent="Review selected records";apply.disabled=false;
+      cancel.addEventListener("click",()=>dialog.close("cancel"));
+      form.addEventListener("submit",event=>{event.preventDefault();const selections=groups.map(read=>read());if(selections.some(selection=>!selection.size)){window.alert("Select at least one value in every group.");return;}dialog.close("apply");});
+      buttons.append(cancel,apply);form.appendChild(buttons);dialog.appendChild(form);document.body.appendChild(dialog);
+      dialog.addEventListener("close",()=>{const result=dialog.returnValue==="apply"?groups.map(read=>read()):null;dialog.remove();resolve(result);},{once:true});
+      if(typeof dialog.showModal==="function")dialog.showModal();else{dialog.setAttribute("open","");}
+     });
     };
-    const selectedFamilies=chooseValues("Select families",familyOptions);if(!selectedFamilies)return;
-    const selectedEvents=chooseValues("Select event types",eventOptions);if(!selectedEvents)return;
-    const selectedOutcomes=chooseValues("Select outcomes",outcomeOptions);if(!selectedOutcomes)return;
+    const selections=await selectImportScope();if(!selections)return;
+    const [selectedFamilies,selectedEvents,selectedOutcomes]=selections;
     const selectedRecords=clean.filter(record=>selectedFamilies.has(record.family)&&selectedEvents.has(record.event_type)&&selectedOutcomes.has(record.result));
     if(!selectedRecords.length)throw new Error("The selected family, event type and outcome filters match no records.");
     const fingerprint=record=>[Number(record.recorded_at)||Number(record.at)||0,record.result,record.family,record.event_type,Number(record.attempt)||0,Number(record.session_generation)||0].join("|");
