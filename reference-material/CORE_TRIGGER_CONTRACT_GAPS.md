@@ -1186,3 +1186,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 Custom recovery date range:** Added From/To date controls for EventSub recovery history. The selected inclusive date window drives summary, period comparison and trend chart, compared against the preceding equal-length interval. Invalid selections show a clear prompt.
+
+
+**2026-12-26 Independent custom comparison:** Added separate comparison start/end dates for EventSub recovery history. The second inclusive date window can be chosen independently of the primary range and reports totals, rates, average valid duration and differences against the primary period.
