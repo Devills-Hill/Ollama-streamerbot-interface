@@ -3096,7 +3096,7 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
                     journal.interrupted_review_snapshot(page=page, page_size=page_size)
 
 
-    def test_cursor_traversal_does_not_repeat_or_skip_when_newer_records_arrive(self):
+    def test_cursor_is_invalidated_when_newer_records_arrive_during_browsing(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "native_action_invocations.json"
             records = []
@@ -3127,13 +3127,33 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
             })
             journal._write(doc)
 
-            second = journal.interrupted_review_snapshot(page_size=2, cursor=first["next_cursor"])
-            second_refs = {item["reference"] for item in second["records"]}
-            self.assertEqual(len(second_refs), 2)
-            self.assertFalse(first_refs & second_refs)
-            self.assertNotIn("new-arrival", {item["action_id"] for item in second["records"]})
-            self.assertEqual(second["total"], 6)
-            self.assertTrue(second["has_more"])
+            with self.assertRaisesRegex(ValueError, "changed while browsing"):
+                journal.interrupted_review_snapshot(page_size=2, cursor=first["next_cursor"])
 
             with self.assertRaises(ValueError):
                 journal.interrupted_review_snapshot(cursor="invalid")
+
+
+    def test_cursor_pages_remain_disjoint_without_journal_mutations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "native_action_invocations.json"
+            records = []
+            for index in range(5):
+                stamp = f"2026-12-26T10:00:0{index}Z"
+                records.append({
+                    "job_id": f"stable-cursor-{index}", "action_id": f"stable-action-{index}",
+                    "queue_id": "default", "status": "interrupted",
+                    "created_at": stamp, "updated_at": stamp,
+                })
+            path.write_text(json.dumps({"schema_version": 1, "revision": 9, "records": records}),
+                            encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            first = journal.interrupted_review_snapshot(page_size=2)
+            second = journal.interrupted_review_snapshot(page_size=2, cursor=first["next_cursor"])
+            third = journal.interrupted_review_snapshot(page_size=2, cursor=second["next_cursor"])
+            refs = [item["reference"] for page in (first, second, third) for item in page["records"]]
+            self.assertEqual(len(refs), 5)
+            self.assertEqual(len(set(refs)), 5)
+            self.assertFalse(third["has_more"])
