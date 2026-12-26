@@ -3600,7 +3600,7 @@ class Handler(BaseHTTPRequestHandler):
                             })
                 discovered_redeems = []
                 redeem_discovery = "unavailable"
-                redeem_note = "Connect the native Twitch broadcaster account with channel:read:redemptions to discover rewards."
+                redeem_note = "Connect the native Twitch broadcaster account with channel:read:redemptions or channel:manage:redemptions to discover rewards."
                 native_adapter = getattr(runtime, "native_twitch_adapter", None) if runtime else None
                 reward_loader = getattr(native_adapter, "list_custom_rewards", None)
                 if callable(reward_loader):
