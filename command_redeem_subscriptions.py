@@ -4,6 +4,16 @@ from __future__ import annotations
 from typing import Any
 
 
+def _valid_subscription_name(value: Any, maximum: int) -> bool:
+    """Require canonical printable provider identifiers, not whitespace aliases."""
+    return (
+        type(value) is str
+        and 1 <= len(value) <= maximum
+        and value == value.strip()
+        and all(32 <= ord(character) <= 126 for character in value)
+    )
+
+
 def _has_command_triggered(event_catalog: Any) -> bool:
     """Accept the exact validated GetEvents shape: category -> event descriptors."""
     if not isinstance(event_catalog, dict) or len(event_catalog) > 100:
@@ -12,7 +22,7 @@ def _has_command_triggered(event_catalog: Any) -> bool:
     seen_categories: set[str] = set()
     total_entries = 0
     for category, entries in event_catalog.items():
-        if (type(category) is not str or not category or len(category) > 80
+        if (not _valid_subscription_name(category, 80)
                 or not isinstance(entries, list) or len(entries) > 1000):
             return False
         folded_category = category.casefold()
@@ -32,7 +42,7 @@ def _has_command_triggered(event_catalog: Any) -> bool:
                     name = entry.get("name")
                 else:
                     return False
-                if not isinstance(name, str):
+                if not _valid_subscription_name(name, 120):
                     return False
                 if name.casefold() == "triggered":
                     matches.append(name)
@@ -52,9 +62,9 @@ def plan_native_command_subscriptions(
         raise ValueError("Configured subscriptions exceed the supported category limit.")
     seen_sources: set[str] = set()
     for source, events in configured.items():
-        if (type(source) is not str or not source or len(source) > 80
+        if (not _valid_subscription_name(source, 80)
                 or not isinstance(events, list) or len(events) > 1000
-                or any(type(event) is not str or not event or len(event) > 120
+                or any(not _valid_subscription_name(event, 120)
                        for event in events)):
             raise ValueError("Configured subscriptions contain an invalid category or event list.")
         folded_source = source.casefold()
