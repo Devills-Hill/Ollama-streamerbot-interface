@@ -2145,16 +2145,19 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "provider_unsupported")
                 return DeliveryResult("runtime", "twitch", "permanent_failure",
                                       detail="The active provider does not support this moderation operation.")
+            # Final settings resolution is an integration boundary and may
+            # replace the selected provider. Complete owner-control checks first,
+            # then revalidate adapter identity immediately before the side effect.
+            if not self._native_action_final_effect_interlocks_allow(safety_check):
+                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
+                return DeliveryResult("runtime", "twitch", "permanent_failure",
+                                      detail="Runtime safety interlocks changed before moderation.")
             if not self._active_provider_adapter_is_current(adapter):
                 self._record_output_diagnostic("moderation", "twitch", "retryable_failure", "provider_changed_before_moderation")
                 return DeliveryResult(
                     "runtime", "twitch", "retryable_failure",
                     detail="The active provider changed before moderation; no operation was sent.",
                 )
-            if not self._native_action_final_effect_interlocks_allow(safety_check):
-                self._record_output_diagnostic("moderation", "twitch", "permanent_failure", "authorization_blocked")
-                return DeliveryResult("runtime", "twitch", "permanent_failure",
-                                      detail="Runtime safety interlocks changed before moderation.")
             try:
                 result = method(user_id, reason) if operation == "ban" else method(user_id)
                 self._record_output_diagnostic("moderation", "twitch", getattr(result, "status", "unknown"), "provider_confirmed" if getattr(result, "status", None) == "sent" else "provider_rejected")
