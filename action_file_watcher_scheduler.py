@@ -816,19 +816,31 @@ class NativeActionFileWatcherScheduler:
         except (OSError, RuntimeError, TypeError, ValueError):
             return None
 
-    def _read_changed_file(self, watcher_path: str, relative_file: str) -> dict[str, Any]:
-        # Only a small UTF-8 snapshot is projected; arbitrary file contents are never
-        # loaded into memory and malformed/binary files still produce metadata.
+    def _read_changed_file(self, watcher_path: str, relative_file: str,
+                           metadata: tuple[int, int, int, int]) -> dict[str, Any]:
+        # Only project a bounded UTF-8 snapshot that still matches the version
+        # observed by the directory scan. Concurrent writes/replacements must
+        # not expose line variables from a different file version.
         try:
             parts = self._parts(relative_file)
             fd, info = self._open_path(parts)
             try:
-                if not stat.S_ISREG(info.st_mode) or info.st_size > self.MAX_FILE_BYTES:
+                observed = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+                if not stat.S_ISREG(info.st_mode) or observed != metadata:
+                    return {}
+                if info.st_size > self.MAX_FILE_BYTES:
                     return {"fileSize": info.st_size, "empty": info.st_size == 0, "lineCount": 0}
-                with os.fdopen(fd, "rb", closefd=False) as stream:
-                    raw = stream.read(self.MAX_FILE_BYTES + 1)
-                text = raw.decode("utf-8", errors="strict")
-                lines = text.splitlines()
+                raw = bytearray()
+                while len(raw) <= self.MAX_FILE_BYTES:
+                    chunk = os.read(fd, min(65536, self.MAX_FILE_BYTES + 1 - len(raw)))
+                    if not chunk:
+                        break
+                    raw.extend(chunk)
+                after = os.fstat(fd)
+                if (len(raw) != info.st_size or len(raw) > self.MAX_FILE_BYTES
+                        or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns) != observed):
+                    return {}
+                lines = bytes(raw).decode("utf-8", errors="strict").splitlines()
                 values: dict[str, Any] = {
                     "fileSize": info.st_size, "empty": info.st_size == 0, "lineCount": len(lines)
                 }
@@ -838,7 +850,7 @@ class NativeActionFileWatcherScheduler:
                 return values
             finally:
                 os.close(fd)
-        except (OSError, UnicodeDecodeError, TypeError, ValueError):
+        except (OSError, RuntimeError, UnicodeDecodeError, TypeError, ValueError):
             return {}
 
     def _submit_event(self, action_id: str, trigger_id: str, trigger_type: str,
@@ -863,7 +875,7 @@ class NativeActionFileWatcherScheduler:
             "changeType": change_type, "eventId": event_identity,
         }
         if change_type == "Changed":
-            args.update(self._read_changed_file(watcher_path, file_path))
+            args.update(self._read_changed_file(watcher_path, file_path, metadata))
         if old_path is not None:
             args["oldFullPath"] = old_path
             args["oldFilename"] = old_path.rsplit("/", 1)[-1]
