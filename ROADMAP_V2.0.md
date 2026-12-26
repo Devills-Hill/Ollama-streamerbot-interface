@@ -5510,3 +5510,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS dashboard status integration
 - Extended the authenticated OBS status API with the live runtime transport snapshot, including connection state and generation already projected by runtime diagnostics. Saved endpoint configuration remains separate from live transport health; unavailable runtime diagnostics degrade to a safe unavailable state. No password or endpoint secret is included in the runtime projection.
 - Added endpoint contract regression tests. Tests not run.
+
+## 2026-12-26 — Live OBS dashboard transport state
+- Runtime polling and the authenticated event stream now update the dashboard OBS detail with native transport state, generation, and connection identity. The UI distinguishes connected, reconnecting, stopped, and unavailable without treating transport connectivity as proof of stream-live state.
+- Added a focused dashboard rendering contract test. Tests not run.
