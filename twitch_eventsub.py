@@ -1494,6 +1494,7 @@ class TwitchEventSubWebSocketClient:
         self._subscription_revocations = []
         self._optional_recovery_history = []
         self._optional_recovery_history_archive = []
+        self._required_chat_recovery_history = []
         self._retry_scheduler_metrics = {"required_runs": 0, "optional_runs": 0, "alternations": 0, "last_queue": ""}
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
@@ -1961,6 +1962,7 @@ class TwitchEventSubWebSocketClient:
             subscription_revocations = [dict(item) for item in self._subscription_revocations[-32:]]
             optional_recovery_history = [dict(item) for item in self._optional_recovery_history[-32:]]
             optional_recovery_history_archive = [dict(item) for item in self._optional_recovery_history_archive[-128:]]
+            required_chat_recovery_history = [dict(item) for item in self._required_chat_recovery_history[-32:]]
             session_generation = self._session_generation
             optional_retry_state = {
                 str(key): dict(value)
@@ -2110,6 +2112,7 @@ class TwitchEventSubWebSocketClient:
             "notifications": self._notification_diagnostics_snapshot(),
             "optional_recovery_history": optional_recovery_history,
             "optional_recovery_history_archive": optional_recovery_history_archive,
+            "required_chat_recovery_history": required_chat_recovery_history,
         }
 
 
@@ -2600,6 +2603,7 @@ class TwitchEventSubWebSocketClient:
         self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
         self._subscription_revocations = []
         self._optional_recovery_history = []
+        self._required_chat_recovery_history = []
         self.broadcaster_subscriptions_status = (
             "not_configured" if self.broadcaster_subscription_client is None else "unavailable"
         )
@@ -2780,27 +2784,51 @@ class TwitchEventSubWebSocketClient:
             confirmed = result.get("matched") or result.get("created") or []
             if result.get("missing") or len(confirmed) != 1:
                 raise TwitchEventSubError("Required chat subscription remains missing.")
+            completed_at = self._clock()
+            recovery_record = {
+                "session_generation": self._session_generation,
+                "event_type": CHAT_MESSAGE_TYPE,
+                "result": "recovered",
+                "attempt": min(5, int(retry.get("attempts", 0)) + 1),
+                "reason": "",
+                "at": round(completed_at, 3),
+            }
             with self._status_lock:
                 self.required_subscription_status = {"status": "enabled", "reason": ""}
                 self._required_chat_retry_state = {
                     "attempts": 0, "next_retry_at": 0.0, "status": "idle",
                 }
+                self._required_chat_recovery_history.append(recovery_record)
+                if len(self._required_chat_recovery_history) > 32:
+                    del self._required_chat_recovery_history[:-32]
         except (TwitchEventSubAuthenticationError, TwitchEventSubShutdownError):
             raise
         except Exception as exc:
             # Provider timeouts, rate limits and temporary Helix failures are
             # isolated to this contract; do not tear down the healthy socket.
+            completed_at = self._clock()
             attempts = min(5, int(retry.get("attempts", 0)) + 1)
             delay = min(30.0 * (2 ** attempts), 900.0)
+            recovery_record = {
+                "session_generation": self._session_generation,
+                "event_type": CHAT_MESSAGE_TYPE,
+                "result": "failed",
+                "attempt": attempts,
+                "reason": type(exc).__name__,
+                "at": round(completed_at, 3),
+            }
             with self._status_lock:
                 self.required_subscription_status = {
                     "status": "unavailable", "reason": type(exc).__name__,
                 }
                 self._required_chat_retry_state = {
                     "attempts": attempts,
-                    "next_retry_at": self._clock() + delay if attempts < 5 else 0.0,
+                    "next_retry_at": completed_at + delay if attempts < 5 else 0.0,
                     "status": "scheduled" if attempts < 5 else "exhausted",
                 }
+                self._required_chat_recovery_history.append(recovery_record)
+                if len(self._required_chat_recovery_history) > 32:
+                    del self._required_chat_recovery_history[:-32]
 
     def _retry_unavailable_optional_subscriptions(self, max_families=1):
         """Repair a bounded number of due optional families with exponential backoff."""
