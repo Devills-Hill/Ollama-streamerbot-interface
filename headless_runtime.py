@@ -3848,7 +3848,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         with self._lock:
             active_adapter = self.native_twitch_adapter
             active_identity = active_adapter.identity if active_adapter is not None else None
-        if active_identity is not None and (
+        if active_identity is None:
+            with self._lock:
+                self._dropped_events += 1
+            self._log("Runtime rejected a native provider event because no Twitch adapter is active.")
+            return False
+        if (
             event.provider != active_identity.provider
             or event.platform != active_identity.platform
             or event.account_id != active_identity.account_id
