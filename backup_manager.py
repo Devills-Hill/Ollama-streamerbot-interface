@@ -689,16 +689,49 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                                     remove_extracted_file(parent_fd, relative.parts[-1], extracted_identity)
                                     raise ValueError("A backup file could not be read.")
                                 try:
+                                    copied_size = 0
                                     with os.fdopen(file_fd, "wb") as output, source:
                                         file_fd = -1
                                         while True:
                                             chunk = source.read(1024 * 1024)
                                             if not chunk:
                                                 break
-                                            output.write(chunk)
+                                            copied_size += len(chunk)
+                                            if copied_size > record["size"]:
+                                                raise ValueError(
+                                                    "Extracted backup file exceeds its manifest size."
+                                                )
+                                            written = output.write(chunk)
+                                            if written != len(chunk):
+                                                raise OSError("Could not write the complete restored file.")
+                                        if copied_size != record["size"]:
+                                            raise ValueError(
+                                                "Extracted backup file size does not match its manifest."
+                                            )
                                         output.flush()
                                         os.fchmod(output.fileno(), 0o600)
+                                        staged_stat = os.fstat(output.fileno())
+                                        if (not stat.S_ISREG(staged_stat.st_mode)
+                                                or (staged_stat.st_dev, staged_stat.st_ino)
+                                                != extracted_identity
+                                                or staged_stat.st_size != record["size"]):
+                                            raise RuntimeError(
+                                                "Staged restore file identity or size changed during extraction."
+                                            )
                                         os.fsync(output.fileno())
+                                    # Confirm the staging name still refers to the
+                                    # exact file written through the pinned descriptor.
+                                    named_stat = os.stat(
+                                        relative.parts[-1], dir_fd=parent_fd,
+                                        follow_symlinks=False,
+                                    )
+                                    if (not stat.S_ISREG(named_stat.st_mode)
+                                            or (named_stat.st_dev, named_stat.st_ino)
+                                            != extracted_identity
+                                            or named_stat.st_size != record["size"]):
+                                        raise RuntimeError(
+                                            "Staged restore file was replaced during extraction."
+                                        )
                                     os.fsync(parent_fd)
                                 except Exception:
                                     if file_fd >= 0:
