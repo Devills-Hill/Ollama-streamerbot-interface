@@ -1494,6 +1494,8 @@ class NativeTwitchProviderAdapter:
             payload = read_bounded_json(response, max_bytes=128 * 1024)
         except (ValueError, TypeError):
             raise ConnectionError("Twitch redemption update returned an invalid acknowledgement.") from None
+        except requests.RequestException:
+            raise ConnectionError("Twitch redemption update response was interrupted; its outcome may be unknown.") from None
         finally:
             response.close()
         records = payload.get("data") if isinstance(payload, dict) else None
