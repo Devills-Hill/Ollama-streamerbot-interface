@@ -120,8 +120,6 @@ class CommandRedeemHistoryStore:
                 or type(value.get("records")) is not list
                 or len(value["records"]) > retention_limit):
             raise ValueError("Command/redeem history is invalid.")
-        self.max_records = retention_limit
-        value["retention_limit"] = retention_limit
         for item in value["records"]:
             if type(item) is not dict:
                 raise ValueError("Command/redeem history record is invalid.")
@@ -142,6 +140,11 @@ class CommandRedeemHistoryStore:
                     or any(ord(char) < 32 or ord(char) == 127
                            or 0xD800 <= ord(char) <= 0xDFFF for char in occurred_at)):
                 raise ValueError("Command/redeem history record is invalid.")
+        # Apply restored configuration only after the complete document has
+        # passed validation; malformed later records must not partially mutate
+        # the live store's retention setting.
+        self.max_records = retention_limit
+        value["retention_limit"] = retention_limit
         return value
 
     def _write(self, value: dict[str, Any]) -> None:
