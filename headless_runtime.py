@@ -3447,10 +3447,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
         deadline = time.monotonic() + float(admission_timeout)
         with self._event_admission_lock:
+            # Bind admission to the runtime session before any condition wait.
+            # Emergency stop can advance this generation while a producer is
+            # asleep waiting for primary-queue capacity; that producer must not
+            # enqueue old work after the emergency-stop drain has completed.
+            with self._lock:
+                generation = self.session_generation
+
             def generation_is_current() -> bool:
                 with self._lock:
                     current = (
                         not self.stop_event.is_set()
+                        and generation == self.session_generation
                         and (
                             connection_generation is None
                             or connection_generation == self._connection_generation
@@ -3462,8 +3470,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
             if not generation_is_current():
                 return False
-            with self._lock:
-                generation = self.session_generation
             item = (event_snapshot, generation)
 
             # A queued overflow item is older than every later arrival. Keep
