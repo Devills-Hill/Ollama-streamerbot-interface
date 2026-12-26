@@ -992,3 +992,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 EventSub reconnect contract:** a replacement WebSocket is not published as connected until required chat and optional subscription families have been reconciled against its welcomed session ID. This verifies Twitch-transferred subscriptions and restores missing contracts without blind duplicate creation; required failures abort handoff and optional failures remain isolated.
+
+
+**2026-12-26 Chained reconnect contract:** every welcomed WebSocket session, including a reconnect URL carried forward after a replacement itself requested another handoff, must complete required/optional subscription reconciliation before connected status is published. Reconnect URL sessions are not exempt from recovery.
