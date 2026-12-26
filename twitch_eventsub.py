@@ -696,11 +696,28 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub chat message identity is missing or invalid.")
     login = event.get("chatter_user_login")
     display_name = event.get("chatter_user_name")
+    broadcaster_login = event.get("broadcaster_user_login")
+    broadcaster_name = event.get("broadcaster_user_name")
     if not isinstance(actor_id, str) or not actor_id or len(actor_id) > 256:
         raise TwitchEventSubError("EventSub chatter identity is invalid.")
-    for value in (login, display_name):
-        if value is not None and (not isinstance(value, str) or len(value) > 256):
-            raise TwitchEventSubError("EventSub chatter profile is invalid.")
+    for value in (login, display_name, broadcaster_login, broadcaster_name):
+        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
+            raise TwitchEventSubError("EventSub chat participant profile is invalid.")
+    color = event.get("color")
+    if color is not None and (not isinstance(color, str) or len(color) > 16
+                              or (color and (len(color) != 7 or not color.startswith("#")
+                                             or any(c not in "0123456789abcdefABCDEF" for c in color[1:])))):
+        raise TwitchEventSubError("EventSub chat color is invalid.")
+    first_message = event.get("first_message")
+    if first_message is not None and not isinstance(first_message, bool):
+        raise TwitchEventSubError("EventSub first-message flag is invalid.")
+    cheer = event.get("cheer")
+    bits = None
+    if cheer is not None:
+        cheer = _object(cheer, "chat cheer")
+        bits = cheer.get("bits")
+        if isinstance(bits, bool) or not isinstance(bits, int) or not 1 <= bits <= 2_147_483_647:
+            raise TwitchEventSubError("EventSub cheer bit count is invalid.")
     badges = event.get("badges", [])
     if not isinstance(badges, list) or len(badges) > 100:
         raise TwitchEventSubError("EventSub chat badges are invalid.")
@@ -729,9 +746,14 @@ def normalize_chat_notification(frame: dict[str, Any], *,
             "user_login": login,
             "user_name": display_name,
             "broadcaster_user_id": broadcaster_user_id,
+            "broadcaster_user_login": broadcaster_login,
+            "broadcaster_user_name": broadcaster_name,
             "bot_user_id": bot_user_id,
             "message_type": "chat",
             "roles": sorted(roles),
+            "color": color,
+            "first_message": first_message,
+            "bits": bits,
         },
     )
 
