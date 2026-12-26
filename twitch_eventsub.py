@@ -2256,6 +2256,14 @@ class TwitchEventSubWebSocketClient:
                     new_id, timeout = self._welcome(replacement, old_socket=candidate, deadline_seconds=24.0)
                     if self._stop.is_set():
                         break
+                    # Twitch transfers EventSub subscriptions during a
+                    # reconnect handoff. Reconcile against the replacement
+                    # session before retiring the old socket so transferred
+                    # subscriptions are verified and any missing contracts
+                    # are restored without blindly duplicating successful ones.
+                    self._subscribe(new_id)
+                    if self._stop.is_set():
+                        break
                     old = candidate
                     candidate = replacement
                     replacement = None
