@@ -1090,3 +1090,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - The history-panel streak summary is computed from all valid outcomes in the selected session/lifetime scope, independently of the visible outcome filter; it compares the newest run with the immediately preceding opposite-result run.
+
+
+- Grouped history streak summaries are calculated from all valid outcomes in the selected session/lifetime scope, independent of the visible outcome filter. The panel displays the twelve most-active family groups and twelve most-active family/event groups.
