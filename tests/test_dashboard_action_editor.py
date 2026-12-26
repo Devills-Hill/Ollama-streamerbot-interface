@@ -22,3 +22,11 @@ def test_twitch_channel_count_actions_start_with_valid_broadcaster_configuration
     assert 'type==="twitch.channel.subscriber_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchSubscribers"}' in app
     assert 'type==="twitch.channel.follower_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchFollowers"}' in app
     assert 'type==="twitch.channel.latest_follower")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchLatestFollower"}' in app
+
+
+def test_twitch_follow_age_quick_add_starts_with_valid_target_configuration():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'type==="twitch.channel.follow_age")config={...(value?{broadcaster_id:value}:{}),target_source:"invoking_user",target_variable:"targetUser",variable_name:"followAge"}' in app
+    assert html.count('value="twitch.channel.latest_follower"') == 1
+    assert 'value="twitch.channel.follow_age"' in html
