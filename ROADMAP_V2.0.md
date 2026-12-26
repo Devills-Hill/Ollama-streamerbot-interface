@@ -1,3 +1,6 @@
+## 2026-12-26 — Twitch redemption reconciliation dashboard health
+- Provider health snapshots now expose a closed, secret-safe reconciliation summary with state, last attempted synchronization timestamp, bounded counters, and an authorization-required indicator when broadcaster permissions are missing or revoked. Invalid diagnostic payloads are omitted. Added focused registry coverage; tests not run.
+
 
 ## 2026-12-26 — Durable blocked-output history support
 - Fixed the history store's outcome allowlist to accept `output_blocked`, matching the dispatch service and dashboard. Previously the newly exposed outcome could be rejected by persistence validation, preventing the history record from being retained. Added a reopen-and-filter regression test for the durable outcome. Tests not run.
