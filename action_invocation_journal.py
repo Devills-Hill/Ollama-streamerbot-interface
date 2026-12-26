@@ -1472,7 +1472,8 @@ class ActionInvocationJournal:
             ):
                 raise ValueError("Trusted audit checkpoint does not cover the exported audit snapshot.")
             current_assessments = RecoveryAuditStore.archive_only_assessments_from_archive(
-                audit_archive, keys, trusted_checkpoint=trusted_checkpoint
+                audit_archive, keys, trusted_checkpoint=trusted_checkpoint,
+                max_sequence=boundary_sequence,
             )
             audit_verification_mode = (
                 "portable_audit_archive_with_trusted_checkpoint"
