@@ -1,3 +1,7 @@
+## 2026-12-26 — Outbound delivery diagnostic reason fidelity
+- Expanded the privacy-safe diagnostic reason allowlist so invalid/mismatched provider delivery results and provider changes before send remain distinguishable in runtime snapshots instead of collapsing to the generic rejection reason.
+- Added focused regression coverage for both reason codes. Tests added but not executed.
+
 
 ## 2026-12-26 — EventSub dashboard diagnostics
 - Native provider diagnostics now display EventSub connection-health status and actionable issue guidance, plus admitted/rejected/consumer-error/duplicate notification counters and history-storage state. This makes local delivery failures visible without exposing event payloads or delivery identifiers. Frontend syntax/tests not executed.
