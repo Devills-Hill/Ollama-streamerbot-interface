@@ -341,6 +341,7 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
     normalized_frame["metadata"] = normalized_metadata
     event = normalize_reward_redemption_notification(
         normalized_frame, broadcaster_user_id=broadcaster_user_id,
+        allow_status_updates=True,
     )
     return NormalizedEvent(
         provider=event.provider, platform=event.platform,
@@ -351,7 +352,8 @@ def normalize_reward_redemption_update_notification(frame: dict[str, Any], *, br
     )
 
 
-def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcaster_user_id: str,
+                                             allow_status_updates: bool = False) -> NormalizedEvent:
     frame = _object(frame, "frame")
     metadata = _object(frame.get("metadata"), "metadata")
     if (metadata.get("message_type") != "notification"
@@ -387,9 +389,10 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
             or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
             or not _safe_eventsub_text(user_input, maximum=5000, allow_empty=True)):
         raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
-    # The add notification represents creation; later status transitions use
-    # the distinct update subscription and must not invoke a new redeem action.
-    if status != "unfulfilled":
+    # Creation notifications must start unfulfilled. The update normalizer
+    # opts into terminal statuses so those transitions can be synchronized
+    # without ever being mistaken for a new redemption by the event router.
+    if not allow_status_updates and status != "unfulfilled":
         raise TwitchEventSubError("New EventSub reward redemption must be unfulfilled.")
     redeemed_at = _validated_eventsub_timestamp(redeemed_at, "reward redemption")
     reward = _object(event.get("reward"), "reward")
