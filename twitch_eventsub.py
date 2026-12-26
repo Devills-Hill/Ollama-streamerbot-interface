@@ -1512,6 +1512,7 @@ class TwitchEventSubWebSocketClient:
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
+        self._session_generation = 0
         self._last_handoff_error = ""
         self._handoff_failure_count = 0
         self._notification_admitted = 0
@@ -1737,6 +1738,7 @@ class TwitchEventSubWebSocketClient:
             subscription_revocations = [dict(item) for item in self._subscription_revocations[-32:]]
             optional_recovery_history = [dict(item) for item in self._optional_recovery_history[-32:]]
             optional_recovery_history_archive = [dict(item) for item in self._optional_recovery_history_archive[-128:]]
+            session_generation = self._session_generation
             optional_retry_state = {
                 str(key): dict(value)
                 for key, value in self._optional_retry_state.items()
@@ -1811,6 +1813,7 @@ class TwitchEventSubWebSocketClient:
                 "metrics": retry_scheduler_metrics,
             },
             "subscription_revocations": subscription_revocations,
+            "session_generation": session_generation,
             "optional_recovery_history": optional_recovery_history,
             "optional_recovery_history_archive": optional_recovery_history_archive,
         }
@@ -2257,6 +2260,8 @@ class TwitchEventSubWebSocketClient:
             self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
 
     def _subscribe(self, session_id):
+        # Generation is process-local and deliberately excludes provider session IDs.
+        self._session_generation += 1
         # Invalidate the previous session's observations before attempting any
         # work for this session. Even required-chat failure must not leave
         # stale optional capabilities advertised as enabled.
@@ -2518,6 +2523,7 @@ class TwitchEventSubWebSocketClient:
                 recovered = isinstance(outcome, dict) and outcome.get("status") == "enabled"
                 retry = self._optional_retry_state.get(key, {})
                 recovery_record = {
+                    "session_generation": self._session_generation,
                     "family": name,
                     "event_type": event_type,
                     "result": "recovered" if recovered else "failed",
