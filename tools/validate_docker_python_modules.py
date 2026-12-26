@@ -46,15 +46,23 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
         if any(token == "--from" or token.startswith("--from=") for token in flags):
             continue
 
+        json_operands = None
         if json_start >= 0:
             try:
-                operands = json.loads(argument_text[json_start:])
+                parsed_operands = json.loads(argument_text[json_start:])
             except (TypeError, ValueError):
-                continue
-            if not isinstance(operands, list) or len(operands) < 2 or any(
-                not isinstance(item, str) for item in operands
-            ):
-                continue
+                # A '[' can begin a valid shell-form glob (for example
+                # [h]elper.py), so a failed JSON parse must not discard COPY.
+                parsed_operands = None
+            else:
+                if not isinstance(parsed_operands, list) or len(parsed_operands) < 2 or any(
+                    not isinstance(item, str) for item in parsed_operands
+                ):
+                    continue
+                json_operands = parsed_operands
+
+        if json_operands is not None:
+            operands = json_operands
         else:
             try:
                 tokens = shlex.split(argument_text, comments=True)
