@@ -1641,6 +1641,35 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubTransientError):
             self.client._read_json(ClosedSocket())
 
+    def test_duplicate_eventsub_delivery_is_admitted_only_once(self):
+        frame = self.frame()
+        self.client._handle_frame(frame)
+        self.client._handle_frame(frame)
+        self.assertEqual(len(self.events), 1)
+        self.assertEqual(self.client._notification_admitted, 1)
+        self.assertEqual(self.client._notification_duplicate_count, 1)
+
+    def test_rejected_eventsub_delivery_can_be_retried_with_same_id(self):
+        attempts = []
+        self.client.on_event = lambda event: attempts.append(event) or (len(attempts) > 1)
+        frame = self.frame()
+        self.client._handle_frame(frame)
+        self.client._handle_frame(frame)
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(self.client._notification_admitted, 1)
+        self.assertEqual(self.client._notification_duplicate_count, 0)
+
+    def test_eventsub_delivery_deduplication_cache_is_bounded(self):
+        from collections import OrderedDict
+        self.client._notification_deduplication_limit = 2
+        for delivery_id in ("delivery-a", "delivery-b", "delivery-c"):
+            frame = self.frame()
+            frame["metadata"]["message_id"] = delivery_id
+            self.client._handle_frame(frame)
+        self.assertIsInstance(self.client._notification_delivery_ids, OrderedDict)
+        self.assertEqual(len(self.client._notification_delivery_ids), 2)
+        self.assertNotIn("twitch:twitch:delivery-a", self.client._notification_delivery_ids)
+
     def test_notification_is_normalized_and_delivered_to_callback(self):
         frame = self.frame()
         self.client._handle_frame(frame)
