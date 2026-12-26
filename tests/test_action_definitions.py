@@ -99,7 +99,7 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "source", "target_name": "destination"}},
             {"id": "json-path", "type": "core.json.get-path", "enabled": True,
              "config": {"source_name": "payload", "path": "user.name", "variable_name": "name"}},
-            {"id": "json-set-path", "type": "core.json.set-path", "enabled": True,
+            {"id": "json-delete-path", "type": "core.json.delete-path", "enabled": True,\n             "config": {"source_name": "payload", "target_name": "updated", "path": "user.name"}},\n            {"id": "json-set-path", "type": "core.json.set-path", "enabled": True,
              "config": {"source_name": "payload", "target_name": "updated", "path": "user.name", "value": "Alice"}},
             {"id": "array-append", "type": "core.json.array-append", "enabled": True,
              "config": {"source_name": "items", "target_name": "updated", "value": "new"}},
