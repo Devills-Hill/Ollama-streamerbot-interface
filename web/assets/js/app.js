@@ -1017,7 +1017,7 @@ function renderNativeTwitchEventSub(runtime){
  const lifetimeRecoveryHistory=Array.isArray(data.optional_recovery_history_archive)?data.optional_recovery_history_archive.slice(-128):sessionRecoveryHistory;
  const historyScope=$("twitch-eventsub-history-scope");
  const recoveryHistory=historyScope&&historyScope.value==="all"?lifetimeRecoveryHistory:sessionRecoveryHistory;
- const latestRecovery=new Map(),recoveryPerformance=new Map();
+ const latestRecovery=new Map(),recoveryPerformance=new Map(),familyRecoveryPerformance=new Map();
  recoveryHistory.forEach(entry=>{
   if(!entry||typeof entry!=="object"||typeof entry.family!=="string"||!entry.family||typeof entry.event_type!=="string"||!entry.event_type||(entry.result!=="recovered"&&entry.result!=="failed"))return;
   const key=entry.family+":"+entry.event_type;
@@ -1027,6 +1027,11 @@ function renderNativeTwitchEventSub(runtime){
   if(entry.result==="recovered")metrics.recovered++;else metrics.failed++;
   const duration=Number(entry.duration_ms);if(Number.isFinite(duration)&&duration>=0)metrics.durations.push(duration);
   metrics.latest=entry;
+  if(!familyRecoveryPerformance.has(entry.family))familyRecoveryPerformance.set(entry.family,{attempts:0,recovered:0,failed:0,durations:[],latest:entry});
+  const familyMetrics=familyRecoveryPerformance.get(entry.family);familyMetrics.attempts++;
+  if(entry.result==="recovered")familyMetrics.recovered++;else familyMetrics.failed++;
+  if(Number.isFinite(duration)&&duration>=0)familyMetrics.durations.push(duration);
+  familyMetrics.latest=entry;
  });
  const fragments=document.createDocumentFragment();let unavailable=0;
  Object.keys(families).sort().slice(0,32).forEach(family=>{
@@ -1035,6 +1040,14 @@ function renderNativeTwitchEventSub(runtime){
   const heading=document.createElement("div");heading.className="configuration-overview-card-head";
   const title=document.createElement("h3");title.textContent=family;heading.appendChild(title);
   const badge=document.createElement("span");badge.className="status "+(item.status==="enabled"?"ok":item.status==="unavailable"?"bad":"loading");badge.textContent=item.status||"unknown";heading.appendChild(badge);card.appendChild(heading);
+  const familyMetrics=familyRecoveryPerformance.get(family);
+  if(familyMetrics){
+   const average=familyMetrics.durations.length?familyMetrics.durations.reduce((total,value)=>total+value,0)/familyMetrics.durations.length:null;
+   const latestDuration=Number(familyMetrics.latest.duration_ms);
+   const format=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
+   const summary=document.createElement("p");summary.className="muted";summary.textContent="Family recovery · "+familyMetrics.attempts+" attempts · "+familyMetrics.recovered+" recovered · "+familyMetrics.failed+" failed · "+(familyMetrics.recovered/familyMetrics.attempts*100).toFixed(1)+"% success · avg "+format(average)+" · latest "+familyMetrics.latest.result+(Number.isInteger(Number(familyMetrics.latest.attempt))?" #"+Number(familyMetrics.latest.attempt):"")+(Number.isFinite(latestDuration)&&latestDuration>=0?" · "+format(latestDuration):"");
+   card.appendChild(summary);
+  }
   const events=item.events&&typeof item.events==="object"?item.events:{};
   Object.keys(events).sort().slice(0,64).forEach(type=>{
    const event=events[type];if(!event||typeof event!=="object")return;
