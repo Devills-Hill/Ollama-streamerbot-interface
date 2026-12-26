@@ -15072,9 +15072,17 @@ def stable_event_key(
     message = data.get("message")
     meta = data.get("meta")
     provider_delivery_id = None
+    provider_account_id = None
     if (isinstance(meta, dict) and isinstance(meta.get("provider"), str)
             and meta["provider"].casefold() == str(source or "").casefold()):
         provider_delivery_id = meta.get("delivery_id")
+        # Provider event IDs are scoped to the authenticated provider account.
+        # Keep accounts distinct when authoritative metadata is supplied; never
+        # substitute channel/resource IDs, which identify a target not an owner.
+        raw_account_id = meta.get("account_id")
+        if (isinstance(raw_account_id, str) and raw_account_id.strip()
+                and len(raw_account_id.strip()) <= 256):
+            provider_account_id = raw_account_id.strip()
     candidates = [
         provider_delivery_id, data.get("eventId"), data.get("event_id"),
         data.get("messageId"), data.get("message_id"), data.get("id"),
@@ -15088,7 +15096,14 @@ def stable_event_key(
         if isinstance(value, (str, int)) and not isinstance(value, bool)
         and str(value).strip() and len(str(value).strip()) <= 256
     ), "")
-    identity_prefix = f"{str(source or '').casefold()}|{str(event_type or '').casefold()}|"
+    account_scope = (
+        "account:" + provider_account_id + "|"
+        if provider_account_id is not None else ""
+    )
+    identity_prefix = (
+        f"{str(source or '').casefold()}|{str(event_type or '').casefold()}|"
+        + account_scope
+    )
     if stable_id:
         identity = identity_prefix + "id:" + stable_id
     else:
