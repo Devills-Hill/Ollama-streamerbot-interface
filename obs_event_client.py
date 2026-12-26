@@ -267,7 +267,7 @@ class OBSConnectionManager:
         self.client_factory = client_factory
         self._lock = threading.RLock()
         self._client: OBSWebSocketEventClient | None = None
-        self._fingerprint: tuple[str, int, str] | None = None
+        self._fingerprint: tuple[str, int, str, str] | None = None
         self._last_error = ""
 
     @property
@@ -311,7 +311,7 @@ class OBSConnectionManager:
                 or len(connection_id) > 256):
             raise ValueError("OBS connection ID must be stable, non-empty text.")
         connection_id = connection_id.strip()
-        fingerprint = (host, port, password)
+        # Compare credentials without retaining a second plaintext copy.\n        password_fingerprint = hashlib.sha256(password.encode(\"utf-8\")).hexdigest()\n        fingerprint = (host, port, password_fingerprint, connection_id)
         with self._lock:
             if self._fingerprint == fingerprint and self._client is not None:
                 return False
