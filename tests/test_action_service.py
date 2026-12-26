@@ -26,6 +26,38 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_claim_finalization_failure_keeps_admitted_delivery_deduplicated(self):
+        from unittest.mock import patch
+        from provider_contracts import NormalizedEvent
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            item = definition()
+            item["triggers"] = [{"id": "follow", "type": "channel.follow",
+                                 "enabled": True, "config": {}}]
+            store.save(item, 0)
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", event_type="channel.follow",
+                account_id="account", channel_id="channel", actor_id="viewer",
+                occurred_at=None, delivery_id="claim-finalize-failure", data={},
+            )
+            try:
+                with patch.object(service.trigger_router, "commit_claim",
+                                  side_effect=RuntimeError("finalization failed")):
+                    with self.assertRaises(RuntimeError):
+                        service.dispatch_event(event, safety_check=lambda: True)
+                jobs = service.snapshot()["jobs"]
+                self.assertEqual(len([job for job in jobs if job["action_id"] == item["id"]]), 1)
+                # The queue admission succeeded, so retry must not enqueue a
+                # second job even though claim finalization raised.
+                self.assertEqual(service.dispatch_event(event, safety_check=lambda: True), [])
+                self.assertEqual(len([job for job in service.snapshot()["jobs"]
+                                      if job["action_id"] == item["id"]]), 1)
+            finally:
+                service.shutdown()
+
     def test_duplicate_action_ids_in_snapshot_are_not_routed_or_claimed(self):
         from unittest.mock import patch
         from provider_contracts import NormalizedEvent
