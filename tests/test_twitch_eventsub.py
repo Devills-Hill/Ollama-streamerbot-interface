@@ -3373,6 +3373,89 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(client._required_chat_retry_state["status"], "idle")
         self.assertEqual(client.diagnostics()["required_chat_recovery_history"], [])
 
+    def test_stale_optional_recovery_result_cannot_mutate_replacement_session(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 7
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable", "reason": "MissingScope",
+                "events": {"channel.follow": {"status": "unavailable", "reason": "MissingScope"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def reconcile(name, callback, result, **kwargs):
+            entered.set()
+            if not release.wait(2):
+                raise RuntimeError("test timed out")
+            result[name] = {"channel.follow": {"status": "enabled"}}
+
+        client._subscribe_optional = reconcile
+        worker = threading.Thread(target=client._retry_unavailable_optional_subscriptions)
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 8
+            client.optional_subscription_status = {
+                "channel_follows": {
+                    "status": "enabled", "reason": "",
+                    "events": {"channel.follow": {"status": "enabled"}},
+                },
+            }
+            client._optional_retry_state = {}
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["status"], "enabled"
+        )
+        self.assertEqual(client._optional_retry_state, {})
+        self.assertEqual(client.diagnostics()["optional_recovery_history"], [])
+
+    def test_manual_optional_retry_does_not_replace_in_flight_recovery(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "session-1"
+        client._thread = object()
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 2, "next_retry_at": 0.0, "status": "running",
+            },
+        }
+        result = client.retry_optional_subscriptions(family="channel_follows")
+        self.assertEqual(result["scheduled"], 0)
+        self.assertEqual(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["status"],
+            "running",
+        )
+
     def test_failed_required_chat_recovery_records_safe_error_type(self):
         client = self._client(RuntimeError("provider response included secret material"))
         client._retry_required_chat_subscription()
