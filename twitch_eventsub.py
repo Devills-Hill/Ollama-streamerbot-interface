@@ -123,7 +123,10 @@ def normalize_ad_break_begin_notification(frame: dict[str, Any], *,
                   "requester_user_id", "requester_user_login", "requester_user_name"):
         value = event.get(field)
         if value is not None:
-            if not _safe_eventsub_text(value, maximum=256):
+            valid = (_safe_twitch_user_id(value)
+                     if field in {"broadcaster_user_id", "requester_user_id"}
+                     else _safe_eventsub_text(value, maximum=256))
+            if not valid:
                 raise TwitchEventSubError("EventSub ad-break participant identity is invalid.")
             data[field] = value
     return NormalizedEvent(
@@ -222,7 +225,9 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
         raise TwitchEventSubError("EventSub delivery identity is missing.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "subscription event")
-    if event.get("broadcaster_user_id") != broadcaster_user_id:
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("broadcaster_user_id"))
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
         raise TwitchEventSubError("EventSub subscription notification is for a different broadcaster.")
     broadcaster_login = event.get("broadcaster_user_login")
     broadcaster_name = event.get("broadcaster_user_name")
@@ -471,7 +476,9 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub delivery identity is missing.")
     payload = _object(frame.get("payload"), "payload")
     event = _object(payload.get("event"), "stream event")
-    if event.get("broadcaster_user_id") != broadcaster_user_id:
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or not _safe_twitch_user_id(event.get("broadcaster_user_id"))
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
         raise TwitchEventSubError("EventSub stream notification is for a different broadcaster.")
     login = event.get("broadcaster_user_login")
     display = event.get("broadcaster_user_name")
