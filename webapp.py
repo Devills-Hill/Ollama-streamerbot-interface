@@ -2762,13 +2762,28 @@ class Handler(BaseHTTPRequestHandler):
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive/history":
             try:
                 query = parse_qs(urlsplit(self.path).query)
-                raw_limit = query.get("limit", ["100"])[0]
-                if not isinstance(raw_limit, str) or not raw_limit.isdigit():
-                    raise ValueError("Archive history limit is invalid.")
+                def one_query_value(name: str, default: str) -> str:
+                    values = query.get(name, [default])
+                    if len(values) != 1 or not isinstance(values[0], str):
+                        raise ValueError("Archive history query parameter is invalid.")
+                    return values[0]
+                raw_limit = one_query_value("limit", "50")
+                raw_offset = one_query_value("offset", "0")
+                if not raw_limit.isdigit() or not raw_offset.isdigit():
+                    raise ValueError("Archive history pagination is invalid.")
+                status_filter = one_query_value("status", "all")
+                assessment_filter = one_query_value("assessment", "all")
                 history = ACTION_INVOCATION_JOURNAL.list_archive_only_invocations(
-                    limit=int(raw_limit)
+                    limit=int(raw_limit),
+                    offset=int(raw_offset),
+                    status_filter=status_filter,
+                    assessment_filter=assessment_filter,
+                    assessment_lookup=(
+                        RECOVERY_AUDIT_STORE.archive_only_assessments
+                        if assessment_filter != "all" else None
+                    ),
                 )
-                if history.get("status") == "verified":
+                if history.get("status") == "verified" and assessment_filter == "all":
                     assessments = RECOVERY_AUDIT_STORE.archive_only_assessments(
                         [item["idempotency_key"] for item in history["records"]]
                     )
