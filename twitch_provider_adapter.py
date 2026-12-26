@@ -302,6 +302,9 @@ class NativeTwitchProviderAdapter:
         self._redemption_status_store = redemption_status_store or TwitchRedemptionStatusStore(
             Path(data_dir) / "twitch_redemption_status.json"
         )
+        # Serialize delivery admission so concurrent duplicate EventSub frames
+        # cannot both reach the runtime callback before their IDs are recorded.
+        self._event_delivery_lock = threading.RLock()
         self.broadcaster_user_id = broadcaster_user_id.strip()
         self.on_event = on_event
         self.on_status = on_status or (lambda _state, _detail="": None)
@@ -339,35 +342,44 @@ class NativeTwitchProviderAdapter:
         return self._identity
 
     def _receive_normalized_event(self, event: NormalizedEvent) -> None:
-        """Admit only events belonging to this adapter's verified broadcaster account."""
+        """Admit verified events, acknowledging redemption deliveries only after enqueue."""
         if (not isinstance(event, NormalizedEvent)
                 or event.provider != self.PROVIDER_KEY
                 or event.platform != "twitch"
                 or event.account_id != self.broadcaster_user_id
                 or event.channel_id != self.broadcaster_user_id):
             return
-        if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
-            data = event.data if isinstance(event.data, dict) else {}
-            reward = data.get("reward")
-            if not isinstance(reward, dict):
-                raise ValueError("Twitch redemption event is missing its reward identity.")
+        with self._event_delivery_lock:
+            redemption_data = None
+            if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
+                data = event.data if isinstance(event.data, dict) else {}
+                reward = data.get("reward")
+                if not isinstance(reward, dict):
+                    raise ValueError("Twitch redemption event is missing its reward identity.")
+                redemption_data = (data, reward)
+
+            # The callback is the runtime's durable/queued admission boundary.
+            # If it raises (for example, a full dispatch queue), leave the
+            # delivery unrecorded so Twitch's retry can safely try again.
+            self.on_event(event)
+
+            if redemption_data is None:
+                return
+            data, reward = redemption_data
             if event.event_type == "channel.reward_redemption":
-                result = self._redemption_status_store.record_creation(
+                self._redemption_status_store.record_creation(
                     broadcaster_id=self.broadcaster_user_id,
                     redemption_id=data.get("redemption_id"), reward_id=reward.get("id"),
                     status=data.get("status"), delivery_id=event.delivery_id,
                     created_at=event.occurred_at or "",
                 )
             else:
-                result = self._redemption_status_store.apply_update(
+                self._redemption_status_store.apply_update(
                     broadcaster_id=self.broadcaster_user_id,
                     redemption_id=data.get("redemption_id"),
                     reward_id=reward.get("id"), status=data.get("status"),
                     delivery_id=event.delivery_id, updated_at=event.occurred_at or "",
                 )
-            if result == "duplicate":
-                return
-        self.on_event(event)
 
     @property
     def is_connected(self) -> bool:
