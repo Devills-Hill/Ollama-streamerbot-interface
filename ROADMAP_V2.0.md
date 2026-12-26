@@ -5005,3 +5005,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added EventSub recovery period comparison: fixed 24h/7d/30d views compare the active window with the immediately preceding equal-length window, showing attempts, recovered/failed totals, success/failure rates, average valid duration and percentage-point/millisecond changes. All existing source/family/event/outcome/search filters apply to both periods; all-history mode explains how to enable comparison.
 
 - Added custom EventSub recovery-history date filtering with inclusive local start/end dates. Custom windows compare against the immediately preceding equal-length period, and the trend chart uses the exact selected boundaries; invalid or incomplete dates show guidance instead of misleading results.
+
+- Added independent custom comparison dates for EventSub recovery history. Operators can select a second inclusive date window separately from the primary range; the dashboard reports its attempt/outcome totals, success/failure rates, average valid duration and deltas against the primary period. Selection persists across rerenders.
