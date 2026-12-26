@@ -928,6 +928,11 @@ class HeadlessRuntimeTests(unittest.TestCase):
     def test_normalized_native_twitch_event_enters_bounded_runtime_queue(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+        runtime.native_twitch_adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+        )
         event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.chat.message",
             channel_id="channel-1", actor_id="viewer-1",
@@ -4488,6 +4493,25 @@ class CompatibilityProviderEventAdmissionTests(unittest.TestCase):
 
 
 class NativeTwitchStaleCallbackTests(unittest.TestCase):
+    def test_native_runtime_intake_rejects_events_without_active_adapter(self):
+        from provider_contracts import NormalizedEvent
+        runtime = HeadlessChatbotRuntime(
+            settings_provider=lambda: {},
+            llama_url="http://llama:8080/v1",
+            data_dir=Path(tempfile.mkdtemp()),
+        )
+        try:
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch", channel_id="channel-1",
+                account_id="channel-1", event_type="channel.follow",
+                delivery_id="unowned-event", data={"user_id": "viewer-1"},
+            )
+            self.assertFalse(runtime.queue_normalized_provider_event(event))
+            self.assertTrue(runtime.event_queue.empty())
+            self.assertEqual(runtime.snapshot()["dropped_events"], 1)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_runtime_intake_rejects_cross_account_and_unscoped_events(self):
         from types import SimpleNamespace
         from provider_contracts import NormalizedEvent, ProviderIdentity
