@@ -397,6 +397,7 @@ class CommandRedeemRateLimiter:
     """
 
     MAX_TRACKED_KEYS = 20_000
+    MAX_TRACKED_USERS = 100_000
 
     def __init__(self, clock=None):
         import time
@@ -439,6 +440,9 @@ class CommandRedeemRateLimiter:
             self._events[key] = events + [now]
             self._last_global[key] = now
             if user_key:
+                if user_key not in self._last_user and len(self._last_user) >= self.MAX_TRACKED_USERS:
+                    oldest_user = min(self._last_user, key=self._last_user.get)
+                    self._last_user.pop(oldest_user, None)
                 self._last_user[user_key] = now
             return True, 0.0, "allowed"
 
