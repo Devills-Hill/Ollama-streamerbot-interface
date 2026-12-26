@@ -5482,3 +5482,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — OBS endpoint and callback validation
 - OBS transport construction now rejects URL-injection characters, control/whitespace and oversized host values before building the WebSocket endpoint. Required event callbacks and optional state callbacks must be callable.
 - Added focused constructor regression tests. Tests not run.
+
+## 2026-12-26 — OBS reconnect backoff stability
+- Exponential reconnect backoff is no longer reset immediately after the handshake. Short-lived sessions continue increasing the delay; only a session healthy for at least 30 seconds resets backoff to its minimum.
+- Added focused tests for unstable and sustained-session reconnect sequences. Tests not run.
