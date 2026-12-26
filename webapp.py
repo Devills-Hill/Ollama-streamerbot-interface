@@ -2779,7 +2779,12 @@ class Handler(BaseHTTPRequestHandler):
                 assessments = RECOVERY_AUDIT_STORE.archive_only_assessments(
                     [item["idempotency_key"] for item in exported["records"]]
                 )
-                assessment_by_digest = assessments
+                # An assessment is scoped to the exact archive checksum it reviewed.
+                # Old assertions must not label records in a replacement archive.
+                assessment_by_digest = {
+                    digest: assessment for digest, assessment in assessments.items()
+                    if assessment.get("archive_sha256") == exported["source_archive_sha256"]
+                }
                 if assessment_filter != "all":
                     if assessment_filter == "assessed":
                         exported["records"] = [
