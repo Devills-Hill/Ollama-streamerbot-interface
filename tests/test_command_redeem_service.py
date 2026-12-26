@@ -252,6 +252,23 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(set(received), {"first", "second"})
         self.assertEqual(service.queue.size, 0)
 
+    def test_worker_thread_construction_failure_restores_stopped_state(self):
+        service = NativeDispatchService()
+        handler = lambda _envelope: None
+        with patch("command_redeem_service.threading.Thread",
+                   side_effect=RuntimeError("thread construction failed")):
+            with self.assertRaisesRegex(RuntimeError, "thread construction failed"):
+                service.start_workers(handler, workers=3)
+        self.assertEqual(service.worker_count, 0)
+        self.assertEqual(service._workers, [])
+        self.assertTrue(service._worker_stop.is_set())
+        self.assertFalse(service._worker_draining)
+        self.assertIsNone(service._worker_handler)
+        self.assertIsNone(service._worker_permission_resolver)
+        # A subsequent start must be cleanly admitted.
+        self.assertEqual(service.start_workers(handler), 1)
+        self.assertTrue(service.stop_workers(timeout=2))
+
     def test_managed_workers_reject_invalid_configuration_and_duplicate_start(self):
         service = NativeDispatchService()
         with self.assertRaises(ValueError):
