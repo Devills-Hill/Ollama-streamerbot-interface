@@ -388,6 +388,66 @@ class HeadlessRuntimeTests(unittest.TestCase):
         self.assertEqual(adapter.sent, [])
         runtime.native_action_service.shutdown()
 
+    def test_native_action_rechecks_provider_ownership_after_final_settings_callback(self):
+        from provider_contracts import DeliveryResult, OutboundMessage
+
+        for operation in ("chat", "timeout", "ban"):
+            with self.subTest(operation=operation):
+                runtime = self.make_runtime()
+                sent = []
+
+                class FakeAdapter:
+                    is_connected = True
+                    def send_chat(self, outbound):
+                        sent.append(("chat", outbound.message))
+                        return DeliveryResult("twitch", "twitch", "sent")
+                    def timeout_user(self, user_id, duration, reason):
+                        sent.append(("timeout", user_id))
+                        return DeliveryResult("twitch", "twitch", "sent")
+                    def ban_user(self, user_id, reason):
+                        sent.append(("ban", user_id))
+                        return DeliveryResult("twitch", "twitch", "sent")
+                    def unban_user(self, user_id):
+                        sent.append(("unban", user_id))
+                        return DeliveryResult("twitch", "twitch", "sent")
+
+                original = FakeAdapter()
+                replacement = FakeAdapter()
+                runtime.native_twitch_adapter = original
+                settings_reads = 0
+
+                def settings_provider():
+                    nonlocal settings_reads
+                    settings_reads += 1
+                    if settings_reads == 2:
+                        # The final authorization callback is an integration
+                        # boundary and may change which adapter owns the slot.
+                        runtime.native_twitch_adapter = replacement
+                    return {
+                        "action_execution_enabled": True,
+                        "chat_output_enabled": True,
+                        "offline_mode": False,
+                    }
+
+                runtime.settings_provider = settings_provider
+                if operation == "chat":
+                    result = runtime._send_native_action_chat(
+                        OutboundMessage(platform="twitch", message="must not send"),
+                        lambda: True,
+                    )
+                elif operation == "timeout":
+                    result = runtime._timeout_native_action_user(
+                        "viewer-1", 60, "", lambda: True,
+                    )
+                else:
+                    result = runtime._moderate_native_action_user(
+                        "ban", "viewer-1", "", lambda: True,
+                    )
+                self.assertEqual(result.status, "retryable_failure")
+                self.assertIn("provider changed", result.detail)
+                self.assertEqual(sent, [])
+                runtime.native_action_service.shutdown()
+
     def test_native_action_final_interlock_rechecks_stop_after_settings_read(self):
         from safety_controls import set_emergency_stop
 
