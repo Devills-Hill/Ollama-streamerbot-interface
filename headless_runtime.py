@@ -253,6 +253,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         # waits release this lock so consumers can free primary-queue capacity
         # without allowing producers to overtake an existing overflow backlog.
         self._event_admission_lock = threading.Condition(threading.Lock())
+        # A handler runs to completion before Stop publishes its terminal fence.
+        self._event_execution_lock = threading.RLock()
         self._lifecycle_lock = threading.RLock()
         self._inference_lock = threading.Lock()
         self._logs: list[str] = []
@@ -1171,24 +1173,28 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         self._status("Native Twitch stream state " + self.stream_state)
 
     def _stop_locked(self) -> None:
-        # Invalidate execution interlocks before signalling scheduler shutdown so
-        # a worker racing with Stop cannot pass its final pre-execution check.
-        self.stop_event.set()
-        self.connected.clear()
-        self.stream_live.clear()
-        self.stream_state = "unknown"
-        self.stream_state_source = "none"
-        self.stream_state_detail = "Runtime stopped; stream state is unknown."
-        self._stream_state_revision += 1
-        # Invalidate callbacks while holding the same admission lock used by
-        # _queue_event; after this point no stale callback can enqueue work.
-        with self._event_admission_lock:
-            with self._lock:
-                self._runtime_started_monotonic = None
-                self._connection_generation += 1
-                self.session_generation += 1
-                self.capabilities = {}
-                self.capability_status = "disconnected"
+        # Wait for the currently executing event handler before committing
+        # shutdown. The consumer holds this lock for the complete dispatch, so
+        # no handler can remain in progress after stop_event becomes visible.
+        with self._event_execution_lock:
+            # Invalidate execution interlocks before signalling scheduler shutdown
+            # so a worker racing with Stop cannot pass its final pre-execution check.
+            self.stop_event.set()
+            self.connected.clear()
+            self.stream_live.clear()
+            self.stream_state = "unknown"
+            self.stream_state_source = "none"
+            self.stream_state_detail = "Runtime stopped; stream state is unknown."
+            self._stream_state_revision += 1
+            # Invalidate callbacks while holding the same admission lock used by
+            # _queue_event; after this point no stale callback can enqueue work.
+            with self._event_admission_lock:
+                with self._lock:
+                    self._runtime_started_monotonic = None
+                    self._connection_generation += 1
+                    self.session_generation += 1
+                    self.capabilities = {}
+                    self.capability_status = "disconnected"
         shutdown_pending = False
         try:
             self.obs_connection_manager.stop()
@@ -3670,13 +3676,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 continue
             (event, generation), primary_queue_item = item
             try:
-                if self._is_current_runtime_event(generation):
-                    provider_scope = event.get("provider_scope") if isinstance(event, dict) else None
-                    if (isinstance(provider_scope, dict)
-                            and provider_scope.get("provider") == "streamerbot"):
-                        self._handle_queued_compatibility_event(event, generation)
-                    else:
-                        self._handle_event(event, generation)
+                # Hold the execution fence across the complete handler. Stop
+                # takes the same lock before publishing stop_event/generation,
+                # making shutdown commit mutually exclusive with event work.
+                with self._event_execution_lock:
+                    if self._is_current_runtime_event(generation):
+                        provider_scope = event.get("provider_scope") if isinstance(event, dict) else None
+                        if (isinstance(provider_scope, dict)
+                                and provider_scope.get("provider") == "streamerbot"):
+                            self._handle_queued_compatibility_event(event, generation)
+                        else:
+                            self._handle_event(event, generation)
             except BaseException as exc:
                 with self._lock:
                     self._last_error = f"{type(exc).__name__}: event handler failed"
