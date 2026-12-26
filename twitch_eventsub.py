@@ -1472,6 +1472,7 @@ class TwitchEventSubWebSocketClient:
         # only unavailable event types without rebuilding the WebSocket.
         self._optional_subscription_specs = {}
         self._optional_retry_state = {}
+        self._optional_retry_wakeup = threading.Event()
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
@@ -1753,6 +1754,50 @@ class TwitchEventSubWebSocketClient:
             "optional_subscription_retry_state": optional_retry_state,
             "broadcaster_subscriptions_status": broadcaster_status,
             "broadcaster_subscriptions_error": broadcaster_error,
+        }
+
+
+    def retry_optional_subscriptions(self, family=None, event_type=None):
+        """Schedule an immediate retry for exhausted/unavailable optional contracts.
+
+        Returns a bounded summary; actual provider work remains on the WebSocket
+        worker so callers never race subscription reconciliation themselves.
+        """
+        if self._stop.is_set() or not self._session_id or not self._thread:
+            return {"scheduled": 0, "reason": "session_not_active"}
+        if family is not None and (
+                not isinstance(family, str) or family not in self._optional_subscription_specs):
+            return {"scheduled": 0, "reason": "unknown_family"}
+        if event_type is not None and (
+                not isinstance(event_type, str) or not event_type or len(event_type) > 160):
+            return {"scheduled": 0, "reason": "invalid_event_type"}
+        selected = (
+            [(family, self._optional_subscription_specs[family])]
+            if family is not None else list(self._optional_subscription_specs.items())
+        )
+        now = self._clock()
+        scheduled = []
+        for name, (_, specs) in selected:
+            current = self.optional_subscription_status.get(name, {})
+            event_states = current.get("events", {}) if isinstance(current, dict) else {}
+            for spec in specs:
+                candidate_type = spec.get("type")
+                if event_type is not None and candidate_type != event_type:
+                    continue
+                state = event_states.get(candidate_type)
+                if not isinstance(state, dict) or state.get("status") != "unavailable":
+                    continue
+                key = (name, candidate_type)
+                self._optional_retry_state[key] = {
+                    "attempts": 0, "next_retry_at": now, "status": "manual_pending",
+                }
+                scheduled.append(candidate_type)
+        if scheduled:
+            self._optional_retry_wakeup.set()
+        return {
+            "scheduled": len(scheduled),
+            "event_types": sorted(set(scheduled))[:64],
+            "reason": "" if scheduled else "no_unavailable_matching_subscriptions",
         }
 
     def _connect(self, url):
@@ -2325,7 +2370,10 @@ class TwitchEventSubWebSocketClient:
             frame = self._read_json(sock)
             if frame is not None:
                 self._handle_frame(frame)
-            elif now >= next_optional_retry:
+            manual_retry = self._optional_retry_wakeup.is_set()
+            if manual_retry:
+                self._optional_retry_wakeup.clear()
+            if manual_retry or (frame is None and now >= next_optional_retry):
                 self._retry_unavailable_optional_subscriptions()
                 next_optional_retry = self._clock() + 30.0
 
