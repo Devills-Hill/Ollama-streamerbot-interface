@@ -1,3 +1,7 @@
+## 2026-12-26 — Reject ambiguous durable dedupe JSON
+- Durable dedupe loading now rejects duplicate JSON object keys instead of silently accepting the parser's last value. Persisted state with conflicting schema/revision/fingerprint fields therefore fails closed.
+- Added a focused duplicate-schema-key regression. Test added; not executed.
+
 ## 2026-12-26 — Close temporary dedupe descriptors on setup failures
 - Atomic durable-store writes now retain ownership of the temporary file descriptor until fdopen succeeds, and close it on pre-stream failures such as permission setup errors. This prevents descriptor leaks while preserving temporary-file cleanup and fail-closed writes.
 - Added a regression that forces fchmod failure and verifies the descriptor is closed and no store is published. Test added; not executed.
