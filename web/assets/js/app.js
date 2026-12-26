@@ -998,7 +998,65 @@ function renderProviderCapabilities(runtime){
 
 ");
 }
-function renderRuntime(runtime){renderOutputDiagnostics(runtime);renderProviderRegistryHealth(runtime);renderProviderCapabilities(runtime);const connected=runtime.connected;const running=runtime.running;lastRuntimeRunning=running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("
+function renderNativeTwitchEventSub(runtime){
+ const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all");
+ if(!state||!root||!diagnostics)return;
+ const data=runtime&&runtime.native_twitch_eventsub;
+ if(!data||typeof data!=="object"){
+  state.textContent="Not available";state.className="status";root.textContent="Native Twitch EventSub diagnostics are not available. Start the native Twitch runtime.";retryAll.disabled=true;diagnostics.textContent="No EventSub diagnostics available.";return;
+ }
+ state.textContent=(data.state||"unknown")+" · "+(data.worker_alive?"worker active":"worker inactive");
+ state.className="status "+(data.state==="connected"?"ok":(["authorization_error","authorization_revoked","stopped"].includes(data.state)?"bad":"loading"));
+ const families=data.optional_subscription_status&&typeof data.optional_subscription_status==="object"?data.optional_subscription_status:{};
+ const fragments=document.createDocumentFragment();let unavailable=0;
+ Object.keys(families).sort().slice(0,32).forEach(family=>{
+  const item=families[family];if(!item||typeof item!=="object")return;
+  const card=document.createElement("article");card.className="configuration-overview-card";
+  const heading=document.createElement("div");heading.className="configuration-overview-card-head";
+  const title=document.createElement("h3");title.textContent=family;heading.appendChild(title);
+  const badge=document.createElement("span");badge.className="status "+(item.status==="enabled"?"ok":item.status==="unavailable"?"bad":"loading");badge.textContent=item.status||"unknown";heading.appendChild(badge);card.appendChild(heading);
+  const events=item.events&&typeof item.events==="object"?item.events:{};
+  Object.keys(events).sort().slice(0,64).forEach(type=>{
+   const event=events[type];if(!event||typeof event!=="object")return;
+   const row=document.createElement("div");row.className="row";row.style.justifyContent="space-between";row.style.marginTop="8px";
+   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"");row.appendChild(detail);
+   if(event.status==="unavailable"){
+    unavailable++;
+    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry";button.dataset.eventsubRetry="event";button.dataset.family=family;button.dataset.eventType=type;button.title="Schedule an immediate retry for "+type+" without disconnecting Twitch.";row.appendChild(button);
+   }
+   card.appendChild(row);
+  });
+  if(item.status!=="enabled"){
+   const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Retry unavailable in family";button.dataset.eventsubRetry="family";button.dataset.family=family;button.style.marginTop="10px";card.appendChild(button);
+  }
+  fragments.appendChild(card);
+ });
+ if(!fragments.childNodes.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No optional subscription families have been reported for this session.";fragments.appendChild(empty)}
+ root.replaceChildren(fragments);retryAll.disabled=unavailable===0||data.state!=="connected";
+ const retryState=data.optional_subscription_retry_state&&typeof data.optional_subscription_retry_state==="object"?data.optional_subscription_retry_state:{};
+ const retryLines=Object.entries(retryState).slice(0,128).map(([key,value])=>key+" · "+(value.status||"unknown")+" · attempts "+(Number.isInteger(value.attempts)?value.attempts:0));
+ diagnostics.textContent=[
+  "Transport: "+(data.transport||"unknown"),"State: "+(data.state||"unknown"),
+  "Worker alive: "+(data.worker_alive?"yes":"no"),"Handoff failures: "+(data.handoff_failure_count||0),
+  "Last handoff error: "+(data.last_handoff_error||"none"),
+  "Broadcaster subscriptions: "+(data.broadcaster_subscriptions_status||"unknown"),
+  "Broadcaster detail: "+(data.broadcaster_subscriptions_error||"none"),
+  "Socket close failures: "+(data.socket_close_error_count||0),
+  "Optional retry state:",...(retryLines.length?retryLines:["  none"])
+ ].join("\n");
+}
+async function scheduleNativeEventSubRetry(family,eventType){
+ const status=$("twitch-eventsub-retry-status");if(status)status.textContent="Scheduling retry…";
+ try{
+  const body={};if(family)body.family=family;if(eventType)body.event_type=eventType;
+  const result=await api("/api/v1/twitch/eventsub/retry",{method:"POST",body:JSON.stringify(body)});
+  const retry=result&&result.retry;
+  if(!retry||typeof retry.scheduled!=="number")throw new Error("The server returned an invalid retry result.");
+  if(status)status.textContent=retry.scheduled?("Scheduled "+retry.scheduled+" optional subscription retry/ies."):(retry.reason||"No unavailable subscriptions matched.");
+  await refreshRuntime();
+ }catch(error){if(status)status.textContent="Retry could not be scheduled: "+error.message}
+}
+function renderRuntime(runtime){renderNativeTwitchEventSub(runtime);renderOutputDiagnostics(runtime);renderProviderRegistryHealth(runtime);renderProviderCapabilities(runtime);const connected=runtime.connected;const running=runtime.running;lastRuntimeRunning=running;const streamState=runtime.stream_state||"unknown";const offlineMode=runtime.offline_mode===true||(runtime.offline_mode===undefined&&$("offline-mode").checked);announceStatus("offline-mode-status",offlineMode?"ENABLED · all outbound chat suppressed":"Disabled");$("offline-output").textContent=(runtime.offline_outputs||[]).length?(runtime.offline_outputs||[]).join("
 
 "):"No offline test output yet.";if(runtime.capability_status&&runtime.capability_status!==lastCapabilityStatus){lastCapabilityStatus=runtime.capability_status;if(runtime.capability_status==="ready"||runtime.capability_status==="partial"||runtime.capability_status==="failed")void refreshStreamerBotCapabilities()}const nativeTwitch=runtime.runtime_start_settings?.provider_mode==="native_twitch";const providerLabel=nativeTwitch?"Native Twitch":"Compatibility provider";const streamSource=runtime.stream_state_source||"unknown";const streamChecked=runtime.stream_state_checked_at?new Date(runtime.stream_state_checked_at).toLocaleString():"not yet checked";const streamDetail=nativeTwitch?`${providerLabel} · transport ${runtime.native_twitch_state||"unknown"} · ${streamState} · source ${streamSource} · checked ${streamChecked}${runtime.stream_state_detail?" · "+runtime.stream_state_detail:""}`:runtime.stream_state_detail||"Stream state unavailable";announceStatus("runtime-status",offlineMode?(connected?providerLabel+" connected · OFFLINE TEST MODE":running?"OFFLINE TEST MODE · waiting for "+providerLabel:"Stopped · OFFLINE TEST MODE enabled"):(connected?(streamState==="live"?providerLabel+" connected · stream live":streamState==="offline"?providerLabel+" connected · stream offline":providerLabel+" connected · "+streamDetail):(running?"Starting / reconnecting":"Chatbot stopped")));$("runtime-status").className="status "+(connected?"ok":"");$("runtime-details").textContent=`${nativeTwitch?streamDetail+" · ":""}${runtime.generation_active?"Generating for "+runtime.current_viewer+" · ":""}Chat messages ${runtime.chat_messages_seen||0} · Events ${runtime.handled_events||0} · Replies ${runtime.replies_sent||0} · Context ${runtime.conversation_context_messages||0} · Stream topics ${runtime.stream_memory_topics||0} · Proactive ${runtime.proactive_messages_sent||0} · Event reactions ${runtime.event_reactions_sent||0} · Queue ${runtime.event_queue_depth??0}/${runtime.event_queue_capacity??"—"} (primary ${runtime.event_queue_primary_depth??0}/${runtime.event_queue_primary_capacity??"—"}, overflow ${runtime.event_queue_overflow_depth??0}/${runtime.event_queue_overflow_capacity??"—"}) · Overflow admitted ${runtime.overflow_admitted_events||0} · Overflow dropped ${runtime.overflow_dropped_events||0} · Total dropped ${runtime.dropped_events||0} · Stale callbacks ${runtime.stale_connection_events||0} · Event handler errors ${runtime.event_consumer_errors||0}${runtime.last_error?" · "+runtime.last_error:""}`;const dashboardAppDetail=$("dashboard-app-detail");if(dashboardAppDetail)dashboardAppDetail.textContent="Generation "+(runtime.generation??"—")+" · handled "+(runtime.handled_events??0)+" events · replies "+(runtime.replies_sent??0);setDashboardUptime(runtime);const recentLogs=Array.isArray(runtime.recent_logs)?runtime.recent_logs:[];let latestConnection=-1;recentLogs.forEach((entry,index)=>{if(/Connected to Streamer\.bot/i.test(entry))latestConnection=index});const visibleLogs=connected&&latestConnection>=0?recentLogs.slice(latestConnection):recentLogs.slice(-12);$("runtime-log-label").textContent=connected&&latestConnection>=0?"Current connection activity":"Recent runtime activity (last 12 entries)";$("runtime-logs").textContent=visibleLogs.join("
 ")||"No runtime activity recorded yet.";renderRuntimeControlState();$("runtime-start-help").textContent=running?"Unavailable while the chatbot runtime is already running.":"Start the chatbot after llama.cpp and Streamer.bot are ready."; $("runtime-stop-help").textContent=running?"Stops the chatbot runtime only; it does not stop llama.cpp or Streamer.bot.":"Unavailable because the chatbot runtime is already stopped."}
@@ -8628,6 +8686,10 @@ async function disconnectTwitchBroadcasterOAuth(){
 }
 $("twitch-broadcaster-oauth-connect")?.addEventListener("click",connectTwitchBroadcasterOAuth);
 $("twitch-broadcaster-oauth-refresh")?.addEventListener("click",refreshTwitchBroadcasterOAuthStatus);
+ $("twitch-eventsub-refresh")?.addEventListener("click",refreshRuntime);
+ $("twitch-eventsub-retry-all")?.addEventListener("click",()=>scheduleNativeEventSubRetry(null,null));
+ $("twitch-eventsub-subscriptions")?.addEventListener("click",event=>{const button=event.target.closest("[data-eventsub-retry]");if(!button)return;void scheduleNativeEventSubRetry(button.dataset.family||null,button.dataset.eventsubRetry==="event"?button.dataset.eventType||null:null)});
+ 
 $("twitch-broadcaster-oauth-disconnect")?.addEventListener("click",disconnectTwitchBroadcasterOAuth);
 
 
