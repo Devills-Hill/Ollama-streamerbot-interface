@@ -1007,3 +1007,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Operator retry contract:** operators may call `retry_optional_subscriptions(family=None, event_type=None)` while a live session is active. The API only schedules contracts currently marked unavailable, supports optional family/event filters, resets the selected retry budget and wakes the worker; provider operations execute on the WebSocket worker. Revoked optional subscriptions must be tracked per event type to enable targeted repair. It does not restart the transport.
+
+
+**2026-12-26 Manual EventSub recovery API contract:** expose `POST /api/v1/twitch/eventsub/retry` as an authenticated, mutation-origin-checked endpoint. Accept only optional `family` and `event_type` selectors with bounded allowlisted syntax. Route through runtime and provider adapter to the active WebSocket worker; return conflict for inactive sessions, not-found for unknown families and validation errors for malformed selectors. Emit an audit event for accepted scheduling. HTTP request threads must not perform provider reconciliation.
