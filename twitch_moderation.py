@@ -20,6 +20,22 @@ def _valid_twitch_user_id(value: object) -> bool:
             and 1 <= len(value) <= 32)
 
 
+def _authorized_moderator_id(oauth_client) -> str | None:
+    """Return the dedicated moderator identity only for a valid scoped grant."""
+    try:
+        status = oauth_client.store.status()
+    except (AttributeError, OSError, TypeError, ValueError):
+        return None
+    if not isinstance(status, dict):
+        return None
+    scopes = status.get("scopes")
+    moderator_id = status.get("user_id")
+    if (status.get("connected") is not True or not isinstance(scopes, list)
+            or MODERATION_SCOPE not in scopes or not _valid_twitch_user_id(moderator_id)):
+        return None
+    return moderator_id
+
+
 def _read_bounded_acknowledgement(response) -> bytes:
     """Consume no more than the acknowledgement limit plus one byte."""
     body = bytearray()
@@ -65,12 +81,9 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Timeout duration is outside the supported range.")
         if not isinstance(reason, str) or len(reason) > 500:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Timeout reason is invalid.")
-        status = self.oauth.store.status()
-        if status.get("connected") is not True or MODERATION_SCOPE not in status.get("scopes", []):
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderation authorization is missing.")
-        moderator_id = status.get("user_id")
-        if not _valid_twitch_user_id(moderator_id):
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Authorized moderator identity is unavailable.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
@@ -127,12 +140,9 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "rejected", detail="A numeric Twitch target user ID is required.")
         if not isinstance(reason, str) or len(reason) > 500:
             return DeliveryResult("twitch", "twitch", "rejected", detail="Moderation reason is invalid.")
-        status = self.oauth.store.status()
-        if status.get("connected") is not True or MODERATION_SCOPE not in status.get("scopes", []):
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderation authorization is missing.")
-        moderator_id = status.get("user_id")
-        if not _valid_twitch_user_id(moderator_id):
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Authorized moderator identity is unavailable.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
