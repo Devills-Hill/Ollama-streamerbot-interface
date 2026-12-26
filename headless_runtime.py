@@ -3859,12 +3859,23 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Runtime rejected a native provider event outside the active account scope.")
             return False
         runtime_event = normalized_twitch_event_to_runtime(event)
-        # EventSub callbacks execute on the socket worker. Never make that
-        # transport wait for local consumer capacity: a full primary queue
-        # spills into bounded FIFO overflow; only exhaustion of both tiers is
-        # reported as a rejected delivery and surfaced through drop diagnostics.
-        return self._queue_event(runtime_event, connection_generation=connection_generation,
-                                 admission_timeout=0.0)
+        # Mapping can invoke provider-specific validation and take time. Fence
+        # admission again under the same lock used by adapter replacement so a
+        # callback from a retired adapter cannot enqueue after ownership moves.
+        with self._event_admission_lock:
+            if active_adapter is not None:
+                with self._lock:
+                    if self.native_twitch_adapter is not active_adapter:
+                        self._stale_connection_events += 1
+                        return False
+            # EventSub callbacks execute on the socket worker. Never make that
+            # transport wait for local consumer capacity: a full primary queue
+            # spills into bounded FIFO overflow; only exhaustion of both tiers
+            # is reported as a rejected delivery and surfaced through diagnostics.
+            return self._queue_event(
+                runtime_event, connection_generation=connection_generation,
+                admission_timeout=0.0,
+            )
 
     def _handle_queued_compatibility_event(self, event: dict[str, Any], generation: int) -> bool:
         """Consume a queued Streamer.bot event only if its type remains subscribed."""
