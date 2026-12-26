@@ -6306,3 +6306,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native action chat delivery contract validation
 - The runtime now accepts native action chat delivery only when the adapter returns a real DeliveryResult for the requested platform. Duck-typed success objects and mismatched-platform acknowledgements are treated as ambiguous unknown outcomes, never as confirmed delivery. Added focused regression tests; tests added but not executed.
+
+
+## 2026-12-26 — Runtime outbound chat delivery contract validation
+- General chat, event-reaction and proactive output now require a genuine DeliveryResult for the requested platform. Malformed or cross-platform acknowledgements are recorded as unknown and never counted as delivered. Valid non-sent statuses retain their actual classification instead of being mislabeled as transport exceptions. Added focused regression tests; tests added but not executed.
