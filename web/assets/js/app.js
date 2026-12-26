@@ -7423,6 +7423,7 @@ Each component replacement is individually atomic with its own evidence preserva
    const evidenceInventory=state.outbox_evidence||{};
    const anchor=state.anchor||{};
    const anchorVerification=state.anchor_verification||{};
+   const anchorHistory=state.anchor_history_reconciliation||{};
    const evidenceRoot=$("actions-recovery-outbox-evidence-inventory");
    if(evidenceRoot){
     evidenceRoot.replaceChildren();
@@ -7542,6 +7543,18 @@ Each component replacement is individually atomic with its own evidence preserva
     +(outbox.restart_required?" · restart required before delivery resumes":"");
    checkpointDeliveryStatus.textContent+=" · Trusted chain anchor: "+(anchor.status==="pinned"?"sequence "+anchor.sequence+" · "+String(anchor.head||"").slice(0,16)+"…":anchor.status==="not_pinned"?"not yet established":anchor.status||"unavailable")
     +(anchorVerification.status==="stale"?" · STALE: "+(anchorVerification.records_since_checkpoint||0)+" newer audit records; rotate checkpoint":anchorVerification.status==="verified"?" · current head verified":anchorVerification.status==="mismatch"?" · CHECKPOINT MISMATCH":"");
+   const historySummary={
+    synchronized:"rotation history and active anchor agree",
+    prepared_rotation_pending_anchor_replace:"INTERRUPTED ROTATION: history contains a newer prepared checkpoint than the active anchor; preserve both files and reconcile before further pinning",
+    prepared_rotation_anchor_missing:"history exists but active anchor is missing; inspect recovery evidence and externally retained checkpoints",
+    legacy_anchor_not_in_history:"active anchor predates append-only history; no rotation history entry exists for it",
+    active_anchor_not_in_history:"active anchor is not represented in rotation history; investigate possible restore or history loss",
+    history_tail_behind_active_anchor:"rotation history is behind the active anchor; history may be incomplete",
+    audit_chain_mismatch:"one or more historical checkpoints no longer match the active audit chain",
+    empty:"no checkpoint history or active anchor exists",
+    history_or_anchor_unavailable:"history or active anchor could not be validated"
+   }[anchorHistory.status]||"history reconciliation status unavailable";
+   checkpointDeliveryStatus.textContent+=" · Checkpoint history: "+historySummary+" ("+(anchorHistory.history_entries??0)+" entries)";
    const coordinatedInspection=$("actions-recovery-coordinated-inspection");
    if(coordinatedInspection){
     const inspection=state.coordinated_recovery_inspection||{};
