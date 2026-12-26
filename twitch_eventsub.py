@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from collections import OrderedDict
-from datetime import datetime
+from datetime import datetime, timezone
 import threading
 import time
 from typing import Any
@@ -1510,6 +1510,8 @@ class TwitchEventSubWebSocketClient:
         self._state_lock = threading.Lock()
         self._status_lock = threading.RLock()
         self._state = "stopped"
+        self._connection_history = []
+        self._connection_transition_count = 0
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
@@ -1538,6 +1540,21 @@ class TwitchEventSubWebSocketClient:
         with self._state_lock:
             return self._state
 
+    @staticmethod
+    def _connection_failure_category(state):
+        """Map provider lifecycle states to stable, non-sensitive categories."""
+        if state in {"authorization_error", "authorization_revoked"}:
+            return "authorization"
+        if state in {"connecting", "awaiting_welcome", "subscribing", "reconnecting"}:
+            return "connection"
+        if state == "connected":
+            return "recovered"
+        if state in {"stopping", "stopped"}:
+            return "lifecycle"
+        if state in {"error", "failed", "connection_error"}:
+            return "transport"
+        return "state_change"
+
     def _set_state(self, state, detail=""):
         # Serialize state decisions and notifications so an older callback
         # cannot be delivered after a newer shutdown status.
@@ -1549,7 +1566,18 @@ class TwitchEventSubWebSocketClient:
                 if self._stop.is_set() and state not in {
                         "stopping", "stopped", "authorization_revoked", "authorization_error"}:
                     return
+                previous_state = self._state
                 self._state = state
+                if state != previous_state:
+                    self._connection_transition_count += 1
+                    self._connection_history.append({
+                        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "from": previous_state,
+                        "to": state,
+                        "category": self._connection_failure_category(state),
+                    })
+                    if len(self._connection_history) > 64:
+                        del self._connection_history[:-64]
             try:
                 callback = getattr(self._worker_context, "on_status", self.on_status)
                 callback(state, detail[:160] if isinstance(detail, str) else "")
@@ -1878,6 +1906,8 @@ class TwitchEventSubWebSocketClient:
             # Keep the full bounded set of failure classes: the legacy single\n            # value remains for compatibility, but must not hide independent\n            # socket failures from operator-facing diagnostics.\n            "socket_close_error_types": sorted({failure for _, failure in close_failures})[:16],
             "shutdown_detail": shutdown_detail,
             "connection_health": connection_health,
+            "connection_transition_count": self._connection_transition_count,
+            "connection_history": [dict(item) for item in self._connection_history[-32:]],
             "last_handoff_error": handoff_error,
             "handoff_failure_count": handoff_failures,
             "optional_subscription_status": optional_status,
