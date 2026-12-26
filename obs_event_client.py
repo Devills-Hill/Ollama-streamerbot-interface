@@ -120,8 +120,10 @@ class OBSWebSocketEventClient:
             self._thread.start()
 
     def stop(self, timeout: float = 5.0) -> None:
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 30:
-            raise ValueError("OBS shutdown timeout must be greater than zero and at most 30 seconds.")
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not 0 < timeout <= 30
+                or (isinstance(timeout, float) and not math.isfinite(timeout))):
+            raise ValueError("OBS shutdown timeout must be finite, greater than zero and at most 30 seconds.")
         self._stop.set()
         with self._lock:
             connection = self._socket
