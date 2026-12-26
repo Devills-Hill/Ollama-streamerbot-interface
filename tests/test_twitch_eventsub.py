@@ -1961,6 +1961,29 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
 
 
 class TwitchEventSubOptionalGenerationTests(unittest.TestCase):
+    def test_optional_registration_owns_deep_copied_contracts(self):
+        class Reconciler:
+            def reconcile_subscriptions(self, specs, *, session_id):
+                return {"matched": [{"id": "sub-1"}], "created": [], "missing": []}
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        client._session_generation = 3
+        spec = {
+            "type": "channel.follow", "version": "2",
+            "condition": {"broadcaster_user_id": "channel-1"},
+        }
+        client._subscribe_optional(
+            "follows", None, {}, desired_specs=[spec],
+            reconciliation_client=Reconciler(), session_id="session-1",
+            expected_session_generation=3,
+        )
+        spec["condition"]["broadcaster_user_id"] = "replacement"
+        stored = client._optional_subscription_specs["follows"][1][0]
+        self.assertEqual(stored["condition"]["broadcaster_user_id"], "channel-1")
+
     def test_stale_generation_cannot_publish_optional_capability_state(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
