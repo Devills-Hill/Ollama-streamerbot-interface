@@ -228,10 +228,13 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._receive_normalized_event(event)
             self.assertEqual(received, [event])
 
-    def test_redemption_status_update_is_persisted_before_callback(self):
+    def test_redemption_status_update_is_recorded_after_callback_admission(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
-            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            adapter = self.make_adapter(root, callback=lambda event: (
+                received.append(event),
+                self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-1")),
+            ), broadcaster_user_id="123")
             event = NormalizedEvent(
                 provider="twitch", platform="twitch",
                 event_type="channel.reward_redemption_update",
@@ -251,6 +254,32 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(received, [event])
             adapter._receive_normalized_event(event)
             self.assertEqual(received, [event])
+
+    def test_failed_runtime_admission_does_not_consume_redemption_delivery(self):
+        with tempfile.TemporaryDirectory() as root:
+            attempts = []
+            def reject_once(event):
+                attempts.append(event)
+                if len(attempts) == 1:
+                    raise RuntimeError("dispatch queue unavailable")
+            adapter = self.make_adapter(root, callback=reject_once, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-add-retry",
+                data={"redemption_id": "redemption-retry", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            with self.assertRaisesRegex(RuntimeError, "dispatch queue unavailable"):
+                adapter._receive_normalized_event(event)
+            self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-retry"))
+            adapter._receive_normalized_event(event)
+            self.assertEqual(len(attempts), 2)
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-retry")["status"], "unfulfilled")
+            adapter._receive_normalized_event(event)
+            self.assertEqual(len(attempts), 2)
 
     def test_helix_reconciliation_recovers_missed_redemption_status_update(self):
         import json
