@@ -5183,3 +5183,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Persistent Twitch connection recovery history — implemented, untested:** native Twitch provider now stores bounded, sanitized EventSub connection transitions in `twitch_eventsub_connection_history.json` under its data directory. Writes use owner-only temporary files and atomic replacement; startup validates schema, record fields and size before loading. Corrupt or unavailable history degrades diagnostics without preventing EventSub startup, and a later transition can recover storage. Added restart/reload and corrupt-file recovery regressions. Tests not run.
+
+
+**2026-12-26 Persistent EventSub notification metrics — implemented, untested:** upgraded the shared durable EventSub diagnostics document to schema v2 while retaining schema-v1 compatibility. Admitted, rejected, callback-error and duplicate-suppression counters now persist atomically alongside connection history and reload across adapter restarts. Metric values are strictly validated and bounded; no delivery IDs or event payloads are written to disk. Added a restart regression covering admitted, duplicate and rejected deliveries. Tests not run.
