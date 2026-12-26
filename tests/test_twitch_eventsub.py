@@ -1303,6 +1303,12 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in plan["stale"]], ["follow-old"])
         self.assertEqual({item["id"] for item in plan["unrelated"]}, {"old-session", "other-type"})
 
+    def test_inventory_condition_validator_rejects_non_finite_numbers(self):
+        from twitch_eventsub import _validate_eventsub_condition_account_ids
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            self.assertFalse(_validate_eventsub_condition_account_ids({"threshold": invalid}))
+        self.assertTrue(_validate_eventsub_condition_account_ids({"threshold": 1.5}))
+
     def test_reconciliation_planner_rejects_non_finite_condition_numbers(self):
         from twitch_eventsub import plan_subscription_reconciliation
         for invalid in (float("nan"), float("inf"), float("-inf")):
