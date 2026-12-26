@@ -1802,13 +1802,13 @@ function nativeEventSubRetryKey(family,eventType,requiredChat){
 }
 async function scheduleNativeEventSubRetry(family,eventType,requiredChat=false){
  const key=nativeEventSubRetryKey(family,eventType,requiredChat);
- if(nativeEventSubRetryRequests.has(key))return;
+ if(nativeEventSubRetryRequests.has(key)||(key==="all-optional"&&nativeEventSubRetryRequests.size>0)||nativeEventSubRetryRequests.has("all-optional"))return;
  nativeEventSubRetryRequests.add(key);
  const status=$("twitch-eventsub-retry-status");
  const controls=[$("twitch-eventsub-retry-all"),$("twitch-eventsub-retry-required"),...Array.from($("twitch-eventsub-subscriptions")?.querySelectorAll("[data-eventsub-retry]")||[])];
  const matching=button=>requiredChat?button.id==="twitch-eventsub-retry-required":button.id==="twitch-eventsub-retry-all"||button.dataset.family===family&&(!eventType||button.dataset.eventType===eventType);
  const affected=controls.filter(matching);
- const prior=affected.map(button=>button.disabled);
+ const prior=affected.map(button=>({disabled:button.disabled,text:button.textContent}));
  affected.forEach(button=>{button.disabled=true;if(button.id==="twitch-eventsub-retry-required")button.textContent="Retry queued…";else if(button.dataset.eventsubRetry)button.textContent="Retry queued…";else button.textContent="Scheduling…";});
  if(status)status.textContent="Scheduling retry…";
  try{
@@ -1821,7 +1821,7 @@ async function scheduleNativeEventSubRetry(family,eventType,requiredChat=false){
   if(status)status.textContent=error.status===409?"Retry conflict: "+error.message+" Refreshing the current recovery state.":"Retry could not be scheduled: "+error.message;
  }finally{
   nativeEventSubRetryRequests.delete(key);
-  affected.forEach((button,index)=>{if(button.isConnected)button.disabled=prior[index]});
+  affected.forEach((button,index)=>{if(button.isConnected){button.disabled=prior[index].disabled;button.textContent=prior[index].text}});
   try{await refreshRuntime()}catch(error){if(status)status.textContent+=(status.textContent?" ":"")+"Could not refresh EventSub state: "+error.message}
  }
 }
