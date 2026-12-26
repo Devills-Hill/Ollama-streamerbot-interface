@@ -9,8 +9,8 @@ import json
 import logging
 import os
 import re
+import secrets
 import stat
-import tempfile
 import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -75,39 +75,85 @@ def _clean(value: object) -> dict:
 
 
 def _write(path: Path, schedule: dict) -> None:
-    fd, temporary = tempfile.mkstemp(prefix=".backup-schedule-", suffix=".tmp", dir=path.parent)
+    # Keep temporary creation, replacement and cleanup anchored to one pinned
+    # application-data directory. Path-based mkstemp/replace could otherwise
+    # follow a substituted parent between the initial safety check and rename.
+    required_dirfd = (os.open, os.stat, os.unlink, os.rename)
+    if any(operation not in os.supports_dir_fd for operation in required_dirfd):
+        raise RuntimeError("Backup schedule storage requires descriptor-relative filesystem operations.")
+    directory_flags = (
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        directory_fd = os.open(path.parent, directory_flags)
+    except OSError as error:
+        raise ValueError("Backup schedule parent must be a real directory.") from error
+    temporary = f".backup-schedule-{secrets.token_hex(12)}.tmp"
+    descriptor = -1
     replaced = False
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump({"schema_version": _SCHEMA_VERSION, **schedule}, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            # Persist the restrictive mode together with the file contents.
-            os.fchmod(handle.fileno(), 0o600)
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        pinned = os.fstat(directory_fd)
+        named = os.stat(path.parent, follow_symlinks=False)
+        if (not stat.S_ISDIR(pinned.st_mode) or not stat.S_ISDIR(named.st_mode)
+                or (pinned.st_dev, pinned.st_ino) != (named.st_dev, named.st_ino)):
+            raise RuntimeError("Backup schedule parent changed before writing.")
+        descriptor = os.open(
+            temporary,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+            0o600, dir_fd=directory_fd,
+        )
+        payload = (json.dumps(
+            {"schema_version": _SCHEMA_VERSION, **schedule},
+            indent=2, sort_keys=True,
+        ) + "\n").encode("utf-8")
+        view = memoryview(payload)
+        while view:
+            written = os.write(descriptor, view)
+            if written <= 0:
+                raise OSError("Backup schedule write made no progress.")
+            view = view[written:]
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+            raise OSError("Backup schedule temporary file failed identity checks.")
+        os.fchmod(descriptor, 0o600)
+        os.fsync(descriptor)
+        os.close(descriptor)
+        descriptor = -1
+        # Detect a detached/replaced configured directory before publication.
+        named = os.stat(path.parent, follow_symlinks=False)
+        if (not stat.S_ISDIR(named.st_mode)
+                or (pinned.st_dev, pinned.st_ino) != (named.st_dev, named.st_ino)):
+            raise RuntimeError("Backup schedule parent changed before publication.")
+        os.replace(
+            temporary, path.name,
+            src_dir_fd=directory_fd, dst_dir_fd=directory_fd,
+        )
         replaced = True
-        # The rename is not crash-durable until its containing directory is
-        # synced. Report a post-replace failure as ambiguous; do not pretend
-        # the previous schedule is still installed or try to roll it back.
-        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
-        directory_fd = os.open(path.parent, flags)
-        try:
-            if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
-                raise OSError("Backup schedule parent is not a directory.")
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        # The rename is not crash-durable until the pinned directory is synced.
+        named = os.stat(path.parent, follow_symlinks=False)
+        if (not stat.S_ISDIR(named.st_mode)
+                or (pinned.st_dev, pinned.st_ino) != (named.st_dev, named.st_ino)):
+            raise OSError("Backup schedule parent changed after replacement.")
+        os.fsync(directory_fd)
     except Exception as error:
         if not replaced:
+            if descriptor >= 0:
+                try:
+                    os.close(descriptor)
+                except OSError:
+                    pass
             try:
-                os.unlink(temporary)
+                os.unlink(temporary, dir_fd=directory_fd)
             except OSError:
                 pass
             raise
         raise RuntimeError(
             "Backup schedule replacement completed, but directory durability is ambiguous; reload before retrying."
         ) from error
+    finally:
+        os.close(directory_fd)
 
 
 def _unique_json_object(pairs: list[tuple[str, object]]) -> dict:
