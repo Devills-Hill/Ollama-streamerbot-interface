@@ -4260,6 +4260,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         adapter = self._active_provider_adapter()
         if adapter is None:
             raise ConnectionError("No provider is available to resolve the command viewer.")
+        # Provider selection is a boundary: fail closed if the active provider
+        # changed before the viewer-identity query reaches its adapter.
+        if not self._active_provider_adapter_is_current(adapter):
+            raise ConnectionError(
+                "The active provider changed during command-viewer lookup; retry the request."
+            )
         return adapter.resolve_viewer(name, "twitch").user_id
 
     def get_twitch_user_profile(self, *, login: str | None = None,
