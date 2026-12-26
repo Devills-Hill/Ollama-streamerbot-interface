@@ -73,7 +73,7 @@ class NativeActionTriggerRouter:
         common_keys = {"platform", "channel_id", "account_id", "actor_id"}
         obs_keys = {"connection_id", "scene_name", "event_name", "vendor_name", "vendor_event_type"}
         if trigger.get("type") == "chat.message":
-            allowed = common_keys | {"message_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles"}
+            allowed = common_keys | {"message_contains", "minimum_bits", "maximum_bits", "first_message", "required_roles", "excluded_roles", "minimum_length", "maximum_length", "minimum_words", "maximum_words"}
         elif trigger.get("type") == "chat.command":
             allowed = common_keys | {"command", "case_sensitive", "required_roles", "excluded_roles"}
         elif trigger.get("type") == "custom.event":
@@ -281,6 +281,34 @@ class NativeActionTriggerRouter:
                     if key == "excluded_roles" and set(selected_roles).intersection(actual_roles):
                         return False
         if trigger.get("type") == "chat.message":
+            for key, limit in (("minimum_length", 4096), ("maximum_length", 4096),
+                               ("minimum_words", 2048), ("maximum_words", 2048)):
+                value = config.get(key)
+                if key in config and (
+                        isinstance(value, bool) or not isinstance(value, int)
+                        or value < 0 or value > limit):
+                    return False
+            if ("minimum_length" in config and "maximum_length" in config
+                    and config["minimum_length"] > config["maximum_length"]):
+                return False
+            if ("minimum_words" in config and "maximum_words" in config
+                    and config["minimum_words"] > config["maximum_words"]):
+                return False
+            if any(key in config for key in ("minimum_length", "maximum_length",
+                                             "minimum_words", "maximum_words")):
+                message = event.data.get("text")
+                if not isinstance(message, str):
+                    return False
+                length = len(message)
+                words = len(message.split())
+                if "minimum_length" in config and length < config["minimum_length"]:
+                    return False
+                if "maximum_length" in config and length > config["maximum_length"]:
+                    return False
+                if "minimum_words" in config and words < config["minimum_words"]:
+                    return False
+                if "maximum_words" in config and words > config["maximum_words"]:
+                    return False
             if "first_message" in config:
                 expected_first_message = config["first_message"]
                 actual_first_message = event.data.get("first_message")
