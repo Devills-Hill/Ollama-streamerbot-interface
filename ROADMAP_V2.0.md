@@ -6261,3 +6261,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub subscription inventory visibility
 - Added bounded aggregate desired/enabled/unavailable/unknown subscription counts, including the required chat contract and observed revocations, to native EventSub diagnostics. The dashboard technical diagnostics now show the inventory summary so operators can distinguish a connected socket from a fully subscribed session.
+
+## 2026-12-26 — EventSub subscription overview
+- Added a persistent subscription inventory badge beside the native EventSub controls, showing enabled/desired, unavailable and unknown subscriptions with health styling and revocation context. Operators can now see subscription coverage without opening technical diagnostics.
