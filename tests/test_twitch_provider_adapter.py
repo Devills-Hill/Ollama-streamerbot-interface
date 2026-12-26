@@ -1974,3 +1974,49 @@ class NativeTwitchRedemptionRecoveryBoundaryTests(unittest.TestCase):
                 "123", "redemption-1")["status"], "canceled")
 
 
+
+
+
+class TwitchModerationCapabilityReportingTests(unittest.TestCase):
+    def test_malformed_moderator_grants_report_unsupported_without_raising(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1", on_event=lambda event: None,
+                oauth_client=FakeOAuth(), moderation_oauth_client=FakeOAuth(),
+                moderation_client=Mock(),
+            )
+            for grant in (None, [], {"connected": True, "scopes": "moderator:manage:banned_users"},
+                          {"connected": True, "scopes": [None, "moderator:manage:banned_users"]},
+                          {"connected": False, "scopes": ["moderator:manage:banned_users"]}):
+                adapter._moderation_oauth.store.status.return_value = grant
+                capability = next(item for item in adapter.capabilities()
+                                  if item.name == "chat.moderation")
+                self.assertEqual(capability.status, "unsupported")
+
+    def test_moderator_status_store_exception_reports_unsupported(self):
+        with tempfile.TemporaryDirectory() as root:
+            moderator_oauth = FakeOAuth()
+            moderator_oauth.store.status.side_effect = RuntimeError("credential store failure")
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1", on_event=lambda event: None,
+                oauth_client=FakeOAuth(), moderation_oauth_client=moderator_oauth,
+                moderation_client=Mock(),
+            )
+            capability = next(item for item in adapter.capabilities()
+                              if item.name == "chat.moderation")
+            self.assertEqual(capability.status, "unsupported")
+
+    def test_valid_moderator_grant_reports_supported(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1", on_event=lambda event: None,
+                oauth_client=FakeOAuth(), moderation_oauth_client=FakeOAuth(),
+                moderation_client=Mock(),
+            )
+            adapter._moderation_oauth.store.status.return_value = {
+                "connected": True, "user_id": "moderator-1",
+                "scopes": ["moderator:manage:banned_users"],
+            }
+            capability = next(item for item in adapter.capabilities()
+                              if item.name == "chat.moderation")
+            self.assertEqual(capability.status, "supported")
