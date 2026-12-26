@@ -92,10 +92,12 @@ class ProviderRegistry:
             except BaseException as exc:
                 with self._lock:
                     if self._adapters.get(key) is adapter:
-                        self._health[key].update({
+                        health = self._health[key]
+                        health.update({
                             "state": "error", "last_error": type(exc).__name__,
                             "last_error_detail": self._safe_error_detail(identity, exc),
                             "updated_at_monotonic": time.monotonic(),
+                            "state_revision": health.get("state_revision", 0) + 1,
                         })
                 raise
             with self._lock:
@@ -161,6 +163,20 @@ class ProviderRegistry:
             if self._identities.get(key) != identity:
                 return False
             health = self._health[key]
+            # Lifecycle callbacks can be delayed across a failed operation and
+            # its retry. Reject terminal states that contradict the currently
+            # authoritative operation intent; otherwise a late callback can
+            # make a still-connected provider appear stopped (or vice versa).
+            operation = health.get("last_operation")
+            current = health.get("state")
+            if (operation in {"disconnect", "unregister"}
+                    and current in {"disconnecting", "error"}
+                    and state is ProviderLifecycleState.CONNECTED):
+                return False
+            if (operation == "connect"
+                    and current in {"connecting", "error"}
+                    and state is ProviderLifecycleState.REGISTERED):
+                return False
             health.update({
                 "state": state.value,
                 "updated_at_monotonic": time.monotonic(),
@@ -223,10 +239,12 @@ class ProviderRegistry:
                 except BaseException as exc:
                     with self._lock:
                         if self._adapters.get(key) is adapter:
-                            self._health[key].update({
+                            health = self._health[key]
+                            health.update({
                                 "state": "error", "last_error": type(exc).__name__,
                                 "last_error_detail": self._safe_error_detail(identity, exc),
                                 "updated_at_monotonic": time.monotonic(),
+                                "state_revision": health.get("state_revision", 0) + 1,
                             })
                     raise
                 with self._lock:
