@@ -7326,6 +7326,11 @@ void initialiseDashboardAccess();
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"enabled";variableName.setAttribute("aria-label","Boolean variable name");
       row.append(make("label","Boolean variable to toggle"),variableName);
       readStepConfig=()=>({name:variableName.value});
+     }else if(step.type==="core.arguments.copy-argument"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"";sourceName.setAttribute("aria-label","Source argument name");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target argument name");
+      row.append(make("label","Copy from argument"),sourceName,make("label","Copy to argument"),targetName);
+      readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
      }else if(step.type==="core.variables.copy"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"";sourceName.setAttribute("aria-label","Source variable name");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"";targetName.setAttribute("aria-label","Target variable name");
@@ -7876,6 +7881,7 @@ void initialiseDashboardAccess();
   "core.variables.copy":{purpose:"Copies a variable value into another execution variable.",settings:"Source variable name and target variable name.",requirements:"Reads current or inherited values and writes only to the current scope. Missing sources leave the target unchanged; publishes whether a value was copied."},
   "core.variables.toggle":{purpose:"Toggles a boolean execution variable.",settings:"Variable name.",requirements:"A missing variable is initialized to true; existing values must be boolean. Publishes the resulting value."},
   "core.arguments.get-argument":{purpose:"Reads an argument from the current or inherited invocation frame.",settings:"Argument name and destination variable name.",requirements:"Publishes found/value metadata as the step result; a missing argument does not overwrite the destination."},
+  "core.arguments.copy-argument":{purpose:"Copies an argument value into another argument in the current invocation frame.",settings:"Source argument name and target argument name.",requirements:"Reads current or inherited values and writes only to the current frame. Missing sources leave the target unchanged; publishes whether a value was copied."},
   "core.arguments.clear-arguments":{purpose:"Clears values from the current invocation argument frame.",settings:"No configuration.",requirements:"Inherited argument frames remain intact and become visible again. Publishes the number of values removed."},
   "core.variables.set":{purpose:"Sets a JSON-compatible execution variable.",settings:"Variable name and JSON value.",requirements:"Invocation-local only; no global storage is changed."},
   "core.variables.increment":{purpose:"Increments a numeric execution variable.",settings:"Variable name and finite numeric amount (defaults to 1).",requirements:"Invocation-local only; the existing value must be numeric."},
