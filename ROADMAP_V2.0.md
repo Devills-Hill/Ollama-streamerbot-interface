@@ -4891,3 +4891,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 **2026-12-26 P1 EventSub recovery history dashboard scope — implemented, untested:** the recovery history panel can now switch between the active session's 32 entries and the process-lifetime archive of up to 128 entries across reconnects. Archive timestamps use wall-clock `recorded_at` where available; outcome filtering remains available in either scope. No tests/builds/browser checks run.
 
 2026-12-26 P1 EventSub recovery session generations — implemented, untested: each successful session subscription setup advances a process-local generation; recovery records retain that generation across reconnects and dashboard history labels records with the originating session number. No tests/builds/browser checks run.
+
+2026-12-26 P1 EventSub recovery duration metrics — implemented, untested: each optional recovery record now includes elapsed reconciliation duration in milliseconds, measured with the monotonic runtime clock; dashboard history formats it as milliseconds or seconds. No tests/builds/browser checks run.
