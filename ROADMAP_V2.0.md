@@ -5186,3 +5186,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Persistent EventSub notification metrics — implemented, untested:** upgraded the shared durable EventSub diagnostics document to schema v2 while retaining schema-v1 compatibility. Admitted, rejected, callback-error and duplicate-suppression counters now persist atomically alongside connection history and reload across adapter restarts. Metric values are strictly validated and bounded; no delivery IDs or event payloads are written to disk. Added a restart regression covering admitted, duplicate and rejected deliveries. Tests not run.
+
+
+**2026-12-26 Persistent EventSub duplicate suppression — implemented, untested:** upgraded durable diagnostics storage to schema v3 (v1/v2 remain readable). Successfully admitted notification delivery keys are SHA-256 fingerprinted and retained in a bounded 512-entry persistent window. Redeliveries after restart are suppressed before reaching the runtime callback. Raw Twitch message IDs and event payloads are never persisted; fingerprints are validated on load. Added restart redelivery regression coverage. Tests not run.
