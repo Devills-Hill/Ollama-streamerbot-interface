@@ -5208,3 +5208,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub live persistence recovery — implemented, tests not run:** the live socket loop now retries dirty connection-history snapshots every five seconds, so transient storage failures recover without requiring another notification, lifecycle transition or shutdown. Added cadence and successful-recovery regression tests.
+
+
+**2026-12-26 EventSub callback exception boundary — implemented, tests not run:** callback isolation now catches ordinary application exceptions without swallowing process-control exceptions such as KeyboardInterrupt/SystemExit. Added a regression proving KeyboardInterrupt propagates and is not misreported as a rejected notification.
