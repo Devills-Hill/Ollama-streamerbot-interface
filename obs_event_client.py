@@ -390,24 +390,26 @@ class OBSConnectionManager:
         try:
             client.start()
         except Exception as start_error:
-            with self._lock:
-                if self._client is client:
-                    self._client = None
-                    self._fingerprint = None
-            # start() may fail after partially launching its worker. Always
-            # attempt to retire the candidate outside the manager lock; never
-            # leave an unowned client running after a failed installation.
+            # Keep the failed candidate in the ownership slot until shutdown
+            # is confirmed. A timed-out/failed stop must remain retryable via
+            # manager.stop() or the next reconcile(), not become an orphan.
             try:
                 client.stop(timeout=5.0)
             except Exception as cleanup_error:
                 with self._lock:
+                    if self._client is client:
+                        self._fingerprint = None
                     self._last_error = (
                         f"start:{type(start_error).__name__};"
                         f"cleanup:{type(cleanup_error).__name__}"
                     )[:160]
                 raise RuntimeError(
-                    "OBS client start failed and candidate cleanup could not be confirmed."
+                    "OBS client start failed; candidate remains owned because cleanup could not be confirmed."
                 ) from start_error
+            with self._lock:
+                if self._client is client:
+                    self._client = None
+                    self._fingerprint = None
             raise
         return True
 
