@@ -631,7 +631,18 @@ class NativeTwitchProviderAdapter:
                 name="twitch-redemption-reconciliation", daemon=True,
             )
             self._redemption_reconcile_thread = worker
-            worker.start()
+            try:
+                worker.start()
+            except BaseException:
+                # Thread.start() can fail (for example, during interpreter
+                # shutdown or resource exhaustion). Do not leave a phantom
+                # worker reference or a scheduler stuck in its waiting state.
+                self._redemption_reconcile_thread = None
+                self._redemption_reconcile_stop.set()
+                self._redemption_reconcile_health.update(
+                    state="stopped", next_run_at=None,
+                )
+                raise
 
     def _redemption_reconciliation_loop(self) -> None:
         # Reconcile once immediately after startup so redemptions changed while
