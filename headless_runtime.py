@@ -1521,13 +1521,21 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         base = self._runtime_start_settings or {}
                         raw = base.get("stream_events_json") or '{"Twitch":["ChatMessage","StreamOnline","StreamOffline"]}'
                         profile_document = self.command_redeem_profile_store.snapshot()
-                        changed = adapter.reconcile_command_subscriptions(
-                            raw, profile_document["profiles"]
-                        )
-                        if changed:
-                            self._log("Native command event subscription reconciled and acknowledged.")
+                        # Profile snapshot acquisition is a local integration
+                        # boundary. Revalidate provider ownership after it and
+                        # immediately before subscription reconciliation so a
+                        # replaced adapter cannot mutate the stale connection.
+                        if (adapter is self.provider_adapter and adapter.is_connected
+                                and not self.stop_event.is_set()):
+                            changed = adapter.reconcile_command_subscriptions(
+                                raw, profile_document["profiles"]
+                            )
+                            if changed:
+                                self._log("Native command event subscription reconciled and acknowledged.")
+                            else:
+                                self._log("Native command event subscriptions already match the active connection.")
                         else:
-                            self._log("Native command event subscriptions already match the active connection.")
+                            self._log("Native command subscription reconciliation skipped because the provider changed.")
                     except Exception as exc:
                         self._log(f"Native command subscription reconciliation deferred ({type(exc).__name__}).")
             except Exception as exc:
