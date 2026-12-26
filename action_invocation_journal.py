@@ -553,6 +553,110 @@ class ActionInvocationJournal:
             raise ValueError("Invocation journal is full of active records; refusing new invocation.")
         return kept
 
+    def _write_configured_idempotency_archive(self, doc: dict[str, Any]) -> None:
+        """Atomically refresh the configured external archive after a journal commit."""
+        if self.idempotency_archive_path is None:
+            return
+        archive_path = self.idempotency_archive_path
+        parent = archive_path.parent
+        parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        directory_fd = os.open(
+            parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        )
+        try:
+            directory_info = os.fstat(directory_fd)
+            if (not stat.S_ISDIR(directory_info.st_mode)
+                    or (os.name == "posix" and
+                        (directory_info.st_uid != os.geteuid() or stat.S_IMODE(directory_info.st_mode) & 0o077))):
+                raise PermissionError("External idempotency archive directory is not private.")
+            # A configured archive must already be bootstrapped from a verified
+            # export. Never silently create an empty archive that could hide history.
+            current = self._read_configured_idempotency_archive()
+            if not isinstance(current, dict) or set(current) != {
+                "schema_version", "source_journal_revision", "exported_at",
+                "record_count", "records", "sha256", "replayed", "records_removed",
+            }:
+                raise ValueError("External idempotency archive metadata is invalid.")
+            payload = {key: current[key] for key in (
+                "schema_version", "source_journal_revision", "exported_at", "record_count", "records"
+            )}
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                   ensure_ascii=True, allow_nan=False).encode("utf-8")
+            if (current.get("schema_version") != 1
+                    or current.get("replayed") is not False
+                    or current.get("records_removed") != 0
+                    or current.get("sha256") != hashlib.sha256(canonical).hexdigest()
+                    or not isinstance(current.get("records"), list)):
+                raise ValueError("External idempotency archive checksum or metadata is invalid.")
+            merged = {}
+            for item in current["records"]:
+                if not isinstance(item, dict) or set(item) != {
+                    "idempotency_key", "job_id", "action_id", "queue_id",
+                    "status", "created_at", "updated_at",
+                }:
+                    raise ValueError("External idempotency archive record is invalid.")
+                key = item.get("idempotency_key")
+                if not isinstance(key, str) or not key or key in merged:
+                    raise ValueError("External idempotency archive contains duplicate or invalid keys.")
+                merged[key] = dict(item)
+            for item in doc["records"]:
+                key = item.get("idempotency_key")
+                if not key:
+                    continue
+                candidate = {
+                    "idempotency_key": key, "job_id": item["job_id"],
+                    "action_id": item["action_id"], "queue_id": item["queue_id"],
+                    "status": item["status"], "created_at": item["created_at"],
+                    "updated_at": item["updated_at"],
+                }
+                prior = merged.get(key)
+                if prior is not None and any(prior[name] != candidate[name] for name in (
+                    "idempotency_key", "job_id", "action_id", "queue_id", "created_at"
+                )):
+                    raise ValueError("External idempotency archive identity conflicts with the journal.")
+                merged[key] = candidate
+            records = sorted(merged.values(), key=lambda item: item["idempotency_key"])
+            exported_at = _now()
+            archive_payload = {
+                "schema_version": 1,
+                "source_journal_revision": doc["revision"],
+                "exported_at": exported_at,
+                "record_count": len(records),
+                "records": records,
+            }
+            encoded_payload = json.dumps(
+                archive_payload, sort_keys=True, separators=(",", ":"),
+                ensure_ascii=True, allow_nan=False,
+            ).encode("utf-8")
+            if len(encoded_payload) + 128 > MAX_BYTES:
+                raise ValueError("External idempotency archive exceeds its size limit.")
+            archive = {**archive_payload, "sha256": hashlib.sha256(encoded_payload).hexdigest(),
+                       "replayed": False, "records_removed": 0}
+            encoded = json.dumps(archive, sort_keys=True, separators=(",", ":"),
+                                 ensure_ascii=True, allow_nan=False).encode("utf-8")
+            fd, temp = tempfile.mkstemp(prefix=".idempotency-archive-", suffix=".tmp", dir=str(parent))
+            try:
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "wb") as stream:
+                    fd = -1
+                    stream.write(encoded)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temp, archive_path)
+                if os.name == "posix":
+                    os.fsync(directory_fd)
+            except BaseException:
+                if fd >= 0:
+                    os.close(fd)
+                try:
+                    os.unlink(temp)
+                except OSError:
+                    pass
+                raise
+        finally:
+            os.close(directory_fd)
+
     def record(self, job_id: str, action_id: str, queue_id: str, status: str,
                idempotency_key: str | None = None) -> dict[str, Any]:
         if (not isinstance(job_id, str) or not 1 <= len(job_id) <= 64
@@ -604,6 +708,10 @@ class ActionInvocationJournal:
                 existing["updated_at"] = now
             doc["revision"] += 1
             self._write(doc)
+            if idempotency_key is not None or existing.get("idempotency_key"):
+                # Journal first, archive second: a crash can leave the archive
+                # stale (which fails closed), never an archive-only admission.
+                self._write_configured_idempotency_archive(doc)
             return dict(existing)
 
 
