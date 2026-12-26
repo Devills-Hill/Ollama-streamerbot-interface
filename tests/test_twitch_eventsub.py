@@ -3379,6 +3379,40 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
             self.assertFalse(client._retry_pending_connection_history(30.0))
         persist.assert_called_once_with()
 
+
+    def test_direct_persistence_failures_share_the_five_second_backoff(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="channel-1", bot_user_id="bot-1",
+                subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+            )
+            client._connection_history_path = Path(directory) / "history.json"
+            clock = {"now": 100.0}
+            client._clock = lambda: clock["now"]
+            with patch("os.replace", side_effect=OSError("disk unavailable")) as replace:
+                client._persist_connection_history()
+                self.assertEqual(replace.call_count, 1)
+                self.assertEqual(client._connection_history_storage_status, "degraded")
+                self.assertTrue(client._connection_history_storage_dirty)
+                self.assertEqual(client._next_history_storage_retry, 105.0)
+
+                client._persist_connection_history()
+                self.assertEqual(replace.call_count, 1)
+
+                clock["now"] = 104.99
+                client._persist_connection_history()
+                self.assertEqual(replace.call_count, 1)
+
+                clock["now"] = 105.0
+                client._persist_connection_history()
+                self.assertEqual(replace.call_count, 2)
+                self.assertEqual(client._next_history_storage_retry, 110.0)
+                self.assertEqual(client._connection_history_storage_failures, 2)
+
 class TwitchEventSubCallbackProcessControlTests(unittest.TestCase):
     def test_keyboard_interrupt_from_callback_is_not_swallowed_as_delivery_failure(self):
         def interrupt(_event):
