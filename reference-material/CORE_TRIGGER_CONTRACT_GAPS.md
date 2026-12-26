@@ -1123,3 +1123,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - EventSub JSON import now calculates and displays a pre-commit preview for merge/replace mode, outcome counts, timestamp range, distinct families, duplicates, additions, and retention-cap truncation. Cancel aborts before updating localStorage or in-memory imported history.
+
+
+- Selective import filters are applied to validated records before duplicate detection, merge/replace calculations, preview counts, and persistence. Users can select families, exact event types, and recovered/failed outcomes; cancellation or an empty result aborts the import without changing browser storage.
