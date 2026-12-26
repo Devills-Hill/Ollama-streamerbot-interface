@@ -1504,6 +1504,10 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
             "array": [1, 2],
             "bad key": "ignored",
             "obsEvent.injected": "ignored",
+            "a..b": "ignored",
+            ".leading": "ignored",
+            "trailing.": "ignored",
+            "a" * 65 + ".b": "ignored",
             "x" * 129: "ignored",
         }
         properties.update({f"property_{index}": index for index in range(140)})
@@ -1526,6 +1530,10 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         self.assertNotIn("obsEvent.array", arguments)
         self.assertNotIn("obsEvent.bad key", arguments)
         self.assertNotIn("obsEvent.obsEvent.injected", arguments)
+        self.assertNotIn("obsEvent.a..b", arguments)
+        self.assertNotIn("obsEvent..leading", arguments)
+        self.assertNotIn("obsEvent.trailing.", arguments)
+        self.assertNotIn("obsEvent." + "a" * 65 + ".b", arguments)
         self.assertNotIn(f"obsEvent.{'x' * 129}", arguments)
         flat_keys = [key for key in arguments if key.startswith("obsEvent.")]
         self.assertLessEqual(len(flat_keys), 128)
