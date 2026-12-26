@@ -6240,3 +6240,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Queue pressure integrated into command/redeem readiness
 - Per-profile readiness now includes aggregate dispatch queue warnings: cumulative dropped events, queue utilisation at 80% or higher, and malformed/unavailable pressure metrics. This makes overload visible before enabling or relying on a response profile. Added focused helper regressions; tests not executed.
+
+
+## 2026-12-26 — Worker health integrated into command/redeem readiness
+- Per-profile readiness now reports degraded dispatch worker health and observed worker exceptions using bounded aggregate counters only. Malformed or unavailable worker metrics fail closed to an attention warning. Added focused helper regressions; tests not executed.
