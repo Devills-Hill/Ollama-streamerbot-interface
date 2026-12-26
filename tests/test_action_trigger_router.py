@@ -1494,3 +1494,39 @@ class SubscriptionEventTypeFilterRoutingTests(unittest.TestCase):
         self.assertNotIn("obsSceneName", arguments)
         self.assertNotIn("obsEventIntent", arguments)
         self.assertEqual(arguments["obsSceneUuid"], "scene-uuid")
+
+
+    def test_obs_flat_property_projection_is_scalar_safe_and_bounded(self):
+        properties = {
+            "valid": "value",
+            "muted": True,
+            "nested": {"enabled": True},
+            "array": [1, 2],
+            "bad key": "ignored",
+            "obsEvent.injected": "ignored",
+            "x" * 129: "ignored",
+        }
+        properties.update({f"property_{index}": index for index in range(140)})
+        event = NormalizedEvent(
+            provider="obs", platform="obs", event_type="obs.event",
+            channel_id=None, actor_id=None, occurred_at=None,
+            delivery_id="obs-flat-properties",
+            data={"event_name": "InputVolumeChanged", "obs_event": properties},
+        )
+        matches = NativeActionTriggerRouter().route(event, [
+            action("obs-flat", "obs.event", config={
+                "event_name": "InputVolumeChanged",
+            }),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["obsEvent.valid"], "value")
+        self.assertIs(arguments["obsEvent.muted"], True)
+        self.assertNotIn("obsEvent.nested", arguments)
+        self.assertNotIn("obsEvent.array", arguments)
+        self.assertNotIn("obsEvent.bad key", arguments)
+        self.assertNotIn("obsEvent.obsEvent.injected", arguments)
+        self.assertNotIn(f"obsEvent.{'x' * 129}", arguments)
+        flat_keys = [key for key in arguments if key.startswith("obsEvent.")]
+        self.assertLessEqual(len(flat_keys), 128)
+        self.assertEqual(arguments["obsEventData"]["nested"], {"enabled": True})
