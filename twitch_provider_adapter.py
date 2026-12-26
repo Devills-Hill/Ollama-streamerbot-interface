@@ -1147,6 +1147,23 @@ class NativeTwitchProviderAdapter:
             and bool({"channel:read:redemptions", "channel:manage:redemptions"} & set(redemption_scopes))
         )
 
+        moderation_grant = {}
+        if self._moderation_oauth is not None:
+            try:
+                candidate = self._moderation_oauth.store.status()
+            except Exception:
+                candidate = None
+            if isinstance(candidate, dict):
+                moderation_grant = candidate
+        moderation_scopes = moderation_grant.get("scopes")
+        moderation_authorized = (
+            self._moderation_client is not None
+            and moderation_grant.get("connected") is True
+            and isinstance(moderation_scopes, list)
+            and all(isinstance(scope, str) for scope in moderation_scopes)
+            and MODERATION_SCOPE in moderation_scopes
+        )
+
         return [
             Capability("chat.receive", "supported", "EventSub channel chat subscription is configured."),
             Capability("chat.send", "supported", "Helix Send Chat Message uses the authorized bot account."),
@@ -1164,11 +1181,7 @@ class NativeTwitchProviderAdapter:
                        else ("supported" if redemption_authorized else "unsupported"),
                        "Background Helix reconciliation runs every configured interval while connected; inspect redemption_reconciliation_health() for the last result."),
             Capability("chat.moderation",
-                       "supported" if (self._moderation_client is not None
-                           and self._moderation_oauth is not None
-                           and self._moderation_oauth.store.status().get("connected") is True
-                           and MODERATION_SCOPE in self._moderation_oauth.store.status().get("scopes", []))
-                       else "unsupported",
+                       "supported" if moderation_authorized else "unsupported",
                        "Timeout, permanent ban and unban require the separate moderator account grant with moderator:manage:banned_users; Twitch verifies channel moderator membership."),
         ]
 
