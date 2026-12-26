@@ -947,3 +947,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Native Actions role projection hardening:** EventSub role data is no longer queried with generic membership semantics. Only a bounded list of exact supported role names is accepted; malformed role payloads map to baseline viewer role. Founder remains distinct from VIP/moderator. Implemented; verification deferred.
 
+
+**2026-12-26 Native Actions chat identity scope:** EventSub chat compatibility identity is no longer projected from unscoped/malformed identity data. Actor and broadcaster IDs must be bounded numeric strings, broadcaster ID must equal normalized `channel_id`, and broadcaster role requires actor ID equality. Invalid identity yields no identity variables and baseline viewer role. Implemented; verification deferred.
+
