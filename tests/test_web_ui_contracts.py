@@ -34,6 +34,8 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('await load(true);', source)
         self.assertIn('Reward change acknowledgement was not confirmed.', source)
         self.assertIn('Twitch confirms the reward update despite the missing acknowledgement.', source)
+        self.assertIn("knownRewardIds=new Set(redeems.map(item=>item.id))", source)
+        self.assertIn("matches.length===1", source)
         self.assertIn('Twitch still lists this reward. It was not confirmed deleted', source)
         self.assertIn('Twitch no longer lists reward ', source)
         self.assertIn('if(nativeBroadcasterId===broadcasterId)', source)
