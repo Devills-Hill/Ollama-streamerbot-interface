@@ -635,5 +635,16 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn("migrationPreview=null", preview)
 
 
+    def test_redemption_sync_and_mutation_responses_are_bound_to_selected_reward(self):
+        source = self.commands_redeems_js
+        start = source.index("function startRedemptionReconciliation")
+        end = source.index("async function loadHistory", start)
+        lifecycle = source[start:end]
+        self.assertIn("const syncRewardId=rewardId,syncLoadToken=redemptionLoadToken", lifecycle)
+        self.assertIn("redemptionRewardId!==syncRewardId||redemptionLoadToken!==syncLoadToken", lifecycle)
+        self.assertIn("if(redemptionRewardId===rewardId){status(", lifecycle)
+        self.assertIn("await loadRedemptions(rewardId)", lifecycle)
+
+
 if __name__ == "__main__":
     unittest.main()
