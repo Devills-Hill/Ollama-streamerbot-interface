@@ -2650,7 +2650,7 @@ class TwitchEventSubWebSocketClient:
             with self._status_lock:
                 self._subscription_revocations.append({
                     "type": revoked_type, "status": status, "family": family or "required",
-                    "received_at": round(self._clock(), 3),
+                    "received_at": round(time.time(), 3),
                 })
                 self._subscription_revocations = self._subscription_revocations[-32:]
                 if family is None:
