@@ -200,7 +200,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         profile = valid_profile(id="twitch:12345:command:hello", display_name="!hello")
         self.assertEqual(service.submit_twitch_chat_command_event(
             "eventsub-message-1", "!HELLO there viewer",
-            {"user_id": "viewer-1", "user": "Viewer", "channel": "12345"},
+            {"user_id": "123456", "user": "Viewer", "channel": "12345"},
             [profile],
         ), (True, "queued"))
         received = []
@@ -256,8 +256,8 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(service.submit_twitch_reward_event(
             "eventsub-message-2", {"id": "42000", "title": "Hydrate", "cost": 100},
             {
-                "user_id": "viewer-2", "user": "Viewer", "input": "blue", "channel": "12345",
-                "redeemer_user_id": "viewer-2", "redeemer_login": "viewer_login",
+                "user_id": "234567", "user": "Viewer", "input": "blue", "channel": "12345",
+                "redeemer_user_id": "234567", "redeemer_login": "viewer_login",
                 "redeemer_display_name": "Viewer", "provider_redemption_id": "redemption-uuid-2",
                 "redeemed_at": "2026-12-24T12:00:00Z",
             },
@@ -271,7 +271,7 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(received[0].context["input"], "blue")
         self.assertEqual(received[0].context["provider_redemption_id"], "redemption-uuid-2")
         self.assertEqual(received[0].context["provider_delivery_id"], "eventsub-message-2")
-        self.assertEqual(received[0].context["redeemer_user_id"], "viewer-2")
+        self.assertEqual(received[0].context["redeemer_user_id"], "234567")
         self.assertEqual(received[0].context["redeemer_login"], "viewer_login")
         self.assertEqual(received[0].context["redeemer_display_name"], "Viewer")
         self.assertEqual(received[0].context["redeemed_at"], "2026-12-24T12:00:00Z")
