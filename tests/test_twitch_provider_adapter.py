@@ -121,6 +121,31 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(health["runs_completed"], 1)
             self.assertEqual(health["state"], "stopped")
 
+    def test_reconciliation_worker_suppresses_status_callback_during_shutdown(self):
+        with tempfile.TemporaryDirectory() as root:
+            statuses = []
+            adapter = self.make_adapter(root)
+            adapter.on_status = lambda *args: statuses.append(args)
+            entered = threading.Event()
+            release = threading.Event()
+
+            def reconcile():
+                entered.set()
+                self.assertTrue(release.wait(2), "reconciliation was not released")
+                return {"checked": 0, "reconciled": 0, "unchanged": 0,
+                        "stale_ignored": 0, "not_in_status_filter": 0, "missing": 0}
+
+            adapter.reconcile_reward_redemptions = reconcile
+            adapter._start_redemption_reconciliation()
+            self.assertTrue(entered.wait(2), "startup reconciliation did not begin")
+            adapter._redemption_reconcile_stop.set()
+            release.set()
+            worker = adapter._redemption_reconcile_thread
+            worker.join(2)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(statuses, [])
+            adapter._stop_redemption_reconciliation()
+
     def test_reconciliation_health_tracks_schedule_and_failure_streak(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
