@@ -1056,3 +1056,8 @@ The native action editor now exposes the required exact `event_name` for `custom
 **2026-12-26 EventSub recovery summary contract:** calculate attempts, recovered/failed totals, success rate, and average duration from valid outcome records in the selected history scope before applying the display outcome filter. Ignore malformed outcomes and invalid/negative durations; show an unavailable marker when no denominator or duration samples exist. Keep summary visible when the filtered history list is empty.
 
 **2026-12-26 EventSub recovery trend contract:** trend comparison uses the latest ten valid recovered/failed outcomes against the preceding ten in the selected history scope. Report success-rate delta in percentage points; report average-duration delta only when both windows have valid nonnegative duration samples. Do not infer a trend without a prior comparison window.
+
+
+## EventSub dashboard recovery metrics
+
+The dashboard groups valid recovery history by subscription family and event type in the selected session/lifetime scope. Per-event summaries expose attempt totals, recovered/failed counts, success rate, average valid recovery duration, and latest result/duration. The history outcome filter does not alter these metrics.
