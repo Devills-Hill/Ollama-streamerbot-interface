@@ -1889,6 +1889,12 @@ class TwitchEventSubWebSocketClient:
                 self._set_state("stopping", detail)
             elif self.state not in {"authorization_revoked", "authorization_error"}:
                 self._set_state("stopped")
+            # A state transition normally persists during _set_state(), but a
+            # prior storage outage can leave the latest snapshot dirty even
+            # when shutdown does not change the state. Always make one final
+            # bounded persistence attempt before returning to the caller.
+            if self._connection_history_storage_dirty:
+                self._persist_connection_history()
             return stopped
         finally:
             self._lifecycle_lock.release()
