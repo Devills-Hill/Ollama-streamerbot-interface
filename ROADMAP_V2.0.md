@@ -6066,3 +6066,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Centralized EventSub Helix response cleanup so a response object's failing close() cannot mask a successful subscription result or the original protocol/network error. Added a focused regression test for successful subscription acceptance with cleanup failure. Test added but not executed.
 
 - Follow-up review preserved EventSub deadline and shutdown exceptions through token acquisition instead of misclassifying them as authentication failures; added a deadline-classification regression test. Tests not executed.
+
+
+## 2026-12-26 — EventSub reconciliation input bounds
+- Reconciliation now rejects NaN/infinite timeout values and non-finite floating-point condition values, preventing invalid deadlines and non-standard JSON payloads from entering subscription planning. Added focused regression tests; not executed.
