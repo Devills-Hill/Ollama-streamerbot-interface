@@ -1,3 +1,7 @@
+## 2026-12-26 — Fail closed on unsuccessful durable claim release during admission
+- Queue-admission rollback now requires `dedupe_store.release()` to explicitly confirm success. A false return is treated like a persistence failure, reports `durable_dedupe_release_failed`, and marks dedupe health degraded instead of silently reporting the original queue rejection while a stale claim may remain.
+- Added a focused queue-admission rollback regression. Test added; not executed.
+
 ## 2026-12-26 — Bound durable dispatch revision counters
 - Durable command/redeem dedupe now rejects persisted revisions above a signed 64-bit bound and refuses claim/release mutations at exhaustion before changing or publishing state. This prevents unbounded counter growth and avoids writing a revision the loader would later reject.
 - Added focused regressions for oversized persisted revisions and mutation attempts at the maximum revision. Test added; not executed.
