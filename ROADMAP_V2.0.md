@@ -5419,3 +5419,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Typed OBS native Action event filters
 - OBS event-property filters now accept bounded JSON scalar values (strings, booleans, integers, finite floats and null) instead of strings only.
 - Comparisons require exact scalar types, preventing Python's `True == 1` coercion from triggering the wrong action. Added focused regression coverage for type mismatches and invalid compound values. Tests not run.
+
+
+## 2026-12-26 — OBS event filter identifier validation
+- Native OBS event filters now require bounded, control-free event names and ASCII-only property path segments, avoiding Unicode lookalikes and malformed identifiers.
+- Added regression cases for Unicode path characters, empty/oversized segments, control characters, oversized names and surrogate code points. Tests not run.
