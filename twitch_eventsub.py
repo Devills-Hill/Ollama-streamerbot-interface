@@ -574,6 +574,26 @@ def _safe_twitch_user_id(value: Any) -> bool:
     """Twitch account IDs are bounded decimal strings, never arbitrary provider text."""
     return isinstance(value, str) and value.isascii() and value.isdigit() and 1 <= len(value) <= 32
 
+def _validate_eventsub_condition_account_ids(condition: Any) -> bool:
+    """Reject malformed Twitch account identifiers anywhere in a condition."""
+    pending = [condition]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, dict):
+            for key, value in current.items():
+                if not isinstance(key, str) or not key or len(key) > 128:
+                    return False
+                if key.endswith("_user_id") and not _safe_twitch_user_id(value):
+                    return False
+                if isinstance(value, (dict, list)):
+                    pending.append(value)
+                elif value is not None and not isinstance(value, (str, int, float, bool)):
+                    return False
+        elif isinstance(current, list):
+            pending.extend(value for value in current if isinstance(value, (dict, list)))
+    return True
+
+
 def _reject_eventsub_json_constant(value: str):
     raise ValueError("Invalid JSON constant.")
 
@@ -1023,6 +1043,18 @@ class TwitchEventSubSubscriptionClient:
 
     def _create_subscription(self, body: dict[str, Any], *, expected_type: str,
                              session_id: str, deadline=None) -> dict[str, str]:
+        if (not isinstance(body, dict)
+                or body.get("type") != expected_type
+                or not isinstance(body.get("version"), str)
+                or not body.get("version")
+                or not isinstance(body.get("condition"), dict)
+                or not _validate_eventsub_condition_account_ids(body.get("condition"))
+                or not isinstance(body.get("transport"), dict)
+                or body["transport"].get("method") != "websocket"
+                or body["transport"].get("session_id") != session_id
+                or set(body["transport"]) != {"method", "session_id"}
+                or not _safe_eventsub_text(session_id, maximum=256)):
+            raise ValueError("The requested EventSub subscription contract is invalid.")
         timeout = self._remaining_timeout(deadline)
         try:
             token = self._access_token(deadline)
@@ -1062,11 +1094,12 @@ class TwitchEventSubSubscriptionClient:
                 raise TwitchEventSubTransientError("Twitch EventSub subscription response failed.") from None
             except (ValueError, TypeError, KeyError, IndexError, RecursionError):
                 raise TwitchEventSubError("Twitch returned an invalid subscription response.") from None
-            if (not isinstance(subscription_id, str) or not subscription_id
+            if (not _safe_eventsub_text(subscription_id, maximum=256)
                     or status != "enabled" or kind != expected_type
                     or not isinstance(accepted_version, str)
                     or accepted_version != body.get("version")
                     or not isinstance(accepted_condition, dict)
+                    or not _validate_eventsub_condition_account_ids(accepted_condition)
                     or accepted_condition != body.get("condition")
                     or accepted_method != "websocket"
                     or accepted_session != session_id):
