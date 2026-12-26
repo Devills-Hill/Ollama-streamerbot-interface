@@ -3218,6 +3218,15 @@ class ModerationAuditSurfaceTests(unittest.TestCase):
         self.assertIn("target_fingerprint", js)
 
 
+class OBSDashboardLiveTransportRenderingTests(unittest.TestCase):
+    def test_runtime_poll_updates_dashboard_obs_transport_state(self):
+        source = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('runtime.obs_event_transport', source)
+        self.assertIn('dashboardObsDetail.textContent', source)
+        self.assertIn('"Event transport reconnecting"', source)
+        self.assertIn('"Event transport connected"', source)
+
+
 class OBSRuntimeHealthEndpointContractTests(unittest.TestCase):
     def test_obs_status_includes_runtime_transport_health_without_credentials(self):
         source = Path(webapp.__file__).read_text(encoding="utf-8")
