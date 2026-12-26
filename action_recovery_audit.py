@@ -256,11 +256,16 @@ class RecoveryAuditAnchorStore:
         if document is None:
             return {"status": "not_pinned", "matched": True, "sequence": None}
         result = audit_store.verify_checkpoint(document["checkpoint"])
+        current = result.get("checkpoint_is_current") is True
         return {
-            "status": "verified" if result["matched"] else "mismatch",
+            "status": ("unavailable" if not result.get("chain_verified") else
+                       "mismatch" if not result["matched"] else
+                       "verified" if current else "stale"),
             "matched": result["matched"],
+            "checkpoint_is_current": current,
             "sequence": document["checkpoint"]["sequence"],
             "current_sequence": result["current_sequence"],
+            "records_since_checkpoint": max(0, result["current_sequence"] - document["checkpoint"]["sequence"]),
             "checkpoint_id": document["checkpoint"]["checkpoint_id"],
         }
 
@@ -268,6 +273,10 @@ class RecoveryAuditAnchorStore:
         verified = audit_store.verify_checkpoint(checkpoint)
         if verified["matched"] is not True:
             raise RecoveryAuditIntegrityError("Checkpoint does not match the active recovery audit chain.")
+        if verified.get("checkpoint_is_current") is not True:
+            raise RecoveryAuditIntegrityError(
+                "Only a checkpoint matching the current recovery audit head can be newly pinned or rotated."
+            )
         with self._lock:
             current = self._read_locked()
             sequence = checkpoint["sequence"]
