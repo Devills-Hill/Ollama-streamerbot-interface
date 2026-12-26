@@ -471,11 +471,12 @@ class ProviderRegistry:
         """Return a current ownership view plus bounded adapter diagnostics."""
         with self._lock:
             entries = tuple(
-                (key, identity, self._adapters.get(key))
+                (key, identity, self._adapters.get(key),
+                 self._health[key]["operation_generation"])
                 for key, identity in self._identities.items()
             )
         snapshots = []
-        for key, identity, adapter in entries:
+        for key, identity, adapter, captured_generation in entries:
             detail = None
             try:
                 diagnostic_reader = getattr(adapter, "diagnostics", None)
@@ -518,6 +519,11 @@ class ProviderRegistry:
                     continue
                 health = dict(self._health[key])
                 ownership_retained = True
+                # Adapter diagnostics are sampled without lifecycle locks. If a
+                # lifecycle operation began while sampling, do not combine that
+                # potentially stale transport view with a newer registry state.
+                if health["operation_generation"] != captured_generation:
+                    detail = None
             row = ProviderHealth(
                 provider=identity.provider,
                 platform=identity.platform,
