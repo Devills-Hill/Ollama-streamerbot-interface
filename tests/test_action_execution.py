@@ -450,6 +450,42 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_append_writes_new_array_without_mutating_source(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [1, {"name": "Ada"}]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("append", "core.json.array-append", {
+                "source_name": "items", "target_name": "updatedItems", "value": {"name": "Lin"},
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("items").value, [1, {"name": "Ada"}])
+        self.assertEqual(context.lookup("updatedItems").value, [1, {"name": "Ada"}, {"name": "Lin"}])
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "updatedItems", "length": 3,
+        })
+
+    def test_core_json_array_append_rejects_non_array_and_invalid_config(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": "not-an-array"})
+        invalid = ActionExecutionEngine(registry).execute(action([
+            step("append", "core.json.array-append", {
+                "source_name": "items", "target_name": "updated", "value": 1,
+            }),
+        ]), context=context)
+        self.assertEqual(invalid.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("updated").found)
+        cancellation = threading.Event()
+        cancellation.set()
+        cancelled = ActionExecutionEngine(registry).execute(action([
+            step("append", "core.json.array-append", {
+                "source_name": "items", "target_name": "updated", "value": 1, "extra": True,
+            }),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+
     def test_core_json_get_path_reads_nested_object_and_array_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
