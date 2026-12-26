@@ -1135,6 +1135,15 @@ function renderNativeTwitchEventSub(runtime){
   const summary=document.createElement("p");summary.className="muted";
   summary.textContent="Summary · "+validOutcomes.length+" attempts · "+recoveredCount+" recovered · "+failedCount+" failed · success rate "+(validOutcomes.length?(recoveredCount/validOutcomes.length*100).toFixed(1)+"%":"—")+" · average duration "+formatDuration(averageDuration)+" (records with duration)";
   const trend=document.createElement("p");trend.className="muted";
+  const historyStreakTrend=recoveryStreakTrend(validOutcomes.slice().reverse());
+  const streakTrend=document.createElement("p");streakTrend.className="muted";
+  if(historyStreakTrend){
+   const previousRun=historyStreakTrend.previous===null?"no previous opposite-result run":historyStreakTrend.previous+" "+historyStreakTrend.previousResult+" outcomes";
+   const movement=historyStreakTrend.previous===null?"":" · "+(historyStreakTrend.delta>0?"↑":historyStreakTrend.delta<0?"↓":"→")+Math.abs(historyStreakTrend.delta)+" vs previous run";
+   streakTrend.textContent="Streak trend · "+historyStreakTrend.current+" consecutive "+historyStreakTrend.result+" outcomes · "+previousRun+movement;
+  }else{
+   streakTrend.textContent="Streak trend · no valid recovery outcomes yet.";
+  }
   const recentWindow=validOutcomes.slice(-10),previousWindow=validOutcomes.slice(-20,-10);
   if(previousWindow.length){
    const rate=items=>items.length?items.filter(item=>item.result==="recovered").length/items.length*100:null;
@@ -1149,7 +1158,7 @@ function renderNativeTwitchEventSub(runtime){
    trend.textContent="Trend · comparison available after more than 10 recovery outcomes.";
   }
   const entries=recoveryHistory.filter(item=>filter==="all"||item?.result===filter).slice().reverse();
-  const content=document.createDocumentFragment();content.append(summary,trend);
+  const content=document.createDocumentFragment();content.append(summary,trend,streakTrend);
   if(!entries.length){
    const empty=document.createElement("p");empty.className="muted";
    empty.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
