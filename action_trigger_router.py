@@ -698,6 +698,15 @@ class NativeActionTriggerRouter:
                     # historical counters or all reward configuration fields.
                     reward = event.data.get("reward")
                     if isinstance(reward, Mapping):
+                        actor_id = event.data.get("user_id")
+                        broadcaster_id = event.data.get("broadcaster_user_id")
+                        identity_valid = (
+                            isinstance(actor_id, str) and actor_id.isdigit() and len(actor_id) <= 32
+                            and isinstance(broadcaster_id, str) and broadcaster_id.isdigit()
+                            and len(broadcaster_id) <= 32
+                            and isinstance(event.channel_id, str)
+                            and event.channel_id == broadcaster_id
+                        )
                         reward_identity = {
                             "rewardId": reward.get("id"),
                             "rewardName": reward.get("title"),
@@ -706,13 +715,13 @@ class NativeActionTriggerRouter:
                             "redemptionId": event.data.get("redemption_id"),
                             "rewardStatus": event.data.get("status"),
                             "rawInput": event.data.get("user_input"),
-                            "broadcastUser": event.data.get("broadcaster_user_name"),
-                            "broadcastUserName": event.data.get("broadcaster_user_login"),
-                            "broadcastUserId": event.data.get("broadcaster_user_id"),
-                            "user": event.data.get("user_name"),
-                            "userName": event.data.get("user_login"),
-                            "userId": event.data.get("user_id"),
-                            "userType": "twitch",
+                            "broadcastUser": event.data.get("broadcaster_user_name") if identity_valid else None,
+                            "broadcastUserName": event.data.get("broadcaster_user_login") if identity_valid else None,
+                            "broadcastUserId": broadcaster_id if identity_valid else None,
+                            "user": event.data.get("user_name") if identity_valid else None,
+                            "userName": event.data.get("user_login") if identity_valid else None,
+                            "userId": actor_id if identity_valid else None,
+                            "userType": "twitch" if identity_valid else None,
                         }
                         action_arguments.update({
                             key: value for key, value in reward_identity.items()
