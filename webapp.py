@@ -2880,9 +2880,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(500, {"error": "Native action definitions could not be loaded safely."})
         elif self.path == "/api/v1/actions/file-watchers":
             try:
-                self.send_json(200, FILE_WATCHER_REGISTRY.snapshot())
+                registry = FILE_WATCHER_REGISTRY.snapshot()
+                definitions = ACTION_DEFINITION_STORE.snapshot()
+                by_name = {item["name"].casefold(): item for item in registry["watchers"]}
+                references = []
+                for action in definitions.get("actions", []):
+                    for trigger in action.get("triggers", []):
+                        config = trigger.get("config", {}) if isinstance(trigger, dict) else {}
+                        if not isinstance(config, dict) or trigger.get("type") not in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}:
+                            continue
+                        selector = config.get("watcher_name", "default")
+                        if not isinstance(selector, str) or selector.casefold() == "any":
+                            continue
+                        source = by_name.get(selector.casefold())
+                        if source is None or not source["enabled"] or source["path"] != config.get("path") or source["filter"] != config.get("filter"):
+                            references.append({"action_id": action["id"], "action_name": action["name"], "trigger_id": trigger.get("id"), "trigger_type": trigger.get("type"), "selector": selector, "path": config.get("path"), "filter": config.get("filter"), "problem": "missing" if source is None else "disabled" if not source["enabled"] else "mismatch"})
+                self.send_json(200, {**registry, "references": references, "action_revision": definitions["revision"]})
             except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
-                self.send_json(503, {"error": "File watcher registry is unavailable or invalid."})
+                self.send_json(503, {"error": "File watcher registry or action references are unavailable or invalid."})
         elif self.path == "/api/v1/actions/subaction-sets/health":
             try:
                 self.send_json(200, REUSABLE_SUBACTION_SET_STORE.inspect())
@@ -3540,7 +3555,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Transfer-Encoding is not supported"})
             return
         if self.path not in {"/api/settings", "/api/v1/settings", "/api/v1/runtime/start", "/api/v1/runtime/stop", "/api/v1/runtime/stream-context/clear", "/api/v1/viewers", "/api/v1/viewer-digests/item", "/api/v1/character/continuity", "/api/v1/character/continuity/reset", "/api/v1/personality/preview", "/api/v1/runtime/reply", "/api/v1/models/details", "/api/v1/models/download", "/api/v1/models/download-url", "/api/v1/models/select", "/api/v1/models/remove", "/api/v1/models/partials/cleanup", "/api/v1/models/cancel", "/api/v1/streamerbot/capabilities/refresh", "/api/v1/actions/execute", "/api/v1/actions/prompts/respond", "/api/v1/actions/prompts/cancel", "/api/v1/backups", "/api/v1/backups/restore", "/api/v1/backups/schedule", "/api/v1/emergency-stop", "/api/v1/profiles", "/api/v1/setup", "/api/v1/hardware", "/api/v1/hardware/apply", "/api/v1/prompt-drafts", "/api/v1/config/import", "/api/v1/settings/reset", "/api/v1/settings/bulk", "/api/v1/permissions/save", "/api/v1/offline-mode/save", "/api/v1/analytics", "/api/v1/update/prepare", "/api/v1/character/profile", "/api/v1/character/profile/restore", "/api/v1/character/profiles", "/api/v1/security/token/rotate", "/api/v1/security/network-allowlist", "/api/v1/migrations/apply", "/api/v1/models/parameters", "/api/v1/obs/credentials", "/api/v1/twitch/credentials", "/api/v1/twitch/oauth/connect", "/api/v1/twitch/oauth/disconnect",
-            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/membership-groups/create", "/api/v1/membership-groups/rename", "/api/v1/membership-groups/delete", "/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove", "/api/v1/membership-groups/members/clear", "/api/v1/sub-counter/set", "/api/v1/sub-counter/increment", "/api/v1/sub-counter/import", "/api/v1/sub-counter/reset", "/api/v1/membership-groups/import/preview", "/api/v1/membership-groups/import", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/profile/state", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/file-watchers/save", "/api/v1/actions/file-watchers/delete", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
+            "/api/v1/twitch/oauth/broadcaster/connect", "/api/v1/twitch/oauth/broadcaster/disconnect", "/api/v1/twitch/oauth/moderation/connect", "/api/v1/twitch/oauth/moderation/disconnect", "/api/v1/obs/test", "/api/v1/obs/reconcile", "/api/v1/membership-groups/create", "/api/v1/membership-groups/rename", "/api/v1/membership-groups/delete", "/api/v1/membership-groups/members/add", "/api/v1/membership-groups/members/remove", "/api/v1/membership-groups/members/clear", "/api/v1/sub-counter/set", "/api/v1/sub-counter/increment", "/api/v1/sub-counter/import", "/api/v1/sub-counter/reset", "/api/v1/membership-groups/import/preview", "/api/v1/membership-groups/import", "/api/v1/commands-redeems/profile/save", "/api/v1/commands-redeems/profile/delete", "/api/v1/commands-redeems/profile/state", "/api/v1/commands-redeems/preview", "/api/v1/commands-redeems/redemptions", "/api/v1/commands-redeems/rewards", "/api/v1/commands-redeems/migration/preview", "/api/v1/commands-redeems/migration/apply", "/api/v1/commands-redeems/migration/rollback", "/api/v1/commands-redeems/history/delete", "/api/v1/commands-redeems/history/retention", "/api/v1/actions/definitions/save", "/api/v1/actions/definitions/delete", "/api/v1/actions/file-watchers/save", "/api/v1/actions/file-watchers/delete", "/api/v1/actions/file-watchers/repair-reference", "/api/v1/actions/definitions/duplicate", "/api/v1/actions/definitions/group/import", "/api/v1/actions/definitions/restore", "/api/v1/actions/definitions/restore/preview", "/api/v1/actions/definitions/group/preview", "/api/v1/actions/subaction-sets/save", "/api/v1/actions/subaction-sets/delete", "/api/v1/actions/subaction-sets/import", "/api/v1/actions/native/execute", "/api/v1/actions/definitions/trigger-test", "/api/v1/actions/native/trigger", "/api/v1/actions/history/clear", "/api/v1/actions/queues/pause", "/api/v1/actions/queues/resume", "/api/v1/actions/queues/configure", "/api/v1/actions/queues/policy-reset", "/api/v1/actions/queues/policy-reconcile", "/api/v1/actions/queues/policy-apply-saved", "/api/v1/actions/queues/policy-adopt-live", "/api/v1/actions/pending/cancel", "/api/v1/actions/invocations/recovery-audit/checkpoint/verify", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/anchor/restore", "/api/v1/actions/invocations/recovery-audit/archive/restore/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/apply", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/resolve", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue/preview", "/api/v1/actions/invocations/recovery-audit/coordinated-recovery/continue", "/api/v1/actions/invocations/recovery-audit/archive/restore", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/retry", "/api/v1/actions/invocations/recovery-audit/checkpoint/delivery/requeue", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore/preview", "/api/v1/actions/invocations/recovery-audit/checkpoint/outbox/restore", "/api/v1/actions/invocations/acknowledge", "/api/v1/actions/invocations/restore", "/api/v1/actions/invocations/restore-candidate", "/api/v1/actions/invocations/restore-candidate-from-backup"}:
             self.send_json(404, {"error": "Unknown API endpoint"})
             return
         if not self.authorized():
@@ -6146,6 +6161,43 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit_event("native_file_watchers_legacy_imported", {
                     "imported": stored.get("imported", 0), "skipped": stored.get("skipped", 0)})
                 self.send_json(200, stored)
+                return
+            if self.path == "/api/v1/actions/file-watchers/repair-reference":
+                required = {"action_id", "trigger_id", "watcher_id", "expected_action_revision"}
+                if not isinstance(payload, dict) or set(payload) != required:
+                    raise ValueError("Watcher reference repair requires action_id, trigger_id, watcher_id and expected_action_revision.")
+                registry = FILE_WATCHER_REGISTRY.snapshot()
+                watcher = next((item for item in registry["watchers"] if item["id"] == payload["watcher_id"] and item["enabled"]), None)
+                if watcher is None:
+                    self.send_json(409, {"error": "Select an enabled watcher and refresh the registry.", "conflict": True})
+                    return
+                definitions = ACTION_DEFINITION_STORE.snapshot()
+                action = next((item for item in definitions["actions"] if item["id"] == payload["action_id"]), None)
+                if action is None:
+                    self.send_json(404, {"error": "Action was not found."})
+                    return
+                trigger = next((item for item in action["triggers"] if item["id"] == payload["trigger_id"]), None)
+                if trigger is None or trigger["type"] not in {"file.folder.changed", "file.folder.created", "file.folder.deleted", "file.folder.renamed"}:
+                    self.send_json(404, {"error": "File/folder trigger was not found."})
+                    return
+                if definitions["revision"] != payload["expected_action_revision"]:
+                    self.send_json(409, {"error": "Action definitions changed. Refresh references before repairing.", "conflict": True})
+                    return
+                trigger["config"]["watcher_name"] = watcher["name"]
+                trigger["config"]["path"] = watcher["path"]
+                trigger["config"]["filter"] = watcher["filter"]
+                try:
+                    stored = ACTION_DEFINITION_STORE.save(action, payload["expected_action_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Action definitions changed. Refresh references before repairing.", "conflict": True})
+                        return
+                    raise
+                append_audit_event("native_file_watcher_reference_repaired", {
+                    "action_id_hash": hashlib.sha256(action["id"].encode("utf-8")).hexdigest()[:16],
+                    "trigger_id_hash": hashlib.sha256(trigger["id"].encode("utf-8")).hexdigest()[:16],
+                    "watcher_id_hash": hashlib.sha256(watcher["id"].encode("utf-8")).hexdigest()[:16]})
+                self.send_json(200, {"repaired": True, "revision": stored["revision"], "action_id": action["id"], "trigger_id": trigger["id"], "watcher_name": watcher["name"]})
                 return
             if self.path == "/api/v1/actions/file-watchers/save":
                 if not isinstance(payload, dict) or set(payload) - {"watcher", "expected_revision", "confirm_references"} or not {"watcher", "expected_revision"}.issubset(payload) or type(payload.get("confirm_references", False)) is not bool:
