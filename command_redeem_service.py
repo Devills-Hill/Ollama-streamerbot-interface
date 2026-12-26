@@ -499,6 +499,44 @@ class NativeDispatchService:
         })
         return self.submit(provider_delivery_id.strip(), matches[0], event_context)
 
+    def sync_twitch_reward_status(self, provider_delivery_id: str, reward: Any,
+                                   context: Any, status_store: Any) -> tuple[bool, str]:
+        """Persist a Twitch redemption update without invoking a redeem handler."""
+        if not _valid_delivery_identity(provider_delivery_id):
+            return False, "delivery_identity_missing"
+        if not isinstance(reward, dict):
+            return False, "invalid_reward"
+        reward_id = reward.get("id")
+        if not isinstance(reward_id, str) or not re.fullmatch(r"[0-9]{1,64}", reward_id):
+            return False, "reward_identity_missing"
+        if not isinstance(context, dict):
+            return False, "invalid_context"
+        broadcaster_id = context.get("channel")
+        redemption_id = context.get("provider_redemption_id")
+        status = context.get("status", context.get("reward_status"))
+        if not isinstance(broadcaster_id, str) or not re.fullmatch(r"[0-9]{1,64}", broadcaster_id):
+            return False, "account_identity_missing"
+        if not _valid_delivery_identity(redemption_id):
+            return False, "redemption_identity_missing"
+        try:
+            result = status_store.apply_update(
+                broadcaster_id=broadcaster_id,
+                redemption_id=redemption_id,
+                reward_id=reward_id,
+                status=status,
+                delivery_id=provider_delivery_id,
+                updated_at=context.get("updated_at", context.get("redeemed_at", "")),
+            )
+        except (TypeError, ValueError):
+            return False, "invalid_redemption_update"
+        except Exception:
+            return False, "redemption_status_storage_unavailable"
+        if result == "duplicate":
+            return False, "duplicate"
+        if result != "applied":
+            return False, "redemption_status_storage_unavailable"
+        return True, "status_synchronized"
+
     def run_one(self, handler: Callable[[DispatchEnvelope], Any], *,
                 permission_resolver: Callable[[str, dict[str, Any]], bool] | None = None,
                 timeout: float = 0.0) -> tuple[bool, str]:
