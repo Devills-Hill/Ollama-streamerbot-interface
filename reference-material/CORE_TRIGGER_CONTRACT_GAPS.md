@@ -938,3 +938,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Twitch chat role normalization:** normalized chat payload mapping now enforces the supported role vocabulary, a 16-entry bound, and deterministic deduplication/order. Empty/missing roles remain empty and downstream permission checks fail closed. Implemented; verification deferred.
 
+
+**2026-12-26 EventSub chat role provenance:** normalized roles are sourced from the raw EventSub `badges` collection. `broadcaster` badge claims are ignored; broadcaster role derives only from `chatter_user_id == broadcaster_user_id`. Recognizes founder and validates badge IDs. Implemented; verification deferred.
+
