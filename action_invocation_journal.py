@@ -1202,6 +1202,7 @@ class ActionInvocationJournal:
                                     "operator_reports_not_executed",
                                 }
                                 or not isinstance(assessment.get("archive_sha256"), str)
+                                or assessment.get("archive_sha256") != archive.get("sha256")
                                 or len(assessment["archive_sha256"]) != 64
                                 or any(ch not in "0123456789abcdef" for ch in assessment["archive_sha256"])
                                 or type(assessment.get("audit_sequence")) is not int
