@@ -370,6 +370,35 @@ class GlobalVariableStore:
             self._write(document)
             return copy.deepcopy(next_value)
 
+    def delete(self, name: str, *, scope: str = "global", persisted: bool = True,
+               user_identity: dict[str, Any] | None = None) -> tuple[bool, Any]:
+        """Delete one global value and atomically return whether/value it held."""
+        key = _name(name)
+        if not isinstance(persisted, bool):
+            raise ValueError("Global persisted flag must be boolean.")
+        if not isinstance(scope, str) or scope not in {"global", "user"}:
+            raise ValueError("Global variable scope is unsupported.")
+        user_key = self._user_key(user_identity) if scope == "user" else None
+        if not persisted:
+            with self._thread_lock:
+                target = self._ephemeral_globals if scope == "global" else self._ephemeral_users.get(user_key)
+                if target is None or key not in target:
+                    return False, None
+                return True, copy.deepcopy(target.pop(key))
+        with self._guard():
+            document = self._read()
+            if scope == "user" and user_key is not None:
+                self._migrate_legacy_scope(document, user_identity, user_key)
+            target = self._target(document, scope, user_key)
+            if key not in target:
+                return False, None
+            previous = copy.deepcopy(target.pop(key))
+            if scope == "user" and not target:
+                document["user_globals"].pop(user_key, None)
+            document["revision"] += 1
+            self._write(document)
+            return True, previous
+
     def clear_non_persisted_globals_with_values(self) -> list[tuple[str, Any]]:
         """Atomically clear ephemeral application globals and return their old values."""
         with self._thread_lock:
