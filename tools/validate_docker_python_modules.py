@@ -33,6 +33,10 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
             continue
         if not tokens or tokens[0].upper() != "COPY" or len(tokens) < 3:
             continue
+        # A --from source belongs to another build stage/image, not this build
+        # context. Treating it as local can accidentally mask an omitted module.
+        if any(token == "--from" or token.startswith("--from=") for token in tokens[1:]):
+            continue
         operands = [token for token in tokens[1:] if not token.startswith("--")]
         for source in operands[:-1]:
             normalized = str(PurePosixPath(source))
