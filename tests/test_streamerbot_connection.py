@@ -721,3 +721,40 @@ class StreamerBotGenerationScopedCleanupTests(unittest.TestCase):
         self.assertTrue(first["completed"])
         self.assertTrue(second["completed"])
         self.assertEqual(connection._pending_requests, {})
+
+
+class StreamerBotSocketRetirementOwnershipTests(unittest.TestCase):
+    def make_connection(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        return connection
+
+    def test_stale_worker_cannot_clear_or_detach_replacement_session(self):
+        connection = self.make_connection()
+        old_socket = Mock()
+        replacement_socket = Mock()
+        connection._socket = replacement_socket
+        connection._socket_generation = 22
+        connection.connected.set()
+
+        retired = connection._retire_socket_generation(old_socket, 21)
+
+        self.assertIsNone(retired)
+        self.assertIs(connection._socket, replacement_socket)
+        self.assertEqual(connection._socket_generation, 22)
+        self.assertTrue(connection.connected.is_set())
+
+    def test_current_worker_atomically_clears_and_detaches_its_socket(self):
+        connection = self.make_connection()
+        owned_socket = Mock()
+        connection._socket = owned_socket
+        connection._socket_generation = 22
+        connection.connected.set()
+
+        retired = connection._retire_socket_generation(owned_socket, 22)
+
+        self.assertIs(retired, owned_socket)
+        self.assertIsNone(connection._socket)
+        self.assertEqual(connection._socket_generation, 23)
+        self.assertFalse(connection.connected.is_set())
