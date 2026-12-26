@@ -1049,7 +1049,7 @@ class NativeTwitchProviderAdapter:
             if response.status_code == 403:
                 raise PermissionError("Twitch denied redemption management.")
             if response.status_code == 404:
-                raise ValueError("Twitch could not find this redemption.")
+                raise RuntimeError("Twitch could not find this redemption.")
             if response.status_code == 429:
                 raise RuntimeError("Twitch redemption management is rate limited.")
             if response.status_code >= 500:
