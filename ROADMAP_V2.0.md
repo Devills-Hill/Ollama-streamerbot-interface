@@ -1,3 +1,6 @@
+## 2026-12-26 — Redemption state key validation
+- Tightened persisted composite-key validation to require both a canonical ASCII broadcaster ID and a non-empty redemption identity. Corrupt empty or Unicode account-key components now fail closed before reconciliation. Added focused regression coverage; tests not run.
+
 ## 2026-12-26 — Twitch redemption state-file validation
 - Added strict nested-schema validation for persisted redemption records and delivery history before any read/modify/write operation. Rejects malformed identities, statuses, timestamps, duplicate delivery IDs and unexpected record fields. Added corruption regression coverage; tests not run.
 
