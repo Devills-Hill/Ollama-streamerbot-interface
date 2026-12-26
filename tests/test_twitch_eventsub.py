@@ -1641,6 +1641,21 @@ class TwitchEventSubLifecycleTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubTransientError):
             self.client._read_json(ClosedSocket())
 
+    def test_diagnostics_expose_bounded_notification_deduplication_metrics(self):
+        frame = self.frame()
+        self.client._handle_frame(frame)
+        self.client._handle_frame(frame)
+        diagnostics = self.client.diagnostics()
+        self.assertEqual(diagnostics["notifications"], {
+            "admitted": 1,
+            "rejected": 0,
+            "callback_errors": 0,
+            "duplicates_suppressed": 1,
+            "deduplication_cache_size": 1,
+            "deduplication_cache_limit": 4096,
+        })
+        self.assertNotIn("delivery-1", str(diagnostics["notifications"]))
+
     def test_duplicate_eventsub_delivery_is_admitted_only_once(self):
         frame = self.frame()
         self.client._handle_frame(frame)
