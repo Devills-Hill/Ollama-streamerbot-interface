@@ -6264,3 +6264,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub subscription overview
 - Added a persistent subscription inventory badge beside the native EventSub controls, showing enabled/desired, unavailable and unknown subscriptions with health styling and revocation context. Operators can now see subscription coverage without opening technical diagnostics.
+
+## 2026-12-26 — EventSub revocation recovery guidance
+- Expanded recent revocation diagnostics with local timestamps and status-specific operator remediation. Beta maintenance explicitly points to scheduled automatic retry; permission and authorization failures direct operators to restore consent/access before retrying. No notification payloads or identifiers are exposed.
