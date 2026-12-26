@@ -15,6 +15,7 @@ import os
 import re
 import stat
 import threading
+import time
 from typing import Any, Callable, Mapping
 from urllib.parse import quote
 
@@ -52,6 +53,10 @@ class NativeActionFileWatcherScheduler:
         self._snapshots: dict[tuple[str, str, str], dict[str, tuple[int, int, int, int]]] = {}
         self._checkpoint_path = (self.file_root.parent / ".action-file-watcher-checkpoint.json") if self.file_root is not None else None
         self._checkpoint_revision = 0
+        self._outbox_path = (self.file_root.parent / ".action-file-watcher-outbox.json") if self.file_root is not None else None
+        self._outbox_revision = 0
+        self._outbox_records: dict[str, dict[str, Any]] = {}
+        self._outbox_recovered_unknown = 0
         self._last_error = ""
         self._events_submitted = 0
         self._events_rejected = 0
@@ -134,6 +139,157 @@ class NativeActionFileWatcherScheduler:
         finally:
             os.close(fd)
 
+    MAX_OUTBOX_RECORDS = 4096
+    MAX_OUTBOX_BYTES = 2_000_000
+
+    def _load_outbox(self) -> None:
+        """Load bounded delivery evidence; unresolved pre-crash admissions become unknown."""
+        if self._outbox_path is None:
+            return
+        try:
+            fd = os.open(self._outbox_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        except FileNotFoundError:
+            self._outbox_records = {}
+            self._outbox_revision = 0
+            return
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_size > self.MAX_OUTBOX_BYTES
+                    or (os.name == "posix" and
+                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077))):
+                raise ValueError("Watcher delivery outbox is unsafe or oversized.")
+            raw = b""
+            while len(raw) <= self.MAX_OUTBOX_BYTES:
+                part = os.read(fd, min(65536, self.MAX_OUTBOX_BYTES + 1 - len(raw)))
+                if not part:
+                    break
+                raw += part
+            after = os.fstat(fd)
+            if (len(raw) != info.st_size or len(raw) > self.MAX_OUTBOX_BYTES
+                    or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+                    != (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)):
+                raise ValueError("Watcher delivery outbox changed while being read.")
+        finally:
+            os.close(fd)
+
+        def unique_object(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("Watcher delivery outbox contains duplicate JSON keys.")
+                result[key] = value
+            return result
+
+        document = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+                              parse_constant=lambda value: (_ for _ in ()).throw(ValueError("Invalid outbox number.")))
+        if (not isinstance(document, dict) or set(document) != {"schema_version", "revision", "records"}
+                or type(document["schema_version"]) is not int or document["schema_version"] != 1
+                or type(document["revision"]) is not int or document["revision"] < 0
+                or not isinstance(document["records"], list)
+                or len(document["records"]) > self.MAX_OUTBOX_RECORDS):
+            raise ValueError("Watcher delivery outbox schema or capacity is invalid.")
+        records = {}
+        allowed = {"event_id", "action_id", "trigger_id", "event_type", "path", "file_path",
+                   "change_type", "status", "job_id", "created_at_ns"}
+        for record in document["records"]:
+            if not isinstance(record, dict) or set(record) != allowed:
+                raise ValueError("Watcher delivery outbox record schema is invalid.")
+            if (not isinstance(record["event_id"], str)
+                    or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", record["event_id"])
+                    or any(not isinstance(record[key], str) or not record[key] or len(record[key]) > 4096
+                           for key in ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type"))
+                    or record["status"] not in {"pending", "admitted", "outcome_unknown"}
+                    or (record["job_id"] is not None and
+                        (not isinstance(record["job_id"], str) or len(record["job_id"]) > 256))
+                    or type(record["created_at_ns"]) is not int or record["created_at_ns"] < 0
+                    or record["event_id"] in records):
+                raise ValueError("Watcher delivery outbox record is invalid or duplicated.")
+            records[record["event_id"]] = dict(record)
+        self._outbox_revision = document["revision"]
+        self._outbox_records = records
+        changed = False
+        for record in records.values():
+            if record["status"] == "pending":
+                record["status"] = "outcome_unknown"
+                changed = True
+                self._outbox_recovered_unknown += 1
+        if changed:
+            self._save_outbox()
+
+    def _save_outbox(self) -> None:
+        if self._outbox_path is None:
+            return
+        if len(self._outbox_records) > self.MAX_OUTBOX_RECORDS:
+            raise ValueError("Watcher delivery outbox is full; new events fail closed.")
+        document = {"schema_version": 1, "revision": self._outbox_revision + 1,
+                    "records": [self._outbox_records[key] for key in sorted(self._outbox_records)]}
+        encoded = (json.dumps(document, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
+        if len(encoded) > self.MAX_OUTBOX_BYTES:
+            raise ValueError("Watcher delivery outbox byte capacity is exhausted.")
+        self._outbox_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd, temporary = tempfile.mkstemp(prefix=".action-file-watcher-outbox-", suffix=".tmp",
+                                         dir=str(self._outbox_path.parent))
+        try:
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                fd = -1
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, self._outbox_path)
+            if os.name == "posix":
+                directory_fd = os.open(self._outbox_path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            self._outbox_revision += 1
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
+    def _record_outbox_pending(self, event_id: str, action_id: str, trigger_id: str,
+                               event_type: str, path: str, file_path: str, change_type: str) -> bool:
+        with self._lock:
+            existing = self._outbox_records.get(event_id)
+            if existing is not None:
+                # A confirmed admission is already delivered; unresolved records
+                # must never be resubmitted automatically after restart.
+                return existing["status"] == "admitted"
+            if len(self._outbox_records) >= self.MAX_OUTBOX_RECORDS:
+                raise ValueError("Watcher delivery outbox record capacity is exhausted.")
+            self._outbox_records[event_id] = {
+                "event_id": event_id, "action_id": action_id, "trigger_id": trigger_id,
+                "event_type": event_type, "path": path, "file_path": file_path,
+                "change_type": change_type, "status": "pending", "job_id": None,
+                "created_at_ns": time.time_ns(),
+            }
+            try:
+                self._save_outbox()
+            except BaseException:
+                self._outbox_records.pop(event_id, None)
+                raise
+            return False
+
+    def _mark_outbox_admitted(self, event_id: str, job_id: str) -> None:
+        if not isinstance(job_id, str) or not job_id or len(job_id) > 256:
+            raise ValueError("Watcher queue returned an invalid job identity.")
+        with self._lock:
+            record = self._outbox_records.get(event_id)
+            if record is None:
+                raise RuntimeError("Watcher outbox admission record disappeared.")
+            record["status"] = "admitted"
+            record["job_id"] = job_id
+            self._save_outbox()
+
     def _save_checkpoint(self, snapshots):
         if self._checkpoint_path is None:
             return
@@ -187,6 +343,7 @@ class NativeActionFileWatcherScheduler:
                     raise RuntimeError("File watcher is still stopping.")
                 return
             restored_snapshots = self._load_checkpoint()
+            self._load_outbox()
             if self._root_fd is None:
                 self._root_fd = self._open_root()
             self._generation += 1
@@ -373,8 +530,12 @@ class NativeActionFileWatcherScheduler:
             except BaseException:
                 return False
         try:
-            self.submit(action_id, safety_check=guarded, context=ExecutionContext(arguments=args),
-                        idempotency_key=event_identity)
+            if self._record_outbox_pending(event_identity, action_id, trigger_id,
+                                           trigger_type, watcher_path, file_path, change_type):
+                return True
+            job_id = self.submit(action_id, safety_check=guarded, context=ExecutionContext(arguments=args),
+                                 idempotency_key=event_identity)
+            self._mark_outbox_admitted(event_identity, job_id)
             with self._lock:
                 self._events_submitted += 1
             return True
@@ -604,6 +765,13 @@ class NativeActionFileWatcherScheduler:
                 "tracked_triggers": len(self._snapshots),
                 "checkpoint_revision": self._checkpoint_revision,
                 "checkpoint_status": "enabled" if self._checkpoint_path is not None else "disabled",
+                "outbox_revision": self._outbox_revision,
+                "outbox_records": len(self._outbox_records),
+                "outbox_pending": sum(item["status"] == "pending" for item in self._outbox_records.values()),
+                "outbox_admitted": sum(item["status"] == "admitted" for item in self._outbox_records.values()),
+                "outbox_outcome_unknown": sum(item["status"] == "outcome_unknown" for item in self._outbox_records.values()),
+                "outbox_recovered_unknown": self._outbox_recovered_unknown,
+                "outbox_capacity": self.MAX_OUTBOX_RECORDS,
                 "events_submitted": self._events_submitted,
                 "events_rejected": self._events_rejected,
                 "last_error": self._last_error,
