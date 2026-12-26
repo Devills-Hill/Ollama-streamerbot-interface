@@ -4876,3 +4876,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 P1 EventSub scheduler observability — implemented, untested:** runtime diagnostics now publish queued required/optional recovery counts, seconds until each queue's next retry, and bounded scheduler fairness counters (required runs, optional runs, both-queue alternations, last selected queue). The provider adapter preserves this bounded snapshot and the dashboard diagnostics render it alongside existing per-contract retry state. Updated the app cache key. No tests/builds/compilation/browser/live-provider checks were run.
+
+
+**2026-12-26 P1 per-subscription EventSub retry controls — implemented, untested:** runtime diagnostics now expose bounded per-event retry state with family/type, attempts, status and seconds until retry. The provider adapter forwards the details. Dashboard event rows show live countdowns, retry attempt state and individual retry buttons, while disabling recovery actions when the EventSub session is not connected. Existing family-wide and retry-all controls remain. Dashboard asset cache key updated. No tests/builds/compilation/browser/live-provider checks were run.
