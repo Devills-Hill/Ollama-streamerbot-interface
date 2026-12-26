@@ -6518,3 +6518,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Membership group action discoverability
 - Added list/create/rename/add-member/remove-member/delete membership operations to the Native Actions sub-action picker; their existing editor forms and runtime definitions were already implemented but could not be selected for new workflows.
 - Added a UI contract regression covering all seven membership group picker entries. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Native Actions picker coverage
+- Added the already-implemented file read/write, queue blocking, grouping/comment and action/trigger/timer/file-tail state operations to the Native Actions picker. Switch case/default remain generated within their parent Switch, as required by definition validation.
+- Added a UI contract regression for the newly selectable operations. Tests not executed in this connector-only session.
