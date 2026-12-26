@@ -1416,8 +1416,10 @@ class RecoveryAuditStore:
         with self._lock:
             self._restore_restart_required = True
 
-    def archive_only_assessments(self, idempotency_keys: list[str]) -> dict[str, dict]:
-        """Return the latest audit assessment for a bounded set of hashed identities."""
+    def archive_only_assessments_snapshot(
+        self, idempotency_keys: list[str]
+    ) -> dict:
+        """Return assessments and their exact verified audit-chain boundary atomically."""
         if (not isinstance(idempotency_keys, list) or len(idempotency_keys) > 50000
                 or any(not isinstance(key, str) or not 1 <= len(key) <= 128
                        for key in idempotency_keys)):
@@ -1426,29 +1428,35 @@ class RecoveryAuditStore:
             hashlib.sha256(key.encode("utf-8")).hexdigest()
             for key in idempotency_keys
         }
-        latest: dict[str, dict] = {}
         with self._guard():
-            # Validate the complete chain even for an empty identity set so
-            # callers can use this method as an explicit audit-integrity gate.
+            # Assessments and the chain boundary come from one verified read.
             snapshot = self._read_locked()
-            if not digests:
-                return {}
-            for record in snapshot["records"]:
-                if record["event"] != "native_action_invocation_archive_only_assessed":
-                    continue
-                metadata = record["metadata"]
-                digest = metadata.get("candidate_sha256")
-                if digest not in digests:
-                    continue
-                latest[digest] = {
-                    "assessment": metadata.get("outcome"),
-                    "archive_sha256": metadata.get("sha256"),
-                    "audit_sequence": record["sequence"],
-                    "audit_hash": record["hash"],
-                    "recorded_at": record["timestamp"],
-                    "assertion_verified": False,
-                }
-        return latest
+            latest: dict[str, dict] = {}
+            if digests:
+                for record in snapshot["records"]:
+                    if record["event"] != "native_action_invocation_archive_only_assessed":
+                        continue
+                    metadata = record["metadata"]
+                    digest = metadata.get("candidate_sha256")
+                    if digest not in digests:
+                        continue
+                    latest[digest] = {
+                        "assessment": metadata.get("outcome"),
+                        "archive_sha256": metadata.get("sha256"),
+                        "audit_sequence": record["sequence"],
+                        "audit_hash": record["hash"],
+                        "recorded_at": record["timestamp"],
+                        "assertion_verified": False,
+                    }
+            return {
+                "assessments": latest,
+                "audit_sequence": snapshot["next_sequence"] - 1,
+                "audit_head": snapshot["head"],
+            }
+
+    def archive_only_assessments(self, idempotency_keys: list[str]) -> dict[str, dict]:
+        """Return the latest audit assessment for a bounded set of hashed identities."""
+        return self.archive_only_assessments_snapshot(idempotency_keys)["assessments"]
 
     @staticmethod
     def archive_only_assessments_from_archive(
