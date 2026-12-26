@@ -201,6 +201,36 @@ class StreamerBotConnectionTests(unittest.TestCase):
         self.assertTrue(connection.stop_event.is_set())
         self.assertFalse(connection.connected.is_set())
 
+    def test_stop_retains_close_failure_after_worker_exit_and_retries_handle(self):
+        connection = self.make_connection()
+        socket = Mock()
+        socket.close.side_effect = KeyboardInterrupt()
+        connection._socket = socket
+
+        class FinishedWorker:
+            def join(self, timeout=None):
+                pass
+            def is_alive(self):
+                return False
+
+        connection._thread = FinishedWorker()
+        with self.assertRaisesRegex(RuntimeError, "socket cleanup failed"):
+            connection.stop(timeout=0.1)
+
+        snapshot = connection.diagnostics()
+        self.assertEqual(snapshot["worker_alive"], False)
+        self.assertEqual(snapshot["socket_close_error_count"], 1)
+        self.assertEqual(snapshot["socket_close_error_types"], ["KeyboardInterrupt"])
+        self.assertEqual(snapshot["shutdown_detail"], "socket_close_failed")
+        self.assertGreaterEqual(socket.close.call_count, 2)
+
+        socket.close.side_effect = None
+        connection.stop(timeout=0.1)
+        snapshot = connection.diagnostics()
+        self.assertEqual(snapshot["socket_close_error_count"], 0)
+        self.assertEqual(snapshot["socket_close_error_types"], [])
+        self.assertEqual(snapshot["shutdown_detail"], "stopped")
+
     def test_stop_reports_worker_that_exceeds_shutdown_timeout(self):
         connection = self.make_connection()
 
