@@ -4235,6 +4235,28 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         })
         self.assertTrue(client._required_chat_retry_due(10.0))
 
+    def test_optional_recovery_registry_snapshot_is_taken_under_status_lock(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 4
+
+        class LockCheckedRegistry(dict):
+            def items(inner):
+                self.assertTrue(client._status_lock._is_owned())
+                return super(LockCheckedRegistry, inner).items()
+
+        client._optional_subscription_specs = LockCheckedRegistry({
+            "channel_follows": (
+                object(),
+                [{"type": "channel.follow", "version": "2", "condition": {"broadcaster_user_id": "channel-1"}}],
+            ),
+        })
+        client._retry_unavailable_optional_subscriptions()
+        self.assertEqual(client._optional_retry_state, {})
+
     def test_stale_optional_setup_does_not_register_or_execute_contracts(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
