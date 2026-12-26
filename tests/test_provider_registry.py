@@ -21,6 +21,38 @@ class ProviderRegistryTests(unittest.TestCase):
         return adapter
 
 
+    def test_capability_snapshot_does_not_hold_lifecycle_lock_during_adapter_code(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        entered = threading.Event()
+        release = threading.Event()
+        adapter.capabilities.side_effect = lambda: (
+            entered.set(), release.wait(2), []
+        )[2]
+        result = []
+        capability_thread = threading.Thread(
+            target=lambda: result.extend(registry.capability_snapshot())
+        )
+        capability_thread.start()
+        self.assertTrue(entered.wait(2))
+
+        disconnect_finished = threading.Event()
+        disconnect_thread = threading.Thread(
+            target=lambda: (registry.disconnect(identity), disconnect_finished.set())
+        )
+        disconnect_thread.start()
+        self.assertTrue(disconnect_finished.wait(1))
+        release.set()
+        capability_thread.join(2)
+        disconnect_thread.join(2)
+        self.assertFalse(capability_thread.is_alive())
+        self.assertFalse(disconnect_thread.is_alive())
+        self.assertEqual(result, [{
+            "provider": "native", "platform": "twitch", "account_id": "channel-1",
+            "status": "available", "capabilities": [], "error": "",
+        }])
+
     def test_health_snapshot_includes_only_validated_adapter_diagnostics(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
