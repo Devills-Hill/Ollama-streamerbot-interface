@@ -103,6 +103,8 @@ class ActionDefinitionTests(unittest.TestCase):
              "config": {"source_name": "payload", "target_name": "updated", "path": "user.name", "value": "Alice"}},
             {"id": "array-append", "type": "core.json.array-append", "enabled": True,
              "config": {"source_name": "items", "target_name": "updated", "value": "new"}},
+            {"id": "array-reverse", "type": "core.json.array-reverse", "enabled": True,
+             "config": {"source_name": "items", "target_name": "reversed"}},
             {"id": "array-slice", "type": "core.json.array-slice", "enabled": True,
              "config": {"source_name": "items", "target_name": "selected", "start": 0, "end": 1}},
             {"id": "array-concat", "type": "core.json.array-concat", "enabled": True,
