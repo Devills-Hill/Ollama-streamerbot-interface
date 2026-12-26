@@ -672,8 +672,9 @@ class ActionInvocationJournal:
                         raise OSError("External archive write did not complete.")
                     view = view[written:]
                 os.fsync(fd)
-                os.close(fd)
+                closing_fd = fd
                 fd = -1
+                os.close(closing_fd)
                 os.replace(
                     temp_name, archive_path.name,
                     src_dir_fd=directory_fd, dst_dir_fd=directory_fd,
@@ -861,8 +862,9 @@ class ActionInvocationJournal:
                     raise OSError("Short write while bootstrapping external archive.")
                 view = view[written:]
             os.fsync(fd)
-            os.close(fd)
+            closing_fd = fd
             fd = -1
+            os.close(closing_fd)
             if os.name == "posix":
                 os.fsync(directory_fd)
             installed = self._read_configured_idempotency_archive(
