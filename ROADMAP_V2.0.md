@@ -5159,3 +5159,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch redemption timestamp validation — implemented, untested:** redemption records now require a parseable ISO-8601 timestamp with an explicit timezone offset. Invalid calendar dates and timezone-naive timestamps are rejected before reaching the dashboard. Added regression coverage for malformed, impossible-date and timezone-naive values. Tests not run.
+
+
+**2026-12-26 Twitch redemption OAuth grant snapshot validation — implemented, untested:** redemption listing and fulfil/cancel now fail closed when the broadcaster OAuth status is missing, malformed, or exposes scopes as anything other than a list of strings. This prevents malformed grant snapshots from causing attribute errors or substring-based scope acceptance. Added no-network regression coverage for malformed read and management grants. Tests not run.
