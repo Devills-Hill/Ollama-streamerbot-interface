@@ -709,6 +709,7 @@ class ActionInvocationJournal:
                 or not isinstance(archive["source_journal_revision"], int)
                 or isinstance(archive["source_journal_revision"], bool)
                 or archive["source_journal_revision"] < 0
+                or archive["source_journal_revision"] > 2**63 - 1
                 or not isinstance(archive["record_count"], int)
                 or isinstance(archive["record_count"], bool)
                 or not 0 <= archive["record_count"] <= MAX_RECORDS
@@ -724,6 +725,7 @@ class ActionInvocationJournal:
         fields = {"idempotency_key", "job_id", "action_id", "queue_id",
                   "status", "created_at", "updated_at"}
         seen: set[str] = set()
+        seen_jobs: set[str] = set()
         for item in archive["records"]:
             if not isinstance(item, dict) or set(item) != fields:
                 raise ValueError("Idempotency archive record fields are invalid.")
@@ -732,9 +734,11 @@ class ActionInvocationJournal:
                 value = item[name]
                 if not isinstance(value, str) or not 1 <= len(value) <= limit:
                     raise ValueError("Idempotency archive record identity is invalid.")
-            if item["idempotency_key"] in seen or item["status"] not in {"pending", "running"} | TERMINAL:
+            if (item["idempotency_key"] in seen or item["job_id"] in seen_jobs
+                    or item["status"] not in {"pending", "running"} | TERMINAL):
                 raise ValueError("Idempotency archive contains duplicate or invalid records.")
             seen.add(item["idempotency_key"])
+            seen_jobs.add(item["job_id"])
             created, updated = _parse_utc_timestamp(item["created_at"]), _parse_utc_timestamp(item["updated_at"])
             if updated < created:
                 raise ValueError("Idempotency archive record timestamps are out of order.")
@@ -743,6 +747,8 @@ class ActionInvocationJournal:
         )}
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"),
                                 ensure_ascii=True, allow_nan=False).encode("utf-8")
+        if len(canonical) + 128 > MAX_BYTES:
+            raise ValueError("Idempotency archive exceeds its size limit.")
         actual = hashlib.sha256(canonical).hexdigest()
         if actual != archive["sha256"]:
             raise ValueError("Idempotency archive checksum does not match.")
