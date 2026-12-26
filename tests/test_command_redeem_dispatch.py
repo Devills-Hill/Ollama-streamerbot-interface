@@ -44,6 +44,15 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_command_triggered(self.event(user={"name": "viewer", "moderator": True}))
 
+    def test_rejects_negative_and_oversized_counters(self):
+        for field in ("counter", "userCounter"):
+            for value in (-1, 2_147_483_648):
+                with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                    validate_command_triggered(self.event(**{field: value}))
+        self.assertEqual(validate_command_triggered(
+            self.event(counter=0, userCounter=2_147_483_647)
+        )["counter"], 0)
+
     def test_rejects_boolean_as_integer_and_non_boolean_flags(self):
         with self.assertRaises(ValueError):
             validate_command_triggered(self.event(counter=True))
