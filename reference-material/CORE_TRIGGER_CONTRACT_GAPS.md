@@ -1,3 +1,5 @@
+**2026-12-26 OBS transport configuration validation:** OBS client timeout/backoff configuration now rejects non-finite float values before constructing or starting the transport worker. This is defensive validation at the transport boundary; it does not broaden OBS event or connection contracts. Source `9f0c24c780b6c899d1c5bc18a41517eca96a4e94`; regression `1dae9eeb905fe71cb736a38d38469c4d41031cc3`. Tests remain deferred.
+
 **2026-12-26 runtime output ownership boundary:** ordinary chat replies and event/proactive chat output now revalidate active adapter identity after final chat authorization and immediately before provider transport. This closes a stale-adapter window when the settings callback replaces the provider after capability discovery. The added regression covers the shared runtime-message path; no claim of atomic exclusion against a swap after the final identity check is made. Source `c5ffed3aa47ec525f8d85802743664613f2177b8`; regression `6eec088b788016af55451379ba07798f232d12ea`. Tests remain deferred.
 
 
