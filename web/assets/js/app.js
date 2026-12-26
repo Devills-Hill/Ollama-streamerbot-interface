@@ -1417,10 +1417,16 @@ function renderNativeTwitchEventSub(runtime){
   exportButton.title="Exports the currently selected session/lifetime scope, date range and outcome filter.";
   const clearImportButton=document.createElement("button");clearImportButton.type="button";clearImportButton.textContent="Clear imported history";clearImportButton.disabled=!importedRecoveryHistory.length;
   clearImportButton.addEventListener("click",()=>{
-   if(!window.confirm("Clear all browser-imported EventSub recovery records? Live server history will not be changed."))return;
+   if(!window.confirm("Clear all "+importedRecoveryHistory.length+" browser-imported EventSub recovery records? Live server history will not be changed."))return;
+   const clearedCount=importedRecoveryHistory.length;
    window._eventSubImportedRecoveryHistory=[];
-   window._eventSubRecoveryImportNotice="Imported recovery history cleared from this browser.";
-   try{window.localStorage.removeItem(importedHistoryStorageKey);}catch(_error){}
+   window._eventSubRecoveryImportNotice="Cleared "+clearedCount+" imported recovery "+(clearedCount===1?"record":"records")+" from this browser. Live server history was not changed.";
+   window._eventSubRecoveryImportNoticeType="success";
+   try{window.localStorage.removeItem(importedHistoryStorageKey);}
+   catch(error){
+    window._eventSubRecoveryImportNotice+=" Browser storage could not be cleared"+(error&&error.message?": "+error.message:".")+" The records may reappear after reloading.";
+    window._eventSubRecoveryImportNoticeType="warning";
+   }
    renderNativeTwitchEventSub(runtime);
   });
   exportControls.append(jsonExportButton,exportButton,importLabel,clearImportButton);content.appendChild(exportControls);
