@@ -2038,6 +2038,49 @@ class TwitchEventSubRetiredSocketCleanupTests(unittest.TestCase):
 
 
 class TwitchEventSubSocketRetirementOwnershipTests(unittest.TestCase):
+    def test_stop_cannot_miss_socket_during_retirement_handoff(self):
+        class Socket:
+            def __init__(self):
+                self.close_count = 0
+
+            def close(self):
+                self.close_count += 1
+
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        sock = Socket()
+        self.assertTrue(client._publish_socket(sock))
+        retirement_entered = threading.Event()
+        allow_retirement = threading.Event()
+        original_close = client._close_socket_bounded
+        retirement_thread_id = []
+
+        def pause_retirement_handoff(target, timeout=0.1):
+            if threading.get_ident() == retirement_thread_id[0]:
+                retirement_entered.set()
+                allow_retirement.wait(1)
+            return original_close(target, timeout)
+
+        client._close_socket_bounded = pause_retirement_handoff
+
+        def retire():
+            retirement_thread_id.append(threading.get_ident())
+            client._retire_socket(sock)
+
+        thread = threading.Thread(target=retire)
+        thread.start()
+        self.assertTrue(retirement_entered.wait(1))
+        self.assertTrue(client.stop(timeout=0.5))
+        self.assertEqual(sock.close_count, 1)
+        allow_retirement.set()
+        thread.join(1)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(sock.close_count, 1)
+        self.assertEqual(client.diagnostics()["registered_socket_count"], 0)
+
     def test_socket_close_exception_retains_ownership_and_is_reported_until_retry(self):
         class Socket:
             def __init__(self):
