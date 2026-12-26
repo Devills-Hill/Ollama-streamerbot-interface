@@ -1852,7 +1852,6 @@ class NativeActionService:
                 context.variables.set("twitchViewerCountFound", True)
             except PermissionError:
                 context.variables.set(config.get("variable_name", "twitchViewer") + "Found", False)
-                context.variables.set(config.get("variable_name", "twitchViewer") + "Found", False)
                 context.variables.set("twitchViewerCountFound", False)
                 return StepExecutionOutcome("Native Twitch viewer lookup is disabled or unauthorized.")
             except (LookupError, TypeError, ValueError, OSError, RuntimeError):
@@ -1889,7 +1888,6 @@ class NativeActionService:
                 context.variables.set(base + "Found", True)
                 context.variables.set("twitchSubscriberCountFound", True)
             except PermissionError:
-                context.variables.set(config.get("variable_name", "twitchSubscribers") + "Found", False)
                 context.variables.set(config.get("variable_name", "twitchSubscribers") + "Found", False)
                 context.variables.set("twitchSubscriberCountFound", False)
                 return StepExecutionOutcome("Native Twitch subscriber lookup is disabled or unauthorized.")
@@ -1928,7 +1926,6 @@ class NativeActionService:
                 context.variables.set(base + "Found", True)
                 context.variables.set("twitchFollowerCountFound", True)
             except PermissionError:
-                context.variables.set(config.get("variable_name", "twitchFollowers") + "Found", False)
                 context.variables.set(config.get("variable_name", "twitchFollowers") + "Found", False)
                 context.variables.set("twitchFollowerCountFound", False)
                 return StepExecutionOutcome("Native Twitch follower lookup is disabled or unauthorized.")
@@ -1971,9 +1968,11 @@ class NativeActionService:
                 context.variables.set(base + "Found", True)
                 context.variables.set("twitchLatestFollowerFound", True)
             except PermissionError:
+                context.variables.set(config.get("variable_name", "twitchLatestFollower") + "Found", False)
                 context.variables.set("twitchLatestFollowerFound", False)
                 return StepExecutionOutcome("Native Twitch follower lookup is disabled or unauthorized.")
             except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
+                context.variables.set(config.get("variable_name", "twitchLatestFollower") + "Found", False)
                 context.variables.set("twitchLatestFollowerFound", False)
                 return StepExecutionOutcome("Twitch latest follower could not be resolved.")
             return None
