@@ -110,6 +110,19 @@ def _write(path: Path, schedule: dict) -> None:
         ) from error
 
 
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Backup schedule contains duplicate JSON keys.")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str):
+    raise ValueError("Backup schedule contains a non-standard JSON number.")
+
+
 def _read_schedule(path: Path) -> dict:
     try:
         flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
@@ -130,7 +143,10 @@ def _read_schedule(path: Path) -> dict:
             payload = handle.read(64 * 1024 + 1)
         if len(payload) > 64 * 1024:
             raise ValueError("Backup schedule exceeds the maximum supported size.")
-        stored = json.loads(payload.decode("utf-8"))
+        stored = json.loads(
+            payload.decode("utf-8"), object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
     finally:
         if descriptor >= 0:
             os.close(descriptor)
