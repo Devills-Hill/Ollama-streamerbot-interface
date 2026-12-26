@@ -1105,3 +1105,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Grouped consecutive-period comparisons match exact family or family/event keys across adjacent equal-length date windows. Success-rate movement is shown in percentage points; duration movement is shown only when both periods have valid duration samples.
+
+
+- Per-record period context is matched by exact family/event type and uses the same bounded date range as the history panel. Duration comparisons are shown only when both periods have valid duration samples; missing prior event data is explicit.
