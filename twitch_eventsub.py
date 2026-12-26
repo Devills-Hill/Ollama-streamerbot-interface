@@ -1520,6 +1520,7 @@ class TwitchEventSubWebSocketClient:
         self._connection_history_storage_status = "disabled" if history_path is None else "ready"
         self._connection_history_storage_error = ""
         self._connection_history_storage_failures = 0
+        self._connection_history_storage_dirty = False
         self._last_activity = 0.0
         self._keepalive_timeout = 10
         self._session_id = ""
@@ -1610,8 +1611,10 @@ class TwitchEventSubWebSocketClient:
             )
             self._connection_history_storage_status = "healthy"
             self._connection_history_storage_error = ""
+            self._connection_history_storage_dirty = False
         except FileNotFoundError:
             self._connection_history_storage_status = "ready"
+            self._connection_history_storage_dirty = False
         except (OSError, UnicodeError, ValueError, TypeError, json.JSONDecodeError) as exc:
             self._connection_history_storage_status = "degraded"
             self._connection_history_storage_error = (
@@ -1655,8 +1658,10 @@ class TwitchEventSubWebSocketClient:
             temporary = None
             self._connection_history_storage_status = "healthy"
             self._connection_history_storage_error = ""
+            self._connection_history_storage_dirty = False
         except (OSError, ValueError, TypeError) as exc:
             self._connection_history_storage_status = "degraded"
+            self._connection_history_storage_dirty = True
             self._connection_history_storage_failures = min(
                 self._connection_history_storage_failures + 1, 2**31 - 1)
             self._connection_history_storage_error = (
@@ -1892,6 +1897,7 @@ class TwitchEventSubWebSocketClient:
                 "storage_status": self._connection_history_storage_status,
                 "storage_error": self._connection_history_storage_error,
                 "storage_failures": self._connection_history_storage_failures,
+                "storage_pending": self._connection_history_storage_dirty,
                 "deduplication_cache_limit": self._notification_deduplication_limit,
             }
 
