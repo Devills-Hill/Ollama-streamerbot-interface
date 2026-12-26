@@ -15,7 +15,7 @@ from typing import Any
 SCHEMA_VERSION = 1
 MAX_RECORDS = 2000
 MAX_BYTES = 2 * 1024 * 1024
-_ALLOWED_OUTCOMES = {"admitted", "dispatched_to_handler", "suppressed", "handler_failed",
+_ALLOWED_OUTCOMES = {"admitted", "dispatched_to_handler", "output_blocked", "suppressed", "handler_failed",
                      "rng_failed", "rng_unavailable", "reservation_lost", "durable_dedupe_release_failed", "queue_full",
                      "duplicate", "invalid_profile", "unmatched_or_ambiguous"}
 
