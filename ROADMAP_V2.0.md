@@ -6298,3 +6298,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Twitch chat acknowledgement exception containment
 - Native Helix chat delivery now contains unexpected exceptions from custom response status accessors and body readers as sanitized ambiguous outcomes. Response cleanup remains best-effort, and the sender will not encourage an automatic retry after a request may have been accepted. Added focused status/body failure regressions; tests added but not executed.
+
+
+## 2026-12-26 — Native Twitch adapter chat delivery boundary
+- The provider adapter now contains unexpected exceptions from injected/custom chat senders and rejects malformed sender return values as sanitized ambiguous outcomes. This preserves the DeliveryResult contract and prevents runtime retry logic from duplicating a potentially published message. Added focused exception/invalid-result regressions; tests added but not executed.
