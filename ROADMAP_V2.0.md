@@ -5347,3 +5347,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added a one-click CSV export for the currently loaded, validated Helix redemption page, including reward/redemption IDs, state, viewer identity, viewer input and redemption timestamp.
 - Export is explicitly page-bounded, uses UTF-8 BOM and RFC-style CSV quoting, neutralizes spreadsheet formula prefixes after leading whitespace, and revokes temporary download URLs.
 - Added dashboard contract coverage and refreshed the JavaScript asset version. Tests not run.
+
+
+## 2026-12-26 — Required Twitch chat recovery dashboard visibility
+- Runtime dashboard details now surface the latest validated required-chat recovery outcome, attempt number and safe failure category from EventSub diagnostics.
+- The display is bounded to the newest valid recovery record and remains empty when diagnostics are unavailable. Tests not run.
