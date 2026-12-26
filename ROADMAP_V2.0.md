@@ -1,3 +1,6 @@
+## 2026-12-26 — Native dispatch partial worker-start rollback fence
+- Partial consumer startup failure now publishes the same admission fence as graceful shutdown before stopping already-started workers. This closes the rollback window where new events could be admitted while the partial worker set was exiting. The fence is released only after all started workers have stopped; a still-live worker keeps admission closed. Tests not run.
+
 ## 2026-12-26 — Native dispatch worker shutdown admission fence
 - Serialized event admission against graceful worker shutdown. Once draining starts, new submissions are rejected with `workers_stopping`, preventing events from being accepted after the workers have observed an empty queue and exited. Admission reopens after a successful stop/restart cycle. Added a concurrency regression covering the drain window and restart. Tests not run.
 
