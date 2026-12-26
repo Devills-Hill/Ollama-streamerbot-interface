@@ -35,3 +35,11 @@ def test_twitch_follow_age_quick_add_starts_with_valid_target_configuration():
 def test_twitch_user_profile_quick_add_uses_nonempty_login_default():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"}' in app
+
+
+def test_twitch_user_profile_editor_exposes_exclusive_login_or_user_id_lookup():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'if(step.type==="twitch.user.profile")' in app
+    assert '[["login","Twitch login"],["user_id","Twitch user ID"]]' in app
+    assert 'readStepConfig=()=>({[source.value]:source.value==="login"?login.value.trim():userId.value.trim(),variable_name:output.value.trim()||"twitchUser"})' in app
+    assert 'Enter exactly one Twitch login or numeric user ID.' in app
