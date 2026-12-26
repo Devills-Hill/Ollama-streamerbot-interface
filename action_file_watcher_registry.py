@@ -74,7 +74,7 @@ class FileWatcherRegistry:
         return {"schema_version": 1, "revision": document["revision"], "watchers": watchers}
 
     def _write_locked(self, document: dict[str, Any]) -> None:
-        encoded = (json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\\n").encode("utf-8")
+        encoded = (json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
         if len(encoded) > 512 * 1024:
             raise ValueError("Watcher registry exceeds its size limit.")
         fd, temporary = tempfile.mkstemp(prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent)
