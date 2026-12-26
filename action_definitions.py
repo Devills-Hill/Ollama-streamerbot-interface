@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import errno
 import hmac
 import math
 import os
@@ -1331,6 +1332,24 @@ class ActionDefinitionStore:
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, self.path)
+            # Persist the directory entry as well as file contents so the atomic
+            # replacement survives a host crash on filesystems that support it.
+            if os.name == "posix":
+                directory_fd = None
+                try:
+                    directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                    os.fsync(directory_fd)
+                except OSError as exc:
+                    unsupported = {errno.EINVAL, errno.EBADF}
+                    unsupported.update(value for value in (
+                        getattr(errno, "ENOTSUP", None),
+                        getattr(errno, "EOPNOTSUPP", None),
+                    ) if value is not None)
+                    if exc.errno not in unsupported:
+                        raise
+                finally:
+                    if directory_fd is not None:
+                        os.close(directory_fd)
         finally:
             try:
                 os.unlink(temporary)
