@@ -87,6 +87,23 @@ class WebUIContractTests(unittest.TestCase):
         self.assertLess(selection.index("historyLoadToken++;"), selection.index("await api(\"/api/v1/commands-redeems/profile?"))
         self.assertIn('previousHistoryPanel.textContent="Loading selected profile history…";', selection)
 
+    def test_commands_redeems_migration_apply_and_rollback_freeze_reviewed_state(self):
+        source = self.commands_redeems_js
+        apply = source[source.index("async function applyMigration()"):
+                       source.index("async function rollbackMigration()")]
+        rollback = source[source.index("async function rollbackMigration()"):
+                          source.index("function renderRandomSources")]
+        self.assertIn("const plan={mappings:migrationPreview.mappings.map(item=>({...item})),revision:migrationPreview.revision};", apply)
+        self.assertIn("planFingerprint!==JSON.stringify(selectedMigrationMappings())", apply)
+        self.assertIn("expected_revision:plan.revision", apply)
+        self.assertNotIn("migrationPreview.mappings,expected_revision:migrationPreview.revision", apply)
+        self.assertIn("const expectedRevision=migrationRevision;", rollback)
+        self.assertIn("expected_revision:expectedRevision", rollback)
+        for operation in (apply, rollback):
+            self.assertIn('$("commands-redeems-migration-refresh")', operation)
+            self.assertIn('$("commands-redeems-migration-preview")', operation)
+            self.assertIn("await loadMigrationInventory();", operation)
+
     def test_event_catalog_search_filter_and_source_bulk_controls_preserve_reaction_choices(self):
         for token in ("event-catalog-search", "event-catalog-source", "event-catalog-enabled-only", "Listen to all", "Stop all"):
             self.assertIn(token, self.event_subscriptions_js)
