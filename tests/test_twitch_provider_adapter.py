@@ -1704,6 +1704,43 @@ class NativeTwitchBroadcasterCapabilityIsolationTests(unittest.TestCase):
 
 
 
+
+class NativeTwitchBroadcasterStartupGrantTests(unittest.TestCase):
+    def test_broadcaster_store_failure_does_not_abort_bot_chat_startup(self):
+        with tempfile.TemporaryDirectory() as root:
+            oauth = FakeOAuth()
+            broadcaster = FakeOAuth()
+            broadcaster.store.status.side_effect = RuntimeError("store unavailable")
+            socket = FakeSocket()
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=oauth,
+                broadcaster_oauth_client=broadcaster, websocket_client=socket,
+                chat_sender=Mock(),
+            )
+            adapter.connect()
+            self.assertIsNone(socket.broadcaster_subscription_client)
+
+    def test_malformed_broadcaster_grant_does_not_configure_eventsub(self):
+        for status in (None, [], {"connected": True, "user_id": "channel-1",
+                                  "scopes": "channel:read:redemptions"},
+                       {"connected": True, "user_id": "other", "scopes": [],
+                        "missing_required_scopes": []}):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as root:
+                oauth = FakeOAuth()
+                broadcaster = FakeOAuth()
+                broadcaster.store.status.return_value = status
+                socket = FakeSocket()
+                adapter = NativeTwitchProviderAdapter(
+                    data_dir=root, broadcaster_user_id="channel-1",
+                    on_event=lambda event: None, oauth_client=oauth,
+                    broadcaster_oauth_client=broadcaster, websocket_client=socket,
+                    chat_sender=Mock(),
+                )
+                adapter.connect()
+                self.assertIsNone(socket.broadcaster_subscription_client)
+
+
 class NativeTwitchBroadcasterGrantValidationTests(unittest.TestCase):
     def make_adapter(self, root, oauth):
         return NativeTwitchProviderAdapter(
