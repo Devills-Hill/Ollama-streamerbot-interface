@@ -2244,6 +2244,13 @@ class TwitchEventSubWebSocketClient:
                 "action": "Inspect the affected optional subscription errors and retry the unavailable subscriptions.",
                 "retry_in": None,
             }
+        elif state == "connected" and notification_metrics.get("storage_status") == "degraded":
+            connection_health = {
+                "status": "degraded",
+                "issue": "notification_history_storage_degraded",
+                "action": "Inspect the local EventSub connection-history storage path and permissions; notification delivery may continue, but recovery and deduplication history may not survive a restart.",
+                "retry_in": None,
+            }
         elif state == "connected" and notification_metrics.get("callback_errors", 0):
             connection_health = {
                 "status": "degraded",
