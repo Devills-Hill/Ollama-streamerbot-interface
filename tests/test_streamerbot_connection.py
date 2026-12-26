@@ -547,3 +547,51 @@ class StreamerBotInboundGenerationFenceTests(unittest.TestCase):
         socket.recv.side_effect = recv
         with self.assertRaisesRegex(ConnectionError, "connection changed"):
             connection._handshake_request({"request": "Subscribe"}, timeout=0.1)
+
+
+class StreamerBotPendingRequestGenerationTests(unittest.TestCase):
+    def test_current_socket_packet_cannot_complete_old_generation_waiter(self):
+        import threading
+
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        connection._socket = Mock()
+        connection._socket_generation = 12
+        waiter = {
+            "event": threading.Event(), "response": None, "completed": False,
+            "generation": 11,
+        }
+        connection._pending_requests["reused-id"] = waiter
+
+        connection._dispatch_packet(
+            {"id": "reused-id", "status": "ok"},
+            expected_generation=12,
+        )
+
+        self.assertFalse(waiter["event"].is_set())
+        self.assertFalse(waiter["completed"])
+        self.assertIsNone(waiter["response"])
+
+    def test_current_generation_waiter_completes_from_own_socket(self):
+        import threading
+
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        connection._socket = Mock()
+        connection._socket_generation = 12
+        waiter = {
+            "event": threading.Event(), "response": None, "completed": False,
+            "generation": 12,
+        }
+        connection._pending_requests["request-id"] = waiter
+
+        connection._dispatch_packet(
+            {"id": "request-id", "status": "ok"},
+            expected_generation=12,
+        )
+
+        self.assertTrue(waiter["event"].is_set())
+        self.assertTrue(waiter["completed"])
+        self.assertEqual(waiter["response"]["status"], "ok")
