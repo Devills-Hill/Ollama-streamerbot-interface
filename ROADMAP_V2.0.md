@@ -6244,3 +6244,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Worker health integrated into command/redeem readiness
 - Per-profile readiness now reports degraded dispatch worker health and observed worker exceptions using bounded aggregate counters only. Malformed or unavailable worker metrics fail closed to an attention warning. Added focused helper regressions; tests not executed.
+
+
+## 2026-12-26 — Twitch redemption delivery admission reliability
+- Native Twitch redemption deliveries are now recorded for deduplication only after the runtime callback successfully admits them. A failed callback leaves the EventSub delivery retryable, preventing queue/admission failures from permanently consuming redemption notifications. Delivery admission is serialized to prevent concurrent duplicate frames racing through the callback. Added focused regression coverage; tests not executed.
