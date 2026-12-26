@@ -2637,6 +2637,22 @@ class TwitchEventSubBlockedSocketCloseTests(unittest.TestCase):
 
 
 class TwitchEventSubWorkerStartupTests(unittest.TestCase):
+    def test_worker_thread_construction_failure_restores_stopped_state(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        with unittest.mock.patch(
+                "twitch_eventsub.threading.Thread",
+                side_effect=RuntimeError("thread construction failed")):
+            with self.assertRaisesRegex(RuntimeError, "thread construction failed"):
+                client.start()
+        self.assertEqual(client.state, "stopped")
+        self.assertIsNone(client._thread)
+        self.assertTrue(client._stop.is_set())
+        self.assertEqual(client._last_error, "ThreadCreateError")
+
     def test_worker_thread_start_failure_restores_stopped_state(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
