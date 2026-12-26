@@ -9,6 +9,8 @@ from provider_contracts import NormalizedEvent
 MAX_OBS_FLAT_FIELDS = 256
 MAX_OBS_FLAT_DEPTH = 8
 MAX_OBS_FLAT_TEXT = 4096
+MAX_OBS_SOURCE_ENTRIES = 512
+MAX_OBS_PROPERTY_PATH = 256
 
 
 def _safe_text(value: Any, label: str, *, optional: bool = True) -> str | None:
@@ -26,21 +28,31 @@ def flatten_obs_event_data(value: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise ValueError("OBS event data must be an object.")
     flattened: dict[str, Any] = {}
-    pending: list[tuple[Any, Any, int]] = [(key, item, 1) for key, item in reversed(list(value.items()))]
+    pending: list[tuple[str, Any, int]] = []
+    scanned_entries = 0
+
+    def enqueue(mapping: Mapping[str, Any], prefix: str, depth: int) -> None:
+        nonlocal scanned_entries
+        items: list[tuple[str, Any, int]] = []
+        for child_key, child_value in mapping.items():
+            scanned_entries += 1
+            if scanned_entries > MAX_OBS_SOURCE_ENTRIES:
+                raise ValueError("OBS event contains too many source properties.")
+            child = _safe_text(child_key, "event field name", optional=False)
+            path = f"{prefix}.{child}" if prefix else child
+            if len(path) > MAX_OBS_PROPERTY_PATH:
+                raise ValueError("OBS event property path is too long.")
+            items.append((path, child_value, depth))
+        pending.extend(reversed(items))
+
+    enqueue(value, "", 1)
     while pending:
         key, item, depth = pending.pop()
-        key = _safe_text(key, "event field name", optional=False)
         if depth > MAX_OBS_FLAT_DEPTH:
             raise ValueError("OBS event data nesting is too deep to flatten.")
         if isinstance(item, Mapping):
-            for child_key, child_value in reversed(list(item.items())):
-                child = _safe_text(child_key, "event field name", optional=False)
-                pending.append((f"{key}.{child}", child_value, depth + 1))
+            enqueue(item, key, depth + 1)
             continue
-        if isinstance(item, (list, tuple)):
-            # Arrays remain structured values; NormalizedEvent applies its own
-            # JSON node, depth and encoded-size checks.
-            pass
         if key in flattened:
             raise ValueError("OBS event flattening produced a duplicate field.")
         if len(flattened) >= MAX_OBS_FLAT_FIELDS:
