@@ -1144,3 +1144,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 **2026-12-26 EventSub clear-history contract:** Clearing imported recovery history affects browser-imported records only. Report the cleared count; if localStorage removal fails, warn that records may return after reload. Never imply live server history was deleted.
+
+
+**2026-12-26 EventSub export contract:** CSV and JSON must serialize the same active filtered entries. Export metadata and filenames identify session/lifetime scope, live/imported source, date range and outcome filter; dashboard announces exported format and record count using an accessible status region.
