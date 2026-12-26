@@ -5765,3 +5765,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — EventSub close failure result accuracy
 - Socket retirement now distinguishes a terminated close worker from a successfully closed socket. A `close()` exception retains ownership and correctly returns failure, allowing shutdown to retry instead of reporting false success.
 - Added a regression covering failed close, safe diagnostics, and successful retry. Tests not run.
+
+
+## 2026-12-26 — Native dispatch worker construction rollback
+- Command/redeem worker startup now handles `Thread` construction failure separately from `Thread.start()` failure. It restores the stopped signal/state, clears handler references and worker inventory, and remains restartable.
+- Added regression coverage for rollback and a successful subsequent start. Tests not run.
