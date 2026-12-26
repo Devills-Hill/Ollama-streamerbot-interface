@@ -614,6 +614,7 @@ class ProviderRegistry:
                 raw = reader() if callable(reader) else None
                 if isinstance(raw, dict):
                     state, last_run, result = raw.get("state"), raw.get("last_run"), raw.get("last_result")
+                    last_successful_run = raw.get("last_successful_run")
                     valid_time = last_run is None
                     if isinstance(last_run, str) and len(last_run) <= 64:
                         try:
@@ -622,6 +623,13 @@ class ProviderRegistry:
                             valid_time = parsed.tzinfo is not None and parsed.utcoffset() is not None
                         except ValueError:
                             valid_time = False
+                    valid_success_time = last_successful_run is None
+                    if isinstance(last_successful_run, str) and len(last_successful_run) <= 64:
+                        try:
+                            parsed_success = datetime.fromisoformat(last_successful_run.replace("Z", "+00:00"))
+                            valid_success_time = parsed_success.tzinfo is not None and parsed_success.utcoffset() is not None
+                        except ValueError:
+                            valid_success_time = False
                     safe_result = None
                     if isinstance(result, dict):
                         if set(result) == {"error"} and result.get("error") in {"PermissionError", "RuntimeError", "ValueError", "TimeoutError"}:
@@ -631,8 +639,8 @@ class ProviderRegistry:
                             counts = [result.get(key, 0) for key in keys]
                             if all(type(value) is int and 0 <= value <= 50 for value in counts):
                                 safe_result = dict(zip(keys, counts))
-                    if state in {"stopped", "waiting", "healthy", "degraded"} and valid_time and (result is None or safe_result is not None):
-                        redemption_detail = {"state": state, "last_run": last_run, "last_result": safe_result}
+                    if state in {"stopped", "waiting", "healthy", "degraded"} and valid_time and valid_success_time and (result is None or safe_result is not None):
+                        redemption_detail = {"state": state, "last_run": last_run, "last_successful_run": last_successful_run, "last_result": safe_result}
             except BaseException:
                 redemption_detail = None
             # Diagnostics may execute provider code and race with disconnect or
