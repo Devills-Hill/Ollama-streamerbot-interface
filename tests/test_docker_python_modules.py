@@ -268,7 +268,7 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             root = Path(temporary)
             (root / "Dockerfile").write_text(
                 "FROM python:3.12-slim\n"
-                "COPY webapp.py [a,b]elper.py /app/\n",
+                "COPY webapp.py [h,a]elper.py /app/\n",
                 encoding="utf-8",
             )
             (root / "webapp.py").write_text("import helper\n", encoding="utf-8")
