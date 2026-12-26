@@ -46,6 +46,14 @@ def _moderation_access_token(oauth_client) -> str | None:
     return token if isinstance(token, str) and token.strip() else None
 
 
+def _close_response(response) -> None:
+    """Best-effort cleanup must not mask a classified moderation outcome."""
+    try:
+        response.close()
+    except Exception:
+        pass
+
+
 def _read_bounded_acknowledgement(response) -> bytes:
     """Consume no more than the acknowledgement limit plus one byte."""
     body = bytearray()
@@ -136,7 +144,7 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Twitch moderation outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the moderation request.")
         finally:
-            response.close()
+            _close_response(response)
 
 
     def ban_user(self, user_id: str, reason: str = "") -> DeliveryResult:
