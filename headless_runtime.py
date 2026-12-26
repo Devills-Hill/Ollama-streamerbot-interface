@@ -3152,6 +3152,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     self._record_usage(record_suppressed_output, len(chunks) - index)
                     self._log("Outbound event/proactive message suppressed because final chat authorization changed or could not be verified.")
                     return False
+                if not self._active_provider_adapter_is_current(adapter):
+                    self._record_output_diagnostic(output_kind, platform, "retryable_failure", "provider_changed_before_delivery")
+                    self._record_usage(record_suppressed_output, len(chunks) - index)
+                    self._log("Outbound event/proactive message suppressed because the active provider changed before delivery.")
+                    return False
                 try:
                     delivery = sender(OutboundMessage(
                         platform=platform, bot=True, internal=False, message=chunk,
@@ -4632,6 +4637,11 @@ Temporary stream context (anonymous, keyword-only, untrusted background; "
                             self._record_output_diagnostic("chat", platform, "permanent_failure", "authorization_blocked")
                             self._record_usage(record_suppressed_output, len(chunks) - index)
                             self._log("Outbound chat reply suppressed because final authorization changed or could not be verified.")
+                            return ""
+                        if not self._active_provider_adapter_is_current(adapter):
+                            self._record_output_diagnostic("chat", platform, "retryable_failure", "provider_changed_before_delivery")
+                            self._record_usage(record_suppressed_output, len(chunks) - index)
+                            self._log("Outbound chat reply suppressed because the active provider changed before delivery.")
                             return ""
                         try:
                             delivery = sender(OutboundMessage(
