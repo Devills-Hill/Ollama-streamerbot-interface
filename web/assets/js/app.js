@@ -1183,6 +1183,17 @@ function renderNativeTwitchEventSub(runtime){
    trend.textContent="Trend · comparison available after more than 10 recovery outcomes.";
   }
   const entries=(rangeCutoff===null?recoveryHistory:recoveryHistory.filter(item=>{const timestamp=Number(item?.recorded_at)>0?Number(item.recorded_at)*1000:Number(item?.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;})).filter(item=>filter==="all"||item?.result===filter).slice().reverse();
+  const individualPreviousPeriods=new Map();
+  if(rangeMs!==null){
+   const periodStart=Date.now()-rangeMs,previousStart=periodStart-rangeMs;
+   allOutcomes.forEach(item=>{
+    const timestamp=Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null;
+    if(timestamp===null||timestamp<previousStart||timestamp>=periodStart||typeof item.family!=="string"||typeof item.event_type!=="string")return;
+    const key=item.family+" / "+item.event_type;
+    if(!individualPreviousPeriods.has(key))individualPreviousPeriods.set(key,[]);
+    individualPreviousPeriods.get(key).push(item);
+   });
+  }
   const familyHistory=new Map(),eventHistory=new Map();
   validOutcomes.forEach(item=>{
    if(typeof item.family!=="string"||!item.family||typeof item.event_type!=="string"||!item.event_type)return;
@@ -1255,7 +1266,16 @@ function renderNativeTwitchEventSub(runtime){
     const line=document.createElement("li");
     const recordedAt=Number(item.recorded_at);const timestamp=recordedAt>0?new Date(recordedAt*1000).toLocaleString():(Number(item.at)>0?new Date(Number(item.at)*1000).toLocaleTimeString():"time unavailable");
     const duration=Number(item.duration_ms);
-    line.textContent=(item.family||"unknown")+" / "+(item.event_type||"unknown")+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+(Number(item.session_generation)>0?" · session #"+Number(item.session_generation):"")+(Number.isFinite(duration)&&duration>=0?" · "+formatDuration(duration):"")+" · "+timestamp+(item.reason?" · "+item.reason:"");
+    const eventKey=(item.family||"unknown")+" / "+(item.event_type||"unknown");
+    const previousEvents=individualPreviousPeriods.get(eventKey)||[];
+    const previousRate=previousEvents.length?previousEvents.filter(entry=>entry.result==="recovered").length/previousEvents.length*100:null;
+    const currentEvents=validOutcomes.filter(entry=>entry.family===item.family&&entry.event_type===item.event_type);
+    const currentRate=currentEvents.length?currentEvents.filter(entry=>entry.result==="recovered").length/currentEvents.length*100:null;
+    const rateContext=rangeMs!==null?(previousEvents.length?" · period "+currentEvents.length+" vs "+previousEvents.length+" attempts · success "+(currentRate-previousRate>0?"+":"")+(currentRate-previousRate).toFixed(1)+"pp":" · no previous-period event data"):"";
+    const previousDurations=previousEvents.map(entry=>Number(entry.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);
+    const currentDurations=currentEvents.map(entry=>Number(entry.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);
+    const durationContext=previousDurations.length&&currentDurations.length?" · avg duration "+formatDuration(currentDurations.reduce((sum,value)=>sum+value,0)/currentDurations.length)+" vs "+formatDuration(previousDurations.reduce((sum,value)=>sum+value,0)/previousDurations.length):"";
+    line.textContent=eventKey+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+(Number(item.session_generation)>0?" · session #"+Number(item.session_generation):"")+(Number.isFinite(duration)&&duration>=0?" · "+formatDuration(duration):"")+" · "+timestamp+rateContext+durationContext+(item.reason?" · "+item.reason:"");
     list.appendChild(line);
    });
    content.appendChild(list);
