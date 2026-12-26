@@ -1236,7 +1236,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             broadcaster_id = adapter.identity.account_id
             threading.Thread(
                 target=self._reconcile_native_twitch_stream_state,
-                args=(generation, broadcaster_id),
+                args=(generation, broadcaster_id, adapter),
                 name="native-twitch-stream-reconcile",
                 daemon=True,
             ).start()
@@ -1245,10 +1245,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             self._log("Native Twitch: " + detail[:160])
 
     def _reconcile_native_twitch_stream_state(self, connection_generation: int,
-                                             broadcaster_id: str) -> None:
+                                             broadcaster_id: str, adapter=None) -> None:
         """Reconcile the current stream after EventSub connects, without blocking it."""
         with self._lock:
             if (connection_generation != self._connection_generation
+                    or (adapter is not None and self.native_twitch_adapter is not adapter)
                     or not self.connected.is_set() or self.stop_event.is_set()):
                 return
             revision = self._stream_state_revision
@@ -1266,6 +1267,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return
         with self._lock:
             if (connection_generation != self._connection_generation
+                    or (adapter is not None and self.native_twitch_adapter is not adapter)
                     or revision != self._stream_state_revision
                     or not self.connected.is_set() or self.stop_event.is_set()):
                 return
