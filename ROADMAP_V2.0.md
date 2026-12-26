@@ -1,3 +1,7 @@
+## 2026-12-26 — Fail closed on dispatch envelope snapshot errors
+- Bounded dispatch queue now rejects payloads whose defensive deep-copy snapshot fails, without recording the delivery ID or leaving a durable dedupe claim stranded. Corrected retries can be admitted normally.
+- Added a focused regression for snapshot failure, clean queue/dedupe state and successful retry. Tests not run.
+
 ## 2026-12-26 — Make EventSub retirement results reflect completed cleanup
 - Socket retirement now returns the bounded close operation's actual completion result. Concurrent duplicate retirement attempts correctly report that they did not perform/complete the close.
 - Added a focused concurrent-retirement regression proving one close and truthful caller results. Tests not run.
