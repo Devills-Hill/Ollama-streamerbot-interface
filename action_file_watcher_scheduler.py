@@ -299,10 +299,22 @@ class NativeActionFileWatcherScheduler:
             if not isinstance(record, dict) or frozenset(record) not in {frozenset(allowed), frozenset(allowed - {"reviewed_at_ns"})}:
                 raise ValueError("Watcher delivery outbox record schema is invalid.")
             record.setdefault("reviewed_at_ns", None)
+            text_fields = ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type")
+            safe_text = all(
+                isinstance(record[key], str) and 0 < len(record[key]) <= 4096
+                and not any(ord(char) < 32 or ord(char) == 127
+                            or 0xD800 <= ord(char) <= 0xDFFF for char in record[key])
+                for key in text_fields
+            )
+            event_changes = {
+                "file.folder.changed": "Changed", "file.folder.created": "Created",
+                "file.folder.deleted": "Deleted", "file.folder.renamed": "Renamed",
+            }
             if (not isinstance(record["event_id"], str)
                     or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", record["event_id"])
-                    or any(not isinstance(record[key], str) or not record[key] or len(record[key]) > 4096
-                           for key in ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type"))
+                    or not safe_text
+                    or record["event_type"] not in event_changes
+                    or record["change_type"] != event_changes.get(record["event_type"])
                     or not isinstance(record["status"], str)
                     or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
                     or (record["job_id"] is not None and
@@ -430,10 +442,22 @@ class NativeActionFileWatcherScheduler:
                     or frozenset(record) not in {frozenset(allowed), frozenset(allowed - {"reviewed_at_ns"})}):
                 raise ValueError("Watcher outbox export record schema is invalid.")
             reviewed_at = record.get("reviewed_at_ns")
+            text_fields = ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type")
+            safe_text = all(
+                isinstance(record[key], str) and 0 < len(record[key]) <= 4096
+                and not any(ord(char) < 32 or ord(char) == 127
+                            or 0xD800 <= ord(char) <= 0xDFFF for char in record[key])
+                for key in text_fields
+            )
+            event_changes = {
+                "file.folder.changed": "Changed", "file.folder.created": "Created",
+                "file.folder.deleted": "Deleted", "file.folder.renamed": "Renamed",
+            }
             if (not isinstance(record["event_id"], str)
                     or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", record["event_id"])
-                    or any(not isinstance(record[key], str) or not record[key] or len(record[key]) > 4096
-                           for key in ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type"))
+                    or not safe_text
+                    or record["event_type"] not in event_changes
+                    or record["change_type"] != event_changes.get(record["event_type"])
                     or not isinstance(record["status"], str)
                     or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
                     or (record["job_id"] is not None and
