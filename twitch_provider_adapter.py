@@ -289,6 +289,7 @@ class NativeTwitchProviderAdapter:
             raise ValueError("Redemption reconciliation interval must be 30 to 86400 seconds.")
         self._redemption_reconcile_interval = redemption_reconcile_interval
         self._redemption_reconcile_cursor = 0
+        self._redemption_reconcile_status_cursor = 0
         self._redemption_reconcile_item_cursors: dict[str, int] = {}
         self._redemption_reconcile_stop = threading.Event()
         self._redemption_reconcile_thread = None
@@ -949,7 +950,18 @@ class NativeTwitchProviderAdapter:
         result = {"checked": 0, "reconciled": 0, "unchanged": 0, "missing": 0}
         for reward_id, redemption_ids in grouped.items():
             batch = redemption_ids[:batch_size]
-            params = [("broadcaster_id", self.broadcaster_user_id), ("reward_id", reward_id)]
+            # Helix requires an explicit status filter. Rotate across terminal and
+            # pending states while keeping each pass to one bounded API request.
+            query_statuses = ("FULFILLED", "CANCELED", "UNFULFILLED")
+            query_status = query_statuses[
+                self._redemption_reconcile_status_cursor % len(query_statuses)
+            ]
+            self._redemption_reconcile_status_cursor += 1
+            params = [
+                ("broadcaster_id", self.broadcaster_user_id),
+                ("reward_id", reward_id),
+                ("status", query_status),
+            ]
             params.extend(("id", redemption_id) for redemption_id in batch)
             try:
                 response = requests.get(
@@ -995,7 +1007,7 @@ class NativeTwitchProviderAdapter:
                 if (redemption_id not in batch or redemption_id in found
                         or not isinstance(reward, dict) or reward.get("id") != reward_id
                         or not isinstance(status, str)
-                        or status not in {"unfulfilled", "fulfilled", "canceled"}):
+                        or status != query_status.lower()):
                     raise RuntimeError("Twitch returned mismatched redemption identity or status.")
                 found.add(redemption_id)
                 applied = self._redemption_status_store.reconcile_status(
