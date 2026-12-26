@@ -663,7 +663,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         try:
             callback(self.data_dir, *args, **kwargs)
         except BaseException:
-            self._log("Usage analytics update failed; runtime operation continues.")
+            # Do not log through user callbacks here: analytics must remain
+            # completely non-authoritative, even if logging hooks are broken.
+            return
 
     def _llama_inference(self, *args: Any, analytics_kind: str = "chat", **kwargs: Any) -> dict:
         started = time.monotonic()
