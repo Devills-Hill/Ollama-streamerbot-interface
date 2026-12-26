@@ -1,3 +1,6 @@
+## 2026-12-26 — Twitch recovery session-generation fencing
+- Required-chat recovery now captures its EventSub session ID and generation before reconciliation and rechecks ownership before applying either success or failure state. Results from a retired session are discarded, preventing stale provider responses from changing the replacement session's subscription health or retry history. Added a focused stale-session concurrency regression test. Tests not run.
+
 ## 2026-12-26 — Required-chat recovery single-flight
 - Required Twitch chat recovery now claims a `running` state under the status lock before provider reconciliation. A concurrent manual retry is rejected as already in progress instead of replacing the active attempt and corrupting its retry accounting. Added a focused concurrency regression test. Tests not run.
 
