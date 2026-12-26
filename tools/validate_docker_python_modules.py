@@ -13,7 +13,7 @@ import shlex
 
 
 def _docker_copy_sources(dockerfile: Path) -> set[str]:
-    """Collect normalized local COPY source paths; '.' represents the whole context."""
+    """Collect normalized local COPY/ADD source paths; '.' represents the whole context."""
     text = dockerfile.read_text(encoding="utf-8")
     logical_lines: list[str] = []
     pending = ""
@@ -47,14 +47,14 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
                 parsed_operands = json.loads(argument_text[json_start:])
             except (TypeError, ValueError):
                 # A '[' can begin a valid shell-form glob (for example
-                # [h]elper.py), so a failed JSON parse must not discard COPY.
+                # [h]elper.py), so a failed JSON parse must not discard the instruction.
                 parsed_operands = None
             else:
                 if not isinstance(parsed_operands, list) or len(parsed_operands) < 2 or any(
                     not isinstance(item, str) for item in parsed_operands
                 ):
                     continue
-                # JSON-form COPY options are the prefix before the array.
+                # JSON-form instruction options are the prefix before the array.
                 if any(token == "--from" or token.startswith("--from=") for token in flags):
                     continue
                 json_operands = parsed_operands
@@ -66,7 +66,7 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
                 tokens = shlex.split(argument_text, comments=True)
             except ValueError:
                 continue
-            # Docker COPY options are a prefix, not arbitrary tokens to remove
+            # Docker instruction options are a prefix, not arbitrary tokens to remove
             # from the operand list. Preserve legitimate source names beginning
             # with "--" after the option prefix has ended.
             option_index = 0
