@@ -5459,3 +5459,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Strict OBS property-path segments
 - Tightened OBS property validation: dotted paths now require non-empty ASCII segments, each limited to 64 characters, with a 128-character total cap. This prevents ambiguous empty path components and oversized nested names in both event and vendor Action data.
 - Added regression cases for leading/trailing dots, repeated dots and oversized segments. Tests not run.
+
+
+## 2026-12-26 — Bounded OBS property projection work
+- OBS event and vendor mapping projection now examines at most 512 source entries per map, in addition to the 128 accepted-property cap. This bounds CPU work even when provider payloads contain very large numbers of invalid keys.
+- Added regression coverage confirming properties beyond the scan budget are not projected. Tests not run.
