@@ -2013,6 +2013,14 @@ class TwitchEventSubWebSocketClient:
                     self.required_subscription_status = {
                         "status": "unavailable", "reason": reason,
                     }
+                    # Beta maintenance is temporary; permission/configuration
+                    # revocations remain operator-driven to avoid retry storms.
+                    if status == "beta_maintenance":
+                        self._required_chat_retry_state = {
+                            "attempts": 0, "next_retry_at": self._clock() + 30.0,
+                            "status": "scheduled",
+                        }
+                        self._optional_retry_wakeup.set()
                 else:
                     current_family = self.optional_subscription_status.get(family, {})
                     event_states = (
@@ -2394,9 +2402,11 @@ class TwitchEventSubWebSocketClient:
                 self._required_chat_retry_state = {
                     "attempts": 0, "next_retry_at": 0.0, "status": "idle",
                 }
-        except (TwitchEventSubAuthenticationError, TwitchEventSubShutdownError, TwitchEventSubTransientError):
+        except (TwitchEventSubAuthenticationError, TwitchEventSubShutdownError):
             raise
         except Exception as exc:
+            # Provider timeouts, rate limits and temporary Helix failures are
+            # isolated to this contract; do not tear down the healthy socket.
             attempts = min(5, int(retry.get("attempts", 0)) + 1)
             delay = min(30.0 * (2 ** attempts), 900.0)
             with self._status_lock:
