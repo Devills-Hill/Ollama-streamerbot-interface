@@ -361,6 +361,22 @@ class TwitchEventSubTests(unittest.TestCase):
         self.assertEqual((session_id, timeout), ("replacement-session", 30))
         self.assertEqual(client._last_activity, 250.0)
 
+    def test_replacement_reconnect_signal_is_preserved_before_welcome(self):
+        reconnect_url = "wss://eventsub.wss.twitch.tv/ws?reconnect=next"
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+            clock=lambda: 100.0, sleeper=lambda _delay: None,
+        )
+        reads = iter([{
+            "metadata": {"message_type": "session_reconnect"},
+            "payload": {"session": {"reconnect_url": reconnect_url}},
+        }])
+        client._read_json = lambda _sock: next(reads)
+        with self.assertRaises(_ReconnectRequested) as raised:
+            client._welcome(object(), deadline_seconds=24.0)
+        self.assertEqual(raised.exception.url, reconnect_url)
+
     def test_malformed_old_session_frame_does_not_abort_replacement_welcome(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",

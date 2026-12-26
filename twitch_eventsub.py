@@ -1516,6 +1516,12 @@ class TwitchEventSubWebSocketClient:
             frame = self._read_json(sock)
             if frame is not None:
                 kind = frame["metadata"]["message_type"]
+                if kind == "session_reconnect":
+                    # A replacement transport can itself be retired before it
+                    # welcomes. Preserve that protocol handoff signal so the
+                    # worker follows the newest reconnect URL instead of
+                    # discarding it as a generic failed welcome.
+                    self._handle_frame(frame)
                 if kind != "session_welcome":
                     raise TwitchEventSubError("Twitch did not send a welcome message first.")
                 session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
