@@ -1904,7 +1904,17 @@ class TwitchEventSubWebSocketClient:
                 target=self._run, args=(on_status,), name="twitch-eventsub", daemon=True
             )
             self._thread = thread
-            thread.start()
+            try:
+                thread.start()
+            except BaseException:
+                # A failed Thread.start() never entered _run(), so no worker
+                # exists to publish the normal stopped transition.
+                self._thread = None
+                self._stop.set()
+                with self._state_lock:
+                    self._state = "stopped"
+                    self._last_error = "ThreadStartError"
+                raise
             return True
 
     def stop(self, timeout=5):
