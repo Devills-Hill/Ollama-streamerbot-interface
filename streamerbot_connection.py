@@ -108,7 +108,9 @@ class StreamerBotConnection:
         self._notify(self.on_log, message)
 
     def _status(self, status: str, callback: Callable[[str], None] | None = None) -> None:
-        self._notify(callback or self.on_status, status)
+        self._notify(self.on_status, status)
+        if callback is not None and callback is not self.on_status:
+            self._notify(callback, status)
 
     def _event(self, event: dict[str, Any]) -> None:
         self._notify(self.on_event, event)
