@@ -65,6 +65,20 @@ class _AnchorStoreLock:
                     os.fsync(fd)
                 os.lseek(fd, 0, os.SEEK_SET)
                 msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+
+            # Confirm the pathname still identifies the locked inode after
+            # acquiring the OS lock. A replaced/unlinked lock path would split
+            # cooperating processes across different lock objects.
+            opened = os.fstat(fd)
+            current = self.path.lstat()
+            if (not stat.S_ISREG(current.st_mode)
+                    or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino)
+                    or opened.st_nlink != 1 or current.st_nlink != 1
+                    or (os.name == "posix" and
+                        (opened.st_uid != os.geteuid() or current.st_uid != os.geteuid()
+                         or stat.S_IMODE(opened.st_mode) & 0o077
+                         or stat.S_IMODE(current.st_mode) & 0o077))):
+                raise OSError("Recovery checkpoint anchor lock path changed while acquiring the lock.")
             self._local.fd = fd
             self._local.depth = 1
             return self
