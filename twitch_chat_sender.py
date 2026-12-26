@@ -145,6 +145,13 @@ class TwitchChatSender:
             # The send may have succeeded; never retry an ambiguous acknowledgement automatically.
             return DeliveryResult("twitch", "twitch", "unknown",
                                   detail="Twitch chat acknowledgement was interrupted; delivery outcome is unknown.")
+        except Exception:
+            # Custom response objects and adapters can fail outside requests'
+            # exception hierarchy while exposing status/body data. The POST
+            # already began, so the acknowledgement is ambiguous and unsafe
+            # to retry. Keep this boundary sanitized like transport failures.
+            return DeliveryResult("twitch", "twitch", "unknown",
+                                  detail="Twitch chat acknowledgement could not be read; delivery outcome is unknown.")
         finally:
             # Response cleanup is best-effort. A close failure after Twitch has
             # acknowledged a send must not replace the delivery result and make
