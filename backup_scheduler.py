@@ -170,25 +170,88 @@ def _reject_json_constant(value: str):
 
 
 def _read_schedule(path: Path) -> dict:
+    required_dirfd = (os.open, os.stat)
+    if any(operation not in os.supports_dir_fd for operation in required_dirfd):
+        raise RuntimeError("Backup schedule storage requires descriptor-relative filesystem operations.")
+    directory_flags = (
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    )
     try:
-        flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
-                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
-        descriptor = os.open(path, flags)
-    except FileNotFoundError:
-        return dict(_DEFAULTS)
+        directory_fd = os.open(path.parent, directory_flags)
     except OSError as error:
-        raise ValueError("Backup schedule is unavailable or must not be a symbolic link.") from error
+        raise ValueError("Backup schedule parent must be a real directory.") from error
+    descriptor = -1
     try:
+        pinned = os.fstat(directory_fd)
+
+        def verify_parent() -> None:
+            named_parent = os.stat(path.parent, follow_symlinks=False)
+            if (not stat.S_ISDIR(named_parent.st_mode)
+                    or (pinned.st_dev, pinned.st_ino)
+                    != (named_parent.st_dev, named_parent.st_ino)):
+                raise ValueError("Backup schedule parent changed while reading.")
+
+        verify_parent()
+        try:
+            descriptor = os.open(
+                path.name,
+                os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+                dir_fd=directory_fd,
+            )
+        except FileNotFoundError:
+            verify_parent()
+            return dict(_DEFAULTS)
+        except OSError as error:
+            raise ValueError("Backup schedule is unavailable or must not be a symbolic link.") from error
         metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode):
-            raise ValueError("Backup schedule must be a regular file.")
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+            raise ValueError("Backup schedule must be a singly-linked regular file.")
         if metadata.st_size > 64 * 1024:
             raise ValueError("Backup schedule exceeds the maximum supported size.")
-        with os.fdopen(descriptor, "rb") as handle:
-            descriptor = -1
-            payload = handle.read(64 * 1024 + 1)
+        expected = (
+            metadata.st_dev, metadata.st_ino, metadata.st_size,
+            metadata.st_mtime_ns, metadata.st_ctime_ns,
+        )
+        try:
+            named = os.stat(path.name, dir_fd=directory_fd, follow_symlinks=False)
+        except OSError as error:
+            raise ValueError("Backup schedule changed while opening it.") from error
+        named_identity = (
+            named.st_dev, named.st_ino, named.st_size,
+            named.st_mtime_ns, named.st_ctime_ns,
+        )
+        if not stat.S_ISREG(named.st_mode) or named.st_nlink != 1 or named_identity != expected:
+            raise ValueError("Backup schedule entry does not match the opened file.")
+        chunks = []
+        remaining = 64 * 1024 + 1
+        while remaining:
+            chunk = os.read(descriptor, min(remaining, 8192))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        payload = b"".join(chunks)
         if len(payload) > 64 * 1024:
             raise ValueError("Backup schedule exceeds the maximum supported size.")
+        after = os.fstat(descriptor)
+        after_identity = (
+            after.st_dev, after.st_ino, after.st_size,
+            after.st_mtime_ns, after.st_ctime_ns,
+        )
+        try:
+            named_after = os.stat(path.name, dir_fd=directory_fd, follow_symlinks=False)
+        except OSError as error:
+            raise ValueError("Backup schedule entry changed while reading it.") from error
+        named_after_identity = (
+            named_after.st_dev, named_after.st_ino, named_after.st_size,
+            named_after.st_mtime_ns, named_after.st_ctime_ns,
+        )
+        verify_parent()
+        if (after_identity != expected or named_after_identity != expected
+                or not stat.S_ISREG(named_after.st_mode) or named_after.st_nlink != 1):
+            raise ValueError("Backup schedule changed while reading it.")
         stored = json.loads(
             payload.decode("utf-8"), object_pairs_hook=_unique_json_object,
             parse_constant=_reject_json_constant,
@@ -196,12 +259,12 @@ def _read_schedule(path: Path) -> dict:
     finally:
         if descriptor >= 0:
             os.close(descriptor)
+        os.close(directory_fd)
     if (not isinstance(stored, dict)
             or type(stored.get("schema_version")) is not int
             or stored.get("schema_version") != _SCHEMA_VERSION):
         raise ValueError("Backup schedule schema is invalid or unsupported.")
     return _clean({key: stored.get(key) for key in _DEFAULTS})
-
 
 def read_backup_schedule(data_dir: Path) -> dict:
     path = _path(data_dir)
