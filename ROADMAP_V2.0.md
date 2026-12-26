@@ -6364,3 +6364,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Native Twitch normalized-event intake now rechecks adapter ownership atomically after event mapping and immediately before queue admission, preventing callbacks from a replaced adapter from entering the active runtime queue.
 
 - Native Twitch runtime intake now fails closed when no active adapter owns the event, rather than accepting externally injected normalized events without an authenticated account scope.
+
+
+## 2026-12-26 — OBS native action lifecycle admission fence
+- OBS-triggered native Actions now pass through the same atomic runtime-generation admission boundary as Twitch-triggered Actions. A Stop/restart between callback acceptance and dispatch can no longer enqueue work from the retired generation. Added a focused race regression; tests added but not executed.
