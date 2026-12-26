@@ -716,6 +716,53 @@ def test_obs_event_transport_bounds_root_event_properties(monkeypatch):
 
 
 
+def test_obs_event_transport_bounds_nested_payloads_and_scalars(monkeypatch):
+    import pytest
+    import obs_event_client
+
+    invalid_payloads = [
+        {"nested": {"bad\\nkey": "value"}},
+        {"nested": [float("inf")]},
+        {"nested": [2 ** 60]},
+        {"nested": ["x" * 65537]},
+        {"nested": [{"value": 1}] * 513},
+        {"nested": [[[[[[[[[["too deep"]]]]]]]]]]},
+    ]
+    for event_data in invalid_payloads:
+        delivered = []
+        client = OBSWebSocketEventClient(
+            "localhost", 4455, "", connection_id="nested-payload",
+            on_event=delivered.append,
+        )
+        connection = object()
+        client._socket = connection
+        client._generation = 1
+        monkeypatch.setattr(obs_event_client, "_receive_json", lambda _connection, value=event_data: {
+            "op": 5,
+            "d": {"eventType": "SceneChanged", "eventIntent": 1, "eventData": value},
+        })
+        with pytest.raises(ValueError, match="invalid event envelope"):
+            client._read_events(connection, 1)
+        assert delivered == []
+
+    delivered = []
+    client = OBSWebSocketEventClient(
+        "localhost", 4455, "", connection_id="nested-payload-valid",
+        on_event=delivered.append,
+    )
+    connection = object()
+    client._socket = connection
+    client._generation = 1
+    monkeypatch.setattr(obs_event_client, "_receive_json", lambda _connection: {
+        "op": 5,
+        "d": {"eventType": "SceneChanged", "eventIntent": 1,
+              "eventData": {"sceneName": "Main", "nested": [True, None, 2, 1.5]}},
+    })
+    client._stop.set()
+    client._read_events(connection, 1)
+    assert delivered == []
+
+
 def test_obs_event_transport_rejects_malformed_event_identifiers(monkeypatch):
     import pytest
     import obs_event_client
