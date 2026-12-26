@@ -1243,6 +1243,7 @@ class TwitchEventSubSubscriptionClient:
         if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float))
                 or not 1 <= timeout_seconds <= 180):
             raise ValueError("EventSub reconciliation timeout is invalid.")
+        import json
         deadline = self._monotonic() + float(timeout_seconds)
         def check_shutdown():
             if should_stop is not None and should_stop():
@@ -1344,7 +1345,7 @@ class TwitchEventSubSubscriptionClient:
         final_plan = plan_subscription_reconciliation(desired, inventory, session_id=session_id)
         outcome_keys = {
             (item["type"], item["version"],
-             __import__("json").dumps(item["condition"], sort_keys=True, separators=(",", ":")))
+             json.dumps(item["condition"], sort_keys=True, separators=(",", ":")))
             for item in outcomes
         }
         for item in final_plan["missing"]:
