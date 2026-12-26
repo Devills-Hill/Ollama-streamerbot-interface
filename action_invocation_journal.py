@@ -1019,7 +1019,7 @@ class ActionInvocationJournal:
             selected = records[start:start + page_size]
             return {"status": "healthy", "revision": doc["revision"], "records": selected,
                     "page": page, "page_size": page_size, "total": total,
-                    "has_more": start + len(selected) < total, "truncated": total > 100,
+                    "has_more": start + len(selected) < total, "truncated": False,
                     "replayed": False}
 
     def acknowledge_interrupted_references(self, references: list[str]) -> dict[str, Any]:
