@@ -4819,3 +4819,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 EventSub reconciliation scope — implemented, untested:** desired and inventory conditions now validate nested `*_user_id` values as bounded decimal Twitch IDs. Current-session subscriptions outside desired type/condition families are explicitly reported as unrelated rather than silently omitted. Session IDs remain opaque bounded safe text.
 
+
+**2026-12-26 P1 EventSub create contract — implemented, untested:** subscription creation now validates the outgoing type/version/condition/transport envelope before network I/O, validates nested Twitch account IDs, and rejects malformed response subscription IDs or account conditions in addition to exact type/version/condition/session matching.
+
