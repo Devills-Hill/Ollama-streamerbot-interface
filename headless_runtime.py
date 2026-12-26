@@ -3048,6 +3048,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         settings = self.settings_provider()
         platform = str(settings.get("send_platform") or "twitch")
         if platform not in {"twitch", "youtube", "kick"}:
+            self._record_output_diagnostic(
+                output_kind, platform, "permanent_failure", "provider_unsupported",
+            )
             self._record_usage(record_delivery_failure, len(chunks))
             return False
 
