@@ -908,6 +908,104 @@ class NativeTwitchProviderAdapter:
             raise RuntimeError("Twitch follow timestamp has no timezone.")
         return {"user_id": user_id, "login": item["user_login"], "name": item["user_name"], "followed_at": followed_at}
 
+    def list_channel_point_rewards(self, *, force_refresh: bool = False) -> list[dict]:
+        """Return a bounded, minimized catalog of this broadcaster's custom rewards."""
+        if type(force_refresh) is not bool:
+            raise ValueError("force_refresh must be a boolean.")
+        oauth = self.broadcaster_oauth
+        grant = oauth.store.status() if oauth is not None else None
+        scopes = grant.get("scopes", []) if isinstance(grant, dict) else []
+        if (not isinstance(grant, dict) or grant.get("connected") is not True
+                or grant.get("user_id") != self.broadcaster_user_id
+                or not isinstance(scopes, list)
+                or any(not isinstance(scope, str) for scope in scopes)
+                or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
+            raise PermissionError("The broadcaster grant lacks channel-point reward-read authorization.")
+        with self._reward_catalog_lock:
+            if (not force_refresh and self._reward_catalog_cache
+                    and time.monotonic() - self._reward_catalog_cached_at < 60):
+                return [dict(item) for item in self._reward_catalog_cache]
+
+        rewards = []
+        cursor = None
+        seen_cursors = set()
+        for _page in range(10):
+            params = {"broadcaster_id": self.broadcaster_user_id, "first": 50}
+            if cursor is not None:
+                params["after"] = cursor
+            try:
+                response = requests.get(
+                    "https://api.twitch.tv/helix/channel_points/custom_rewards",
+                    params=params,
+                    headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                             "Client-Id": self.client_id},
+                    timeout=(5, 15), stream=True,
+                )
+            except requests.Timeout:
+                raise RuntimeError("Twitch reward catalog lookup timed out.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch reward catalog lookup could not reach the API.") from None
+            try:
+                if response.status_code == 401:
+                    raise PermissionError("Twitch rejected the broadcaster reward authorization.")
+                if response.status_code == 403:
+                    raise PermissionError("Twitch denied access to channel-point rewards.")
+                if response.status_code == 429:
+                    raise RuntimeError("Twitch reward catalog lookup is rate limited.")
+                if response.status_code >= 500:
+                    raise RuntimeError("Twitch reward service is temporarily unavailable.")
+                if response.status_code != 200:
+                    raise RuntimeError("Twitch rejected the reward catalog lookup.")
+                payload = read_bounded_json(response, max_bytes=512 * 1024)
+            except (ValueError, TypeError):
+                raise RuntimeError("Twitch reward catalog returned invalid or oversized data.") from None
+            except requests.RequestException:
+                raise RuntimeError("Twitch reward catalog response was interrupted.") from None
+            finally:
+                response.close()
+            records = payload.get("data") if isinstance(payload, dict) else None
+            pagination = payload.get("pagination") if isinstance(payload, dict) else None
+            if (not isinstance(records, list) or len(records) > 50
+                    or not isinstance(pagination, dict)):
+                raise RuntimeError("Twitch reward catalog response is invalid.")
+            for item in records:
+                if not isinstance(item, dict):
+                    raise RuntimeError("Twitch returned an invalid reward record.")
+                reward_id, title, cost = item.get("id"), item.get("title"), item.get("cost")
+                if (not isinstance(reward_id, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", reward_id) is None
+                        or not isinstance(title, str) or not 1 <= len(title) <= 45
+                        or any(ord(char) < 32 or 0x7f <= ord(char) <= 0x9f for char in title)
+                        or type(cost) is not int or not 1 <= cost <= 100000000
+                        or any(existing["id"] == reward_id for existing in rewards)):
+                    raise RuntimeError("Twitch returned an invalid or duplicate reward record.")
+                rewards.append({
+                    "id": reward_id, "title": title, "cost": cost,
+                    "is_enabled": item.get("is_enabled") is True,
+                    "is_paused": item.get("is_paused") is True,
+                    "is_user_input_required": item.get("is_user_input_required") is True,
+                    "is_limited": item.get("is_limited") is True,
+                    "remaining": item.get("remaining") if type(item.get("remaining")) is int
+                                 and 0 <= item["remaining"] <= 100000000 else None,
+                    "background_color": item.get("background_color")
+                        if isinstance(item.get("background_color"), str)
+                        and re.fullmatch(r"#[0-9A-Fa-f]{6}", item["background_color"]) else None,
+                })
+            next_cursor = pagination.get("cursor")
+            if next_cursor is None:
+                break
+            if (not isinstance(next_cursor, str) or not 1 <= len(next_cursor) <= 512
+                    or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)
+                    or next_cursor in seen_cursors):
+                raise RuntimeError("Twitch reward catalog pagination cursor is invalid.")
+            seen_cursors.add(next_cursor)
+            cursor = next_cursor
+        else:
+            raise RuntimeError("Twitch reward catalog exceeded the pagination safety limit.")
+        with self._reward_catalog_lock:
+            self._reward_catalog_cache = [dict(item) for item in rewards]
+            self._reward_catalog_cached_at = time.monotonic()
+        return [dict(item) for item in rewards]
+
     def reconcile_reward_redemptions(self, *, batch_size: int = 50) -> dict[str, int]:
         """Reconcile locally tracked redemption states against authoritative Twitch Helix data."""
         if type(batch_size) is not int or not 1 <= batch_size <= 50:
