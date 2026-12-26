@@ -6340,3 +6340,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Offline output settings revalidation
 - Offline Test Mode now revalidates the current settings through a fail-closed boundary before capturing output and before each remaining chunk. Raised or malformed settings-provider results suppress capture with a sanitized authorization diagnostic rather than escaping into the runtime worker. Added focused regression tests; not executed.
+
+
+## 2026-12-26 — Native Twitch lifecycle callback fencing
+- Lifecycle notifications now capture the adapter reference under the same runtime lock that accepts the connection generation/state transition. A delayed callback can no longer resolve a replacement adapter after acceptance and report old transport state against it. Added a focused adapter-replacement regression; tests not executed.
