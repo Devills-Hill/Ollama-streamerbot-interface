@@ -6185,3 +6185,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Native action group exports now enforce the same 2 MiB limit as the dashboard importer, and backend preview/import validation rejects oversized packages (including legacy packages) before action normalization and checksum work. Added focused regression coverage; tests not executed.
 
 - Follow-up: export size enforcement now measures the complete package including its SHA-256 integrity envelope, preventing boundary-sized exports that would be rejected by the importer. Added a precise boundary regression test; not executed.
+
+
+## 2026-12-26 — Action store backup size integrity
+- Backup export and restore validation now enforce the 40 MiB limit against the complete serialized backup, including its SHA-256 integrity envelope. Oversize failures retain a specific size-limit error rather than being reported as canonicalization failures. Added export, preview and restore boundary regression coverage; tests not executed.
