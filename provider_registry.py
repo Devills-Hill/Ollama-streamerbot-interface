@@ -511,22 +511,28 @@ class ProviderRegistry:
                     worker_alive = candidate.get("worker_alive")
                     registered = candidate.get("registered_socket_count")
                     pending = candidate.get("pending_socket_close_count")
+                    close_errors = candidate.get("socket_close_error_count")
+                    close_error = candidate.get("socket_close_error")
                     if (transport == "eventsub" and isinstance(state, str)
                             and state in {"connecting", "awaiting_welcome", "subscribing",
                                           "connected", "reconnecting", "stopping", "stopped",
                                           "authorization_revoked", "authorization_error",
                                           "unavailable", "unknown"}
-                            and shutdown_detail in {"socket_close_pending", "worker_stopping",
-                                                    "stopped", "none", "unknown"}
+                            and shutdown_detail in {"socket_close_pending", "socket_close_failed",
+                                                    "worker_stopping", "stopped", "none", "unknown"}
                             and type(worker_alive) is bool
                             and type(registered) is int and 0 <= registered <= 1024
-                            and type(pending) is int and 0 <= pending <= 1024):
+                            and type(pending) is int and 0 <= pending <= 1024
+                            and type(close_errors) is int and 0 <= close_errors <= 1024
+                            and isinstance(close_error, str) and len(close_error) <= 80):
                         detail = {
                             "transport": "eventsub",
                             "state": state,
                             "worker_alive": worker_alive,
                             "registered_socket_count": registered,
                             "pending_socket_close_count": pending,
+                            "socket_close_error_count": close_errors,
+                            "socket_close_error": close_error,
                             "shutdown_detail": shutdown_detail,
                         }
             # Diagnostics may execute provider code and race with disconnect or
