@@ -1,3 +1,6 @@
+## 2026-12-26 — Native sub-counter increment regression coverage
+- Added focused NativeActionService tests for channel resolution, ordinary increments, rollover transitions and published variables, plus fail-closed behavior when runtime safety is denied or channel identity is missing.
+- Tests added but not executed in this GitHub-only workflow.
 ## 2026-12-26 — Native sub-counter increment action
 - Registered `sub_counter.increment` as a first-class Native Action. It resolves broadcaster/channel scope from explicit configuration or event context, supports templated positive increments and rollover thresholds, rechecks runtime safety before mutation, and publishes updated count/rollover variables.
 - Generic EventSub deliveries still do not increment automatically; actions must explicitly opt in through their configured trigger and increment step.
