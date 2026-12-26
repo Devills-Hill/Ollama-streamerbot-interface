@@ -6000,3 +6000,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native Twitch follow-age quick-add parity — implemented, untested:** the Actions editor now creates `twitch.channel.follow_age` with a valid default target source, target variable and output prefix, while preserving an optional broadcaster ID from Step value. Also removed a duplicated latest-follower palette entry. Added a focused dashboard-editor regression. No tests, build, browser or live Twitch checks were run.
+
+
+**2026-12-26 Native Twitch user-profile quick-add schema parity — implemented, untested:** the dashboard quick-add now supplies a non-empty login default when Step value is blank, so a newly added profile lookup satisfies the strict exactly-one-login-or-user-ID schema instead of failing validation on save. Creators can replace the default with the intended Twitch login or numeric user ID. Added a focused editor regression. No tests, build, browser or live Twitch checks were run.
