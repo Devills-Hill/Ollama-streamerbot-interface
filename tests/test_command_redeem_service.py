@@ -1130,6 +1130,30 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(snapshot["profiles"][0]["profile_id"], "safe")
         self.assertEqual(snapshot["profiles"][0]["admitted"], 1)
 
+    def test_worker_health_recovers_after_classified_dispatch(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "worker-health-error", profile, {"kind": "command"}), (True, "queued"))
+        with patch.object(service.gate, "reserve",
+                           side_effect=RuntimeError("private detail")):
+            self.assertEqual(service.run_one(lambda _: None),
+                             (False, "dispatch_internal_error"))
+        failed = service.diagnostics_snapshot()
+        self.assertEqual(failed["worker_health"], "degraded")
+        self.assertEqual(failed["worker_error_count"], 1)
+
+        self.assertEqual(service.submit(
+            "worker-health-recovered", profile, {"kind": "command"}), (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: True),
+                         (True, "dispatched_to_handler"))
+        recovered = service.diagnostics_snapshot()
+        self.assertEqual(recovered["worker_health"], "healthy")
+        self.assertEqual(recovered["worker_error_count"], 1)
+        self.assertEqual(recovered["worker_last_error_type"],
+                         "DispatchProcessorError")
+        self.assertIsNotNone(recovered["worker_last_success_at"])
+
 if __name__ == "__main__":
     unittest.main()
 
