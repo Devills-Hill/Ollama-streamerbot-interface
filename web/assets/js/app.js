@@ -6122,6 +6122,16 @@ void initialiseDashboardAccess();
       readStepConfig=()=>{const result={name:name.value,scope:scope.value,persisted:persisted.checked,mode:mode.value};
        if(mode.value==="set"||value.value.trim())result.value=JSON.parse(value.value);
        return result};
+     }else if(step.type==="global.delete"){
+      const name=make("input");name.maxLength=64;name.value=step.config.name||"value";
+      const scope=make("select");[["global","Application global"],["user","User global"]].forEach(([v,t])=>{const o=make("option",t);o.value=v;scope.append(o)});scope.value=step.config.scope||"global";
+      const persisted=make("input");persisted.type="checkbox";persisted.checked=step.config.persisted!==false;
+      const found=make("input");found.maxLength=64;found.value=step.config.found_variable||"globalDeleted";
+      row.append(make("label","Global name"),name,make("label","Scope"),scope,
+       make("label","Persistent value (survives restart)"),persisted,
+       make("label","Optional found-result variable (blank disables)"),found);
+      const note=make("p","Deletes exactly one value from the selected scope. The found-result variable is true only when a value existed; successful deletion emits the global-variable-changed event. Persistent deletion is subject to runtime safety controls.");note.className="muted";row.append(note);
+      readStepConfig=()=>{const result={name:name.value,scope:scope.value,persisted:persisted.checked};if(found.value.trim())result.found_variable=found.value.trim();return result};
      }else if(step.type==="points.definition.create"){
       const id=make("input");id.maxLength=64;id.value=step.config.definition_id||"points";
       const name=make("input");name.maxLength=128;name.value=step.config.name||"Points";
