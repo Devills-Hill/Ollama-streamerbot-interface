@@ -1,3 +1,8 @@
+## 2026-12-26 — Paginated interrupted invocation review
+- Added bounded page/page-size pagination to the journal and service, with total count and `has_more`; all retained interrupted records can now be inspected rather than only the newest 100. Page size is capped at 100 and invalid page inputs fail closed.
+- Exposed pagination through the review API and added Previous/Next controls in the dashboard. Acknowledgements return to the current page; opaque references and no-replay semantics are unchanged.
+- Added journal and API regression coverage for multi-page traversal, uniqueness, page bounds and HTTP validation. Tests were not executed in this GitHub-only workflow.
+
 ## 2026-12-26 — Bounded review UX clarification
 - Clarified that the dashboard review endpoint intentionally shows only the newest 100 interrupted records; older records remain retained and are not implied to become visible by refreshing.
 
