@@ -14,13 +14,15 @@ function renderDispatchHealth(snapshot){
  const history=allowed(snapshot.history_status,["enabled","disabled","degraded"]);
  const dedupe=allowed(snapshot.dedupe_status,["healthy","degraded","disabled"]);
  const errors=count(snapshot.worker_error_count),depth=count(snapshot.queue_depth);
+ const profiles=Array.isArray(snapshot.profiles)?snapshot.profiles:[];
+ const blocked=profiles.reduce((total,item)=>total+(Number.isSafeInteger(item?.output_blocked)&&item.output_blocked>=0?item.output_blocked:0),0);
  const warnings=[];
  if(worker!=="running")warnings.push("workers "+worker);
  if(health!=="healthy")warnings.push("worker health "+health);
  if(history!=="enabled")warnings.push("history "+history);
  if(dedupe!=="healthy")warnings.push("dedupe "+dedupe);
  if(errors!=="0"&&errors!=="unknown")warnings.push(errors+" worker error(s)");
- node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+" pending · worker errors "+errors+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
+ node.textContent="Dispatch runtime: workers "+worker+" ("+health+") · queue "+depth+" pending · worker errors "+errors+" · output blocked "+blocked+" · history "+history+" · durable dedupe "+dedupe+(warnings.length?" · Attention: "+warnings.join(", "):" · operational dependencies available");
  node.dataset.health=warnings.length?"degraded":"healthy";
 }
 const api=window.api;
@@ -60,7 +62,7 @@ function renderList(){
   const readiness=profileReadiness.find(d=>d.kind===item.kind&&d.profile_id===item.id);
   const readinessLabel=readiness?" · readiness: "+readiness.status:"";
   const outcomeLabels={output_blocked:"Output blocked",dispatched_to_handler:"Dispatched",handler_failed:"Handler failed",rng_failed:"RNG failed",rng_unavailable:"RNG unavailable",suppressed:"Suppressed",queue_full:"Queue full",duplicate:"Duplicate",invalid_profile:"Invalid profile",unmatched_or_ambiguous:"Unmatched / ambiguous"};
-  const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+(outcomeLabels[diagnostic.last_outcome]||diagnostic.last_outcome):" · no runtime activity";
+  const diagnosticLabel=diagnostic?" · "+diagnostic.dispatched+" dispatched / "+(Number.isSafeInteger(diagnostic.output_blocked)?diagnostic.output_blocked:0)+" output blocked / "+diagnostic.suppressed+" suppressed / "+diagnostic.failed+" failed · last: "+(outcomeLabels[diagnostic.last_outcome]||diagnostic.last_outcome):" · no runtime activity";
   button.textContent=(item.kind==="command"?"COMMAND · ":"REDEEM · ")+item.name+" — "+(profile?(profile.enabled?"Enabled":"Disabled"):"Not configured")+readinessLabel+diagnosticLabel;
   button.onclick=()=>selectItem(item,profile);root.append(button);
   if(profile){
