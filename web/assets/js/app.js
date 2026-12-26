@@ -1025,7 +1025,7 @@ function renderNativeTwitchEventSub(runtime){
   }catch(_error){window._eventSubImportedRecoveryHistory=[];}
  }
  const importedRecoveryHistory=window._eventSubImportedRecoveryHistory;
- const recoveryHistory=liveRecoveryHistory.concat(importedRecoveryHistory).sort((a,b)=>{const time=item=>Number(item?.recorded_at)>0?Number(item.recorded_at):Number(item?.at)>0?Number(item.at):0;return time(a)-time(b);}).slice(-128);
+ const recoveryHistory=liveRecoveryHistory.map(item=>({...item,_history_source:"live"})).concat(importedRecoveryHistory.map(item=>({...item,_history_source:"imported"}))).sort((a,b)=>{const time=item=>Number(item?.recorded_at)>0?Number(item.recorded_at):Number(item?.at)>0?Number(item.at):0;return time(a)-time(b);}).slice(-128);
  const recoveryStreakTrend=entries=>{
   if(!entries.length)return null;
   const currentResult=entries[0].result;
@@ -1138,7 +1138,9 @@ function renderNativeTwitchEventSub(runtime){
   const rangeValue=["all","24h","7d","30d"].includes(window._eventSubHistoryRange)?window._eventSubHistoryRange:"all";
   const rangeMs=rangeValue==="24h"?86400000:rangeValue==="7d"?7*86400000:rangeValue==="30d"?30*86400000:null;
   const rangeCutoff=rangeMs===null?null:Date.now()-rangeMs;
-  const allOutcomes=recoveryHistory.filter(item=>item&&typeof item==="object"&&(item.result==="recovered"||item.result==="failed"));
+  const sourceValue=["all","live","imported"].includes(window._eventSubHistorySource)?window._eventSubHistorySource:"all";
+  const sourceHistory=recoveryHistory.filter(item=>sourceValue==="all"||(item._history_source||"live")===sourceValue);
+  const allOutcomes=sourceHistory.filter(item=>item&&typeof item==="object"&&(item.result==="recovered"||item.result==="failed"));
   const validOutcomes=rangeCutoff===null?allOutcomes:allOutcomes.filter(item=>{const timestamp=Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;});
   const recoveredCount=validOutcomes.filter(item=>item.result==="recovered").length;
   const failedCount=validOutcomes.length-recoveredCount;
@@ -1191,7 +1193,7 @@ function renderNativeTwitchEventSub(runtime){
   }else{
    trend.textContent="Trend · comparison available after more than 10 recovery outcomes.";
   }
-  const entries=(rangeCutoff===null?recoveryHistory:recoveryHistory.filter(item=>{const timestamp=Number(item?.recorded_at)>0?Number(item.recorded_at)*1000:Number(item?.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;})).filter(item=>filter==="all"||item?.result===filter).slice().reverse();
+  const entries=(rangeCutoff===null?sourceHistory:sourceHistory.filter(item=>{const timestamp=Number(item?.recorded_at)>0?Number(item.recorded_at)*1000:Number(item?.at)>0?Number(item.at)*1000:null;return timestamp!==null&&timestamp>=rangeCutoff;})).filter(item=>filter==="all"||item?.result===filter).slice().reverse();
   const individualPreviousPeriods=new Map();
   if(rangeMs!==null){
    const periodStart=Date.now()-rangeMs,previousStart=periodStart-rangeMs;
@@ -1262,7 +1264,15 @@ function renderNativeTwitchEventSub(runtime){
   [["all","All available"],["24h","Last 24 hours"],["7d","Last 7 days"],["30d","Last 30 days"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;rangeSelect.appendChild(option)});
   rangeSelect.value=rangeValue;rangeSelect.addEventListener("change",()=>{window._eventSubHistoryRange=rangeSelect.value;renderNativeTwitchEventSub(runtime)});
   rangeLabel.appendChild(rangeSelect);rangeControls.appendChild(rangeLabel);
-  content.append(rangeControls,summary,periodComparison,trend,streakTrend);
+  const sourceLabel=document.createElement("label");sourceLabel.textContent="Source ";
+  const sourceSelect=document.createElement("select");sourceSelect.setAttribute("aria-label","EventSub recovery history source");
+  [["all","Live + imported"],["live","Live server"],["imported","Imported only"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;sourceSelect.appendChild(option)});
+  sourceSelect.value=sourceValue;sourceSelect.addEventListener("change",()=>{window._eventSubHistorySource=sourceSelect.value;renderNativeTwitchEventSub(runtime)});
+  sourceLabel.appendChild(sourceSelect);rangeControls.appendChild(sourceLabel);
+  const provenanceSummary=document.createElement("p");provenanceSummary.className="muted";
+  const liveCount=recoveryHistory.filter(item=>item._history_source==="live").length,importedCount=recoveryHistory.filter(item=>item._history_source==="imported").length;
+  provenanceSummary.textContent="Available records · live "+liveCount+" · imported "+importedCount+" · showing "+sourceValue;
+  content.append(rangeControls,provenanceSummary,summary,periodComparison,trend,streakTrend);
   appendStreakBreakdown("Family streaks",familyHistory);
   appendStreakBreakdown("Event streaks",eventHistory);
   const exportControls=document.createElement("div");exportControls.className="row";exportControls.style.gap="8px";exportControls.style.flexWrap="wrap";
@@ -1343,7 +1353,8 @@ function renderNativeTwitchEventSub(runtime){
     const previousDurations=previousEvents.map(entry=>Number(entry.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);
     const currentDurations=currentEvents.map(entry=>Number(entry.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);
     const durationContext=previousDurations.length&&currentDurations.length?" · avg duration "+formatDuration(currentDurations.reduce((sum,value)=>sum+value,0)/currentDurations.length)+" vs "+formatDuration(previousDurations.reduce((sum,value)=>sum+value,0)/previousDurations.length):"";
-    line.textContent=eventKey+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+(Number(item.session_generation)>0?" · session #"+Number(item.session_generation):"")+(Number.isFinite(duration)&&duration>=0?" · "+formatDuration(duration):"")+" · "+timestamp+rateContext+durationContext+(item.reason?" · "+item.reason:"");
+    const provenance=item._history_source==="imported"?"Imported":"Live server";
+    line.textContent="["+provenance+"] "+eventKey+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+(Number(item.session_generation)>0?" · session #"+Number(item.session_generation):"")+(Number.isFinite(duration)&&duration>=0?" · "+formatDuration(duration):"")+" · "+timestamp+rateContext+durationContext+(item.reason?" · "+item.reason:"");
     list.appendChild(line);
    });
    content.appendChild(list);
