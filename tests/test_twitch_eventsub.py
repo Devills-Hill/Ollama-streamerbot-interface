@@ -2916,6 +2916,32 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertTrue(all(not worker.is_alive() for worker in workers))
             self.assertEqual(errors, [])
 
+    def test_concurrent_history_retry_ticks_claim_only_one_write(self):
+        import tempfile
+        import threading
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            client = self.make_client(history_path=Path(directory) / "eventsub-history.json")
+            client._connection_history_storage_dirty = True
+            barrier = threading.Barrier(6)
+            outcomes = []
+            calls = []
+            def persist():
+                calls.append(True)
+            def retry():
+                barrier.wait(timeout=1)
+                outcomes.append(client._retry_pending_connection_history(10.0))
+            with patch.object(client, "_persist_connection_history", side_effect=persist):
+                workers = [threading.Thread(target=retry) for _ in range(6)]
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join(timeout=2)
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(sum(outcomes), 1)
+
     def test_optional_recovery_archive_is_restored_from_durable_history(self):
         import json
         import tempfile
