@@ -7325,7 +7325,15 @@ Each component replacement is individually atomic with its own evidence preserva
   try{
    const history=JSON.parse(await file.text());
    const result=await api("/api/v1/actions/invocations/recovery-audit/checkpoint/history/verify",{method:"POST",body:JSON.stringify({history})});
-   if(status)status.textContent="Portable history verified · "+result.record_count+" entries · latest checkpoint sequence "+(result.latest_checkpoint_sequence??"none")+". Hash-chain integrity only; authenticity is not established and nothing was imported.";
+   const comparison=result.local_history_comparison||{};
+   const comparisonText={
+    matches_local_history:"export exactly matches local history",
+    portable_history_extends_local:"export contains a longer matching history prefix",
+    local_history_extends_portable:"local history contains a longer matching export prefix",
+    conflicting_history:"CONFLICT: portable and local history diverge; preserve both copies",
+    local_history_unavailable:"local history unavailable for comparison"
+   }[comparison.status]||"local comparison unavailable";
+   if(status)status.textContent="Portable history verified · "+result.record_count+" entries · latest checkpoint sequence "+(result.latest_checkpoint_sequence??"none")+" · "+comparisonText+". Hash-chain integrity only; authenticity is not established and nothing was imported.";
   }catch(error){if(status)status.textContent="Portable checkpoint-history verification failed: "+error.message}
   finally{checkpointHistoryVerifyButton.disabled=false}
  });
