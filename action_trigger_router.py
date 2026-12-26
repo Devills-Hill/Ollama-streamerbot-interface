@@ -366,6 +366,7 @@ class NativeActionTriggerRouter:
                         "globalVariablePersisted": event.data.get("persisted"),
                         "globalVariableOldValue": event.data.get("old_value"),
                         "globalVariableNewValue": event.data.get("new_value"),
+                        "globalVariableUserIdentity": event.data.get("user_identity"),
                     }
                     global_argument_sources = {
                         "globalVariableName": "name",
@@ -374,6 +375,7 @@ class NativeActionTriggerRouter:
                         "globalVariablePersisted": "persisted",
                         "globalVariableOldValue": "old_value",
                         "globalVariableNewValue": "new_value",
+                        "globalVariableUserIdentity": "user_identity",
                     }
                     action_arguments.update({
                         key: global_fields[key] for key, source in global_argument_sources.items()
