@@ -5645,3 +5645,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Unique IDs in bounded redemption reconciliation batches
 - Fixed small tracked redemption sets being repeated to fill the configured batch size. Each Helix reconciliation request now contains each selected redemption ID exactly once while retaining rotating fairness. Added regression coverage for a one-record set with a maximum-size batch. Tests not run.
+
+
+## 2026-12-26 — Concurrent redemption reconciliation cursor safety
+- Serialized reward, redemption-batch, and Helix status-filter cursor reservations under the adapter reconciliation lock. Background reconciliation and manual API-triggered passes can no longer race cursor state. Added a focused lock-boundary regression test. Tests not run.
