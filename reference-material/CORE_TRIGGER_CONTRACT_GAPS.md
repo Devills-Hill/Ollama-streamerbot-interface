@@ -1028,3 +1028,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 EventSub recovery scheduling contract:** use one worker-owned scheduler for required-chat and optional subscription recovery. Evaluate due state independently; when both queues are ready, alternate work turns. Limit each optional turn to one family so repeated failures or a slow provider call cannot cause a full-family sweep to starve required chat. Keep provider reconciliation serialized on the owning worker; preserve manual wakeups and bounded per-contract backoff.
+
+
+**2026-12-26 Recovery scheduler observability contract:** expose bounded queue counts for required-chat and optional recovery, seconds until each queue's earliest retry, and fairness counters (required work turns, optional work turns, both-queues alternations, last selected queue). Propagate through the Twitch adapter and dashboard without exposing provider payloads, tokens, or unbounded histories.
