@@ -3004,20 +3004,21 @@ class TwitchEventSubWebSocketClient:
 
     def _optional_subscription_retry_due(self, now):
         """Return whether any optional event contract is ready for recovery."""
-        for name, registration in tuple(self._optional_subscription_specs.items()):
-            current = self.optional_subscription_status.get(name, {})
-            events = current.get("events", {}) if isinstance(current, dict) else {}
-            for spec in registration[1]:
-                event_type = spec.get("type")
-                state = events.get(event_type)
-                if not isinstance(state, dict) or state.get("status") != "unavailable":
-                    continue
-                retry = self._optional_retry_state.get((name, event_type))
-                if retry is None or (
-                    retry.get("status") == "scheduled"
-                    and now >= retry.get("next_retry_at", now + 30.0)
-                ):
-                    return True
+        with self._status_lock:
+            for name, registration in tuple(self._optional_subscription_specs.items()):
+                current = self.optional_subscription_status.get(name, {})
+                events = current.get("events", {}) if isinstance(current, dict) else {}
+                for spec in registration[1]:
+                    event_type = spec.get("type")
+                    state = events.get(event_type)
+                    if not isinstance(state, dict) or state.get("status") != "unavailable":
+                        continue
+                    retry = self._optional_retry_state.get((name, event_type))
+                    if retry is None:
+                        return True
+                    if (retry.get("status") in {"manual_pending", "scheduled"}
+                            and now >= retry.get("next_retry_at", now + 30.0)):
+                        return True
         return False
 
     def _required_chat_retry_due(self, now):
