@@ -1,4 +1,7 @@
 
+## 2026-12-26 — EventSub history-storage health
+- Connection health now reports degraded when durable notification/recovery history storage is unavailable, with operator guidance explaining that delivery may continue while restart-surviving history and deduplication are at risk. Added a focused health regression; tests added but not executed.
+
 ## 2026-12-26 — Twitch notification admission health
 - EventSub connection health now degrades when local notification callbacks fail or the bounded runtime queue rejects notifications. Callback failures take precedence over generic rejection counts, and the operator guidance explicitly notes Twitch does not replay these deliveries after reconnect. Added focused diagnostics regressions; tests added but not executed.
 
