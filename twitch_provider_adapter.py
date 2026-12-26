@@ -414,6 +414,32 @@ class NativeTwitchProviderAdapter:
             "socket_close_error": legacy_error,
             "socket_close_error_types": close_error_types,
             "shutdown_detail": shutdown_detail,
+            "last_handoff_error": (
+                snapshot.get("last_handoff_error")
+                if isinstance(snapshot.get("last_handoff_error"), str)
+                and snapshot.get("last_handoff_error").isalnum()
+                and len(snapshot.get("last_handoff_error")) <= 80 else ""
+            ),
+            "handoff_failure_count": bounded_count("handoff_failure_count"),
+            "optional_subscription_status": (
+                snapshot.get("optional_subscription_status")
+                if isinstance(snapshot.get("optional_subscription_status"), dict) else {}
+            ),
+            "optional_subscription_retry_state": (
+                snapshot.get("optional_subscription_retry_state")
+                if isinstance(snapshot.get("optional_subscription_retry_state"), dict) else {}
+            ),
+            "broadcaster_subscriptions_status": (
+                snapshot.get("broadcaster_subscriptions_status")
+                if snapshot.get("broadcaster_subscriptions_status") in {
+                    "enabled", "partial", "unavailable", "not_configured"
+                } else "unknown"
+            ),
+            "broadcaster_subscriptions_error": (
+                snapshot.get("broadcaster_subscriptions_error")
+                if isinstance(snapshot.get("broadcaster_subscriptions_error"), str)
+                and len(snapshot.get("broadcaster_subscriptions_error")) <= 160 else ""
+            ),
         }
 
     def retry_optional_subscriptions(self, family=None, event_type=None) -> dict[str, object]:
