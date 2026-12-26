@@ -63,6 +63,51 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(calls, [1, 2])
         self.assertEqual([record.step_id for record in result.steps], ["a", "b"])
 
+    def test_executor_result_is_available_to_later_steps_by_name_and_step_id(self):
+        registry = SubActionExecutorRegistry()
+        observed = []
+
+        def produce(config, context, cancellation):
+            return StepExecutionOutcome(result={"count": 3, "label": "ready"}, has_result=True)
+
+        def consume(config, context, cancellation):
+            observed.append(context.lookup("last_result").value)
+            observed.append(context.lookup("step.lookup.result").value)
+
+        registry.register("test.produce", produce)
+        registry.register("test.consume", consume)
+        result = ActionExecutionEngine(registry).execute(action([
+            step("lookup", "test.produce"),
+            step("consume", "test.consume"),
+        ]))
+
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(observed, [
+            {"count": 3, "label": "ready"},
+            {"count": 3, "label": "ready"},
+        ])
+
+    def test_invalid_executor_result_fails_without_publishing_partial_output(self):
+        registry = SubActionExecutorRegistry()
+        observed = []
+        registry.register(
+            "test.invalid",
+            lambda config, context, cancellation: StepExecutionOutcome(result=object(), has_result=True),
+        )
+        registry.register(
+            "test.consume",
+            lambda config, context, cancellation: observed.append(context.lookup("last_result").found),
+        )
+        context = ExecutionContext(variables={"last_result": "previous"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("invalid", "test.invalid"),
+            step("consume", "test.consume"),
+        ]), context=context)
+
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(observed, [])
+        self.assertEqual(context.lookup("last_result").value, "previous")
+
     def test_disabled_steps_are_skipped_and_disabled_actions_do_not_run(self):
         registry = SubActionExecutorRegistry()
         calls = []
