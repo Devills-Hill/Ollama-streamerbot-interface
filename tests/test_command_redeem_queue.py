@@ -90,6 +90,25 @@ class BoundedDispatchQueueTests(unittest.TestCase):
         # Once processing is complete, normal bounded eviction can resume.
         self.assertLessEqual(len(dispatch._seen), 1)
 
+    def test_snapshot_failure_rejects_envelope_without_claiming_delivery(self):
+        class Uncopyable:
+            def __deepcopy__(self, _memo):
+                raise RuntimeError("snapshot unavailable")
+
+        dispatch = BoundedDispatchQueue()
+        self.assertEqual(dispatch.submit(
+            "snapshot-failure", {"id": "command", "value": Uncopyable()}, {}),
+            (False, "invalid_envelope"))
+        self.assertEqual(dispatch.size, 0)
+        self.assertEqual(dispatch._seen, {})
+        self.assertEqual(dispatch._pending, set())
+        self.assertEqual(dispatch.dropped, 0)
+        # A failed snapshot has no dedupe side effect; a corrected retry works.
+        self.assertEqual(dispatch.submit(
+            "snapshot-failure", {"id": "command"}, {}),
+            (True, "queued"))
+        self.assertTrue(dispatch.run_one(lambda _envelope: None))
+
     def test_worker_receives_snapshotted_envelope_and_marks_task_done(self):
         dispatch = BoundedDispatchQueue()
         profile = {"id": "command:hello"}
