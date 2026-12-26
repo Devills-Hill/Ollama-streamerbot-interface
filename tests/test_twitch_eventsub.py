@@ -3520,6 +3520,16 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         }
         result = client.retry_optional_subscriptions(family="channel_follows")
         self.assertEqual(result["scheduled"], 0)
+        # Repeated API requests must not replace/reset an already queued retry.
+        client._optional_retry_state[("channel_follows", "channel.follow")] = {
+            "attempts": 2, "next_retry_at": 123.5, "status": "manual_pending",
+        }
+        duplicate = client.retry_optional_subscriptions(family="channel_follows")
+        self.assertEqual(duplicate["scheduled"], 0)
+        self.assertEqual(
+            client._optional_retry_state[("channel_follows", "channel.follow")]["attempts"],
+            2,
+        )
         self.assertEqual(
             client._optional_retry_state[("channel_follows", "channel.follow")]["status"],
             "running",
