@@ -4153,6 +4153,20 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
 
 
 class TwitchEventSubSessionPublicationTests(unittest.TestCase):
+    def test_manual_retry_is_rejected_until_session_subscriptions_finish(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 2
+        client._session_ready = False
+        client._thread = object()
+        result = client.retry_optional_subscriptions(family="channel_follows")
+        self.assertEqual(result, {"scheduled": 0, "reason": "session_not_ready"})
+        self.assertEqual(client._optional_retry_state, {})
+
+
     def test_subscribe_publishes_generation_and_session_before_provider_work(self):
         observed = []
         class BlockingSubscriptionClient:
