@@ -252,6 +252,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertEqual(set(received), {"first", "second"})
         self.assertEqual(service.queue.size, 0)
 
+    def test_partial_worker_start_failure_rolls_back_started_consumers(self):
+        service = NativeDispatchService()
+        original_start = threading.Thread.start
+        starts = {"count": 0}
+
+        def fail_second_start(worker):
+            starts["count"] += 1
+            if starts["count"] == 2:
+                raise RuntimeError("thread start failed")
+            return original_start(worker)
+
+        with patch.object(threading.Thread, "start", fail_second_start):
+            with self.assertRaisesRegex(RuntimeError, "thread start failed"):
+                service.start_workers(lambda _envelope: None, workers=3)
+
+        self.assertEqual(starts["count"], 2)
+        self.assertEqual(service.worker_count, 0)
+        self.assertEqual(service._workers, [])
+        self.assertTrue(service._worker_stop.is_set())
+        self.assertFalse(service._worker_draining)
+        self.assertIsNone(service._worker_handler)
+        self.assertIsNone(service._worker_permission_resolver)
+        # Rollback must leave the service immediately restartable.
+        self.assertEqual(service.start_workers(lambda _envelope: None), 1)
+        self.assertTrue(service.stop_workers(timeout=2))
+
     def test_worker_thread_construction_failure_restores_stopped_state(self):
         service = NativeDispatchService()
         handler = lambda _envelope: None
