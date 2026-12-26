@@ -322,18 +322,45 @@ class NativeActionFileWatcherScheduler:
                                 events.append(("file.folder.deleted", "Deleted", name, None, meta))
                         admission_complete = True
                         for event_type, change, name, old, meta in events:
-                            if event_type != trigger_type:
-                                continue
-                            if submitted >= self.MAX_EVENTS_PER_TICK:
-                                admission_complete = False
-                                break
-                            if self._submit_event(action_id, trigger_id, trigger_type, config,
-                                                  path, name, change, old, meta, safety, generation):
-                                submitted += 1
-                            else:
-                                # Keep the old snapshot so queue pressure or a
-                                # withdrawn safety gate causes this delta to retry.
-                                admission_complete = False
+                            # A watcher definition is a source; trigger selectors
+                            # subscribe to it by exact name or the reserved Any value.
+                            targets = []
+                            for target_action in snapshot.get("actions", []):
+                                if not isinstance(target_action, Mapping) or target_action.get("enabled") is not True:
+                                    continue
+                                target_options = target_action.get("options", {})
+                                if not isinstance(target_options, Mapping) or target_options.get("enabled") is not True:
+                                    continue
+                                target_action_id = target_action.get("id")
+                                if not isinstance(target_action_id, str):
+                                    continue
+                                for target in target_action.get("triggers", []):
+                                    if not isinstance(target, Mapping) or target.get("enabled") is not True:
+                                        continue
+                                    if target.get("type") != event_type:
+                                        continue
+                                    target_id, target_config = target.get("id"), target.get("config", {})
+                                    if not isinstance(target_id, str) or not isinstance(target_config, Mapping):
+                                        continue
+                                    if target_config.get("path") != path or target_config.get("filter", "*") != pattern:
+                                        continue
+                                    selector = target_config.get("watcher_name", "default")
+                                    if selector not in {watcher_name, "Any"}:
+                                        continue
+                                    targets.append((target_action_id, target_id, target_config))
+                            for target_action_id, target_id, target_config in targets:
+                                if submitted >= self.MAX_EVENTS_PER_TICK:
+                                    admission_complete = False
+                                    break
+                                if self._submit_event(target_action_id, target_id, event_type, target_config,
+                                                      path, name, change, old, meta, safety, generation):
+                                    submitted += 1
+                                else:
+                                    # Keep the old source snapshot so every matching
+                                    # selector can retry after queue/safety recovery.
+                                    admission_complete = False
+                                    break
+                            if not admission_complete:
                                 break
                         if admission_complete:
                             with self._lock:
