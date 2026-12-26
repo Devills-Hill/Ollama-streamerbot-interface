@@ -6899,7 +6899,7 @@ void initialiseDashboardAccess();
        make("p","Enter exactly one Twitch login or numeric user ID. Requires Native Twitch viewer lookup and valid application credentials; private account data is not requested."));
       readStepConfig=()=>({[source.value]:source.value==="login"?login.value.trim():userId.value.trim(),variable_name:output.value.trim()||"twitchUser"});
      }else if(["twitch.channel.info","twitch.channel.viewer_count","twitch.channel.subscriber_count","twitch.channel.follower_count","twitch.channel.latest_follower"].includes(step.type)){
-      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional numeric broadcaster ID";
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.title="Enter a numeric Twitch broadcaster ID, or leave blank to use the event channel.";broadcaster.placeholder="Optional numeric broadcaster ID";
       const defaults={"twitch.channel.info":"twitchChannel","twitch.channel.viewer_count":"twitchViewer","twitch.channel.subscriber_count":"twitchSubscribers","twitch.channel.follower_count":"twitchFollowers","twitch.channel.latest_follower":"twitchLatestFollower"};
       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||defaults[step.type];
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Output variable prefix"),output,
