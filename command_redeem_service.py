@@ -414,7 +414,7 @@ class NativeDispatchService:
         if not isinstance(profiles, list):
             return False, "invalid_profiles"
         channel_id = context.get("channel") if isinstance(context, dict) else None
-        if not isinstance(channel_id, str) or not channel_id.isdigit() or len(channel_id) > 64:
+        if not isinstance(channel_id, str) or not re.fullmatch(r"[0-9]{1,64}", channel_id):
             return False, "account_identity_missing"
         canonical_id = f"twitch:{channel_id}:redeem:{reward_id}"
         matches = [
