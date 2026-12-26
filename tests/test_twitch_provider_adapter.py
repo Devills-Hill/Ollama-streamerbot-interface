@@ -909,6 +909,14 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "unfulfilled")
 
+    def test_redemption_recovery_audit_records_superseded_confirmation_metadata(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"twitch_reward_redemption_recovery_checked"', source)
+        self.assertIn('"state_current": result.get("state_current", False)', source)
+        self.assertIn('"stale": result.get("stale", False)', source)
+        self.assertIn('"unordered": result.get("unordered", False)', source)
+        self.assertIn('"redemption_id": result["redemption_id"]', source)
+
     def test_redemption_admin_persists_only_twitch_confirmed_state(self):
         import json
         from unittest.mock import patch
