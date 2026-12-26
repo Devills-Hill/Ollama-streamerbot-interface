@@ -1013,6 +1013,11 @@ class NativeTwitchProviderAdapter:
         # same time. Keep all round-robin cursor reads/writes atomic so both
         # callers cannot reserve the same slice from a reward.
         with self._redemption_reconcile_lock:
+            active_reward_ids = set(reward_ids)
+            # Reward catalogs can churn indefinitely. Retain item cursors only
+            # for rewards that still have unresolved local records.
+            for stale_reward_id in set(self._redemption_reconcile_item_cursors) - active_reward_ids:
+                self._redemption_reconcile_item_cursors.pop(stale_reward_id, None)
             if reward_ids:
                 reward_id = reward_ids[self._redemption_reconcile_cursor % len(reward_ids)]
                 self._redemption_reconcile_cursor += 1
