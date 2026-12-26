@@ -1066,7 +1066,13 @@ function renderNativeTwitchEventSub(runtime){
    const average=familyMetrics.durations.length?familyMetrics.durations.reduce((total,value)=>total+value,0)/familyMetrics.durations.length:null;
    const latestDuration=Number(familyMetrics.latest.duration_ms);
    const format=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
-   const summary=document.createElement("p");summary.className="muted";summary.textContent="Family recovery · "+familyMetrics.attempts+" attempts · "+familyMetrics.recovered+" recovered · "+familyMetrics.failed+" failed · "+(familyMetrics.recovered/familyMetrics.attempts*100).toFixed(1)+"% success · avg "+format(average)+" · latest "+familyMetrics.latest.result+(Number.isInteger(Number(familyMetrics.latest.attempt))?" #"+Number(familyMetrics.latest.attempt):"")+(Number.isFinite(latestDuration)&&latestDuration>=0?" · "+format(latestDuration):"");
+   const familyOutcomes=recoveryHistory.slice().reverse().filter(entry=>entry&&typeof entry==="object"&&entry.family===family&&(entry.result==="recovered"||entry.result==="failed"));
+   const latestFamilyOutcome=familyOutcomes[0]?.result||null;
+   const familyStreakEnd=latestFamilyOutcome?familyOutcomes.findIndex(entry=>entry.result!==latestFamilyOutcome):0;
+   const familyStreakCount=latestFamilyOutcome?(familyStreakEnd<0?familyOutcomes.length:familyStreakEnd):0;
+   const familyStreakLabel=familyStreakCount?" · streak "+familyStreakCount+" "+latestFamilyOutcome:"";
+   const summary=document.createElement("p");summary.className="muted";summary.textContent="Family recovery · "+familyMetrics.attempts+" attempts · "+familyMetrics.recovered+" recovered · "+familyMetrics.failed+" failed · "+(familyMetrics.recovered/familyMetrics.attempts*100).toFixed(1)+"% success · avg "+format(average)+" · latest "+familyMetrics.latest.result+(Number.isInteger(Number(familyMetrics.latest.attempt))?" #"+Number(familyMetrics.latest.attempt):"")+(Number.isFinite(latestDuration)&&latestDuration>=0?" · "+format(latestDuration):"")+familyStreakLabel;
+   if(familyStreakCount)summary.title=familyStreakCount+" consecutive "+latestFamilyOutcome+" outcomes for this family in the selected history scope.";
    card.appendChild(summary);
   }
   const events=item.events&&typeof item.events==="object"?item.events:{};
