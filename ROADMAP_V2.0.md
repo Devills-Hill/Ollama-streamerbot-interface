@@ -6056,3 +6056,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Twitch role lookup resilience
 - Hardened subscriber/VIP/moderator role lookup grant metadata validation (including strict scope element and numeric account-ID checks) and normalized Helix connection/timeout failures. Added focused malformed-scope and timeout regression tests. Tests added but not executed.
+
+
+## 2026-12-26 — EventSub access-token boundary
+- The EventSub Helix subscription client now validates that every acquired access token is a non-empty string and normalizes unexpected token-provider failures without exposing provider details. Transient OAuth refresh failures retain their retryable classification. Added focused regression tests; not executed.
