@@ -321,7 +321,7 @@ class NativeActionService:
                 context.variables.set(variable_name, exists)
             except (OSError, RuntimeError, TypeError, ValueError):
                 return StepExecutionOutcome("File or folder could not be inspected safely.")
-            return None
+            return StepExecutionOutcome(result={"kind": kind, "exists": exists}, has_result=True)
 
         def file_exists(config: Mapping[str, Any], context: ExecutionContext,
                         cancellation: threading.Event):
@@ -413,7 +413,10 @@ class NativeActionService:
                                     temporary_path.unlink(missing_ok=True)
                                 except OSError:
                                     pass
-                    return None
+                    return StepExecutionOutcome(result={
+                        "kind": kind, "path": normalized, "bytesWritten": len(combined),
+                        "appended": append,
+                    }, has_result=True)
                 variable = config.get("variable_name", "fileLines" if kind == "file.read_lines" else "line" if kind == "file.read_line" else "fileLine")
                 suffix_budget = 4 if kind == "file.read_lines" else 8 if kind == "file.read_random_line" else 0
                 if not isinstance(variable, str) or not variable.strip() or len(variable) > 64 - suffix_budget:
@@ -934,7 +937,7 @@ class NativeActionService:
                 context.variables.set("randomPercent", int(round(value * 100)))
                 if target:
                     context.variables.set(target, value)
-                return None
+                return StepExecutionOutcome(result={"mode": "float", "value": value}, has_result=True)
             low, high = config.get("minimum"), config.get("maximum")
             if (mode != "between" or isinstance(low, bool) or not isinstance(low, int)
                     or isinstance(high, bool) or not isinstance(high, int)
@@ -946,7 +949,7 @@ class NativeActionService:
             context.variables.set("randomNumber", value)
             if target:
                 context.variables.set(target, value)
-            return None
+            return StepExecutionOutcome(result={"mode": "between", "value": value}, has_result=True)
 
         def delay(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             milliseconds = config.get("milliseconds")
@@ -1316,7 +1319,11 @@ class NativeActionService:
             except (TypeError, ValueError, OSError):
                 context.variables.set("success", False)
                 return StepExecutionOutcome("Quote could not be stored.")
-            return None
+            return StepExecutionOutcome(result={
+                "id": str(quote["id"]), "text": quote["text"],
+                "author": quote["author"], "platform": quote["platform"],
+                "game": quote["game"], "timestamp": quote["timestamp"],
+            }, has_result=True)
 
         def delete_quote(config, context, cancellation):
             if cancellation.is_set():
@@ -1388,7 +1395,11 @@ class NativeActionService:
                         # Retrieval has succeeded; trigger admission must not
                         # turn a valid quote result into a failed Get Quote.
                         pass
-            return None
+            return StepExecutionOutcome(result={
+                "id": str(quote["id"]), "text": quote["text"],
+                "author": quote["author"], "platform": quote["platform"],
+                "game": quote["game"], "timestamp": quote["timestamp"],
+            }, has_result=True)
 
         def point_identity(config, context):
             arguments = context.arguments.snapshot()
