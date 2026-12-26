@@ -1749,6 +1749,49 @@ class InvocationJournalHealthDiagnosticsTests(unittest.TestCase):
                 service.shutdown()
 
 
+class NativeActionServiceJournalRecoveryDiagnosticsTests(unittest.TestCase):
+    def test_health_snapshot_surfaces_interrupted_invocations_without_exposing_ids(self):
+        from action_invocation_journal import ActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            journal_path = Path(directory) / "invocations.json"
+            first = ActionInvocationJournal(journal_path)
+            first.record("job-interrupted", "action-a", "default", "pending",
+                         idempotency_key="provider:twitch:delivery-1:action-a")
+            recovered = ActionInvocationJournal(journal_path)
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                invocation_journal=recovered,
+            )
+            try:
+                scheduler = service.health_snapshot()["scheduler"]
+                recovery = scheduler["invocation_recovery"]
+                self.assertEqual(recovery["status"], "healthy")
+                self.assertEqual(recovery["interrupted_count"], 1)
+                self.assertEqual(recovery["status_counts"]["interrupted"], 1)
+                self.assertIn("interrupted_invocations_pending_review", scheduler["degraded_reasons"])
+                self.assertNotIn("job-interrupted", str(recovery))
+                self.assertNotIn("provider:twitch:delivery-1:action-a", str(recovery))
+            finally:
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+    def test_health_snapshot_reports_unavailable_journal_diagnostics(self):
+        from action_invocation_journal import UnavailableActionInvocationJournal
+        with tempfile.TemporaryDirectory() as directory:
+            journal = UnavailableActionInvocationJournal("unsafe_or_invalid_document")
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                invocation_journal=journal,
+            )
+            try:
+                scheduler = service.health_snapshot()["scheduler"]
+                self.assertEqual(scheduler["invocation_recovery"]["status"], "unavailable")
+                self.assertIn("invocation_journal_diagnostics_unavailable", scheduler["degraded_reasons"])
+            finally:
+                service.shutdown(cancel_pending=True, wait=True, timeout=2)
+
+
 class NativeActionServiceJournalInjectionTests(unittest.TestCase):
     def test_service_constructs_scheduler_with_injected_durable_journal(self):
         from action_invocation_journal import ActionInvocationJournal
