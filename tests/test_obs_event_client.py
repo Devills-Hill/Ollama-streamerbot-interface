@@ -739,6 +739,29 @@ def test_obs_event_transport_rejects_malformed_event_identifiers(monkeypatch):
         assert delivered == []
 
 
+def test_obs_event_transport_rejects_malformed_message_and_data_containers(monkeypatch):
+    import pytest
+    import obs_event_client
+
+    malformed = [None, [], "event", {"op": 5}, {"op": 5, "d": None},
+                 {"op": 5, "d": []}, {"op": 5, "d": {"eventType": "SceneChanged",
+                 "eventIntent": 1}}]
+    for message in malformed:
+        delivered = []
+        client = OBSWebSocketEventClient(
+            "localhost", 4455, "", connection_id="malformed-container",
+            on_event=delivered.append,
+        )
+        connection = object()
+        client._socket = connection
+        client._generation = 1
+        monkeypatch.setattr(obs_event_client, "_receive_json",
+                            lambda _connection, value=message: value)
+        with pytest.raises(ValueError, match="invalid"):
+            client._read_events(connection, 1)
+        assert delivered == []
+
+
 def test_obs_event_transport_requires_exact_integer_intent(monkeypatch):
     import pytest
     import obs_event_client
