@@ -1,3 +1,6 @@
+## 2026-12-26 — Expose sub-counter increment in saved action definitions
+- Added `sub_counter.increment` to the action-definition allowlist so the dashboard/API can save and reload increment steps; the executor alone was insufficient because definitions were previously rejected at validation.
+- Added a focused definition-schema regression test. Tests added but not executed.
 ## 2026-12-26 — Native sub-counter increment regression coverage
 - Added focused NativeActionService tests for channel resolution, ordinary increments, rollover transitions and published variables, plus fail-closed behavior when runtime safety is denied or channel identity is missing.
 - Tests added but not executed in this GitHub-only workflow.
