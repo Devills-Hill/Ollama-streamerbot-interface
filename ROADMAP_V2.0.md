@@ -6523,3 +6523,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Native Actions picker coverage
 - Added the already-implemented file read/write, queue blocking, grouping/comment and action/trigger/timer/file-tail state operations to the Native Actions picker. Switch case/default remain generated within their parent Switch, as required by definition validation.
 - Added a UI contract regression for the newly selectable operations. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core execution-scope lookup actions
+- Added `core.variables.get` and `core.arguments.get-argument` to the default native executor registry. Each lookup publishes a structured `{name, found, value}` result and optionally copies found values into a named invocation-local variable; missing lookups do not overwrite existing destination values.
+- Added persisted definition allowlisting, editor forms/help and picker entries, plus focused runtime, persistence and UI contract regressions. Tests not executed in this connector-only session.
