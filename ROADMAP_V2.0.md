@@ -5138,3 +5138,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Redemption reconciliation polling scope — implemented, untested:** the 10-second incremental EventSub sync poll now skips work while the browser tab is hidden or the operator is viewing fulfilled/canceled history. Existing focus/visibility refresh and periodic Helix reconciliation resume when the unfulfilled queue is active. This reduces unnecessary API traffic without weakening the authoritative refresh path. Browser tests not run.
+
+
+**2026-12-26 Bulk redemption operation progress — implemented, untested:** sequential fulfil/cancel operations now report live progress after every attempted redemption, including processed, confirmed and unconfirmed counts. This makes long batches observable while retaining per-item confirmation and no automatic retries. Browser tests not run.
