@@ -188,7 +188,8 @@ class NativeActionFileWatcherScheduler:
                 or type(document["schema_version"]) is not int or document["schema_version"] != 1
                 or type(document["revision"]) is not int or document["revision"] < 0
                 or not isinstance(document["records"], list)
-                or len(document["records"]) > self.MAX_OUTBOX_RECORDS):
+                or len(document["records"]) > self.MAX_OUTBOX_RECORDS
+                or document["revision"] < len(document["records"])):
             raise ValueError("Watcher delivery outbox schema or capacity is invalid.")
         records = {}
         allowed = {"event_id", "action_id", "trigger_id", "event_type", "path", "file_path",
@@ -201,6 +202,8 @@ class NativeActionFileWatcherScheduler:
                     or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", record["event_id"])
                     or any(not isinstance(record[key], str) or not record[key] or len(record[key]) > 4096
                            for key in ("action_id", "trigger_id", "event_type", "path", "file_path", "change_type"))
+                    or not isinstance(record["status"], str)
+                    or not isinstance(record["status"], str)
                     or record["status"] not in {"pending", "admitted", "outcome_unknown", "reviewed_unknown"}
                     or (record["job_id"] is not None and
                         (not isinstance(record["job_id"], str) or not record["job_id"] or len(record["job_id"]) > 256))
