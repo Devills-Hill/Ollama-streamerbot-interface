@@ -677,3 +677,47 @@ class StreamerBotRequestTimeoutBoundaryTests(unittest.TestCase):
         self.assertTrue(waiter["completed"])
         self.assertIsNone(waiter["response"])
         self.assertEqual(connection._pending_requests, {})
+
+
+class StreamerBotGenerationScopedCleanupTests(unittest.TestCase):
+    def make_waiter(self, generation):
+        return {
+            "event": threading.Event(), "response": None, "completed": False,
+            "transport_failed": False, "generation": generation,
+        }
+
+    def test_retiring_generation_cleanup_preserves_new_generation_waiter(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        old_waiter = self.make_waiter(10)
+        new_waiter = self.make_waiter(11)
+        connection._pending_requests = {
+            "old-request": old_waiter,
+            "new-request": new_waiter,
+        }
+
+        connection._fail_pending_requests(
+            "old socket disconnected", expected_generation=10
+        )
+
+        self.assertTrue(old_waiter["completed"])
+        self.assertTrue(old_waiter["transport_failed"])
+        self.assertEqual(old_waiter["response"]["status"], "error")
+        self.assertFalse(new_waiter["completed"])
+        self.assertFalse(new_waiter["event"].is_set())
+        self.assertEqual(connection._pending_requests, {"new-request": new_waiter})
+
+    def test_unscoped_cleanup_remains_available_for_terminal_shutdown(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        first = self.make_waiter(10)
+        second = self.make_waiter(11)
+        connection._pending_requests = {"first": first, "second": second}
+
+        connection._fail_pending_requests("terminal shutdown")
+
+        self.assertTrue(first["completed"])
+        self.assertTrue(second["completed"])
+        self.assertEqual(connection._pending_requests, {})
