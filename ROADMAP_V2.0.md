@@ -5637,3 +5637,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Redemption response identity validation
 - Tightened Helix redemption-list response validation to require printable ASCII redemption IDs, matching the boundary already applied to lookup and mutation inputs and the durable status store.
 - Added regression coverage for whitespace, non-ASCII and DEL characters in response identities. Tests not run.
+
+
+## 2026-12-26 — Redemption recovery reward/state fencing
+- Ambiguous redemption recovery now verifies the returned reward ID and status as well as the redemption ID before persisting a confirmed state. Added a regression test ensuring a cross-reward response cannot poison the durable status cache. Tests not run.
