@@ -377,21 +377,34 @@ class NativeDispatchService:
         command = parts[0]
         if not command.startswith("!") or len(command) > 160:
             return False, "not_a_command"
-        channel_id = context.get("channel") if isinstance(context, dict) else None
-        if not isinstance(channel_id, str) or not re.fullmatch(r"[0-9]{1,64}", channel_id):
+        if type(context) is not dict:
+            return False, "invalid_context"
+        channel_id = context.get("channel")
+        if type(channel_id) is not str or not re.fullmatch(r"[0-9]{1,64}", channel_id):
             return False, "account_identity_missing"
         # EventSub's verified chat actor is the identity used by permission
         # resolution and per-user cooldowns. Never admit a command with an
         # absent/malformed actor (which would otherwise share an empty key).
         actor_id = context.get("user_id")
-        if not isinstance(actor_id, str) or not re.fullmatch(r"[0-9]{1,32}", actor_id):
+        if type(actor_id) is not str or not re.fullmatch(r"[0-9]{1,32}", actor_id):
             return False, "actor_identity_missing"
         roles = context.get("roles", [])
-        if (not isinstance(roles, list) or len(roles) > 16
-                or any(not isinstance(role, str) or role not in {
-                    "broadcaster", "moderator", "vip", "subscriber", "founder"
-                } for role in roles)):
+        allowed_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+        if (type(roles) is not list or len(roles) > 16
+                or any(type(role) is not str or role not in allowed_roles for role in roles)):
             return False, "invalid_actor_roles"
+        # Project only the provider fields consumed by templates, permissions
+        # and runtime fencing. Never let arbitrary provider metadata flow into
+        # AI prompts, history or action handlers.
+        display_name = context.get("user", "")
+        if (type(display_name) is not str or len(display_name) > 120
+                or any(ord(char) < 32 or ord(char) == 127
+                       or 0xD800 <= ord(char) <= 0xDFFF for char in display_name)):
+            return False, "invalid_actor_name"
+        runtime_generation = context.get("runtime_generation")
+        if (runtime_generation is not None
+                and (type(runtime_generation) is not int or not 0 <= runtime_generation <= 2_147_483_647)):
+            return False, "invalid_runtime_generation"
         command_key = command[1:].casefold()
         if not re.fullmatch(r"[a-z0-9_-]{1,120}", command_key):
             return False, "invalid_command_name"
@@ -407,9 +420,14 @@ class NativeDispatchService:
             return False, "unmatched_or_ambiguous"
         if matches[0].get("mode") not in {"fixed_template", "ai_prompt", "built_in"}:
             return False, "unsupported_mode"
-        event_context = dict(context) if isinstance(context, dict) else None
-        if event_context is None:
-            return False, "invalid_context"
+        event_context = {
+            "channel": channel_id,
+            "user_id": actor_id,
+            "user": " ".join(display_name.strip().split()),
+            "roles": list(dict.fromkeys(roles)),
+        }
+        if runtime_generation is not None:
+            event_context["runtime_generation"] = runtime_generation
         event_context.update({
             "kind": "command",
             "command": command,
