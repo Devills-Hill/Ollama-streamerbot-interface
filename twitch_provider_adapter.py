@@ -1516,14 +1516,13 @@ class NativeTwitchProviderAdapter:
                     or len(redemption_id) > 256
                     or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)))):
             raise ValueError("Reward redemption query is invalid.")
-        oauth = self.broadcaster_oauth
-        grant = oauth.store.status() if oauth is not None else None
-        scopes = grant.get("scopes") if isinstance(grant, dict) else None
-        if (not isinstance(grant, dict) or not isinstance(scopes, list)
-                or any(not isinstance(scope, str) for scope in scopes)
-                or grant.get("connected") is not True or grant.get("user_id") != self.broadcaster_user_id
-                or not ({"channel:read:redemptions", "channel:manage:redemptions"} & set(scopes))):
-            raise PermissionError("The broadcaster redemption-read grant is unavailable.")
+        token = self._broadcaster_access_token(
+            "channel:read:redemptions",
+            "The broadcaster redemption-read grant is unavailable.",
+        ) if self._broadcaster_grant_with_scope({"channel:read:redemptions"}) else self._broadcaster_access_token(
+            "channel:manage:redemptions",
+            "The broadcaster redemption-read grant is unavailable.",
+        )
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
@@ -1534,7 +1533,7 @@ class NativeTwitchProviderAdapter:
                         "status": status, "first": first,
                         **({"after": after} if after else {}),
                         **({"id": redemption_id} if redemption_id else {})},
-                headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                headers={"Authorization": "Bearer " + token,
                          "Client-Id": credentials["client_id"]},
                 timeout=(5, 15), stream=True,
             )
@@ -1677,15 +1676,10 @@ class NativeTwitchProviderAdapter:
                 or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                 or not isinstance(status, str) or status not in {"FULFILLED", "CANCELED"}):
             raise ValueError("Reward redemption update is invalid.")
-        oauth = self.broadcaster_oauth
-        grant = oauth.store.status() if oauth is not None else {}
-        scopes = grant.get("scopes") if isinstance(grant, dict) else None
-        if (not isinstance(grant, dict) or grant.get("connected") is not True
-                or grant.get("user_id") != self.broadcaster_user_id
-                or not isinstance(scopes, list)
-                or any(not isinstance(scope, str) for scope in scopes)
-                or "channel:manage:redemptions" not in scopes):
-            raise PermissionError("The broadcaster redemption-management grant is unavailable.")
+        token = self._broadcaster_access_token(
+            "channel:manage:redemptions",
+            "The broadcaster redemption-management grant is unavailable.",
+        )
         credentials = read_twitch_credentials(self.data_dir)
         if credentials is None:
             raise ConnectionError("Twitch application credentials are unavailable.")
@@ -1698,7 +1692,7 @@ class NativeTwitchProviderAdapter:
                 params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
                         "id": redemption_id},
                 json={"status": status},
-                headers={"Authorization": "Bearer " + oauth.get_valid_access_token(),
+                headers={"Authorization": "Bearer " + token,
                          "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
                 timeout=(5, 15), stream=True,
             )
