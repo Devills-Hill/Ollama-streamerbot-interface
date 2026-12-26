@@ -3068,3 +3068,28 @@ class TwitchEventSubPersistenceRetryCadenceTests(unittest.TestCase):
             self.assertFalse(client._retry_pending_connection_history(30.0))
         persist.assert_called_once_with()
 
+class TwitchEventSubCallbackProcessControlTests(unittest.TestCase):
+    def test_keyboard_interrupt_from_callback_is_not_swallowed_as_delivery_failure(self):
+        def interrupt(_event):
+            raise KeyboardInterrupt()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=interrupt,
+        )
+        frame = {
+            "metadata": {"message_type": "notification",
+                         "subscription_type": "channel.ad_break.begin",
+                         "message_id": "process-control-delivery"},
+            "payload": {"event": {
+                "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
+                "is_automatic": True, "broadcaster_user_id": "channel-1",
+                "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                "requester_user_id": "channel-1", "requester_user_login": "streamer",
+                "requester_user_name": "Streamer",
+            }},
+        }
+        with self.assertRaises(KeyboardInterrupt):
+            client._handle_frame(frame)
+        self.assertEqual(client.diagnostics()["notifications"]["callback_errors"], 0)
+        self.assertEqual(client.diagnostics()["notifications"]["rejected"], 0)
+
