@@ -5997,3 +5997,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Archive history audit snapshot consistency
 - Archive-only history continuation tokens now bind the complete operator-assessment view as well as archive/journal revisions and filters. Assessment lookup is performed once per request and the same snapshot drives filtering and page rendering; a concurrent audit assessment change invalidates continuation rather than silently shifting page membership.
 - Added focused tests for assessment-change invalidation and consistent assessed filtering. Tests added; not executed.
+
+
+**2026-12-26 Native Twitch follow-age quick-add parity — implemented, untested:** the Actions editor now creates `twitch.channel.follow_age` with a valid default target source, target variable and output prefix, while preserving an optional broadcaster ID from Step value. Also removed a duplicated latest-follower palette entry. Added a focused dashboard-editor regression. No tests, build, browser or live Twitch checks were run.
