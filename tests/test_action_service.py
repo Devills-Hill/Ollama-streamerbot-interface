@@ -26,6 +26,31 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_default_service_registers_reviewed_core_scope_actions(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                expected = {
+                    "core.arguments.set-argument",
+                    "core.arguments.delete-argument",
+                    "core.variables.set",
+                    "core.variables.increment",
+                    "core.variables.delete",
+                }
+                self.assertTrue(expected.issubset(set(service.executors.supported_types())))
+                context = ExecutionContext(arguments={"viewer": "alice"})
+                outcome = service.executors.get("core.variables.set")(
+                    {"name": "greeting", "value": "hello"}, context, threading.Event(),
+                )
+                self.assertIsNone(outcome)
+                self.assertEqual(context.lookup("greeting").value, "hello")
+            finally:
+                service.shutdown()
+
     def test_sub_counter_increment_updates_count_and_rollover_variables(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
