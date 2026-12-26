@@ -391,8 +391,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                   "obs_event": {"muted": True, "volume": 1, "label": "Mic"}},
         )
         for expected, should_match in (
-            (True, True), (1, True), ("Mic", True), (False, False),
-            (1.0, False), ("1", False), (None, False),
+            (True, True), (1, False), (False, False),
+            (1.0, False), ("true", False), (None, False),
         ):
             matches = router.route(event, [
                 action("obs-filter", "obs.event", config={
@@ -403,6 +403,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             ])
             self.assertEqual(bool(matches), should_match, repr(expected))
 
+        self.assertEqual(len(router.route(event, [
+            action("label", "obs.event", config={
+                "event_name": "InputVolumeChanged",
+                "event_property": "label",
+                "event_value": "Mic",
+            }),
+        ])), 1)
         numeric_event = NormalizedEvent(
             provider="obs", platform="obs", event_type="obs.event",
             channel_id=None, actor_id=None, occurred_at=None,
