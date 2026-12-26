@@ -3493,6 +3493,20 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             # Release the short-lived worker deterministically.
             worker.join(timeout=1)
 
+    def test_connected_session_surfaces_degraded_history_storage(self):
+        client = self.make_client()
+        client._set_state("connected")
+        worker = threading.Thread(target=lambda: threading.Event().wait(1))
+        client._thread = worker
+        client._connection_history_storage_status = "degraded"
+        worker.start()
+        try:
+            diagnostic = client.diagnostics()["connection_health"]
+            self.assertEqual(diagnostic["status"], "degraded")
+            self.assertEqual(diagnostic["issue"], "notification_history_storage_degraded")
+            self.assertIn("may not survive a restart", diagnostic["action"])
+        finally:
+            worker.join(timeout=1)
     def test_connected_session_surfaces_notification_consumer_failures(self):
         client = self.make_client()
         client._set_state("connected")
