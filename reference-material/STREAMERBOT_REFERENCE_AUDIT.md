@@ -31,10 +31,10 @@ Trigger payload variables, common-variable dependencies, conditional/dynamic out
 
 ## Next mandatory work
 
-1. Review all 131 Twitch trigger pages from the supplied source, preserving page/version metadata, parameters, variables, common-variable references, source links and explicit unknowns.
-2. Review all 9 OBS Studio trigger pages with the same evidence model and host-capability caveats.
-3. Reconcile trigger findings against current trigger definitions/router/editor and publish supported, partial and unsupported dispositions.
-4. Reconcile sub-action parameter/variable contracts against current definition schemas, executor registrations and editor builders; close the 22 unverified mappings only where safe, supported capability boundaries exist.
+1. Consolidate the Core (37), Twitch (131) and OBS Studio (9) active trigger page inventories into one canonical machine-readable per-page matrix, retaining page/version metadata, parameters, local variables, common-variable references, source links, removed/WIP state and explicit unknowns.
+2. Reconcile each trigger family against current normalized event contracts, provider subscriptions, trigger definitions, router and editor; preserve unsupported/partial dispositions.
+3. Reconcile Core sub-action parameter/output-variable contracts against current definition schemas, executor registrations and editor builders; close the 22 unverified mappings only where safe, supported capability boundaries exist.
+4. Map action argument/variable scoping and common-variable dependencies without conflating them with trigger-local outputs.
 5. Update the V2.0 roadmap and feature status after each bounded package. Keep P3 ahead of P4–P6.
 
 **Verification:** no tests, builds, browser checks or live-provider checks were run. Owner-directed functionality-first mode remains in effect; all implementation/contract conclusions remain unaccepted until the later verification phase.
