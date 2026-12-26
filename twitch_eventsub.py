@@ -750,12 +750,11 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub chat event is incomplete.")
     message = _object(event["message"], "message")
     text = message.get("text")
-    if not isinstance(text, str) or len(text) > 4096:
+    if not _safe_eventsub_text(text, maximum=4096, allow_empty=True):
         raise TwitchEventSubError("EventSub chat text is invalid.")
     actor_id = event.get("chatter_user_id")
     chat_message_id = event.get("message_id")
-    if (not isinstance(chat_message_id, str) or not chat_message_id.strip()
-            or len(chat_message_id) > 256):
+    if not _safe_eventsub_text(chat_message_id, maximum=256):
         raise TwitchEventSubError("EventSub chat message identity is missing or invalid.")
     login = event.get("chatter_user_login")
     display_name = event.get("chatter_user_name")
@@ -795,7 +794,7 @@ def normalize_chat_notification(frame: dict[str, Any], *,
         if not isinstance(badge, dict):
             raise TwitchEventSubError("EventSub chat badge is invalid.")
         set_id = badge.get("set_id")
-        if not isinstance(set_id, str) or len(set_id) > 64:
+        if not _safe_eventsub_text(set_id, maximum=64):
             raise TwitchEventSubError("EventSub chat badge identity is invalid.")
         if set_id.casefold() in recognized_badges:
             roles.add(set_id.casefold())
