@@ -1,3 +1,6 @@
+## 2026-12-27 — Core JSON array replacement
+- Added `core.json.array-replace` with strict zero-based index validation, bounded JSON serialization, copy-on-write semantics, cancellation handling and structured results. Integrated persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
+
 ## 2026-12-27 — Core JSON array insertion
 - Added `core.json.array-insert` with zero-based insertion, strict non-negative integer/range validation, bounded JSON output, copy-on-write semantics and structured results. Integrated persisted definitions and dashboard editor; added runtime/definition/UI regression coverage. Corrected escaped newline formatting in the prior JSON-delete definition test. Tests not executed.
 
