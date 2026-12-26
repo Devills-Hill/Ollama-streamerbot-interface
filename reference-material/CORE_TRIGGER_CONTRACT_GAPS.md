@@ -292,3 +292,8 @@ Added `RecoveryAuditAnchorStore.inspect_history()` to reconcile local JSONL hist
 
 
 Reconciliation efficiency: added `RecoveryAuditStore.verify_checkpoints()` to validate up to 4,096 checkpoint documents against one locked audit-chain snapshot. This avoids reopening and reparsing the full chain once per retained history entry. No tests/builds/compilation/browser checks were run per owner direction.
+
+
+### Recovery checkpoint rotation recovery controls (2026-12-26)
+
+The recovery workspace now exposes an explicit operator workflow for completing a verified interrupted checkpoint rotation. Preview is read-only and binds the active-anchor file state, history file fingerprint/tail, and current audit head. Apply requires a matching preview token plus exact confirmation, accepts only the recognized prepared-rotation states, preserves any existing anchor evidence, installs the history tail using an atomic durable write, and verifies the installed checkpoint. It refuses corrupt/conflicting history, non-current audit tails, stale previews and failed evidence preservation. The workflow does not modify the append-only history, authorize retention, or replay work. A backend restart is required. No tests/builds/compilation/browser checks were run; contract acceptance remains unverified.
