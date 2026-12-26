@@ -1577,7 +1577,7 @@ class TwitchEventSubWebSocketClient:
             document = json.loads(raw.decode("utf-8"))
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
-            if (schema_version not in {1, 2, 3} or not isinstance(records, list) or len(records) > 64):
+            if (schema_version not in {1, 2, 3, 4} or not isinstance(records, list) or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
             for item in records:
@@ -1621,6 +1621,32 @@ class TwitchEventSubWebSocketClient:
             self._notification_persisted_fingerprints = OrderedDict(
                 (fingerprint, None) for fingerprint in validated_fingerprints
             )
+            recovery_history = document.get("optional_recovery_history_archive", []) if schema_version >= 4 else []
+            if not isinstance(recovery_history, list) or len(recovery_history) > 128:
+                raise ValueError("invalid_document")
+            validated_recovery_history = []
+            for item in recovery_history:
+                if not isinstance(item, dict):
+                    raise ValueError("invalid_record")
+                family, event_type = item.get("family"), item.get("event_type")
+                result, reason = item.get("result"), item.get("reason", "")
+                generation, attempt = item.get("session_generation"), item.get("attempt")
+                at, recorded_at, duration = item.get("at"), item.get("recorded_at"), item.get("duration_ms")
+                if (not isinstance(family, str) or not 1 <= len(family) <= 64
+                        or not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                        or result not in {"recovered", "failed"}
+                        or not isinstance(reason, str) or len(reason) > 80
+                        or isinstance(generation, bool) or not isinstance(generation, int) or generation < 0
+                        or isinstance(attempt, bool) or not isinstance(attempt, int) or not 0 <= attempt <= 5
+                        or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                               or not math.isfinite(value) or value < 0 for value in (at, recorded_at, duration))):
+                    raise ValueError("invalid_record")
+                validated_recovery_history.append({
+                    "session_generation": generation, "family": family, "event_type": event_type,
+                    "result": result, "attempt": attempt, "reason": reason,
+                    "at": float(at), "recorded_at": float(recorded_at), "duration_ms": float(duration),
+                })
+            self._optional_recovery_history_archive = validated_recovery_history
             self._connection_history_storage_status = "healthy"
             self._connection_history_storage_error = ""
             self._connection_history_storage_dirty = False
@@ -1655,7 +1681,7 @@ class TwitchEventSubWebSocketClient:
             if path.is_symlink():
                 raise ValueError("unsafe_file")
             document = {
-                "schema_version": 3,
+                "schema_version": 4,
                 "transition_count": self._connection_transition_count,
                 "records": self._connection_history[-64:],
                 "notification_metrics": {
@@ -1665,6 +1691,7 @@ class TwitchEventSubWebSocketClient:
                     "duplicates_suppressed": self._notification_duplicate_count,
                 },
                 "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
+                "optional_recovery_history_archive": self._optional_recovery_history_archive[-128:],
             }
             encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
             if len(encoded) > 65536:
@@ -3019,6 +3046,11 @@ class TwitchEventSubWebSocketClient:
                     "status": family_status, "reason": reasons[0] if reasons else "",
                     "events": merged,
                 }
+            if any(
+                item.get("family") == name and item.get("session_generation") == session_generation
+                for item in self._optional_recovery_history[-len(due):]
+            ):
+                self._persist_connection_history()
             processed_families += 1
             if processed_families >= max(1, int(max_families)):
                 return
