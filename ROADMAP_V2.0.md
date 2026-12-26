@@ -4269,3 +4269,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 watcher checkpoint metadata range validation — implemented, untested:** persisted file identity tuples now require exact integers within platform-neutral signed 64-bit bounds: device, inode and size are non-negative; nanosecond modification time is signed to preserve valid pre-epoch filesystem timestamps. Booleans and out-of-range integers are rejected. This prevents malformed numeric evidence from being accepted while retaining legitimate negative mtimes. Invalid checkpoint evidence fails closed; no repair, replay or pruning. No tests/builds/compilation/browser checks were run.
+
+
+**2026-12-26 watcher checkpoint filter control-character validation correction — implemented, untested:** corrected the persisted filter validator to test for an actual NUL character and a single backslash, rather than the literal escape-text sequences. This closes a validation gap in malformed checkpoint filters. No schema migration, repair, replay or pruning. No tests/builds/compilation/browser checks were run.
