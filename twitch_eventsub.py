@@ -1406,11 +1406,24 @@ class TwitchEventSubWebSocketClient:
                 self._sockets.append(sock)
             return True
 
-    def _clear_socket(self, sock):
+    def _retire_socket(self, sock):
+        """Claim socket retirement once, then close outside the ownership lock.
+
+        stop() atomically claims every remaining socket from the same registry.
+        Whichever path removes an identity first owns its sole close attempt.
+        """
         with self._socket_lock:
+            if not any(item is sock for item in self._sockets):
+                return False
             if self._socket is sock:
                 self._socket = None
             self._sockets = [item for item in self._sockets if item is not sock]
+        try:
+            sock.close()
+        except BaseException:
+            # Teardown is best-effort, but ownership is still retired exactly once.
+            pass
+        return True
 
     def start(self):
         with self._lifecycle_lock:
@@ -1437,15 +1450,17 @@ class TwitchEventSubWebSocketClient:
             self._lifecycle_lock.acquire()
         try:
             self._request_stop()
+            # Claim the complete handoff set atomically. Worker cleanup can
+            # no longer race this snapshot and issue duplicate close calls.
             with self._socket_lock:
                 sockets = tuple(self._sockets)
+                self._sockets.clear()
+                self._socket = None
             for sock in sockets:
                 try:
                     sock.close()
                 except BaseException:
-                    # Socket close is an integration boundary. A fatal failure
-                    # from one socket must not prevent closing the remaining
-                    # handoff sockets or joining the worker below.
+                    # One broken socket must not prevent closing the rest.
                     pass
             thread = self._thread
             if thread and thread is not threading.current_thread():
@@ -1942,19 +1957,9 @@ class TwitchEventSubWebSocketClient:
                     replacement = None
                     self._session_id = new_id
                     self._keepalive_timeout = timeout
-                    try:
-                        old.close()
-                    except BaseException:
-                        # The replacement has already completed its welcome and
-                        # now owns the active session. Failure to close the
-                        # retired socket must not tear down that healthy session
-                        # or trigger a redundant fresh-session reconciliation.
-                        pass
-                    finally:
-                        # Retire the old handoff socket immediately; retaining
-                        # closed sockets would grow the shutdown registry on
-                        # every successful reconnect.
-                        self._clear_socket(old)
+                    # Retire through the shared ownership claim. If stop()
+                    # already claimed the socket, its snapshot owns the close.
+                    self._retire_socket(old)
                     self._set_state("connected")
                     backoff = 1.0
                     next_url = EVENTSUB_URL
@@ -1989,14 +1994,7 @@ class TwitchEventSubWebSocketClient:
                         backoff = min(30.0, backoff * 2)
                 finally:
                     if replacement is not None:
-                        try:
-                            replacement.close()
-                        except BaseException:
-                            # Socket teardown must not let a fatal integration
-                            # exception bypass registry cleanup or kill the worker.
-                            pass
-                        finally:
-                            self._clear_socket(replacement)
+                        self._retire_socket(replacement)
             except TwitchEventSubAuthenticationError:
                 self._set_state("authorization_error")
                 self._request_stop()
@@ -2015,14 +2013,7 @@ class TwitchEventSubWebSocketClient:
                     backoff = min(30.0, backoff * 2)
             finally:
                 if candidate is not None:
-                    try:
-                        candidate.close()
-                    except BaseException:
-                        # A close failure is contained; always retire the socket
-                        # from the shutdown registry so later stop calls remain bounded.
-                        pass
-                    finally:
-                        self._clear_socket(candidate)
+                    self._retire_socket(candidate)
         # Preserve terminal authorization states for diagnostics. A plain
         # stopped state would hide why the worker exited and could make a
         # revoked connection look like an ordinary user shutdown.
