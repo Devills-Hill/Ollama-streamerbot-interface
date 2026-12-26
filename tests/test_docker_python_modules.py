@@ -39,7 +39,7 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             root = Path(temporary)
             (root / "Dockerfile").write_text(
                 "FROM python:3.12-slim\n"
-                "COPY \\\n"
+                "COPY \\n"
                 "  webapp.py helper.py transitive_dependency.py /app/\n",
                 encoding="utf-8",
             )
@@ -155,21 +155,21 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
 
     def test_does_not_count_cross_stage_copy_as_build_context_source(self):
         for copy_instruction in (
-            "COPY --from=builder helper.py /app/helper.py\\n",
-            "COPY --from builder helper.py /app/helper.py\\n",
+            "COPY --from=builder helper.py /app/helper.py\n",
+            "COPY --from builder helper.py /app/helper.py\n",
         ):
             with self.subTest(copy_instruction=copy_instruction), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 (root / "Dockerfile").write_text(
-                    "FROM python:3.12-slim AS builder\\n"
+                    "FROM python:3.12-slim AS builder\n"
                     + copy_instruction,
                     encoding="utf-8",
                 )
                 (root / "webapp.py").write_text(
-                    "import helper\\n",
+                    "import helper\n",
                     encoding="utf-8",
                 )
-                (root / "helper.py").write_text("VALUE = 1\\n", encoding="utf-8")
+                (root / "helper.py").write_text("VALUE = 1\n", encoding="utf-8")
 
                 self.assertEqual(
                     missing_startup_modules(root, ("webapp.py",)),
