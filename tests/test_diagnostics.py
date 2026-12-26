@@ -249,6 +249,38 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["warnings"], [])
 
 
+    def test_native_provider_diagnostics_include_safe_eventsub_shutdown_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = build_diagnostics(
+                runtime={
+                    "running": True,
+                    "provider_registry": [{
+                        "provider": "twitch", "platform": "twitch",
+                        "state": "connected", "last_operation": "connect",
+                        "adapter_diagnostics": {
+                            "transport": "eventsub", "state": "stopping",
+                            "worker_alive": False, "registered_socket_count": 0,
+                            "pending_socket_close_count": 1,
+                            "shutdown_detail": "socket_close_pending",
+                            "private": "must-not-escape",
+                        },
+                    }],
+                },
+                llama={"connected": False}, streamerbot={"connected": False},
+                capabilities={"status": "unknown", "capabilities": {}},
+                data_dir=root, model_dir=root, audit_file=root / "audit.jsonl",
+            )
+            provider = result["native_providers"]["providers"][0]
+            self.assertEqual(provider["transport_diagnostics"], {
+                "transport": "eventsub", "state": "stopping",
+                "worker_alive": False, "registered_socket_count": 0,
+                "pending_socket_close_count": 1,
+                "shutdown_detail": "socket_close_pending",
+            })
+            self.assertNotIn("private", provider["transport_diagnostics"])
+
+
     def test_recent_audit_events_reads_only_the_bounded_tail(self):
         with tempfile.TemporaryDirectory() as directory:
             audit = Path(directory) / "audit.jsonl"
