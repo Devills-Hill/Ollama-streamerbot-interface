@@ -587,7 +587,6 @@ class ActionInvocationJournal:
                     or not isinstance(current.get("records"), list)
                     or not 0 <= current["record_count"] <= MAX_RECORDS
                     or current["record_count"] != len(current["records"])
-                    or current["source_journal_revision"] < current["record_count"]
                     or current.get("replayed") is not False
                     or not isinstance(current.get("records_removed"), int)
                     or isinstance(current.get("records_removed"), bool)
@@ -1122,7 +1121,6 @@ class ActionInvocationJournal:
                 or not isinstance(archive["record_count"], int)
                 or isinstance(archive["record_count"], bool)
                 or not 0 <= archive["record_count"] <= MAX_RECORDS
-                or archive["source_journal_revision"] < archive["record_count"]
                 or not isinstance(archive["records"], list)
                 or len(archive["records"]) != archive["record_count"]
                 or archive["replayed"] is not False
