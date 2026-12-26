@@ -933,7 +933,17 @@ class ActionInvocationJournal:
                              if r["idempotency_key"] == idempotency_key), None)
             if archived is None:
                 return None
-            return dict(archived)
+            # An archive-only identity proves that this key was already admitted,
+            # but it cannot prove that the corresponding work completed. In
+            # particular, pending/running state may have been captured immediately
+            # before a crash or may be stale after loss of the active journal.
+            # Never surface that ambiguous state as live work: report it as
+            # interrupted to callers while leaving the external evidence untouched.
+            recovered = dict(archived)
+            if recovered["status"] in {"pending", "running"}:
+                recovered["status"] = "interrupted"
+            recovered["recovered_from_archive"] = True
+            return recovered
 
     def reconcile_startup(self) -> dict[str, Any]:
         """Mark prior pending/running work interrupted; never replay it."""
