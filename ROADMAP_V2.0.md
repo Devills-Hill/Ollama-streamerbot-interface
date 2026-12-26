@@ -5699,3 +5699,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Added a regression proving a newer EventSub state survives an in-flight redemption PATCH acknowledgement.
 - Recovery now reports the newer locally persisted status as stale/unconfirmed when an older Helix lookup returns after a newer EventSub update; it no longer reports the obsolete lookup as current truth.
 - Added focused recovery race coverage. Tests not run.
+
+
+## 2026-12-26 — Stable redemption reconciliation outcomes
+- Made `stale_ignored` an always-present reconciliation counter (zero when no stale observations occur), keeping the result contract stable for callers and diagnostics.
+- Updated the adapter contract regression to assert the complete stable result shape. Tests not run.
