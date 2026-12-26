@@ -1211,7 +1211,7 @@ class ActionInvocationJournal:
 
     def verify_archive_only_history_export(
         self, document: Any, *, assessment_lookup: Any = None,
-        audit_archive: Any = None
+        audit_archive: Any = None, trusted_checkpoint: Any = None
     ) -> dict[str, Any]:
         """Verify a portable review export without importing or mutating state."""
         fields = {
@@ -1283,9 +1283,12 @@ class ActionInvocationJournal:
         if audit_archive is not None:
             from action_recovery_audit import RecoveryAuditStore
             current_assessments = RecoveryAuditStore.archive_only_assessments_from_archive(
-                audit_archive, keys
+                audit_archive, keys, trusted_checkpoint=trusted_checkpoint
             )
-            audit_verification_mode = "portable_audit_archive"
+            audit_verification_mode = (
+                "portable_audit_archive_with_trusted_checkpoint"
+                if trusted_checkpoint is not None else "portable_audit_archive_self_consistent_only"
+            )
         elif callable(assessment_lookup):
             current_assessments = assessment_lookup(keys)
             audit_verification_mode = "current_local_audit_chain"
@@ -1349,6 +1352,10 @@ class ActionInvocationJournal:
             "audit_verification_mode": audit_verification_mode,
             "audit_archive_head": audit_archive.get("head") if audit_archive is not None else None,
             "audit_archive_sequence": audit_archive.get("record_count") if audit_archive is not None else None,
+            "trusted_checkpoint_matched": trusted_checkpoint is not None and audit_archive is not None,
+            "trusted_checkpoint_sequence": trusted_checkpoint.get("sequence") if trusted_checkpoint is not None else None,
+            "trusted_checkpoint_id": trusted_checkpoint.get("checkpoint_id") if trusted_checkpoint is not None else None,
+            "trusted_checkpoint_authenticity": "externally_pinned_provenance_required" if trusted_checkpoint is not None else "not_verified",
             "source_archive_current_match": None,
             "retention_authorized": False,
             "replayed": False,
