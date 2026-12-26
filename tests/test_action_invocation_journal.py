@@ -3042,3 +3042,22 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
                 journal.acknowledge_interrupted_references([reference])
             after = json.loads(path.read_text(encoding="utf-8"))
             self.assertNotIn("acknowledged_at", after["records"][0])
+
+
+    def test_acknowledgement_preserves_timestamp_order_when_clock_moves_backwards(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, path = self._journal_with_interrupted(directory)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw["records"][0]["updated_at"] = "2099-01-01T00:00:00Z"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            reference = next(item["reference"] for item in journal.interrupted_review_snapshot()["records"]
+                             if item["action_id"] == "welcome-action")
+            journal.acknowledge_interrupted_references([reference])
+            reopened = ActionInvocationJournal(path)
+            reviewed = next(item for item in reopened.interrupted_review_snapshot()["records"]
+                            if item["action_id"] == "welcome-action")
+            self.assertTrue(reviewed["acknowledged"])
+            self.assertEqual(reviewed["acknowledged_at"], "2099-01-01T00:00:00Z")
