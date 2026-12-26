@@ -5535,3 +5535,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Live OBS dashboard transport state
 - Runtime polling and the authenticated event stream now update the dashboard OBS detail with native transport state, generation, and connection identity. The UI distinguishes connected, reconnecting, stopped, and unavailable without treating transport connectivity as proof of stream-live state.
 - Added a focused dashboard rendering contract test. Tests not run.
+
+
+## 2026-12-26 — Optional Twitch subscription recovery ownership
+- Optional EventSub recovery now claims per-event `running` state before provider reconciliation, preventing manual retries from replacing an in-flight attempt. Recovery records and status updates are committed only while the captured session ID and generation still own the active session.
+- The optional subscription projection itself now checks the expected generation before publishing provider results, closing the stale-worker write path. Added regression tests for in-flight manual retry and replacement-session fencing. Tests not run.
