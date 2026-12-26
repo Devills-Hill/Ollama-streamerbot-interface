@@ -30,3 +30,8 @@ def test_twitch_follow_age_quick_add_starts_with_valid_target_configuration():
     assert 'type==="twitch.channel.follow_age")config={...(value?{broadcaster_id:value}:{}),target_source:"invoking_user",target_variable:"targetUser",variable_name:"followAge"}' in app
     assert html.count('value="twitch.channel.latest_follower"') == 1
     assert 'value="twitch.channel.follow_age"' in html
+
+
+def test_twitch_user_profile_quick_add_uses_nonempty_login_default():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"}' in app
