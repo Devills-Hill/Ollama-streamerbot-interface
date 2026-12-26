@@ -6070,3 +6070,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub reconciliation input bounds
 - Reconciliation now rejects NaN/infinite timeout values and non-finite floating-point condition values, preventing invalid deadlines and non-standard JSON payloads from entering subscription planning. Added focused regression tests; not executed.
+
+- EventSub inventory condition validation now also rejects non-finite numeric values at the API boundary, not just during reconciliation planning; added a focused validator regression test (not executed).
