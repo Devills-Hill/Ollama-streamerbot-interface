@@ -289,6 +289,15 @@ class OBSWebSocketEventClient:
                 or type(event_intent) is not int
                 or not 0 <= event_intent <= 2047
                 or type(event_data) is not dict
+                or len(event_data) > 512
+                or any(
+                    type(key) is not str
+                    or not key
+                    or len(key) > 256
+                    or not key.isascii()
+                    or any(ord(char) < 32 or ord(char) == 127 for char in key)
+                    for key in event_data
+                )
             ):
                 raise ValueError("OBS sent an invalid event envelope.")
             if not event_intent & OBS_EVENT_SUBSCRIPTIONS:
