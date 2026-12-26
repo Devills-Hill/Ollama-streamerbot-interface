@@ -7181,6 +7181,12 @@ void initialiseDashboardAccess();
       row.append(make("label","Membership group ID (from membership.group.list)"),group,
        make("label","New group name"),name);
       readStepConfig=()=>({group_id:group.value.trim(),name:name.value.trim()});
+     }else if(step.type==="membership.group.add_member"||step.type==="membership.group.remove_member"){
+      const group=make("input");group.maxLength=64;group.value=step.config.group_id||"";
+      const operation=step.type==="membership.group.add_member"?"Adds the verified invoking viewer to the selected group.":"Removes the verified invoking viewer from the selected group.";
+      row.append(make("label","Membership group ID (from membership.group.list)"),group,
+       make("p",operation+" Member identity is taken from the authenticated event, never entered manually.","muted"));
+      readStepConfig=()=>({group_id:group.value.trim()});
      }else if(step.type==="membership.group.delete"){
       const group=make("input");group.maxLength=64;group.value=step.config.group_id||"";
       const warning=make("p","Destructive: permanently deletes the selected application-owned group and its members.","muted");
@@ -7831,6 +7837,8 @@ void initialiseDashboardAccess();
   "membership.group.list":{purpose:"Lists application-owned membership groups.",settings:"No settings. Publishes group IDs, names and member counts; member identities are not included.",requirements:"Reads only the local application membership store."},
   "membership.group.create":{purpose:"Creates an application-owned membership group.",settings:"Enter a unique group name (up to 80 characters). The result publishes the new group ID and name.",requirements:"Requires runtime side-effect authorization; does not create or modify Streamer.bot groups."},
   "membership.group.rename":{purpose:"Renames an application-owned membership group.",settings:"Enter a group ID from membership.group.list and the new name.",requirements:"Requires runtime side-effect authorization; group names must remain unique."},
+  "membership.group.add_member":{purpose:"Adds the verified invoking viewer to an application-owned membership group.",settings:"Enter a group ID from membership.group.list. Provider, broadcaster account and viewer identity come from the verified triggering event.",requirements:"Requires runtime side-effect authorization and a complete verified actor identity; arbitrary user IDs are not accepted."},
+  "membership.group.remove_member":{purpose:"Removes the verified invoking viewer from an application-owned membership group.",settings:"Enter a group ID from membership.group.list. Provider, broadcaster account and viewer identity come from the verified triggering event.",requirements:"Requires runtime side-effect authorization and a complete verified actor identity; arbitrary user IDs are not accepted."},
   "membership.group.delete":{purpose:"Deletes an application-owned membership group and all its members.",settings:"Enter a group ID from membership.group.list.",requirements:"Destructive and requires runtime side-effect authorization. This does not modify Streamer.bot-managed groups."},
   "sub_counter.get":{purpose:"Reads the durable application-owned subscription counter for a broadcaster/channel.",settings:"Optionally enter a broadcaster/channel ID; otherwise the explicit broadcaster_id or channel_id action argument is used. Publishes subCounter.count, subCounter.rollover and subCounter.rolloverCount.",requirements:"This is a local application counter, not Twitch's current subscriber total. It is not incremented automatically from subscription events."},
   "sub_counter.set":{purpose:"Sets the durable application-owned subscription counter count.",settings:"Enter an optional broadcaster/channel ID and a non-negative integer count or %variable% expression.",requirements:"Requires runtime side-effect authorization. Setting the count does not fabricate Twitch subscriber totals or reset rollover history."},
