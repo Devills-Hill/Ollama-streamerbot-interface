@@ -1013,6 +1013,9 @@ function renderNativeTwitchEventSub(runtime){
  state.className="status "+(data.state==="connected"?"ok":(["authorization_error","authorization_revoked","stopped"].includes(data.state)?"bad":"loading"));
  const families=data.optional_subscription_status&&typeof data.optional_subscription_status==="object"?data.optional_subscription_status:{};
  const retryDetails=data.optional_subscription_retry_details&&typeof data.optional_subscription_retry_details==="object"?data.optional_subscription_retry_details:{};
+ const recoveryHistory=Array.isArray(data.optional_recovery_history)?data.optional_recovery_history.slice(-32):[];
+ const latestRecovery=new Map();
+ recoveryHistory.forEach(entry=>{if(entry&&typeof entry.family==="string"&&typeof entry.event_type==="string")latestRecovery.set(entry.family+":"+entry.event_type,entry)});
  const fragments=document.createDocumentFragment();let unavailable=0;
  Object.keys(families).sort().slice(0,32).forEach(family=>{
   const item=families[family];if(!item||typeof item!=="object")return;
@@ -1025,7 +1028,8 @@ function renderNativeTwitchEventSub(runtime){
    const event=events[type];if(!event||typeof event!=="object")return;
    const retryInfo=retryDetails[family+":"+type]&&typeof retryDetails[family+":"+type]==="object"?retryDetails[family+":"+type]:null;
    const row=document.createElement("div");row.className="row";row.style.justifyContent="space-between";row.style.marginTop="8px";
-   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · attempt "+(Number(retryInfo.attempts)||0):"");row.appendChild(detail);
+   const lastRecovery=latestRecovery.get(family+":"+type);
+   const detail=document.createElement("span");detail.className="muted";detail.textContent=type+" · "+(event.status||"unknown")+(event.reason?" · "+event.reason:"")+(lastRecovery?" · last recovery "+lastRecovery.result+" (attempt "+(Number(lastRecovery.attempt)||0)+")":"")+(retryInfo?" · retry "+(retryInfo.status||"scheduled")+" · attempt "+(Number(retryInfo.attempts)||0):"");row.appendChild(detail);
    if(retryInfo){const countdown=document.createElement("span");countdown.className="muted";countdown.dataset.eventsubDeadline=String(Date.now()+Math.max(0,Number(retryInfo.next_retry_in)||0)*1000);countdown.textContent=(Number(retryInfo.next_retry_in)||0).toFixed(1)+"s";row.appendChild(countdown);}
    if(event.status==="unavailable"){
     unavailable++;
@@ -1041,6 +1045,22 @@ function renderNativeTwitchEventSub(runtime){
  if(!fragments.childNodes.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No optional subscription families have been reported for this session.";fragments.appendChild(empty)}
  root.replaceChildren(fragments);retryAll.disabled=unavailable===0||data.state!=="connected";
  if(!window._eventSubRetryCountdownTimer)window._eventSubRetryCountdownTimer=setInterval(()=>document.querySelectorAll("[data-eventsub-deadline]").forEach(node=>{const left=Math.max(0,(Number(node.dataset.eventsubDeadline)||Date.now())-Date.now())/1000;node.textContent=left.toFixed(1)+"s";}),250);
+ const historyRoot=$("twitch-eventsub-history"),historyFilter=$("twitch-eventsub-history-filter");
+ if(historyRoot){
+  const filter=historyFilter&&["all","recovered","failed"].includes(historyFilter.value)?historyFilter.value:"all";
+  const entries=recoveryHistory.filter(item=>filter==="all"||item.result===filter).slice().reverse();
+  if(!entries.length)historyRoot.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
+  else{
+   const list=document.createElement("ul");
+   entries.forEach(item=>{
+    const line=document.createElement("li");
+    const timestamp=Number(item.at)>0?new Date(Number(item.at)*1000).toLocaleTimeString():"time unavailable";
+    line.textContent=(item.family||"unknown")+" / "+(item.event_type||"unknown")+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+" · "+timestamp+(item.reason?" · "+item.reason:"");
+    list.appendChild(line);
+   });
+   historyRoot.replaceChildren(list);
+  }
+ }
  const retryState=data.optional_subscription_retry_state&&typeof data.optional_subscription_retry_state==="object"?data.optional_subscription_retry_state:{};
  const retryLines=Object.entries(retryState).slice(0,128).map(([key,value])=>key+" · "+(value.status||"unknown")+" · attempts "+(Number.isInteger(value.attempts)?value.attempts:0));
  diagnostics.textContent=[
