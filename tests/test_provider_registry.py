@@ -435,7 +435,7 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIs(registry.get(identity), adapter)
         self.assertEqual(registry.health_snapshot()[0]["state"], "disconnecting")
 
-    def test_unregister_without_disconnect_removes_registration(self):
+    def test_unregister_without_disconnect_removes_confirmed_stopped_registration(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
         identity = registry.register(adapter)
@@ -444,6 +444,19 @@ class ProviderRegistryTests(unittest.TestCase):
         adapter.disconnect.assert_not_called()
         self.assertIsNone(registry.get(identity))
         self.assertEqual(registry.snapshot(), ())
+
+    def test_unregister_without_disconnect_retains_live_or_uncertain_adapter(self):
+        for connected in (True, None, "disconnected"):
+            with self.subTest(connected=connected):
+                registry = ProviderRegistry()
+                adapter = self.make_adapter()
+                adapter.is_connected = connected
+                identity = registry.register(adapter)
+
+                self.assertFalse(registry.unregister(identity, disconnect=False))
+                adapter.disconnect.assert_not_called()
+                self.assertIs(registry.get(identity), adapter)
+                self.assertEqual(registry.snapshot(), (identity,))
 
     def test_health_snapshot_tracks_lifecycle_and_sanitizes_errors(self):
         registry = ProviderRegistry()
