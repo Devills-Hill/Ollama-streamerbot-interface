@@ -73,6 +73,11 @@ class TwitchChatSender:
         except TwitchUserOAuthError:
             return DeliveryResult("twitch", "twitch", "permanent_failure",
                                   detail="Twitch bot authorization is unavailable.")
+        except (OSError, ValueError):
+            # Local token-store read/validation failures happen before HTTP;
+            # surface a safe terminal result instead of leaking storage errors.
+            return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                  detail="Twitch bot authorization storage is unavailable or invalid.")
         try:
             response = self.session.post(
                 SEND_CHAT_URL,
