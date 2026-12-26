@@ -3778,10 +3778,15 @@ class Handler(BaseHTTPRequestHandler):
             payload = self.read_json_body()
             if self.path == "/api/v1/twitch/eventsub/retry":
                 try:
-                    if not isinstance(payload, dict) or set(payload) - {"family", "event_type"}:
-                        raise ValueError("Only family and event_type selectors are accepted.")
+                    if not isinstance(payload, dict) or set(payload) - {"family", "event_type", "required_chat"}:
+                        raise ValueError("Only family, event_type and required_chat selectors are accepted.")
                     family = payload.get("family")
                     event_type = payload.get("event_type")
+                    required_chat = payload.get("required_chat", False)
+                    if not isinstance(required_chat, bool):
+                        raise ValueError("required_chat must be a boolean.")
+                    if required_chat and (family is not None or event_type is not None):
+                        raise ValueError("Required chat retry cannot be combined with optional selectors.")
                     if family is not None and (
                             not isinstance(family, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", family)):
                         raise ValueError("Invalid EventSub family selector.")
@@ -3795,7 +3800,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_json(409, {"error": "Native Twitch runtime is not active."})
                         return
                     result = runtime.retry_native_twitch_optional_subscriptions(
-                        family=family, event_type=event_type,
+                        family=family, event_type=event_type, required_chat=required_chat,
                     )
                     if result.get("reason") == "session_not_active":
                         self.send_json(409, {"error": "Native Twitch EventSub session is not connected.", **result})
@@ -3809,6 +3814,7 @@ class Handler(BaseHTTPRequestHandler):
                                 "scheduled_count": min(64, int(result.get("scheduled", 0))),
                                 "family": family or "",
                                 "event_type": event_type or "",
+                                "required_chat": required_chat,
                             })
                         self.send_json(200, {"retry": result})
                 except ValueError as exc:
