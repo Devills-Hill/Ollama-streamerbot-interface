@@ -1314,25 +1314,34 @@ function renderNativeTwitchEventSub(runtime){
   rangeSelect.value=rangeValue;rangeSelect.addEventListener("change",()=>{window._eventSubHistoryRange=rangeSelect.value;renderNativeTwitchEventSub(runtime)});
   rangeLabel.appendChild(rangeSelect);rangeControls.appendChild(rangeLabel);
   const trendFigure=document.createElement("figure");trendFigure.className="eventsub-recovery-trend";trendFigure.style.margin="12px 0";trendFigure.style.padding="12px";trendFigure.style.border="1px solid var(--border, #777)";trendFigure.style.borderRadius="8px";
-  const trendCaption=document.createElement("figcaption");trendCaption.textContent="Recovery trend · success rate and attempt volume";trendCaption.style.fontWeight="600";trendFigure.appendChild(trendCaption);
-  const trendSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");trendSvg.setAttribute("viewBox","0 0 640 190");trendSvg.setAttribute("role","img");trendSvg.setAttribute("aria-label","Recovery success rate line and attempt volume bars over time");trendSvg.style.width="100%";trendSvg.style.maxWidth="760px";trendSvg.style.height="auto";trendSvg.style.display="block";
+  const trendCaption=document.createElement("figcaption");trendCaption.textContent="Recovery trend";trendCaption.style.fontWeight="600";trendFigure.appendChild(trendCaption);
+  const metricLabel=document.createElement("label");metricLabel.textContent="Metric ";
+  const metricSelect=document.createElement("select");metricSelect.setAttribute("aria-label","EventSub recovery trend metric");
+  [["success","Success rate"],["failure","Failure rate"],["duration","Average recovery duration"]].forEach(([value,label])=>metricSelect.appendChild(new Option(label,value)));
+  const trendMetric=["success","failure","duration"].includes(window._eventSubRecoveryTrendMetric)?window._eventSubRecoveryTrendMetric:"success";metricSelect.value=trendMetric;
+  metricSelect.addEventListener("change",()=>{window._eventSubRecoveryTrendMetric=metricSelect.value;renderNativeTwitchEventSub(runtime)});
+  metricLabel.appendChild(metricSelect);trendFigure.appendChild(metricLabel);
+  const trendSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");trendSvg.setAttribute("viewBox","0 0 640 190");trendSvg.setAttribute("role","img");trendSvg.setAttribute("aria-label",trendMetric==="duration"?"Average recovery duration line and attempt volume bars over time":(trendMetric==="failure"?"Recovery failure rate line and attempt volume bars over time":"Recovery success rate line and attempt volume bars over time"));trendSvg.style.width="100%";trendSvg.style.maxWidth="760px";trendSvg.style.height="auto";trendSvg.style.display="block";
   const svgNode=(tag,attrs,textValue)=>{const node=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs||{}).forEach(([key,value])=>node.setAttribute(key,String(value)));if(textValue!==undefined)node.textContent=textValue;trendSvg.appendChild(node);return node};
   const dated=validOutcomes.map(item=>({item,time:Number(item.recorded_at)>0?Number(item.recorded_at)*1000:Number(item.at)>0?Number(item.at)*1000:null})).filter(entry=>entry.time!==null&&Number.isFinite(entry.time));
   if(dated.length){
    const end=rangeMs===null?Math.max(Date.now(),...dated.map(entry=>entry.time)):Date.now(),start=rangeMs===null?Math.min(...dated.map(entry=>entry.time),end-14*86400000):end-rangeMs;
-   const span=Math.max(1,end-start),bucketCount=14,buckets=Array.from({length:bucketCount},(_,index)=>({start:start+span*index/bucketCount,end:start+span*(index+1)/bucketCount,attempts:0,recovered:0}));
-   dated.forEach(({item,time})=>{const index=Math.min(bucketCount-1,Math.max(0,Math.floor((time-start)/span*bucketCount)));buckets[index].attempts++;if(item.result==="recovered")buckets[index].recovered++;});
-   const maxAttempts=Math.max(1,...buckets.map(bucket=>bucket.attempts)),x=index=>38+index*42.5,y=rate=>145-rate*1.15;
+   const span=Math.max(1,end-start),bucketCount=14,buckets=Array.from({length:bucketCount},(_,index)=>({start:start+span*index/bucketCount,end:start+span*(index+1)/bucketCount,attempts:0,recovered:0,durationTotal:0,durationCount:0}));
+   dated.forEach(({item,time})=>{const index=Math.min(bucketCount-1,Math.max(0,Math.floor((time-start)/span*bucketCount)));buckets[index].attempts++;if(item.result==="recovered")buckets[index].recovered++;const duration=Number(item.duration_ms);if(Number.isFinite(duration)&&duration>=0){buckets[index].durationTotal+=duration;buckets[index].durationCount++;}});
+   const metricValue=bucket=>trendMetric==="duration"?(bucket.durationCount?bucket.durationTotal/bucket.durationCount:null):bucket.attempts?(trendMetric==="failure"?(bucket.attempts-bucket.recovered)/bucket.attempts*100:bucket.recovered/bucket.attempts*100):null;
+   const durationMax=Math.max(1,...buckets.map(bucket=>metricValue(bucket)??0));
+   const maxAttempts=Math.max(1,...buckets.map(bucket=>bucket.attempts)),x=index=>38+index*42.5,y=value=>145-(trendMetric==="duration"?value/durationMax*100:value)*1.15;
    svgNode("line",{x1:38,y1:145,x2:632,y2:145,stroke:"currentColor","stroke-opacity":".35"});
    svgNode("line",{x1:38,y1:28,x2:38,y2:145,stroke:"currentColor","stroke-opacity":".35"});
-   [0,50,100].forEach(rate=>{const yy=y(rate);svgNode("line",{x1:38,y1:yy,x2:632,y2:yy,stroke:"currentColor","stroke-opacity":".12"});svgNode("text",{x:32,y:yy+4,"text-anchor":"end","font-size":10,fill:"currentColor"},rate+"%")});
+   const axisValues=trendMetric==="duration"?[0,durationMax/2,durationMax]:[0,50,100];
+   axisValues.forEach(value=>{const yy=y(value);svgNode("line",{x1:38,y1:yy,x2:632,y2:yy,stroke:"currentColor","stroke-opacity":".12"});svgNode("text",{x:32,y:yy+4,"text-anchor":"end","font-size":10,fill:"currentColor"},trendMetric==="duration"?Math.round(value)+"ms":value+"%")});
    buckets.forEach((bucket,index)=>{const height=bucket.attempts/maxAttempts*46;svgNode("rect",{x:x(index)-10,y:145-height,width:20,height,rx:2,fill:"currentColor","fill-opacity":".18"});});
-   const points=buckets.map((bucket,index)=>bucket.attempts?x(index)+","+y(bucket.recovered/bucket.attempts*100):null).filter(Boolean).join(" ");
+   const points=buckets.map((bucket,index)=>{const value=metricValue(bucket);return value===null?null:x(index)+","+y(value)}).filter(Boolean).join(" ");
    if(points)svgNode("polyline",{points,fill:"none",stroke:"currentColor","stroke-width":2.5,"stroke-linejoin":"round","stroke-linecap":"round"});
-   buckets.forEach((bucket,index)=>{if(!bucket.attempts)return;const rate=bucket.recovered/bucket.attempts*100;svgNode("circle",{cx:x(index),cy:y(rate),r:3.5,fill:"currentColor"});svgNode("title",{},new Date(bucket.start).toLocaleDateString()+" · "+bucket.attempts+" attempts · "+rate.toFixed(1)+"% recovered");});
+   buckets.forEach((bucket,index)=>{const value=metricValue(bucket);if(value===null)return;svgNode("circle",{cx:x(index),cy:y(value),r:3.5,fill:"currentColor"});const detail=trendMetric==="duration"?value.toFixed(1)+"ms":value.toFixed(1)+"%";svgNode("title",{},new Date(bucket.start).toLocaleDateString()+" · "+bucket.attempts+" attempts · "+detail);});
    svgNode("text",{x:38,y:166,"font-size":10,fill:"currentColor"},new Date(start).toLocaleDateString());
    svgNode("text",{x:632,y:166,"text-anchor":"end","font-size":10,fill:"currentColor"},new Date(end).toLocaleDateString());
-   const legend=document.createElement("p");legend.className="muted";legend.textContent="Line: recovery success rate (left axis, 0–100%). Bars: attempt volume (relative scale). Empty intervals are omitted from the line.";trendFigure.appendChild(trendSvg);trendFigure.appendChild(legend);
+   const legend=document.createElement("p");legend.className="muted";legend.textContent="Line: "+(trendMetric==="duration"?"average recovery duration (ms; valid non-negative samples only)":trendMetric==="failure"?"failure rate (0–100%)":"success rate (0–100%)")+". Bars: attempt volume (relative scale). Intervals without valid metric samples are omitted from the line.";trendFigure.appendChild(trendSvg);trendFigure.appendChild(legend);
   }else{
    const empty=document.createElement("p");empty.className="muted";empty.textContent="A trend chart will appear when timestamped recovery outcomes are available.";trendFigure.appendChild(empty);
   }
