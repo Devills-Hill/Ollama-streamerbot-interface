@@ -360,6 +360,7 @@ class NativeTwitchProviderAdapter:
                 "pending_socket_close_count": 0,
                 "socket_close_error_count": 0,
                 "socket_close_error": "",
+                "socket_close_error_types": [],
                 "shutdown_detail": "diagnostics_unavailable",
             }
         if not isinstance(snapshot, dict):
@@ -376,26 +377,37 @@ class NativeTwitchProviderAdapter:
         def bounded_count(name):
             value = snapshot.get(name)
             return value if type(value) is int and 0 <= value <= 1024 else 0
+        close_error_count = bounded_count("socket_close_error_count")
+        raw_types = snapshot.get("socket_close_error_types", [])
+        if isinstance(raw_types, (list, tuple)):
+            close_error_types = sorted({
+                item for item in raw_types
+                if isinstance(item, str) and item.isalnum() and len(item) <= 80
+            })[:16]
+        else:
+            close_error_types = []
+        legacy_error = snapshot.get("socket_close_error")
+        if (not isinstance(legacy_error, str) or len(legacy_error) > 80
+                or not legacy_error.isalnum()):
+            legacy_error = ""
+        # A partial/older diagnostic producer may expose only the legacy
+        # scalar. Never let a positive failure count become an empty summary.
+        if close_error_count and not close_error_types:
+            close_error_types = [legacy_error or "UnknownError"]
+        if not close_error_count:
+            close_error_types = []
+            legacy_error = ""
+        elif legacy_error not in close_error_types:
+            legacy_error = close_error_types[0]
         return {
             "transport": "eventsub",
             "state": state,
             "worker_alive": snapshot.get("worker_alive") is True,
             "registered_socket_count": bounded_count("registered_socket_count"),
             "pending_socket_close_count": bounded_count("pending_socket_close_count"),
-            "socket_close_error_count": bounded_count("socket_close_error_count"),
-            "socket_close_error": (
-                snapshot.get("socket_close_error")
-                if isinstance(snapshot.get("socket_close_error"), str)
-                and len(snapshot.get("socket_close_error")) <= 80
-                and snapshot.get("socket_close_error").isalnum()
-                else ""
-            ),
-            "socket_close_error_types": (
-                sorted({item for item in snapshot.get("socket_close_error_types", [])
-                        if isinstance(item, str) and item.isalnum() and len(item) <= 80})[:16]
-                if isinstance(snapshot.get("socket_close_error_types", []), (list, tuple))
-                else []
-            ),
+            "socket_close_error_count": close_error_count,
+            "socket_close_error": legacy_error,
+            "socket_close_error_types": close_error_types,
             "shutdown_detail": shutdown_detail,
         }
 
