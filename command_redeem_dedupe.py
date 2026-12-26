@@ -20,6 +20,7 @@ SCHEMA_VERSION = 1
 DEFAULT_RETENTION = 50000
 MAX_RETENTION = 50000
 MAX_BYTES = 8 * 1024 * 1024
+MAX_REVISION = (1 << 63) - 1
 
 _PROCESS_LOCKS: dict[str, dict[str, Any]] = {}
 _PROCESS_LOCKS_GUARD = threading.RLock()
@@ -119,7 +120,8 @@ class DurableDispatchDedupeStore:
                 or not isinstance(value.get("schema_version"), int)
                 or value.get("schema_version") != SCHEMA_VERSION
                 or isinstance(value.get("revision"), bool) or not isinstance(value.get("revision"), int)
-                or value["revision"] < 0 or not isinstance(records, list)
+                or value["revision"] < 0 or value["revision"] > MAX_REVISION
+                or not isinstance(records, list)
                 or len(records) > self.max_entries
                 or any(not isinstance(item, str) or len(item) != 64
                        or any(ch not in "0123456789abcdef" for ch in item) for item in records)
@@ -181,6 +183,8 @@ class DurableDispatchDedupeStore:
             records = document["fingerprints"]
             if fingerprint in records:
                 return False
+            if document["revision"] >= MAX_REVISION:
+                raise OverflowError("Durable deduplication revision is exhausted.")
             records.append(fingerprint)
             document["fingerprints"] = records[-self.max_entries:]
             document["revision"] += 1
@@ -195,6 +199,8 @@ class DurableDispatchDedupeStore:
             records = document["fingerprints"]
             if fingerprint not in records:
                 return False
+            if document["revision"] >= MAX_REVISION:
+                raise OverflowError("Durable deduplication revision is exhausted.")
             document["fingerprints"] = [item for item in records if item != fingerprint]
             document["revision"] += 1
             self._write(document)
