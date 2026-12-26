@@ -6538,3 +6538,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core invocation argument frame reset
 - Added `ExecutionArgumentStack.clear_current()` and `core.arguments.clear-arguments`. The action clears only the newest invocation frame, revealing inherited values without mutating caller frames, and publishes a bounded removal count.
 - Added runtime, frame-isolation, cancellation/configuration, persisted-definition and editor contract regressions. Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Core execution variable copy
+- Added `core.variables.copy` to copy a current or inherited variable into the current execution scope. Missing sources leave the destination untouched; the step result reports source, destination and whether a copy occurred.
+- Added strict config validation, cancellation handling, persisted-definition support, editor picker/form/help and focused runtime/UI/definition regressions. Tests not executed in this connector-only session.
