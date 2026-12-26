@@ -275,6 +275,11 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
     if (metadata.get("message_type") != "notification"
             or metadata.get("subscription_type") != REWARD_REDEMPTION_TYPE):
         raise TwitchEventSubError("EventSub notification is not a custom reward redemption.")
+    # Both redemption.add and redemption.update use EventSub version 1.
+    # Validate the envelope contract before interpreting the nested payload;
+    # a future/unknown schema version must not be silently parsed as v1.
+    if metadata.get("subscription_version") != "1":
+        raise TwitchEventSubError("EventSub reward redemption version is unsupported.")
     delivery_id = metadata.get("message_id")
     if not isinstance(delivery_id, str) or not delivery_id.strip() or len(delivery_id) > 256:
         raise TwitchEventSubError("EventSub delivery identity is missing.")
