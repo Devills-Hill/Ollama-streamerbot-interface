@@ -235,6 +235,21 @@ class NativeActionFileWatcherScheduler:
     MAX_OUTBOX_RECORDS = 4096
     MAX_OUTBOX_BYTES = 2_000_000
 
+    @classmethod
+    def _validate_outbox_paths(cls, watcher_path: str, file_path: str) -> None:
+        """Require canonical sandbox-relative paths and bind each file to its watcher root."""
+        try:
+            watcher_parts = cls._parts(watcher_path)
+            file_parts = cls._parts(file_path)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Watcher outbox paths are invalid.") from exc
+        canonical_watcher = "/".join(watcher_parts)
+        canonical_file = "/".join(file_parts)
+        if (canonical_watcher != watcher_path or canonical_file != file_path
+                or (canonical_file != canonical_watcher
+                    and not canonical_file.startswith(canonical_watcher + "/"))):
+            raise ValueError("Watcher outbox file path is outside its canonical watcher root.")
+
     def _load_outbox(self) -> None:
         """Load bounded delivery evidence; unresolved pre-crash admissions become unknown."""
         if self._outbox_path is None:
@@ -310,6 +325,8 @@ class NativeActionFileWatcherScheduler:
                 "file.folder.changed": "Changed", "file.folder.created": "Created",
                 "file.folder.deleted": "Deleted", "file.folder.renamed": "Renamed",
             }
+            if safe_text:
+                self._validate_outbox_paths(record["path"], record["file_path"])
             if (not isinstance(record["event_id"], str)
                     or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", record["event_id"])
                     or not safe_text
@@ -453,6 +470,8 @@ class NativeActionFileWatcherScheduler:
                 "file.folder.changed": "Changed", "file.folder.created": "Created",
                 "file.folder.deleted": "Deleted", "file.folder.renamed": "Renamed",
             }
+            if safe_text:
+                cls._validate_outbox_paths(record["path"], record["file_path"])
             if (not isinstance(record["event_id"], str)
                     or not re.fullmatch(r"file-watcher:[0-9a-f]{64}", record["event_id"])
                     or not safe_text
