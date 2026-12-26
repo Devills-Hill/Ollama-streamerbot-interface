@@ -5061,3 +5061,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Native chat role exclusions — implemented, untested:** chat-message and chat-command triggers can exclude users carrying any selected Twitch role, independently or alongside required-role filters. Missing/malformed role evidence and invalid/duplicate selections fail closed. Trigger catalogue exposes exclusion multi-choice fields. Focused regression added; not executed.
+
+
+**2026-12-26 Native chat message sizing filters — implemented, untested:** `chat.message` triggers support inclusive minimum/maximum character and whitespace-delimited word counts. Bounds are validated (0–4096 characters, 0–2048 words), reversed ranges and malformed/missing authoritative message text fail closed. Trigger catalogue exposes all four integer fields; focused boundary/validation regression added. Tests not executed in this remote-edit session.
