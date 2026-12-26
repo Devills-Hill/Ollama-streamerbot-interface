@@ -1,3 +1,5 @@
+**2026-12-26 P2 Twitch broadcaster ID input guidance — implemented, untested:** added numeric input pattern and accessible validation guidance to the shared channel lookup editor while keeping broadcaster ID optional for event-channel fallback.
+
 **2026-12-26 P2 Twitch channel lookup editors — implemented, untested:** added dedicated broadcaster-ID and output-prefix controls for channel info, live viewer stats, subscriber totals, follower totals and latest-follower actions. Optional broadcaster IDs are serialized only when numeric; blank values preserve event-channel fallback. Added focused editor regression coverage.
 
 **2026-12-26 P1 dashboard action-editor integrity repair — implemented, untested:** corrected a malformed conditional introduced while adding the Twitch profile editor. Restored the dedicated follow-age configuration controls and reinstated the separate permanent-ban confirmation editor branch; added focused regression coverage to prevent the branches from being conflated. The earlier profile editor change remains in place.
