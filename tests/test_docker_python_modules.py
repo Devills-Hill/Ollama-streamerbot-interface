@@ -59,5 +59,49 @@ class DockerPythonModuleInventoryTests(unittest.TestCase):
             self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
 
 
+    def test_detects_local_package_missing_from_docker_copy(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "Dockerfile").write_text(
+                "FROM python:3.12-slim\\n"
+                "COPY webapp.py /app/\\n",
+                encoding="utf-8",
+            )
+            (root / "webapp.py").write_text(
+                "from local_package.worker import start\\n",
+                encoding="utf-8",
+            )
+            package = root / "local_package"
+            package.mkdir()
+            (package / "__init__.py").write_text("", encoding="utf-8")
+            (package / "worker.py").write_text("def start(): pass\\n", encoding="utf-8")
+
+            self.assertEqual(
+                missing_startup_modules(root, ("webapp.py",)),
+                ("local_package/__init__.py", "local_package/worker.py"),
+            )
+
+    def test_accepts_package_directory_copy_and_copy_entire_context(self):
+        for docker_copy in ("COPY local_package /app/local_package\\n", "COPY . /app\\n"):
+            with self.subTest(docker_copy=docker_copy), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (root / "Dockerfile").write_text(
+                    "FROM python:3.12-slim\\n"
+                    "COPY webapp.py /app/\\n"
+                    + docker_copy,
+                    encoding="utf-8",
+                )
+                (root / "webapp.py").write_text(
+                    "from local_package.worker import start\\n",
+                    encoding="utf-8",
+                )
+                package = root / "local_package"
+                package.mkdir()
+                (package / "__init__.py").write_text("", encoding="utf-8")
+                (package / "worker.py").write_text("def start(): pass\\n", encoding="utf-8")
+
+                self.assertEqual(missing_startup_modules(root, ("webapp.py",)), ())
+
+
 if __name__ == "__main__":
     unittest.main()
