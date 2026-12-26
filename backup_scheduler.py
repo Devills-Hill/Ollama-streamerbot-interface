@@ -31,6 +31,7 @@ _LOCK = threading.RLock()
 BACKUP_SCHEDULE_LOCK = _LOCK
 _START_LOCK = threading.Lock()
 _THREAD = None
+_STOP_EVENT = threading.Event()
 _ARCHIVE_RE = re.compile(r"nr5-data-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\.tar\.gz")
 
 
@@ -234,14 +235,42 @@ def run_scheduled_backup_if_due(data_dir: Path, *, now: datetime | None = None) 
 
 
 def _worker(data_dir: Path) -> None:
-    while True:
+    while not _STOP_EVENT.is_set():
         try:
             result = run_scheduled_backup_if_due(data_dir)
             if result.get("ran"):
                 _LOG.info("Scheduled application-data backup completed: %s", result["backup"]["filename"])
         except Exception:
             _LOG.exception("Scheduled application-data backup failed; existing backups were preserved.")
-        threading.Event().wait(60)
+        # Wake promptly during process shutdown instead of sleeping through the
+        # full polling interval. An in-progress archive remains non-interruptible.
+        _STOP_EVENT.wait(60)
+
+
+def stop_backup_scheduler(timeout: float = 5.0) -> bool:
+    """Request worker shutdown and wait up to timeout seconds.
+
+    Returns False when a backup is still in progress at the deadline. The
+    worker reference is retained in that case so a second start cannot create
+    a competing scheduler while the original worker is still alive.
+    """
+    global _THREAD
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+            or not 0 < timeout <= 30):
+        raise ValueError("Backup scheduler shutdown timeout must be greater than zero and at most 30 seconds.")
+    with _START_LOCK:
+        thread = _THREAD
+        if thread is None:
+            return True
+        _STOP_EVENT.set()
+    if thread is not threading.current_thread():
+        thread.join(float(timeout))
+    if thread.is_alive():
+        return False
+    with _START_LOCK:
+        if _THREAD is thread:
+            _THREAD = None
+    return True
 
 
 def start_backup_scheduler(data_dir: Path) -> None:
@@ -249,6 +278,7 @@ def start_backup_scheduler(data_dir: Path) -> None:
     with _START_LOCK:
         if _THREAD is not None and _THREAD.is_alive():
             return
+        _STOP_EVENT.clear()
         _THREAD = threading.Thread(
             target=_worker, args=(Path(data_dir),),
             name="application-backup-scheduler", daemon=True,
