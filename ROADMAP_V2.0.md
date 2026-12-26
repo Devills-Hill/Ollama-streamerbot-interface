@@ -4924,3 +4924,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub grouped streak history — implemented, untested:** the recovery history panel now includes per-family and per-event streak summaries, showing attempts, current consecutive outcome run, and the preceding opposite-result run with movement indicator. The breakdowns use the selected session/lifetime scope, are independent of the visible outcome filter, and are capped at twelve groups each. Verification remains deferred.
+
+
+**2026-12-26 EventSub grouped history controls — implemented, untested:** family and event streak breakdowns now have independent text search, outcome filters, sorting by attempts/streak/name, and Top 12/Top 24/Show all limits. Counts update as controls change. Verification remains deferred.
