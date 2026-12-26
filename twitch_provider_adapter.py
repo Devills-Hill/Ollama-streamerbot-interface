@@ -1541,7 +1541,6 @@ class NativeTwitchProviderAdapter:
             if (not isinstance(value, str) or not value or len(value) > 256
                     or any(ord(char) < 33 or ord(char) > 126 for char in value)):
                 raise ValueError("Reward redemption identity is invalid.")
-        observed = []
         for state in ("UNFULFILLED", "FULFILLED", "CANCELED"):
             page = self.list_custom_reward_redemptions_page(
                 reward_id, status=state, first=1, redemption_id=redemption_id,
@@ -1569,9 +1568,9 @@ class NativeTwitchProviderAdapter:
                                         status: str) -> dict:
         """Fulfil or cancel one redemption; never retries an ambiguous mutation."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
-                or any(ord(char) < 32 or ord(char) == 127 for char in reward_id)
+                or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
                 or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
-                or any(ord(char) < 32 or ord(char) == 127 for char in redemption_id)
+                or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                 or not isinstance(status, str) or status not in {"FULFILLED", "CANCELED"}):
             raise ValueError("Reward redemption update is invalid.")
         oauth = self.broadcaster_oauth
