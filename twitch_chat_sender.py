@@ -93,9 +93,16 @@ class TwitchChatSender:
             if status_code == 403 or status_code in (400, 422):
                 return DeliveryResult("twitch", "twitch", "rejected",
                                       detail="Twitch rejected the chat message.")
-            if status_code == 429 or status_code >= 500:
+            if status_code == 429:
+                # An explicit rate-limit response rejects this request; retrying
+                # later cannot duplicate a message accepted by this response.
                 return DeliveryResult("twitch", "twitch", "retryable_failure",
-                                      detail="Twitch chat service is temporarily unavailable.")
+                                      detail="Twitch chat rate limit was reached.")
+            if status_code >= 500:
+                # A server error does not prove that the send was not committed.
+                # Keep the result ambiguous to prevent automatic duplicate posts.
+                return DeliveryResult("twitch", "twitch", "unknown",
+                                      detail="Twitch chat service failed after the send began; delivery outcome is unknown.")
             if status_code != 200:
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
                                       detail="Twitch chat send request was rejected.")

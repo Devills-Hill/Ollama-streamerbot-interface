@@ -744,3 +744,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 compatibility delivery ambiguity:** Streamer.bot `SendMessage` connection loss or timeout after request invocation is now classified as `unknown`, not retryable. Once the call begins, the adapter cannot prove the message was not accepted; retrying could duplicate chat output. A provider already known to be disconnected before invocation remains safely retryable. Regression coverage added; tests remain deferred. No Core trigger event shape changed.
+
+
+**2026-12-26 native Twitch chat HTTP delivery ambiguity:** HTTP 5xx responses from Helix Send Chat Message are now classified unknown, not retryable_failure, because the server may fail after accepting the public message. Explicit HTTP 429 remains retryable as a rate-limit rejection. Regression coverage was added for common 5xx codes and 429; tests remain unexecuted. No Core trigger event shape changed.

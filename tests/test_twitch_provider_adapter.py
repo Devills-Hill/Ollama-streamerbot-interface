@@ -718,3 +718,40 @@ class NativeTwitchAdapterShutdownPropagationTests(unittest.TestCase):
                 adapter.disconnect()
 
             adapter._websocket.stop.assert_called_once_with()
+
+
+class NativeTwitchChatHttpDeliveryClassificationTests(unittest.TestCase):
+    class Response:
+        def __init__(self, status_code):
+            self.status_code = status_code
+            self.closed = False
+        def close(self):
+            self.closed = True
+
+    def make_sender(self, status_code):
+        from twitch_chat_sender import TwitchChatSender
+        session = Mock()
+        response = self.Response(status_code)
+        session.post.return_value = response
+        sender = TwitchChatSender(
+            "client-1", FakeOAuth(), "channel-1", session=session,
+        )
+        return sender, session, response
+
+    def test_server_errors_are_ambiguous_and_not_automatically_retryable(self):
+        for status_code in (500, 502, 503, 504):
+            with self.subTest(status_code=status_code):
+                sender, session, response = self.make_sender(status_code)
+                result = sender.send_chat(OutboundMessage("twitch", "hello"))
+                self.assertEqual(result.status, "unknown")
+                self.assertIn("delivery outcome is unknown", result.detail)
+                session.post.assert_called_once()
+                self.assertTrue(response.closed)
+
+    def test_explicit_rate_limit_response_remains_retryable(self):
+        sender, session, response = self.make_sender(429)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "retryable_failure")
+        self.assertIn("rate limit", result.detail)
+        session.post.assert_called_once()
+        self.assertTrue(response.closed)
