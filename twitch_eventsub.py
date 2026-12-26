@@ -2296,11 +2296,17 @@ class TwitchEventSubWebSocketClient:
                 if self._stop.is_set():
                     return
                 delivery_key = event.deduplication_key
-                delivery_fingerprint = hashlib.sha256(
-                    str(delivery_key).encode("utf-8", errors="replace")
-                ).hexdigest()
-                if (delivery_key in self._notification_delivery_ids
-                        or delivery_fingerprint in self._notification_persisted_fingerprints):
+                # Events without an authoritative provider delivery identity
+                # cannot be safely deduplicated. In particular, None must not
+                # become a shared identity that suppresses every later event
+                # from providers/adapters that omit delivery IDs.
+                delivery_fingerprint = (
+                    hashlib.sha256(delivery_key.encode("utf-8", errors="replace")).hexdigest()
+                    if delivery_key is not None else None
+                )
+                if (delivery_key is not None and (
+                        delivery_key in self._notification_delivery_ids
+                        or delivery_fingerprint in self._notification_persisted_fingerprints)):
                     self._notification_duplicate_count += 1
                     # A fingerprint restored from disk may not yet exist in the
                     # current process LRU. Promote it into the live cache so later
@@ -2328,14 +2334,15 @@ class TwitchEventSubWebSocketClient:
                     self._persist_connection_history()
                     return
                 self._notification_admitted += 1
-                self._notification_delivery_ids[delivery_key] = None
-                self._notification_delivery_ids.move_to_end(delivery_key)
-                self._notification_persisted_fingerprints[delivery_fingerprint] = None
-                self._notification_persisted_fingerprints.move_to_end(delivery_fingerprint)
-                while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
-                    self._notification_delivery_ids.popitem(last=False)
-                while len(self._notification_persisted_fingerprints) > self._notification_persisted_deduplication_limit:
-                    self._notification_persisted_fingerprints.popitem(last=False)
+                if delivery_key is not None:
+                    self._notification_delivery_ids[delivery_key] = None
+                    self._notification_delivery_ids.move_to_end(delivery_key)
+                    self._notification_persisted_fingerprints[delivery_fingerprint] = None
+                    self._notification_persisted_fingerprints.move_to_end(delivery_fingerprint)
+                    while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
+                        self._notification_delivery_ids.popitem(last=False)
+                    while len(self._notification_persisted_fingerprints) > self._notification_persisted_deduplication_limit:
+                        self._notification_persisted_fingerprints.popitem(last=False)
                 self._persist_connection_history()
                 return
         if kind == "revocation":
