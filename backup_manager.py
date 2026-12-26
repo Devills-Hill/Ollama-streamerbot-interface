@@ -653,13 +653,20 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 committed = True
                 # The restored settings and memory files are now in place. Keep
                 # the pre-restore checkpoint in backups/ for immediate recovery.
-                remove_directory_contents(rollback_fd)
-                os.fsync(rollback_fd)
-                remove_directory_contents(stage_fd)
-                os.fsync(stage_fd)
-                os.rmdir(rollback.name, dir_fd=data_fd)
-                os.rmdir(stage.name, dir_fd=data_fd)
-                os.fsync(data_fd)
+                try:
+                    remove_directory_contents(rollback_fd)
+                    os.fsync(rollback_fd)
+                    remove_directory_contents(stage_fd)
+                    os.fsync(stage_fd)
+                    os.rmdir(rollback.name, dir_fd=data_fd)
+                    os.rmdir(stage.name, dir_fd=data_fd)
+                    os.fsync(data_fd)
+                except OSError as cleanup_error:
+                    raise RuntimeError(
+                        "Restore committed, but transaction cleanup or its durability "
+                        "could not be confirmed. Inspect the restore and recovery directories "
+                        "before retrying."
+                    ) from cleanup_error
                 return {
                     "restored": True,
                     "filename": filename,
@@ -723,7 +730,6 @@ def restore_backup(data_dir: Path, filename: str) -> dict:
                 # leave every not-yet-restored entry in rollback for manual recovery.
                 rollback_error = None
                 for name in moved_old:
-                    source = rollback / name
                     try:
                         os.replace(name, name, src_dir_fd=rollback_fd, dst_dir_fd=data_fd)
                     except OSError as error:
