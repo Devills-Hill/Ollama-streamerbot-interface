@@ -114,6 +114,26 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             self.assertEqual(store.get("123", "r-1")["status"], "canceled")
             self.assertEqual(store.snapshot()["revision"], 1)
 
+    def test_unparseable_timestamp_cannot_overwrite_known_ordered_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            common = dict(broadcaster_id="123", redemption_id="r-1", reward_id="456")
+            store.apply_update(**common, status="canceled", delivery_id="known",
+                               updated_at="2026-12-26T13:05:00+01:00")
+            self.assertEqual(store.apply_update(
+                **common, status="fulfilled", delivery_id="unparseable",
+                updated_at="not-a-timestamp"), "unordered")
+            self.assertEqual(store.reconcile_status(
+                **common, status="fulfilled", updated_at="not-a-timestamp"), "unordered")
+            self.assertEqual(store.record_confirmed_status(
+                **common, status="fulfilled", updated_at=""), "unordered")
+            self.assertEqual(store.get("123", "r-1"), {
+                "reward_id": "456", "status": "canceled",
+                "updated_at": "2026-12-26T13:05:00+01:00",
+            })
+            self.assertEqual(store.apply_update(
+                **common, status="fulfilled", delivery_id="unparseable"), "duplicate")
+
     def test_timestamp_ordering_normalizes_timezone_offsets_across_write_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
