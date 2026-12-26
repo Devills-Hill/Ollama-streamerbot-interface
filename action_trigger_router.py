@@ -353,6 +353,7 @@ class NativeActionTriggerRouter:
                         "obsEventIntent": event.data.get("event_intent"),
                         "obsSceneName": event.data.get("scene_name"),
                         "obsSceneUuid": event.data.get("scene_uuid"),
+                        "obsPreviousSceneName": event.data.get("previous_scene_name"),
                         "obsVendorName": event.data.get("vendor_name"),
                         "obsVendorEventType": event.data.get("vendor_event_type"),
                     }
