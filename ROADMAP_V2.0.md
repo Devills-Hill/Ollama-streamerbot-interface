@@ -4963,3 +4963,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub import preview dialog — implemented, untested:** replaced the text-based confirmation with a dashboard-native modal preview. It presents file/mode context, selected record totals, recovered/failed counts, date range, families, event types, selected outcomes, duplicate count, additions, final retained count, and truncation count. Explicit Import/Cancel actions gate persistence; live server history remains unchanged. Verification remains deferred.
+
+
+**2026-12-26 EventSub import dialog UX:** Native import scope/preview dialogs use labelled/described dialog semantics, explicit cancel handling, predictable initial focus, responsive layouts, scroll-safe sizing, readable preview metrics and visible keyboard focus. Mobile actions stack for touch use.
