@@ -378,6 +378,29 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(current["state"], "error")
         self.assertEqual(current["last_error"], "RuntimeError")
 
+    def test_terminal_callback_cannot_reverse_completed_lifecycle_operation(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+
+        registry.connect(identity)
+        connect_generation = registry.lifecycle_generation(identity, adapter=adapter)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+        self.assertFalse(registry.report_lifecycle_state(
+            identity, ProviderLifecycleState.REGISTERED, adapter=adapter,
+            operation_generation=connect_generation,
+        ))
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+
+        registry.disconnect(identity)
+        disconnect_generation = registry.lifecycle_generation(identity, adapter=adapter)
+        self.assertEqual(registry.health_snapshot()[0]["state"], "registered")
+        self.assertFalse(registry.report_lifecycle_state(
+            identity, ProviderLifecycleState.CONNECTED, adapter=adapter,
+            operation_generation=disconnect_generation,
+        ))
+        self.assertEqual(registry.health_snapshot()[0]["state"], "registered")
+
     def test_unregister_retains_async_adapter_until_shutdown_confirmation(self):
         from provider_contracts import ProviderLifecycleState
 
