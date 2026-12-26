@@ -44,3 +44,5 @@ The native `trigger_catalogue.py` contains no OBS trigger types, and `action_tri
 - Current `obs_connection_config.py`, `obs_stream_status.py`, `trigger_catalogue.py` and `action_trigger_router.py` on `develop`.
 
 No runtime source changed and no tests/builds/browser/live OBS checks were run.
+
+**2026-12-26 OBS WebSocket frame-boundary hardening — implemented, untested:** the existing one-shot OBS WebSocket client now caps inbound frames at 1 MiB, enforces UTF-8 for binary frames, requires a JSON object with a bounded integer `op` and object `d`, rejects non-finite JSON numbers, and limits decoded JSON depth, total nodes, object keys, array items and string lengths before request handling. Added focused parser regression coverage. This is foundational transport hardening only: it does not add persistent subscriptions or establish any of the nine OBS trigger families as supported. No tests, compilation, build, browser or live OBS checks were run. Source commits: `fe7526d3f34f204c5449821bb3cd0cc2e0011124`, `b91714198e2937011e8a618fc5e67abe760c7340`; regression commit: `22b69eb3e63f4f95ce6b34450d0d18ff33f279da`.
