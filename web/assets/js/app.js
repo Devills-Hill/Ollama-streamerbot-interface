@@ -7933,13 +7933,15 @@ void initialiseDashboardAccess();
   if(reviewInvocationAcknowledge&&reviewInvocationRoot)
    reviewInvocationAcknowledge.disabled=!reviewInvocationRoot.querySelector('input[data-review-reference]:checked');
  };
- const refreshInterruptedInvocationReview=async()=>{
+ let interruptedReviewPage=1;
+ const refreshInterruptedInvocationReview=async(page=interruptedReviewPage)=>{
   if(!reviewInvocationRoot)return;
   if(reviewInvocationStatus)reviewInvocationStatus.textContent="Loading review records…";
   reviewInvocationRoot.textContent="Loading…";
   if(reviewInvocationAcknowledge)reviewInvocationAcknowledge.disabled=true;
   try{
-   const data=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify({operation:"list"})});
+   const data=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify({operation:"list",page,page_size:50})});
+   interruptedReviewPage=Number(data.page)||page;
    reviewInvocationRoot.replaceChildren();
    if(data.status==="disabled"){reviewInvocationRoot.textContent="Durable invocation journal is disabled.";return;}
    const records=Array.isArray(data.records)?data.records:[];
@@ -7958,16 +7960,22 @@ void initialiseDashboardAccess();
     }
     reviewInvocationRoot.append(row);
    }
-   if(!records.length)reviewInvocationRoot.textContent="No interrupted invocations are retained for operator review.";
-   if(data.truncated===true){const note=document.createElement("p");note.className="muted";note.textContent="Showing the newest 100 interrupted records. Older records remain retained in the journal but are not shown in this bounded view.";reviewInvocationRoot.append(note);}
-   if(reviewInvocationStatus)reviewInvocationStatus.textContent=records.length+" interrupted record(s) · revision "+String(data.revision??"unknown")+" · replay disabled.";
+   if(!records.length)reviewInvocationRoot.textContent="No interrupted invocations on this page.";
+   const pager=document.createElement("div");pager.className="row";pager.style.gap="8px";pager.style.margin="10px 0";
+   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous";previous.disabled=interruptedReviewPage<=1;
+   previous.addEventListener("click",()=>void refreshInterruptedInvocationReview(interruptedReviewPage-1));
+   const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next";next.disabled=data.has_more!==true;
+   next.addEventListener("click",()=>void refreshInterruptedInvocationReview(interruptedReviewPage+1));
+   const position=document.createElement("span");position.className="muted";position.textContent="Page "+interruptedReviewPage+" · "+String(data.total??records.length)+" retained interruption(s)";
+   pager.append(previous,position,next);reviewInvocationRoot.append(pager);
+   if(reviewInvocationStatus)reviewInvocationStatus.textContent=records.length+" record(s) on page "+interruptedReviewPage+" · revision "+String(data.revision??"unknown")+" · replay disabled.";
    syncReviewInvocationButton();
   }catch(error){
    reviewInvocationRoot.textContent="Review list unavailable: "+error.message;
    if(reviewInvocationStatus)reviewInvocationStatus.textContent="No review changes made.";
   }
  };
- $("actions-invocation-review-refresh")?.addEventListener("click",()=>void refreshInterruptedInvocationReview());
+ $("actions-invocation-review-refresh")?.addEventListener("click",()=>void refreshInterruptedInvocationReview(interruptedReviewPage));
  reviewInvocationAcknowledge?.addEventListener("click",async()=>{
   const references=[...reviewInvocationRoot.querySelectorAll('input[data-review-reference]:checked')].map(input=>input.dataset.reviewReference);
   if(!references.length)return;
@@ -7976,7 +7984,7 @@ void initialiseDashboardAccess();
   try{
    const result=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify({operation:"acknowledge",references})});
    if(reviewInvocationStatus)reviewInvocationStatus.textContent=result.acknowledged_count+" acknowledgement(s) durably recorded · replayed: no.";
-   await refreshInterruptedInvocationReview();
+   await refreshInterruptedInvocationReview(interruptedReviewPage);
   }catch(error){
    if(reviewInvocationStatus)reviewInvocationStatus.textContent="Acknowledgement failed: "+error.message+" · no replay attempted.";
    syncReviewInvocationButton();
