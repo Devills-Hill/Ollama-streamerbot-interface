@@ -246,6 +246,19 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("counter").value, 2)
 
+    def test_core_argument_delete_removes_local_override_only(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"viewer": "alice"})
+        context.arguments.push({"viewer": "bob", "temporary": True})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("delete", "core.arguments.delete-argument", {"name": "viewer"}),
+            step("delete-local", "core.arguments.delete-argument", {"name": "temporary"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("viewer").value, "alice")
+        self.assertFalse(context.lookup("temporary").found)
+
     def test_core_variable_delete_removes_local_shadow_only(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
