@@ -275,11 +275,15 @@ function startRedemptionReconciliation(rewardId){
    const revision=Number.isSafeInteger(state.revision)?state.revision:0;
    const changed=redemptionSyncRevision!==null&&revision!==redemptionSyncRevision;
    const reconnected=redemptionSyncState!==""&&redemptionSyncState!=="connected"&&stateKey==="connected";
-   const event=state.last_event&&typeof state.last_event==="object"?state.last_event:{};
-   const eventMatchesReward=event.reward_id===rewardId;
+   const previousRevision=redemptionSyncRevision||0;
+   const eventMarkers=Array.isArray(state.events)?state.events:[state.last_event].filter(item=>item&&typeof item==="object");
+   const eventMatchesReward=eventMarkers.some(event=>event&&event.reward_id===rewardId
+    &&Number.isSafeInteger(event.revision)&&event.revision>previousRevision);
+   const eventHistoryGap=eventMarkers.length>0&&Number.isSafeInteger(eventMarkers[0].revision)
+    &&eventMarkers[0].revision>previousRevision+1;
    redemptionSyncRevision=revision;redemptionSyncState=stateKey;
    const periodicReconcile=Date.now()-redemptionLastListAt>=60000;
-   if(changed&&eventMatchesReward){
+   if(changed&&(eventMatchesReward||eventHistoryGap)){
     if(redemptionEventRefreshTimer)clearTimeout(redemptionEventRefreshTimer);
     redemptionEventRefreshTimer=setTimeout(()=>{
      redemptionEventRefreshTimer=null;
