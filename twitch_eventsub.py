@@ -1684,13 +1684,7 @@ class TwitchEventSubWebSocketClient:
             if (not self._connection_history_storage_dirty
                     or now < self._next_history_storage_retry):
                 return False
-            # Avoid a tight write loop during persistent disk failures.
-            self._next_history_storage_retry = now + 5.0
             self._persist_connection_history()
-            if not self._connection_history_storage_dirty:
-                # A successful write ends this retry window. A later, unrelated
-                # write failure should receive its full retry interval.
-                self._next_history_storage_retry = 0.0
             return True
 
     def _persist_connection_history(self):
@@ -1700,6 +1694,9 @@ class TwitchEventSubWebSocketClient:
         with self._status_lock, self._history_persistence_lock:
             path = self._connection_history_path
             if path is None:
+                return
+            if (self._connection_history_storage_dirty
+                    and self._clock() < self._next_history_storage_retry):
                 return
             temporary = None
             try:
@@ -1747,6 +1744,7 @@ class TwitchEventSubWebSocketClient:
             except (OSError, ValueError, TypeError) as exc:
                 self._connection_history_storage_status = "degraded"
                 self._connection_history_storage_dirty = True
+                self._next_history_storage_retry = self._clock() + 5.0
                 self._connection_history_storage_failures = min(
                     self._connection_history_storage_failures + 1, 2**31 - 1)
                 self._connection_history_storage_error = (
