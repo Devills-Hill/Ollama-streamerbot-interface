@@ -1477,6 +1477,7 @@ class TwitchEventSubWebSocketClient:
         self._required_chat_spec = None
         self._required_chat_retry_state = {"attempts": 0, "next_retry_at": 0.0, "status": "idle"}
         self._subscription_revocations = []
+        self._retry_scheduler_metrics = {"required_runs": 0, "optional_runs": 0, "alternations": 0, "last_queue": ""}
         self.on_event = on_event
         self.on_status = on_status or (lambda state, detail="": None)
         self._factory = websocket_factory
@@ -1736,6 +1737,33 @@ class TwitchEventSubWebSocketClient:
                 str(key): dict(value)
                 for key, value in self._optional_retry_state.items()
             }
+            retry_scheduler_metrics = dict(self._retry_scheduler_metrics)
+        now = self._clock()
+        optional_retry_deadlines = []
+        optional_retry_queued = 0
+        for family, registration in tuple(self._optional_subscription_specs.items()):
+            family_state = optional_status.get(family, {})
+            event_states = family_state.get("events", {}) if isinstance(family_state, dict) else {}
+            for spec in registration[1]:
+                event_type = spec.get("type")
+                event_state = event_states.get(event_type)
+                if not isinstance(event_state, dict) or event_state.get("status") != "unavailable":
+                    continue
+                retry = self._optional_retry_state.get((family, event_type), {})
+                if retry.get("status") == "exhausted":
+                    continue
+                optional_retry_queued += 1
+                optional_retry_deadlines.append(
+                    max(0.0, float(retry.get("next_retry_at", now)) - now)
+                )
+        required_retry_queued = int(
+            required_subscription_status.get("status") == "unavailable"
+            and required_chat_retry_state.get("status") in {"manual_pending", "scheduled"}
+        )
+        required_retry_in = (
+            max(0.0, float(required_chat_retry_state.get("next_retry_at", now)) - now)
+            if required_retry_queued else None
+        )
         if close_failures:
             shutdown_detail = "socket_close_failed"
         elif pending or (registered_sockets and self._stop.is_set()):
@@ -1763,6 +1791,13 @@ class TwitchEventSubWebSocketClient:
             "broadcaster_subscriptions_error": broadcaster_error,
             "required_subscription_status": required_subscription_status,
             "required_chat_retry_state": required_chat_retry_state,
+            "retry_scheduler": {
+                "required_queued": required_retry_queued,
+                "optional_queued": optional_retry_queued,
+                "required_next_retry_in": required_retry_in,
+                "optional_next_retry_in": min(optional_retry_deadlines) if optional_retry_deadlines else None,
+                "metrics": retry_scheduler_metrics,
+            },
             "subscription_revocations": subscription_revocations,
         }
 
@@ -2545,16 +2580,26 @@ class TwitchEventSubWebSocketClient:
                 continue
             # One recovery unit per turn prevents a slow contract from starving
             # the other queue. Optional turns process one family at a time.
+            selected_queue = ""
             if required_due and optional_due:
                 if prefer_required:
+                    selected_queue = "required"
                     self._retry_required_chat_subscription()
                 else:
+                    selected_queue = "optional"
                     self._retry_unavailable_optional_subscriptions(max_families=1)
                 prefer_required = not prefer_required
+                self._retry_scheduler_metrics["alternations"] += 1
             elif required_due:
+                selected_queue = "required"
                 self._retry_required_chat_subscription()
             elif optional_due or manual_retry:
+                selected_queue = "optional"
                 self._retry_unavailable_optional_subscriptions(max_families=1)
+            if selected_queue:
+                key = selected_queue + "_runs"
+                self._retry_scheduler_metrics[key] += 1
+                self._retry_scheduler_metrics["last_queue"] = selected_queue
             next_retry_check = self._clock() + 1.0
 
     def _run(self, on_status=None):
