@@ -865,6 +865,15 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         router.release_claim(event, "second")
         self.assertEqual([item[0] for item in router.route(event, definitions)], ["second"])
 
+    def test_duplicate_action_ids_consume_one_delivery_claim_slot(self):
+        router = NativeActionTriggerRouter(max_seen_deliveries=1)
+        event = self.event(delivery_id="duplicate-action-definition")
+        definitions = [action("same", "chat.message"), action("same", "chat.message")]
+        matches = router.route(event, definitions)
+        self.assertEqual([item[0] for item in matches], ["same"])
+        self.assertEqual(len(router._seen), 1)
+        self.assertEqual(router.route(event, definitions), [])
+
     def test_delivery_retention_is_bounded(self):
         router = NativeActionTriggerRouter(max_seen_deliveries=2)
         definition = [action("a", "chat.message")]
