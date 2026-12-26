@@ -116,7 +116,13 @@ class TwitchChatSender:
             return DeliveryResult("twitch", "twitch", "unknown",
                                   detail="Twitch chat acknowledgement was interrupted; delivery outcome is unknown.")
         finally:
-            response.close()
+            # Response cleanup is best-effort. A close failure after Twitch has
+            # acknowledged a send must not replace the delivery result and make
+            # the caller treat a confirmed public message as an exception.
+            try:
+                response.close()
+            except Exception:
+                pass
         records = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
             return DeliveryResult("twitch", "twitch", "unknown",
