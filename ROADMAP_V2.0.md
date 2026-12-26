@@ -4897,3 +4897,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Native Twitch EventSub dashboard now summarizes selected-scope recovery attempts, recovered/failed totals, success rate, and average available recovery duration; outcome filtering affects the history list, not the summary.
 
 - EventSub recovery history now compares the latest ten valid outcomes with the preceding ten, showing success-rate movement and average-duration change when comparable samples exist.
+
+
+- EventSub dashboard now shows per-event recovery attempts, recovered/failed totals, success rate, average valid duration, and latest outcome/duration in the selected session or lifetime scope.
