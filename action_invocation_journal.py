@@ -581,7 +581,7 @@ class ActionInvocationJournal:
                     or not isinstance(current.get("source_journal_revision"), int)
                     or isinstance(current.get("source_journal_revision"), bool)
                     or current["source_journal_revision"] < 0
-                    or current["source_journal_revision"] > doc["revision"]
+                    or current["source_journal_revision"] > 2**63 - 1
                     or not isinstance(current.get("record_count"), int)
                     or isinstance(current.get("record_count"), bool)
                     or not isinstance(current.get("records"), list)
@@ -642,7 +642,13 @@ class ActionInvocationJournal:
             exported_at = _now()
             archive_payload = {
                 "schema_version": 1,
-                "source_journal_revision": doc["revision"],
+                # A recovered local journal can legitimately restart at a lower
+                # revision than its durable archive. Preserve the highest observed
+                # revision; identity coverage, not cross-lineage revision ordering,
+                # is the safety condition for duplicate lookup.
+                "source_journal_revision": max(
+                    doc["revision"], current["source_journal_revision"]
+                ),
                 "exported_at": exported_at,
                 "record_count": len(records),
                 "records": records,
@@ -1143,8 +1149,10 @@ class ActionInvocationJournal:
     def _verify_idempotency_archive_against_journal(
         self, archive: dict[str, Any], live: dict[str, Any]
     ) -> dict[str, Any]:
-        if archive["source_journal_revision"] > live["revision"]:
-            raise ValueError("Archive source revision is newer than the active journal.")
+        # Revisions are local counters, not globally unique lineage IDs. A
+        # restored local journal may restart below an older external archive.
+        # Coverage of every live immutable key identity is the authoritative
+        # compatibility check; historical archive-only keys remain valid guards.
         archived = {item["idempotency_key"]: item for item in archive["records"]}
         missing = []
         mismatched = []
