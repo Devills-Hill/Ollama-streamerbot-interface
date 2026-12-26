@@ -525,7 +525,11 @@ class NativeDispatchService:
             if type(runtime_generation) is not int or not 0 <= runtime_generation <= 2_147_483_647:
                 return False, "invalid_runtime_generation"
             event_context["runtime_generation"] = runtime_generation
-        return self.submit(provider_delivery_id.strip(), matches[0], event_context)
+        # EventSub delivery IDs change when Twitch redelivers the same reward.
+        # Claim the broadcaster-scoped redemption identity instead, so a retry
+        # under a fresh transport delivery ID cannot execute the reward twice.
+        redemption_event_id = f"twitch:{channel_id}:redemption:{redemption_id}"
+        return self.submit(redemption_event_id, matches[0], event_context)
 
     def sync_twitch_reward_status(self, provider_delivery_id: str, reward: Any,
                                    context: Any, status_store: Any) -> tuple[bool, str]:
