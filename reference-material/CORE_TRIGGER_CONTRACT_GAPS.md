@@ -1061,3 +1061,7 @@ The native action editor now exposes the required exact `event_name` for `custom
 ## EventSub dashboard recovery metrics
 
 The dashboard groups valid recovery history by subscription family and event type in the selected session/lifetime scope. Per-event summaries expose attempt totals, recovered/failed counts, success rate, average valid recovery duration, and latest result/duration. The history outcome filter does not alter these metrics.
+
+## EventSub family recovery metrics
+
+Each subscription-family card aggregates valid recovery outcomes across its event types for the selected session/lifetime scope, including attempts, recovered/failed totals, success rate, average valid duration, and latest result. Invalid outcomes are excluded and invalid duration samples do not affect averages.
