@@ -1679,11 +1679,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or not getattr(adapter, "is_connected", False)):
             return False
         broadcaster_id = settings.get("twitch_broadcaster_user_id")
-        if (not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit()
+        if (not isinstance(broadcaster_id, str) or not re.fullmatch(r"[0-9]{1,32}", broadcaster_id)
                 or context.get("channel") != broadcaster_id):
             return False
         actor_id = context.get("user_id")
-        if not isinstance(actor_id, str) or not actor_id.isdigit():
+        if not isinstance(actor_id, str) or not re.fullmatch(r"[0-9]{1,32}", actor_id):
             return False
         roles = context.get("roles")
         allowed_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
