@@ -1430,9 +1430,13 @@ class TwitchEventSubWebSocketClient:
         if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
                 or not math.isfinite(timeout) or timeout < 0):
             raise ValueError("EventSub shutdown timeout must be a finite non-negative number.")
-        with self._lifecycle_lock:
-            with self._notification_lock:
-                self._request_stop()
+        # Lock order is notification -> lifecycle. Event callbacks run while
+        # holding notification admission and may synchronously request stop;
+        # never hold lifecycle while waiting for that callback to release it.
+        with self._notification_lock:
+            self._lifecycle_lock.acquire()
+        try:
+            self._request_stop()
             with self._socket_lock:
                 sockets = tuple(self._sockets)
             for sock in sockets:
@@ -1452,6 +1456,8 @@ class TwitchEventSubWebSocketClient:
             elif self.state not in {"authorization_revoked", "authorization_error"}:
                 self._set_state("stopped")
             return stopped
+        finally:
+            self._lifecycle_lock.release()
 
     def _connect(self, url):
         if (not isinstance(url, str) or not url or len(url) > 4096
