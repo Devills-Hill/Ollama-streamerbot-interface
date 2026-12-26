@@ -1006,10 +1006,15 @@ function renderNativeTwitchEventSub(runtime){
  if(!data||typeof data!=="object"){
   state.textContent="Not available";state.className="status";root.textContent="Native Twitch EventSub diagnostics are not available. Start the native Twitch runtime.";retryAll.disabled=true;diagnostics.textContent="No EventSub diagnostics available.";return;
  }
+ const health=data.connection_health&&typeof data.connection_health==="object"?data.connection_health:{};
+ const healthStatus=["healthy","degraded","recovering","attention","offline"].includes(health.status)?health.status:"unknown";
+ const healthIssue=typeof health.issue==="string"?health.issue:"connection_state_unknown";
+ const healthAction=typeof health.action==="string"?health.action:"Inspect the Twitch connection state and runtime logs.";
+ const healthRetry=Number.isFinite(Number(health.retry_in))&&Number(health.retry_in)>=0?" · retry in "+Number(health.retry_in).toFixed(1)+"s":"";
  const notificationMetrics=data.notifications&&typeof data.notifications==="object"?data.notifications:{};
  const notificationCount=key=>Number.isSafeInteger(notificationMetrics[key])&&notificationMetrics[key]>=0?notificationMetrics[key]:0;
  const notificationAdmitted=notificationCount("admitted"),notificationDuplicates=notificationCount("duplicates_suppressed");
- state.textContent=(data.state||"unknown")+" · "+(data.worker_alive?"worker active":"worker inactive")+" · notifications "+notificationAdmitted+" · duplicates "+notificationDuplicates;
+ state.textContent=(data.state||"unknown")+" · "+healthStatus+" · "+(data.worker_alive?"worker active":"worker inactive")+" · notifications "+notificationAdmitted+" · duplicates "+notificationDuplicates;
  const required=data.required_subscription_status&&typeof data.required_subscription_status==="object"?data.required_subscription_status:{};
  if(requiredBadge){requiredBadge.textContent="Required chat: "+(required.status||"unknown")+(required.reason?" · "+required.reason:"");requiredBadge.className="status "+(required.status==="enabled"?"ok":required.status==="unavailable"?"bad":"loading")}
  if(retryRequired)retryRequired.disabled=required.status!=="unavailable"||data.state!=="connected";
@@ -1693,6 +1698,8 @@ function renderNativeTwitchEventSub(runtime){
  const retryState=data.optional_subscription_retry_state&&typeof data.optional_subscription_retry_state==="object"?data.optional_subscription_retry_state:{};
  const retryLines=Object.entries(retryState).slice(0,128).map(([key,value])=>key+" · "+(value.status||"unknown")+" · attempts "+(Number.isInteger(value.attempts)?value.attempts:0));
  diagnostics.textContent=[
+  "Connection health: "+healthStatus+" · "+healthIssue,
+  "Recommended action: "+healthAction+healthRetry,
   "Transport: "+(data.transport||"unknown"),"State: "+(data.state||"unknown"),
   "Worker alive: "+(data.worker_alive?"yes":"no"),
   "Notifications admitted: "+notificationAdmitted,
