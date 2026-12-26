@@ -3890,6 +3890,42 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         }
         return client
 
+    def test_required_chat_recovery_uses_claimed_session_spec_snapshot(self):
+        client = self._client({
+            "matched": [{"subscription_id": "chat-subscription"}],
+            "created": [], "missing": [],
+        })
+        original = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "old-channel"},
+            "transport": {"method": "websocket", "session_id": "old-session"},
+        }
+        replacement = {
+            "type": "channel.chat.message", "version": "1",
+            "condition": {"broadcaster_user_id": "new-channel"},
+            "transport": {"method": "websocket", "session_id": "new-session"},
+        }
+        client._required_chat_spec = original
+
+        class Reconciler:
+            @property
+            def reconcile_subscriptions(inner):
+                # Simulate a session transition after the recovery claim but
+                # before the provider call is assembled.
+                client._required_chat_spec = replacement
+                def reconcile(desired, *, session_id):
+                    self.assertEqual(session_id, "session-1")
+                    self.assertEqual(desired, [original])
+                    return {
+                        "matched": [{"subscription_id": "chat-subscription"}],
+                        "created": [], "missing": [],
+                    }
+                return reconcile
+
+        client.subscription_client = Reconciler()
+        client._retry_required_chat_subscription()
+        self.assertEqual(client.required_subscription_status["status"], "enabled")
+
     def test_successful_required_chat_recovery_is_visible_in_diagnostics(self):
         client = self._client({
             "matched": [{"subscription_id": "chat-subscription"}],
