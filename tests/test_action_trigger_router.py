@@ -569,6 +569,36 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
                 ), [])
                 self.assertEqual(len(router._seen), 0)
 
+
+    def test_chat_command_supports_exact_prefix_and_suffix_argument_filters(self):
+        router = NativeActionTriggerRouter()
+        definition = [
+            action("exact", "chat.command", config={"command": "!song", "arguments_equals": "play daft punk"}),
+            action("prefix", "chat.command", config={"command": "!song", "arguments_starts_with": "PLAY"}),
+            action("suffix", "chat.command", config={"command": "!song", "arguments_ends_with": "PUNK"}),
+            action("combined", "chat.command", config={"commands": ["!song", "!music"],
+                "arguments_starts_with": "play", "arguments_ends_with": "punk", "minimum_arguments": 2}),
+        ]
+        event = self.event(text="!song play Daft Punk", delivery_id="argument-text-filters")
+        self.assertEqual([item[0] for item in router.route(event, definition)],
+                         ["exact", "prefix", "suffix", "combined"])
+        self.assertEqual(router.route(self.event(text="!song pause Daft Punk",
+            delivery_id="argument-exact-miss"), [definition[0]]), [])
+        self.assertEqual(router.route(self.event(text="!song play Daft",
+            delivery_id="argument-suffix-miss"), [definition[2]]), [])
+
+    def test_chat_command_argument_text_filters_reject_invalid_values(self):
+        for index, value in enumerate((None, "", 42, "x" * 501)):
+            for field in ("arguments_contains", "arguments_equals",
+                          "arguments_starts_with", "arguments_ends_with"):
+                with self.subTest(field=field, value=repr(value)):
+                    router = NativeActionTriggerRouter()
+                    self.assertEqual(router.route(self.event(text="!song play",
+                        delivery_id=f"bad-arg-filter-{index}-{field}"), [
+                            action("invalid", "chat.command", config={"command": "!song", field: value})
+                        ]), [])
+                    self.assertEqual(len(router._seen), 0)
+
     def test_chat_command_case_sensitive_and_message_filters_coexist(self):
         event = self.event(text="!Hello world")
         router = NativeActionTriggerRouter()
