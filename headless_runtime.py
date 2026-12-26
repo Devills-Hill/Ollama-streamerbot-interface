@@ -3641,7 +3641,38 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             (event, generation), primary_queue_item = item
             try:
                 if self._is_current_runtime_event(generation):
-                    self._handle_event(event, generation)
+                    provider_scope = event.get("provider_scope") if isinstance(event, dict) else None
+                    if (isinstance(provider_scope, dict)
+                            and provider_scope.get("provider") == "streamerbot"):
+                        # Serialize consumption with Subscribe updates. An event
+                        # already being handled completes before an update starts;
+                        # queued events wait for the acknowledgement and are then
+                        # checked against the newly committed subscription set.
+                        connection = self.connection
+                        if connection is None:
+                            continue
+                        with connection._subscription_lock:
+                            if self._is_current_runtime_event(generation):
+                                source = event.get("source")
+                                event_type = event.get("type")
+                                subscriptions = connection.subscriptions
+                                allowed = (
+                                    isinstance(source, str) and isinstance(event_type, str)
+                                    and any(
+                                        isinstance(key, str) and key.casefold() == source.casefold()
+                                        and isinstance(names, list)
+                                        and any(isinstance(name, str) and name.casefold() == event_type.casefold()
+                                                for name in names)
+                                        for key, names in subscriptions.items()
+                                    )
+                                )
+                                if allowed:
+                                    self._handle_event(event, generation)
+                                else:
+                                    with self._lock:
+                                        self._dropped_events += 1
+                    else:
+                        self._handle_event(event, generation)
             except BaseException as exc:
                 with self._lock:
                     self._last_error = f"{type(exc).__name__}: event handler failed"
