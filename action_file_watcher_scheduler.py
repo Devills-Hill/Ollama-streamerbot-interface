@@ -77,7 +77,8 @@ class NativeActionFileWatcherScheduler:
             raise RuntimeError("Watcher state directory must be absolute.")
         directory = getattr(os, "O_DIRECTORY", 0)
         nofollow = getattr(os, "O_NOFOLLOW", 0)
-        if not directory or not nofollow or not hasattr(os, "supports_dir_fd") or os.open not in os.supports_dir_fd\n                or os.rename not in os.supports_dir_fd or os.stat not in os.supports_dir_fd:
+        if not directory or not nofollow or not hasattr(os, "supports_dir_fd") or os.open not in os.supports_dir_fd\n                or os.rename not in os.supports_dir_fd or os.stat not in os.supports_dir_fd
+                or os.unlink not in os.supports_dir_fd:
             raise RuntimeError("Safe watcher state-directory operations are unavailable.")
         flags = os.O_RDONLY | directory | nofollow | getattr(os, "O_CLOEXEC", 0)
         fd = os.open(os.path.sep, flags)
