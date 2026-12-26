@@ -999,7 +999,8 @@ function renderProviderCapabilities(runtime){
 ");
 }
 function renderNativeTwitchEventSub(runtime){
- const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all");
+ const state=$("twitch-eventsub-state"),root=$("twitch-eventsub-subscriptions"),diagnostics=$("twitch-eventsub-diagnostics"),retryAll=$("twitch-eventsub-retry-all"),updated=$("twitch-eventsub-updated");
+ if(updated)updated.textContent="Last runtime snapshot received "+new Date().toLocaleTimeString()+" · updates arrive over the live runtime event stream.";
  if(!state||!root||!diagnostics)return;
  const data=runtime&&runtime.native_twitch_eventsub;
  if(!data||typeof data!=="object"){
