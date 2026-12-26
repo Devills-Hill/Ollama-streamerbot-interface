@@ -1138,6 +1138,69 @@ class ActionInvocationJournal:
                 directory_fd = -1
                 os.close(closing_directory_fd)
 
+    def export_archive_only_history(
+        self, *, status_filter: str = "all"
+    ) -> dict[str, Any]:
+        """Build a bounded read-only export of archive-only journal evidence."""
+        if not isinstance(status_filter, str) or status_filter not in {"all", "ambiguous", "terminal"}:
+            raise ValueError("Archive history status filter is invalid.")
+        if self.idempotency_archive_path is None:
+            raise ValueError("No external idempotency archive is configured.")
+        with self._guard():
+            journal = self._read()
+            directory_fd = self._open_configured_idempotency_archive_directory()
+            try:
+                archive = self._read_configured_idempotency_archive(
+                    directory_fd=directory_fd
+                )
+                verification = self.verify_idempotency_archive(
+                    archive, _journal_document=journal
+                )
+                if verification.get("status") != "verified":
+                    raise ValueError("Configured idempotency archive is incomplete.")
+                active_keys = {
+                    item.get("idempotency_key") for item in journal["records"]
+                    if item.get("idempotency_key")
+                }
+                records = []
+                for archived in archive["records"]:
+                    if archived["idempotency_key"] in active_keys:
+                        continue
+                    item = dict(archived)
+                    if status_filter == "ambiguous" and item["status"] not in {"pending", "running"}:
+                        continue
+                    if status_filter == "terminal" and item["status"] in {"pending", "running"}:
+                        continue
+                    records.append(item)
+                records.sort(
+                    key=lambda item: (item["created_at"], item["idempotency_key"]),
+                    reverse=True,
+                )
+                return {
+                    "schema_version": 1,
+                    "exported_at": _now(),
+                    "source_archive_sha256": archive["sha256"],
+                    "source_journal_revision": archive["source_journal_revision"],
+                    "current_journal_revision": journal["revision"],
+                    "filter": {"execution_status": status_filter},
+                    "record_count": len(records),
+                    "records": records,
+                    "operator_assessments": [],
+                    "integrity": {
+                        "archive_verified": True,
+                        "audit_chain_verified": False,
+                        "sha256_is_signature": False,
+                        "operator_assessments_are_assertions": True,
+                    },
+                    "retention_authorized": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                }
+            finally:
+                closing_directory_fd = directory_fd
+                directory_fd = -1
+                os.close(closing_directory_fd)
+
     def record_archive_only_assessment(
         self, *, idempotency_key: str, assessment: str, audit_writer: Any
     ) -> dict[str, Any]:
