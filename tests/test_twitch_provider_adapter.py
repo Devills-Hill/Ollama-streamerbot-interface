@@ -457,6 +457,17 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "canceled")
 
+    def test_recover_ambiguous_redemption_rejects_mismatched_response_identity(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            with patch.object(
+                adapter, "list_custom_reward_redemptions_page",
+                return_value={"redemptions": [{"id": "different-redemption"}], "next_cursor": None},
+            ):
+                with self.assertRaises(ConnectionError):
+                    adapter.recover_custom_reward_redemption("456", "redemption-1")
+
     def test_recover_ambiguous_redemption_keeps_unknown_state_unmodified(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
