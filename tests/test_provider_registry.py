@@ -287,6 +287,32 @@ class ProviderRegistryTests(unittest.TestCase):
         ))
         self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
 
+    def test_operation_bound_reporter_rejects_callback_after_retry(self):
+        from provider_contracts import ProviderLifecycleState
+
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.disconnect.side_effect = RuntimeError("close pending")
+        with self.assertRaises(RuntimeError):
+            registry.disconnect(identity)
+
+        failed_generation = registry.lifecycle_generation(identity, adapter=adapter)
+        stale_reporter = registry.lifecycle_reporter(
+            identity, adapter=adapter, operation_generation=failed_generation,
+        )
+
+        adapter.connect.side_effect = None
+        adapter.is_connected = True
+        registry.connect(identity)
+
+        self.assertFalse(stale_reporter(ProviderLifecycleState.REGISTERED))
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+        with self.assertRaisesRegex(ValueError, "generation is not current"):
+            registry.lifecycle_reporter(
+                identity, adapter=adapter, operation_generation=failed_generation,
+            )
+
     def test_late_connected_callback_cannot_clear_failed_disconnect(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
