@@ -7322,6 +7322,12 @@ void initialiseDashboardAccess();
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label","Increment amount");
       row.append(make("label","Variable name"),variableName,make("label","Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(["core.variables.get","core.arguments.get-argument"].includes(step.type)){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.name||"";sourceName.setAttribute("aria-label",step.type==="core.arguments.get-argument"?"Argument name to read":"Variable name to read");
+      const resultName=make("input");resultName.maxLength=64;resultName.value=step.config.variable_name||"lookupResult";resultName.setAttribute("aria-label","Store found value in execution variable");
+      row.append(make("label",step.type==="core.arguments.get-argument"?"Argument name":"Variable name"),sourceName,make("label","Result variable"),resultName);
+      const note=make("p","Publishes {name, found, value} as the structured step result. When found, the value is also copied to the result variable; missing values leave that variable unchanged.");note.className="muted";row.append(note);
+      readStepConfig=()=>({name:sourceName.value,variable_name:resultName.value});
      }else if(["core.variables.set","core.arguments.set-argument"].includes(step.type)){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||(step.type==="core.arguments.set-argument"?"argument":"value");variableName.setAttribute("aria-label",step.type==="core.arguments.set-argument"?"Argument name":"Variable name");
       const variableValue=make("textarea");variableValue.rows=3;variableValue.value=JSON.stringify(step.config.value??"",null,2);variableValue.setAttribute("aria-label","Value as JSON");
