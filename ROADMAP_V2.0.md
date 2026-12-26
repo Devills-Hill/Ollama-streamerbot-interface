@@ -5248,3 +5248,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Helix redemption reconciliation
 - Added on-demand reconciliation for locally tracked Twitch reward redemptions using Helix redemption-ID batches (up to 50), broadcaster authorization, strict response identity checks, and bounded response parsing. Local status is updated only for already tracked redemption IDs; unknown records are ignored and counted.
 - Added store and adapter regression coverage for recovering a missed fulfillment transition. Tests not run. Automatic scheduling and dashboard controls remain follow-up work.
+
+## 2026-12-26 — Scheduled redemption recovery
+- Newly received redemption EventSub events are now durably indexed before downstream dispatch, including initial unfulfilled state and delivery deduplication.
+- The provider starts a lifecycle-bound background Helix reconciliation worker on connect and stops it during disconnect. Each pass is bounded to one batch (maximum 50), with configurable 30-second to 24-hour interval, degraded/healthy status callbacks, and a health snapshot exposed through provider capability reporting.
+- Added store and adapter regression coverage. Tests not run. Dashboard presentation beyond provider capability/status reporting remains follow-up work.
