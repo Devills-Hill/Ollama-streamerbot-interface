@@ -2628,6 +2628,26 @@ class TwitchEventSubConnectionHealthDiagnosticsTests(unittest.TestCase):
             self.assertEqual(stored["schema_version"], 3)
             self.assertNotIn("provider-delivery-id", path.read_text(encoding="utf-8"))
 
+    def test_notification_persistence_failure_is_visible_and_recovers(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "eventsub-history.json"
+            client = self.make_client(history_path=path)
+            with patch("twitch_eventsub.os.replace", side_effect=OSError("disk unavailable")):
+                client._set_state("connecting")
+            failed = client.diagnostics()["notifications"]
+            self.assertEqual(failed["storage_status"], "degraded")
+            self.assertEqual(failed["storage_error"], "OSError")
+            self.assertEqual(failed["storage_failures"], 1)
+            client._set_state("connected")
+            recovered = client.diagnostics()["notifications"]
+            self.assertEqual(recovered["storage_status"], "healthy")
+            self.assertEqual(recovered["storage_error"], "")
+            self.assertEqual(recovered["storage_failures"], 1)
+            self.assertEqual(len(client.diagnostics()["connection_history"]), 2)
+
     def test_connection_history_corrupt_file_degrades_without_crashing(self):
         import tempfile
         from pathlib import Path
