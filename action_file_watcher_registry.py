@@ -129,6 +129,78 @@ class FileWatcherRegistry:
             self._write_locked(updated)
             return updated
 
+
+    def import_legacy_triggers(self, definitions: Any, expected_revision: Any) -> dict[str, Any]:
+        """Import enabled trigger-derived watcher sources without changing actions."""
+        if type(expected_revision) is not int or expected_revision < 0:
+            raise ValueError("Expected watcher registry revision is invalid.")
+        if not isinstance(definitions, dict) or not isinstance(definitions.get("actions"), list):
+            raise ValueError("Legacy action definitions are invalid.")
+        candidates: dict[tuple[str, str, str], dict[str, Any]] = {}
+        trigger_types = {"file.folder.changed", "file.folder.created",
+                         "file.folder.deleted", "file.folder.renamed"}
+        for action in definitions["actions"]:
+            if not isinstance(action, dict) or action.get("enabled") is not True:
+                continue
+            options = action.get("options", {})
+            if not isinstance(options, dict) or options.get("enabled") is not True:
+                continue
+            for trigger in action.get("triggers", []):
+                if not isinstance(trigger, dict) or trigger.get("enabled") is not True:
+                    continue
+                if trigger.get("type") not in trigger_types:
+                    continue
+                config = trigger.get("config", {})
+                if not isinstance(config, dict):
+                    continue
+                name = config.get("watcher_name", "default")
+                path, pattern = config.get("path"), config.get("filter", "*")
+                if not isinstance(name, str) or name.strip().casefold() == "any":
+                    continue
+                try:
+                    candidate = self._validate_watcher({
+                        "id": "legacy-import", "name": name.strip(), "path": path,
+                        "filter": pattern, "enabled": True})
+                except (TypeError, ValueError):
+                    continue
+                candidates[(candidate["name"].casefold(), candidate["path"], candidate["filter"])] = candidate
+        with self._lock:
+            document = self._read_locked()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            watchers = list(document["watchers"])
+            by_name = {item["name"].casefold(): item for item in watchers}
+            existing_keys = {(item["name"].casefold(), item["path"], item["filter"]) for item in watchers}
+            imported = skipped = 0
+            import hashlib
+            for key, candidate in sorted(candidates.items()):
+                if key in existing_keys:
+                    skipped += 1
+                    continue
+                base = candidate["name"]
+                chosen = base
+                suffix = 2
+                while chosen.casefold() in by_name:
+                    tail = f" ({suffix})"
+                    chosen = base[:80-len(tail)].rstrip() + tail
+                    suffix += 1
+                identity = hashlib.sha256((key[0] + "\\0" + key[1] + "\\0" + key[2]).encode("utf-8")).hexdigest()[:24]
+                normalized = self._validate_watcher({
+                    "id": "legacy-" + identity, "name": chosen,
+                    "path": candidate["path"], "filter": candidate["filter"], "enabled": True})
+                if len(watchers) >= MAX_WATCHERS:
+                    raise ValueError("Watcher registry is full; no legacy watchers were imported.")
+                watchers.append(normalized)
+                by_name[chosen.casefold()] = normalized
+                existing_keys.add(key)
+                imported += 1
+            if imported == 0:
+                return {**document, "imported": 0, "skipped": skipped}
+            updated = {"schema_version": 1, "revision": document["revision"] + 1,
+                       "watchers": sorted(watchers, key=lambda item: (item["name"].casefold(), item["id"]))}
+            self._write_locked(updated)
+            return {**updated, "imported": imported, "skipped": skipped}
+
     def delete(self, watcher_id: Any, expected_revision: Any) -> dict[str, Any]:
         if not isinstance(watcher_id, str) or not _ID_RE.fullmatch(watcher_id):
             raise ValueError("Watcher ID is invalid.")
