@@ -52,3 +52,12 @@ def test_twitch_follow_age_and_ban_editor_branches_are_distinct():
     assert 'target_source:source.value,target_variable:targetVariable.value.trim()||"targetUser"' in app
     assert 'Permanent and high-impact. The verified actor ID' in app
     assert 'twitch.channel.follow_age"){){' not in app
+
+
+def test_twitch_channel_lookup_editors_round_trip_broadcaster_and_output_prefix():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    for action in ("twitch.channel.info", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower"):
+        assert action in app
+    assert 'const defaults={"twitch.channel.info":"twitchChannel"' in app
+    assert 'broadcaster_id:broadcaster.value.trim()' in app
+    assert 'variable_name:output.value.trim()||defaults[step.type]' in app
