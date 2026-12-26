@@ -5168,3 +5168,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub delivery diagnostics — implemented, untested:** the native Twitch EventSub diagnostics snapshot now exposes admitted, rejected, callback-error and duplicate-suppression counters plus bounded deduplication cache occupancy/limit. The snapshot contains no delivery IDs or event payloads. Added a focused diagnostics regression. Tests not run.
+
+
+**2026-12-26 Twitch EventSub dashboard delivery health — implemented, untested:** the native Twitch dashboard now shows admitted and duplicate-suppressed notification totals in the live EventSub status line, and exposes admitted, rejected, callback errors, duplicate suppression and deduplication-cache occupancy in the detailed diagnostics panel. Missing or malformed metrics from older runtime snapshots safely render as zero. Added a focused UI contract regression. Tests not run.
