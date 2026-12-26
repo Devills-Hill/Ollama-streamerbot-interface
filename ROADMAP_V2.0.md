@@ -6280,3 +6280,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native Twitch chat authorization metadata validation
 - Helix chat delivery now fails closed unless bot authorization metadata is a valid object with an explicit connected state, bounded non-empty string user ID, and a real list/tuple of string scopes containing `user:write:chat`. Malformed scope strings and truthy non-boolean connection flags can no longer bypass the send permission gate. Added focused malformed-metadata regressions; tests added but not executed.
+
+## 2026-12-26 — Twitch chat access-token boundary
+- Native chat delivery now rejects empty, whitespace-only, and non-string access tokens before constructing an Authorization header or issuing HTTP. Added focused regression coverage; tests added but not executed.
