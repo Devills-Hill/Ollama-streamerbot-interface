@@ -888,22 +888,27 @@ class ActionInvocationJournal:
         """
         if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 256:
             raise ValueError("Invocation idempotency key is invalid.")
+        # Keep the journal snapshot and external archive read in one transaction.
+        # Every write-through update uses this same lock, so a concurrent admission
+        # cannot make the archive stale between coverage verification and lookup.
         with self._guard():
             doc = self._read()
             item = next((r for r in doc["records"] if r.get("idempotency_key") == idempotency_key), None)
             if item is not None:
                 return dict(item)
-        if self.idempotency_archive_path is None:
-            return None
-        archive = self._read_configured_idempotency_archive()
-        verification = self.verify_idempotency_archive(archive)
-        if verification.get("status") != "verified":
-            raise ValueError("Configured idempotency archive is incomplete against the active journal.")
-        archived = next((r for r in archive["records"]
-                         if r["idempotency_key"] == idempotency_key), None)
-        if archived is None:
-            return None
-        return dict(archived)
+            if self.idempotency_archive_path is None:
+                return None
+            archive = self._read_configured_idempotency_archive()
+            verification = self.verify_idempotency_archive(
+                archive, _journal_document=doc
+            )
+            if verification.get("status") != "verified":
+                raise ValueError("Configured idempotency archive is incomplete against the active journal.")
+            archived = next((r for r in archive["records"]
+                             if r["idempotency_key"] == idempotency_key), None)
+            if archived is None:
+                return None
+            return dict(archived)
 
     def reconcile_startup(self) -> dict[str, Any]:
         """Mark prior pending/running work interrupted; never replay it."""
