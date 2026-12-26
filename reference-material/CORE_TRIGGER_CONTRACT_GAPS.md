@@ -968,3 +968,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 **2026-12-26 Twitch chat/reward numeric identity contract:** `channel.chat.message` requires bounded decimal broadcaster, chatter and bot IDs; custom reward redemption requires bounded decimal broadcaster and redeemer IDs. Generic safe-text validation is retained for login/display labels, not account identifiers. Verification deferred.
 
+
+**2026-12-26 subscription builder account-ID contract:** broadcaster and moderator identity values used by follow, raid, stream-lifecycle and ad-break subscription builders must be bounded decimal Twitch IDs. WebSocket session IDs remain opaque bounded safe text, not numeric account IDs. Follow notification broadcaster identity is validated and scoped. Verification deferred.
+
