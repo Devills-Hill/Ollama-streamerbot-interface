@@ -1051,18 +1051,32 @@ function renderNativeTwitchEventSub(runtime){
  const historyRoot=$("twitch-eventsub-history"),historyFilter=$("twitch-eventsub-history-filter");
  if(historyRoot){
   const filter=historyFilter&&["all","recovered","failed"].includes(historyFilter.value)?historyFilter.value:"all";
-  const entries=recoveryHistory.filter(item=>filter==="all"||item.result===filter).slice().reverse();
-  if(!entries.length)historyRoot.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
-  else{
+  const validOutcomes=recoveryHistory.filter(item=>item&&typeof item==="object"&&(item.result==="recovered"||item.result==="failed"));
+  const recoveredCount=validOutcomes.filter(item=>item.result==="recovered").length;
+  const failedCount=validOutcomes.length-recoveredCount;
+  const durations=validOutcomes.map(item=>Number(item.duration_ms)).filter(value=>Number.isFinite(value)&&value>=0);
+  const averageDuration=durations.length?durations.reduce((total,value)=>total+value,0)/durations.length:null;
+  const formatDuration=value=>value===null?"—":value>=1000?(value/1000).toFixed(2)+"s":Math.round(value)+"ms";
+  const summary=document.createElement("p");summary.className="muted";
+  summary.textContent="Summary · "+validOutcomes.length+" attempts · "+recoveredCount+" recovered · "+failedCount+" failed · success rate "+(validOutcomes.length?(recoveredCount/validOutcomes.length*100).toFixed(1)+"%":"—")+" · average duration "+formatDuration(averageDuration)+" (records with duration)";
+  const entries=recoveryHistory.filter(item=>filter==="all"||item?.result===filter).slice().reverse();
+  const content=document.createDocumentFragment();content.appendChild(summary);
+  if(!entries.length){
+   const empty=document.createElement("p");empty.className="muted";
+   empty.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
+   content.appendChild(empty);
+  }else{
    const list=document.createElement("ul");
    entries.forEach(item=>{
     const line=document.createElement("li");
     const recordedAt=Number(item.recorded_at);const timestamp=recordedAt>0?new Date(recordedAt*1000).toLocaleString():(Number(item.at)>0?new Date(Number(item.at)*1000).toLocaleTimeString():"time unavailable");
-    line.textContent=(item.family||"unknown")+" / "+(item.event_type||"unknown")+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+(Number(item.session_generation)>0?" · session #"+Number(item.session_generation):"")+(Number.isFinite(Number(item.duration_ms))?" · "+(Number(item.duration_ms)>=1000?(Number(item.duration_ms)/1000).toFixed(2)+"s":Math.round(Number(item.duration_ms))+"ms"):"")+" · "+timestamp+(item.reason?" · "+item.reason:"");
+    const duration=Number(item.duration_ms);
+    line.textContent=(item.family||"unknown")+" / "+(item.event_type||"unknown")+" · "+(item.result||"unknown")+" · attempt "+(Number(item.attempt)||0)+(Number(item.session_generation)>0?" · session #"+Number(item.session_generation):"")+(Number.isFinite(duration)&&duration>=0?" · "+formatDuration(duration):"")+" · "+timestamp+(item.reason?" · "+item.reason:"");
     list.appendChild(line);
    });
-   historyRoot.replaceChildren(list);
+   content.appendChild(list);
   }
+  historyRoot.replaceChildren(content);
  }
  const retryState=data.optional_subscription_retry_state&&typeof data.optional_subscription_retry_state==="object"?data.optional_subscription_retry_state:{};
  const retryLines=Object.entries(retryState).slice(0,128).map(([key,value])=>key+" · "+(value.status||"unknown")+" · attempts "+(Number.isInteger(value.attempts)?value.attempts:0));
