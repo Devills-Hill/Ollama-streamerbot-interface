@@ -6120,3 +6120,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Reconnect session publication cleanup
 - Removed a redundant unlocked `_session_id` write after reconnect handoff. `_subscribe()` is already the single atomic publisher of session ID, generation, and readiness under `_status_lock`; keeping a second write outside that transaction weakened the invariant. Existing session-publication regression coverage applies; not executed in this continuation.
+
+
+## 2026-12-26 — Required chat contract publication fence
+- Required chat subscription specs are now published only after rechecking session ID, generation, and shutdown state under `_status_lock`. A superseded `_subscribe()` invocation exits before issuing provider work, preventing an old session from overwriting the active session's required recovery contract. Added a stale-generation regression test; not executed.
