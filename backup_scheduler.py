@@ -214,15 +214,36 @@ def _prune(data_dir: Path, retention_count: int) -> int:
                 if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
                     continue
                 try:
-                    entry = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+                    entry_fd = os.open(
+                        filename,
+                        os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                        | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0),
+                        dir_fd=directory_fd,
+                    )
                 except FileNotFoundError:
                     continue
-                if not stat.S_ISREG(entry.st_mode):
+                except OSError:
+                    # Preserve entries that cannot be safely pinned as regular files.
                     continue
-                # Unlink relative to the pinned backup directory. A pathname
-                # swap cannot redirect retention cleanup into another folder.
-                os.unlink(filename, dir_fd=directory_fd)
-                removed += 1
+                try:
+                    opened = os.fstat(entry_fd)
+                    try:
+                        named = os.stat(filename, dir_fd=directory_fd, follow_symlinks=False)
+                    except FileNotFoundError:
+                        continue
+                    if (not stat.S_ISREG(opened.st_mode) or not stat.S_ISREG(named.st_mode)
+                            or (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino)):
+                        # The entry no longer names the file inspected during
+                        # retention inventory. Leave it for a later safe pass.
+                        continue
+                    # Unlink relative to the pinned backup directory. A pathname
+                    # swap cannot redirect cleanup into another folder. The
+                    # open descriptor and no-follow stat also detect substitution
+                    # during acquisition; unlink itself remains name-based.
+                    os.unlink(filename, dir_fd=directory_fd)
+                    removed += 1
+                finally:
+                    os.close(entry_fd)
         finally:
             os.close(directory_fd)
         return removed
