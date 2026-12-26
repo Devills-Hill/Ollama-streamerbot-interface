@@ -6267,3 +6267,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — EventSub revocation recovery guidance
 - Expanded recent revocation diagnostics with local timestamps and status-specific operator remediation. Beta maintenance explicitly points to scheduled automatic retry; permission and authorization failures direct operators to restore consent/access before retrying. No notification payloads or identifiers are exposed.
+
+## 2026-12-26 — EventSub revocation recovery regression coverage
+- Added focused tests for beta-maintenance retry scheduling, precise revocation receipt timestamps, and bounded revocation history retention. Tests added but not executed.
