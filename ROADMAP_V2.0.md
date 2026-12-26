@@ -5677,3 +5677,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Twitch redemption reconciliation race protection
 - Helix reconciliation now compares its observation timestamp against the persisted redemption timestamp before applying a status. A response that was already stale when a concurrent EventSub update arrived is ignored instead of regressing the durable state.
 - Adapter reconciliation reports stale ignored outcomes separately; added regression coverage. Tests not run.
+
+
+## 2026-12-26 — Confirmed redemption recovery ordering
+- Authoritative Helix recovery writes now apply the same timestamp ordering fence as EventSub updates and periodic reconciliation. A delayed recovery response cannot regress a newer terminal state; stale outcomes are explicitly reported. Added a focused regression test. Tests not run.
