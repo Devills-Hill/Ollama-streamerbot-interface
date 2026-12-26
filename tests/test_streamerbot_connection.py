@@ -595,3 +595,33 @@ class StreamerBotPendingRequestGenerationTests(unittest.TestCase):
         self.assertTrue(waiter["event"].is_set())
         self.assertTrue(waiter["completed"])
         self.assertEqual(waiter["response"]["status"], "ok")
+
+
+class StreamerBotRequestAdmissionAtomicityTests(unittest.TestCase):
+    def test_request_rejects_shutdown_before_registering_waiter(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        connection.connected.set()
+        connection._socket = Mock()
+        connection.stop_event.set()
+
+        with self.assertRaisesRegex(ConnectionError, "not connected"):
+            connection.request("GetInfo", timeout=0.1)
+
+        self.assertEqual(connection._pending_requests, {})
+        connection._socket.send.assert_not_called()
+
+    def test_request_send_failure_removes_registered_waiter(self):
+        connection = StreamerBotConnection(
+            "ws://127.0.0.1:8080/", {"Twitch": ["ChatMessage"]}
+        )
+        connection.connected.set()
+        socket = Mock()
+        socket.send.side_effect = OSError("transport closed")
+        connection._socket = socket
+
+        with self.assertRaises(OSError):
+            connection.request("GetInfo", timeout=0.1)
+
+        self.assertEqual(connection._pending_requests, {})
