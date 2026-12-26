@@ -5775,3 +5775,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-26 — Partial native dispatch worker startup rollback coverage
 - Added a regression for failure on the second `Thread.start()` after the first consumer has launched. It verifies the launched consumer is joined, service state and handler references are cleared, and a fresh worker can start immediately afterward.
 - Tests added; not executed.
+
+
+## 2026-12-26 — Accurate native dispatch shutdown diagnostics
+- Worker diagnostics now report `stopping` for the entire owned drain/cleanup phase, including after a join timeout when the worker has exited but shutdown has not yet been finalized. This aligns health reporting with the admission fence and permits an explicit cleanup retry.
+- Added regression coverage for timed-out shutdown, eventual worker exit, continued admission fencing, and final cleanup. Tests added; not executed.
