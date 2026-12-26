@@ -236,9 +236,11 @@
    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
     <label>Exported watcher outbox JSON <input type="file" id="file-watchers-outbox-file" accept=".json,application/json"></label>
     <button type="button" id="file-watchers-outbox-verify" disabled>Verify export</button>
+    <button type="button" id="file-watchers-outbox-reconcile" class="secondary" disabled>Compare with current ledger</button>
     <button type="button" id="file-watchers-outbox-download" class="secondary">Download current export</button>
    </div>
    <p id="file-watchers-outbox-status" class="muted" role="status" aria-live="polite">No export selected.</p>
+   <p class="muted">Comparison classifies identities as identical, local-ahead, export-only, local-only or conflicting. It is not proof of action execution and never changes either ledger.</p>
    <pre id="file-watchers-outbox-result" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
    <hr><h3>Repair action trigger references</h3><p class="muted">Missing, disabled or mismatched named selectors are listed here. Repair updates only the selected trigger to use an enabled watcher.</p><div id="file-watchers-repair-list" class="grid" aria-live="polite"><span class="muted">Loading reference diagnostics…</span></div>
   </div>
