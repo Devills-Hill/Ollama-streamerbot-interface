@@ -1240,7 +1240,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         native_adapter = self.native_twitch_adapter
         if native_adapter is not None:
             try:
-                removed = self.provider_registry.unregister(native_adapter.identity)
+                registered_identity = self.provider_registry.identity_for_adapter(native_adapter)
+                if registered_identity is None:
+                    shutdown_pending = True
+                    self._log("Native Twitch provider registration could not be resolved for shutdown retry.")
+                    registered_identity = native_adapter.identity
+                removed = self.provider_registry.unregister(registered_identity)
             except BaseException as exc:
                 # Keep the adapter reference and registry entry so a later Stop
                 # can retry disconnect; Start must not replace a live transport.
@@ -1251,7 +1256,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     f"({type(exc).__name__})."
                 )
             else:
-                if removed or self.provider_registry.get(native_adapter.identity) is None:
+                if removed or self.provider_registry.get(registered_identity) is None:
                     self.native_twitch_adapter = None
                     self.native_twitch_state = getattr(native_adapter, "state", "stopped")
                 else:
@@ -1265,7 +1270,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         connection = self.connection
         if adapter is not None:
             try:
-                removed = self.provider_registry.unregister(adapter.identity)
+                registered_identity = self.provider_registry.identity_for_adapter(adapter)
+                if registered_identity is None:
+                    shutdown_pending = True
+                    self._log("Streamer.bot provider registration could not be resolved for shutdown retry.")
+                    registered_identity = adapter.identity
+                removed = self.provider_registry.unregister(registered_identity)
             except BaseException as exc:
                 shutdown_pending = True
                 self._log(
@@ -1273,7 +1283,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     f"({type(exc).__name__})."
                 )
             else:
-                if removed or self.provider_registry.get(adapter.identity) is None:
+                if removed or self.provider_registry.get(registered_identity) is None:
                     self.provider_adapter = None
                     self.connection = None
                 else:
