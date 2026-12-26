@@ -1,3 +1,7 @@
+## 2026-12-26 — Close sockets that connect during shutdown
+- EventSub now retains ownership when a connection completes after shutdown has begun, allowing the worker's cleanup path to close the late socket rather than silently abandoning it.
+- Added a focused late-publication retirement regression. Tests not run.
+
 ## 2026-12-26 — Recover EventSub worker construction failures
 - EventSub startup now restores a stopped, restart-safe state if the worker thread cannot be constructed, not only when Thread.start() fails; records a bounded ThreadCreateError diagnostic and leaves no phantom worker reference.
 - Added a focused startup-construction regression. Tests not run.
