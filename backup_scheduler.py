@@ -209,6 +209,22 @@ def _prune(data_dir: Path, retention_count: int) -> int:
             if (not stat.S_ISDIR(pinned.st_mode) or not stat.S_ISDIR(named.st_mode)
                     or (pinned.st_dev, pinned.st_ino) != (named.st_dev, named.st_ino)):
                 raise RuntimeError("Backup directory changed before retention cleanup.")
+            # list_backups intentionally omits unreadable/corrupt archives for
+            # display. Retention must not interpret that partial view as a
+            # complete inventory and prune otherwise-valid older backups.
+            try:
+                directory_names = os.listdir(directory_fd)
+            except OSError as error:
+                raise RuntimeError("Cannot inventory backup directory safely for retention.") from error
+            archive_names = {
+                name for name in directory_names
+                if isinstance(name, str) and _ARCHIVE_RE.fullmatch(name)
+            }
+            verified_names = {item.get("filename") for item in backups}
+            if archive_names != verified_names:
+                raise RuntimeError(
+                    "Backup retention inventory is incomplete or contains an unverified archive; no backups were pruned."
+                )
             for item in backups[retention_count:]:
                 filename = item.get("filename", "")
                 if not isinstance(filename, str) or not _ARCHIVE_RE.fullmatch(filename):
