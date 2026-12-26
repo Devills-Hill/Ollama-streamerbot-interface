@@ -180,10 +180,12 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         import json
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
-            adapter._redemption_status_store.apply_update(
-                broadcaster_id="123", redemption_id="redemption-1",
-                reward_id="456", status="unfulfilled", delivery_id="initial-delivery",
-            )
+            for redemption_id in ("redemption-1", "redemption-2"):
+                adapter._redemption_status_store.apply_update(
+                    broadcaster_id="123", redemption_id=redemption_id,
+                    reward_id="456", status="unfulfilled",
+                    delivery_id="initial-" + redemption_id,
+                )
             class BroadcasterOAuth(FakeOAuth):
                 def __init__(self):
                     super().__init__(bot_id="123")
@@ -192,23 +194,26 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                         "scopes": ["channel:read:redemptions"],
                     }
             adapter.broadcaster_oauth = BroadcasterOAuth()
-            def response_with(status):
+            def response_with(redemption_id, status):
                 response = Mock()
                 response.status_code = 200
                 response.iter_content.return_value = [json.dumps({"data": [{
-                    "id": "redemption-1", "status": status.lower(),
+                    "id": redemption_id, "status": status.lower(),
                     "reward": {"id": "456"},
                 }]}).encode()]
                 return response
             with patch("twitch_provider_adapter.requests.get",
-                       side_effect=[response_with("FULFILLED"), response_with("CANCELED")]) as request:
-                adapter.reconcile_reward_redemptions()
-                adapter.reconcile_reward_redemptions()
+                       side_effect=[response_with("redemption-1", "FULFILLED"),
+                                    response_with("redemption-2", "CANCELED")]) as request:
+                adapter.reconcile_reward_redemptions(batch_size=1)
+                adapter.reconcile_reward_redemptions(batch_size=1)
             queries = [call.kwargs["params"] for call in request.call_args_list]
             self.assertIn(("status", "FULFILLED"), queries[0])
             self.assertIn(("status", "CANCELED"), queries[1])
             self.assertEqual(adapter._redemption_status_store.get(
-                "123", "redemption-1")["status"], "canceled")
+                "123", "redemption-1")["status"], "fulfilled")
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-2")["status"], "canceled")
 
     def test_identity_is_broadcaster_scoped_and_platform_neutral(self):
         with tempfile.TemporaryDirectory() as root:
