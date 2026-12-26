@@ -5144,3 +5144,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Twitch redemption mutation acknowledgement binding — implemented, untested:** a fulfil/cancel operation now requires Twitch's response to confirm the exact requested redemption ID, reward ID and target status. A response for a different reward can no longer be surfaced as a successful mutation. Added a focused adapter regression that verifies mismatched reward acknowledgements fail closed and the response stream is closed. Tests not run.
+
+
+**2026-12-26 Twitch redemption pagination integrity — implemented, untested:** Helix redemption pages now reject a continuation cursor that repeats the caller's cursor, preventing infinite pagination loops, and reject records whose lifecycle status does not match the requested status. Added focused adapter regression coverage for both malformed provider responses and response closure. Tests not run.
