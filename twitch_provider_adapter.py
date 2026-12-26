@@ -440,6 +440,24 @@ class NativeTwitchProviderAdapter:
                 if isinstance(snapshot.get("broadcaster_subscriptions_error"), str)
                 and len(snapshot.get("broadcaster_subscriptions_error")) <= 160 else ""
             ),
+            "required_subscription_status": (
+                dict(snapshot.get("required_subscription_status"))
+                if isinstance(snapshot.get("required_subscription_status"), dict) else {
+                    "status": "unknown", "reason": "",
+                }
+            ),
+            "subscription_revocations": [
+                {
+                    "type": item.get("type", "")[:160],
+                    "status": item.get("status", "")[:40],
+                    "family": item.get("family", "")[:80],
+                }
+                for item in snapshot.get("subscription_revocations", [])[-32:]
+                if isinstance(item, dict)
+                and isinstance(item.get("type"), str)
+                and isinstance(item.get("status"), str)
+                and isinstance(item.get("family"), str)
+            ] if isinstance(snapshot.get("subscription_revocations"), list) else [],
         }
 
     def retry_optional_subscriptions(self, family=None, event_type=None) -> dict[str, object]:
