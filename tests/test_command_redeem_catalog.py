@@ -2,6 +2,7 @@
 import unittest
 
 from command_redeem_catalog import normalize_command_catalog, resolve_discovered_command_profile
+from command_redeem_profiles import streamerbot_command_profile_id
 
 
 class CommandCatalogTests(unittest.TestCase):
@@ -27,10 +28,12 @@ class CommandCatalogTests(unittest.TestCase):
 
     def test_name_fallback_is_explicit_when_provider_id_absent(self):
         catalog = [{"name": "!hello"}]
-        profiles = [{"kind": "command", "id": "streamerbot:command-name:!hello",
+        profiles = [{"kind": "command", "id": streamerbot_command_profile_id("", "!hello"),
                      "display_name": "!hello"}]
         normalized = normalize_command_catalog(catalog)
         self.assertEqual(normalized[0]["identity_source"], "name_fallback")
+        self.assertEqual(normalized[0]["profile_id"],
+                         streamerbot_command_profile_id("", "!hello"))
         self.assertEqual(resolve_discovered_command_profile(
             {"command": "!hello"}, catalog, profiles), profiles[0])
 
