@@ -82,10 +82,21 @@ class NativeActionFileWatcherScheduler:
         flags = os.O_RDONLY | directory | nofollow | getattr(os, "O_CLOEXEC", 0)
         fd = os.open(os.path.sep, flags)
         try:
+            # Intermediate ancestors may be root-owned (for example /tmp),
+            # but must not be replaceable by other users. Sticky directories
+            # retain their standard protected-entry semantics.
+            root_info = os.fstat(fd)
+            if os.name == "posix" and stat.S_IMODE(root_info.st_mode) & 0o022 and not root_info.st_mode & stat.S_ISVTX:
+                raise RuntimeError("Watcher state ancestor is writable by other users.")
             for component in parent.parts[1:]:
                 nxt = os.open(component, flags, dir_fd=fd)
                 os.close(fd)
                 fd = nxt
+                info = os.fstat(fd)
+                if not stat.S_ISDIR(info.st_mode):
+                    raise RuntimeError("Watcher state path contains a non-directory component.")
+                if os.name == "posix" and stat.S_IMODE(info.st_mode) & 0o022 and not info.st_mode & stat.S_ISVTX:
+                    raise RuntimeError("Watcher state ancestor is writable by other users.")
             info = os.fstat(fd)
             if (not stat.S_ISDIR(info.st_mode)
                     or (os.name == "posix" and
