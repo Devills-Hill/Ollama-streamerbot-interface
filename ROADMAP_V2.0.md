@@ -6180,3 +6180,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Collision-safe native action group duplication
 - Group duplication now reserves all existing action, trigger and recursively nested sub-action IDs, then allocates fresh IDs with bounded collision retries for every copied definition. This prevents accidental ID reuse across originals and duplicated groups, including nested IF/ELSE branches. Added focused source-contract regression coverage; not executed.
+
+## 2026-12-26 — Native action group package size limits
+- Native action group exports now enforce the same 2 MiB limit as the dashboard importer, and backend preview/import validation rejects oversized packages (including legacy packages) before action normalization and checksum work. Added focused regression coverage; tests not executed.
