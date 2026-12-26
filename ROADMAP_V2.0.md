@@ -5189,3 +5189,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Persistent EventSub duplicate suppression — implemented, untested:** upgraded durable diagnostics storage to schema v3 (v1/v2 remain readable). Successfully admitted notification delivery keys are SHA-256 fingerprinted and retained in a bounded 512-entry persistent window. Redeliveries after restart are suppressed before reaching the runtime callback. Raw Twitch message IDs and event payloads are never persisted; fingerprints are validated on load. Added restart redelivery regression coverage. Tests not run.
+
+
+**2026-12-26 EventSub persistence failure diagnostics — implemented, untested:** corrected schema-v3 serialization so the persisted fingerprint count is a runtime diagnostic rather than an invalid extra field inside the notification metric schema. Exposes fingerprint count and durable-storage status/error/failure count in notification diagnostics. Atomic-write failures now increment a bounded counter and a later successful write clears the active error while retaining historical failure count. Added failure-and-recovery regression coverage. Tests not run.
