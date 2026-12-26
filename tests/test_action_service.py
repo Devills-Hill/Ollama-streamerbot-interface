@@ -26,6 +26,43 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_default_service_executes_core_scope_actions_from_saved_definition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = ActionDefinitionStore(root / "actions.json")
+            item = definition()
+            item["subactions"] = [
+                {"id": "set", "type": "core.variables.set", "enabled": True,
+                 "name": "Set counter", "config": {"name": "counter", "value": 4}},
+                {"id": "increment", "type": "core.variables.increment", "enabled": True,
+                 "name": "Increment counter", "config": {"name": "counter", "amount": 3}},
+            ]
+            store.save(item, 0)
+            service = NativeActionService(
+                store, ActionExecutionHistoryStore(root / "history.json"),
+            )
+            try:
+                job_id = service.submit("native-test", safety_check=lambda: True)
+                deadline = time.monotonic() + 2
+                job = None
+                while time.monotonic() < deadline:
+                    job = next((entry for entry in service.snapshot()["jobs"]
+                                if entry["id"] == job_id), None)
+                    if job and job["status"] in {"completed", "failed", "cancelled"}:
+                        break
+                    time.sleep(0.01)
+                self.assertIsNotNone(job)
+                self.assertEqual(job["status"], "completed")
+                records = service.history.snapshot()["records"]
+                execution = next(record for record in records
+                                 if record["action_id"] == "native-test")
+                self.assertEqual(
+                    [record["step_id"] for record in execution["steps"]],
+                    ["set", "increment"],
+                )
+            finally:
+                service.shutdown()
+
     def test_default_service_registers_reviewed_core_scope_actions(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
