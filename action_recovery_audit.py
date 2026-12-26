@@ -271,8 +271,10 @@ class RecoveryAuditAnchorStore:
             return None
         if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
             raise RecoveryAuditIntegrityError("Recovery checkpoint anchor path is unsafe.")
-        if stat.S_IMODE(before.st_mode) & 0o077 or before.st_size > 8192:
-            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor permissions or size are unsafe.")
+        if (stat.S_IMODE(before.st_mode) & 0o077 or before.st_size > 8192
+                or before.st_nlink != 1
+                or (os.name == "posix" and before.st_uid != os.geteuid())):
+            raise RecoveryAuditIntegrityError("Recovery checkpoint anchor ownership, permissions or size are unsafe.")
         fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         try:
             opened = os.fstat(fd)
@@ -346,7 +348,9 @@ class RecoveryAuditAnchorStore:
         finally:
             os.close(fd)
         return {"exists": True, "sha256": hashlib.sha256(payload).hexdigest(),
-                "size_bytes": len(payload), "payload": payload}
+                "size_bytes": len(payload), "device": before.st_dev, "inode": before.st_ino,
+                "mtime_ns": before.st_mtime_ns, "ctime_ns": before.st_ctime_ns,
+                "payload": payload}
 
     def preview_restore(self, checkpoint: dict, audit_store: "RecoveryAuditStore") -> dict:
         verified = audit_store.verify_checkpoint(checkpoint)
@@ -511,7 +515,7 @@ class RecoveryAuditAnchorStore:
                 raise RecoveryAuditIntegrityError("Active anchor is not older than the prepared history tail.")
         material = {
             "operation": "complete_prepared_checkpoint_rotation",
-            "active": {key: active.get(key) for key in ("exists", "sha256", "size_bytes", "device", "inode")},
+            "active": {key: active.get(key) for key in ("exists", "sha256", "size_bytes", "device", "inode", "mtime_ns", "ctime_ns")},
             "history": history_fp,
             "history_head": records[-1]["hash"],
             "history_entry_sequence": records[-1]["sequence"],
@@ -548,7 +552,8 @@ class RecoveryAuditAnchorStore:
                 if evidence.get("status") != "preserved":
                     raise OSError("Original checkpoint anchor evidence could not be preserved.")
             latest = self._active_fingerprint()
-            if (latest["exists"], latest["sha256"], latest["size_bytes"]) != (active["exists"], active["sha256"], active["size_bytes"]):
+            identity_keys = ("exists", "sha256", "size_bytes", "device", "inode", "mtime_ns", "ctime_ns")
+            if tuple(latest.get(key) for key in identity_keys) != tuple(active.get(key) for key in identity_keys):
                 raise RecoveryAuditIntegrityError("Active checkpoint anchor changed during evidence preservation.")
             # Recheck the audit head after evidence preservation and immediately before replacement.
             verified = audit_store.verify_checkpoint(checkpoint)
@@ -576,7 +581,7 @@ class RecoveryAuditAnchorStore:
                 finally:
                     os.close(fd)
                 final_state = self._active_fingerprint()
-                if (final_state["exists"], final_state["sha256"], final_state["size_bytes"]) != (active["exists"], active["sha256"], active["size_bytes"]):
+                if tuple(final_state.get(key) for key in identity_keys) != tuple(active.get(key) for key in identity_keys):
                     raise RecoveryAuditIntegrityError("Checkpoint anchor changed immediately before recovery replacement.")
                 os.replace(temp, self.path)
                 temp = None
