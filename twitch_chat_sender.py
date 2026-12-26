@@ -44,12 +44,22 @@ class TwitchChatSender:
                                   detail="Twitch chat message exceeds the platform limit.")
         try:
             status = self.token_provider.store.status()
-            bot_user_id = status.get("user_id") if isinstance(status, dict) else None
-            scopes = status.get("scopes", []) if isinstance(status, dict) else []
-            if not status.get("connected") or not isinstance(bot_user_id, str) or not bot_user_id:
+            if not isinstance(status, dict):
+                return DeliveryResult("twitch", "twitch", "permanent_failure",
+                                      detail="Twitch bot authorization metadata is unavailable.")
+            bot_user_id = status.get("user_id")
+            scopes = status.get("scopes")
+            if (status.get("connected") is not True
+                    or not isinstance(bot_user_id, str)
+                    or not bot_user_id.strip()
+                    or len(bot_user_id) > 256):
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
                                       detail="The Twitch bot account is not connected.")
-            if "user:write:chat" not in scopes:
+            # Do not let malformed metadata (for example a string containing
+            # the scope name) satisfy the permission check.
+            if (not isinstance(scopes, (list, tuple))
+                    or any(not isinstance(scope, str) for scope in scopes)
+                    or "user:write:chat" not in scopes):
                 return DeliveryResult("twitch", "twitch", "permanent_failure",
                                       detail="The Twitch bot account lacks chat-send permission.")
             token = self.token_provider.get_valid_access_token()
