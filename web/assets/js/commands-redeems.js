@@ -292,7 +292,7 @@ async function loadHistory(profileId,offset=0){
  const controls=document.createElement("div");controls.className="grid";
  const filterWrap=document.createElement("label");filterWrap.textContent="Outcome ";
  const filter=document.createElement("select");
- [["","All outcomes"],["admitted","Admitted"],["dispatched_to_handler","Dispatched"],["suppressed","Suppressed"],["handler_failed","Handler failed"],["rng_failed","RNG failed"],["rng_unavailable","RNG unavailable"],["reservation_lost","Reservation lost"],["queue_full","Queue full"],["duplicate","Duplicate"],["invalid_profile","Invalid profile"],["unmatched_or_ambiguous","Unmatched / ambiguous"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;filter.append(option)});
+ [["","All outcomes"],["admitted","Admitted"],["dispatched_to_handler","Dispatched"],["output_blocked","Output blocked"],["suppressed","Suppressed"],["handler_failed","Handler failed"],["rng_failed","RNG failed"],["rng_unavailable","RNG unavailable"],["reservation_lost","Reservation lost"],["queue_full","Queue full"],["duplicate","Duplicate"],["invalid_profile","Invalid profile"],["unmatched_or_ambiguous","Unmatched / ambiguous"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;filter.append(option)});
  filter.value=historyOutcome;filter.onchange=()=>{historyOutcome=filter.value;loadHistory(profileId,0)};filterWrap.append(filter);controls.append(filterWrap);
  const clear=document.createElement("button");clear.type="button";clear.className="secondary";clear.textContent="Delete this profile's history";
  clear.onclick=async()=>{if(busy||!confirm("Permanently delete retained dispatch history for this profile?"))return;busy=true;clear.disabled=true;
@@ -322,7 +322,7 @@ async function loadHistory(profileId,offset=0){
    finally{busy=false;}
   };
   retentionWrap.append(retention);panel.insertBefore(retentionWrap,controls);
-  (data.records||[]).forEach(item=>{const row=document.createElement("li");row.textContent=item.occurred_at+" · "+item.outcome+" · event "+item.event_fingerprint;list.append(row);});
+  (data.records||[]).forEach(item=>{const row=document.createElement("li");const labels={admitted:"Admitted",dispatched_to_handler:"Dispatched",output_blocked:"Output blocked",suppressed:"Suppressed",handler_failed:"Handler failed",rng_failed:"RNG failed",rng_unavailable:"RNG unavailable",reservation_lost:"Reservation lost",queue_full:"Queue full",duplicate:"Duplicate",invalid_profile:"Invalid profile",unmatched_or_ambiguous:"Unmatched / ambiguous"};row.textContent=item.occurred_at+" · "+(labels[item.outcome]||String(item.outcome||"Unknown outcome"))+" · event "+item.event_fingerprint;list.append(row);});
   if(!list.children.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No retained history matches this filter.";panel.append(empty);}else panel.append(list);
   const paging=document.createElement("div");paging.style.marginTop="8px";
   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous";previous.disabled=offset<=0;previous.onclick=()=>loadHistory(profileId,Math.max(0,offset-20));
