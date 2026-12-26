@@ -974,7 +974,7 @@ class NativeTwitchProviderAdapter:
         else:
             grouped = {}
             self._redemption_reconcile_item_cursors.clear()
-        result = {"checked": 0, "reconciled": 0, "unchanged": 0, "missing": 0}
+        result = {"checked": 0, "reconciled": 0, "unchanged": 0, "not_in_status_filter": 0, "missing": 0}
         for reward_id, redemption_ids in grouped.items():
             batch = redemption_ids[:batch_size]
             # Helix requires an explicit status filter. Rotate across terminal and
@@ -1047,7 +1047,11 @@ class NativeTwitchProviderAdapter:
                     result["reconciled"] += 1
                 elif applied == "unchanged":
                     result["unchanged"] += 1
-            result["missing"] += len(set(batch) - found)
+            not_in_filter = len(set(batch) - found)
+            result["not_in_status_filter"] += not_in_filter
+            # Deprecated compatibility alias: absence under one rotating status
+            # filter is not evidence that Twitch has deleted the redemption.
+            result["missing"] += not_in_filter
         return result
 
     def capabilities(self) -> list[Capability]:
