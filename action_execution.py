@@ -200,6 +200,28 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Invocation arguments could not be cleared.")
         return StepExecutionOutcome(result={"operation": "clear_current_frame", "removed": removed}, has_result=True)
 
+    def copy_argument(config: Mapping[str, Any], context: ExecutionContext,
+                      cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"source_name", "target_name"}:
+            return StepExecutionOutcome("Copy Argument configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        if not isinstance(source_name, str) or not source_name or len(source_name) > 64:
+            return StepExecutionOutcome("Source argument name must be 1-64 characters.")
+        if not isinstance(target_name, str) or not target_name or len(target_name) > 64:
+            return StepExecutionOutcome("Target argument name must be 1-64 characters.")
+        try:
+            source = context.arguments.lookup(source_name)
+            if source.found:
+                context.arguments.set(target_name, source.value)
+        except (TypeError, ValueError):
+            return StepExecutionOutcome("Argument copy is invalid.")
+        return StepExecutionOutcome(result={
+            "source_name": source_name, "target_name": target_name,
+            "copied": source.found,
+        }, has_result=True)
+
     def get_argument(config: Mapping[str, Any], context: ExecutionContext,
                      cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -344,6 +366,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return None
 
     registry.register("core.arguments.get-argument", get_argument)
+    registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
     registry.register("core.arguments.set-argument", set_argument)
     registry.register("core.arguments.delete-argument", delete_argument)
