@@ -74,7 +74,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "custom.event":
             allowed = {"event_name"}
         elif trigger.get("type") == "global.variable.changed":
-            allowed = {"name", "scope", "operation"}
+            allowed = {"name", "scope", "operation", "persisted"}
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
@@ -174,11 +174,15 @@ class NativeActionTriggerRouter:
             if expected is not None and expected != actual:
                 return False
         if trigger.get("type") == "global.variable.changed":
+            if "persisted" in config and not isinstance(config["persisted"], bool):
+                return False
             if "name" in config and config["name"] != event.data.get("name"):
                 return False
             if "scope" in config and config["scope"] != event.data.get("scope"):
                 return False
             if "operation" in config and config["operation"] != event.data.get("operation"):
+                return False
+            if "persisted" in config and config["persisted"] is not event.data.get("persisted"):
                 return False
         if trigger.get("type") == "custom.event" and config.get("event_name") != event.data.get("event_name"):
             return False
