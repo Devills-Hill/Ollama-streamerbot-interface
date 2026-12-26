@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import threading
 import stat
@@ -37,6 +38,17 @@ class TwitchRedemptionStatusStore:
     def _identity(value: Any) -> bool:
         return (type(value) is str and 1 <= len(value) <= 256
                 and value == value.strip()
+                and all(ord(ch) >= 32 and ord(ch) != 127
+                        and not 0xD800 <= ord(ch) <= 0xDFFF for ch in value))
+
+    @staticmethod
+    def _numeric_identity(value: Any) -> bool:
+        """Require canonical ASCII decimal Twitch account/reward identifiers."""
+        return type(value) is str and re.fullmatch(r"[0-9]{1,64}", value) is not None
+
+    @staticmethod
+    def _valid_timestamp(value: Any) -> bool:
+        return (type(value) is str and len(value) <= 64
                 and all(ord(ch) >= 32 and ord(ch) != 127
                         and not 0xD800 <= ord(ch) <= 0xDFFF for ch in value))
 
@@ -128,11 +140,10 @@ class TwitchRedemptionStatusStore:
         for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
             if not self._identity(value):
                 raise ValueError("A canonical provider identity is required.")
-        if (not broadcaster_id.isdigit() or not reward_id.isdigit()
+        if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
                 or type(status) is not str or status not in _STATUSES):
             raise ValueError("Twitch redemption creation state is invalid.")
-        if (type(created_at) is not str or len(created_at) > 64
-                or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in created_at)):
+        if not self._valid_timestamp(created_at):
             raise ValueError("Redemption creation timestamp is invalid.")
         key = broadcaster_id + ":" + redemption_id
         with self._guard():
@@ -159,12 +170,11 @@ class TwitchRedemptionStatusStore:
         for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
             if not self._identity(value):
                 raise ValueError("A canonical provider identity is required.")
-        if not broadcaster_id.isdigit() or not reward_id.isdigit():
+        if not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id):
             raise ValueError("Twitch account and reward IDs must be numeric.")
         if type(status) is not str or status not in _STATUSES - {"unfulfilled"}:
             raise ValueError("A terminal redemption status is required.")
-        if (type(updated_at) is not str or len(updated_at) > 64
-                or any(ord(ch) < 32 or ord(ch) == 127 for ch in updated_at)):
+        if not self._valid_timestamp(updated_at):
             raise ValueError("Redemption update timestamp is invalid.")
         key = broadcaster_id + ":" + redemption_id
         with self._guard():
@@ -217,11 +227,10 @@ class TwitchRedemptionStatusStore:
         for value in (broadcaster_id, redemption_id, reward_id):
             if not self._identity(value):
                 raise ValueError("A canonical provider identity is required.")
-        if (not broadcaster_id.isdigit() or not reward_id.isdigit()
+        if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
                 or type(status) is not str or status not in _STATUSES):
             raise ValueError("Helix redemption state is invalid.")
-        if (type(updated_at) is not str or len(updated_at) > 64
-                or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in updated_at)):
+        if not self._valid_timestamp(updated_at):
             raise ValueError("Helix redemption timestamp is invalid.")
         key = broadcaster_id + ":" + redemption_id
         with self._guard():
@@ -246,7 +255,7 @@ class TwitchRedemptionStatusStore:
         for value in (broadcaster_id, redemption_id, reward_id):
             if not self._identity(value):
                 raise ValueError("A canonical redemption identity is required.")
-        if (not broadcaster_id.isdigit() or not reward_id.isdigit()
+        if (not self._numeric_identity(broadcaster_id) or not self._numeric_identity(reward_id)
                 or type(status) is not str or status not in _STATUSES - {"unfulfilled"}):
             raise ValueError("Confirmed redemption state is invalid.")
         if (type(updated_at) is not str or len(updated_at) > 64
