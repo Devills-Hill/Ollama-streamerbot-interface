@@ -1158,7 +1158,32 @@ function renderNativeTwitchEventSub(runtime){
    trend.textContent="Trend · comparison available after more than 10 recovery outcomes.";
   }
   const entries=recoveryHistory.filter(item=>filter==="all"||item?.result===filter).slice().reverse();
+  const familyHistory=new Map(),eventHistory=new Map();
+  validOutcomes.forEach(item=>{
+   if(typeof item.family!=="string"||!item.family||typeof item.event_type!=="string"||!item.event_type)return;
+   if(!familyHistory.has(item.family))familyHistory.set(item.family,[]);
+   familyHistory.get(item.family).push(item);
+   const key=item.family+" / "+item.event_type;
+   if(!eventHistory.has(key))eventHistory.set(key,[]);
+   eventHistory.get(key).push(item);
+  });
+  const appendStreakBreakdown=(headingText,groups)=>{
+   const heading=document.createElement("h4");heading.textContent=headingText;content.appendChild(heading);
+   if(!groups.size){const empty=document.createElement("p");empty.className="muted";empty.textContent="No grouped recovery outcomes.";content.appendChild(empty);return;}
+   const list=document.createElement("ul");
+   [...groups.entries()].map(([name,items])=>({name,trend:recoveryStreakTrend(items.slice().reverse()),attempts:items.length})).sort((a,b)=>b.attempts-a.attempts||a.name.localeCompare(b.name)).slice(0,12).forEach(group=>{
+    const line=document.createElement("li");
+    if(!group.trend){line.textContent=group.name+" · no streak data";list.appendChild(line);return;}
+    const previous=group.trend.previous===null?"no previous run":group.trend.previous+" "+group.trend.previousResult;
+    const movement=group.trend.previous===null?"":" · "+(group.trend.delta>0?"↑":group.trend.delta<0?"↓":"→")+Math.abs(group.trend.delta);
+    line.textContent=group.name+" · "+group.attempts+" attempts · streak "+group.trend.current+" "+group.trend.result+" · previous "+previous+movement;
+    list.appendChild(line);
+   });
+   content.appendChild(list);
+  };
   const content=document.createDocumentFragment();content.append(summary,trend,streakTrend);
+  appendStreakBreakdown("Family streaks",familyHistory);
+  appendStreakBreakdown("Event streaks",eventHistory);
   if(!entries.length){
    const empty=document.createElement("p");empty.className="muted";
    empty.textContent=filter==="all"?"No recovery attempts recorded.":"No "+filter+" subscription recoveries recorded.";
