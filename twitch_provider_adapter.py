@@ -1202,7 +1202,9 @@ class NativeTwitchProviderAdapter:
                                         status: str) -> dict:
         """Fulfil or cancel one redemption; never retries an ambiguous mutation."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                or any(ord(char) < 32 or ord(char) == 127 for char in reward_id)
                 or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+                or any(ord(char) < 32 or ord(char) == 127 for char in redemption_id)
                 or not isinstance(status, str) or status not in {"FULFILLED", "CANCELED"}):
             raise ValueError("Reward redemption update is invalid.")
         oauth = self.broadcaster_oauth
