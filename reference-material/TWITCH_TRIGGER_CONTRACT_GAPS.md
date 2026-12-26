@@ -1,3 +1,7 @@
+## Chat delivery timestamp contract update — 2026-12-26
+
+The native `channel.chat.message` normalizer now validates any supplied EventSub envelope `message_timestamp` as a bounded, control-free, parseable timezone-aware ISO-8601 timestamp before exposing it as `occurred_at`. Empty, malformed, impossible-calendar, timezone-naive and control-character values are rejected. Omission remains tolerated pending exact provider-contract acceptance. Regression cases were added but not executed. Commits: source `bebfbb071325d514aae89a051191f5d49b59282b`; regression coverage `b0374eda7f3f9f404c72843eccf16a4c114a9d57`. Implemented — untested; timestamp-presence policy and exact-HEAD acceptance remain open.
+
 ## Stream lifecycle timestamp contract update — 2026-12-26
 
 The native `stream.online` / `stream.offline` normalizer now requires `started_at` to be a parseable timezone-aware ISO-8601 timestamp before exposing it as the original stream start time. Empty, malformed, impossible-calendar and timezone-naive values are rejected, and stream metadata rejects unpaired surrogate code points. Regression cases were added but not executed. Commits: source `8ca9622fd7ed12a2ec73f05fa482b8a9e9dfaa5c`; regression coverage `01f6374ad00e0fc9861f6a6cc043c308ccdd4b9d`. Implemented — untested; exact-HEAD acceptance remains open.
