@@ -1144,6 +1144,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         and self.native_twitch_state == "stopping"):
                     return
             self.native_twitch_state = normalized
+            # Bind lifecycle side effects to the adapter that is current at
+            # the same instant the generation/state transition is accepted.
+            # Reading this reference after releasing the lock could otherwise
+            # let a delayed callback from the previous adapter report state
+            # against a replacement registered under the same identity.
+            adapter = self.native_twitch_adapter
             if normalized == "connected":
                 self.connected.set()
                 # Capability discovery is an adapter extension boundary. Defer
@@ -1166,7 +1172,6 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
         # Native EventSub is asynchronous: mirror observed transport state
         # rather than treating a successful worker start as a confirmed link.
-        adapter = self.native_twitch_adapter
         if adapter is not None:
             lifecycle_state = {
                 "connected": ProviderLifecycleState.CONNECTED,
