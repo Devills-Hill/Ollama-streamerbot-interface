@@ -4909,3 +4909,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub family recovery streak — implemented, untested:** each subscription-family card now reports its latest consecutive recovered/failed streak, calculated from valid records for that family in the selected session/lifetime scope. Other families' records do not interrupt the streak. Verification remains deferred.
+
+
+**2026-12-26 EventSub per-event recovery streak — implemented, untested:** individual subscription rows now show the latest consecutive recovered/failed streak for that exact family and event type in the selected session/lifetime scope. Other event types do not interrupt the streak. Verification remains deferred.
