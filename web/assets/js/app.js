@@ -8211,10 +8211,20 @@ This overwrites saved policies with the live scheduler values. The running sched
      if(auditFile){
       if(auditFile.size>4*1024*1024)throw new Error("Recovery audit evidence exceeds the 4 MB limit.");
       let auditArchive;try{auditArchive=JSON.parse(await auditFile.text());}catch(_){throw new Error("Selected audit evidence is not valid JSON.");}
-      requestBody=JSON.stringify({review_export:document,audit_archive:auditArchive});
+      const checkpointText=typeof checkpointInput!=="undefined"?checkpointInput?.value?.trim():"";
+      if(checkpointText){
+       if(checkpointText.length>8192)throw new Error("Trusted checkpoint exceeds the 8 KB limit.");
+       let trustedCheckpoint;try{trustedCheckpoint=JSON.parse(checkpointText);}catch(_){throw new Error("Trusted checkpoint is not valid JSON.");}
+       requestBody=JSON.stringify({review_export:document,audit_archive:auditArchive,trusted_checkpoint:trustedCheckpoint});
+      }else{
+       requestBody=JSON.stringify({review_export:document,audit_archive:auditArchive});
+      }
      }
      const result=await api("/api/v1/actions/invocations/idempotency-archive/history/export/verify",{method:"POST",body:requestBody});
-     reviewExportVerifyStatus.textContent="Preview verified · "+result.record_count+" records · "+result.assessment_count+" assessments · export SHA-256 "+result.export_sha256+" · audit evidence: "+result.audit_verification_mode+". This file was not imported; no journal, archive or audit records were changed.";
+     const trustLabel=result.trusted_checkpoint_matched
+      ?"trusted checkpoint matched · sequence "+result.trusted_checkpoint_sequence+" · "+result.trusted_checkpoint_id
+      :"no independent checkpoint supplied; hash-chain self-consistency only";
+     reviewExportVerifyStatus.textContent="Preview verified · "+result.record_count+" records · "+result.assessment_count+" assessments · export SHA-256 "+result.export_sha256+" · audit evidence: "+result.audit_verification_mode+" · "+trustLabel+". Checkpoint provenance must be independently trusted. This file was not imported; no journal, archive or audit records were changed.";
     }catch(error){reviewExportVerifyStatus.textContent="Review export verification failed: "+error.message+" No import or recovery action was attempted.";}
     finally{reviewExportVerifyButton.disabled=!reviewExportFile.files?.length;}
    });
