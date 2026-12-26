@@ -1,3 +1,7 @@
+## 2026-12-26 — Fence socket-close construction failure against shutdown races
+- Fixed a race where shutdown could successfully close and release a socket while a concurrent retirement's close-worker constructor was failing; the failure handler no longer re-registers an already-released socket.
+- Added a threaded regression covering concurrent stop and constructor failure. Tests not run.
+
 ## 2026-12-26 — Recover from EventSub socket-close worker construction failure
 - Socket-close worker construction failures are now handled like thread-start failures: socket ownership is retained, a safe retryable diagnostic is recorded, and shutdown can retry cleanup instead of allowing an exception to escape the retirement path.
 - Added a focused regression for constructor failure and successful later shutdown retry. Tests not run.
