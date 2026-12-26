@@ -32,7 +32,7 @@ from action_input_prompts import InputPromptBroker
 from action_global_variables import GlobalVariableStore
 from action_local_signals import LocalSignalBroker
 from action_quotes import QuoteStore
-from action_points import PointsStore
+from action_points import InsufficientPointsError, PointsStore
 from membership_groups import MembershipGroupStore
 from sub_counter import SubCounterStore
 
@@ -1476,7 +1476,16 @@ class NativeActionService:
                         balance = self.points_store.award(definition_id, platform, user_id, amount, reason="native action award")
                     elif operation == "spend":
                         if not allowed(): raise PermissionError("Runtime safety policy changed.")
-                        balance = self.points_store.spend(definition_id, platform, user_id, amount, reason="native action spend")
+                        try:
+                            balance = self.points_store.spend(definition_id, platform, user_id, amount, reason="native action spend")
+                        except InsufficientPointsError:
+                            balance = self.points_store.get_balance(definition_id, platform, user_id)
+                            context.variables.set(config.get("variable_name", "userPoints"), balance)
+                            context.variables.set("userPoints", balance)
+                            context.variables.set("success", False)
+                            if config.get("break_on_failure", True):
+                                return StepExecutionOutcome("User has insufficient points.")
+                            return None
                     elif operation == "update":
                         if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         balance = self.points_store.update(definition_id, platform, user_id, amount, reason="native action update")
