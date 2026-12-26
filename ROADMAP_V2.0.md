@@ -1,3 +1,5 @@
+**2026-12-26 P2 Twitch lookup failure-state consistency — implemented, untested:** removed duplicate fixed-prefix writes in viewer/subscriber/follower permission failures and ensured latest-follower failures clear both configured and legacy `Found` flags. Added focused subscriber/follower lookup-failure regression coverage.
+
 **2026-12-26 P2 Twitch broadcaster ID input guidance — implemented, untested:** added numeric input pattern and accessible validation guidance to the shared channel lookup editor while keeping broadcaster ID optional for event-channel fallback.
 
 **2026-12-26 P2 Twitch channel lookup editors — implemented, untested:** added dedicated broadcaster-ID and output-prefix controls for channel info, live viewer stats, subscriber totals, follower totals and latest-follower actions. Optional broadcaster IDs are serialized only when numeric; blank values preserve event-channel fallback. Added focused editor regression coverage.
