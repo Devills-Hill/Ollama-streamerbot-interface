@@ -615,6 +615,20 @@ class NativeDispatchServiceTests(unittest.TestCase):
             self.assertEqual([item["outcome"] for item in reversed(records)],
                              ["admitted", "dispatched_to_handler"])
 
+    def test_output_blocked_is_counted_separately_from_suppression(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "blocked-diagnostic", profile, {"kind": "command"}),
+            (True, "queued"))
+        self.assertEqual(service.run_one(lambda _: False),
+                         (False, "output_blocked"))
+        item = service.diagnostics_snapshot()["profiles"][0]
+        self.assertEqual(item["output_blocked"], 1)
+        self.assertEqual(item["dispatched"], 0)
+        self.assertEqual(item["suppressed"], 0)
+        self.assertEqual(item["failed"], 0)
+
     def test_dedupe_release_failure_marks_dedupe_not_history_degraded(self):
         class ReleaseFailureStore:
             def claim(self, _event_id):
