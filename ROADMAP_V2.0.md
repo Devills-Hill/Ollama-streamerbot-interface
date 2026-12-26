@@ -5318,3 +5318,4 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - The Commands & Redeems refresh control now requests a forced Helix reward catalog refresh rather than silently reusing the 60-second cache.
 - The authenticated discovery endpoint accepts only the bounded `refresh_rewards=0|1` query flag and passes it through to the adapter; ordinary page loads retain the short cache.
 - Added a UI contract regression assertion and refreshed the JavaScript cache version. Tests not run.
+- Reward-discovery guidance now lists both accepted broadcaster OAuth scopes, avoiding unnecessary reconnects when the account already has the manage grant.
