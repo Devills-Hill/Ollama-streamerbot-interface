@@ -2942,6 +2942,8 @@ class NativeTwitchEventSubRetryApiContractTests(unittest.TestCase):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
         route = source[source.index('if self.path == "/api/v1/twitch/eventsub/retry":'):
                         source.index('if self.path in {"/api/v1/twitch/oauth/disconnect"')]
+        self.assertIn('result.get("reason") in {"session_not_active", "session_not_ready", "session_changed"}', route)
+        self.assertIn('result.get("reason") in {"required_chat_recovery_in_progress", "required_chat_recovery_already_scheduled"}', route)
         self.assertIn('result.get("reason") == "required_chat_not_unavailable"', route)
         self.assertIn('self.send_json(409, {"error": "Required chat recovery', route)
         self.assertIn('result.get("reason") == "recovery_unavailable"', route)
