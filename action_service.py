@@ -1777,6 +1777,7 @@ class NativeActionService:
                 context.variables.set("twitchUserFound", False)
                 return StepExecutionOutcome("Native Twitch viewer lookup is disabled or unauthorized.")
             except (LookupError, TypeError, ValueError, OSError):
+                context.variables.set(config.get("variable_name", "twitchUser") + "Found", False)
                 context.variables.set("twitchUserFound", False)
                 return StepExecutionOutcome("Twitch user profile could not be resolved.")
             return None
@@ -1855,6 +1856,7 @@ class NativeActionService:
                 context.variables.set("twitchViewerCountFound", False)
                 return StepExecutionOutcome("Native Twitch viewer lookup is disabled or unauthorized.")
             except (LookupError, TypeError, ValueError, OSError, RuntimeError):
+                context.variables.set(config.get("variable_name", "twitchViewer") + "Found", False)
                 context.variables.set("twitchViewerCountFound", False)
                 return StepExecutionOutcome("Twitch viewer count could not be resolved.")
             return None
@@ -1892,6 +1894,7 @@ class NativeActionService:
                 context.variables.set("twitchSubscriberCountFound", False)
                 return StepExecutionOutcome("Native Twitch subscriber lookup is disabled or unauthorized.")
             except (LookupError, TypeError, ValueError, OSError, RuntimeError, ConnectionError):
+                context.variables.set(config.get("variable_name", "twitchSubscribers") + "Found", False)
                 context.variables.set("twitchSubscriberCountFound", False)
                 return StepExecutionOutcome("Twitch subscriber count could not be resolved.")
             return None
@@ -1930,6 +1933,7 @@ class NativeActionService:
                 context.variables.set("twitchFollowerCountFound", False)
                 return StepExecutionOutcome("Native Twitch follower lookup is disabled or unauthorized.")
             except (LookupError, TypeError, ValueError, OSError, RuntimeError):
+                context.variables.set(config.get("variable_name", "twitchFollowers") + "Found", False)
                 context.variables.set("twitchFollowerCountFound", False)
                 return StepExecutionOutcome("Twitch follower count could not be resolved.")
             return None
@@ -2138,6 +2142,7 @@ class NativeActionService:
                 context.variables.set("twitchChannelFound", False)
                 return StepExecutionOutcome("Native Twitch viewer lookup is disabled or unauthorized.")
             except (LookupError, TypeError, ValueError, OSError, RuntimeError):
+                context.variables.set(config.get("variable_name", "twitchChannel") + "Found", False)
                 context.variables.set("twitchChannelFound", False)
                 return StepExecutionOutcome("Twitch channel information could not be resolved.")
             return None
