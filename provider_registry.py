@@ -772,8 +772,8 @@ class ProviderRegistry:
                     if isinstance(result, dict):
                         if set(result) == {"error"} and result.get("error") in {"PermissionError", "RuntimeError", "ValueError", "TimeoutError"}:
                             safe_result = {"error": "authorization_required" if result["error"] == "PermissionError" else "sync_failed"}
-                        elif set(result).issubset({"checked", "reconciled", "unchanged", "stale_ignored", "missing"}):
-                            keys = ("checked", "reconciled", "unchanged", "stale_ignored", "missing")
+                        elif set(result).issubset({"checked", "reconciled", "unchanged", "stale_ignored", "not_in_status_filter", "missing"}):
+                            keys = ("checked", "reconciled", "unchanged", "stale_ignored", "not_in_status_filter", "missing")
                             counts = [result.get(key, 0) for key in keys]
                             if all(type(value) is int and 0 <= value <= 50 for value in counts):
                                 safe_result = dict(zip(keys, counts))
