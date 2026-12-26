@@ -1,3 +1,8 @@
+## 2026-12-27 — Points and membership action result integration
+- Points definition, balance, multiplier, leaderboard, mutation, group-award and transfer executors now publish structured results while retaining legacy variables. Results avoid exposing immutable user IDs; bulk operations report bounded counts and balances.
+- Membership-group clear and sub-counter get/increment also publish result objects. Fixed group multiplier result handling for get/set/remove operations.
+- Added focused points lookup/award result regression coverage; tests not executed.
+
 ## 2026-12-27 — Custom event result integration
 - Native custom-event dispatch now publishes the resolved event name, dispatch confirmation, local provider and event type through the common step-result contract. Existing compatibility variables remain unchanged.
 - Tests not executed.
