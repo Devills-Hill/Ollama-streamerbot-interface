@@ -995,3 +995,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Chained reconnect contract:** every welcomed WebSocket session, including a reconnect URL carried forward after a replacement itself requested another handoff, must complete required/optional subscription reconciliation before connected status is published. Reconnect URL sessions are not exempt from recovery.
+
+
+**2026-12-26 Handoff failure observability contract:** expose only bounded exception class names and a failure count for reconnect handoff failures; never retain provider exception text. Preserve current per-family subscription availability in diagnostics, clear the last handoff error only after successful replacement-session reconciliation, and retain it across fallback attempts.
