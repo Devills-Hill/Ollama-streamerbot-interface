@@ -738,3 +738,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 compatibility-provider viewer identity account scoping:** the Streamer.bot active-viewer adapter now passes its stable registered instance ID as the account dimension when constructing a Twitch `ViewerIdentity`. Previously valid records were discarded after a missing-required-argument error, so active-viewer resolution could never return a match. Regression coverage asserts provider, platform, account, immutable user ID and canonical identity key. No Core trigger event shape changed. Tests remain deferred.
+
+
+**2026-12-26 delivery identity test alignment:** updated stale normalized-event deduplication tests to match the explicit account-scoped contract: channel IDs do not substitute for provider account IDs, channel changes do not alter an account-scoped delivery key, and missing account identity yields no deduplication key. The delimiter-collision test now uses explicit account identity so it exercises canonical tuple encoding. No Core trigger event shape changed. Tests remain deferred.
