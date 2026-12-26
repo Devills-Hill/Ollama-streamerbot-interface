@@ -133,13 +133,21 @@ class OBSWebSocketEventClient:
             if self._thread is thread:
                 self._thread = None
             self._socket = None
-            self._state = "stopped"
-        _safe_callback(self.on_state, "stopped", {"connection_id": self.connection_id})
+            if self._state != "stopped":
+                self._state = "stopped"
+                _safe_callback(self.on_state, "stopped", {"connection_id": self.connection_id})
 
     def _set_state(self, state: str, **details: Any) -> None:
         with self._lock:
+            # A worker that loses the race to stop must not publish a later
+            # connecting/reconnecting transition. Suppress duplicate stopped
+            # notifications when stop() already completed the transition.
+            if state != "stopped" and self._stop.is_set():
+                return
+            if state == "stopped" and self._state == "stopped":
+                return
             self._state = state
-        _safe_callback(self.on_state, state, {"connection_id": self.connection_id, **details})
+            _safe_callback(self.on_state, state, {"connection_id": self.connection_id, **details})
 
     def _set_state_if_current(self, state: str, connection: Any, **details: Any) -> bool:
         """Publish a lifecycle transition only while its socket is still owned."""
