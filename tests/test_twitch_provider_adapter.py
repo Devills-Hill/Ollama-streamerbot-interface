@@ -1558,6 +1558,44 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             self.assertTrue(subscriber.closed)
             self.assertTrue(moderator_response.closed)
 
+    def test_role_lookup_fails_closed_when_token_provider_raises(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:subscriptions"]
+            broadcaster.get_valid_access_token = Mock(side_effect=RuntimeError("token failure"))
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            with patch("twitch_provider_adapter.requests.get") as get:
+                with self.assertRaises(PermissionError):
+                    adapter.resolve_reward_permission("subscriber", "viewer-1")
+                get.assert_not_called()
+
+    def test_role_lookup_rejects_empty_token_before_network(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            credentials = Path(root) / "twitch-app-credentials.json"
+            credentials.write_text('{"client_id":"client-1","client_secret":"secret"}')
+            credentials.chmod(0o600)
+            broadcaster = FakeOAuth("channel-1")
+            broadcaster.store.status.return_value["scopes"] = ["channel:read:subscriptions"]
+            broadcaster.get_valid_access_token = Mock(return_value="  ")
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                broadcaster_oauth_client=broadcaster,
+            )
+            with patch("twitch_provider_adapter.requests.get") as get:
+                with self.assertRaises(PermissionError):
+                    adapter.resolve_reward_permission("subscriber", "viewer-1")
+                get.assert_not_called()
+
     def test_moderator_status_does_not_imply_subscriber_or_vip(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as root:
