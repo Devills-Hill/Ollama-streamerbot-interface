@@ -207,3 +207,43 @@ def test_obs_manager_retires_candidate_when_start_raises():
     assert stopped == [5.0]
     assert manager.snapshot()["configured"] is False
     assert manager.snapshot()["state"] == "disabled"
+
+
+
+def test_obs_manager_reads_client_state_without_holding_manager_lock():
+    import threading
+
+    from obs_event_client import OBSConnectionManager
+
+    manager = OBSConnectionManager(on_event=lambda _event: None)
+    lock_available = []
+
+    class LockCheckingClient:
+        connection_id = "lock-check"
+
+        @property
+        def state(self):
+            acquired = []
+
+            def contender():
+                result = manager._lock.acquire(timeout=0.1)
+                acquired.append(result)
+                if result:
+                    manager._lock.release()
+
+            thread = threading.Thread(target=contender)
+            thread.start()
+            thread.join(1.0)
+            lock_available.append(acquired == [True])
+            return "connected"
+
+        @property
+        def generation(self):
+            return 3
+
+    manager._client = LockCheckingClient()
+
+    assert manager.state == "connected"
+    snapshot = manager.snapshot()
+    assert snapshot["state"] == "connected"
+    assert lock_available == [True, True]
