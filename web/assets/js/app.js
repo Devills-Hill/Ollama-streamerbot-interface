@@ -1062,7 +1062,7 @@ function renderNativeTwitchEventSub(runtime){
   recoverySummary.textContent=totals.attempts
    ?"Optional recovery · "+totals.attempts+" attempts · "+(totals.recovered/totals.attempts*100).toFixed(1)+"% success · avg "+format(average)+streakLabel
    :"Optional recovery · no attempts recorded";
-  recoverySummary.title=totals.attempts?totals.recovered+" recovered · "+totals.failed+" failed · "+totals.durations.length+" duration samples"+(streakCount?" · latest "+streakCount+" consecutive "+latestOutcome+" outcomes"+(overallTrend.previous!==null+" · previous "+overallTrend.previousResult+" run: "+overallTrend.previous):""):"No optional subscription recovery attempts in this scope.";
+  recoverySummary.title=totals.attempts?totals.recovered+" recovered · "+totals.failed+" failed · "+totals.durations.length+" duration samples"+(streakCount?" · latest "+streakCount+" consecutive "+latestOutcome+" outcomes"+(overallTrend.previous!==null?" · previous "+overallTrend.previousResult+" run: "+overallTrend.previous:""):""):"No optional subscription recovery attempts in this scope.";
  }
  const fragments=document.createDocumentFragment();let unavailable=0;
  Object.keys(families).sort().slice(0,32).forEach(family=>{
