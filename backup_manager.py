@@ -21,6 +21,8 @@ from pathlib import Path, PurePosixPath
 _BACKUP_LOCK = threading.RLock()
 _SCHEMA_VERSION = 1
 _MAX_FILES = 10000
+_MAX_SOURCE_ENTRIES = 100000
+_MAX_SOURCE_DEPTH = 128
 _MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 _MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 _MAX_ARCHIVE_BYTES = _MAX_TOTAL_BYTES + _MAX_MANIFEST_BYTES + (_MAX_FILES * 3 + 8) * 512 + 1024 * 1024
@@ -51,7 +53,7 @@ def _backup_root(data_dir: Path) -> Path:
     return root
 
 
-def _source_files(data_dir: Path, backup_root: Path):
+def _source_files(data_dir: Path):
     # fwalk supplies a pinned descriptor for each visited directory. Inspect
     # entries relative to that descriptor rather than resolving names through
     # the process namespace, which could follow a concurrently substituted
@@ -59,12 +61,18 @@ def _source_files(data_dir: Path, backup_root: Path):
     root = Path(data_dir)
     files = []
     total = 0
+    visited_entries = 0
     try:
         walker = os.fwalk(root, topdown=True, follow_symlinks=False)
         for current, dirs, names, directory_fd in walker:
             relative_directory = Path(current).relative_to(root)
             if relative_directory == Path("."):
                 relative_directory = Path()
+            if len(relative_directory.parts) > _MAX_SOURCE_DEPTH:
+                raise ValueError("Application data exceeds the safe backup directory-depth limit.")
+            visited_entries += len(dirs) + len(names)
+            if visited_entries > _MAX_SOURCE_ENTRIES:
+                raise ValueError("Application data exceeds the safe backup directory-entry limit.")
             retained_dirs = []
             for name in sorted(dirs):
                 relative = (relative_directory / name).as_posix()
@@ -262,7 +270,7 @@ def create_backup(data_dir: Path) -> dict:
                 or (pinned_stat.st_dev, pinned_stat.st_ino) != (path_stat.st_dev, path_stat.st_ino)):
             raise RuntimeError("Backup directory changed before publication.")
         with _BACKUP_LOCK:
-            files = _source_files(data_dir, backup_root)
+            files = _source_files(data_dir)
             created = datetime.now(timezone.utc).isoformat(timespec="seconds")
             stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             filename = f"nr5-data-{stamp}-{secrets.token_hex(4)}.tar.gz"
