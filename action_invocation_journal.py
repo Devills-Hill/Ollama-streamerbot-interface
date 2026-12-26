@@ -656,6 +656,43 @@ class ActionInvocationJournal:
             return {"acknowledged": [item["job_id"] for item in selected],
                     "revision": doc["revision"], "replayed": False}
 
+    def export_idempotency_archive(self) -> dict[str, Any]:
+        """Build a verifiable, read-only archive of retained idempotency tombstones.
+
+        Export never removes journal records, changes admission state, or enables
+        replay. Operators must retain the returned document outside the runtime
+        data directory before any future retention migration can be considered.
+        """
+        with self._guard():
+            doc = self._read()
+            records = [
+                {
+                    "idempotency_key": item["idempotency_key"],
+                    "job_id": item["job_id"],
+                    "action_id": item["action_id"],
+                    "queue_id": item["queue_id"],
+                    "status": item["status"],
+                    "created_at": item["created_at"],
+                    "updated_at": item["updated_at"],
+                }
+                for item in doc["records"] if item.get("idempotency_key")
+            ]
+            payload = {
+                "schema_version": 1,
+                "source_journal_revision": doc["revision"],
+                "exported_at": _now(),
+                "record_count": len(records),
+                "records": records,
+            }
+            canonical = json.dumps(
+                payload, sort_keys=True, separators=(",", ":"),
+                ensure_ascii=True, allow_nan=False,
+            ).encode("utf-8")
+            if len(canonical) + 128 > MAX_BYTES:
+                raise ValueError("Idempotency archive exceeds its size limit.")
+            return {**payload, "sha256": hashlib.sha256(canonical).hexdigest(),
+                    "replayed": False, "records_removed": 0}
+
     def snapshot(self) -> dict[str, Any]:
         with self._guard():
             doc = self._read()
