@@ -579,5 +579,18 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('For this "+category+" event ("+readable+"): infer the event\'s purpose only from its name and payload', self.event_guidance)
         self.assertIn('const suggestedGuidance=window.LocalCastEventGuidance.describeEventReaction(source,name)', self.html)
 
+
+    def test_commands_redeems_save_and_delete_responses_respect_current_selection(self):
+        save_start = self.commands_redeems_js.index("async function save(){")
+        delete_start = self.commands_redeems_js.index("async function removeProfile(){", save_start)
+        preview_start = self.commands_redeems_js.index("async function preview(){", delete_start)
+        handlers = self.commands_redeems_js[save_start:preview_start]
+        self.assertIn("const currentSelection=selectionToken;", handlers)
+        self.assertIn("currentSelection===selectionToken&&selected?.id===profileIdAtSave", handlers)
+        self.assertIn("currentSelection===selectionToken&&selected?.kind===target.kind&&selected?.id===target.id", handlers)
+        self.assertIn("if(currentSelection===selectionToken)status(", handlers)
+        self.assertIn("revision=data.revision;profiles=data.profiles||[];renderList();", handlers)
+
+
 if __name__ == "__main__":
     unittest.main()
