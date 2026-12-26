@@ -6290,3 +6290,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Twitch chat authorization exception containment
 - Native chat delivery now contains unexpected token-store and token-provider exceptions at the pre-send boundary, returning a sanitized terminal authorization result instead of leaking internal errors or bypassing the delivery result contract. Added regression coverage for both metadata and token acquisition failures; tests not executed.
+
+
+## 2026-12-26 — Twitch chat custom transport failure safety
+- Native chat POST now contains unexpected exceptions from custom HTTP sessions/adapters as an ambiguous delivery outcome. Because the request may already have reached Twitch, it is never exposed as a retryable failure that could publish a duplicate. Added a sanitized regression test; tests not executed.
