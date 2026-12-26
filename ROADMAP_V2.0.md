@@ -5198,3 +5198,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub deduplication cache reconciliation — implemented, untested:** when a delivery matches a fingerprint restored from durable storage, its delivery key is now promoted into the current-process bounded LRU. This avoids a missing-key `move_to_end` failure and makes subsequent redeliveries use the live cache while preserving the persistent fingerprint window. Extended the restart regression to send the same delivery twice after restart and assert both suppressions plus live-cache occupancy. Tests not run.
+
+ 
+**2026-12-26 EventSub persistence outage visibility — implemented, untested:** durable-history writes now expose an explicit pending/dirty flag in notification diagnostics. A failed atomic write marks storage pending; successful retry or valid initialization clears it. Live in-memory deduplication remains active during storage outages, preventing repeated deliveries within the running process from invoking callbacks twice. Added regression coverage for outage-time duplicate suppression and recovery. Tests not run.
