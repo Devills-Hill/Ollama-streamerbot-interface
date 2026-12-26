@@ -3044,7 +3044,13 @@ class Handler(BaseHTTPRequestHandler):
                         source = by_name.get(selector.casefold())
                         if source is None or not source["enabled"] or source["path"] != config.get("path") or source["filter"] != config.get("filter"):
                             references.append({"action_id": action["id"], "action_name": action["name"], "trigger_id": trigger.get("id"), "trigger_type": trigger.get("type"), "selector": selector, "path": config.get("path"), "filter": config.get("filter"), "problem": "missing" if source is None else "disabled" if not source["enabled"] else "mismatch"})
-                self.send_json(200, {**registry, "references": references, "action_revision": definitions["revision"]})
+                with RUNTIME_LOCK:
+                    runtime = RUNTIME
+                delivery = (runtime.native_action_service.file_watcher_scheduler.snapshot()
+                            if runtime is not None else {"status": "runtime_unavailable"})
+                self.send_json(200, {**registry, "references": references,
+                                     "action_revision": definitions["revision"],
+                                     "delivery": delivery})
             except (OSError, ValueError, UnicodeError, json.JSONDecodeError):
                 self.send_json(503, {"error": "File watcher registry or action references are unavailable or invalid."})
         elif self.path == "/api/v1/actions/subaction-sets/health":
