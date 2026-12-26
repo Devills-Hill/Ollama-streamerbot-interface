@@ -1099,3 +1099,6 @@ The overall recovery indicator derives a streak from valid recovered/failed reco
 
 
 - Date-range filtering applies to valid recovery outcomes, aggregate trends, family/event streak breakdowns, and visible history entries. Bounded ranges use recorded wall-clock timestamps, with monotonic timestamp fallback, and exclude records lacking usable timestamps.
+
+
+- Consecutive-period comparisons use wall-clock recovery timestamps and equal-length adjacent windows (24 hours, 7 days, or 30 days). Success-rate change is expressed in percentage points; duration change is shown only when both periods have valid duration samples.
