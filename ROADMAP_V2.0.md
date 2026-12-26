@@ -6368,3 +6368,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — OBS native action lifecycle admission fence
 - OBS-triggered native Actions now pass through the same atomic runtime-generation admission boundary as Twitch-triggered Actions. A Stop/restart between callback acceptance and dispatch can no longer enqueue work from the retired generation. Added a focused race regression; tests added but not executed.
+
+
+## 2026-12-26 — Per-step Native Action authorization revalidation
+- The execution engine now rechecks the runtime safety callback before every enabled executable step, including nested sequences. Revoked runtime authorization halts the action as cancelled before subsequent steps can run. Added a focused regression test; tests not executed.
