@@ -1475,7 +1475,9 @@ class ActionInvocationJournal:
             )
         elif callable(assessment_lookup):
             current_assessments = assessment_lookup(keys)
-            audit_verification_mode = "current_local_audit_chain"
+            if type(current_assessments) is not dict:
+                raise ValueError("Local audit assessment lookup returned an invalid snapshot.")
+            audit_verification_mode = "current_local_audit_chain_assessments_only"
         else:
             raise ValueError("A verified audit archive or local audit verifier is required.")
         seen = set()
@@ -1533,6 +1535,11 @@ class ActionInvocationJournal:
             "record_count": document["record_count"],
             "assessment_count": len(document["operator_assessments"]),
             "audit_chain_matched": True,
+            "audit_snapshot_matched": True if audit_archive is not None else None,
+            "audit_snapshot_verification": (
+                "portable_archive_boundary_matched"
+                if audit_archive is not None else "not_checked_by_assessment_lookup"
+            ),
             "audit_verification_mode": audit_verification_mode,
             "audit_archive_head": audit_archive.get("head") if audit_archive is not None else None,
             "audit_archive_sequence": audit_archive.get("record_count") if audit_archive is not None else None,
