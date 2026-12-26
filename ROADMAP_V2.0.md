@@ -5859,3 +5859,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Worker diagnostics regression test dependency
 - Added the explicit `PropertyMock` import used by the lifecycle-snapshot regression test, keeping the focused test executable and self-contained. Test execution pending.
+
+
+## 2026-12-26 — Native Action delivery claim capacity
+- Corrected router capacity accounting to count unique delivery/action claim keys rather than matching definition rows. Duplicate action IDs in a stale or malformed definition snapshot no longer cause false capacity exhaustion when the unique claim set fits.
+- Added a regression using duplicate definitions at the exact one-claim capacity boundary. Test execution pending.
