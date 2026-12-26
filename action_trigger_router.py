@@ -518,9 +518,11 @@ class NativeActionTriggerRouter:
                         chat_roles.clear()
                     if "broadcaster" in chat_roles and actor_id != broadcaster_id:
                         chat_roles.discard("broadcaster")
-                    role = 4 if "broadcaster" in chat_roles else (
-                        3 if "moderator" in chat_roles else (2 if "vip" in chat_roles else 1)
-                    )
+                    role = (
+                        4 if "broadcaster" in chat_roles else (
+                            3 if "moderator" in chat_roles else (2 if "vip" in chat_roles else 1)
+                        )
+                    ) if identity_valid else None
                     chat_identity = {
                         "broadcastUser": event.data.get("broadcaster_user_name") if identity_valid else None,
                         "broadcastUserName": event.data.get("broadcaster_user_login") if identity_valid else None,
@@ -528,7 +530,7 @@ class NativeActionTriggerRouter:
                         "user": (event.data.get("user_name") or event.data.get("user")) if identity_valid else None,
                         "userName": event.data.get("user_login") if identity_valid else None,
                         "userId": actor_id if identity_valid else None,
-                        "userType": "twitch",
+                        "userType": "twitch" if identity_valid else None,
                         "internal": False,
                         "msgId": event.data.get("message_id"),
                         "message": event.data.get("message"),
