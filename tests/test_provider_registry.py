@@ -525,6 +525,54 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertIs(registry.get(identity), replacement)
         replacement.disconnect.assert_not_called()
 
+    def test_terminal_lifecycle_callbacks_reject_delayed_progress_in_same_generation(self):
+        from provider_contracts import ProviderLifecycleState
+
+        # A completed connect cannot be moved back to its initial phase by a
+        # delayed callback from the same worker generation.
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.is_connected = True
+        registry.connect(identity)
+        generation = registry.lifecycle_generation(identity, adapter=adapter)
+        self.assertTrue(registry.report_lifecycle_state(
+            identity, ProviderLifecycleState.CONNECTED, adapter=adapter,
+            operation_generation=generation,
+        ))
+        self.assertFalse(registry.report_lifecycle_state(
+            identity, ProviderLifecycleState.CONNECTING, adapter=adapter,
+            operation_generation=generation,
+        ))
+        self.assertEqual(registry.health_snapshot()[0]["state"], "connected")
+
+        # REGISTERED is the terminal confirmation for a shutdown generation.
+        # Delayed DISCONNECTING/HANDOFF/RECONNECTING progress must not reopen it.
+        for stale_state in (
+            ProviderLifecycleState.DISCONNECTING,
+            ProviderLifecycleState.HANDOFF,
+        ):
+            with self.subTest(stale_state=stale_state):
+                shutdown_registry = ProviderRegistry()
+                shutdown_adapter = self.make_adapter()
+                shutdown_identity = shutdown_registry.register(shutdown_adapter)
+                shutdown_registry.disconnect(shutdown_identity)
+                shutdown_generation = shutdown_registry.lifecycle_generation(
+                    shutdown_identity, adapter=shutdown_adapter,
+                )
+                self.assertTrue(shutdown_registry.report_lifecycle_state(
+                    shutdown_identity, ProviderLifecycleState.REGISTERED,
+                    adapter=shutdown_adapter,
+                    operation_generation=shutdown_generation,
+                ))
+                self.assertFalse(shutdown_registry.report_lifecycle_state(
+                    shutdown_identity, stale_state, adapter=shutdown_adapter,
+                    operation_generation=shutdown_generation,
+                ))
+                self.assertEqual(
+                    shutdown_registry.health_snapshot()[0]["state"], "registered",
+                )
+
     def test_unregister_retains_registration_when_disconnect_fails(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
