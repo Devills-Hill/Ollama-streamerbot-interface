@@ -7933,15 +7933,18 @@ void initialiseDashboardAccess();
   if(reviewInvocationAcknowledge&&reviewInvocationRoot)
    reviewInvocationAcknowledge.disabled=!reviewInvocationRoot.querySelector('input[data-review-reference]:checked');
  };
- let interruptedReviewPage=1;
- const refreshInterruptedInvocationReview=async(page=interruptedReviewPage)=>{
+ let interruptedReviewCursors=[null];
+ let interruptedReviewPage=0;
+ const refreshInterruptedInvocationReview=async(pageIndex=interruptedReviewPage)=>{
   if(!reviewInvocationRoot)return;
   if(reviewInvocationStatus)reviewInvocationStatus.textContent="Loading review records…";
   reviewInvocationRoot.textContent="Loading…";
   if(reviewInvocationAcknowledge)reviewInvocationAcknowledge.disabled=true;
   try{
-   const data=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify({operation:"list",page,page_size:50})});
-   interruptedReviewPage=Number(data.page)||page;
+   const cursor=interruptedReviewCursors[pageIndex]||null;
+   const request={operation:"list",page_size:50};if(cursor)request.cursor=cursor;
+   const data=await api("/api/v1/actions/invocations/review",{method:"POST",body:JSON.stringify(request)});
+   interruptedReviewPage=pageIndex;
    reviewInvocationRoot.replaceChildren();
    if(data.status==="disabled"){reviewInvocationRoot.textContent="Durable invocation journal is disabled.";return;}
    const records=Array.isArray(data.records)?data.records:[];
@@ -7962,13 +7965,17 @@ void initialiseDashboardAccess();
    }
    if(!records.length)reviewInvocationRoot.textContent="No interrupted invocations on this page.";
    const pager=document.createElement("div");pager.className="row";pager.style.gap="8px";pager.style.margin="10px 0";
-   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous";previous.disabled=interruptedReviewPage<=1;
+   const previous=document.createElement("button");previous.type="button";previous.className="secondary";previous.textContent="Previous";previous.disabled=interruptedReviewPage<=0;
    previous.addEventListener("click",()=>void refreshInterruptedInvocationReview(interruptedReviewPage-1));
-   const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next";next.disabled=data.has_more!==true;
-   next.addEventListener("click",()=>void refreshInterruptedInvocationReview(interruptedReviewPage+1));
-   const position=document.createElement("span");position.className="muted";position.textContent="Page "+interruptedReviewPage+" · "+String(data.total??records.length)+" retained interruption(s)";
+   const next=document.createElement("button");next.type="button";next.className="secondary";next.textContent="Next";next.disabled=data.has_more!==true||typeof data.next_cursor!=="string";
+   next.addEventListener("click",()=>{
+    interruptedReviewCursors=interruptedReviewCursors.slice(0,interruptedReviewPage+1);
+    interruptedReviewCursors.push(data.next_cursor);
+    void refreshInterruptedInvocationReview(interruptedReviewPage+1);
+   });
+   const position=document.createElement("span");position.className="muted";position.textContent="Page "+(interruptedReviewPage+1)+" · "+String(data.total??records.length)+" retained interruption(s) · stable cursor";
    pager.append(previous,position,next);reviewInvocationRoot.append(pager);
-   if(reviewInvocationStatus)reviewInvocationStatus.textContent=records.length+" record(s) on page "+interruptedReviewPage+" · revision "+String(data.revision??"unknown")+" · replay disabled.";
+   if(reviewInvocationStatus)reviewInvocationStatus.textContent=records.length+" record(s) on page "+(interruptedReviewPage+1)+" · revision "+String(data.revision??"unknown")+" · replay disabled.";
    syncReviewInvocationButton();
   }catch(error){
    reviewInvocationRoot.textContent="Review list unavailable: "+error.message;
