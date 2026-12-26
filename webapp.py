@@ -2757,6 +2757,20 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
                 self.send_json(400, {"error": "Journal evidence could not be validated for restoration."})
             return
+        elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive/status":
+            try:
+                status = ACTION_INVOCATION_JOURNAL.inspect_configured_idempotency_archive()
+                self.send_json(200, status)
+            except (OSError, PermissionError, ValueError, TypeError, UnicodeError, json.JSONDecodeError):
+                self.send_json(503, {
+                    "status": "unavailable",
+                    "configured": True,
+                    "error": "Configured idempotency archive could not be safely inspected.",
+                    "retention_authorized": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                    "storage_independence_verified": False,
+                })
         elif urlsplit(self.path).path == "/api/v1/actions/invocations/idempotency-archive":
             try:
                 archive = ACTION_INVOCATION_JOURNAL.export_idempotency_archive()
