@@ -2956,6 +2956,11 @@ class TwitchEventSubWebSocketClient:
                     or not isinstance(self._required_chat_spec, dict)):
                 return
             retry = dict(self._required_chat_retry_state)
+            required_chat_spec = dict(self._required_chat_spec)
+            if isinstance(required_chat_spec.get("condition"), dict):
+                required_chat_spec["condition"] = dict(required_chat_spec["condition"])
+            if isinstance(required_chat_spec.get("transport"), dict):
+                required_chat_spec["transport"] = dict(required_chat_spec["transport"])
             if retry.get("status") not in {"manual_pending", "scheduled"}:
                 return
             if self._clock() < retry.get("next_retry_at", 0.0):
@@ -2971,11 +2976,11 @@ class TwitchEventSubWebSocketClient:
                 raise TwitchEventSubError("Required chat reconciliation is unavailable.")
             if isinstance(self.subscription_client, TwitchEventSubSubscriptionClient):
                 result = reconcile(
-                    [self._required_chat_spec], session_id=session_id,
+                    [required_chat_spec], session_id=session_id,
                     should_stop=self._stop.is_set,
                 )
             else:
-                result = reconcile([self._required_chat_spec], session_id=session_id)
+                result = reconcile([required_chat_spec], session_id=session_id)
             if self._stop.is_set():
                 return
             with self._status_lock:
