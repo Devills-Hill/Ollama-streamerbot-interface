@@ -341,6 +341,32 @@ class StreamerBotConnection:
                         waiter["completed"] = True
                         waiter["event"].set()
 
+    def _subscribe_session(self, session_socket: Any, session_generation: int) -> dict[str, Any]:
+        """Subscribe a newly installed socket using the latest serialized configuration."""
+        # Serialize reconnect recovery with live subscription updates. An update
+        # already in flight must publish its acknowledged configuration before
+        # this worker snapshots subscriptions for the replacement session.
+        with self._subscription_lock:
+            with self._send_lock:
+                if (self.stop_event.is_set() or session_socket is not self._socket
+                        or session_generation != self._socket_generation):
+                    raise ConnectionError("Streamer.bot connection changed before subscription recovery.")
+            subscriptions = json.loads(json.dumps(self.subscriptions))
+            result = self._handshake_request({
+                "request": "Subscribe",
+                "events": subscriptions,
+            }, expected_socket=session_socket,
+                expected_generation=session_generation)
+            StreamerBotProtocol.validate_subscription_response(result, subscriptions)
+            if self.stop_event.is_set():
+                raise ConnectionError("Streamer.bot connection was stopped during subscription.")
+            with self._send_lock:
+                if (self.stop_event.is_set() or session_socket is not self._socket
+                        or session_generation != self._socket_generation):
+                    raise ConnectionError("Streamer.bot connection changed during subscription recovery.")
+                self.connected.set()
+            return result
+
     def update_subscriptions(self, subscriptions: dict[str, list[str]]) -> dict[str, Any]:
         """Replace the active event subscriptions and require an exact provider acknowledgement."""
         normalized = StreamerBotProtocol.parse_subscriptions(json.dumps(subscriptions))
@@ -469,17 +495,7 @@ class StreamerBotConnection:
                     auth, expected_socket=session_socket,
                     expected_generation=session_generation,
                 )
-                result = self._handshake_request({
-                    "request": "Subscribe",
-                    "events": self.subscriptions,
-                }, expected_socket=session_socket,
-                    expected_generation=session_generation)
-                StreamerBotProtocol.validate_subscription_response(
-                    result, self.subscriptions
-                )
-                if self.stop_event.is_set():
-                    raise ConnectionError("Streamer.bot connection was stopped during subscription.")
-                self.connected.set()
+                result = self._subscribe_session(session_socket, session_generation)
                 # Keep the socket and generation captured at installation;
                 # all handshake and receive work belongs to this worker token.
                 delay = self.reconnect_min
