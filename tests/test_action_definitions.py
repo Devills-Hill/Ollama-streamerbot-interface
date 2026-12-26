@@ -5,6 +5,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import action_definitions
 
 from action_definitions import ActionDefinitionStore, validate_action_definition
 
@@ -788,6 +791,18 @@ class ActionGroupImportPreviewTests(unittest.TestCase):
                 store.preview_group_import(bundle, conflict=[])
             with self.assertRaisesRegex(ValueError, "schema version"):
                 store.preview_group_import(dict(bundle, schema_version=True))
+
+
+    def test_group_import_and_export_enforce_package_size_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            store.save(sample_action(), 0)
+            package = store.export_group("Chat")
+            with patch.object(action_definitions, "MAX_ACTION_GROUP_PACKAGE_BYTES", 100):
+                with self.assertRaisesRegex(ValueError, "2 MiB size"):
+                    store.preview_group_import(package)
+                with self.assertRaisesRegex(ValueError, "2 MiB export size"):
+                    store.export_group("Chat")
 
 
 class ActionGroupPortabilityTests(unittest.TestCase):
