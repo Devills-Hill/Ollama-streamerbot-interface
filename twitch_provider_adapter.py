@@ -514,6 +514,16 @@ class NativeTwitchProviderAdapter:
                 for key, value in list(snapshot.get("optional_subscription_retry_details", {}).items())[:128]
                 if isinstance(key, str) and isinstance(value, dict)
             } if isinstance(snapshot.get("optional_subscription_retry_details"), dict) else {},
+            "optional_recovery_history": (
+                [dict(item) for item in snapshot.get("optional_recovery_history", [])[-32:]
+                 if isinstance(item, dict)]
+                if isinstance(snapshot.get("optional_recovery_history"), list) else []
+            ),
+            "optional_recovery_history_archive": (
+                [dict(item) for item in snapshot.get("optional_recovery_history_archive", [])[-128:]
+                 if isinstance(item, dict)]
+                if isinstance(snapshot.get("optional_recovery_history_archive"), list) else []
+            ),
             "subscription_revocations": [
                 {
                     "type": item.get("type", "")[:160],
