@@ -26,7 +26,7 @@ def flatten_obs_event_data(value: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise ValueError("OBS event data must be an object.")
     flattened: dict[str, Any] = {}
-    pending: list[tuple[str, Any, int]] = [(str(key), item, 1) for key, item in reversed(list(value.items()))]
+    pending: list[tuple[Any, Any, int]] = [(key, item, 1) for key, item in reversed(list(value.items()))]
     while pending:
         key, item, depth = pending.pop()
         key = _safe_text(key, "event field name", optional=False)
@@ -120,9 +120,15 @@ def normalize_obs_event(envelope: Mapping[str, Any], *, sequence: int) -> list[N
                              connection_id, generation, sequence, {**base, **dict(event_data)}, occurred_at=occurred_at))
     elif event_name == "CurrentProgramSceneChanged":
         scene_name = _safe_text(event_data.get("sceneName"), "scene name", optional=False)
+        scene_data = {**base, "scene_name": scene_name}
+        scene_uuid = _safe_text(event_data.get("sceneUuid"), "scene UUID")
+        if scene_uuid is not None:
+            scene_data["scene_uuid"] = scene_uuid
+        previous_scene = _safe_text(event_data.get("previousSceneName"), "previous scene name")
+        if previous_scene is not None:
+            scene_data["previous_scene_name"] = previous_scene
         output.append(_event("obs.scene.changed", connection_id, generation, sequence,
-                             {**base, "scene_name": scene_name, "scene_uuid": event_data.get("sceneUuid")},
-                             occurred_at=occurred_at))
+                             scene_data, occurred_at=occurred_at))
     elif event_name == "VendorEvent":
         vendor = _safe_text(event_data.get("vendorName"), "vendor name", optional=False)
         vendor_event = _safe_text(event_data.get("eventType"), "vendor event type", optional=False)
