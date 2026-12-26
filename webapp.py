@@ -2776,9 +2776,14 @@ class Handler(BaseHTTPRequestHandler):
                 exported = ACTION_INVOCATION_JOURNAL.export_archive_only_history(
                     status_filter=status_filter
                 )
-                assessments = RECOVERY_AUDIT_STORE.archive_only_assessments(
+                audit_snapshot = RECOVERY_AUDIT_STORE.archive_only_assessments_snapshot(
                     [item["idempotency_key"] for item in exported["records"]]
                 )
+                assessments = audit_snapshot["assessments"]
+                exported["audit_snapshot"] = {
+                    "sequence": audit_snapshot["audit_sequence"],
+                    "head": audit_snapshot["audit_head"],
+                }
                 # An assessment is scoped to the exact archive checksum it reviewed.
                 # Old assertions must not label records in a replacement archive.
                 assessment_by_digest = {
