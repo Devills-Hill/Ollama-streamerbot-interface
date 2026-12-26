@@ -1,4 +1,7 @@
 
+## 2026-12-26 — Native command viewer identity context
+- Typed command contexts now expose the validated viewer name and platform/type independently from the preferred display name, while keeping null viewer identities empty. Added focused preservation and null-identity tests; not executed.
+
 ## 2026-12-26 — Native command first-message context
 - Typed command contexts now expose Streamer.bot's validated `FirstMessageTimestamp`, preserving the documented timestamp (and existing URL/email redaction and length bounds) for command workflows. Added focused preservation, redaction and bounds tests; not executed.
 ## 2026-12-26 — Native Actions atomic-write failure coverage
