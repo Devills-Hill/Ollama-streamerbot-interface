@@ -961,6 +961,29 @@ class ProviderRegistryTests(unittest.TestCase):
             self.assertFalse(registry._shutdown_active)
         self.assertEqual(registry.health_snapshot()[0]["state"], "registered")
 
+    def test_connect_all_reports_each_provider_when_shutdown_is_already_active(self):
+        registry = ProviderRegistry()
+        first = self.make_adapter(account="first")
+        second = self.make_adapter(account="second")
+        first_identity = registry.register(first)
+        second_identity = registry.register(second)
+
+        with registry._lock:
+            registry._shutdown_active = True
+
+        results = registry.connect_all()
+
+        self.assertEqual(results, {
+            first_identity: "failed:RegistryShuttingDown",
+            second_identity: "failed:RegistryShuttingDown",
+        })
+        first.connect.assert_not_called()
+        second.connect.assert_not_called()
+        self.assertEqual(
+            [row["state"] for row in registry.health_snapshot()],
+            ["registered", "registered"],
+        )
+
     def test_connect_all_started_before_shutdown_cannot_reconnect_after_it(self):
         registry = ProviderRegistry()
         adapter = self.make_adapter()
