@@ -28,6 +28,28 @@ class HeadlessRuntimeTests(unittest.TestCase):
             data_dir=Path(tempfile.mkdtemp(prefix="localcast-headless-runtime-test-")),
         )
 
+    def test_runtime_snapshot_includes_obs_transport_health(self):
+        runtime = self.make_runtime()
+        expected = {
+            "configured": True, "connection_id": "studio",
+            "state": "connected", "generation": 7, "last_error": "",
+        }
+        runtime.obs_connection_manager.snapshot = Mock(return_value=expected)
+
+        snapshot = runtime.snapshot()
+
+        self.assertEqual(snapshot["obs_event_transport"], expected)
+
+    def test_runtime_snapshot_contains_obs_diagnostics_failure(self):
+        runtime = self.make_runtime()
+        runtime.obs_connection_manager.snapshot = Mock(side_effect=RuntimeError("private detail"))
+
+        snapshot = runtime.snapshot()
+
+        self.assertEqual(snapshot["obs_event_transport"]["state"], "unavailable")
+        self.assertEqual(snapshot["obs_event_transport"]["last_error"], "RuntimeError")
+        self.assertNotIn("private detail", str(snapshot["obs_event_transport"]))
+
     def test_obs_transport_event_requires_current_connection_generation(self):
         runtime = self.make_runtime()
         runtime.obs_connection_manager.snapshot = Mock(return_value={
