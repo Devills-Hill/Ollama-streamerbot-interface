@@ -781,12 +781,25 @@ class ActionInvocationJournal:
             os.close(fd)
 
     def bootstrap_configured_idempotency_archive(self, archive: Any) -> dict[str, Any]:
-        """Install a verified export exactly once; never replace an existing archive."""
+        """Install a verified export exactly once while journal admissions are locked."""
         if self.idempotency_archive_path is None:
             raise ValueError("No external idempotency archive is configured.")
-        verification = self.verify_idempotency_archive(archive)
-        if verification.get("status") != "verified":
-            raise ValueError("Bootstrap archive does not cover every current journal identity.")
+        # Hold the same cross-process journal lock from coverage verification
+        # through exclusive archive creation. A concurrent keyed admission can
+        # therefore neither slip between verification and installation nor make
+        # the just-installed archive stale before it becomes visible.
+        with self._guard():
+            journal = self._read()
+            verification = self.verify_idempotency_archive(
+                archive, _journal_document=journal
+            )
+            if verification.get("status") != "verified":
+                raise ValueError("Bootstrap archive does not cover every current journal identity.")
+            return self._install_configured_idempotency_archive(archive, verification)
+
+    def _install_configured_idempotency_archive(
+        self, archive: Any, verification: dict[str, Any]
+    ) -> dict[str, Any]:
         payload = {key: archive[key] for key in (
             "schema_version", "source_journal_revision", "exported_at", "record_count", "records"
         )}
@@ -945,7 +958,9 @@ class ActionInvocationJournal:
             return {**payload, "sha256": hashlib.sha256(canonical).hexdigest(),
                     "replayed": False, "records_removed": 0}
 
-    def verify_idempotency_archive(self, archive: Any) -> dict[str, Any]:
+    def verify_idempotency_archive(
+        self, archive: Any, *, _journal_document: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Verify an exported archive and prove it covers the current live key set.
 
         Historical extra keys are allowed; every currently retained keyed record
@@ -1008,8 +1023,15 @@ class ActionInvocationJournal:
         actual = hashlib.sha256(canonical).hexdigest()
         if actual != archive["sha256"]:
             raise ValueError("Idempotency archive checksum does not match.")
-        with self._guard():
-            live = self._read()
+        if _journal_document is None:
+            with self._guard():
+                live = self._read()
+                return self._verify_idempotency_archive_against_journal(archive, live)
+        return self._verify_idempotency_archive_against_journal(archive, _journal_document)
+
+    def _verify_idempotency_archive_against_journal(
+        self, archive: dict[str, Any], live: dict[str, Any]
+    ) -> dict[str, Any]:
             if archive["source_journal_revision"] > live["revision"]:
                 raise ValueError("Archive source revision is newer than the active journal.")
             archived = {item["idempotency_key"]: item for item in archive["records"]}
