@@ -1004,3 +1004,6 @@ The native action editor now exposes the required exact `event_name` for `custom
 
 
 **2026-12-26 Optional EventSub retry contract:** per unavailable event type, schedule the first in-session retry after 30 seconds, then back off exponentially (60, 120, 240, 480 seconds) and stop after five failed repair attempts. Do not retry exhausted contracts until a fresh session resets the budget. Clear retry state on success and expose attempt/status metadata through diagnostics.
+
+
+**2026-12-26 Operator retry contract:** operators may call `retry_optional_subscriptions(family=None, event_type=None)` while a live session is active. The API only schedules contracts currently marked unavailable, supports optional family/event filters, resets the selected retry budget and wakes the worker; provider operations execute on the WebSocket worker. Revoked optional subscriptions must be tracked per event type to enable targeted repair. It does not restart the transport.
