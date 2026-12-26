@@ -5174,3 +5174,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Runtime EventSub delivery metrics contract — implemented, untested:** added runtime snapshot regressions proving the native adapter's bounded notification counters, including duplicate suppression and cache capacity, flow through to dashboard consumers. A broken diagnostics reader remains non-fatal and exposes only the exception class, never its message or provider payload. Tests not run.
+
+
+**2026-12-26 Twitch connection health and recovery guidance — implemented, untested:** EventSub diagnostics now classify connection health as healthy, degraded, recovering, attention, offline or unknown, with a bounded issue code, operator action and optional retry countdown. Classification covers authorization loss, stopped runtime, missing worker, required-chat subscription failure and optional-subscription recovery. The dashboard surfaces health and the recommended action alongside live state. Added focused diagnostics and UI contract regressions. Tests not run.
