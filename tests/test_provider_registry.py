@@ -492,6 +492,53 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(current["state"], "error")
         self.assertEqual(current["last_error"], "RuntimeError")
 
+    def test_shutdown_generation_rejects_non_shutdown_progress_callbacks(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.is_connected = None
+        adapter.disconnect.side_effect = lambda: None
+
+        self.assertFalse(registry.unregister(identity))
+        generation = registry.lifecycle_generation(identity, adapter=adapter)
+        for state in (
+            ProviderLifecycleState.CONNECTING,
+            ProviderLifecycleState.CONNECTED,
+            ProviderLifecycleState.RECONNECTING,
+        ):
+            with self.subTest(state=state):
+                self.assertFalse(registry.report_lifecycle_state(
+                    identity, state, adapter=adapter,
+                    operation_generation=generation,
+                ))
+                self.assertEqual(registry.health_snapshot()[0]["state"], "disconnecting")
+
+        self.assertTrue(registry.report_lifecycle_state(
+            identity, ProviderLifecycleState.REGISTERED, adapter=adapter,
+            operation_generation=generation,
+        ))
+        self.assertEqual(registry.health_snapshot()[0]["state"], "registered")
+
+    def test_connect_generation_rejects_shutdown_progress_callbacks(self):
+        registry = ProviderRegistry()
+        adapter = self.make_adapter()
+        identity = registry.register(adapter)
+        adapter.is_connected = None
+        adapter.connect.side_effect = lambda: None
+
+        registry.connect(identity)
+        generation = registry.lifecycle_generation(identity, adapter=adapter)
+        for state in (
+            ProviderLifecycleState.DISCONNECTING,
+            ProviderLifecycleState.REGISTERED,
+        ):
+            with self.subTest(state=state):
+                self.assertFalse(registry.report_lifecycle_state(
+                    identity, state, adapter=adapter,
+                    operation_generation=generation,
+                ))
+                self.assertEqual(registry.health_snapshot()[0]["state"], "connecting")
+
     def test_terminal_callback_cannot_reverse_completed_lifecycle_operation(self):
         from provider_contracts import ProviderLifecycleState
 
