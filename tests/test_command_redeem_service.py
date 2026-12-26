@@ -1154,6 +1154,26 @@ class NativeDispatchServiceTests(unittest.TestCase):
                          "DispatchProcessorError")
         self.assertIsNotNone(recovered["worker_last_success_at"])
 
+    def test_worker_health_recovery_does_not_depend_on_wall_clock_order(self):
+        service = NativeDispatchService()
+        profile = valid_profile()
+        self.assertEqual(service.submit(
+            "clock-order-error", profile, {"kind": "command"}), (True, "queued"))
+        with patch("command_redeem_service.time.time", side_effect=[500.0, 500.0]):
+            with patch.object(service.gate, "reserve",
+                               side_effect=RuntimeError("private")):
+                self.assertEqual(service.run_one(lambda _: None),
+                                 (False, "dispatch_internal_error"))
+        self.assertEqual(service.diagnostics_snapshot()["worker_health"], "degraded")
+
+        self.assertEqual(service.submit(
+            "clock-order-success", profile, {"kind": "command"}), (True, "queued"))
+        with patch("command_redeem_service.time.time", side_effect=[10.0, 10.0]):
+            self.assertEqual(service.run_one(lambda _: True),
+                             (True, "dispatched_to_handler"))
+        self.assertEqual(service.diagnostics_snapshot()["worker_health"], "healthy")
+        self.assertEqual(service.diagnostics_snapshot()["worker_error_count"], 1)
+
 if __name__ == "__main__":
     unittest.main()
 
