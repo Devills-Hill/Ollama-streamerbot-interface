@@ -4807,3 +4807,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 **2026-12-26 P1 Twitch chat identity fail-closed refinement — implemented, untested:** invalid actor/broadcaster scope now suppresses `userType` and the role compatibility field as well as identity IDs/names and elevated role evidence. Valid chatters without elevated badges retain viewer role. Verification deferred.
 
+
+**2026-12-26 P1 EventSub numeric identity boundary — implemented, untested:** introduced a shared bounded decimal Twitch account-ID validator and applied it to follow, subscription, raid, ad-break broadcaster/requester and stream broadcaster normalization. Malformed provider IDs are rejected before normalized events are published. Verification deferred.
+
