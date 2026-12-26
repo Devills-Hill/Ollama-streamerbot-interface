@@ -4957,3 +4957,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 Selective EventSub recovery import — implemented, untested:** JSON import now prompts for comma-separated family, event-type, and outcome selections, with * selecting all available values. The import preview and duplicate/retention calculations operate on the selected subset; cancelling any selection or choosing a combination with no records aborts without changing imported history. Verification remains deferred.
+
+
+**2026-12-26 EventSub import selection dialog — implemented, untested:** replaced sequential text prompts with a dashboard-native modal selection dialog. Families, event types, and outcomes are displayed as checkbox groups with Select all/Clear controls, all preselected. Users can review selected records or cancel; each group requires at least one selection. Existing preview, duplicate detection, merge/replace, and persistence continue after selection. Verification remains deferred.
