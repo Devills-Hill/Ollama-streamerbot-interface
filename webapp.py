@@ -6131,6 +6131,22 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 self.send_json(200, result)
                 return
+            if self.path == "/api/v1/actions/file-watchers/import-legacy":
+                if not isinstance(payload, dict) or set(payload) != {"expected_revision"}:
+                    raise ValueError("Legacy watcher import requires expected_revision.")
+                try:
+                    definitions = ACTION_DEFINITION_STORE.snapshot()
+                    stored = FILE_WATCHER_REGISTRY.import_legacy_triggers(
+                        definitions, payload["expected_revision"])
+                except RuntimeError as exc:
+                    if str(exc) == "conflict":
+                        self.send_json(409, {"error": "Watcher registry changed. Reload before importing.", "conflict": True})
+                        return
+                    raise
+                append_audit_event("native_file_watchers_legacy_imported", {
+                    "imported": stored.get("imported", 0), "skipped": stored.get("skipped", 0)})
+                self.send_json(200, stored)
+                return
             if self.path == "/api/v1/actions/file-watchers/save":
                 if not isinstance(payload, dict) or set(payload) != {"watcher", "expected_revision"}:
                     raise ValueError("Watcher save requires watcher and expected_revision.")
