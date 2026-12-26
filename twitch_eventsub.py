@@ -136,12 +136,15 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
     event = _object(payload.get("event"), "follow event")
     if event.get("broadcaster_user_id") != broadcaster_user_id:
         raise TwitchEventSubError("EventSub follow notification is for a different broadcaster.")
+    broadcaster_login = event.get("broadcaster_user_login")
+    broadcaster_name = event.get("broadcaster_user_name")
     user_id, login, display, followed_at = event.get("user_id"), event.get("user_login"), event.get("user_name"), event.get("followed_at")
-    values = ((user_id, 256), (login, 256), (display, 256), (followed_at, 80))
+    values = ((broadcaster_login, 256), (broadcaster_name, 256),
+              (user_id, 256), (login, 256), (display, 256), (followed_at, 80))
     if not all(isinstance(value, str) and value.strip() and len(value) <= limit
                and not any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in value)
                for value, limit in values):
-        raise TwitchEventSubError("EventSub follow identity or timestamp is invalid.")
+        raise TwitchEventSubError("EventSub follow broadcaster, follower identity or timestamp is invalid.")
     # EventSub v2's followed_at is an RFC3339 timestamp. A merely non-empty
     # string is not a usable event time and must not reach trigger variables.
     try:
@@ -154,8 +157,11 @@ def normalize_follow_notification(frame: dict[str, Any], *, broadcaster_user_id:
         provider="twitch", platform="twitch", event_type=FOLLOW_EVENT_TYPE,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=user_id, occurred_at=followed_at,
         delivery_id=delivery_id,
-        data={"broadcaster_user_id": broadcaster_user_id, "user_id": user_id,
-              "user_login": login, "user_name": display, "followed_at": followed_at},
+        data={"broadcaster_user_id": broadcaster_user_id,
+              "broadcaster_user_login": broadcaster_login,
+              "broadcaster_user_name": broadcaster_name,
+              "user_id": user_id, "user_login": login,
+              "user_name": display, "followed_at": followed_at},
     )
 
 
