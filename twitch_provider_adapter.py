@@ -1159,7 +1159,8 @@ class NativeTwitchProviderAdapter:
                 or not isinstance(pagination, dict)
                 or (next_cursor is not None and (not isinstance(next_cursor, str)
                     or not next_cursor or len(next_cursor) > 512
-                    or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)))):
+                    or any(ord(char) < 33 or ord(char) > 126 for char in next_cursor)
+                    or next_cursor == after))):
             raise ConnectionError("Twitch redemption lookup returned an invalid result set.")
         result = []
         seen = set()
@@ -1171,7 +1172,8 @@ class NativeTwitchProviderAdapter:
             user = item.get("user")
             if (not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
                     or redemption_id in seen or not isinstance(reward, dict)
-                    or reward.get("id") != reward_id or not isinstance(user, dict)):
+                    or reward.get("id") != reward_id or not isinstance(user, dict)
+                    or item.get("status") != status):
                 raise ConnectionError("Twitch redemption record failed validation.")
             seen.add(redemption_id)
             result.append({
