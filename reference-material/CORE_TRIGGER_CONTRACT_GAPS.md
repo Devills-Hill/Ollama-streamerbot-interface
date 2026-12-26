@@ -1,3 +1,5 @@
+**Backup archive root-entry rejection (2026-12-26):** archive member and manifest paths must contain at least one relative POSIX component; `.` cannot identify the staging root as a regular-file destination. Operational backup validation only; no Core trigger contract change. Source-level only; acceptance unverified.
+
 **Backup archive path canonicalization (2026-12-26):** archive member names and manifest paths must use canonical POSIX relative spelling; non-canonical aliases are rejected before restore staging. This is operational backup validation hardening only and does not change any Core trigger contract. Source-level only; acceptance unverified.
 
 **Restore finalization status clarification (2026-12-26):** errors raised by final staging cleanup or descriptor closure now retain explicit committed-versus-not-completed restore status. This is operational recovery messaging only; no Core trigger contract changed. Source-level only, acceptance unverified.
