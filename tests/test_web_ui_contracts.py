@@ -29,6 +29,15 @@ class WebUIContractTests(unittest.TestCase):
         cls.js_assets = nl.join((cls.ui_core, cls.event_guidance, cls.settings_search_js, cls.dashboard_live_js, cls.model_manager_js, cls.event_subscriptions_js, cls.app_js))
         cls.html = cls.index_html + nl + "<style>" + nl + cls.tokens + cls.css + cls.search_css + nl + "</style>" + nl + "<script>" + nl + cls.js_assets + nl + "</script>"
 
+    def test_twitch_redemption_page_csv_export_is_bounded_and_formula_safe(self):
+        source = self.commands_redeems_js
+        self.assertIn('Export this page (CSV)', source)
+        self.assertIn('const columns=["reward_id","redemption_id","status","user_name","user_login","user_input","redeemed_at"]', source)
+        self.assertIn('/^[\\\\s]*[=+@-]/.test(text)', source)
+        self.assertIn('URL.createObjectURL(new Blob([csv]', source)
+        self.assertIn('twitch-redemptions-', source)
+        self.assertIn('Export this page (CSV)', source)
+
     def test_reward_mutations_force_fresh_catalog_and_recover_ambiguous_results(self):
         source = self.commands_redeems_js
         self.assertIn('await load(true);', source)
