@@ -391,6 +391,21 @@ class NativeActionTriggerRouter:
                     tier_labels = {"1000": "tier 1", "2000": "tier 2", "3000": "tier 3"}
                     if isinstance(tier, str) and tier in tier_labels:
                         subscription_fields["tier"] = tier_labels[tier]
+                    # The subscriber is the event actor for subscribe,
+                    # resubscription-message and subscription-end records.
+                    # Gift notifications identify the gifter, not a recipient,
+                    # so subscriber-state variables must not be assigned there.
+                    if event.event_type in {
+                        "channel.subscribe", "channel.subscription.message",
+                        "channel.subscription.end",
+                    } and isinstance(tier, str) and tier in tier_labels:
+                        subscription_fields["subscriptionTier"] = int(tier)
+                        subscription_fields["isSubscribed"] = (
+                            event.event_type != "channel.subscription.end"
+                        )
+                        months_subscribed = event.data.get("cumulative_months")
+                        if type(months_subscribed) is int and months_subscribed >= 0:
+                            subscription_fields["monthsSubscribed"] = months_subscribed
                     if event.event_type == "channel.subscription.gift":
                         anonymous = event.data.get("is_anonymous")
                         gifts = event.data.get("total")
