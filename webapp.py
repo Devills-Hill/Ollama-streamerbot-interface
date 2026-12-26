@@ -6096,6 +6096,18 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, ValueError, TypeError, KeyError, UnicodeError, json.JSONDecodeError):
                     self.send_json(400, {"error": "Idempotency archive failed schema, checksum or live-coverage verification."})
                     return
+                receipt = result.get("verification_receipt", {})
+                append_audit_event("native_action_idempotency_archive_verified", {
+                    "archive_sha256": receipt.get("archive_sha256"),
+                    "archive_records": result.get("archive_records", 0),
+                    "source_journal_revision": result.get("source_journal_revision"),
+                    "current_journal_revision": result.get("current_journal_revision"),
+                    "verification_status": result.get("status"),
+                    "covers_current_identities": result.get("covers_current_identities", False),
+                    "retention_authorized": False,
+                    "replayed": False,
+                    "records_removed": 0,
+                })
                 self.send_json(200, result)
                 return
             if self.path == "/api/v1/actions/invocations/acknowledge":
