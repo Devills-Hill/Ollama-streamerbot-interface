@@ -348,6 +348,54 @@ class NativeDispatchServiceTests(unittest.TestCase):
             (False, "redeemer_identity_missing"))
         self.assertEqual(service.queue.size, 0)
 
+    def test_native_twitch_reward_rejects_noncanonical_redemption_ids(self):
+        service = NativeDispatchService()
+        profile = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", template="Hydrate {user}!",
+        )
+        base = {
+            "user_id": "234567", "user": "Viewer", "channel": "12345",
+            "redeemer_user_id": "234567",
+        }
+        invalid_ids = (
+            " redemption-1", "redemption-1 ", "redemption\\n1",
+            "redemption\\x7f", "redemption\\ud800",
+            "x" * 257,
+        )
+        for redemption_id in invalid_ids:
+            with self.subTest(redemption_id=repr(redemption_id)):
+                self.assertEqual(service.submit_twitch_reward_event(
+                    "delivery-" + str(len(invalid_ids)),
+                    {"id": "42000", "title": "Hydrate", "cost": 100},
+                    {**base, "provider_redemption_id": redemption_id},
+                    [profile],
+                ), (False, "redemption_identity_missing"))
+        self.assertEqual(service.queue.size, 0)
+
+    def test_native_twitch_reward_preserves_canonical_redemption_id_exactly(self):
+        service = NativeDispatchService()
+        profile = valid_profile(
+            kind="redeem", id="twitch:12345:redeem:42000",
+            display_name="Hydrate", template="Hydrate {user}!",
+        )
+        redemption_id = "redemption:opaque/CaseSensitive-01"
+        self.assertEqual(service.submit_twitch_reward_event(
+            "delivery-canonical",
+            {"id": "42000", "title": "Hydrate", "cost": 100},
+            {
+                "user_id": "234567", "channel": "12345",
+                "provider_redemption_id": redemption_id,
+                "redeemer_user_id": "234567",
+            },
+            [profile],
+        ), (True, "queued"))
+        received = []
+        self.assertEqual(service.run_one(received.append),
+                         (True, "dispatched_to_handler"))
+        self.assertEqual(
+            received[0].context["provider_redemption_id"], redemption_id)
+
     def test_native_twitch_reward_never_falls_back_to_display_name(self):
         service = NativeDispatchService()
         profile = valid_profile(kind="redeem", display_name="Hydrate")
