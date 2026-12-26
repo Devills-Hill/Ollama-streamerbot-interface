@@ -5037,3 +5037,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 - [x] Bind native Twitch redemption sync and fulfil/cancel responses to the currently selected reward, preventing late requests from overwriting another reward's UI state.
+
+- [x] Bind native Twitch reward-event connection status polling to the newest request so late success/error responses cannot replace fresher connection state.
