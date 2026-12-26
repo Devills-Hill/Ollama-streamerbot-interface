@@ -300,6 +300,10 @@ class OBSConnectionManager:
         self.on_state = on_state
         self.client_factory = client_factory
         self._lock = threading.RLock()
+        # Serialize complete reconcile/stop transactions. The manager lock is
+        # deliberately released while joining workers, so a separate lifecycle
+        # lock prevents competing callers from installing clients out of order.
+        self._lifecycle_lock = threading.RLock()
         self._client: OBSWebSocketEventClient | None = None
         self._fingerprint: tuple[str, int, str, str] | None = None
         self._last_error = ""
@@ -321,6 +325,10 @@ class OBSConnectionManager:
             }
 
     def reconcile(self, config: dict[str, Any] | None) -> bool:
+        with self._lifecycle_lock:
+            return self._reconcile(config)
+
+    def _reconcile(self, config: dict[str, Any] | None) -> bool:
         if config is None:
             config = {}
         if not isinstance(config, dict):
@@ -397,6 +405,10 @@ class OBSConnectionManager:
                 pass
 
     def stop(self) -> None:
+        with self._lifecycle_lock:
+            self._stop()
+
+    def _stop(self) -> None:
         with self._lock:
             client = self._client
             if client is None:
