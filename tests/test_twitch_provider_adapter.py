@@ -857,7 +857,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     "456", "redemption-1", "FULFILLED",
                 )
 
-            self.assertEqual(result["status"], "FULFILLED")
+            self.assertEqual(result["status"], "CANCELED")
+            self.assertFalse(result["confirmed"])
+            self.assertTrue(result["stale"])
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-1")["status"], "canceled")
             self.assertEqual(received[0].delivery_id, "eventsub-newer")
