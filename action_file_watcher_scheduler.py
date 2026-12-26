@@ -176,7 +176,7 @@ class NativeActionFileWatcherScheduler:
             if (not isinstance(doc, dict) or set(doc) != {"schema_version", "revision", "sources"}
                     or type(doc["schema_version"]) is not int or doc["schema_version"] != 1
                     or type(doc["revision"]) is not int
-                    or doc["revision"] < 0 or not isinstance(doc["sources"], list)
+                    or not 0 <= doc["revision"] <= (2**63 - 1) or not isinstance(doc["sources"], list)
                     or len(doc["sources"]) > 256):
                 raise ValueError("Watcher checkpoint schema is invalid.")
             restored = {}
@@ -302,7 +302,7 @@ class NativeActionFileWatcherScheduler:
                               parse_constant=lambda value: (_ for _ in ()).throw(ValueError("Invalid outbox number.")))
         if (not isinstance(document, dict) or set(document) != {"schema_version", "revision", "records"}
                 or type(document["schema_version"]) is not int or document["schema_version"] != 1
-                or type(document["revision"]) is not int or document["revision"] < 0
+                or type(document["revision"]) is not int or not 0 <= document["revision"] <= (2**63 - 1)
                 or not isinstance(document["records"], list)
                 or len(document["records"]) > self.MAX_OUTBOX_RECORDS
                 or document["revision"] < len(document["records"])):
@@ -362,6 +362,8 @@ class NativeActionFileWatcherScheduler:
             return
         if len(self._outbox_records) > self.MAX_OUTBOX_RECORDS:
             raise ValueError("Watcher delivery outbox is full; new events fail closed.")
+        if type(self._outbox_revision) is not int or not 0 <= self._outbox_revision < (2**63 - 1):
+            raise ValueError("Watcher outbox revision capacity is exhausted.")
         document = {"schema_version": 1, "revision": self._outbox_revision + 1,
                     "records": [self._outbox_records[key] for key in sorted(self._outbox_records)]}
         encoded = (json.dumps(document, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
@@ -443,7 +445,8 @@ class NativeActionFileWatcherScheduler:
                 "record_count", "records", "sha256"}:
             raise ValueError("Watcher outbox export schema is invalid.")
         if (type(document["schema_version"]) is not int or document["schema_version"] != 1
-                or type(document["source_revision"]) is not int or document["source_revision"] < 0
+                or type(document["source_revision"]) is not int
+                or not 0 <= document["source_revision"] <= (2**63 - 1)
                 or type(document["exported_at_ns"]) is not int
                 or not 0 <= document["exported_at_ns"] <= (2**63 - 1)
                 or type(document["record_count"]) is not int or document["record_count"] < 0
@@ -616,6 +619,8 @@ class NativeActionFileWatcherScheduler:
         for (selector, path, pattern), entries in sorted(snapshots.items()):
             sources.append({"selector": selector, "path": path, "filter": pattern,
                             "entries": [[name, *meta] for name, meta in sorted(entries.items())]})
+        if type(self._checkpoint_revision) is not int or not 0 <= self._checkpoint_revision < (2**63 - 1):
+            raise ValueError("Watcher checkpoint revision capacity is exhausted.")
         document = {"schema_version": 1, "revision": self._checkpoint_revision + 1, "sources": sources}
         encoded = (json.dumps(document, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
         if len(encoded) > 2_000_000:
