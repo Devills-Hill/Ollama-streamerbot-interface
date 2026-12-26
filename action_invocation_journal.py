@@ -760,7 +760,7 @@ class ActionInvocationJournal:
                 candidate = archived.get(key)
                 if candidate is None:
                     missing.append(key)
-                elif any(candidate[name] != item[name] for name in fields):
+                elif any(candidate[name] != item[name] for name in ("idempotency_key", "job_id", "action_id", "queue_id", "created_at")):
                     mismatched.append(key)
             return {
                 "status": "verified" if not missing and not mismatched else "incomplete",
