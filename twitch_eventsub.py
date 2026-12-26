@@ -1353,6 +1353,9 @@ class TwitchEventSubWebSocketClient:
         # A close implementation is external code and may itself block. Keep
         # bounded daemon close workers visible until they actually finish.
         self._pending_socket_closes = set()
+        # Socket identities remain owned until close succeeds. This set fences
+        # duplicate close workers while stop() and worker retirement race.
+        self._closing_sockets = set()
         # Failed close attempts retain their socket and a bounded exception type
         # for safe diagnostics; the next stop() may retry the same handle.
         self._socket_close_failures = {}
@@ -1425,7 +1428,6 @@ class TwitchEventSubWebSocketClient:
                 return False
             if self._socket is sock:
                 self._socket = None
-            self._sockets = [item for item in self._sockets if item is not sock]
         self._close_socket_bounded(sock)
         return True
 
@@ -1441,12 +1443,17 @@ class TwitchEventSubWebSocketClient:
                 failure = type(exc).__name__[:80] or "UnknownError"
             finally:
                 with self._socket_lock:
+                    socket_id = id(sock)
+                    self._closing_sockets.discard(socket_id)
                     if failure is None:
-                        self._socket_close_failures.pop(id(sock), None)
+                        self._socket_close_failures.pop(socket_id, None)
+                        self._sockets = [item for item in self._sockets if item is not sock]
+                        if self._socket is sock:
+                            self._socket = None
                     else:
                         if not any(item is sock for item in self._sockets):
                             self._sockets.append(sock)
-                        self._socket_close_failures[id(sock)] = (sock, failure)
+                        self._socket_close_failures[socket_id] = (sock, failure)
                     self._pending_socket_closes.discard(threading.current_thread())
 
         worker = threading.Thread(
@@ -1455,10 +1462,17 @@ class TwitchEventSubWebSocketClient:
         # Otherwise stop() can observe a registered-but-not-yet-started worker
         # as not alive, report a clean shutdown, and let that close begin later.
         with self._socket_lock:
+            if not any(item is sock for item in self._sockets):
+                return False
+            socket_id = id(sock)
+            if socket_id in self._closing_sockets:
+                return False
+            self._closing_sockets.add(socket_id)
             self._pending_socket_closes.add(worker)
             try:
                 worker.start()
             except BaseException:
+                self._closing_sockets.discard(socket_id)
                 self._pending_socket_closes.discard(worker)
                 # Retain ownership so a later stop() can retry. Never orphan
                 # a socket because the OS refused to create its close worker.
@@ -1507,8 +1521,6 @@ class TwitchEventSubWebSocketClient:
             # no longer race this snapshot and issue duplicate close calls.
             with self._socket_lock:
                 sockets = tuple(self._sockets)
-                self._sockets.clear()
-                self._socket = None
             for sock in sockets:
                 self._close_socket_bounded(sock, max(0.0, deadline - time.monotonic()))
             thread = self._thread
