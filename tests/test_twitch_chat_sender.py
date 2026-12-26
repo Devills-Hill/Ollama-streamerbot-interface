@@ -171,6 +171,29 @@ class TwitchChatSenderTests(unittest.TestCase):
                 self.assertNotIn("private", result.detail)
                 self.assertEqual(session.calls, [])
 
+    def test_unexpected_authorization_provider_errors_fail_safely_before_network(self):
+        class BrokenTokens(FakeTokens):
+            def get_valid_access_token(self):
+                self.calls += 1
+                raise RuntimeError("private provider implementation detail")
+
+        tokens = BrokenTokens()
+        sender, session, _ = self.make_sender(tokens=tokens)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertNotIn("private provider implementation detail", result.detail)
+        self.assertEqual(session.calls, [])
+
+        tokens = FakeTokens()
+        def broken_status():
+            raise RuntimeError("private metadata implementation detail")
+        tokens.store.status = broken_status
+        sender, session, _ = self.make_sender(tokens=tokens)
+        result = sender.send_chat(OutboundMessage("twitch", "hello"))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertNotIn("private metadata implementation detail", result.detail)
+        self.assertEqual(session.calls, [])
+
     def test_missing_scope_fails_before_network(self):
         tokens = FakeTokens()
         tokens.store.value["scopes"] = ["user:read:chat"]
