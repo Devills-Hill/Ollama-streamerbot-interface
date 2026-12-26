@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 MAX_WATCHERS = 100
+MAX_REVISION = 2**63 - 1
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$")
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$")
 
@@ -61,10 +62,20 @@ class FileWatcherRegistry:
             return {"schema_version": 1, "revision": 0, "watchers": []}
         if len(raw) > 512 * 1024:
             raise ValueError("Watcher registry exceeds its size limit.")
-        document = json.loads(raw.decode("utf-8"))
+        def unique_object(pairs):
+            result = {}
+            for name, value in pairs:
+                if name in result:
+                    raise ValueError("Watcher registry contains duplicate JSON keys.")
+                result[name] = value
+            return result
+        document = json.loads(
+            raw.decode("utf-8"), object_pairs_hook=unique_object,
+            parse_constant=lambda value: (_ for _ in ()).throw(ValueError("Watcher registry contains an invalid number.")),
+        )
         if (not isinstance(document, dict) or set(document) != {"schema_version", "revision", "watchers"}
-                or document.get("schema_version") != 1
-                or type(document.get("revision")) is not int or document["revision"] < 0
+                or type(document.get("schema_version")) is not int or document["schema_version"] != 1
+                or type(document.get("revision")) is not int or not 0 <= document["revision"] <= MAX_REVISION
                 or not isinstance(document.get("watchers"), list)
                 or len(document["watchers"]) > MAX_WATCHERS):
             raise ValueError("Watcher registry is invalid.")
@@ -74,6 +85,12 @@ class FileWatcherRegistry:
         if len(ids) != len(set(ids)) or len(names) != len(set(names)):
             raise ValueError("Watcher registry contains duplicate IDs or names.")
         return {"schema_version": 1, "revision": document["revision"], "watchers": watchers}
+
+    @staticmethod
+    def _next_revision(revision: int) -> int:
+        if type(revision) is not int or not 0 <= revision < MAX_REVISION:
+            raise ValueError("Watcher registry revision limit has been reached.")
+        return revision + 1
 
     def _write_locked(self, document: dict[str, Any]) -> None:
         encoded = (json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
@@ -107,7 +124,7 @@ class FileWatcherRegistry:
 
     def save(self, watcher: Any, expected_revision: Any) -> dict[str, Any]:
         normalized = self._validate_watcher(watcher)
-        if type(expected_revision) is not int or expected_revision < 0:
+        if type(expected_revision) is not int or not 0 <= expected_revision <= MAX_REVISION:
             raise ValueError("Expected watcher registry revision is invalid.")
         with self._lock:
             document = self._read_locked()
@@ -124,7 +141,7 @@ class FileWatcherRegistry:
                 watchers.append(normalized)
             else:
                 watchers[existing] = normalized
-            updated = {"schema_version": 1, "revision": document["revision"] + 1,
+            updated = {"schema_version": 1, "revision": self._next_revision(document["revision"]),
                        "watchers": sorted(watchers, key=lambda item: (item["name"].casefold(), item["id"]))}
             self._write_locked(updated)
             return updated
@@ -184,7 +201,13 @@ class FileWatcherRegistry:
                     tail = f" ({suffix})"
                     chosen = base[:80-len(tail)].rstrip() + tail
                     suffix += 1
-                identity = hashlib.sha256((key[0] + "\\0" + key[1] + "\\0" + key[2]).encode("utf-8")).hexdigest()[:24]
+                identity_seed = key[0] + "\\0" + key[1] + "\\0" + key[2]
+                used_ids = {item["id"] for item in watchers}
+                identity = hashlib.sha256(identity_seed.encode("utf-8")).hexdigest()[:24]
+                collision = 0
+                while "legacy-" + identity in used_ids:
+                    collision += 1
+                    identity = hashlib.sha256((identity_seed + "\\0" + str(collision)).encode("utf-8")).hexdigest()[:24]
                 normalized = self._validate_watcher({
                     "id": "legacy-" + identity, "name": chosen,
                     "path": candidate["path"], "filter": candidate["filter"], "enabled": True})
