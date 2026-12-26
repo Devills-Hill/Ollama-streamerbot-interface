@@ -2691,6 +2691,33 @@ class TwitchEventSubWorkerStartupTests(unittest.TestCase):
         self.assertTrue(client._stop.is_set())
 
 class TwitchEventSubShutdownDiagnosticsTests(unittest.TestCase):
+    def test_worker_exit_keeps_stopping_state_while_close_worker_is_alive(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        def wait_for_release():
+            entered.set()
+            release.wait(timeout=2)
+
+        close_worker = threading.Thread(
+            target=wait_for_release, name="twitch-eventsub-socket-close", daemon=True)
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(),
+            on_event=lambda event: True,
+        )
+        with client._socket_lock:
+            client._pending_socket_closes.add(close_worker)
+        close_worker.start()
+        self.assertTrue(entered.wait(timeout=1))
+        client._request_stop()
+        client._run()
+        self.assertEqual(client.state, "stopping")
+        release.set()
+        close_worker.join(timeout=1)
+        self.assertTrue(client.stop(timeout=0.1))
+        self.assertEqual(client.state, "stopped")
+
     def test_diagnostics_distinguish_blocked_close_from_worker_exit(self):
         entered = threading.Event()
         release = threading.Event()
