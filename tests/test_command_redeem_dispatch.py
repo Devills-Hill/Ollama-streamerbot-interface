@@ -30,6 +30,8 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         context = build_command_context(result, {"roll": 8})
         self.assertEqual(context["user"], "Viewer")
         self.assertEqual(context["user_id"], "viewer-1")
+        self.assertEqual(context["user_name"], "viewer")
+        self.assertEqual(context["user_type"], "twitch")
         self.assertEqual(context["input"], "hello there")
         self.assertEqual(context["random_values"], {"roll": 8})
         self.assertIsNone(context["first_message_timestamp"])
@@ -62,6 +64,8 @@ class CommandTriggeredAdapterTests(unittest.TestCase):
         context = build_command_context(self.event(user=None))
         self.assertEqual(context["user"], "")
         self.assertEqual(context["user_id"], "")
+        self.assertEqual(context["user_name"], "")
+        self.assertEqual(context["user_type"], "")
 
     def test_rejects_undeclared_root_and_user_properties(self):
         with self.assertRaises(ValueError):
