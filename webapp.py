@@ -2918,8 +2918,10 @@ class Handler(BaseHTTPRequestHandler):
                 if RECOVERY_AUDIT_ANCHOR is None:
                     raise RecoveryAuditIntegrityError("Recovery checkpoint history is unavailable.")
                 history = RECOVERY_AUDIT_ANCHOR.export_history()
+                reconciliation = RECOVERY_AUDIT_ANCHOR.inspect_history(RECOVERY_AUDIT_STORE)
                 self.send_json(200, {
                     **history,
+                    "reconciliation": reconciliation,
                     "retention_authorized": False,
                     "replayed": False,
                     "records_removed": 0,
@@ -2933,6 +2935,7 @@ class Handler(BaseHTTPRequestHandler):
                 "outbox": RECOVERY_CHECKPOINT_OUTBOX.snapshot(),
                 "anchor": RECOVERY_AUDIT_ANCHOR.snapshot() if RECOVERY_AUDIT_ANCHOR is not None else {"status": "unavailable"},
                 "anchor_verification": RECOVERY_AUDIT_ANCHOR.verify(RECOVERY_AUDIT_STORE) if RECOVERY_AUDIT_ANCHOR is not None else {"status": "unavailable", "matched": False},
+                "anchor_history_reconciliation": RECOVERY_AUDIT_ANCHOR.inspect_history(RECOVERY_AUDIT_STORE) if RECOVERY_AUDIT_ANCHOR is not None else {"status": "unavailable", "history_valid": False},
                 "anchor_evidence": RECOVERY_AUDIT_ANCHOR_EVIDENCE,
                 "audit_chain_evidence": RECOVERY_AUDIT_CHAIN_EVIDENCE,
                 "outbox_evidence": RECOVERY_CHECKPOINT_OUTBOX_EVIDENCE_INVENTORY,
