@@ -169,6 +169,8 @@ class OBSWebSocketEventClient:
         self._generation = 0
         self._state = "stopped"
         self._stop_notified = False
+        self._reconnect_attempt = 0
+        self._reconnect_delay_seconds = 0.0
 
     @property
     def state(self) -> str:
@@ -312,7 +314,15 @@ class OBSWebSocketEventClient:
                     raise ConnectionError("OBS WebSocket closed the event connection.")
             except Exception as exc:
                 if not self._stop.is_set():
-                    self._set_state("reconnecting", error=type(exc).__name__)
+                    with self._lock:
+                        self._reconnect_attempt += 1
+                        self._reconnect_delay_seconds = round(backoff, 3)
+                        attempt = self._reconnect_attempt
+                        delay = self._reconnect_delay_seconds
+                    self._set_state(
+                        "reconnecting", error=type(exc).__name__,
+                        attempt=attempt, delay_seconds=delay,
+                    )
             finally:
                 with self._lock:
                     if self._socket is connection:
@@ -323,6 +333,9 @@ class OBSWebSocketEventClient:
                 # exponential backoff after a sustained healthy session.
                 if connected_at is not None and time.monotonic() - connected_at >= 30.0:
                     backoff = self.minimum_backoff
+                    with self._lock:
+                        self._reconnect_attempt = 0
+                        self._reconnect_delay_seconds = 0.0
             if self._stop.is_set():
                 break
             self._stop.wait(backoff)
@@ -427,6 +440,8 @@ class OBSConnectionManager:
             "state": client.state if client is not None else "disabled",
             "generation": client.generation if client is not None else 0,
             "last_error": last_error,
+            "reconnect_attempt": getattr(client, "_reconnect_attempt", 0) if client is not None else 0,
+            "reconnect_delay_seconds": getattr(client, "_reconnect_delay_seconds", 0.0) if client is not None else 0.0,
         }
 
     def reconcile(self, config: dict[str, Any] | None) -> bool:
