@@ -5195,3 +5195,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 
 **2026-12-26 EventSub persistence dashboard health — implemented, untested:** Twitch EventSub diagnostics now display persisted delivery fingerprint count, durable notification storage status/error and cumulative write-failure count alongside admitted/rejected/duplicate metrics. Missing fields remain backward-compatible with older runtime snapshots. Added a dashboard UI contract regression. Tests not run.
+
+
+**2026-12-26 EventSub deduplication cache reconciliation — implemented, untested:** when a delivery matches a fingerprint restored from durable storage, its delivery key is now promoted into the current-process bounded LRU. This avoids a missing-key `move_to_end` failure and makes subsequent redeliveries use the live cache while preserving the persistent fingerprint window. Extended the restart regression to send the same delivery twice after restart and assert both suppressions plus live-cache occupancy. Tests not run.
