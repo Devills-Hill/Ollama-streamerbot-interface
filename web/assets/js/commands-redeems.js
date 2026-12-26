@@ -421,31 +421,45 @@ async function previewMigration(){
 }
 async function applyMigration(){
  if(busy||!migrationPreview)return;
- if(!confirm("Create an application backup and import "+migrationPreview.mappings.length+" profile(s) as DISABLED drafts? Existing profile settings are preserved. No provider resources will be changed."))return;
- busy=true;$("commands-redeems-migration-apply").disabled=true;
+ // Freeze the exact reviewed plan before confirmation; never read mutable preview state after an await.
+ const plan={mappings:migrationPreview.mappings.map(item=>({...item})),revision:migrationPreview.revision};
+ const planFingerprint=JSON.stringify(plan.mappings);
+ if(plan.revision!==migrationRevision||planFingerprint!==JSON.stringify(selectedMigrationMappings())){
+  invalidateMigrationPreview();$("commands-redeems-migration-result").textContent="The reviewed migration plan is no longer current. Refresh the preview before importing.";return;
+ }
+ if(!confirm("Create an application backup and import "+plan.mappings.length+" profile(s) as DISABLED drafts? Existing profile settings are preserved. No provider resources will be changed."))return;
+ busy=true;
+ const refresh=$("commands-redeems-migration-refresh"),preview=$("commands-redeems-migration-preview"),apply=$("commands-redeems-migration-apply"),rollback=$("commands-redeems-migration-rollback");
+ [refresh,preview,apply,rollback].forEach(button=>{if(button)button.disabled=true;});
  try{
   const result=await api("/api/v1/commands-redeems/migration/apply",{method:"POST",body:JSON.stringify({
-   mappings:migrationPreview.mappings,expected_revision:migrationPreview.revision,confirmation:"IMPORT DISABLED PROFILES"
+   mappings:plan.mappings,expected_revision:plan.revision,confirmation:"IMPORT DISABLED PROFILES"
   })});
-  migrationCheckpoint=result.checkpoint;
+  migrationCheckpoint=result.checkpoint;migrationPreview=null;migrationPreviewToken++;
   const summary="Imported "+result.imported+" disabled draft(s).\nApplication backup: "+result.application_backup+"\nProfile rollback checkpoint: "+result.checkpoint+"\nPost-migration comparison:\n"+JSON.stringify(result.comparison,null,2)+"\n\n"+JSON.stringify(result.warnings,null,2);
-  migrationPreview=null;await load();$("commands-redeems-migration-result").textContent=summary;
+  await load();await loadMigrationInventory();
+  $("commands-redeems-migration-result").textContent=summary;
  }catch(error){$("commands-redeems-migration-result").textContent="Migration was not confirmed: "+error.message+" Refresh the inventory before retrying.";}
- finally{busy=false;}
+ finally{busy=false;[refresh,preview,apply,rollback].forEach(button=>{if(button)button.disabled=false;});if(!migrationPreview)apply.disabled=true;}
 }
 async function rollbackMigration(){
  if(busy)return;
  const checkpoint=$("commands-redeems-migration-checkpoint").value;
+ const expectedRevision=migrationRevision;
  if(!checkpoint){$("commands-redeems-migration-result").textContent="Choose a migration checkpoint to roll back.";return;}
  if(!confirm("Restore the Commands & Redeems profile store from "+checkpoint+"? This replaces current profile definitions with the checkpoint contents; unrelated application data is not changed."))return;
  busy=true;
+ const refresh=$("commands-redeems-migration-refresh"),preview=$("commands-redeems-migration-preview"),apply=$("commands-redeems-migration-apply"),rollback=$("commands-redeems-migration-rollback");
+ [refresh,preview,apply,rollback].forEach(button=>{if(button)button.disabled=true;});
  try{
   const result=await api("/api/v1/commands-redeems/migration/rollback",{method:"POST",body:JSON.stringify({
-   checkpoint,expected_revision:migrationRevision,confirmation:"ROLL BACK COMMANDS REDEEMS MIGRATION"
+   checkpoint,expected_revision:expectedRevision,confirmation:"ROLL BACK COMMANDS REDEEMS MIGRATION"
   })});
-  await load();$("commands-redeems-migration-result").textContent="Profile migration rolled back. Restored "+result.profile_count+" profiles. Revision "+result.revision+". The rollback checkpoint remains available for audit.";
+  migrationPreview=null;migrationPreviewToken++;
+  await load();await loadMigrationInventory();
+  $("commands-redeems-migration-result").textContent="Profile migration rolled back. Restored "+result.profile_count+" profiles. Revision "+result.revision+". The rollback checkpoint remains available for audit.";
  }catch(error){$("commands-redeems-migration-result").textContent="Rollback was not applied: "+error.message+" Refresh inventory and review profile changes.";}
- finally{busy=false;}
+ finally{busy=false;[refresh,preview,apply,rollback].forEach(button=>{if(button)button.disabled=false;});if(!migrationPreview)apply.disabled=true;}
 }
 function renderRandomSources(sources){
  const root=$("commands-redeems-rng-sources");if(!root)return;root.replaceChildren();
