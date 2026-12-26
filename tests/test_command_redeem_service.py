@@ -218,6 +218,32 @@ class NativeDispatchServiceTests(unittest.TestCase):
         self.assertTrue(service.stop_workers(timeout=1))
         self.assertEqual(service.diagnostics_snapshot()["worker_status"], "stopped")
 
+    def test_worker_restart_waits_for_timed_out_shutdown_finalization(self):
+        service = NativeDispatchService()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def handler(_envelope):
+            entered.set()
+            release.wait(2)
+
+        service.start_workers(handler)
+        service.submit("restart-fence", valid_profile(), {"kind": "command"})
+        self.assertTrue(entered.wait(1))
+        self.assertFalse(service.stop_workers(timeout=0))
+        release.set()
+        deadline = time.monotonic() + 1
+        while service.worker_count and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(service.worker_count, 0)
+        # A dead thread does not itself finalize the timed-out shutdown.
+        with self.assertRaisesRegex(RuntimeError, "stopping"):
+            service.start_workers(lambda _envelope: None)
+        self.assertTrue(service._worker_draining)
+        self.assertTrue(service.stop_workers(timeout=1))
+        self.assertEqual(service.start_workers(lambda _envelope: None), 1)
+        self.assertTrue(service.stop_workers(timeout=1))
+
     def test_worker_shutdown_fences_new_admissions_until_restart(self):
         service = NativeDispatchService()
         entered = threading.Event()
