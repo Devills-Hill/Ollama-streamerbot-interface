@@ -359,25 +359,25 @@ def normalize_reward_redemption_notification(frame: dict[str, Any], *, broadcast
            for value in (broadcaster_login, broadcaster_name)):
         raise TwitchEventSubError("EventSub reward broadcaster identity is incomplete.")
     user_id, login, display = event.get("user_id"), event.get("user_login"), event.get("user_name")
-    if not all(isinstance(value, str) and value.strip() and len(value) <= 256
+    if not all(_safe_eventsub_text(value, maximum=256)
                for value in (user_id, login, display)):
         raise TwitchEventSubError("EventSub reward redeemer identity is incomplete.")
     redemption_id = event.get("id")
     redeemed_at = event.get("redeemed_at")
     status = event.get("status")
     user_input = event.get("user_input", "")
-    if (not isinstance(redemption_id, str) or not redemption_id.strip() or len(redemption_id) > 256
+    if (not _safe_eventsub_text(redemption_id, maximum=256)
             or not isinstance(status, str) or status not in {"unfulfilled", "fulfilled", "canceled"}
-            or not isinstance(user_input, str) or len(user_input) > 5000):
+            or not _safe_eventsub_text(user_input, maximum=5000, allow_empty=True)):
         raise TwitchEventSubError("EventSub reward redemption metadata is invalid.")
     redeemed_at = _validated_eventsub_timestamp(redeemed_at, "reward redemption")
     reward = _object(event.get("reward"), "reward")
     reward_id, title, prompt, cost = (
         reward.get("id"), reward.get("title"), reward.get("prompt"), reward.get("cost")
     )
-    if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
-            or not isinstance(title, str) or not title.strip() or len(title) > 256
-            or not isinstance(prompt, str) or len(prompt) > 1000
+    if (not _safe_eventsub_text(reward_id, maximum=256)
+            or not _safe_eventsub_text(title, maximum=256)
+            or not _safe_eventsub_text(prompt, maximum=1000, allow_empty=True)
             or isinstance(cost, bool) or not isinstance(cost, int) or not 0 <= cost <= 10000000):
         raise TwitchEventSubError("EventSub reward definition is invalid.")
     return NormalizedEvent(
