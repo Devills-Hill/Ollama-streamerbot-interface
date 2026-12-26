@@ -6496,6 +6496,7 @@ void initialiseDashboardAccess();
   appendStep(destination,type,"");markDirty();renderDetail();
  };
 
+ const canRunSelected=()=>{const action=selected();return Boolean(action?.id&&action.enabled===true&&!state.dirty&&!state.saveAllInFlight)};
  const setEnabled=enabled=>{
   ["actions-name","actions-group","actions-queue","actions-enabled","actions-concurrent","actions-always-run","actions-exclude-history","actions-offline-safe","actions-weight","actions-add-trigger","actions-add-step","actions-add-group","actions-step-value","actions-save-subaction-set","actions-save-selected-subaction-set","actions-insert-subaction-set","actions-delete-subaction-set","actions-subaction-set-picker","actions-edit-set-name","actions-edit-set-description","actions-update-subaction-set"].forEach(id=>{const n=byId(id);if(n)n.disabled=!enabled});
   byId("actions-save").disabled=!enabled;
@@ -6503,7 +6504,7 @@ void initialiseDashboardAccess();
   byId("actions-redo").disabled=!enabled||state.redoStack.length===0;
   byId("actions-delete").disabled=!enabled||state.saveAllInFlight||!selected();
   byId("actions-duplicate").disabled=!enabled||state.saveAllInFlight||!selected()||state.dirty;
-  byId("actions-run").disabled=!enabled||state.dirty||!selected()?.id||selected()?.enabled!==true;
+  byId("actions-run").disabled=!enabled||!canRunSelected();
  };
  const draftSnapshot=()=>{const action=selected();return action?JSON.stringify(action):null};
  const updateUndoRedo=()=>{byId("actions-undo").disabled=!selected()||state.undoStack.length===0;byId("actions-redo").disabled=!selected()||state.redoStack.length===0};
@@ -7726,14 +7727,15 @@ void initialiseDashboardAccess();
  byId("actions-paste-trigger").addEventListener("click",()=>{const a=selected();if(a&&state.clipboard?.kind==="trigger")pasteEditorItem("trigger",a.triggers,a.triggers.length)});
  byId("actions-paste-subaction").addEventListener("click",()=>{const a=selected();if(!a||state.clipboard?.kind!=="subaction")return;const destination=consumeInsertionTarget(a);if(destination)pasteEditorItem("subaction",destination,destination.length)});
  byId("actions-run").addEventListener("click",async()=>{
-  const a=selected();if(!a||state.dirty)return;
+  if(!canRunSelected())return;
+  const a=selected();
   if(!window.confirm("Queue the saved action '"+a.name+"' for execution? Runtime safety checks must pass and the action may perform its configured operations."))return;
   byId("actions-run").disabled=true;
   try{
    const result=await api("/api/v1/actions/native/execute",{method:"POST",body:JSON.stringify({action_id:a.id})});
    status("Action queued. Job ID: "+result.job_id+". Follow its progress in Queues or Pending.");
   }catch(error){status("Action was not queued: "+error.message)}
-  finally{byId("actions-run").disabled=state.dirty||!selected()}
+  finally{byId("actions-run").disabled=!canRunSelected()}
  });
  byId("actions-search").addEventListener("input",render);
  byId("actions-group-filter").addEventListener("change",render);
