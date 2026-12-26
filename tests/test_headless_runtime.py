@@ -3004,6 +3004,46 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.connection.request.call_count, 1)
 
 
+    def test_runtime_message_rechecks_provider_ownership_after_final_chat_interlock(self):
+        from unittest.mock import Mock
+
+        runtime = self.make_runtime()
+        runtime.connection = Mock()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.settings_provider = lambda: {
+            "send_platform": "twitch", "chat_output_enabled": True,
+            "offline_mode": False,
+        }
+        sent = []
+
+        class Adapter:
+            is_connected = True
+            def send_chat(self, outbound):
+                sent.append(outbound.message)
+                from provider_contracts import DeliveryResult
+                return DeliveryResult("twitch", "twitch", "sent")
+
+        original = Adapter()
+        replacement = Adapter()
+        runtime.native_twitch_adapter = original
+
+        def replace_during_final_authorization(_platform):
+            runtime.native_twitch_adapter = replacement
+            return True
+
+        with patch.object(
+            runtime, "_runtime_chat_final_interlocks_allow",
+            side_effect=replace_during_final_authorization,
+        ):
+            try:
+                self.assertFalse(runtime._send_runtime_message(
+                    "must not send", runtime.session_generation,
+                ))
+                self.assertEqual(sent, [])
+            finally:
+                runtime.native_action_service.shutdown()
+
     def test_event_reaction_dispatch_requires_master_on_and_react_permissions(self):
         base = {
             "offline_mode": False,
