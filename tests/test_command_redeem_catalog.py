@@ -73,6 +73,16 @@ class CommandCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_command_catalog([{"id": "x" * 161, "name": "!hello"}])
 
+    def test_provider_ids_must_use_profile_identity_ascii_alphabet(self):
+        for provider_id in ("provider id", "provider/id", "café", "provider\\n"):
+            with self.subTest(provider_id=repr(provider_id)), self.assertRaises(ValueError):
+                normalize_command_catalog([{"id": provider_id, "name": "!hello"}])
+
+    def test_provider_id_normalization_does_not_change_identity(self):
+        catalog = normalize_command_catalog([{"id": " provider-42 ", "name": "!hello"}])
+        self.assertEqual(catalog[0]["provider_id"], "provider-42")
+        self.assertEqual(catalog[0]["profile_id"], "streamerbot:command:provider-42")
+
     def test_oversized_name_fallback_identity_is_rejected(self):
         with self.assertRaises(ValueError):
             normalize_command_catalog([{"name": "!" + "x" * 140}])
