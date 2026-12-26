@@ -6177,3 +6177,6 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Native action group duplication integrity
 - Duplicating an action group now regenerates IDs recursively in both IF and ELSE branches of nested condition sub-actions. Previously ELSE descendants retained source IDs, risking collisions between original and duplicated action definitions. Added focused source-contract regression tests; not executed.
+
+## 2026-12-26 — Collision-safe native action group duplication
+- Group duplication now reserves all existing action, trigger and recursively nested sub-action IDs, then allocates fresh IDs with bounded collision retries for every copied definition. This prevents accidental ID reuse across originals and duplicated groups, including nested IF/ELSE branches. Added focused source-contract regression coverage; not executed.
