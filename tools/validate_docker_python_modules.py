@@ -54,17 +54,26 @@ def _docker_copy_sources(dockerfile: Path) -> set[str]:
             ) from exc
         json_operands = None
         if json_start >= 0:
+            json_candidate = argument_text[json_start:].lstrip()
+            looks_like_json_form = bool(re.match(r'^\\[\\s*(?:["\\]]|$)', json_candidate))
             try:
-                parsed_operands = json.loads(argument_text[json_start:])
-            except (TypeError, ValueError):
-                # A '[' can begin a valid shell-form glob (for example
-                # [h]elper.py), so a failed JSON parse must not discard the instruction.
+                parsed_operands = json.loads(json_candidate)
+            except (TypeError, ValueError) as exc:
+                # A bracket glob such as [h]elper.py is shell form, but a
+                # bracket followed by a JSON string/closing bracket is an
+                # attempted JSON instruction and must not silently downgrade.
+                if looks_like_json_form:
+                    raise DockerImportInventoryError(
+                        f"Unable to parse JSON-form COPY/ADD operands: {line}"
+                    ) from exc
                 parsed_operands = None
             else:
                 if not isinstance(parsed_operands, list) or len(parsed_operands) < 2 or any(
                     not isinstance(item, str) for item in parsed_operands
                 ):
-                    continue
+                    raise DockerImportInventoryError(
+                        f"Invalid JSON-form COPY/ADD operand array: {line}"
+                    )
                 # JSON-form instruction options are the prefix before the array.
                 if any(token == "--from" or token.startswith("--from=") for token in flags):
                     continue
