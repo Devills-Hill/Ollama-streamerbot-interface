@@ -6108,3 +6108,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Required-chat recovery contract snapshot
 - Required-chat recovery now snapshots the claimed subscription contract, including its condition and transport maps, under the same lock as session ownership and retry claiming. A concurrent session transition can no longer make an old-session recovery request accidentally submit the replacement session's contract. Added a focused regression test; not executed.
+
+
+## 2026-12-26 — Optional recovery registry snapshot
+- Optional recovery now snapshots the registered family clients and deep-copied subscription specifications under the same status lock as the active session ID/generation. Recovery iteration therefore uses a coherent, immutable contract snapshot even while a replacement session rebuilds the registry. Added a focused lock-ownership regression test; not executed.
