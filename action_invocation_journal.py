@@ -1183,6 +1183,35 @@ class ActionInvocationJournal:
                     assessments = assessment_lookup(archived_keys)
                     if not isinstance(assessments, dict):
                         raise ValueError("Archive assessment lookup returned an invalid snapshot.")
+                    allowed_digests = {
+                        hashlib.sha256(key.encode("utf-8")).hexdigest()
+                        for key in archived_keys
+                    }
+                    for digest, assessment in assessments.items():
+                        if (not isinstance(digest, str)
+                                or len(digest) != 64
+                                or any(ch not in "0123456789abcdef" for ch in digest)
+                                or digest not in allowed_digests
+                                or not isinstance(assessment, dict)
+                                or set(assessment) != {
+                                    "assessment", "archive_sha256", "audit_sequence",
+                                    "audit_hash", "recorded_at", "assertion_verified",
+                                }
+                                or assessment.get("assessment") not in {
+                                    "outcome_unknown", "operator_reports_completed",
+                                    "operator_reports_not_executed",
+                                }
+                                or not isinstance(assessment.get("archive_sha256"), str)
+                                or len(assessment["archive_sha256"]) != 64
+                                or any(ch not in "0123456789abcdef" for ch in assessment["archive_sha256"])
+                                or type(assessment.get("audit_sequence")) is not int
+                                or not 1 <= assessment["audit_sequence"] <= 2**63 - 1
+                                or not isinstance(assessment.get("audit_hash"), str)
+                                or len(assessment["audit_hash"]) != 64
+                                or any(ch not in "0123456789abcdef" for ch in assessment["audit_hash"])
+                                or assessment.get("assertion_verified") is not False):
+                            raise ValueError("Archive assessment lookup returned invalid or unrelated audit metadata.")
+                        _parse_utc_timestamp(assessment.get("recorded_at"))
                 elif assessment_filter != "all":
                     raise ValueError("Archive assessment lookup is unavailable.")
                 assessment_digest = hashlib.sha256(json.dumps(
