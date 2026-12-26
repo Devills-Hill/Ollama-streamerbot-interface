@@ -6398,3 +6398,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-26 — Redemption timestamp watermark repair
 - Same-status Helix reconciliation and confirmed-status recovery now repair an invalid or absent stored timestamp when they receive a valid timezone-aware observation. This restores ordering protection without changing the already-confirmed status; older subsequent EventSub updates remain stale. Added focused regression coverage; tests not executed.
+
+
+## 2026-12-26 — Redemption reconciliation outcome visibility
+- Helix reconciliation now reports same-status timestamp repairs separately from status transitions and exposes observations rejected as unordered. Operators can distinguish a repaired ordering watermark from a state transition, and identify records that still need a trustworthy timestamp. Added focused regression coverage; tests not executed.
