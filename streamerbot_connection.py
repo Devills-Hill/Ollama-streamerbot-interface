@@ -179,6 +179,7 @@ class StreamerBotConnection:
     def _handshake_request(self, payload: dict[str, Any], timeout: float = 8.0) -> dict[str, Any]:
         if self.stop_event.is_set():
             raise ConnectionError("Streamer.bot connection was stopped during handshake.")
+        handshake_generation = self._socket_generation
         request_id = "nr5-" + uuid.uuid4().hex
         self._send({**payload, "id": request_id})
         deadline = time.monotonic() + timeout
@@ -192,6 +193,11 @@ class StreamerBotConnection:
             except websocket.WebSocketTimeoutException:
                 continue
             packet = self._decode_packet(raw)
+            with self._send_lock:
+                if (self.stop_event.is_set()
+                        or current is not self._socket
+                        or self._socket_generation != handshake_generation):
+                    raise ConnectionError("Streamer.bot connection changed during handshake.")
             if isinstance(packet, dict) and str(packet.get("id", "")) == request_id:
                 if packet.get("status") not in {"ok", "error"}:
                     raise RuntimeError("Streamer.bot returned an invalid handshake status")
@@ -243,7 +249,17 @@ class StreamerBotConnection:
             with self._request_lock:
                 self._pending_requests.pop(request_id, None)
 
-    def _dispatch_packet(self, packet: dict[str, Any]) -> None:
+    def _dispatch_packet(self, packet: dict[str, Any], *,
+                         expected_generation: int | None = None) -> None:
+        # A packet belongs to the socket that produced it. Revalidate that
+        # ownership under the same lock used by stop() and socket replacement
+        # before it can complete a waiter or reach application callbacks.
+        if expected_generation is not None:
+            with self._send_lock:
+                if (self.stop_event.is_set()
+                        or expected_generation != self._socket_generation
+                        or self._socket is None):
+                    return
         request_id = str(packet.get("id", ""))
         if request_id:
             with self._request_lock:
@@ -377,19 +393,26 @@ class StreamerBotConnection:
                 if self.stop_event.is_set():
                     raise ConnectionError("Streamer.bot connection was stopped during subscription.")
                 self.connected.set()
+                session_socket = self._socket
+                session_generation = self._socket_generation
                 delay = self.reconnect_min
                 self._status("Connected", on_status)
                 self._log("Streamer.bot event subscriptions acknowledged")
                 while not self.stop_event.is_set():
+                    with self._send_lock:
+                        if (self.stop_event.is_set()
+                                or session_socket is not self._socket
+                                or session_generation != self._socket_generation):
+                            raise ConnectionError("Streamer.bot connection changed during receive.")
                     try:
-                        raw = self._socket.recv()
+                        raw = session_socket.recv()
                     except websocket.WebSocketTimeoutException:
                         continue
                     if not raw:
                         raise ConnectionError("Streamer.bot closed the WebSocket")
                     packet = self._decode_packet(raw)
                     if isinstance(packet, dict):
-                        self._dispatch_packet(packet)
+                        self._dispatch_packet(packet, expected_generation=session_generation)
             except Exception as exc:
                 self.connected.clear()
                 if not self.stop_event.is_set():
