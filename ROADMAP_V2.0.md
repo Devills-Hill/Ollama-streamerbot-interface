@@ -1,3 +1,7 @@
+- 2026-12-27 — Hype Train numeric bounds parity
+- Aligned runtime thresholds and incoming level/total/contribution values with the 10-billion schema ceiling, and bounded contribution arrays to 1,000 entries. Added focused regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Shared Chat participant bounds parity
 - Aligned runtime minimum-participant validation with the schema's 1–10-million range and require a bounded participant list when that filter is active. Added regression tests.
 - Tests added but not executed.
