@@ -189,7 +189,11 @@ class NativeActionService:
         )
         if membership_group_members is not None and not callable(membership_group_members):
             raise ValueError("Membership group member resolver must be callable.")
-        self.membership_group_members = membership_group_members
+        self.membership_group_members = (
+            membership_group_members
+            if membership_group_members is not None
+            else self._resolve_membership_group_members
+        )
         if file_root is not None and not isinstance(file_root, Path):
             raise ValueError("Native action file root must be a pathlib Path.")
         self.file_root = file_root.resolve(strict=False) if file_root is not None else None
@@ -3806,6 +3810,14 @@ class NativeActionService:
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
+
+    def _resolve_membership_group_members(self, group_id: str) -> list[dict[str, Any]]:
+        """Return a detached, bounded inventory from the application-owned group store."""
+        snapshot = self.membership_group_store.snapshot()
+        for group in snapshot["groups"]:
+            if group["id"] == group_id:
+                return group["members"]
+        raise KeyError("Membership group was not found.")
 
     def _resolve_membership_group_condition(
         self, group_id: str, arguments: Mapping[str, Any],
