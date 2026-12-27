@@ -4690,3 +4690,36 @@ class TwitchModerationCanonicalEventFilterTests(unittest.TestCase):
             with self.subTest(trigger_type=trigger_type):
                 self.assertEqual(len(NativeActionTriggerRouter().route(
                     event, [action("canonical", trigger_type, config=config)])), 1)
+
+
+class TwitchWarningFilterRegressionTests(unittest.TestCase):
+    def _event(self, *, message="please stop", reason="Repeated harassment"):
+        return NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.warning.send",
+            channel_id="broadcaster-1", actor_id="moderator-1",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="warning-filter-regression",
+            data={"user_id": "viewer-1", "user_login": "viewer",
+                  "message": message, "reason": reason},
+        )
+
+    def test_warning_message_and_reason_filters_are_independent(self):
+        router = NativeActionTriggerRouter()
+        trigger = {"type": "channel.warning", "enabled": True, "config": {
+            "message_contains": "please", "reason_contains": "harassment",
+        }}
+        self.assertTrue(router._matches(trigger, self._event()))
+        self.assertFalse(router._matches(trigger, self._event(message="different text")))
+        self.assertFalse(router._matches(trigger, self._event(reason="unrelated reason")))
+
+    def test_warning_message_filter_accepts_nested_message_text(self):
+        router = NativeActionTriggerRouter()
+        event = self._event()
+        event = NormalizedEvent(
+            provider=event.provider, platform=event.platform, event_type=event.event_type,
+            channel_id=event.channel_id, actor_id=event.actor_id,
+            occurred_at=event.occurred_at, delivery_id="warning-nested-message",
+            data={"user_id": "viewer-1", "user_login": "viewer",
+                  "message": {"text": "Please stop"}, "reason": "Repeated harassment"},
+        )
+        self.assertTrue(router._matches({"type": "channel.warning", "enabled": True,
+            "config": {"message_contains": "please"}}, event))
