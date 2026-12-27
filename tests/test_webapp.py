@@ -1082,6 +1082,8 @@ class WebSettingsTests(unittest.TestCase):
         inventory = {item["key"]: item for item in webapp.settings_inventory()}
         self.assertEqual(inventory["twitch_command_prefix"]["apply_mode"], "next_event")
         self.assertIn("saved punctuation prefix", inventory["twitch_command_prefix"]["apply_description"])
+        self.assertEqual(inventory["twitch_command_prefix"]["category"], "Twitch integration")
+        self.assertEqual(inventory["twitch_command_prefix"]["label"], "Twitch chat-command prefix")
 
     def test_twitch_command_prefix_dashboard_loads_and_saves_with_connection_editor(self):
         root = Path(__file__).resolve().parents[1] / "web"
