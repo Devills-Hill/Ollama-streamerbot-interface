@@ -22,6 +22,22 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
             }])
             self.assertEqual(store.snapshot()["revision"], 1)
 
+    def test_creation_tracking_rejects_terminal_or_unknown_statuses_without_claiming_delivery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            base = dict(
+                broadcaster_id="123", redemption_id="r-creation",
+                reward_id="456", delivery_id="creation-status-test",
+                created_at="2026-12-26T12:00:00Z",
+            )
+            for status in ("fulfilled", "canceled", "unknown", "UNFULFILLED", ""):
+                with self.subTest(status=status):
+                    with self.assertRaises(ValueError):
+                        store.record_creation(**base, status=status)
+                    self.assertFalse(store.has_delivery(base["delivery_id"]))
+                    self.assertEqual(store.get("123", "r-creation"), None)
+            self.assertEqual(store.record_creation(**base, status="unfulfilled"), "recorded")
+
     def test_status_update_survives_restart_and_duplicate_delivery_is_ignored(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "redemptions.json"
