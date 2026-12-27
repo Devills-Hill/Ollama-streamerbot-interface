@@ -450,6 +450,29 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_index_of_returns_first_structural_match_or_minus_one(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [{"a": 1, "b": 2}, 7, {"b": 2, "a": 1}]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("index", "core.json.array-index-of", {
+                "source_name": "items", "target_name": "itemIndex", "value": {"b": 2, "a": 1},
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("itemIndex").value, 0)
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "itemIndex",
+            "index": 0, "found": True, "searched": True,
+        })
+        missing = ActionExecutionEngine(registry).execute(action([
+            step("missing", "core.json.array-index-of", {
+                "source_name": "items", "target_name": "missingIndex", "value": "absent",
+            }),
+        ]), context=context)
+        self.assertEqual(missing.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.lookup("missingIndex").value, -1)
+
     def test_core_json_array_count_counts_structural_matches(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
