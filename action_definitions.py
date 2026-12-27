@@ -1260,7 +1260,7 @@ def validate_action_definition(value: Any) -> dict[str, Any]:
             raise ValueError("A trigger contains unsupported fields.")
         trigger_id = _validate_id(trigger.get("id"), "Trigger id")
         trigger_type = trigger.get("type")
-        if trigger_type not in _ALLOWED_TRIGGER_TYPES:
+        if not isinstance(trigger_type, str) or trigger_type not in _ALLOWED_TRIGGER_TYPES:
             raise ValueError("Unsupported trigger type.")
         if trigger_id.casefold() in seen_trigger_ids:
             raise ValueError("Trigger ids must be unique within an action.")
