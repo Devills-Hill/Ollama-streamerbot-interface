@@ -6959,6 +6959,12 @@ void initialiseDashboardAccess();
        make("p","Leave broadcaster ID blank to use the channel context supplied by the triggering event. Output fields are grouped under the selected variable prefix."));
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),variable_name:output.value.trim()||defaults[step.type]});
 
+
+     }else if(step.type==="twitch.clip.create"){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional broadcaster ID";
+      const delay=make("input");delay.type="checkbox";delay.checked=step.config.has_delay===true;
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Add short delay"),delay,make("p","Creates one clip from the broadcaster's current live stream. Requires the matching broadcaster grant with clips:edit. A timeout or unreadable acknowledgement may still have created a clip; check Twitch Clips before retrying."));
+      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),has_delay:delay.checked});
      }else if(step.type==="twitch.channel.set_category"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional broadcaster ID";
       const game=make("input");game.maxLength=100;game.value=step.config.game||"";game.placeholder="Exact Twitch category name or canonical game ID";
@@ -7997,6 +8003,7 @@ void initialiseDashboardAccess();
  byId("actions-add-trigger").addEventListener("click",()=>{const a=selected();if(!a)return;a.triggers.push({id:"trigger-"+crypto.randomUUID().replaceAll("-","").slice(0,16),type:byId("actions-trigger-type").value,enabled:true,config:{}});markDirty();renderDetail()});
  const subactionHelp={
   "twitch.user.profile":{purpose:"Looks up one Twitch account using the public Helix Get Users endpoint.",settings:"Enter a Twitch login in Step value. The profile object and ID, login, display name, broadcaster type, description, profile/offline image URLs and creation timestamp are written under the twitchUser variable prefix.",requirements:"Requires Native Twitch viewer lookup to be enabled and valid application credentials. This is a read-only network lookup; it is not available in offline-safe actions. Email and deprecated view counts are never requested."},
+  "twitch.clip.create":{purpose:"Creates a clip from the authenticated broadcaster live stream using Twitch Helix.",settings:"Optionally set broadcaster ID; otherwise the triggering channel_id or broadcaster_id argument is used. Optional short delay is supported. Publishes twitchClipCreated and twitchClipOutcomeUnknown.",requirements:"Requires the matching broadcaster OAuth grant with clips:edit. Clip creation is not automatically retried; check Twitch Clips after an ambiguous outcome."},
   "twitch.channel.set_category":{purpose:"Sets the authenticated broadcaster category using an exact Twitch game name or canonical game ID. Missing and ambiguous names are rejected.",settings:"Enter a category name or canonical game ID. Optionally set a broadcaster ID; otherwise the triggering channel_id or broadcaster_id argument is used. Publishes twitchChannelCategoryUpdated and twitchChannelCategoryOutcomeUnknown.",requirements:"Requires the connected broadcaster OAuth grant for the same channel with channel:manage:broadcast."},
   "twitch.channel.set_title":{purpose:"Sets the authenticated broadcaster's Twitch channel title using Helix Modify Channel Information.",settings:"Enter the new title (1-140 characters). Optionally set a broadcaster ID; otherwise the triggering channel_id or broadcaster_id argument is used. Publishes twitchChannelTitleUpdated and twitchChannelTitleOutcomeUnknown.",requirements:"Requires the connected broadcaster OAuth grant for the same channel with channel:manage:broadcast. A timeout or server error is an unknown outcome and is never automatically retried; verify Twitch before rerunning."},
   "twitch.channel.info":{purpose:"Looks up public metadata for a Twitch channel using Helix Get Channel Information.",settings:"Optionally enter a numeric broadcaster ID in Step value; otherwise the action uses the broadcaster_id or channel_id execution argument. The channel object and broadcaster, language, category, title, delay, tags and content-classification labels are written under the twitchChannel variable prefix.",requirements:"Requires Native Twitch viewer lookup to be enabled and valid application credentials. This is a read-only network lookup; it is not available in offline-safe actions and does not expose private account data."},
@@ -8109,6 +8116,7 @@ void initialiseDashboardAccess();
   else if(type==="twitch.channel.info")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchChannel"};
   else if(type==="twitch.channel.set_title")config={title:value||"New stream title"};
   else if(type==="twitch.channel.set_category")config={game:value||"Just Chatting"};
+  else if(type==="twitch.clip.create")config={has_delay:false};
   else if(type==="twitch.channel.viewer_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchViewer"};
   else if(type==="twitch.channel.subscriber_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchSubscribers"};
   else if(type==="twitch.channel.follower_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchFollowers"};
