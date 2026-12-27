@@ -829,6 +829,8 @@ MODERATOR_ROLE_EVENT_TYPES = {"channel.moderator.add", "channel.moderator.remove
 MODERATOR_ROLE_EVENT_VERSION = "1"
 VIP_EVENT_TYPES = {"channel.vip.add", "channel.vip.remove"}
 VIP_EVENT_VERSION = "1"
+SHIELD_MODE_EVENT_TYPES = {"channel.shield_mode.begin", "channel.shield_mode.end"}
+SHIELD_MODE_EVENT_VERSION = "1"
 
 
 def normalize_chat_settings_update_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -896,6 +898,39 @@ def normalize_moderator_role_notification(frame: dict[str, Any], *, broadcaster_
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=data["user_id"],
         occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
+
+
+
+def normalize_shield_mode_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification" or event_type not in SHIELD_MODE_EVENT_TYPES
+            or metadata.get("subscription_version") != SHIELD_MODE_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported Shield Mode event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "Shield Mode event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub Shield Mode notification is for a different broadcaster.")
+    data = {"broadcaster_user_id": broadcaster_user_id}
+    for key in ("broadcaster_user_login", "broadcaster_user_name",
+                "moderator_user_login", "moderator_user_name"):
+        if not _safe_eventsub_text(event.get(key), maximum=256):
+            raise TwitchEventSubError("EventSub Shield Mode participant details are invalid.")
+        data[key] = event[key]
+    if not _safe_twitch_user_id(event.get("moderator_user_id")):
+        raise TwitchEventSubError("EventSub Shield Mode moderator identity is invalid.")
+    data["moderator_user_id"] = event["moderator_user_id"]
+    timestamp_key = "started_at" if event_type.endswith(".begin") else "ended_at"
+    occurred_at = _validated_eventsub_timestamp(event.get(timestamp_key))
+    data[timestamp_key] = occurred_at
+    data["active"] = event_type.endswith(".begin")
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=data["moderator_user_id"], occurred_at=occurred_at,
+        delivery_id=delivery_id, data=data)
 
 
 def normalize_vip_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -2248,6 +2283,20 @@ class TwitchEventSubSubscriptionClient:
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
+    def subscribe_shield_mode(self, *, broadcaster_user_id: str, moderator_user_id: str,
+                              session_id: str) -> dict[str, dict[str, str]]:
+        if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(moderator_user_id)
+                or not _safe_eventsub_text(session_id, maximum=256)):
+            raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+        results = {}
+        for event_type in sorted(SHIELD_MODE_EVENT_TYPES):
+            body = {"type": event_type, "version": SHIELD_MODE_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
+                                  "moderator_user_id": moderator_user_id.strip()},
+                    "transport": {"method": "websocket", "session_id": session_id.strip()}}
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
+
     def subscribe_moderator_roles(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
         if not _safe_twitch_user_id(broadcaster_user_id) or not _safe_eventsub_text(session_id, maximum=256):
             raise ValueError("Verified Twitch broadcaster and session IDs are required.")
@@ -3501,6 +3550,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_stream_marker_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in SHOUTOUT_EVENT_TYPES:
                 event = normalize_shoutout_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in SHIELD_MODE_EVENT_TYPES:
+                event = normalize_shield_mode_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in VIP_EVENT_TYPES:
                 event = normalize_vip_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in MODERATOR_ROLE_EVENT_TYPES:
@@ -3592,7 +3643,7 @@ class TwitchEventSubWebSocketClient:
             if not isinstance(revoked_type, str) or revoked_type not in {
                 CHAT_MESSAGE_TYPE, CHAT_NOTIFICATION_TYPE, FOLLOW_EVENT_TYPE,
                 RAID_EVENT_TYPE, REWARD_REDEMPTION_TYPE, REWARD_REDEMPTION_UPDATE_TYPE, *BAN_EVENT_TYPES,
-                AD_BREAK_BEGIN_TYPE, *AUTOMOD_MESSAGE_EVENT_TYPES, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES, *SHARED_CHAT_EVENT_TYPES, *SHOUTOUT_EVENT_TYPES, *MODERATOR_ROLE_EVENT_TYPES, *VIP_EVENT_TYPES, CHAT_SETTINGS_UPDATE_TYPE, STREAM_MARKER_TYPE, CHANNEL_UPDATE_TYPE, *CHARITY_EVENT_TYPES, *GOAL_EVENT_TYPES, *PREDICTION_EVENT_TYPES, *POLL_EVENT_TYPES, CHEER_EVENT_TYPE, *HYPE_TRAIN_EVENT_TYPES,
+                AD_BREAK_BEGIN_TYPE, *AUTOMOD_MESSAGE_EVENT_TYPES, *SUBSCRIPTION_EVENT_TYPES, *STREAM_EVENT_TYPES, *SHARED_CHAT_EVENT_TYPES, *SHOUTOUT_EVENT_TYPES, *MODERATOR_ROLE_EVENT_TYPES, *VIP_EVENT_TYPES, *SHIELD_MODE_EVENT_TYPES, CHAT_SETTINGS_UPDATE_TYPE, STREAM_MARKER_TYPE, CHANNEL_UPDATE_TYPE, *CHARITY_EVENT_TYPES, *GOAL_EVENT_TYPES, *PREDICTION_EVENT_TYPES, *POLL_EVENT_TYPES, CHEER_EVENT_TYPE, *HYPE_TRAIN_EVENT_TYPES,
             }:
                 return
             raw_status = subscription.get("status", "revoked")
@@ -3612,6 +3663,7 @@ class TwitchEventSubWebSocketClient:
                 "ad_breaks" if revoked_type == AD_BREAK_BEGIN_TYPE else
                 "moderator_roles" if revoked_type in MODERATOR_ROLE_EVENT_TYPES else
                 "vips" if revoked_type in VIP_EVENT_TYPES else
+                "shield_mode" if revoked_type in SHIELD_MODE_EVENT_TYPES else
                 "chat_settings" if revoked_type == CHAT_SETTINGS_UPDATE_TYPE else
                 "shared_chat" if revoked_type in SHARED_CHAT_EVENT_TYPES else
                 "shoutouts" if revoked_type in SHOUTOUT_EVENT_TYPES else
@@ -3674,7 +3726,7 @@ class TwitchEventSubWebSocketClient:
                 if family in {"reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "moderator_roles", "vips", "chat_settings", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train"}:
                     broadcaster_states = [
                         self.optional_subscription_status.get(name, {}).get("status")
-                        for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips")
+                        for name in ("reward_redemptions", "channel_subscriptions", "channel_updates", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode")
                     ]
                     self.broadcaster_subscriptions_status = (
                         "enabled" if all(item == "enabled" for item in broadcaster_states)
@@ -4211,7 +4263,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "channel_updates", "shoutouts", "shared_chat")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "cheers", "hype_train", "polls", "predictions", "goals", "charity", "stream_markers", "channel_updates", "shoutouts", "shared_chat")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
@@ -4530,7 +4582,7 @@ class TwitchEventSubWebSocketClient:
                             "events": events,
                         }
                         broadcaster_families = (
-                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
+                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "chat_settings", "moderator_roles", "vips", "shield_mode", "shared_chat", "shoutouts", "stream_markers", "channel_updates", "charity", "goals", "predictions", "polls", "cheers", "hype_train",
                         )
                         if name in broadcaster_families:
                             broadcaster_states = [
