@@ -1,3 +1,7 @@
+- 2026-12-27 — Shoutout viewer bounds parity
+- Enforced the persisted schema's 10-million viewer ceiling for both configured shoutout thresholds and incoming EventSub viewer counts; added runtime regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Charity amount bounds and schema cleanup
 - Removed an obsolete malformed no-op loop from grouped Twitch trigger validation and aligned charity runtime amount/minimum checks with the 10-billion schema ceiling.
 - Added schema regression coverage. Tests added but not executed.
