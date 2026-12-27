@@ -2240,3 +2240,7 @@
 
 ## 2026-12-27 — Keep Core JSON path cancellation checks concise
 - Removed a duplicated cancellation branch in Core Set Object Path; the existing pre-mutation cancellation boundary remains in place.
+
+## 2026-12-27 — Bound Core Array Append output
+- Core Array Append now enforces the same 16 KiB serialized JSON output limit as the other array transformation actions and fails before writing the destination.
+- Added a regression test confirming oversized append output leaves an existing destination unchanged.
