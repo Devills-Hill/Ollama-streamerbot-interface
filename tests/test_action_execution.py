@@ -602,6 +602,24 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             1.0, {"score": 2.0, "active": True}, {"score": 2, "active": 1},
         ])
 
+    def test_core_json_array_equality_rejects_excessive_nesting_without_crashing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        deeply_nested = []
+        current = deeply_nested
+        for _ in range(1100):
+            child = []
+            current.append(child)
+            current = child
+        context = ExecutionContext(variables={"items": [deeply_nested]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("contains", "core.json.array-contains", {
+                "source_name": "items", "target_name": "found", "value": "safe",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertFalse(context.lookup("found").found)
+
     def test_core_json_array_contains_uses_structural_json_equality(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
