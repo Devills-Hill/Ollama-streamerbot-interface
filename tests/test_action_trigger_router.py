@@ -3189,9 +3189,11 @@ class TwitchChatSettingsActionTriggerTests(unittest.TestCase):
             occurred_at="2026-12-27T02:00:00Z", delivery_id="settings-delivery",
             data={"broadcaster_user_id": "channel-1", "emote_mode": True, "follower_mode": False,
                   "follower_mode_duration_minutes": None, "slow_mode": True,
-                  "slow_mode_wait_time_seconds": 10, "subscriber_mode": False, "unique_chat_mode": True})
+                  "slow_mode_wait_time_seconds": 10, "subscriber_mode": False, "unique_chat_mode": True,
+                  "non_moderator_chat_delay": True, "non_moderator_chat_delay_duration_seconds": 6})
         definition = [action("settings", "channel.chat_settings", config={
-            "emote_mode": True, "slow_mode": True, "slow_mode_wait_time_seconds": 10})]
+            "emote_mode": True, "slow_mode": True, "slow_mode_wait_time_seconds": 10,
+            "non_moderator_chat_delay": True, "non_moderator_chat_delay_duration_seconds": 6})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["slow_mode_wait_time_seconds"] = 20
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
@@ -4570,3 +4572,24 @@ class TwitchChatSettingsActionContextTests(unittest.TestCase):
         self.assertNotIn("emoteMode", args)
         self.assertNotIn("slowModeWaitTimeSeconds", args)
         self.assertTrue(args["chatSettingsUpdated"])
+
+
+class TwitchChatSettingsDelayFilterTests(unittest.TestCase):
+    def test_non_moderator_delay_boolean_and_duration_filters_are_exact(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat_settings.update",
+            channel_id="channel-1", account_id="channel-1", occurred_at=None,
+            delivery_id="chat-delay-filter",
+            data={"non_moderator_chat_delay": True,
+                  "non_moderator_chat_delay_duration_seconds": 6},
+        )
+        router = NativeActionTriggerRouter()
+        definition = [action("delay", "channel.chat_settings", config={
+            "non_moderator_chat_delay": True,
+            "non_moderator_chat_delay_duration_seconds": 6,
+        })]
+        self.assertEqual(len(router.route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["non_moderator_chat_delay_duration_seconds"] = 8
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+        definition[0]["triggers"][0]["config"] = {"non_moderator_chat_delay": False}
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
