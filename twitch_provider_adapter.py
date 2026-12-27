@@ -364,8 +364,28 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in SHARED_CHAT_EVENT_TYPES:
         data = dict(event.data)
-        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("session_id"), str):
-            raise ValueError("Normalized Twitch shared chat event is incomplete.")
+        required = ("broadcaster_user_login", "broadcaster_user_name", "host_broadcaster_user_id",
+                    "host_broadcaster_user_login", "host_broadcaster_user_name", "session_id")
+        if (data.get("broadcaster_user_id") != event.channel_id
+                or any(not isinstance(data.get(key), str) or not data[key].strip() for key in required)):
+            raise ValueError("Normalized Twitch shared chat event has incomplete channel or session identity.")
+        if event.event_type in {"channel.shared_chat.begin", "channel.shared_chat.update"}:
+            participants = data.get("participants")
+            if not isinstance(participants, list) or not participants or len(participants) > 100:
+                raise ValueError("Normalized Twitch shared chat participants are invalid.")
+            participant_ids = set()
+            for participant in participants:
+                if not isinstance(participant, dict):
+                    raise ValueError("Normalized Twitch shared chat participant identity is invalid.")
+                participant_id = participant.get("broadcaster_user_id")
+                if (not isinstance(participant_id, str) or not participant_id.strip()
+                        or participant_id in participant_ids
+                        or any(not isinstance(participant.get(key), str) or not participant[key].strip()
+                               for key in ("broadcaster_user_login", "broadcaster_user_name"))):
+                    raise ValueError("Normalized Twitch shared chat participant identity is invalid.")
+                participant_ids.add(participant_id)
+            if not {data["broadcaster_user_id"], data["host_broadcaster_user_id"]}.issubset(participant_ids):
+                raise ValueError("Normalized Twitch shared chat participants omit the broadcaster or host.")
         return {"timestamp": event.occurred_at, "source": "Twitch", "type": "SharedChat",
                 "delivery_id": event.delivery_id,
                 "data": {"event_type": event.event_type.rsplit(".", 1)[-1], **data,

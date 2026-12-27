@@ -190,6 +190,40 @@ class NativeTwitchStreamMarkerMappingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self.make_event(position_seconds=True))
 
+class NativeTwitchSharedChatRuntimeValidationTests(unittest.TestCase):
+    def make_event(self, event_type="channel.shared_chat.begin", **overrides):
+        data = {"broadcaster_user_id": "channel-1", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "host_broadcaster_user_id": "host-1",
+            "host_broadcaster_user_login": "host", "host_broadcaster_user_name": "Host",
+            "session_id": "session-1", "participants": [
+                {"broadcaster_user_id": "channel-1", "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer"},
+                {"broadcaster_user_id": "host-1", "broadcaster_user_login": "host", "broadcaster_user_name": "Host"}]}
+        data.update(overrides)
+        return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+            channel_id="channel-1", account_id="channel-1", delivery_id="shared-chat-1", data=data)
+
+    def test_shared_chat_begin_maps_complete_channel_and_participant_identity(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event())
+        self.assertEqual(mapped["type"], "SharedChat")
+        self.assertEqual(mapped["data"]["session_id"], "session-1")
+        self.assertEqual(len(mapped["data"]["participants"]), 2)
+
+    def test_shared_chat_rejects_missing_host_identity_and_blank_session(self):
+        for overrides in ({"host_broadcaster_user_login": ""}, {"session_id": "  "}):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(**overrides))
+
+    def test_shared_chat_rejects_duplicate_or_incomplete_participants(self):
+        duplicate = {"broadcaster_user_id": "channel-1", "broadcaster_user_login": "other", "broadcaster_user_name": "Other"}
+        for participants in ([duplicate, duplicate], [{"broadcaster_user_id": "channel-1"}]):
+            with self.subTest(participants=participants), self.assertRaises(ValueError):
+                normalized_twitch_event_to_runtime(self.make_event(participants=participants))
+
+    def test_shared_chat_end_does_not_require_participant_snapshot(self):
+        mapped = normalized_twitch_event_to_runtime(self.make_event("channel.shared_chat.end", participants=None))
+        self.assertEqual(mapped["data"]["event_type"], "end")
+
+
 class NativeTwitchProviderAdapterTests(unittest.TestCase):
     def make_adapter(self, root, socket=None, oauth=None, sender=None, callback=None, broadcaster_user_id="channel-1"):
         credentials = Path(root) / "twitch-app-credentials.json"

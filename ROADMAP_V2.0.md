@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate native Twitch Shared Chat runtime payloads
+- Runtime mapping now enforces complete broadcaster/host/session identity and validates participant snapshots for begin/update events, including uniqueness and broadcaster/host membership. Added focused valid, malformed and end-event regressions; tests added, not executed.
+
 ## 2026-12-27 — Validate native Twitch warning event identities
 - Runtime mapping now requires complete broadcaster and target identity for warning events, moderator identity and warning details for sends, and adds focused positive/malformed payload regressions. Tests added, not executed.
 
