@@ -816,3 +816,6 @@
 
 ## 2026-12-27 — Guard Twitch OAuth grant boundaries
 - Added regression coverage ensuring every native broadcaster/moderator action permission is requested by the correct OAuth identity, mandatory broadcaster grants remain included, and the two grants do not leak scopes into one another. Tests added; execution pending.
+
+## 2026-12-27 — Harden Twitch chat-mode input validation
+- Chat-mode transport now rejects non-string mode values before dictionary membership checks, preventing malformed direct/provider calls from raising TypeError instead of returning a classified rejection. Added list/dict regression cases. Tests added; execution pending.

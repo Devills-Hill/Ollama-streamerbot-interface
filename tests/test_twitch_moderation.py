@@ -698,6 +698,8 @@ class TwitchChatModeTransportTests(unittest.TestCase):
 
     def test_chat_modes_validate_scope_and_duration(self):
         self.assertEqual(self.client.set_chat_mode("unknown", True).status, "rejected")
+        self.assertEqual(self.client.set_chat_mode([], True).status, "rejected")
+        self.assertEqual(self.client.set_chat_mode({}, True).status, "rejected")
         self.assertEqual(self.client.set_chat_mode("follower", True, -1).status, "rejected")
         self.assertEqual(self.client.set_chat_mode("follower", True, 129601).status, "rejected")
         for invalid_delay in (0, 3, 7, True, "4"):
