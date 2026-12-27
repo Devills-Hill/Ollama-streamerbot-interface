@@ -1,3 +1,6 @@
+## 2026-12-27 — Harden shared Twitch identity boundary
+- The shared identity matcher now explicitly rejects non-Twitch provider events. Removed redundant permissive raid identity pre-validation; strict checks are centralized in the matcher. Added a provider-boundary regression test. Tests not executed.
+
 ## 2026-12-27 — Consolidate Twitch identity matching
 - Replaced duplicated cheer, follow and chat-moderation identity checks with the shared Twitch identity filter helper. Existing regression tests cover mixed-case logins and malformed IDs/logins. Tests not executed.
 

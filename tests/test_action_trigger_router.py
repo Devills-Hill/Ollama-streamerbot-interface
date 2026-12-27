@@ -2968,6 +2968,18 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
                     "channel.raid", config=invalid)]), [])
 
 
+    def test_shared_twitch_identity_helper_rejects_non_twitch_provider(self):
+        event = NormalizedEvent(provider="discord", platform="discord",
+            event_type="channel.subscription", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="non-twitch-identity",
+            data={"user_id": "200", "user_login": "SomeSubscriber", "tier": "1000"})
+        self.assertEqual(NativeActionTriggerRouter().route(event, [
+            action("reject", "channel.subscription",
+                   config={"user_id": "200", "user_login": "somesubscriber"})
+        ]), [])
+
+
 class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
     def test_follow_login_filter_matches_case_insensitively(self):
         event = NormalizedEvent(

@@ -191,6 +191,8 @@ def _is_twitch_user_id(value: Any) -> bool:
 def _matches_twitch_identity_filter(config: Mapping[str, Any], event: NormalizedEvent,
                                     id_key: str, login_key: str) -> bool:
     """Validate Twitch identity filters and compare login names case-insensitively."""
+    if event.provider != "twitch":
+        return False
     if id_key in config and (
             not _is_twitch_user_id(config[id_key])
             or event.data.get(id_key) != config[id_key]):
@@ -523,25 +525,6 @@ class NativeActionTriggerRouter:
                     if (not isinstance(needle, str) or not needle or len(needle) > 500
                             or not isinstance(actual, str) or needle.casefold() not in actual.casefold()):
                         return False
-        if trigger.get("type") == "channel.raid" and "source_channel_id" in config:
-            source_channel_id = config["source_channel_id"]
-            if (not isinstance(source_channel_id, str) or not source_channel_id
-                    or len(source_channel_id) > 256
-                    or any(ord(char) < 32 or ord(char) == 127 for char in source_channel_id)):
-                return False
-        if trigger.get("type") == "channel.raid" and "source_channel_login" in config:
-            source_channel_login = config["source_channel_login"]
-            if (not isinstance(source_channel_login, str) or not source_channel_login
-                    or len(source_channel_login) > 256
-                    or any(ord(char) < 32 or ord(char) == 127 for char in source_channel_login)):
-                return False
-        if trigger.get("type") == "channel.raid":
-            for key in ("target_channel_id", "target_channel_login"):
-                if key in config and (
-                        not isinstance(config[key], str) or not config[key]
-                        or len(config[key]) > 256
-                        or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
-                    return False
         if trigger.get("type") in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             for key in ("reward_id", "reward_title", "status", "user_input_contains",
                         "user_input_equals", "user_input_starts_with", "user_input_ends_with",
@@ -884,7 +867,6 @@ class NativeActionTriggerRouter:
                 if index >= argument_count or argument_tokens[index].casefold() != config["argument_equals"].casefold():
                     return False
         if trigger.get("type") == "channel.raid":
-            source_id = event.data.get("from_broadcaster_user_id")
             viewers = event.data.get("viewers")
             if not _matches_twitch_identity_filter(
                     config, event, "source_channel_id", "source_channel_login"):
