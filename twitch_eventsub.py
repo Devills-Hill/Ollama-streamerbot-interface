@@ -1048,39 +1048,32 @@ def normalize_stream_lifecycle_notification(frame: dict[str, Any], *,
         raise TwitchEventSubError("EventSub stream notification is for a different broadcaster.")
     login = event.get("broadcaster_user_login")
     display = event.get("broadcaster_user_name")
-    # Twitch's stream.online/offline event schemas require the stream identity,
-    # broadcaster profile and original stream start timestamp. Do not silently
-    # downgrade malformed required fields into a partially populated event:
-    # trigger consumers must see either the documented contract or no event.
     stream_id = event.get("id")
-    stream_type = event.get("type")
-    timestamp = event.get("started_at")
-    if (not isinstance(stream_id, str) or not stream_id.strip() or len(stream_id) > 256
-            or not isinstance(stream_type, str) or not stream_type.strip() or len(stream_type) > 64
-            or not isinstance(login, str) or not login.strip() or len(login) > 256
-            or not isinstance(display, str) or not display.strip() or len(display) > 256
-            or not isinstance(timestamp, str) or not timestamp.strip() or len(timestamp) > 80):
-        raise TwitchEventSubError("EventSub stream identity or metadata is incomplete.")
-    if any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF
-           for value in (stream_id, stream_type, login, display, timestamp)
-           for char in value):
-        raise TwitchEventSubError("EventSub stream metadata contains invalid characters.")
-    # started_at is the original stream start instant, not the EventSub
-    # envelope delivery time. Require a real timezone-aware timestamp before
-    # exposing it to trigger actions as startedAt.
-    try:
-        parsed_started_at = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-    except ValueError:
-        raise TwitchEventSubError("EventSub stream start timestamp is invalid.") from None
-    if parsed_started_at.tzinfo is None or parsed_started_at.utcoffset() is None:
-        raise TwitchEventSubError("EventSub stream start timestamp must include a timezone.")
+    if (not _safe_eventsub_text(stream_id, maximum=256)
+            or not _safe_eventsub_text(login, maximum=256)
+            or not _safe_eventsub_text(display, maximum=256)):
+        raise TwitchEventSubError("EventSub stream identity or broadcaster metadata is incomplete.")
+    data = {"broadcaster_user_id": broadcaster_user_id,
+            "broadcaster_user_login": login, "broadcaster_user_name": display,
+            "stream_id": stream_id}
+    if event_type == STREAM_ONLINE_TYPE:
+        stream_type = event.get("type")
+        if not isinstance(stream_type, str) or stream_type not in {
+                "live", "playlist", "watch_party", "premiere", "rerun"}:
+            raise TwitchEventSubError("EventSub stream type is invalid.")
+        started_at = _validated_eventsub_timestamp(event.get("started_at"), "stream start")
+        data.update({"stream_type": stream_type, "started_at": started_at})
+        occurred_at = started_at
+    else:
+        # stream.offline has no started_at or stream type fields. Its v1
+        # payload contains the stream id and broadcaster identity only.
+        occurred_at = _validated_eventsub_timestamp(
+            metadata.get("message_timestamp"), "stream offline delivery",
+        )
     return NormalizedEvent(
         provider="twitch", platform="twitch", event_type=event_type,
-        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None, occurred_at=timestamp,
-        delivery_id=delivery_id,
-        data={"broadcaster_user_id": broadcaster_user_id,
-              "broadcaster_user_login": login, "broadcaster_user_name": display,
-              "stream_id": stream_id, "stream_type": stream_type, "started_at": timestamp},
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
+        occurred_at=occurred_at, delivery_id=delivery_id, data=data,
     )
 
 
