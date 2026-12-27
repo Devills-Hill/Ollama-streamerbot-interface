@@ -90,7 +90,13 @@ class MembershipGroupStore:
             self._commit(s,expected_revision)
             return {"id":gid,"name":name,"member_count":0,"revision":self._state["revision"]}
 
-    def add_member(self,group_id,*,provider,platform,account_id,user_id,login=None,display_name=None,expected_revision=None):
+    def add_member(self,group_id,member=None,*,provider=None,platform=None,account_id=None,user_id=None,login=None,display_name=None,expected_revision=None):
+        if member is not None:
+            if not isinstance(member,dict) or set(member)-{"provider","platform","account_id","user_id","login","display_name"}:
+                raise ValueError("membership member must be a provider-qualified identity")
+            provider=member.get("provider"); platform=member.get("platform")
+            account_id=member.get("account_id"); user_id=member.get("user_id")
+            login=member.get("login"); display_name=member.get("display_name")
         ident=_identity(provider,platform,account_id,user_id); key=":".join(ident)
         labels={f:(_value(v,f) if v is not None else None) for f,v in (("login",login),("display_name",display_name))}
         with self._lock:
@@ -101,7 +107,12 @@ class MembershipGroupStore:
             g["members"][key]={"identity_key":key,"provider":ident[0],"platform":ident[1],"account_id":ident[2],"user_id":ident[3],**labels}
             self._commit(s,expected_revision); return "added"
 
-    def remove_member(self,group_id,*,provider,platform,account_id,user_id,expected_revision=None):
+    def remove_member(self,group_id,member=None,*,provider=None,platform=None,account_id=None,user_id=None,expected_revision=None):
+        if member is not None:
+            if not isinstance(member,dict) or set(member)-{"provider","platform","account_id","user_id"}:
+                raise ValueError("membership member must be a provider-qualified identity")
+            provider=member.get("provider"); platform=member.get("platform")
+            account_id=member.get("account_id"); user_id=member.get("user_id")
         key=":".join(_identity(provider,platform,account_id,user_id))
         with self._lock:
             s=self.snapshot(); g=s["groups"].get(group_id)
@@ -109,7 +120,12 @@ class MembershipGroupStore:
             if key not in g["members"]: return "not_found"
             del g["members"][key]; self._commit(s,expected_revision); return "removed"
 
-    def contains(self,group_id,*,provider,platform,account_id,user_id):
+    def contains(self,group_id,member=None,*,provider=None,platform=None,account_id=None,user_id=None):
+        if member is not None:
+            if not isinstance(member,dict) or set(member)-{"provider","platform","account_id","user_id"}:
+                raise ValueError("membership member must be a provider-qualified identity")
+            provider=member.get("provider"); platform=member.get("platform")
+            account_id=member.get("account_id"); user_id=member.get("user_id")
         key=":".join(_identity(provider,platform,account_id,user_id))
         with self._lock:
             g=self._state["groups"].get(group_id)
@@ -119,3 +135,32 @@ class MembershipGroupStore:
     def list_groups(self):
         with self._lock:
             return [{"id":gid,"name":g["name"],"member_count":len(g["members"])} for gid,g in sorted(self._state["groups"].items())]
+
+    def rename_group(self,group_id,name,*,expected_revision=None):
+        name=_value(name,"group name")
+        with self._lock:
+            s=self.snapshot(); group=s["groups"].get(group_id)
+            if group is None: raise KeyError("membership group not found")
+            if any(gid!=group_id and item["name"].casefold()==name.casefold()
+                   for gid,item in s["groups"].items()):
+                raise ValueError("membership group name already exists")
+            if group["name"]==name:
+                return {"id":group_id,"name":name,"member_count":len(group["members"]),"revision":self._state["revision"]}
+            group["name"]=name; self._commit(s,expected_revision)
+            return {"id":group_id,"name":name,"member_count":len(group["members"]),"revision":self._state["revision"]}
+
+    def delete_group(self,group_id,*,expected_revision=None):
+        with self._lock:
+            s=self.snapshot()
+            if group_id not in s["groups"]: raise KeyError("membership group not found")
+            del s["groups"][group_id]; self._commit(s,expected_revision)
+            return True
+
+    def clear_members(self,group_id,*,expected_revision=None):
+        with self._lock:
+            s=self.snapshot(); group=s["groups"].get(group_id)
+            if group is None: raise KeyError("membership group not found")
+            removed=len(group["members"])
+            if removed:
+                group["members"]={}; self._commit(s,expected_revision)
+            return removed
