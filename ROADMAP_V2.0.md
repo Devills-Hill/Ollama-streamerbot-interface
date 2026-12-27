@@ -326,3 +326,7 @@
 
 ## 2026-12-27 — Enforce anonymous Twitch Cheer identity consistency
 - Anonymous Cheer EventSub notifications now reject any supplied user ID, login or display name rather than silently discarding partial identity data. Added focused malformed-envelope regressions; tests added, not executed.
+
+
+## 2026-12-27 — Enforce Twitch Hype Train progress bounds
+- Hype Train progress notifications now reject progress values above the current level goal, with a boundary regression test. Tests added, not executed.

@@ -703,6 +703,8 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
                 or isinstance(total, bool) or not isinstance(total, int) or not 0 <= total <= 100000000):
             raise TwitchEventSubError("Hype Train contribution is invalid.")
         clean.append({"user_id": user_id, "type": kind, "total": total})
+    if event_type == "channel.hype_train.progress" and data["progress"] > data["goal"]:
+        raise TwitchEventSubError("Hype Train progress cannot exceed its current goal.")
     data["top_contributions"] = clean
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
