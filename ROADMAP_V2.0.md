@@ -1,5 +1,5 @@
 ## 2026-12-27 — Apply points multipliers to Native Action awards
-- Individual `points.award` now uses an atomic PointsStore operation that combines the viewer multiplier with every matching platform-scoped points group multiplier before writing the ledger. Multipliers and balance mutation are read/committed under one lock; repeated operation IDs remain idempotent. Added tests for combined multipliers, platform isolation and idempotent retry; tests not executed.
+- Individual `points.award` now uses an atomic PointsStore operation that combines the viewer multiplier with every matching platform-scoped points group multiplier before writing the ledger. Multipliers and balance mutation are read/committed under one lock; repeated operation IDs remain idempotent. Added tests for combined multipliers, platform isolation, idempotent retry and per-recipient bulk awards; tests not executed. Membership-group `points.award_group` inherits the same per-user multiplier calculation through its atomic bulk award.
 
 ## 2026-12-27 — Verify account isolation for membership group awards
 - Added a regression proving that the default application-owned group inventory cannot award points when the invoking provider account differs from the group members' account; the points mutation is never called. Test added but not executed.
