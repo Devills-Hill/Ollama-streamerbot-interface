@@ -5557,7 +5557,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
 
     def list_twitch_custom_reward_redemptions(
-        self, broadcaster_id: str, reward_id: str, *, status: str = "UNFULFILLED",
+        self, broadcaster_id: str, reward_id: str, *, status: str | None = "UNFULFILLED",
         first: int = 50, after: str | None = None,
         redemption_id: str | None = None,
     ) -> dict[str, Any]:
@@ -5566,8 +5566,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or re.fullmatch(r"[0-9]{1,32}", broadcaster_id) is None
                 or not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
                 or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
-                or not isinstance(status, str)
-                or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                or (status is not None and (
+                    not isinstance(status, str)
+                    or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                ))
                 or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50
                 or (after is not None and (
                     not isinstance(after, str) or not after or len(after) > 512
