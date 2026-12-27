@@ -1498,6 +1498,13 @@ class NativeActionTriggerRouter:
         if event.event_type in {"channel.reward_redemption", "channel.reward_redemption_update"}:
             if event.provider != "twitch":
                 return False
+            # Twitch redemption update notifications must identify the
+            # redemption being reconciled; never route an anonymous update.
+            if event.event_type == "channel.reward_redemption_update":
+                redemption_id = event.data.get("redemption_id")
+                if (not isinstance(redemption_id, str)
+                        or not redemption_id.strip() or len(redemption_id) > 64):
+                    return False
             reward = event.data.get("reward")
             if not isinstance(reward, Mapping):
                 return False
