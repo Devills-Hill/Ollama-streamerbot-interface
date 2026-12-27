@@ -1,3 +1,7 @@
+- 2026-12-27 — Native Twitch follow, raid and cheer filters
+- Persisted trigger validation now supports follower and cheer user identity filters, plus raid source/target broadcaster IDs and logins alongside viewer thresholds.
+- Added accepted/rejected schema regression coverage; tests have not been executed in this remote-only session.
+
 - 2026-12-27 — Native Twitch ad, moderation and redemption schemas
 - Added persisted validation for ad-break duration/automation filters, ban/unban target and moderator identity/reason filters, and reward-redemption status, cost, identity and user-input filters.
 - Added accepted/rejected schema regression coverage. Tests have not been executed in this remote-only session.
