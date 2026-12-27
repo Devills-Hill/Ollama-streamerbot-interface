@@ -1,3 +1,6 @@
+## 2026-12-27 — Close membership condition operator fail-open path
+- Membership-group conditions now accept only `is_member` and `is_not_member` at execution time, regardless of editor/UI validation. This prevents `exists`/`not_exists` from converting a failed membership resolver lookup into a successful condition. Added regressions for resolver failure and unsupported operators; tests not executed.
+
 ## 2026-12-27 — Connect membership conditions to persisted groups
 - Native Action membership conditions now receive an application-owned default resolver backed by `MembershipGroupStore`. It requires the complete verified `actor_identity` contract and scopes membership checks by provider, platform, broadcaster/account and immutable actor ID. Explicitly injected resolvers remain supported. Added identity-scope and fail-closed regressions; tests not executed.
 
