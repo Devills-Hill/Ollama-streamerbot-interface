@@ -2875,7 +2875,9 @@ class NativeActionService:
                 if not isinstance(title, str) or not title.strip() or len(title.strip()) > 60:
                     raise ValueError("Poll title must contain 1-60 characters.")
                 if (not isinstance(choices, list) or not 2 <= len(choices) <= 5
-                        or any(not isinstance(choice, str) or not choice.strip() or len(choice.strip()) > 25 for choice in choices)
+                        or any(not isinstance(choice, str) or not choice.strip() or len(choice.strip()) > 25
+                               or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in choice)
+                               for choice in choices)
                         or len({choice.strip().casefold() for choice in choices}) != len(choices)):
                     raise ValueError("A poll requires 2-5 distinct choices of 1-25 characters.")
                 if isinstance(duration, bool) or not isinstance(duration, int) or not 15 <= duration <= 1800:

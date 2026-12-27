@@ -514,11 +514,11 @@ class TwitchHelixClient:
         ids = self._values([broadcaster_id], "user ID")
         if len(ids) != 1 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 60 or any(ord(c) < 32 or ord(c) == 127 for c in title):
+        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 60 or any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in title):
             raise ValueError("Poll title must contain 1-60 printable characters.")
         if (not isinstance(choices, list) or not 2 <= len(choices) <= 5
                 or any(not isinstance(c, str) or not c.strip() or len(c.strip()) > 25
-                       or any(ord(ch) < 32 or ord(ch) == 127 for ch in c) for c in choices)
+                       or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in c) for c in choices)
                 or len({c.strip().casefold() for c in choices}) != len(choices)):
             raise ValueError("A poll requires 2-5 distinct choices of 1-25 printable characters.")
         if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int) or not 15 <= duration_seconds <= 1800:
@@ -554,7 +554,10 @@ class TwitchHelixClient:
         poll_id = item.get("id")
         if (not isinstance(poll_id, str) or not poll_id or len(poll_id) > 128
                 or item.get("broadcaster_id") != ids[0] or item.get("title") != title.strip()
-                or not isinstance(item.get("choices"), list) or len(item["choices"]) != len(choices)):
+                or not isinstance(item.get("choices"), list) or len(item["choices"]) != len(choices)
+                or any(not isinstance(choice, dict) or choice.get("title") != expected
+                       for choice, expected in zip(item["choices"], choices))
+                or item.get("status", "ACTIVE") != "ACTIVE"):
             raise TwitchHelixMutationUnknownError("Twitch may have created the poll but returned invalid poll metadata.")
         return {"poll_id": poll_id, "broadcaster_id": ids[0], "title": title.strip(),
                 "status": item.get("status", "ACTIVE")}

@@ -541,7 +541,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             duration = config.get("duration_seconds", 60)
             if (not isinstance(choices, list) or not 2 <= len(choices) <= 5
                     or any(not isinstance(choice, str) or not choice.strip() or len(choice.strip()) > 25
-                           or any(ord(ch) < 32 or ord(ch) == 127 for ch in choice) for choice in choices)
+                           or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in choice) for choice in choices)
                     or len({choice.strip().casefold() for choice in choices}) != len(choices)):
                 raise ValueError("A Twitch poll requires 2-5 distinct choices of 1-25 printable characters.")
             if isinstance(duration, bool) or not isinstance(duration, int) or not 15 <= duration <= 1800:
