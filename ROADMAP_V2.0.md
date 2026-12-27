@@ -1,3 +1,7 @@
+## 2026-12-27 — Add Core Text Pad
+
+- Added `core.text.pad` to pad an invocation-scoped text variable on the left or right to a requested character width using one Unicode pad character. Width, source and encoded output are bounded; cancellation and validation happen before destination mutation. Registered the native action type. Focused tests not yet added or executed.
+
 ## 2026-12-27 — Add Core Text Ends With
 
 - Added `core.text.ends-with` for literal suffix checks with optional case-sensitive matching, writing a boolean into an execution variable. Inputs are bounded and invalid requests preserve the existing destination.
