@@ -260,7 +260,7 @@ class TwitchRedemptionStatusStore:
 
     def tracked(self, *, status: str | None = None) -> list[dict[str, str]]:
         """Return bounded minimal redemption identities for Helix reconciliation."""
-        if status is not None and status not in _STATUSES:
+        if status is not None and (type(status) is not str or status not in _STATUSES):
             raise ValueError("Unsupported redemption status filter.")
         with self._guard():
             data = self._read()
