@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize deeply nested recovery checkpoint JSON failures
+- Recovery anchor and checkpoint-history readers now translate parser recursion failures into the documented integrity error. Added focused regressions for both stores; tests not executed.
+
 ## 2026-12-27 — Normalize malformed dispatch history recovery failures
 - Dispatch history reads now convert invalid UTF-8, malformed JSON, and excessive nesting into a controlled validation failure, matching durable dedupe recovery behavior. Added focused regressions; tests not executed.
 
