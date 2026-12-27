@@ -239,6 +239,35 @@ class TwitchPermanentBanTransportTests(unittest.TestCase):
         self.assertEqual(result.status, "permanent_failure")
 
 
+    def test_unban_timeout_is_unknown_and_never_automatically_retried(self):
+        import requests
+        self.session.delete.side_effect = requests.Timeout("response timed out")
+        result = self.client.unban_user("3003")
+        self.assertEqual(result.status, "unknown")
+        self.session.delete.assert_called_once()
+        self.assertTrue(self.session.delete.call_args.kwargs["stream"])
+
+    def test_unban_connection_failure_is_unknown(self):
+        import requests
+        self.session.delete.side_effect = requests.ConnectionError("connection lost")
+        result = self.client.unban_user("3003")
+        self.assertEqual(result.status, "unknown")
+        self.session.delete.assert_called_once()
+
+    def test_unban_rejects_malformed_target_before_network_request(self):
+        for target in ("", "abc", "１２３", "3" * 33):
+            with self.subTest(target=target):
+                result = self.client.unban_user(target)
+                self.assertEqual(result.status, "rejected")
+        self.session.delete.assert_not_called()
+
+    def test_unban_rate_limit_is_retryable_but_not_retried_internally(self):
+        self.session.delete.return_value = FakeResponse(429)
+        result = self.client.unban_user("3003")
+        self.assertEqual(result.status, "retryable_failure")
+        self.session.delete.assert_called_once()
+
+
 class TwitchModerationStreamingBoundsTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
