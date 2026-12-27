@@ -1486,6 +1486,33 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter.list_custom_reward_redemptions_page.call_args_list[1].kwargs["after"],
                              "cursor-2")
 
+    def test_overflow_recovery_resumes_saved_cursor_and_clears_on_completion(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {"notifications": {
+                "pending_admission_overflow_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": 1},
+                "pending_admission_overflow_first_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+                "pending_admission_overflow_last_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+                "redemption_recovery_progress": {
+                    "456": {"cursor": "saved-cursor", "first_seen": now, "last_seen": now}},
+            }}
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""}])
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [], "next_cursor": None})
+
+            result = adapter.recover_overflowed_reward_redemptions()
+
+            self.assertEqual(result["reason"], "completed")
+            self.assertEqual(adapter.list_custom_reward_redemptions_page.call_args.kwargs["after"],
+                             "saved-cursor")
+            adapter._websocket.set_redemption_recovery_progress.assert_called_once_with("456", None)
+
     def test_overflow_recovery_reports_page_limit_as_partial(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root, broadcaster_user_id="123")
