@@ -799,6 +799,38 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.variables.lookup("score").value, 17)
         self.assertIs(context.variables.lookup("enabled").value, True)
 
+    def test_core_variable_random_generates_integer_and_fractional_values_in_range(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext()
+        result = ActionExecutionEngine(registry).execute(action([
+            step("random-int", "core.variables.random", {"name": "roll", "minimum": 2, "maximum": 5, "integer": True}),
+            step("random-float", "core.variables.random", {"name": "ratio", "minimum": 0.25, "maximum": 0.75}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertIn(context.variables.lookup("roll").value, (2, 3, 4, 5))
+        self.assertGreaterEqual(context.variables.lookup("ratio").value, 0.25)
+        self.assertLessEqual(context.variables.lookup("ratio").value, 0.75)
+
+    def test_core_variable_random_rejects_invalid_ranges_and_modes_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"roll": 42})
+        invalid_configs = (
+            {"name": "roll", "minimum": 5, "maximum": 2},
+            {"name": "roll", "minimum": True, "maximum": 5},
+            {"name": "roll", "minimum": 0, "maximum": 5, "integer": 1},
+            {"name": "roll", "minimum": 0.5, "maximum": 5, "integer": True},
+            {"name": "roll", "minimum": 0, "maximum": float("inf")},
+            {"name": "roll", "minimum": 0, "maximum": 5, "unexpected": True},
+        )
+        for config in invalid_configs:
+            result = ActionExecutionEngine(registry).execute(action([
+                step("random-invalid", "core.variables.random", config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+            self.assertEqual(context.variables.lookup("roll").value, 42)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
