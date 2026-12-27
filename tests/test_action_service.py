@@ -5235,3 +5235,58 @@ class NativeActionPermanentModerationContextTests(unittest.TestCase):
                 self.assertFalse(context.variables.lookup("twitchRedemptionUpdated").value)
             finally:
                 service.shutdown()
+
+
+class TwitchRedemptionUpdateTransportOutcomeTests(unittest.TestCase):
+    def test_connection_error_is_reported_as_unknown_without_retry(self):
+        from action_execution import ExecutionContext
+        calls = []
+        def update(*args):
+            calls.append(args)
+            raise ConnectionError("acknowledgement was lost")
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemption_update=update,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.update")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchRedemptionOutcomeUnknown").value)
+                self.assertFalse(context.variables.lookup("twitchRedemptionUpdated").value)
+                self.assertEqual(calls, [("123", "reward-1", "redemption-1", "FULFILLED")])
+            finally:
+                service.shutdown()
+
+    def test_definite_runtime_rejection_is_not_reported_as_unknown(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemption_update=lambda *args: (_ for _ in ()).throw(RuntimeError("rejected")),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.update")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertFalse(outcome.result["outcome_unknown"])
+                self.assertFalse(context.variables.lookup("twitchRedemptionOutcomeUnknown").value)
+                self.assertFalse(context.variables.lookup("twitchRedemptionUpdated").value)
+            finally:
+                service.shutdown()
