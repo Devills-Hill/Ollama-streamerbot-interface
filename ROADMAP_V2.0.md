@@ -1,3 +1,6 @@
+## 2026-12-27 — Align Native Action chat editor with active transport
+- The chat-send editor now advertises only Twitch, the platform the active native runtime can currently deliver to. It no longer offers YouTube/Kick choices that would fail at the runtime boundary. Existing saved definitions remain schema-compatible; no stored user configuration is rewritten. Added a dashboard editor contract test; not executed.
+
 ## 2026-12-27 — Require verified broadcaster identity for Native Action chat replies
 - Tightened `chat.reply`: the normalized Twitch chat event must now carry a non-empty `broadcaster_user_id` that exactly matches the trigger envelope's `channel_id`. Missing identity no longer passes as a verified reply target. Updated the positive executor fixture to use the complete provider/channel/event contract; focused tests added/adjusted, not executed.
 
