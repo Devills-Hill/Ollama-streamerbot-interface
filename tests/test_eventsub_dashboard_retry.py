@@ -17,6 +17,12 @@ class NativeEventSubDashboardRetryTests(unittest.TestCase):
         self.assertIn('button.disabled=true;if(button.id==="twitch-eventsub-retry-required")', self.source)
         self.assertIn("button.disabled=prior[index].disabled;button.textContent=prior[index].text", self.source)
 
+    def test_retained_delivery_recovery_is_available_and_single_request(self):
+        self.assertIn('id="twitch-eventsub-retry-deliveries" disabled>Retry retained deliveries</button>', self.html)
+        self.assertIn('api("/api/v1/twitch/eventsub/retry-deliveries"', self.source)
+        self.assertIn('addEventListener("click",retryNativeEventSubDeliveries)', self.source)
+        self.assertIn('notificationCount("pending_admissions")<1', self.source)
+
     def test_conflicts_are_reported_and_canonical_state_is_refreshed(self):
         self.assertIn('error.status===409?"Retry conflict: "', self.source)
         self.assertIn("try{await refreshRuntime()}catch(error)", self.source)
