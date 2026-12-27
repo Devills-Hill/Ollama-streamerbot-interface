@@ -7337,6 +7337,11 @@ void initialiseDashboardAccess();
       const value=make("textarea");value.rows=3;value.value=JSON.stringify(step.config.value??null,null,2);value.setAttribute("aria-label","JSON value to append");
       row.append(make("label","Source array variable"),sourceName,make("label","Store updated array in"),targetName,make("label","Value to append (valid JSON)"),value);
       readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value,value:JSON.parse(value.value)});
+     }else if(step.type==="core.json.array-unique"){
+      const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"items";sourceName.setAttribute("aria-label","Source array variable");
+      const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"uniqueItems";targetName.setAttribute("aria-label","Destination variable");
+      row.append(make("label","Source array"),sourceName,make("label","Store unique array in"),targetName);
+      readStepConfig=()=>({source_name:sourceName.value,target_name:targetName.value});
      }else if(step.type==="core.json.array-filter"){
       const sourceName=make("input");sourceName.maxLength=64;sourceName.value=step.config.source_name||"items";sourceName.setAttribute("aria-label","Source array variable");
       const targetName=make("input");targetName.maxLength=64;targetName.value=step.config.target_name||"filteredItems";targetName.setAttribute("aria-label","Destination variable");
@@ -7958,6 +7963,7 @@ void initialiseDashboardAccess();
   "core.json.get-path":{purpose:"Reads a nested value from an object or array stored in an execution variable.",settings:"Source variable, dot-separated object keys/array indexes, and destination variable.",requirements:"Array indexes are zero-based. Missing paths do not overwrite the destination; publishes found/value metadata."},
   "core.json.delete-path":{purpose:"Removes a nested object property or array item from a copied JSON value.",settings:"Source object/array variable, destination variable and dot-separated path.",requirements:"The path must identify an existing key or zero-based array index. Source remains unchanged; publishes deletion metadata."},
   "core.json.set-path":{purpose:"Sets a value at a nested path in a JSON object and stores the updated copy in a destination variable.",settings:"Source object variable, destination variable, dot-separated object path and JSON value.",requirements:"Creates missing intermediate object keys; parent segments must be objects. Source remains unchanged; publishes update metadata."},
+  "core.json.array-unique":{purpose:"Removes duplicate JSON values while preserving the first occurrence order.",settings:"Source array variable and destination variable.",requirements:"Uniqueness uses compact JSON serialization with sorted object keys. Source remains unchanged; output is limited to 16 KB."},
   "core.json.array-filter":{purpose:"Filters an array by exact JSON value equality into a destination array.",settings:"Source array variable, destination variable, JSON match value and whether to keep matching items.",requirements:"Matching uses compact JSON serialization with object keys sorted. Source remains unchanged; output is limited to 16 KB."},
   "core.json.array-sort":{purpose:"Sorts a JSON array of homogeneous strings or finite numbers into a destination variable.",settings:"Source array variable, destination variable and ascending or descending order.",requirements:"Mixed types, booleans, objects and non-finite numbers are rejected. Source remains unchanged."},
   "core.json.array-reverse":{purpose:"Creates a reversed copy of a JSON array in a destination variable.",settings:"Source array variable and destination variable.",requirements:"Source must be an array and output must not exceed 16 KB. Source remains unchanged."},
