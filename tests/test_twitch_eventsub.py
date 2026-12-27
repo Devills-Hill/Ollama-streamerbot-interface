@@ -4371,6 +4371,10 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(client._optional_retry_state[("moderation", "channel.unban")]["status"], "blocked")
         self.assertEqual(client.broadcaster_subscriptions_status, "partial")
         self.assertEqual(client.broadcaster_subscriptions_error, "TwitchEventSubAuthenticationError")
+        history = client.diagnostics()["optional_recovery_history"]
+        self.assertEqual(history[-1]["result"], "blocked")
+        self.assertEqual(history[-1]["reason"], "TwitchEventSubAuthenticationError")
+        self.assertEqual(history[-1]["event_type"], "channel.unban")
 
     def test_stale_optional_recovery_result_cannot_mutate_replacement_session(self):
         entered = threading.Event()
