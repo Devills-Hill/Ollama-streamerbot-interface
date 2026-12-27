@@ -1252,8 +1252,23 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             config["run_immediately"] = run_immediately
             if set(config) - {"action_id", "arguments", "run_immediately"}:
                 raise ValueError("Nested action contains unsupported configuration fields.")
-        if kind == "chat.send" or kind == "chat.reply":
-            _bounded_text(config.get("message"), "Chat message", 4000)
+        if kind in {"chat.send", "chat.reply"}:
+            message = _bounded_text(config.get("message"), "Chat message", 4000)
+            platform = config.get("platform", "twitch")
+            if not isinstance(platform, str) or platform.casefold() not in {"twitch", "youtube", "kick"}:
+                raise ValueError("Chat output platform is unsupported.")
+            platform = platform.casefold()
+            if platform == "twitch" and len(message) > 500:
+                raise ValueError("Twitch chat messages cannot exceed 500 characters.")
+            bot = config.get("bot", True)
+            fallback = config.get("allow_sender_fallback", False)
+            if not isinstance(bot, bool) or not isinstance(fallback, bool):
+                raise ValueError("Chat sender and fallback selections must be booleans.")
+            config.update({"platform": platform, "bot": bot, "allow_sender_fallback": fallback})
+            if kind == "chat.reply" and platform != "twitch":
+                raise ValueError("Native threaded replies are currently supported only on Twitch.")
+            if set(config) - {"message", "platform", "bot", "allow_sender_fallback"}:
+                raise ValueError("Chat sub-action contains unsupported configuration fields.")
         if kind == "group":
             random_selection = config.get("random", False)
             if not isinstance(random_selection, bool):
