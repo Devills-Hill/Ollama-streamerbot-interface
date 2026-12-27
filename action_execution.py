@@ -1781,7 +1781,42 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             "replacements": replacements_made}, has_result=True)
 
     registry.register("core.text.transform", transform_text)
+    def split_text(config: Mapping[str, Any], context: ExecutionContext,
+                   cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        required = {"source_name", "target_name", "delimiter", "max_parts"}
+        if not isinstance(config, Mapping) or set(config) != required:
+            return StepExecutionOutcome("Text Split configuration is invalid.")
+        source_name, target_name = config.get("source_name"), config.get("target_name")
+        delimiter, max_parts = config.get("delimiter"), config.get("max_parts")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if not isinstance(delimiter, str) or not delimiter or len(delimiter.encode("utf-8")) > 4096:
+            return StepExecutionOutcome("Delimiter must contain 1-4096 UTF-8 bytes.")
+        if isinstance(max_parts, bool) or not isinstance(max_parts, int) or not 1 <= max_parts <= 256:
+            return StepExecutionOutcome("Maximum parts must be an integer from 1 to 256.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, str):
+            return StepExecutionOutcome("Source variable must contain text.")
+        if len(source.value.encode("utf-8")) > 16_384:
+            return StepExecutionOutcome("Source text exceeds the supported size.")
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        try:
+            parts = source.value.split(delimiter, max_parts - 1)
+            encoded = json.dumps(parts, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            if len(encoded) > 16_384:
+                return StepExecutionOutcome("Split result exceeds the supported size.")
+            context.variables.set(target_name, parts)
+        except (TypeError, ValueError, UnicodeError):
+            return StepExecutionOutcome("Text Split could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "parts": len(parts)}, has_result=True)
+
     registry.register("core.text.replace", replace_text)
+    registry.register("core.text.split", split_text)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
