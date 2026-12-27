@@ -5663,3 +5663,59 @@ class TwitchWarningPayloadValidationRegressionTests(unittest.TestCase):
         self.assertTrue(matches_trigger(trigger, self._event(
             event_type="channel.warning.acknowledge",
             data={"acknowledged_at": "2026-12-27T12:00:00Z"})))
+
+
+class TwitchAutoModSuspiciousUserPayloadValidationRegressionTests(unittest.TestCase):
+    def _automod(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "target", "user_name": "Target",
+            "message": {"id": "message-1", "text": "held message"},
+            "held_at": "2026-12-27T12:00:00Z", "status": "approved"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.chat.user_message_update",
+            channel_id=channel_id, data=payload)
+
+    def test_automod_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.chat.message_moderation", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._automod(), channel_id="999"))
+
+    def test_automod_requires_message_identity_and_text(self):
+        trigger = {"type": "channel.chat.message_moderation", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._automod({"message": {"text": "missing id"}})))
+
+    def test_automod_rejects_invalid_held_timestamp(self):
+        trigger = {"type": "channel.chat.message_moderation", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._automod({"held_at": "yesterday"})))
+
+    def test_automod_accepts_valid_update(self):
+        trigger = {"type": "channel.chat.message_moderation", "config": {"status": "approved"}}
+        self.assertTrue(matches_trigger(trigger, self._automod()))
+
+    def _suspicious(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "target", "user_name": "Target",
+            "low_trust_status": "restricted", "types": ["manually_added"],
+            "shared_ban_channel_ids": ["300"], "message": {"text": "suspicious text"}}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.suspicious_user.message",
+            channel_id=channel_id, data=payload)
+
+    def test_suspicious_user_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.suspicious_user", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._suspicious(), channel_id="999"))
+
+    def test_suspicious_user_rejects_unknown_low_trust_status(self):
+        trigger = {"type": "channel.suspicious_user", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._suspicious({"low_trust_status": "unknown"})))
+
+    def test_suspicious_user_rejects_invalid_shared_ban_ids(self):
+        trigger = {"type": "channel.suspicious_user", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._suspicious({"shared_ban_channel_ids": ["bad"]})))
+
+    def test_suspicious_user_accepts_valid_payload(self):
+        trigger = {"type": "channel.suspicious_user", "config": {"classification": "manually_added"}}
+        self.assertTrue(matches_trigger(trigger, self._suspicious()))
