@@ -476,7 +476,7 @@ class TwitchHelixClient:
         if (len(ids) != 3 or re.fullmatch(r"[0-9]{1,32}", ids[0]) is None
                 or any(not value or len(value) > 128 for value in ids[1:])):
             raise ValueError("Valid broadcaster, reward and redemption IDs are required.")
-        if status not in {"FULFILLED", "CANCELED"}:
+        if not isinstance(status, str) or status not in {"FULFILLED", "CANCELED"}:
             raise ValueError("Redemption status must be FULFILLED or CANCELED.")
         if (not isinstance(access_token, str) or not access_token.strip()
                 or len(access_token) > 8192

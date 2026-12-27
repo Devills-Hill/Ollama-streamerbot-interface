@@ -1243,6 +1243,7 @@ class TwitchUserIdentityParserValidationTests(unittest.TestCase):
         for args in (
             ("abc", "reward-1", "redemption-1", "FULFILLED", "token"),
             ("123", "reward-1", "redemption-1", "PENDING", "token"),
+            ("123", "reward-1", "redemption-1", [], "token"),
             ("123", "reward-1", "redemption-1", "CANCELED", ""),
         ):
             with self.subTest(args=args):
