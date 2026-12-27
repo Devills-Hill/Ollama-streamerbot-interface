@@ -1,3 +1,6 @@
+## 2026-12-27 — Exercise membership conditions after Twitch trigger routing
+- Strengthened the dispatch integration regression: the captured Twitch follow context now executes a real Native Action membership condition with a child step against the persisted group, asserting successful engine completion. This verifies event identity propagation, resolver wiring and condition-engine evaluation as one path; tests not executed.
+
 ## 2026-12-27 — Verify Twitch viewer identity through Native Action dispatch
 - Added a service-level integration regression that routes a normalized Twitch follow event, captures the submitted execution context, and confirms the default membership resolver receives the canonical account-scoped viewer identity. The test verifies the persisted group match after trigger routing and queue submission context construction; tests not executed.
 
