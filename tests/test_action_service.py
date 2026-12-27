@@ -2976,6 +2976,27 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_twitch_channel_category_update_publishes_confirmation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_category_update=lambda broadcaster, game: calls.append((broadcaster, game)) or {"game_id": "509658"},
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.channel.set_category")(
+                    {"game": "Just Chatting"}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result, {"confirmed": True, "broadcaster_id": "123", "game_id": "509658"})
+                self.assertEqual(calls, [("123", "Just Chatting")])
+                self.assertTrue(context.variables.lookup("twitchChannelCategoryUpdated").value)
+            finally:
+                service.shutdown()
+
     def test_twitch_channel_title_update_publishes_confirmation_and_unknown_outcomes(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
