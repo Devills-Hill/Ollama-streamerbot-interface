@@ -1,4 +1,4 @@
-## 2026-12-27 — Carry command resource identity through native dispatch
+## 2026-12-27 — Expose native Twitch command prefix in dashboard\n- Added the saved Twitch command prefix to the Stream connection editor, including load/save, optimistic concurrency baseline and next-event apply guidance. The backend settings allowlist and impact metadata now expose the existing runtime setting. Tests not executed (no local checkout).\n\n## 2026-12-27 — Carry command resource identity through native dispatch
 - Extended command dispatch regression coverage to verify the documented Streamer.bot command resource ID survives catalog resolution and reaches the native handler context as `command_resource_id`, while the provider delivery ID remains separately tracked. Also covered events where the optional resource ID is absent. Tests added, not executed.
 
 ## 2026-12-27 — Expose Streamer.bot command resource identity to handlers
