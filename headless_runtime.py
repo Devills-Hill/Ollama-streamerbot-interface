@@ -1032,6 +1032,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     "moderator:manage:chat_messages",
                     "moderator:manage:announcements",
                     "moderator:manage:chat_settings",
+                    "moderator:manage:shield_mode",
                 }),
             ),
             on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
@@ -2207,6 +2208,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat mode update.")
+        if mode == "shield_mode":
+            return adapter.set_shield_mode(enabled)
         return adapter.set_chat_mode(mode, enabled, duration)
 
     def _native_action_safety_check(self, generation: int) -> bool:
