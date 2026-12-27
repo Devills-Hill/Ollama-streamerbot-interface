@@ -2976,6 +2976,20 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_twitch_clip_create_publishes_confirmation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls=[]
+            service=NativeActionService(ActionDefinitionStore(Path(directory)/"actions.json"),ActionExecutionHistoryStore(Path(directory)/"history.json"),
+                twitch_clip_create=lambda bid,delay: calls.append((bid,delay)) or {"clip_id":"clip123"})
+            try:
+                context=ExecutionContext(arguments={"channel_id":"123"},metadata={"_native_action_safety_check":lambda:True})
+                outcome=service.executors.get("twitch.clip.create")({"has_delay":True},context,threading.Event())
+                self.assertEqual(outcome.result,{"confirmed":True,"broadcaster_id":"123","clip_id":"clip123"})
+                self.assertTrue(context.variables.lookup("twitchClipCreated").value)
+                self.assertEqual(calls,[("123",True)])
+            finally: service.shutdown()
+
     def test_twitch_channel_category_update_publishes_confirmation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
