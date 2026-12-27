@@ -46,6 +46,34 @@ class TwitchModerationClientTests(unittest.TestCase):
         return TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
 
+    def test_non_moderator_delay_requires_an_integer_duration(self):
+        self.oauth.store.status.return_value.update(
+            scopes=["moderator:manage:chat_settings"]
+        )
+        client = self.make_client()
+        for duration in (2.0, 4.0, 6.0, True, False, "2", None):
+            with self.subTest(duration=duration):
+                result = client.set_chat_mode("non_moderator_delay", True, duration)
+                self.assertEqual(result.status, "rejected")
+        self.session.patch.assert_not_called()
+
+    def test_non_moderator_delay_accepts_only_supported_integer_durations(self):
+        self.oauth.store.status.return_value.update(
+            scopes=["moderator:manage:chat_settings"]
+        )
+        self.session.patch.return_value = FakeResponse(204)
+        client = self.make_client()
+        for duration in (2, 4, 6):
+            with self.subTest(duration=duration):
+                self.session.patch.reset_mock()
+                result = client.set_chat_mode("non_moderator_delay", True, duration)
+                self.assertEqual(result.status, "sent")
+                self.assertEqual(
+                    self.session.patch.call_args.kwargs["json"],
+                    {"non_moderator_chat_delay": True,
+                     "non_moderator_chat_delay_duration": duration},
+                )
+
     def test_set_chat_color_uses_connected_user_scope_and_put(self):
         self.oauth.store.status.return_value.update(scopes=["user:manage:chat_color"])
         self.session.put.return_value = FakeResponse(204)
