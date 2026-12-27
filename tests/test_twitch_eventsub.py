@@ -6192,3 +6192,40 @@ class TwitchUnbanRequestEventSubTests(unittest.TestCase):
         client._create_subscription = lambda body, **kwargs: {"type": body["type"], "version": body["version"]}
         result = client.subscribe_unban_requests(broadcaster_user_id="100", moderator_user_id="200", session_id="session")
         self.assertEqual(set(result), {"channel.unban_request.create", "channel.unban_request.resolve"})
+
+
+class TwitchWarningEventSubTests(unittest.TestCase):
+    def _frame(self, kind, event):
+        return {"metadata": {"message_type": "notification",
+            "subscription_type": "channel.warning." + kind, "subscription_version": "1",
+            "message_id": "warning-delivery", "message_timestamp": "2026-12-27T05:00:00Z"},
+            "payload": {"event": event}}
+
+    def test_normalizes_warning_send_and_acknowledgement(self):
+        from twitch_eventsub import normalize_warning_notification
+        common = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "300", "user_login": "viewer", "user_name": "Viewer"}
+        sent = {**common, "moderator_user_id": "200", "moderator_user_login": "mod",
+            "moderator_user_name": "Moderator", "reason": "Be kind", "chat_rules_cited": None}
+        result = normalize_warning_notification(self._frame("send", sent), broadcaster_user_id="100")
+        self.assertEqual(result.data["reason"], "Be kind")
+        ack = normalize_warning_notification(self._frame("acknowledge", common), broadcaster_user_id="100")
+        self.assertEqual(ack.actor_id, "300")
+
+    def test_rejects_cross_channel_and_missing_warning_detail(self):
+        from twitch_eventsub import normalize_warning_notification, TwitchEventSubError
+        common = {"broadcaster_user_id": "999", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "300", "user_login": "viewer", "user_name": "Viewer"}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_warning_notification(self._frame("acknowledge", common), broadcaster_user_id="100")
+        sent = {**common, "moderator_user_id": "200", "moderator_user_login": "mod",
+            "moderator_user_name": "Moderator", "reason": None, "chat_rules_cited": None}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_warning_notification(self._frame("send", sent), broadcaster_user_id="999")
+
+    def test_builds_moderator_scoped_warning_subscriptions(self):
+        from twitch_eventsub import TwitchEventSubSubscriptionClient
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        client._create_subscription = lambda body, **kwargs: {"type": body["type"], "version": body["version"]}
+        result = client.subscribe_warnings(broadcaster_user_id="100", moderator_user_id="200", session_id="session")
+        self.assertEqual(set(result), {"channel.warning.send", "channel.warning.acknowledge"})
