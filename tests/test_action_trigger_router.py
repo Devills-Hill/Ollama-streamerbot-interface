@@ -1827,3 +1827,17 @@ class TwitchModeratorRoleActionTriggerTests(unittest.TestCase):
         definition[0]["triggers"][0]["config"]["user_id"] = "other"
         self.assertEqual(NativeActionTriggerRouter().route(
             event("channel.moderator.add", "mod-other"), definition), [])
+
+
+class TwitchVIPRoleActionTriggerTests(unittest.TestCase):
+    def test_vip_role_trigger_matches_add_and_remove_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.vip.add", channel_id="channel-1", account_id="channel-1",
+            actor_id="vip-1", occurred_at="2026-12-27T03:30:00Z", delivery_id="vip-add-1",
+            data={"broadcaster_user_id": "channel-1", "user_id": "vip-1",
+                  "user_login": "newvip", "user_name": "NewVIP"})
+        definition = [action("vip-added", "channel.vip", config={
+            "event_types": ["add"], "user_id": "vip-1", "user_login": "newvip"})]
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["event_types"] = ["remove"]
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
