@@ -295,7 +295,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.goal":
             allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
         elif trigger.get("type") == "channel.update":
-            allowed = common_keys | {"category_id", "category_name", "language", "title_contains", "content_label"}
+            allowed = common_keys | {"category_id", "category_name", "language", "title_contains", "title_equals", "title_starts_with", "title_ends_with", "content_label"}
         elif trigger.get("type") in {"stream.online", "stream.offline"}:
             allowed = common_keys | {"stream_id", "stream_type"}
         elif trigger.get("type") == "channel.stream_marker":
@@ -1008,9 +1008,19 @@ class NativeActionTriggerRouter:
             for key in ("category_id", "category_name", "language"):
                 if key in config and (not isinstance(config[key], str) or event.data.get(key) != config[key]):
                     return False
-            if "title_contains" in config and (not isinstance(config["title_contains"], str)
-                    or not config["title_contains"] or config["title_contains"].casefold() not in str(event.data.get("title", "")).casefold()):
-                return False
+            title = event.data.get("title")
+            for key in ("title_contains", "title_equals", "title_starts_with", "title_ends_with"):
+                if key in config:
+                    needle = config[key]
+                    if (not isinstance(needle, str) or not needle or len(needle) > 500
+                            or not isinstance(title, str)):
+                        return False
+                    actual, expected = title.casefold(), needle.casefold()
+                    if (key == "title_contains" and expected not in actual
+                            or key == "title_equals" and expected != actual
+                            or key == "title_starts_with" and not actual.startswith(expected)
+                            or key == "title_ends_with" and not actual.endswith(expected)):
+                        return False
             if "content_label" in config:
                 labels = event.data.get("content_classification_labels")
                 if (not isinstance(config["content_label"], str) or not config["content_label"]

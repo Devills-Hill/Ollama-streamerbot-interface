@@ -1,3 +1,6 @@
+## 2026-12-27 — Expand native Twitch Channel Update title matching
+- Added case-insensitive exact, prefix and suffix title filters alongside the existing contains filter. Missing event titles and malformed/empty filter values fail closed. Added focused routing regressions; tests not executed.
+
 ## 2026-12-27 — Add exact cheerer identity filters to native Twitch Cheer Actions
 - Cheer triggers can now require the exact cheering user's Twitch ID and/or login; filters fail closed when identity is missing or malformed. Added focused identity match/mismatch regressions; tests not executed.
 

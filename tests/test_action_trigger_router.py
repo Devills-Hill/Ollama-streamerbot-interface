@@ -951,6 +951,30 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         self.assertEqual(router.route(missing_identity, [
             action("identified", "channel.cheer", config={"user_id": "456"})]), [])
 
+    def test_channel_update_title_match_modes(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.update",
+            channel_id="123", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="channel-title-modes", data={"title": "The Great Stream Tonight"})
+        configs = (
+            {"title_contains": "GREAT STREAM"},
+            {"title_equals": "the great stream tonight"},
+            {"title_starts_with": "THE GREAT"},
+            {"title_ends_with": "STREAM TONIGHT"},
+        )
+        self.assertEqual(len(router.route(event, [
+            action(f"title-{index}", "channel.update", config=config)
+            for index, config in enumerate(configs)
+        ])), len(configs))
+        for config in ({"title_equals": "The Great Stream"},
+                       {"title_starts_with": "Other"},
+                       {"title_ends_with": "Tomorrow"},
+                       {"title_contains": []},
+                       {"title_equals": ""}):
+            with self.subTest(config=config):
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("no-match", "channel.update", config=config)]), [])
+
     def test_numeric_range_filters_fail_closed_on_invalid_bounds(self):
         raid_event = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.raid",
