@@ -1319,15 +1319,20 @@ class NativeActionTriggerRouter:
                         or actual_goal_type != goal_type):
                     return False
             for key, actual in (("minimum_amount", event.data.get("current_amount")),):
-                if key in config and (isinstance(config[key], bool) or not isinstance(config[key], int) or config[key] < 0
-                        or isinstance(actual, bool) or not isinstance(actual, int) or actual < config[key]):
+                if key in config and (
+                        isinstance(config[key], bool) or not isinstance(config[key], int)
+                        or not 0 <= config[key] <= 10_000_000_000
+                        or isinstance(actual, bool) or not isinstance(actual, int)
+                        or not 0 <= actual <= 10_000_000_000 or actual < config[key]):
                     return False
             if "minimum_progress_percent" in config:
                 threshold = config["minimum_progress_percent"]
                 current, target = event.data.get("current_amount"), event.data.get("target_amount")
                 if (isinstance(threshold, bool) or not isinstance(threshold, int) or not 0 <= threshold <= 100
                         or isinstance(current, bool) or not isinstance(current, int)
-                        or isinstance(target, bool) or not isinstance(target, int) or target <= 0
+                        or not 0 <= current <= 10_000_000_000
+                        or isinstance(target, bool) or not isinstance(target, int)
+                        or not 1 <= target <= 10_000_000_000
                         or current * 100 < target * threshold):
                     return False
         if trigger.get("type") == "channel.prediction":
