@@ -3194,11 +3194,16 @@ class NativeActionService:
                     return StepExecutionOutcome("Poll termination outcome is unknown. Check Twitch before retrying.",
                         result={"confirmed": False, "outcome_unknown": True}, has_result=True)
                 return StepExecutionOutcome("Twitch rejected poll termination.")
+            if (not isinstance(result, dict) or result.get("poll_id") != poll_id.strip()
+                    or result.get("broadcaster_id") != bid or result.get("status") != "TERMINATED"):
+                context.variables.set("twitchPollEndOutcomeUnknown", True)
+                return StepExecutionOutcome("Poll termination acknowledgement is invalid. Check Twitch before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True)
             context.variables.set("twitchPollEnded", True)
-            values = {"confirmed": True, "broadcaster_id": bid}
-            if isinstance(result, dict): values.update(result)
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
-            return StepExecutionOutcome(result=values, has_result=True)
+            return StepExecutionOutcome(result={
+                "confirmed": True, "broadcaster_id": bid, "poll_id": poll_id.strip(),
+                "status": "TERMINATED", "outcome_unknown": False,
+            }, has_result=True)
 
 
         def twitch_poll_create(config, context, cancellation):
@@ -3243,11 +3248,18 @@ class NativeActionService:
                     return StepExecutionOutcome("Poll creation outcome is unknown. Check Twitch before retrying.",
                         result={"confirmed": False, "outcome_unknown": True}, has_result=True)
                 return StepExecutionOutcome("Twitch rejected poll creation.")
+            if (not isinstance(result, dict) or not isinstance(result.get("poll_id"), str)
+                    or not result["poll_id"].strip() or len(result["poll_id"]) > 128
+                    or result.get("broadcaster_id") != bid or result.get("title") != title.strip()
+                    or result.get("status") != "ACTIVE"):
+                context.variables.set("twitchPollOutcomeUnknown", True)
+                return StepExecutionOutcome("Poll creation acknowledgement is invalid. Check Twitch before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True)
             context.variables.set("twitchPollCreated", True)
-            values = {"confirmed": True, "broadcaster_id": bid}
-            if isinstance(result, dict): values.update(result)
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
-            return StepExecutionOutcome(result=values, has_result=True)
+            return StepExecutionOutcome(result={
+                "confirmed": True, "broadcaster_id": bid, "poll_id": result["poll_id"],
+                "title": title.strip(), "status": "ACTIVE", "outcome_unknown": False,
+            }, has_result=True)
 
 
 
@@ -3288,11 +3300,20 @@ class NativeActionService:
                 if unknown:
                     return StepExecutionOutcome("Prediction creation outcome is unknown. Check Twitch before retrying.", result={"confirmed": False, "outcome_unknown": True}, has_result=True)
                 return StepExecutionOutcome("Twitch rejected prediction creation.")
+            if (not isinstance(result, dict) or not isinstance(result.get("prediction_id"), str)
+                    or not result["prediction_id"].strip() or len(result["prediction_id"]) > 128
+                    or result.get("broadcaster_id") != bid or result.get("title") != title.strip()
+                    or result.get("status") != "ACTIVE" or not isinstance(result.get("outcomes"), list)
+                    or len(result["outcomes"]) != len(outcomes)):
+                context.variables.set("twitchPredictionOutcomeUnknown", True)
+                return StepExecutionOutcome("Prediction creation acknowledgement is invalid. Check Twitch before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True)
             context.variables.set("twitchPredictionCreated", True)
-            values = {"confirmed": True, "broadcaster_id": bid}
-            if isinstance(result, dict): values.update(result)
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
-            return StepExecutionOutcome(result=values, has_result=True)
+            return StepExecutionOutcome(result={
+                "confirmed": True, "broadcaster_id": bid, "prediction_id": result["prediction_id"],
+                "title": title.strip(), "status": "ACTIVE", "outcomes": result["outcomes"],
+                "outcome_unknown": False,
+            }, has_result=True)
 
         def twitch_prediction_end(config, context, cancellation):
             context.variables.set("twitchPredictionEnded", False)
@@ -3327,11 +3348,17 @@ class NativeActionService:
                 if unknown:
                     return StepExecutionOutcome("Prediction update outcome is unknown. Check Twitch before retrying.", result={"confirmed": False, "outcome_unknown": True}, has_result=True)
                 return StepExecutionOutcome("Twitch rejected the prediction update.")
+            expected_status = "CANCELED" if cancel else "RESOLVED"
+            if (not isinstance(result, dict) or result.get("prediction_id") != pid.strip()
+                    or result.get("broadcaster_id") != bid or result.get("status") != expected_status):
+                context.variables.set("twitchPredictionOutcomeUnknown", True)
+                return StepExecutionOutcome("Prediction update acknowledgement is invalid. Check Twitch before retrying.",
+                    result={"confirmed": False, "outcome_unknown": True}, has_result=True)
             context.variables.set("twitchPredictionEnded", True)
-            values = {"confirmed": True, "broadcaster_id": bid}
-            if isinstance(result, dict): values.update(result)
-            values.update({"confirmed":True,"broadcaster_id":bid,"outcome_unknown":False})
-            return StepExecutionOutcome(result=values, has_result=True)
+            return StepExecutionOutcome(result={
+                "confirmed": True, "broadcaster_id": bid, "prediction_id": pid.strip(),
+                "status": expected_status, "outcome_unknown": False,
+            }, has_result=True)
 
         def twitch_custom_rewards(config, context, cancellation):
             if cancellation.is_set() or not callable(self.twitch_custom_rewards_lookup):
