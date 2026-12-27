@@ -124,6 +124,32 @@ class ActionDefinitionTests(unittest.TestCase):
             invalid=sample_action();invalid["subactions"]=[{"id":"brand","type":"twitch.channel.set_branded_content","enabled":True,"config":config}]
             with self.subTest(config=config),self.assertRaises(ValueError): validate_action_definition(invalid)
 
+    def test_twitch_content_classification_labels_validate_persisted_config(self):
+        item = sample_action()
+        labels = {"DrugsIntoxication": True, "Profanity": False}
+        item["subactions"] = [{
+            "id": "set-labels", "type": "twitch.channel.set_content_classification_labels",
+            "enabled": True, "config": {"broadcaster_id": "123", "labels": labels},
+        }]
+        normalized = validate_action_definition(item)
+        self.assertEqual(normalized["subactions"][0]["config"], {
+            "broadcaster_id": "123", "labels": labels,
+        })
+        for config in (
+            {"labels": {}},
+            {"labels": {"Unknown": True}},
+            {"labels": {"Profanity": 1}},
+            {"labels": {"Profanity": True}, "extra": 1},
+            {"broadcaster_id": "bad", "labels": {"Profanity": True}},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "set-labels", "type": "twitch.channel.set_content_classification_labels",
+                "enabled": True, "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_twitch_channel_title_update_validates_persisted_config(self):
         item = sample_action()
         item["subactions"] = [{
