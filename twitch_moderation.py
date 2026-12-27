@@ -212,6 +212,54 @@ class TwitchModerationClient:
         finally:
             _close_response(response)
 
+
+    def delete_chat_message(self, message_id: str) -> DeliveryResult:
+        """Delete one explicitly identified chat message using moderator OAuth."""
+        scope = "moderator:manage:chat_messages"
+        if not _valid_twitch_user_id(message_id):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="A numeric Twitch chat message ID is required.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or scope not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Moderator chat-message management permission is not granted.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
+            response = self.session.delete(
+                "https://api.twitch.tv/helix/moderation/chat",
+                params={"broadcaster_id": self.broadcaster_user_id, "moderator_id": moderator_id, "message_id": message_id},
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Chat deletion outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Chat deletion request outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 204:
+                return DeliveryResult("twitch", "twitch", "sent", detail="Chat message deletion confirmed by Twitch.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator chat-deletion authorization.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the chat message ID or request.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch chat moderation rate limit was reached.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="Chat deletion outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the chat deletion request.")
+        finally:
+            _close_response(response)
+
     def ban_user(self, user_id: str, reason: str = "") -> DeliveryResult:
         return self._permanent_ban_operation("ban", user_id, reason)
 
