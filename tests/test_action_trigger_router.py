@@ -1465,6 +1465,30 @@ class DeliveryClaimRetentionTests(unittest.TestCase):
                 action("miss", "channel.ban", config=config),
             ]), [])
 
+        for key, value in (
+            ("reason_not_contains", "harassment"),
+            ("reason_equals", "repeated spam"),
+            ("reason_starts_with", "REPEATED"),
+            ("reason_ends_with", "SPAM"),
+        ):
+            self.assertEqual(len(router.route(ban, [
+                action("reason-filter", "channel.ban", config={key: value}),
+            ])), 1)
+        for key, value in (
+            ("reason_not_contains", "SPAM"),
+            ("reason_equals", "spam"),
+            ("reason_starts_with", "spam"),
+            ("reason_ends_with", "repeated"),
+        ):
+            self.assertEqual(router.route(ban, [
+                action("reason-mismatch", "channel.ban", config={key: value}),
+            ]), [])
+        for invalid in ("", "x" * 501, None):
+            self.assertEqual(router.route(ban, [
+                action("invalid-reason", "channel.ban",
+                       config={"reason_equals": invalid}),
+            ]), [])
+
         unban = NormalizedEvent(
             provider="twitch", platform="twitch", event_type="channel.unban",
             channel_id="100", account_id="100", actor_id="200",
