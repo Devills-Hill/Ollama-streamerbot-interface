@@ -1482,3 +1482,8 @@
 ## 2026-12-27 — Configurable native Twitch command prefix
 - Native Twitch chat-command admission now accepts a caller-configured, bounded printable punctuation prefix (default `!`) and resolves command identity using that exact prefix. Invalid prefix configuration is rejected before queue admission; default behavior remains unchanged.
 - Added focused coverage for a custom `?` prefix and invalid configuration. Tests added, not executed.
+
+
+## 2026-12-27 — User-configurable Twitch command prefix
+- Added persisted `twitch_command_prefix` setting (default `!`) with strict punctuation-only validation and wired it into headless native Twitch chat-command admission. Existing installations retain the default; custom prefixes now survive settings save/load and are used by live intake.
+- Added settings persistence/validation coverage. Tests added, not executed.
