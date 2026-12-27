@@ -1,3 +1,6 @@
+## 2026-12-27 — Add exact redemption identity filters to Twitch triggers
+- Native Twitch reward-redemption and redemption-update triggers can now filter on the exact `redemption_id`, alongside existing reward, status, redeemer, cost and user-input filters. A configured exact ID fails closed when the EventSub event omits or mismatches that identity. Added the field to the trigger catalogue and focused router tests for match, mismatch and missing identity. Tests not executed (no local checkout in this session).
+
 ## 2026-12-27 — Surface safe redemption reconciliation in the Native Actions editor
 - Registered `twitch.channel_points.redemption.reconcile` in the action-definition allowlist and added strict config validation for exact reward/redemption identities and terminal target states.
 - Extended the redemption lookup editor with optional exact-ID and Any-status controls; exact lookups retain status-agnostic defaults, including in validated saved definitions.
