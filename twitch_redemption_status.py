@@ -480,6 +480,70 @@ class TwitchRedemptionStatusStore:
             return "reconciled"
 
 
+    def reconcile_status_batch(self, *, broadcaster_id: str, reward_id: str,
+                                records: list[dict[str, str]]) -> list[tuple[str, str]]:
+        """Atomically apply one validated Helix page; return per-record outcomes."""
+        if (not self._numeric_identity(broadcaster_id)
+                or not self._numeric_identity(reward_id)
+                or type(records) is not list or len(records) > 50):
+            raise ValueError("Helix redemption batch is invalid.")
+        seen: set[str] = set()
+        validated: list[tuple[str, str, str]] = []
+        for record in records:
+            if type(record) is not dict or set(record) != {"redemption_id", "status", "updated_at"}:
+                raise ValueError("Helix redemption batch record is invalid.")
+            redemption_id = record["redemption_id"]
+            status = record["status"]
+            updated_at = record["updated_at"]
+            if (not self._identity(redemption_id) or redemption_id in seen
+                    or type(status) is not str or status not in _STATUSES
+                    or not self._valid_timestamp(updated_at)):
+                raise ValueError("Helix redemption batch record is invalid.")
+            seen.add(redemption_id)
+            validated.append((redemption_id, status, updated_at))
+        with self._guard():
+            data = self._read()
+            outcomes: list[tuple[str, str]] = []
+            changed = False
+            for redemption_id, status, updated_at in validated:
+                key = broadcaster_id + ":" + redemption_id
+                previous = data["redemptions"].get(key)
+                if previous is None:
+                    outcomes.append((redemption_id, "unknown"))
+                    continue
+                if previous["reward_id"] != reward_id:
+                    raise ValueError("Redemption reward identity changed.")
+                if previous["status"] == status:
+                    previous_timestamp = previous.get("updated_at", "")
+                    if (self._timestamp_is_newer(updated_at, previous_timestamp)
+                            or (self._timestamp_is_parseable(updated_at)
+                                and not self._timestamp_is_parseable(previous_timestamp))):
+                        previous["updated_at"] = updated_at
+                        changed = True
+                        outcome = "refreshed"
+                    else:
+                        outcome = "unchanged"
+                else:
+                    comparison = self._compare_timestamps(
+                        updated_at, previous.get("updated_at", ""))
+                    if comparison == -1:
+                        outcome = "stale"
+                    elif (self._timestamp_is_parseable(previous.get("updated_at", ""))
+                          and not self._timestamp_is_parseable(updated_at)):
+                        outcome = "unordered"
+                    else:
+                        data["redemptions"][key] = {
+                            "reward_id": reward_id, "status": status,
+                            "updated_at": updated_at,
+                        }
+                        changed = True
+                        outcome = "reconciled"
+                outcomes.append((redemption_id, outcome))
+            if changed:
+                data["revision"] += 1
+                self._write(data)
+            return outcomes
+
     def record_confirmed_status(self, *, broadcaster_id: str, redemption_id: str,
                                 reward_id: str, status: str, updated_at: str) -> str:
         """Persist a state only after Helix confirms its exact redemption identity."""
