@@ -166,3 +166,21 @@ def test_twitch_channel_points_reward_delete_is_available_in_dashboard_editor():
     assert 'step.type==="twitch.channel_points.reward.delete"' in app
     assert 'type==="twitch.channel_points.reward.delete")config={reward_id:""}' in app
     assert '"twitch.channel_points.reward.delete":{purpose:' in app
+
+
+def test_twitch_channel_points_reward_and_redemption_management_editors_are_discoverable():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    contracts = {
+        "twitch.channel_points.rewards.get": ('step.type==="twitch.channel_points.rewards.get"', 'step.config.manageable_only===true'),
+        "twitch.channel_points.reward.create": ('step.type==="twitch.channel_points.reward.create"', 'advanced.setCustomValidity(""),'),
+        "twitch.channel_points.reward.update": ('step.type==="twitch.channel_points.reward.update"', 'updates.setCustomValidity("")'),
+        "twitch.channel_points.redemption.update": ('step.type==="twitch.channel_points.redemption.update"', 'status.value}),'),
+    }
+    for action, fragments in contracts.items():
+        assert f'value="{action}"' in html
+        for fragment in fragments:
+            assert fragment in app
+    assert '"twitch.channel_points.reward.create":{purpose:' in app
+    assert '"twitch.channel_points.reward.update":{purpose:' in app
+    assert '"twitch.channel_points.redemption.update":{purpose:' in app
