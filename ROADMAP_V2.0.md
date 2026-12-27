@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch raid viewer bounds parity
+- Aligned runtime raid threshold and incoming viewer-count validation with the persisted schema's 0–10,000,000 bound; malformed oversized values now fail closed.
+- Added router regression tests. Tests added but not executed.
+
 - 2026-12-27 — Stream-offline filter correctness
 - Stream-offline EventSub payloads do not carry a stream ID; reject stream-ID filters for offline triggers and fail closed in router matching.
 - Added schema and router regression coverage. Tests added but not executed.
