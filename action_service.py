@@ -581,8 +581,10 @@ class NativeActionService:
             if (not isinstance(base, str) or not base or len(base) > 64
                     or not (base[0].isalpha() or base[0] == "_")
                     or any(not (ch.isalnum() or ch == "_") for ch in base)
-                    or not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal()
-                    or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal()
+                    or not isinstance(broadcaster_id, str) or not broadcaster_id.isascii()
+                    or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                    or not isinstance(moderator_id, str) or not moderator_id.isascii()
+                    or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
                     or set(config) - {"variable_name"}):
                 return StepExecutionOutcome("Pinned-message read requires valid identities and an output variable name.")
             context.variables.set(base + "Found", False)
@@ -611,9 +613,13 @@ class NativeActionService:
                 broadcaster_id, moderator_id = args.get("broadcaster_id"), args.get("moderator_id")
                 message_id, duration = config.get("message_id"), config.get("duration_seconds")
                 safety_check = context.metadata.get("_native_action_safety_check")
-                if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal()
-                        or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal()
-                        or not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 256
+                if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii()
+                        or not broadcaster_id.isdecimal() or not 1 <= len(broadcaster_id) <= 32
+                        or not isinstance(moderator_id, str) or not moderator_id.isascii()
+                        or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32
+                        or not isinstance(message_id, str) or not message_id.isascii()
+                        or not message_id.strip() or len(message_id) > 256
+                        or any(ord(char) < 33 or ord(char) == 127 for char in message_id)
                         or (duration is not None and (isinstance(duration, bool) or not isinstance(duration, int) or not 30 <= duration <= 1800))
                         or not callable(safety_check) or not _safety_check_allows(safety_check)):
                     return StepExecutionOutcome("Pinned-message configuration or moderator authorization is invalid.")
