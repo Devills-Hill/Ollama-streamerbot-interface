@@ -897,6 +897,29 @@ class ActionDefinitionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     _validate_trigger_config("chat.command", config)
 
+    def test_chat_message_trigger_validates_all_runtime_filters(self):
+        from action_definitions import _validate_trigger_config
+        normalized = _validate_trigger_config("chat.message", {
+            "message_starts_with": "!hello", "message_not_contains": "spam",
+            "minimum_bits": 10, "maximum_bits": 100, "first_message": True,
+            "required_roles": ["moderator"], "excluded_roles": ["subscriber"],
+            "minimum_length": 2, "maximum_length": 100,
+            "minimum_words": 1, "maximum_words": 10,
+            "user_id": "12345", "user_login": "viewer", "user_name": "Viewer",
+        })
+        self.assertEqual(normalized["message_starts_with"], "!hello")
+        invalid_configs = (
+            {"minimum_bits": -1}, {"minimum_bits": 10, "maximum_bits": 2},
+            {"first_message": 1}, {"required_roles": []},
+            {"required_roles": ["owner"]}, {"excluded_roles": ["vip", "vip"]},
+            {"minimum_length": True}, {"minimum_words": 2049},
+            {"message_equals": ""}, {"user_login": "x" * 26},
+        )
+        for config in invalid_configs:
+            with self.subTest(config=config):
+                with self.assertRaises(ValueError):
+                    _validate_trigger_config("chat.message", config)
+
 if __name__ == "__main__":
     unittest.main()
 

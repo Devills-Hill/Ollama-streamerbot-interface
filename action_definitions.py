@@ -1195,13 +1195,44 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             if "message_contains" in config:
                 raise ValueError("Chat message trigger cannot define both contains and message_contains.")
             config["message_contains"] = config.pop("contains")
-        allowed = common | {"message_contains", "user_id", "user_login", "user_name"}
+        allowed = common | {
+            "message_contains", "message_starts_with", "message_ends_with",
+            "message_equals", "message_not_contains", "minimum_bits", "maximum_bits",
+            "first_message", "required_roles", "excluded_roles", "minimum_length",
+            "maximum_length", "minimum_words", "maximum_words",
+            "user_id", "user_login", "user_name",
+        }
         if set(config) - allowed:
             raise ValueError("Chat message trigger contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256),
-                             ("message_contains", 500), ("user_id", 32), ("user_login", 25), ("user_name", 25)):
+                             ("message_contains", 500), ("message_starts_with", 500),
+                             ("message_ends_with", 500), ("message_equals", 500),
+                             ("message_not_contains", 500), ("user_id", 32),
+                             ("user_login", 25), ("user_name", 25)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        for key in ("minimum_bits", "maximum_bits", "minimum_length", "maximum_length",
+                    "minimum_words", "maximum_words"):
+            if key in config:
+                value = config[key]
+                limit = 2_147_483_647 if key.endswith("_bits") else (4096 if key.endswith("_length") else 2048)
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= limit:
+                    raise ValueError(f"Chat message {key} must be a non-negative integer no greater than {limit}.")
+        for minimum, maximum in (("minimum_bits", "maximum_bits"),
+                                 ("minimum_length", "maximum_length"),
+                                 ("minimum_words", "maximum_words")):
+            if minimum in config and maximum in config and config[minimum] > config[maximum]:
+                raise ValueError(f"Chat message {minimum} cannot exceed {maximum}.")
+        if "first_message" in config and not isinstance(config["first_message"], bool):
+            raise ValueError("Chat message first_message must be a boolean.")
+        supported_roles = {"broadcaster", "moderator", "vip", "subscriber", "founder"}
+        for key in ("required_roles", "excluded_roles"):
+            if key in config:
+                roles = config[key]
+                if (not isinstance(roles, list) or not roles or len(roles) > len(supported_roles)
+                        or any(not isinstance(role, str) or role not in supported_roles for role in roles)
+                        or len(set(roles)) != len(roles)):
+                    raise ValueError(f"Chat message {key} must contain unique supported roles.")
         return config
     if trigger_type == "chat.command":
         allowed = common | {"command", "commands", "case_sensitive", "required_roles",
