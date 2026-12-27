@@ -345,7 +345,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.stream_marker":
             allowed = common_keys | {"description_contains", "minimum_position_seconds", "maximum_position_seconds"}
         elif trigger.get("type") == "channel.charity":
-            allowed = common_keys | {"event_types", "currency", "minimum_amount", "maximum_amount", "user_id", "user_login"}
+            allowed = common_keys | {"event_types", "currency", "minimum_amount", "maximum_amount", "user_id", "user_login", "user_name"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") == "channel.follow":
@@ -2272,10 +2272,10 @@ class NativeActionTriggerRouter:
                         or ("minimum_amount" in config and actual < config["minimum_amount"])
                         or ("maximum_amount" in config and actual > config["maximum_amount"])):
                     return False
-            if "user_id" in config or "user_login" in config:
+            if "user_id" in config or "user_login" in config or "user_name" in config:
                 if (kind != "donate" or event.provider != "twitch"
                         or not _matches_twitch_identity_filter(
-                            config, event, "user_id", "user_login")):
+                            config, event, "user_id", "user_login", "user_name")):
                     return False
         if trigger.get("type") == "channel.goal":
             if event.provider != "twitch" or event.event_type not in {"channel.goal.begin", "channel.goal.progress", "channel.goal.end"}:
