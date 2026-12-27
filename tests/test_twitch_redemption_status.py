@@ -302,5 +302,15 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                                    delivery_id="d")
 
 
+    def test_tracked_rejects_malformed_status_filters_without_type_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for invalid in ([], {}, 1, True, ""):
+                with self.subTest(status=invalid):
+                    with self.assertRaises(ValueError):
+                        store.tracked(status=invalid)
+            self.assertEqual(store.tracked(status="fulfilled"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
