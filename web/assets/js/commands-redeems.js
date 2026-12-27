@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionStatus="UNFULFILLED", redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionEventRefreshTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all";
+let pageLoadToken=0, selectionToken=0, previewLoadToken=0, historyLoadToken=0, revision=0, migrationRevision=0, migrationPreviewToken=0, migrationPreview=null, migrationCheckpoint="", nativeRewardId="", profiles=[], commands=[], redeems=[], diagnostics=[], dispatchHealth=null, profileReadiness=[], historyRecords=[], historyRevision=0, historyOffset=0, historyOutcome="", nativeBroadcasterId="", selected=null, busy=false, redemptionRewardId="", redemptionCursors=[null], redemptionPageIndex=0, redemptionStatus="UNFULFILLED", redemptionSyncRevision=null, redemptionSyncState="", redemptionSyncTimer=null, redemptionEventRefreshTimer=null, redemptionStatusTimer=null, redemptionLoadToken=0, redemptionStatusLoadToken=0, redemptionLastListAt=0, activeView="all";
 const status=(message)=>{const node=$("commands-redeems-status");if(node)node.textContent=message};
 function renderDispatchHealth(snapshot){
  const node=$("commands-redeems-dispatch-health");if(!node)return;
@@ -575,16 +575,21 @@ function startRedemptionStatusPolling(){
  redemptionStatusTimer=setInterval(refreshRedemptionStatus,10000);
 }
 async function load(forceRewardRefresh=false){
+ const currentLoad=++pageLoadToken;
  try{
-  const data=await api("/api/v1/commands-redeems"+(forceRewardRefresh?"?refresh_rewards=1":""));revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];dispatchHealth=data.dispatch_diagnostics||null;diagnostics=dispatchHealth?.profiles||[];profileReadiness=data.profile_readiness||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
+  const data=await api("/api/v1/commands-redeems"+(forceRewardRefresh?"?refresh_rewards=1":""));
+  // A slower earlier refresh must never overwrite a newer discovery/profile snapshot.
+  if(currentLoad!==pageLoadToken)return;
+  revision=data.revision;profiles=data.profiles||[];commands=data.discovery?.commands||[];redeems=data.discovery?.redeems||[];dispatchHealth=data.dispatch_diagnostics||null;diagnostics=dispatchHealth?.profiles||[];profileReadiness=data.profile_readiness||[];historyRecords=data.dispatch_history?.records||[];nativeBroadcasterId=data.discovery?.native_broadcaster_id||"";
   const discoveryText="Discovery: "+(data.discovery?.status||"unavailable")+" · "+commands.length+" commands · "+redeems.length+" app-manageable channel-point rewards"+(data.discovery?.redeem_note?" · "+data.discovery.redeem_note:"");
   $("commands-redeems-discovery-status").dataset.discoveryText=discoveryText;
   $("commands-redeems-discovery-status").textContent=discoveryText;
   startRedemptionStatusPolling();
   initNativeRewardEditor();
   const manager=$("commands-redeems-reward-manager");if(manager){manager.hidden=!nativeBroadcasterId;manager._setReward(null);}
-  renderDispatchHealth(dispatchHealth);renderRedemptionReconciliationHealth(data.redemption_reconciliation);renderList();await loadMigrationInventory();status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
- }catch(error){status("Could not load profiles: "+error.message)}
+  renderDispatchHealth(dispatchHealth);renderRedemptionReconciliationHealth(data.redemption_reconciliation);renderList();await loadMigrationInventory();
+  if(currentLoad===pageLoadToken)status("Loaded "+profiles.length+" saved profile(s). New profiles remain disabled.");
+ }catch(error){if(currentLoad===pageLoadToken)status("Could not load profiles: "+error.message)}
 }
 async function loadMigrationInventory(){
  const inventoryLoad=++migrationPreviewToken;

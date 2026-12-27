@@ -1001,3 +1001,7 @@
 
 ## 2026-12-27 — Enforce profile selector validation before token access
 - Closed a direct-client gap where public profile batch lookups accepted malformed login and user-ID selectors through generic iterable validation. Profile lookups now enforce the same Twitch ASCII login and numeric ID grammar as identity lookups before requesting an application token. Existing focused tests cover malformed, Unicode-lookalike and oversized selectors; tests not executed.
+
+
+## 2026-12-27 — Prevent stale Commands & Redeems dashboard refreshes
+- Added a monotonically increasing load token to the Commands & Redeems workspace. If refreshes overlap, only the newest response may replace profiles, discovery, dispatch diagnostics, or the page status; older failures are also suppressed. Added a focused dashboard source regression. Tests not executed.
