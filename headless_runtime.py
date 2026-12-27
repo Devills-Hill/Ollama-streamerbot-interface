@@ -4460,8 +4460,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 "unbanrequestresolved": ({"resolve"}, "channel.unban_request"),
                 "channelwarningsent": ({"send"}, "channel.warning"),
                 "channelwarningacknowledged": ({"acknowledge"}, "channel.warning"),
-                "chatmessagescleared": ({"clear_user_messages"}, "channel.chat.clear"),
-                "chatcleared": ({"clear"}, "channel.chat.clear"),
+                "chatmessagescleared": ({"clear_user_messages"}, "channel.chat"),
+                "chatcleared": ({"clear"}, "channel.chat"),
                 "chatmessagedeleted": ({"delete"}, "channel.chat.message_delete"),
                 "streammarker": ({None}, "channel.stream_marker"),
                 "channelupdate": ({None}, "channel.update"),
@@ -4473,7 +4473,8 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             if mapping is not None and suffix in mapping[0]:
                 prefix = mapping[1]
                 native_twitch_action_event_type = (
-                    prefix if suffix is None else f"{prefix}.{suffix}"
+                    prefix if suffix is None or event_key == "chatmessagedeleted"
+                    else f"{prefix}.{suffix}"
                 )
         native_moderation_event = (
             source.casefold() == "twitch" and event_type.casefold() in {"ban", "unban"}

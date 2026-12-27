@@ -201,3 +201,6 @@
 
 ## 2026-12-27 — Broaden native Twitch actor identity normalization
 - Extended generic EventSub Action dispatch to preserve moderator/requester IDs and identity objects used by moderation and shared-broadcast envelopes; expanded the runtime matrix assertion to cover moderator identity. Tests added, not executed.
+
+## 2026-12-27 — Correct Twitch chat-clear and message-delete trigger names
+- Fixed native EventSub suffix composition so cleared-user messages, full chat clear, and deleted-message envelopes emit the exact existing Action trigger identifiers instead of malformed doubled suffixes. Existing runtime dispatch matrix covers all three cases; tests not executed.
