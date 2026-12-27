@@ -816,6 +816,33 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "123", "filtered-redemption")["status"], "unfulfilled")
             self.assertIsNone(adapter._redemption_status_store.reconciliation_checkpoint())
 
+    def test_helix_reconciliation_counts_records_absent_from_local_ledger(self):
+        import json
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            adapter._redemption_status_store.save_reconciliation_checkpoint(
+                reward_id="456", redemption_ids=["orphaned-ledger-entry"],
+            )
+            class BroadcasterOAuth(FakeOAuth):
+                def __init__(self):
+                    super().__init__(bot_id="123")
+                    self.store.status.return_value = {
+                        "connected": True, "user_id": "123",
+                        "scopes": ["channel:read:redemptions"],
+                    }
+            adapter.broadcaster_oauth = BroadcasterOAuth()
+            response = Mock()
+            response.status_code = 200
+            response.iter_content.return_value = [json.dumps({"data": [{
+                "id": "orphaned-ledger-entry", "status": "FULFILLED",
+                "reward": {"id": "456"},
+            }]}).encode()]
+            with patch("twitch_provider_adapter.requests.get", return_value=response):
+                result = adapter.reconcile_reward_redemptions()
+            self.assertEqual(result["checked"], 1)
+            self.assertEqual(result["missing"], 1)
+            self.assertEqual(result["not_in_status_filter"], 0)
+
     def test_helix_reconciliation_reports_refreshed_and_unordered_watermarks(self):
         import json
         with tempfile.TemporaryDirectory() as root:
