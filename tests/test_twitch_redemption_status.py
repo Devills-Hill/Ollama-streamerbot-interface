@@ -169,6 +169,56 @@ class TwitchRedemptionStatusStoreTests(unittest.TestCase):
                 store.apply_update(broadcaster_id="123", redemption_id="r",
                                    reward_id="789", status="canceled", delivery_id="d2")
 
+    def test_helix_batch_is_atomic_when_later_record_has_wrong_reward(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for redemption_id, reward_id in (("batch-first", "456"), ("batch-second", "789")):
+                store.apply_update(
+                    broadcaster_id="123", redemption_id=redemption_id,
+                    reward_id=reward_id, status="unfulfilled",
+                    delivery_id="seed-" + redemption_id,
+                )
+            before_revision = store.snapshot()["revision"]
+            with self.assertRaisesRegex(ValueError, "reward identity changed"):
+                store.reconcile_status_batch(
+                    broadcaster_id="123", reward_id="456",
+                    records=[
+                        {"redemption_id": "batch-first", "status": "fulfilled",
+                         "updated_at": "2026-12-26T12:00:00Z"},
+                        {"redemption_id": "batch-second", "status": "fulfilled",
+                         "updated_at": "2026-12-26T12:00:00Z"},
+                    ],
+                )
+            self.assertEqual(store.get("123", "batch-first")["status"], "unfulfilled")
+            self.assertEqual(store.get("123", "batch-second")["status"], "unfulfilled")
+            self.assertEqual(store.snapshot()["revision"], before_revision)
+
+    def test_helix_batch_commits_all_valid_statuses_in_one_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            for redemption_id in ("batch-a", "batch-b"):
+                store.apply_update(
+                    broadcaster_id="123", redemption_id=redemption_id,
+                    reward_id="456", status="unfulfilled",
+                    delivery_id="seed-" + redemption_id,
+                )
+            before_revision = store.snapshot()["revision"]
+            outcomes = store.reconcile_status_batch(
+                broadcaster_id="123", reward_id="456",
+                records=[
+                    {"redemption_id": "batch-a", "status": "fulfilled",
+                     "updated_at": "2026-12-26T12:00:00Z"},
+                    {"redemption_id": "batch-b", "status": "canceled",
+                     "updated_at": "2026-12-26T12:00:00Z"},
+                ],
+            )
+            self.assertEqual(outcomes, [
+                ("batch-a", "reconciled"), ("batch-b", "reconciled"),
+            ])
+            self.assertEqual(store.snapshot()["revision"], before_revision + 1)
+            self.assertEqual(store.get("123", "batch-a")["status"], "fulfilled")
+            self.assertEqual(store.get("123", "batch-b")["status"], "canceled")
+
     def test_helix_reconciliation_updates_only_known_redemptions(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
