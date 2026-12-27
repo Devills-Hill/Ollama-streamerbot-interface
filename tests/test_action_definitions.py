@@ -310,6 +310,26 @@ class ActionDefinitionTests(unittest.TestCase):
         }]
         validated = validate_action_definition(action)
         self.assertEqual(validated["subactions"][0]["type"], "sub_counter.increment")
+    def test_twitch_follow_age_rejects_non_string_target_source_as_validation_error(self):
+        for target_source in ([], {}, 1, True, None):
+            item = sample_action()
+            item["subactions"] = [{
+                "id": "follow-age", "type": "twitch.channel.follow_age", "enabled": True,
+                "config": {"target_source": target_source},
+            }]
+            with self.subTest(target_source=target_source), self.assertRaises(ValueError):
+                validate_action_definition(item)
+
+        valid = sample_action()
+        valid["subactions"] = [{
+            "id": "follow-age", "type": "twitch.channel.follow_age", "enabled": True,
+            "config": {"target_source": "variable", "target_variable": "viewer"},
+        }]
+        self.assertEqual(
+            validate_action_definition(valid)["subactions"][0]["config"]["target_source"],
+            "variable",
+        )
+
     def test_twitch_latest_follower_accepts_only_bounded_broadcaster_and_variable(self):
         action = sample_action()
         action["subactions"] = [{
