@@ -4086,8 +4086,6 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
         response = Mock()
         response.status_code = status
         response.close = Mock()
-        with patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
-            pass
         return response
 
     def test_recent_followers_returns_minimized_page_and_cursor(self):
@@ -4100,7 +4098,7 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
             response = self.response(payload)
-            with patch("twitch_provider_adapter.requests.get", return_value=response) as get, \\
+            with patch("twitch_provider_adapter.requests.get", return_value=response) as get, \
                  patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
                 result = adapter.get_recent_followers("channel-1", first=10, after="previous")
             self.assertEqual(result, {
@@ -4133,7 +4131,7 @@ class NativeTwitchRecentFollowersAdapterTests(unittest.TestCase):
                 {"total": 1, "data": [record], "pagination": {"cursor": "same"}},
             ):
                 with self.subTest(payload=payload):
-                    with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \\
+                    with patch("twitch_provider_adapter.requests.get", return_value=self.response(payload)), \
                          patch("twitch_provider_adapter.read_bounded_json", return_value=payload):
                         with self.assertRaises(RuntimeError):
                             adapter.get_recent_followers("channel-1", after="same" if "cursor" in payload["pagination"] else None)
