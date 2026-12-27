@@ -108,6 +108,16 @@ class WebUIContractTests(unittest.TestCase):
         self.assertIn('twitch-redemptions-', source)
         self.assertIn('Export this page (CSV)', source)
 
+    def test_commands_redeems_history_csv_export_is_formula_safe(self):
+        source = self.commands_redeems_js
+        start = source.index('const columns=["occurred_at","outcome","event_fingerprint"]')
+        end = source.index('const csv=', start)
+        exporter = source[start:end]
+        self.assertIn('text.trimStart()[0]', exporter)
+        self.assertIn('["=","+","@","-"]', exporter)
+        self.assertIn('text.replace(/"/g,\'""\')', exporter)
+        self.assertIn("return '\"'+text.replace", exporter)
+
     def test_reward_mutations_force_fresh_catalog_and_recover_ambiguous_results(self):
         source = self.commands_redeems_js
         self.assertIn('await load(true);', source)
