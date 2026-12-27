@@ -3362,7 +3362,8 @@ class TwitchChatModeActionTests(unittest.TestCase):
             calls = []
             service = NativeActionService(ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                twitch_chat_mode_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
+                twitch_chat_mode_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"),
+                twitch_blocked_term_update=lambda *args: calls.append(args) or DeliveryResult("twitch", "twitch", "sent"))
             try:
                 context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
                     metadata={"_native_action_safety_check": lambda: True})
