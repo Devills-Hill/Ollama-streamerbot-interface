@@ -1,3 +1,6 @@
+## 2026-12-27 — Repair interrupted-review cursor pagination
+- Initial page cursors now include the journal revision required by cursor parsing, matching subsequent-page cursors. Added an assertion for the complete cursor format; tests not executed.
+
 ## 2026-12-27 — Harden interrupted invocation acknowledgement
 - Job-ID acknowledgement now fails closed when the journal revision is exhausted and preserves timestamp ordering if the system clock moves backwards, matching opaque-reference acknowledgement semantics. Added focused regressions; tests not executed.
 
