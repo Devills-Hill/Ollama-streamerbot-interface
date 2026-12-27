@@ -1486,6 +1486,61 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter.list_custom_reward_redemptions_page.call_args_list[1].kwargs["after"],
                              "cursor-2")
 
+    def test_overflow_recovery_reports_page_limit_as_partial(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {"notifications": {
+                "pending_admission_overflow_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": 1},
+                "pending_admission_overflow_first_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+                "pending_admission_overflow_last_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+            }}
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""}])
+            adapter.list_custom_reward_redemptions_page = Mock(side_effect=[
+                {"redemptions": [], "next_cursor": f"cursor-{index}"}
+                for index in range(5)
+            ])
+
+            result = adapter.recover_overflowed_reward_redemptions()
+
+            self.assertEqual(result["reason"], "partial")
+            self.assertTrue(result["partial"])
+            self.assertIn("page_limit", result["partial_reasons"])
+            self.assertEqual(result["pages_scanned"], 5)
+            self.assertEqual(result["rewards_scanned"], 1)
+
+    def test_overflow_recovery_reports_reward_limit_as_partial(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {"notifications": {
+                "pending_admission_overflow_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": 1},
+                "pending_admission_overflow_first_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+                "pending_admission_overflow_last_seen_by_type": {
+                    "channel.channel_points_custom_reward_redemption.add": now},
+            }}
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""},
+                {"id": "789", "title": "Second", "cost": 200, "prompt": ""},
+            ])
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [], "next_cursor": None})
+
+            result = adapter.recover_overflowed_reward_redemptions(max_rewards=1)
+
+            self.assertEqual(result["reason"], "partial")
+            self.assertIn("reward_limit", result["partial_reasons"])
+            self.assertEqual(result["rewards_available"], 2)
+            self.assertEqual(result["rewards_scanned"], 1)
+
     def test_overflow_recovery_skips_old_unfulfilled_redemptions(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
