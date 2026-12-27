@@ -1585,6 +1585,45 @@ class MalformedTriggerTypeDefinitionTests(unittest.TestCase):
         self.assertEqual(validate_action_definition(definition)["triggers"][0]["type"], "chat.message")
 
 
+class TwitchPredictionDefinitionTests(unittest.TestCase):
+    def _validate_step(self, kind, config):
+        item = sample_action()
+        item["subactions"] = [{"id": "prediction", "type": kind, "enabled": True, "config": config}]
+        return validate_action_definition(item)["subactions"][0]["config"]
+
+    def test_prediction_create_normalizes_defaults_and_rejects_bad_values(self):
+        self.assertEqual(self._validate_step("twitch.prediction.create", {
+            "title": "Will it happen?", "outcomes": [" Yes ", "No"],
+        }), {"title": "Will it happen?", "outcomes": ["Yes", "No"], "prediction_window": 300})
+        invalid = [
+            {"title": "", "outcomes": ["Yes", "No"]},
+            {"title": "Question", "outcomes": ["Yes"]},
+            {"title": "Question", "outcomes": ["Yes", " yes "]},
+            {"title": "Question", "outcomes": ["Yes", "No"], "prediction_window": True},
+            {"title": "Question", "outcomes": ["Yes", "No"], "prediction_window": 29},
+            {"title": "Question", "outcomes": ["Yes", "No"], "unexpected": True},
+        ]
+        for config in invalid:
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                self._validate_step("twitch.prediction.create", config)
+
+    def test_prediction_resolve_and_cancel_require_exact_identifiers(self):
+        self.assertEqual(self._validate_step("twitch.prediction.resolve", {
+            "prediction_id": "prediction-1", "winning_outcome_id": "outcome-1",
+        }), {"prediction_id": "prediction-1", "winning_outcome_id": "outcome-1"})
+        self.assertEqual(self._validate_step("twitch.prediction.cancel", {
+            "prediction_id": "prediction-1",
+        }), {"prediction_id": "prediction-1"})
+        for kind, config in (
+            ("twitch.prediction.resolve", {"prediction_id": "prediction-1"}),
+            ("twitch.prediction.resolve", {"prediction_id": "prediction-1", "winning_outcome_id": "outcome-1", "cancel": True}),
+            ("twitch.prediction.cancel", {"prediction_id": "prediction-1", "winning_outcome_id": "outcome-1"}),
+            ("twitch.prediction.cancel", {"prediction_id": ""}),
+        ):
+            with self.subTest(kind=kind, config=config), self.assertRaises(ValueError):
+                self._validate_step(kind, config)
+
+
 class TwitchStreamScheduleDefinitionTests(unittest.TestCase):
     def test_schedule_action_validates_optional_cursor_and_output_prefix(self):
         item = sample_action()

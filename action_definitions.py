@@ -585,6 +585,38 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if bid is not None:
                 config["broadcaster_id"] = bid
             config["labels"] = labels
+        if kind == "twitch.prediction.create":
+            title = _bounded_text(config.get("title"), "Twitch prediction title", 45)
+            outcomes = config.get("outcomes")
+            window = config.get("prediction_window", 300)
+            if (not title.strip() or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in title)):
+                raise ValueError("Twitch prediction title must contain 1-45 printable characters.")
+            if (not isinstance(outcomes, list) or not 2 <= len(outcomes) <= 10
+                    or any(not isinstance(value, str) or not value.strip() or len(value.strip()) > 25
+                           or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in value)
+                           for value in outcomes)
+                    or len({value.strip().casefold() for value in outcomes}) != len(outcomes)):
+                raise ValueError("A Twitch prediction requires 2-10 distinct outcomes of 1-25 printable characters.")
+            if isinstance(window, bool) or not isinstance(window, int) or not 30 <= window <= 1800:
+                raise ValueError("Twitch prediction window must be from 30 to 1800 seconds.")
+            if set(config) - {"title", "outcomes", "prediction_window"}:
+                raise ValueError("Twitch prediction creation contains unsupported configuration fields.")
+            config.update({"title": title.strip(), "outcomes": [value.strip() for value in outcomes],
+                           "prediction_window": window})
+        if kind in {"twitch.prediction.resolve", "twitch.prediction.cancel"}:
+            prediction_id = _bounded_text(config.get("prediction_id"), "Twitch prediction ID", 128)
+            if not prediction_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in prediction_id):
+                raise ValueError("A valid Twitch prediction ID is required.")
+            if kind == "twitch.prediction.resolve":
+                winning_id = _bounded_text(config.get("winning_outcome_id"), "Twitch winning outcome ID", 128)
+                if not winning_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in winning_id):
+                    raise ValueError("A valid winning outcome ID is required.")
+                if set(config) != {"prediction_id", "winning_outcome_id"}:
+                    raise ValueError("Twitch prediction resolution requires only prediction and winning outcome IDs.")
+                config["winning_outcome_id"] = winning_id
+            elif set(config) != {"prediction_id"}:
+                raise ValueError("Twitch prediction cancellation requires only a prediction ID.")
+            config["prediction_id"] = prediction_id
         if kind == "twitch.poll.end":
             poll_id = _bounded_text(config.get("poll_id"), "Twitch poll ID", 128)
             if not poll_id or any(ord(ch) < 33 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF for ch in poll_id):
