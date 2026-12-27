@@ -259,7 +259,7 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         register_core_scope_executors(registry)
         context = ExecutionContext(variables={"result": "stale"})
         result = ActionExecutionEngine(registry).execute(action([
-            step("get-missing", "core.variables.get-variable",
+            step("get-missing", "core.variables.get",
                  {"name": "absent", "variable_name": "result"}),
         ]), context=context)
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
