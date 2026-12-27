@@ -1410,6 +1410,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "notifications": {
                     "pending_admission_overflow_by_type": {
                         "channel.channel_points_custom_reward_redemption.add": 1,
+                    },
+                    "pending_admission_overflow_first_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": int(datetime.now().timestamp()),
                     }
                 }
             }
@@ -1420,7 +1423,8 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 "redemptions": [{
                     "id": "redemption-overflow", "user_id": "viewer-1",
                     "user_login": "viewer", "user_name": "Viewer",
-                    "user_input": "hello", "redeemed_at": "2026-12-27T10:00:00Z",
+                    "user_input": "hello",
+                    "redeemed_at": datetime.now().astimezone().isoformat(),
                 }],
                 "next_cursor": None,
             })
