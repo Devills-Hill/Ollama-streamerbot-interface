@@ -4422,3 +4422,35 @@ class NativeTwitchChannelLifecycleMappingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalized_twitch_event_to_runtime(self._event(
                 "channel.poll.begin", {"broadcaster_user_id": "999", "id": "poll-1"}))
+
+
+class TwitchRuntimeMetadataConsistencyTests(unittest.TestCase):
+    def test_existing_chat_runtime_payload_gets_canonical_event_metadata(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="chat-meta-1",
+            data={"message": "hello", "user_id": "200", "user_login": "viewer",
+                  "user_name": "Viewer", "roles": []},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["data"]["meta"], {
+            "provider": "twitch", "platform": "twitch",
+            "event_type": "channel.chat.message", "delivery_id": "chat-meta-1",
+            "channel_id": "100", "account_id": "100",
+        })
+
+    def test_existing_metadata_is_preserved_and_canonical_fields_overwrite(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="channel-meta-1",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "broadcaster",
+                  "broadcaster_user_name": "Broadcaster", "title": "Title",
+                  "language": "en", "category_id": "1", "category_name": "Game",
+                  "content_classification_labels": [],},
+        )
+        mapped = normalized_twitch_event_to_runtime(event)
+        self.assertEqual(mapped["data"]["meta"]["event_type"], "channel.update")
+        self.assertEqual(mapped["data"]["meta"]["platform"], "twitch")
+        self.assertEqual(mapped["data"]["meta"]["delivery_id"], "channel-meta-1")
