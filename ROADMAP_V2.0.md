@@ -1,3 +1,7 @@
+- 2026-12-27 — Harden Helix overflow-recovery pagination
+- Overflow recovery now rejects non-printable and non-ASCII pagination cursors before persisting resume state, matching the stricter Helix redemption-page boundary. Added a regression test confirming malformed cursors leave the recovery checkpoint untouched.
+- Tests added but not executed.
+
 - 2026-12-27 — Integrate atomic redemption commits into live EventSub persistence
 - Replaced the multi-write stage/apply/clear sequence with `commit_pending_delivery` for live redemption deliveries and process-restart recovery. Recovery now acknowledges each journal item through the same atomic, idempotent store operation; adapter regression fixtures now inject failures at that commit boundary.
 - Tests updated but not executed.
