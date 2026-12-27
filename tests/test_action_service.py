@@ -5368,9 +5368,77 @@ class TwitchRedemptionExactRecoveryLookupTests(unittest.TestCase):
                 self.assertTrue(outcome.has_result)
                 self.assertEqual(outcome.result["redemptions"], page["redemptions"])
                 self.assertEqual(calls, [(("123", "reward-1"), {
-                    "status": None, "first": 1, "after": None,
+                    "status": "FULFILLED", "first": 1, "after": None,
                     "redemption_id": "redemption-1",
                 })])
+            finally:
+                service.shutdown()
+
+    def test_exact_lookup_exposes_single_redemption_and_found_variables(self):
+        from action_execution import ExecutionContext
+        record = {"id": "redemption-1", "reward_id": "reward-1", "status": "FULFILLED"}
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: {
+                    "redemptions": [record], "next_cursor": None,
+                },
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"})
+                outcome = service.executors.get("twitch.channel_points.redemptions.get")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["found"])
+                self.assertEqual(outcome.result["redemption"], record)
+                self.assertTrue(context.variables.lookup("twitchRedemptionsFound").value)
+                self.assertEqual(context.variables.lookup("twitchRedemptionsRedemption").value, record)
+            finally:
+                service.shutdown()
+
+    def test_exact_lookup_rejects_mismatched_reward_identity(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: {
+                    "redemptions": [{"id": "redemption-1", "reward_id": "other-reward"}],
+                    "next_cursor": None,
+                },
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"})
+                outcome = service.executors.get("twitch.channel_points.redemptions.get")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1"},
+                    context, threading.Event(),
+                )
+                self.assertFalse(outcome.has_result)
+            finally:
+                service.shutdown()
+
+    def test_exact_lookup_reports_not_found_without_claiming_success(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: {
+                    "redemptions": [], "next_cursor": None,
+                },
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"})
+                outcome = service.executors.get("twitch.channel_points.redemptions.get")(
+                    {"reward_id": "reward-1", "redemption_id": "redemption-1"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertFalse(outcome.result["found"])
+                self.assertFalse(context.variables.lookup("twitchRedemptionsFound").value)
             finally:
                 service.shutdown()
 
