@@ -1,3 +1,6 @@
+## 2026-12-27 — Twitch settings inventory completeness
+- Added explicit descriptions, labels and category metadata for native provider mode, broadcaster ID and chat-command prefix so the Advanced settings inventory presents these settings consistently with their dedicated Connections editor.
+
 ## 2026-12-27 — Twitch prefix dashboard regression fix
 - Corrected escaped newline sequences introduced in the initial settings API/editor wiring, including Python settings validation and JavaScript connection-state serialization. Fixed uncertain-save read-back to compare all six connection fields, and added webapp validation/dashboard regression tests. Tests not executed (no local checkout).
 
