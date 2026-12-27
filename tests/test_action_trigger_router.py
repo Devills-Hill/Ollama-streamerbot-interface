@@ -135,6 +135,25 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             action("requires-bits", "chat.message", config={"minimum_bits": 1}),
         ]), [])
 
+    def test_chat_command_filters_exact_viewer_identity(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.chat.message",
+            channel_id="channel-1", actor_id="123456",
+            occurred_at="2026-12-26T12:00:00Z", delivery_id="command-viewer-identity",
+            data={"text": "!song play", "user_id": "123456",
+                  "user_login": "viewer", "user_name": "Viewer"},
+        )
+        self.assertEqual(len(router.route(event, [
+            action("match", "chat.command", config={"command": "!song", "user_id": "123456",
+                "user_login": "viewer", "user_name": "Viewer"}),
+        ])), 1)
+        for config in ({"user_id": "654321"}, {"user_login": "other"},
+                       {"user_name": "Other"}, {"user_id": "invalid"}):
+            self.assertEqual(router.route(event, [
+                action("miss", "chat.command", config={"command": "!song", **config}),
+            ]), [])
+
     def test_chat_command_argument_count_and_position_filters(self):
         router = NativeActionTriggerRouter()
         event = NormalizedEvent(

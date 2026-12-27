@@ -592,3 +592,7 @@
 
 ## 2026-12-27 — Clear stale Channel Points redemption-update outcome state
 - A confirmed fulfil/cancel now clears a prior `twitchRedemptionOutcomeUnknown` flag, matching reward updates and preventing stale uncertainty after a later confirmed result. Added a focused executor regression; tests not executed.
+
+
+## 2026-12-27 — Complete validated Twitch chat-command filter contract
+- Aligned persisted Action validation with the dashboard/router's existing alias, viewer-role and argument-filter features; definitions now accept and strictly validate those fields instead of rejecting them on save. Added exact Twitch viewer ID/login/display-name command filters in the router and dashboard, with focused validation and match/mismatch regressions. Tests not executed.

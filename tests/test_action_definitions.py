@@ -752,6 +752,29 @@ class ActionDefinitionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_action_definition(action)
 
+    def test_chat_command_aliases_roles_arguments_and_viewer_identity_are_validated(self):
+        action = sample_action()
+        action["triggers"] = [{
+            "id": "command", "type": "chat.command", "enabled": True,
+            "config": {"commands": ["!song", "!music"], "required_roles": ["subscriber"],
+                "excluded_roles": ["moderator"], "minimum_arguments": 1,
+                "argument_index": 0, "argument_equals": "play",
+                "user_id": "123456", "user_login": "viewer", "user_name": "Viewer"},
+        }]
+        config = validate_action_definition(action)["triggers"][0]["config"]
+        self.assertEqual(config["commands"], ["!song", "!music"])
+        self.assertEqual(config["user_id"], "123456")
+        for invalid in (
+            {"commands": ["!song", "!SONG"]}, {"commands": ["song"]},
+            {"commands": ["!song"], "required_roles": ["unknown"]},
+            {"commands": ["!song"], "minimum_arguments": True},
+            {"commands": ["!song"], "argument_index": 0},
+            {"commands": ["!song"], "user_id": "not-an-id"},
+        ):
+            action["triggers"][0]["config"] = invalid
+            with self.subTest(config=invalid), self.assertRaises(ValueError):
+                validate_action_definition(action)
+
     def test_legacy_chat_message_contains_filter_is_normalized(self):
         action = sample_action()
         action["triggers"] = [{
