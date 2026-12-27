@@ -276,6 +276,22 @@ class TwitchModerationClient:
                                   detail="Raid request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 200:
+                try:
+                    payload = json.loads(_read_bounded_acknowledgement(response))
+                    records = payload.get("data") if isinstance(payload, dict) else None
+                    if (not isinstance(records, list) or len(records) != 1
+                            or not isinstance(records[0], dict)
+                            or not isinstance(records[0].get("created_at"), str)
+                            or not records[0]["created_at"].strip()
+                            or len(records[0]["created_at"]) > 64
+                            or not isinstance(records[0].get("is_mature"), bool)):
+                        raise ValueError("malformed raid acknowledgement")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Raid acceptance could not be verified; automatic retry is unsafe.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Raid acknowledgement was interrupted; automatic retry is unsafe.")
                 return DeliveryResult("twitch", "twitch", "sent",
                                       detail="Twitch accepted the raid request; the broadcaster must confirm it in Twitch.")
             if response.status_code in (401, 403):
