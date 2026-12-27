@@ -2481,3 +2481,8 @@
 ## 2026-12-27 — Enable nested event-field interpolation in action templates
 - Execution value lookup now supports case-sensitive dotted object paths and bounded numeric list indexes after exact-name lookup. Variable roots retain precedence over argument roots, exact dotted names remain compatible, and explicit nested null values remain distinguishable from missing paths.
 - Added regressions for nested Twitch event payloads, participant arrays, precedence, null handling and template interpolation. Tests added, not executed.
+
+
+## 2026-12-27 — Add nested event-field picker to action templates
+- Added an in-editor event-field helper to chat send/reply, log and file-write templates. It documents dotted paths and numeric array indexes, offers one-click insertion for common chat, Guest Star, Shared Chat and metadata fields, and retains cursor selection when inserting.
+- Added a dashboard contract regression for the picker and its insertion behavior. Test added, not executed.
