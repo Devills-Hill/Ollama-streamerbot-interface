@@ -129,6 +129,12 @@ def test_twitch_reward_redemption_editor_exposes_redeemer_identity_filters_and_p
     assert 'user_login:config.user_login||"sample_viewer"' in app
     assert 'user_name:config.user_name||"Sample Viewer"' in app
 
+def test_chat_command_editor_accepts_full_custom_prefix_command_length():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'input.maxLength=key==="command"?128:500;' in app
+    assert 'field("Command token (for example !hello or ?hello)","command");' in app
+
+
 def test_chat_command_editor_exposes_argument_matching_and_count_filters():
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     for field in (
