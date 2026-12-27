@@ -1857,3 +1857,18 @@ class TwitchShieldModeActionTriggerTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["event_types"] = ["end"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
+class TwitchSuspiciousUserActionTriggerTests(unittest.TestCase):
+    def test_suspicious_user_trigger_filters_message_and_status(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.message", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T04:00:00Z", delivery_id="suspicious-1",
+            data={"user_id": "300", "user_login": "viewer", "low_trust_status": "restricted",
+                  "types": ["manually_added"], "message": {"text": "hello there"}})
+        definition = [action("suspicious", "channel.suspicious_user", config={
+            "event_types": ["message"], "low_trust_status": "restricted",
+            "user_id": "300", "message_contains": "HELLO", "classification": "manually_added"})]
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["event_types"] = ["update"]
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])

@@ -6102,3 +6102,48 @@ class TwitchShieldModeEventSubTests(unittest.TestCase):
             normalize_shield_mode_notification(
                 self._frame("channel.shield_mode.begin", dict(event, started_at=None)),
                 broadcaster_user_id="100")
+
+
+class TwitchSuspiciousUserEventSubTests(unittest.TestCase):
+    def _frame(self, kind, event):
+        return {"metadata": {"message_id": "suspicious-1", "message_type": "notification",
+            "message_timestamp": "2026-12-27T04:00:00Z",
+            "subscription_type": "channel.suspicious_user." + kind, "subscription_version": "1"},
+            "payload": {"event": event}}
+
+    def _common(self):
+        return {"broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+            "broadcaster_user_name": "Channel", "moderator_user_id": "200",
+            "moderator_user_login": "mod", "moderator_user_name": "Moderator",
+            "user_id": "300", "user_login": "viewer", "user_name": "Viewer"}
+
+    def test_message_and_status_update_normalize(self):
+        from twitch_eventsub import normalize_suspicious_user_notification
+        message = {**self._common(), "low_trust_status": "restricted",
+            "shared_ban_channel_ids": ["400"], "types": ["manually_added"],
+            "ban_evasion_evaluation": "unknown",
+            "message": {"message_id": "msg-1", "text": "hello Kappa"}}
+        result = normalize_suspicious_user_notification(self._frame("message", message), broadcaster_user_id="100")
+        self.assertEqual(result.data["message"]["text"], "hello Kappa")
+        self.assertEqual(result.actor_id, "300")
+        update = {**self._common(), "low_trust_status": "no_treatment"}
+        result = normalize_suspicious_user_notification(self._frame("update", update), broadcaster_user_id="100")
+        self.assertEqual(result.data["low_trust_status"], "no_treatment")
+
+    def test_rejects_cross_channel_and_invalid_message(self):
+        from twitch_eventsub import normalize_suspicious_user_notification, TwitchEventSubError
+        event = {**self._common(), "low_trust_status": "active_monitoring",
+            "shared_ban_channel_ids": None, "types": [],
+            "message": {"message_id": "msg-1", "text": "hello"}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_suspicious_user_notification(self._frame("message", event), broadcaster_user_id="999")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_suspicious_user_notification(self._frame("message",
+                {**event, "low_trust_status": "no_treatment"}), broadcaster_user_id="100")
+
+    def test_builds_moderator_scoped_subscriptions(self):
+        from twitch_eventsub import TwitchEventSubSubscriptionClient
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        client._create_subscription = lambda body, **kwargs: {"type": body["type"], "version": body["version"]}
+        result = client.subscribe_suspicious_users(broadcaster_user_id="100", moderator_user_id="200", session_id="session")
+        self.assertEqual(set(result), {"channel.suspicious_user.message", "channel.suspicious_user.update"})
