@@ -4646,6 +4646,11 @@ class TwitchEventSubWebSocketClient:
                 )
             return
         if kind == "session_reconnect":
+            # Reconnect URLs are authoritative only when received from the
+            # candidate socket being welcomed. A retiring socket is read on a
+            # best-effort basis during handoff and must never redirect it.
+            if expected_session_id is not None:
+                return
             session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
             reconnect_url = session.get("reconnect_url")
             self._validate_websocket_url(reconnect_url)
