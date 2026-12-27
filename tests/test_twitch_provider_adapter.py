@@ -1413,6 +1413,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     },
                     "pending_admission_overflow_first_seen_by_type": {
                         "channel.channel_points_custom_reward_redemption.add": int(datetime.now().timestamp()),
+                    },
+                    "pending_admission_overflow_last_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": int(datetime.now().timestamp()),
                     }
                 }
             }
@@ -1454,6 +1457,9 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                     "pending_admission_overflow_first_seen_by_type": {
                         "channel.channel_points_custom_reward_redemption.add": int(datetime.now().timestamp()),
                     },
+                    "pending_admission_overflow_last_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": int(datetime.now().timestamp()),
+                    },
                 }
             }
             adapter.list_custom_rewards = Mock(return_value=[
@@ -1477,6 +1483,44 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.list_custom_reward_redemptions_page.assert_called_once_with(
                 "456", status="UNFULFILLED", first=50, sort="NEWEST",
             )
+
+    def test_overflow_recovery_skips_redemptions_after_observed_loss_window(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {
+                    "pending_admission_overflow_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": 1,
+                    },
+                    "pending_admission_overflow_first_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": now - 3600,
+                    },
+                    "pending_admission_overflow_last_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": now - 1800,
+                    },
+                }
+            }
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""}
+            ])
+            adapter.list_custom_reward_redemptions_page = Mock(return_value={
+                "redemptions": [{
+                    "id": "later-redemption", "user_id": "12345",
+                    "reward_title": "Bonus", "reward_prompt": "", "reward_cost": 100,
+                    "user_login": "viewer", "user_name": "Viewer",
+                    "user_input": "", "redeemed_at": datetime.now().astimezone().isoformat(),
+                }],
+                "next_cursor": None,
+            })
+
+            result = adapter.recover_overflowed_reward_redemptions()
+
+            self.assertEqual(result["recovered"], 0)
+            self.assertEqual(result["outside_recovery_window"], 1)
+            self.assertEqual(received, [])
 
     def test_overflow_recovery_does_not_scan_without_matching_overflow(self):
         with tempfile.TemporaryDirectory() as root:
