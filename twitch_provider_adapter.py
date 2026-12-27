@@ -1919,13 +1919,16 @@ class NativeTwitchProviderAdapter:
             reward_id, status=status, first=first,
         )["redemptions"]
 
-    def list_custom_reward_redemptions_page(self, reward_id: str, *, status: str = "UNFULFILLED",
+    def list_custom_reward_redemptions_page(self, reward_id: str, *, status: str | None = "UNFULFILLED",
                                             first: int = 50, after: str | None = None,
                                             redemption_id: str | None = None) -> dict:
         """List one bounded Helix redemption page and its opaque continuation cursor."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
                 or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
-                or not isinstance(status, str) or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                or (status is not None and (
+                    not isinstance(status, str)
+                    or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                ))
                 or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50
                 or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
                     or any(ord(char) < 33 or ord(char) > 126 for char in after)))
@@ -1948,7 +1951,8 @@ class NativeTwitchProviderAdapter:
             response = requests.get(
                 "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
                 params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
-                        "status": status, "first": first,
+                        "first": first,
+                        **({"status": status} if status is not None else {}),
                         **({"after": after} if after else {}),
                         **({"id": redemption_id} if redemption_id else {})},
                 headers={"Authorization": "Bearer " + token,
