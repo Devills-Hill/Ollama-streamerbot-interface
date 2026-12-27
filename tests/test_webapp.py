@@ -3610,7 +3610,7 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("actions:drafts,expected_revision:state.revision", save_all)
         self.assertNotIn('api("/api/v1/actions/definitions/save"', save_all)
         self.assertIn("Saved all "+'"+drafts.length+" action definition(s) atomically.', save_all)
-        self.assertIn("Save All failed atomically. No drafts were saved:", save_all)
+        self.assertIn("Refresh action definitions before retrying to verify the saved state.", save_all)
 
     def test_save_all_reconciles_concurrent_edits_without_overwriting_current_selection(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
