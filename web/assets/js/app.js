@@ -8771,7 +8771,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
    render();
    status(error.status===409
     ?"Save All was rejected because another edit changed the action store. No drafts were saved; reload and review before retrying."
-    :"Save All failed atomically. No drafts were saved: "+error.message);
+    :"Save All could not be confirmed: "+error.message+". Refresh action definitions before retrying to verify the saved state.");
   }finally{state.saveAllInFlight=false;byId("actions-save-all").disabled=false;setEnabled(hasDashboardSession())}
  };
  const remove=async()=>{
