@@ -2263,3 +2263,6 @@
 
 ## 2026-12-27 — Restore Commands & Redeems dashboard initialization
 - Fixed literal escaped newline sequences in the profile import/export and state-filter initialization block. They were emitted as JavaScript source characters instead of line breaks, which could prevent the dashboard script from parsing and stop the page workflow from initializing.
+
+## 2026-12-27 — Fix Commands & Redeems CSV exports
+- Corrected double-escaped BOM and CRLF sequences in redemption page export, full redemption export, and profile history export. Downloads now receive a real UTF-8 BOM and actual CSV row separators instead of literal backslash text.
