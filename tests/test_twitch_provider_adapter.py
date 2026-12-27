@@ -1775,7 +1775,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
             })
             with patch("twitch_provider_adapter.requests.get", return_value=response) as get:
                 page = adapter.list_custom_reward_redemptions_page(
-                    "reward-1", first=1, after="previous-page",
+                    "reward-1", status=None, first=1, after="previous-page",
                 )
             self.assertEqual(page["next_cursor"], "next-page")
             self.assertEqual(page["redemptions"][0]["id"], "redemption-1")
@@ -1791,6 +1791,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                                          "channel_point_reward", "reward-1").key,
             )
             self.assertEqual(get.call_args.kwargs["params"]["after"], "previous-page")
+            self.assertNotIn("status", get.call_args.kwargs["params"])
             self.assertTrue(response.closed)
 
     def test_redemption_grants_reject_malformed_scope_snapshots(self):
