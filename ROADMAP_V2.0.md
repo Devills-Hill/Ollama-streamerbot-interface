@@ -1,3 +1,7 @@
+## 2026-12-27 — Add direct regression coverage for Helix mutation fencing
+- Added focused tests for successful Helix dispatch, stale-session rejection before dispatch, and unknown outcomes when the broadcaster session is replaced during an in-flight request.
+- Tests added; execution pending.
+
 ## 2026-12-27 — Consolidate Twitch poll, prediction and channel disclosure mutations
 - Routed poll creation/termination, prediction creation/resolution, branded-content changes and content-classification updates through the shared Helix pre/post session-fencing helper. OAuth token retrieval for disclosure mutations now occurs inside the fenced dispatch.
 - Tests not executed.
