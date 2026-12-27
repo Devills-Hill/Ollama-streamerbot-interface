@@ -2402,7 +2402,7 @@ class NativeActionService:
                     if operation != "update" and amount < 0: raise ValueError("Points amount cannot be negative.")
                     if operation == "award":
                         if not allowed(): raise PermissionError("Runtime safety policy changed.")
-                        balance = self.points_store.award(definition_id, platform, user_id, amount, reason="native action award")
+                        balance = self.points_store.award_with_multipliers(definition_id, platform, user_id, amount, reason="native action award")
                     elif operation == "spend":
                         if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         try:
