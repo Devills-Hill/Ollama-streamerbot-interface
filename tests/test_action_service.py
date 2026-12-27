@@ -28,6 +28,29 @@ def definition():
 
 
 class NativeActionServiceTests(unittest.TestCase):
+    def test_default_service_registers_core_scope_executors(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+            )
+            try:
+                self.assertIn("core.arguments.set-argument", service.executors.supported_types())
+                context = ExecutionContext(arguments={"viewer": "alice"})
+                result = service.engine.execute({
+                    "id": "core-scope", "enabled": True,
+                    "options": {"enabled": True},
+                    "subactions": [{
+                        "id": "set-viewer", "type": "core.arguments.set-argument",
+                        "enabled": True, "config": {"name": "viewer", "value": "bob"},
+                    }],
+                }, context=context)
+                self.assertEqual(result.status.value, "completed")
+                self.assertEqual(context.arguments.lookup("viewer").value, "bob")
+            finally:
+                service.shutdown()
+
     def test_prediction_create_action_checks_safety_and_publishes_result(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
