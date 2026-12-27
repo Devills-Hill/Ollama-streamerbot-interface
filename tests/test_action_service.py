@@ -4119,8 +4119,22 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                 item = definition()
                 item["triggers"] = [{"id": "follow", "type": "channel.follow",
                                      "enabled": True, "config": {}}]
+                item["subactions"] = [{
+                    "id": "membership-condition", "type": "condition",
+                    "enabled": True, "name": "Viewer is a Regular",
+                    "config": {
+                        "source": "membership_group", "group_id": "pending",
+                        "operator": "is_member",
+                    },
+                    "children": [{
+                        "id": "member-delay", "type": "delay", "enabled": True,
+                        "name": "Member branch", "config": {"milliseconds": 1},
+                    }],
+                }]
                 store.save(item, 0)
                 group = service.membership_group_store.create_group("Regulars")
+                item["subactions"][0]["config"]["group_id"] = group["id"]
+                store.save(item, 1)
                 service.membership_group_store.add_member(group["id"], {
                     "provider": "twitch", "platform": "twitch",
                     "account_id": "broadcaster-1", "user_id": "viewer-7",
@@ -4145,6 +4159,10 @@ class MembershipGroupContainsActionTests(unittest.TestCase):
                     "account_id": "broadcaster-1", "actor_id": "viewer-7",
                     "key": '["twitch","twitch","broadcaster-1","viewer-7"]',
                 })
+                # Exercise the actual condition engine with the routed context,
+                # not just the resolver callback in isolation.
+                execution = service.engine.execute(item, context=context)
+                self.assertEqual(execution.status.value, "completed", execution.error)
             finally:
                 service.shutdown()
 
