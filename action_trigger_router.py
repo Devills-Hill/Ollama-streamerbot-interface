@@ -1539,6 +1539,16 @@ class NativeActionTriggerRouter:
                 for event_choice in event_choices:
                     if not isinstance(event_choice, Mapping):
                         return False
+                    if "id" in event_choice and (
+                            not isinstance(event_choice["id"], str) or not event_choice["id"]
+                            or len(event_choice["id"]) > 256
+                            or any(ord(char) < 32 or ord(char) == 127 for char in event_choice["id"])):
+                        return False
+                    if "title" in event_choice and (
+                            not isinstance(event_choice["title"], str) or not event_choice["title"]
+                            or len(event_choice["title"]) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in event_choice["title"])):
+                        return False
                     if "votes" in event_choice:
                         choice_votes = event_choice["votes"]
                         if (isinstance(choice_votes, bool)
