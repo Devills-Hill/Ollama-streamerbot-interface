@@ -1287,6 +1287,28 @@ class TwitchEventSubTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
                 normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
 
+    def test_shared_chat_raid_rejects_control_characters_in_source_and_target_identity(self):
+        for field in ("source_broadcaster_user_id", "source_broadcaster_user_login",
+                      "source_broadcaster_user_name", "broadcaster_user_login",
+                      "broadcaster_user_name"):
+            frame = {"metadata": {"message_id": "shared-raid-delivery", "message_type": "notification",
+                                 "subscription_type": "channel.chat.notification"},
+                     "payload": {"event": {"broadcaster_user_id": "channel-1",
+                         "broadcaster_user_login": "channel", "broadcaster_user_name": "Channel",
+                         "notice_type": "shared_chat_raid",
+                         "shared_chat_raid": {"user_id": "raider-1", "user_login": "raider",
+                             "user_name": "Raider", "viewer_count": 37}}}}
+            frame["payload"]["event"][field] = "spoof\\rlogin"
+            if field.startswith("source_broadcaster_"):
+                frame["payload"]["event"].update({
+                    "source_broadcaster_user_id": "source-1",
+                    "source_broadcaster_user_login": "source",
+                    "source_broadcaster_user_name": "Source",
+                })
+                frame["payload"]["event"][field] = "spoof\\rlogin"
+            with self.subTest(field=field), self.assertRaises(TwitchEventSubError):
+                normalize_shared_chat_raid_notification(frame, broadcaster_user_id="channel-1")
+
     def test_shared_chat_raid_rejects_malformed_optional_timestamp(self):
         for timestamp in ("", "not-a-timestamp", "2026-12-25T12:00:00",
                           "2026-02-30T12:00:00Z", "2026-12-25T12:00:00Z\n"):

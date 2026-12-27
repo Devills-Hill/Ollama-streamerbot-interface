@@ -2035,14 +2035,13 @@ def normalize_shared_chat_raid_notification(frame: dict[str, Any], *,
         event.get("source_broadcaster_user_name"),
     )
     if any(value is not None for value in origin_values) and not all(
-        isinstance(value, str) and value.strip() and len(value) <= 256
-        for value in origin_values
+        _safe_eventsub_text(value, maximum=256) for value in origin_values
     ):
         raise TwitchEventSubError("EventSub shared-chat source broadcaster identity is incomplete.")
     target_login = event.get("broadcaster_user_login")
     target_name = event.get("broadcaster_user_name")
     for value in (target_login, target_name):
-        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
+        if value is not None and not _safe_eventsub_text(value, maximum=256):
             raise TwitchEventSubError("EventSub raid target broadcaster identity is invalid.")
     timestamp = _validated_eventsub_timestamp(
         metadata.get("message_timestamp"), "shared-chat raid", optional=True,
