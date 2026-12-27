@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch Stream Lifecycle payload validation
+- Validate stream-online IDs, stream types and timestamps even without filters, and reject online-only fields on stream-offline events. Added four focused regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch Channel Update payload validation
 - Validate supplied title, category ID/name, language and content-classification labels even without optional filters; enforce bounded fields, numeric category IDs and unique label collections. Added four focused regression tests.
 - Tests added but not executed.
