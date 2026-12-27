@@ -1767,3 +1767,9 @@
 - Suspicious-user message/update actions expose safe message text, low-trust status, validated shared-ban channel IDs and classification types.
 - Unban-request actions expose request ID, status, appeal text and moderator identity when supplied.
 - Added focused regression coverage for context projection and broadcaster mismatch. Tests added, not executed.
+
+
+## 2026-12-27 — Add Twitch moderator/VIP membership lifecycle context
+- Moderator and VIP add/remove events now publish normalized membership type/action, broadcaster and user identity, and current membership flags.
+- Identity variables are emitted only when the broadcaster matches the normalized channel and both Twitch IDs are valid.
+- Added regression coverage for all four lifecycle events and channel-scope mismatch. Tests added, not executed.
