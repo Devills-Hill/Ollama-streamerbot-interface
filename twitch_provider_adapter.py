@@ -2237,7 +2237,7 @@ class NativeTwitchProviderAdapter:
                 setter = getattr(websocket, "set_redemption_recovery_progress", None)
                 if callable(setter):
                     setter(reward_id, None)
-            seen_cursors = set()
+            seen_cursors = {cursor} if cursor is not None else set()
             # Bound recovery to at most 250 redemptions per reward per run.
             # Helix sorts newest-first, so an older-than-window record ends
             # pagination for this reward.
@@ -2316,7 +2316,7 @@ class NativeTwitchProviderAdapter:
                 seen_cursors.add(next_cursor)
                 cursor = next_cursor
                 setter = getattr(websocket, "set_redemption_recovery_progress", None)
-                if callable(setter) and not setter(reward_id, {
+                if not callable(setter) or not setter(reward_id, {
                     "cursor": cursor, "first_seen": first_seen, "last_seen": last_seen,
                 }):
                     partial_reasons.append("resume_state_unavailable")
