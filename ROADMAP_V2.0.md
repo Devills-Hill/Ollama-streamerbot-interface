@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch stream category metadata consistency
+- Enforced paired category ID/name values in Helix live-stream records, rejecting partial metadata instead of passing an inconsistent category to downstream Native Actions.
+- Added malformed-pair regressions and retained coverage for uncategorized streams. Tests added but not executed.
+
 ## 2026-12-27 — Twitch live-stream identity contract
 - Tightened Helix stream response validation to require Twitch's numeric stream IDs and canonical broadcaster login syntax, rejecting malformed records before Native Actions consume them.
 - Added focused malformed-ID/login regressions. Tests added but not executed.
