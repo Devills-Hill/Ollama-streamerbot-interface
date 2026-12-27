@@ -108,7 +108,10 @@ class DispatchGate:
         user_key = self._user_key(profile_key, user_id) if per_user else None
         if per_user and user_key is None:
             return False, "user_identity_missing", None
-        timestamp = self._clock() if now is None else now
+        try:
+            timestamp = self._clock() if now is None else now
+        except Exception:
+            return False, "invalid_policy", None
         cooldown = profile.get("cooldown_seconds", 0)
         limit = profile.get("rate_limit_per_minute", 1)
         if (not _finite_timestamp(timestamp)
@@ -196,7 +199,10 @@ class DispatchGate:
                 # Inspection is also fail-closed; do not let resolver control
                 # flow escape into callers or accidentally authorize a profile.
                 return False, "permission_unverified"
-        timestamp = self._clock() if now is None else now
+        try:
+            timestamp = self._clock() if now is None else now
+        except Exception:
+            return False, "invalid_policy", None
         cooldown = profile.get("cooldown_seconds", 0)
         per_user = profile.get("per_user_cooldown_seconds", 0)
         limit = profile.get("rate_limit_per_minute", 1)
