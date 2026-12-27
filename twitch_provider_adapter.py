@@ -2172,7 +2172,7 @@ class NativeTwitchProviderAdapter:
         return {"redemptions": result, "next_cursor": next_cursor}
 
     def recover_overflowed_reward_redemptions(self, *, max_rewards: int = 20,
-                                                first: int = 50) -> dict[str, int | str]:
+                                                first: int = 50) -> dict[str, int | str | bool | list[str]]:
         """Recover currently-unfulfilled reward redemptions after EventSub overflow.
 
         Twitch exposes redemption history but not a replay API for arbitrary
@@ -2214,10 +2214,16 @@ class NativeTwitchProviderAdapter:
             return {"checked": 0, "recovered": 0, "reason": "recovery_window_unavailable"}
         rewards = self.list_custom_rewards(force_refresh=True)
         checked = recovered = outside_window = 0
+        rewards_scanned = pages_scanned = 0
+        partial_reasons = []
+        if len(rewards) > max_rewards:
+            partial_reasons.append("reward_limit")
         for reward in rewards[:max_rewards]:
             reward_id = reward.get("id") if isinstance(reward, dict) else None
             if not isinstance(reward_id, str) or not reward_id:
+                partial_reasons.append("invalid_reward_record")
                 continue
+            rewards_scanned += 1
             cursor = None
             seen_cursors = set()
             # Bound recovery to at most 250 redemptions per reward per run.
@@ -2228,6 +2234,7 @@ class NativeTwitchProviderAdapter:
                     reward_id, status="UNFULFILLED", first=first,
                     after=cursor, sort="NEWEST",
                 )
+                pages_scanned += 1
                 stop_reward = False
                 for redemption in page.get("redemptions", []):
                     checked += 1
@@ -2282,14 +2289,27 @@ class NativeTwitchProviderAdapter:
                 if stop_reward:
                     break
                 next_cursor = page.get("next_cursor")
-                if not isinstance(next_cursor, str) or not next_cursor or next_cursor in seen_cursors:
+                if next_cursor is None:
+                    break
+                if (not isinstance(next_cursor, str) or not next_cursor
+                        or len(next_cursor) > 512 or next_cursor in seen_cursors):
+                    partial_reasons.append("invalid_or_repeated_cursor")
                     break
                 seen_cursors.add(next_cursor)
                 cursor = next_cursor
+            else:
+                # A cursor remains after the fifth page: this reward's
+                # history is not fully scanned in this bounded run.
+                partial_reasons.append("page_limit")
         return {
             "checked": checked, "recovered": recovered,
             "outside_recovery_window": outside_window,
-            "reason": "completed",
+            "reason": "partial" if partial_reasons else "completed",
+            "partial": bool(partial_reasons),
+            "partial_reasons": partial_reasons,
+            "rewards_available": len(rewards),
+            "rewards_scanned": rewards_scanned,
+            "pages_scanned": pages_scanned,
             "overflow_observed": min(overflow_count, 2**31 - 1),
         }
 
