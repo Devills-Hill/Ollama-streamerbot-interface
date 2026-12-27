@@ -6731,6 +6731,17 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
                 "channel-1", "reward-1", status="UNFULFILLED", first=25,
             )
         self.assertEqual(lookup.call_count, 1)
+
+        current = {"active": True}
+        def switch_session(*args, **kwargs):
+            current["active"] = False
+            return page
+        adapter.list_custom_reward_redemptions_page = Mock(side_effect=switch_session)
+        runtime._active_provider_adapter_is_current = lambda candidate: current["active"]
+        with self.assertRaises(PermissionError):
+            runtime.list_twitch_custom_reward_redemptions(
+                "channel-1", "reward-1", status="UNFULFILLED", first=25,
+            )
         runtime.native_action_service.shutdown()
 
 
