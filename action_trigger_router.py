@@ -1537,15 +1537,29 @@ class NativeActionTriggerRouter:
             if "tier" in event.data and (
                     not isinstance(tier, str) or tier not in {"1000", "2000", "3000"}):
                 return False
-            # Validate optional actor identity fields whenever the provider
-            # includes them, not only when an Action explicitly filters them.
-            if "user_id" in event.data and not _is_twitch_user_id(event.data["user_id"]):
+            # Validate broadcaster scope and all optional identity fields
+            # whenever supplied, including anonymous gift event variants.
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
                 return False
-            if "user_login" in event.data and (
-                    not isinstance(event.data["user_login"], str)
-                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
-                                        event.data["user_login"], flags=re.ASCII)):
-                return False
+            for identity_key in ("user_id", "gifter_user_id"):
+                if identity_key in event.data and not _is_twitch_user_id(event.data[identity_key]):
+                    return False
+            for login_key in ("user_login", "broadcaster_user_login", "gifter_user_login"):
+                if login_key in event.data and (
+                        not isinstance(event.data[login_key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}",
+                                            event.data[login_key], flags=re.ASCII)):
+                    return False
+            for name_key in ("user_name", "broadcaster_user_name", "gifter_user_name"):
+                if name_key in event.data:
+                    display_name = event.data[name_key]
+                    if (not isinstance(display_name, str) or not display_name.strip()
+                            or len(display_name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in display_name)):
+                        return False
             for counter_field in (
                     "cumulative_months", "streak_months", "duration_months",
                     "total", "cumulative_total"):
@@ -1553,7 +1567,7 @@ class NativeActionTriggerRouter:
                     counter_value = event.data[counter_field]
                     if (isinstance(counter_value, bool)
                             or not isinstance(counter_value, int)
-                            or counter_value < 0):
+                            or not 0 <= counter_value <= 10_000_000_000):
                         return False
             subscription_types = {
                 "channel.subscribe", "channel.subscription.gift",
