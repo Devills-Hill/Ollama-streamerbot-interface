@@ -5154,27 +5154,41 @@ class TwitchStreamLifecyclePayloadRegressionTests(unittest.TestCase):
     def test_stream_online_rejects_malformed_stream_id_without_filter(self):
         trigger = {"type": "stream.online", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="stream.online",
-            data={"stream_id": "bad id", "stream_type": "live"})
+            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "bad id", "stream_type": "live"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_online_rejects_unknown_stream_type_without_filter(self):
         trigger = {"type": "stream.online", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="stream.online",
-            data={"stream_id": "abc123", "stream_type": "unknown"})
+            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "unknown"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_offline_rejects_online_only_fields(self):
         trigger = {"type": "stream.offline", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="stream.offline",
-            data={"stream_id": "abc123"})
+            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123"})
         self.assertFalse(matches_trigger(trigger, event))
 
     def test_stream_online_accepts_valid_payload(self):
         trigger = {"type": "stream.online", "config": {}}
         event = NormalizedEvent(provider="twitch", event_type="stream.online",
-            data={"stream_id": "abc123", "stream_type": "live",
+            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123", "stream_type": "live",
                 "started_at": "2026-12-27T12:00:00Z"})
         self.assertTrue(matches_trigger(trigger, event))
+
+    def test_stream_online_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "stream.online", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="stream.online",
+            channel_id="999", data={"broadcaster_user_id": "100", "stream_id": "abc123",
+                "stream_type": "live"})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_stream_trigger_rejects_opposite_lifecycle_event(self):
+        trigger = {"type": "stream.offline", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="stream.online",
+            channel_id="100", data={"broadcaster_user_id": "100", "stream_id": "abc123",
+                "stream_type": "live"})
+        self.assertFalse(matches_trigger(trigger, event))
 
 
 class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
