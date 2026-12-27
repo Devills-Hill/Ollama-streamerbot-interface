@@ -1,3 +1,6 @@
+## 2026-12-27 — Enforce Twitch redemption redeemer identity
+- Reward redemption triggers now apply the same canonical decimal user-ID and Twitch-login validation used by other native triggers. Persisted login/display-name bounds now match Twitch's 25-character identity fields, with regression cases for malformed and mismatched identities. Tests added, not executed.
+
 ## 2026-12-27 — Match redemption filter limits to Twitch contracts
 - Tightened persisted reward/redemption IDs to 64 characters and reward titles to Twitch's 45-character limit, matching the runtime event matcher. Added boundary rejection cases. Tests added, not executed.
 
