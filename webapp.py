@@ -6528,8 +6528,16 @@ class Handler(BaseHTTPRequestHandler):
                 except RuntimeError:
                     self.send_json(409, {"error": "Action history changed. Refresh before clearing.", "conflict": True})
                     return
-                append_audit_event("native_action_history_cleared")
-                self.send_json(200, {"cleared": True, "revision": revision})
+                try:
+                    append_audit_event("native_action_history_cleared")
+                    audit_recorded = True
+                except Exception:
+                    LOG.exception("Action execution history cleared but its activity audit failed.")
+                    audit_recorded = False
+                self.send_json(200, {
+                    "cleared": True, "revision": revision,
+                    "audit_recorded": audit_recorded,
+                })
                 return
             if self.path == "/api/v1/actions/definitions/group/preview":
                 if not isinstance(payload, dict) or set(payload) != {"bundle", "conflict", "target_group"}:
