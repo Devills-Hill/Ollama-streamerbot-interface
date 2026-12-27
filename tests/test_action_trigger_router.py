@@ -3782,6 +3782,35 @@ class TwitchChatClearActionTriggerTests(unittest.TestCase):
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
 
 
+class TwitchChatTargetDisplayNameFilterTests(unittest.TestCase):
+    def test_message_delete_target_display_name_matches_and_rejects(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.message_delete", channel_id="100",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="chat-delete-target-name",
+            data={"broadcaster_user_id": "100", "target_user_id": "200",
+                  "target_user_login": "viewer", "target_user_name": "Viewer Display",
+                  "message_id": "message-1"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.chat.message_delete", config={"target_user_name": "viewer display"})])), 1)
+        self.assertEqual(router.route(event, [action("miss",
+            "channel.chat.message_delete", config={"target_user_name": "Other"})]), [])
+
+    def test_clear_user_messages_target_display_name_filter(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.clear_user_messages", channel_id="100",
+            account_id="100", actor_id=None, occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="chat-clear-target-name",
+            data={"broadcaster_user_id": "100", "target_user_id": "200",
+                  "target_user_login": "viewer", "target_user_name": "Viewer Display"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match", "channel.chat.clear",
+            config={"target_user_name": "VIEWER DISPLAY"})])), 1)
+        self.assertEqual(router.route(event, [action("miss", "channel.chat.clear",
+            config={"target_user_name": "Other"})]), [])
+
+
 class TwitchChatMessageDeleteActionTriggerTests(unittest.TestCase):
     def test_matches_deleted_message_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch",
