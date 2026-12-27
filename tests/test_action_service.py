@@ -3373,6 +3373,12 @@ class TwitchChatModeActionTests(unittest.TestCase):
                 self.assertEqual(calls[0][2:5], ("follower", True, 30))
                 self.assertEqual(calls[1][2:5], ("subscriber", True, 0))
                 self.assertFalse(follower({"enabled": True, "duration": 129601}, context, threading.Event()).has_result)
+                emote = service.executors.get("twitch.chat.emote_mode.set")
+                unique = service.executors.get("twitch.chat.unique_chat_mode.set")
+                self.assertTrue(emote({"enabled": True}, context, threading.Event()).has_result)
+                self.assertTrue(unique({"enabled": False}, context, threading.Event()).has_result)
+                self.assertEqual(calls[2][2:5], ("emote", True, 0))
+                self.assertEqual(calls[3][2:5], ("unique_chat", False, 0))
             finally:
                 service.shutdown()
 
