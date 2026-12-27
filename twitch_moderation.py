@@ -562,6 +562,8 @@ class TwitchModerationClient:
                 return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the pinned-message read.")
             try:
                 payload = json.loads(_read_bounded_acknowledgement(response))
+            except requests.RequestException:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Pinned-message response stream was interrupted; retry the read.")
             except (ValueError, TypeError):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned an invalid pinned-message response.")
             records = payload.get("data") if isinstance(payload, dict) else None
