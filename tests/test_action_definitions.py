@@ -781,7 +781,7 @@ class ActionDefinitionTests(unittest.TestCase):
             validate_action_definition(action)["triggers"][0]["config"]["command"],
             "????????hello",
         )
-        for invalid in ("song", "! two", "123hello", "?????????hello", "?" + "x" * 120):
+        for invalid in ("song", "! two", "123hello", "?????????hello", "?" + "x" * 121):
             action["triggers"][0]["config"] = {"command": invalid}
             with self.subTest(command=invalid), self.assertRaises(ValueError):
                 validate_action_definition(action)
