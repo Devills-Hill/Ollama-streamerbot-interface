@@ -4824,17 +4824,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     with self._lock:
                         if generation != self.session_generation or self.stop_event.is_set():
                             return
-                        accepted, reason = self.command_redeem_dispatch.submit_twitch_chat_command_event(
-                            delivery_id, message.get("text"),
-                            {
-                                "user_id": user.get("userId", ""),
-                                "user": user.get("userName") or user.get("userLogin") or "",
-                                "channel": meta.get("channel_id", ""),
+                        channel_id = meta.get("channel_id", "")
+                        normalized = NormalizedEvent(
+                            provider="twitch", platform="twitch",
+                            event_type="channel.chat.message",
+                            channel_id=channel_id, account_id=meta.get("account_id"),
+                            actor_id=user.get("userId"),
+                            occurred_at=event.get("timestamp"),
+                            delivery_id=delivery_id,
+                            data={
+                                "broadcaster_user_id": channel_id,
+                                "message": message.get("text"),
+                                "user_id": user.get("userId"),
+                                "user_login": user.get("userLogin"),
+                                "user_name": user.get("userName"),
                                 "roles": user.get("roles", []),
-                                "runtime_generation": generation,
                             },
-                            profiles,
+                        )
+                        accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
+                            normalized, profiles,
                             command_prefix=self.settings_provider().get("twitch_command_prefix", "!"),
+                            runtime_generation=generation,
                         )
                     if accepted:
                         self._log("Native Twitch command admitted to the command/redeem queue.")
@@ -4856,21 +4866,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                     with self._lock:
                         if generation != self.session_generation or self.stop_event.is_set():
                             return
-                        accepted, reason = self.command_redeem_dispatch.submit_twitch_reward_event(
-                            event.get("delivery_id"), reward,
-                            {
-                                "user_id": user.get("userId", ""),
-                                "user": user.get("userName") or user.get("userLogin") or "",
-                                "redeemer_user_id": user.get("userId", ""),
-                                "redeemer_login": user.get("userLogin", ""),
-                                "redeemer_display_name": user.get("userName", ""),
-                                "provider_redemption_id": redemption.get("id", ""),
+                        channel_id = meta.get("channel_id", "")
+                        normalized = NormalizedEvent(
+                            provider="twitch", platform="twitch",
+                            event_type="channel.reward_redemption",
+                            channel_id=channel_id, account_id=meta.get("account_id"),
+                            actor_id=user.get("userId"),
+                            occurred_at=event.get("timestamp"),
+                            delivery_id=event.get("delivery_id"),
+                            data={
+                                "broadcaster_user_id": channel_id,
+                                "redemption_id": redemption.get("id"),
+                                "user_id": user.get("userId"),
+                                "user_login": user.get("userLogin"),
+                                "user_name": user.get("userName"),
+                                "user_input": redemption.get("user_input", ""),
                                 "redeemed_at": redemption.get("redeemed_at", ""),
-                                "channel": meta.get("channel_id", ""),
-                                "input": redemption.get("user_input", ""),
-                                "runtime_generation": generation,
+                                "reward": reward,
                             },
-                            profiles,
+                        )
+                        accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
+                            normalized, profiles, runtime_generation=generation,
                         )
                     if accepted:
                         self._log("Native Twitch reward redemption admitted to the command/redeem queue.")
@@ -4879,6 +4895,46 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                         self._log(f"Native Twitch reward redemption was not admitted ({reason}).")
                 except Exception as exc:
                     self._log(f"Native Twitch reward admission unavailable ({type(exc).__name__}).")
+        if source.casefold() == "twitch" and event_type.casefold() == "rewardredemptionupdate":
+            meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+            redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
+            reward = data.get("reward") if isinstance(data.get("reward"), dict) else {}
+            user = data.get("user") if isinstance(data.get("user"), dict) else {}
+            if meta.get("provider") == "twitch":
+                try:
+                    adapter = self.native_twitch_adapter
+                    status_store = getattr(adapter, "_redemption_status_store", None)
+                    with self._lock:
+                        if generation != self.session_generation or self.stop_event.is_set():
+                            return
+                        normalized = NormalizedEvent(
+                            provider="twitch", platform="twitch",
+                            event_type="channel.reward_redemption_update",
+                            channel_id=meta.get("channel_id"),
+                            account_id=meta.get("account_id"),
+                            actor_id=user.get("userId"),
+                            occurred_at=event.get("timestamp"),
+                            delivery_id=event.get("delivery_id"),
+                            data={
+                                "broadcaster_user_id": meta.get("channel_id"),
+                                "redemption_id": redemption.get("id"),
+                                "user_id": user.get("userId"),
+                                "user_login": user.get("userLogin"),
+                                "user_name": user.get("userName"),
+                                "user_input": redemption.get("user_input", ""),
+                                "redeemed_at": redemption.get("redeemed_at", ""),
+                                "status": redemption.get("status"),
+                                "reward": reward,
+                            },
+                        )
+                        accepted, reason = self.command_redeem_dispatch.submit_normalized_twitch_event(
+                            normalized, [], status_store=status_store,
+                            runtime_generation=generation,
+                        )
+                    if not accepted and reason != "duplicate":
+                        self._log(f"Native Twitch redemption status sync was not applied ({reason}).")
+                except Exception as exc:
+                    self._log(f"Native Twitch redemption status sync unavailable ({type(exc).__name__}).")
         if route != "chat":
             self._record_activity(f"Received {source}.{event_type} event.", "event")
         if (source.casefold() == "twitch" and event_type.casefold() == "follow"
