@@ -1,3 +1,7 @@
+- 2026-12-27 — Route native AutoMod notifications into runtime Actions
+- Added runtime-envelope mappings for held AutoMod messages and moderator approval/denial decisions. Events expose the viewer, moderator, broadcaster, message metadata, moderation level/category or decision status, and delivery metadata for downstream triggers.
+- Added focused mapping tests for both event variants and malformed payload rejection; tests not executed.
+
 - 2026-12-27 — Activate moderator-scoped AutoMod EventSub subscriptions
 - Registered AutoMod held-message and moderation-update contracts as an optional broadcaster subscription family, scoped to the verified bot moderator identity. Both contracts now participate in normal session reconciliation, revocation health, and bounded retry scheduling.
 - Added focused tests for both moderator-scoped contracts and health-family registration; tests not executed.
