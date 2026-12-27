@@ -2291,11 +2291,22 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before pinned-message operation.")
         if operation == "pin":
-            return self._run_native_twitch_adapter_mutation(adapter, "pinned-message update", lambda: adapter.pin_chat_message(message_id, duration_seconds))
+            return self._run_native_twitch_adapter_mutation(
+                adapter, "pinned-message update",
+                lambda: adapter.pin_chat_message(message_id, duration_seconds),
+                pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir),
+            )
         if operation == "update":
-            return self._run_native_twitch_adapter_mutation(adapter, "pinned-message update", lambda: adapter.update_pinned_chat_message(message_id, duration_seconds))
+            return self._run_native_twitch_adapter_mutation(
+                adapter, "pinned-message update",
+                lambda: adapter.update_pinned_chat_message(message_id, duration_seconds),
+                pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir),
+            )
         if operation == "unpin" and duration_seconds is None:
-            return self._run_native_twitch_adapter_mutation(adapter, "pinned-message update", lambda: adapter.unpin_chat_message(message_id))
+            return self._run_native_twitch_adapter_mutation(
+                adapter, "pinned-message update", lambda: adapter.unpin_chat_message(message_id),
+                pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir),
+            )
         return DeliveryResult("twitch", "twitch", "rejected", detail="Unsupported pinned-message operation.")
 
     def _send_native_twitch_chat_announcement(
@@ -5565,9 +5576,17 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
 
     def _run_native_twitch_adapter_mutation(
         self, adapter: Any, operation: str, dispatch: Callable[[], Any],
+        *, pre_dispatch_check: Callable[[], bool] | None = None,
     ) -> Any:
-        """Fence adapter-backed mutations against provider replacement in flight."""
+        """Fence adapter mutations against session replacement and late safety changes."""
         self._assert_native_twitch_mutation_session(adapter, operation)
+        if pre_dispatch_check is not None:
+            try:
+                allowed = pre_dispatch_check() is True
+            except BaseException as exc:
+                raise PermissionError(f"Safety interlock could not be verified before Twitch {operation}.") from exc
+            if not allowed:
+                raise PermissionError(f"Safety interlock rejected Twitch {operation} immediately before dispatch.")
         result = dispatch()
         self._assert_native_twitch_mutation_session(adapter, operation, after_request=True)
         return result

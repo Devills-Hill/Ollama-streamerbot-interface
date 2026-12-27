@@ -1,4 +1,5 @@
-## 2026-12-27 — Cover stale Twitch read-result rejection
+\n\n## 2026-12-27 — Recheck pinned-chat safety at dispatch boundary
+- Extended the shared adapter mutation fence with an optional final safety callback and applied it to pin, update, and unpin operations. This closes the gap between the initial safety check and the actual Twitch request, including emergency-stop changes. Added a focused regression test; tests not executed.\n## 2026-12-27 — Cover stale Twitch read-result rejection
 - Added focused tests for successful Helix read fencing and discarding a result when the active broadcaster session changes during dispatch.
 - Tests added; execution pending.
 
