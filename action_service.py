@@ -2414,7 +2414,11 @@ class NativeActionService:
                         if not allowed(): raise PermissionError("Runtime safety policy changed.")
                         try:
                             arguments = context.arguments.snapshot()
-                            redemption_id = arguments.get("redemption_id")
+                            redemption_id = arguments.get("redemptionId", arguments.get("redemption_id"))
+                            snake_redemption_id = arguments.get("redemption_id")
+                            if (redemption_id is not None and snake_redemption_id is not None
+                                    and redemption_id != snake_redemption_id):
+                                raise ValueError("Conflicting Twitch redemption identities were supplied.")
                             operation_id = None
                             if redemption_id is not None:
                                 provider = arguments.get("provider")
