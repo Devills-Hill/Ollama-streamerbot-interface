@@ -6093,6 +6093,12 @@ class MembershipGroupsWebApiWiringTests(unittest.TestCase):
 
 
 class MembershipGroupAuditFailureTests(unittest.TestCase):
+    def test_membership_dashboard_surfaces_activity_audit_failure(self):
+        script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('result.audit_recorded===false)status("Membership change saved; activity audit unavailable.")', script)
+        self.assertIn('result.audit_recorded===false)status("Group created; activity audit unavailable.")', script)
+        self.assertIn('if(result.audit_recorded===false)setStatus("Groups restored; activity audit unavailable.")', script)
+
     def test_group_creation_remains_successful_when_activity_audit_fails(self):
         headers = {"Content-Type": "application/json"}
         store = Mock()
