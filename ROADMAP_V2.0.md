@@ -1606,3 +1606,6 @@
 
 ## 2026-12-27 — Preserve overflow recovery progress on admission failure
 - Added a regression test proving a failed runtime admission aborts the recovery page before its pagination cursor advances or the recovered redemption is committed. This protects replayability when the runtime queue is unavailable. Test added, not executed.
+
+## 2026-12-27 — Sanitize Twitch overflow recovery failures
+- Headless runtime now converts provider exceptions during manual overflow recovery into a stable `recovery_failed` result without exposing transport or credential details. The API maps this result to a service-unavailable response, and a focused runtime regression test covers the failure path. Test added, not executed.
