@@ -6406,3 +6406,44 @@ class TwitchStreamAndPollEnumTypeRegressionTests(unittest.TestCase):
             "group_layout": "tiled", "is_moderator_send_live_enabled": True,
         }}
         self.assertTrue(NativeActionTriggerRouter()._matches(trigger, event))
+
+
+class NativeGuestStarTriggerDispatchContractTests(unittest.TestCase):
+    def test_guest_star_settings_event_reaches_native_trigger_context(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.guest_star_settings.update",
+            channel_id="100", account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-settings-1",
+            data={
+                "broadcaster_user_id": "100",
+                "is_moderator_send_live_enabled": True,
+                "is_browser_source_audio_enabled": False,
+                "slot_count": 4, "group_layout": "tiled",
+            },
+        )
+        matches = router.route(event, [
+            action("guest-settings", "channel.guest_star", config={
+                "event_types": ["settings.update"], "slot_count": 4,
+                "group_layout": "tiled",
+            }),
+        ])
+        self.assertEqual(len(matches), 1)
+        arguments = matches[0][1].arguments.snapshot()
+        self.assertEqual(arguments["event_type"], "channel.guest_star_settings.update")
+        self.assertEqual(arguments["event"]["slot_count"], 4)
+        self.assertEqual(arguments["delivery_id"], "guest-settings-1")
+
+    def test_unsupported_guest_star_session_update_is_not_routable(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.guest_star_session.update",
+            channel_id="100", account_id="100",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="guest-session-update",
+            data={"broadcaster_user_id": "100", "session_id": "session-1"},
+        )
+        self.assertEqual(router.route(event, [
+            action("guest-star", "channel.guest_star"),
+        ]), [])
