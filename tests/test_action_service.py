@@ -4552,8 +4552,10 @@ class NativeActionPermanentModerationContextTests(unittest.TestCase):
                         )
                         for name in flags:
                             context.variables.set(name, True)
+                        cancelled = threading.Event()
+                        cancelled.set()
                         outcome = service.executors.get(action_type)(
-                            config, context, threading.Event()
+                            config, context, cancelled
                         )
                         self.assertFalse(outcome.has_result)
                         for name in flags:
