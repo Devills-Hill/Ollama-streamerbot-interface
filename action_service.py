@@ -182,7 +182,11 @@ class NativeActionService:
         self.moderation_action = moderation_action
         if membership_group_resolver is not None and not callable(membership_group_resolver):
             raise ValueError("Membership group resolver must be callable.")
-        self.membership_group_resolver = membership_group_resolver
+        self.membership_group_resolver = (
+            membership_group_resolver
+            if membership_group_resolver is not None
+            else self._resolve_membership_group_condition
+        )
         if membership_group_members is not None and not callable(membership_group_members):
             raise ValueError("Membership group member resolver must be callable.")
         self.membership_group_members = membership_group_members
@@ -3802,6 +3806,29 @@ class NativeActionService:
         ):
             if self.executors.get(kind) is None:
                 self.executors.register(kind, executor)
+
+    def _resolve_membership_group_condition(
+        self, group_id: str, arguments: Mapping[str, Any],
+    ) -> bool:
+        """Resolve a condition against the verified immutable viewer identity."""
+        if not isinstance(arguments, Mapping):
+            raise ValueError("Membership lookup requires verified viewer identity.")
+        identity = arguments.get("actor_identity")
+        required = {"provider", "platform", "account_id", "actor_id", "key"}
+        if type(identity) is not dict or set(identity) != required:
+            raise ValueError("Membership lookup requires verified viewer identity.")
+        if not all(
+            isinstance(identity.get(key), str) and identity[key].strip()
+            for key in ("provider", "platform", "account_id", "actor_id", "key")
+        ):
+            raise ValueError("Membership lookup requires verified viewer identity.")
+        member = {
+            "provider": identity["provider"],
+            "platform": identity["platform"],
+            "account_id": identity["account_id"],
+            "user_id": identity["actor_id"],
+        }
+        return self.membership_group_store.contains(group_id, member)
 
     def submit(
         self,
