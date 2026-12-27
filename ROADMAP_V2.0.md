@@ -1,3 +1,6 @@
+## 2026-12-27 — Fail-closed validation for malformed Action lifecycle filters
+- Hardened native warning, Hype Train, unban-request, suspicious-user and Shield Mode event-type filters so nested JSON arrays/objects are rejected cleanly rather than raising TypeError during set membership. Added focused malformed-envelope regressions; tests not executed.
+
 ## 2026-12-27 — Restore native subscription trigger routing
 - Fixed a misplaced indentation in the subscription-tier filter that prevented `action_trigger_router.py` from compiling. Added focused supported/invalid tier routing regressions. Tests added, not executed.
 

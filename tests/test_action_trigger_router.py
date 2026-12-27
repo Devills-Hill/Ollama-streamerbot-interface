@@ -1889,6 +1889,25 @@ class TwitchUnbanRequestActionTriggerTests(unittest.TestCase):
 
 
 class TwitchWarningActionTriggerTests(unittest.TestCase):
+    def test_malformed_event_type_options_fail_closed_without_type_error(self):
+        cases = [
+            ("channel.warning", "channel.warning.send", {"event_types": [{"unexpected": "object"}]}),
+            ("channel.hype_train", "channel.hype_train.begin", {"event_types": [[]]}),
+            ("channel.unban_request", "channel.unban_request.create", {"event_types": [None]}),
+            ("channel.suspicious_user", "channel.suspicious_user.message", {"event_types": [{}]}),
+            ("channel.shield_mode", "channel.shield_mode.begin", {"event_types": [["begin"]]}),
+        ]
+        for trigger_type, event_type, config in cases:
+            with self.subTest(trigger_type=trigger_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id=None,
+                    occurred_at="2026-12-27T05:00:00Z", delivery_id=f"malformed-{trigger_type}",
+                    data={},
+                )
+                definition = [action("invalid", trigger_type, config=config)]
+                self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
     def test_warning_send_and_acknowledgement_filters(self):
         event = NormalizedEvent(provider="twitch", platform="twitch", event_type="channel.warning.send",
             channel_id="100", account_id="100", actor_id="300", occurred_at="2026-12-27T05:00:00Z",

@@ -172,6 +172,15 @@ _SENSITIVE_EVENT_KEY_MARKERS = (
 )
 
 
+def _valid_unique_string_options(value: Any, allowed: set[str]) -> bool:
+    """Validate an enum list without hashing untrusted JSON values."""
+    if not isinstance(value, list) or not value or len(value) > len(allowed):
+        return False
+    if any(not isinstance(item, str) or item not in allowed for item in value):
+        return False
+    return len(set(value)) == len(value)
+
+
 def _is_twitch_user_id(value: Any) -> bool:
     """Accept only canonical ASCII decimal Twitch user identities."""
     return type(value) is str and 1 <= len(value) <= 32 and all("0" <= char <= "9" for char in value)
@@ -481,7 +490,8 @@ class NativeActionTriggerRouter:
             if event.provider != "twitch":
                 return False
             configured = config.get("event_types")
-            if configured is not None and (not isinstance(configured, list) or not configured or any(item not in {"send", "acknowledge"} for item in configured) or len(set(configured)) != len(configured)):
+            if configured is not None and not _valid_unique_string_options(
+                    configured, {"send", "acknowledge"}):
                 return False
             kind = "send" if event.event_type == "channel.warning.send" else "acknowledge"
             if configured is not None and kind not in configured:
@@ -767,8 +777,8 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.hype_train":
             event_kind = event.event_type.rsplit(".", 1)[-1]
             event_types = config.get("event_types")
-            if event_types is not None and (not isinstance(event_types, list) or not event_types
-                    or any(value not in {"begin", "progress", "end"} for value in event_types)
+            if event_types is not None and (
+                    not _valid_unique_string_options(event_types, {"begin", "progress", "end"})
                     or event_kind not in event_types):
                 return False
             for key in ("minimum_level", "minimum_total"):
@@ -788,7 +798,9 @@ class NativeActionTriggerRouter:
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(value not in {"create", "resolve"} for value in kinds) or kind not in kinds):
+            if kinds is not None and (
+                    not _valid_unique_string_options(kinds, {"create", "resolve"})
+                    or kind not in kinds):
                 return False
             status = event.data.get("status")
             if "status" in config and (config["status"] not in {"pending", "approved", "denied", "canceled"} or status != config["status"]):
@@ -805,8 +817,9 @@ class NativeActionTriggerRouter:
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds
-                    or any(value not in {"message", "update"} for value in kinds) or kind not in kinds):
+            if kinds is not None and (
+                    not _valid_unique_string_options(kinds, {"message", "update"})
+                    or kind not in kinds):
                 return False
             status = config.get("low_trust_status")
             if status is not None and (status not in {"active_monitoring", "restricted", "no_treatment"}
@@ -827,8 +840,12 @@ class NativeActionTriggerRouter:
             if event.provider != "twitch":
                 return False
             event_types = config.get("event_types")
-            if event_types is not None and (not isinstance(event_types, list) or not event_types
-                    or any(item not in ({"begin", "end"} if trigger.get("type") == "channel.shield_mode" else {"add", "remove"}) for item in event_types)):
+            allowed_event_types = (
+                {"begin", "end"} if trigger.get("type") == "channel.shield_mode"
+                else {"add", "remove"}
+            )
+            if event_types is not None and not _valid_unique_string_options(
+                    event_types, allowed_event_types):
                 return False
             if event_types is not None and event.event_type.rsplit(".", 1)[-1] not in event_types:
                 return False
