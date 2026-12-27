@@ -2331,7 +2331,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 "data": [{
                     "id": "redemption-1", "reward": {"id": "reward-1", "title": "Bonus", "prompt": "", "cost": 100},
                     "user_id": "12345", "user_name": "Viewer", "user_login": "viewer",
-                    "status": "UNFULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
+                    "status": "FULFILLED", "redeemed_at": "2026-12-24T00:00:00Z",
                     "user_input": "",
                 }],
                 "pagination": {"cursor": "next-page"},
@@ -2342,6 +2342,7 @@ class NativeTwitchRewardRoleResolutionTests(unittest.TestCase):
                 )
             self.assertEqual(page["next_cursor"], "next-page")
             self.assertEqual(page["redemptions"][0]["id"], "redemption-1")
+            self.assertEqual(page["redemptions"][0]["status"], "FULFILLED")
             from provider_contracts import ProviderResourceIdentity
             self.assertEqual(
                 page["redemptions"][0]["resource_identity"],
