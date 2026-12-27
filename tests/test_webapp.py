@@ -6612,3 +6612,12 @@ class TwitchEventSubDiagnosticsEndpointTests(unittest.TestCase):
         self.assertIn('first:pageSize', script)
         self.assertIn('twitchRecentSubscribers', script)
 
+
+
+class SubscriptionViewerIdentityEditorTests(unittest.TestCase):
+    def test_subscription_trigger_editor_exposes_viewer_identity_filters(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('"Subscriber / gifter user ID (optional)","user_id"', source)
+        self.assertIn('"Subscriber / gifter login (optional)","user_login"', source)
+        self.assertIn('"user_id","user_login"].forEach(key', source)
