@@ -2350,7 +2350,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat clearing.")
-        return self._run_native_twitch_adapter_mutation(adapter, "chat clearing", adapter.clear_chat, pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir))
+        return self._run_native_twitch_adapter_mutation(adapter, "chat clearing", adapter.clear_chat, pre_dispatch_check=lambda: self.native_twitch_adapter is adapter and final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_messages"))
 
     def _get_native_twitch_pinned_chat(self, broadcaster_id: str, moderator_id: str):
         adapter = self.native_twitch_adapter
@@ -2415,12 +2415,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             return self._run_native_twitch_adapter_mutation(
                 adapter, "pinned-message update",
                 lambda: adapter.update_pinned_chat_message(message_id, duration_seconds),
-                pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir),
+                pre_dispatch_check=lambda: self.native_twitch_adapter is adapter and final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_messages"),
             )
         if operation == "unpin" and duration_seconds is None:
             return self._run_native_twitch_adapter_mutation(
                 adapter, "pinned-message update", lambda: adapter.unpin_chat_message(message_id),
-                pre_dispatch_check=lambda: final_safety_check() is True and not emergency_stop_active(self.data_dir),
+                pre_dispatch_check=lambda: self.native_twitch_adapter is adapter and final_safety_check() is True and not emergency_stop_active(self.data_dir) and self._native_twitch_moderator_grant_is_current(adapter, moderator_id, "moderator:manage:chat_messages"),
             )
         return DeliveryResult("twitch", "twitch", "rejected", detail="Unsupported pinned-message operation.")
 
