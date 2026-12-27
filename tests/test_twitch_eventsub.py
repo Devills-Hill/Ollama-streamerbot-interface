@@ -7207,3 +7207,58 @@ class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
         for url in (None, {}, "wss://eventsub.wss.twitch.tv/ws?" + "x" * 4096):
             with self.subTest(url_type=type(url).__name__), self.assertRaises(TwitchEventSubError):
                 TwitchEventSubWebSocketClient._validate_websocket_url(url)
+
+
+class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
+    def test_persisted_cursor_is_marked_interrupted_after_restart(self):
+        import tempfile
+        from pathlib import Path
+        from twitch_eventsub import TwitchEventSubWebSocketClient
+
+        with tempfile.TemporaryDirectory() as directory:
+            history_path = Path(directory) / "eventsub-history.json"
+            first = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="100", bot_user_id="200",
+                subscription_client=None, on_event=lambda event: True,
+                history_path=history_path,
+            )
+            self.assertTrue(first.set_redemption_recovery_progress("300", {
+                "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 120,
+            }))
+            active = first._notification_diagnostics_snapshot()
+            self.assertEqual(active["redemption_recovery_interrupted_count"], 0)
+
+            restarted = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="100", bot_user_id="200",
+                subscription_client=None, on_event=lambda event: True,
+                history_path=history_path,
+            )
+            recovered = restarted._notification_diagnostics_snapshot()
+            self.assertEqual(recovered["redemption_recovery_interrupted_count"], 1)
+            self.assertTrue(recovered["redemption_recovery_progress"]["300"]["interrupted"])
+
+    def test_advancing_checkpoint_clears_interrupted_marker(self):
+        import tempfile
+        from pathlib import Path
+        from twitch_eventsub import TwitchEventSubWebSocketClient
+
+        with tempfile.TemporaryDirectory() as directory:
+            history_path = Path(directory) / "eventsub-history.json"
+            client = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="100", bot_user_id="200",
+                subscription_client=None, on_event=lambda event: True,
+                history_path=history_path,
+            )
+            self.assertTrue(client.set_redemption_recovery_progress("300", {
+                "cursor": "opaque-cursor", "first_seen": 100, "last_seen": 120,
+            }))
+            restarted = TwitchEventSubWebSocketClient(
+                broadcaster_user_id="100", bot_user_id="200",
+                subscription_client=None, on_event=lambda event: True,
+                history_path=history_path,
+            )
+            self.assertTrue(restarted.set_redemption_recovery_progress("300", {
+                "cursor": "next-cursor", "first_seen": 100, "last_seen": 120,
+            }))
+            snapshot = restarted._notification_diagnostics_snapshot()
+            self.assertEqual(snapshot["redemption_recovery_interrupted_count"], 0)
