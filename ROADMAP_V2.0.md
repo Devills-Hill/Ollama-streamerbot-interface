@@ -1,3 +1,9 @@
+## 2026-12-27 — Viewer membership group dashboard workflow
+- Added an Actions workspace panel to create, inspect, rename, clear and delete viewer membership groups.
+- Added revision-aware dashboard API calls, stale-write feedback and regression checks for endpoint behavior and UI wiring.
+- Member identities are displayed using provider/account/user IDs and bounded member previews; membership changes remain driven by verified Native Action invocations.
+- Tests have not been executed in this session.
+
 ## 2026-12-27 — Membership group dashboard API
 - Added a dashboard read endpoint exposing bounded group/member identity records and revision-checked create, rename, delete and clear operations.
 - Added WSGI regression coverage for listing, creation, rename and stale-revision conflicts. Tests have not been executed in this session.
