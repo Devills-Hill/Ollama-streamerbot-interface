@@ -1346,6 +1346,22 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter.disconnect()
             self.assertEqual(socket.stopped, 1)
 
+
+    def test_connect_retains_lifecycle_reporter_when_eventsub_start_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            socket = FakeSocket()
+            adapter = self.make_adapter(root, socket=socket)
+            reports = []
+            reporter = lambda state: reports.append(state) or True
+            adapter.set_lifecycle_reporter(reporter)
+            socket.start = Mock(side_effect=RuntimeError("EventSub start failed"))
+
+            with self.assertRaisesRegex(RuntimeError, "EventSub start failed"):
+                adapter.connect()
+
+            self.assertIs(adapter._lifecycle_reporter, reporter)
+            self.assertEqual(reports, [])
+
     def test_connect_stops_eventsub_when_reconciliation_worker_fails_to_start(self):
         with tempfile.TemporaryDirectory() as root:
             socket = FakeSocket()
