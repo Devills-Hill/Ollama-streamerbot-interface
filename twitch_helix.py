@@ -454,6 +454,27 @@ class TwitchHelixClient:
             raise TwitchHelixRequestError("Twitch rejected the category update.")
         finally: response.close()
 
+
+    def update_channel_branded_content(self,broadcaster_id: str,is_branded_content: bool,access_token: str)->bool:
+        """Explicitly enable or disable Twitch's branded-content disclosure."""
+        ids=self._values([broadcaster_id],"user ID")
+        if len(ids)!=1 or re.fullmatch(r"[0-9]{1,32}",ids[0]) is None: raise ValueError("A numeric Twitch broadcaster ID is required.")
+        if type(is_branded_content) is not bool: raise ValueError("Branded-content state must be a boolean.")
+        if not isinstance(access_token,str) or not access_token or len(access_token)>8192 or any(ord(c)<33 or ord(c)==127 for c in access_token): raise ValueError("A valid broadcaster access token is required.")
+        try:
+            response=self._session.patch(CHANNELS_URL,params=[("broadcaster_id",ids[0])],json={"is_branded_content":is_branded_content},headers={"Authorization":f"Bearer {access_token}","Client-Id":self._client_id},timeout=_TIMEOUT,stream=True,allow_redirects=False)
+        except requests.RequestException: raise TwitchHelixMutationUnknownError("Twitch may have changed branded-content disclosure; verify the channel state before retrying.") from None
+        try:
+            status=response.status_code
+            if status==204: return True
+            if status==401: raise TwitchHelixAuthenticationError("Twitch broadcaster authorization was rejected.")
+            if status==403: raise TwitchHelixAuthorizationError("The broadcaster grant lacks channel:manage:broadcast.")
+            if status==409: raise TwitchHelixRequestError("Twitch cannot change branded-content disclosure at this time.")
+            if status==429: raise TwitchHelixRateLimitError("Twitch branded-content state was changed too frequently; no automatic retry was made.")
+            if status>=500: raise TwitchHelixMutationUnknownError("Twitch may have changed branded-content disclosure; verify the channel state before retrying.")
+            raise TwitchHelixRequestError("Twitch rejected the branded-content disclosure update.")
+        finally: response.close()
+
     def update_channel_title(self, broadcaster_id: str, title: str, access_token: str) -> bool:
         """Set a broadcaster title once; transport/5xx failures are explicitly ambiguous."""
         ids = self._values([broadcaster_id], "user ID")
