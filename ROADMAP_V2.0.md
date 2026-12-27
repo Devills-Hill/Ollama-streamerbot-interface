@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate status-agnostic Helix redemption results
+- Fixed adapter response validation so exact-ID queries without a status filter accept the redemption's actual current status rather than rejecting every non-null status. Added a focused Helix request/response regression covering a fulfilled redemption returned without the optional status query parameter; tests not executed.
+
 ## 2026-12-27 — Expose verified exact redemption reconciliation results
 - Exact-ID lookup now verifies the returned redemption and reward IDs, rejects duplicate or mismatched records, and exposes `found` plus a singular redemption object/variables. Workflows can branch on an authoritative exact lookup before repeating an idempotent points debit or deciding whether a redemption still needs fulfilment. Corrected the explicit-status regression expectation and added not-found/identity tests; tests not executed.
 
