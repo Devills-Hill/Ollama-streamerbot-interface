@@ -728,6 +728,13 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
         expected = {
             "rewardId": "reward-1", "rewardName": "VIP", "rewardPrompt": "Choose",
             "rewardCost": 250, "redemptionId": "redeem-1",
+            "reward_id": "reward-1", "twitchRewardId": "reward-1",
+            "redemption_id": "redeem-1", "twitchRedemptionId": "redeem-1",
+            "redemptionStatus": "unfulfilled", "redemption_status": "unfulfilled",
+            "twitchRedemptionStatus": "unfulfilled",
+            "redemptionCost": 250, "redemption_cost": 250,
+            "twitchRedemptionCost": 250, "userInput": "hello",
+            "user_input": "hello", "twitchRedemptionUserInput": "hello",
             "rewardStatus": "unfulfilled", "rawInput": "hello",
             "broadcastUser": "Channel Display", "broadcastUserName": "channel_login",
             "broadcastUserId": "channel-1", "user": "Viewer Display",
