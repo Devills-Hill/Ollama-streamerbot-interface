@@ -339,7 +339,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") == "channel.follow":
-            allowed = common_keys | {"user_id", "user_login"}
+            allowed = common_keys | {"user_id", "user_login", "user_name"}
         elif trigger.get("type") in {"channel.ban", "channel.unban"}:
             allowed = common_keys | {"user_id", "user_login", "moderator_user_id",
                 "moderator_user_login", "reason_contains", "reason_not_contains",
@@ -564,6 +564,17 @@ class NativeActionTriggerRouter:
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
+            if "user_name" in config:
+                expected_name = config["user_name"]
+                actual_name = event.data.get("user_name")
+                if (not isinstance(expected_name, str) or not expected_name.strip()
+                        or len(expected_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in expected_name)
+                        or not isinstance(actual_name, str) or not actual_name.strip()
+                        or len(actual_name) > 100
+                        or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
+                        or expected_name.casefold() != actual_name.casefold()):
+                    return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
             return False
