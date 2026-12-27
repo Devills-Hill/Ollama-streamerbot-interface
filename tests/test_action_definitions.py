@@ -828,6 +828,49 @@ class ActionDefinitionTests(unittest.TestCase):
         normalized = validate_action_definition(action)
         self.assertEqual(normalized["triggers"][0]["config"], {"message_contains": "!hello"})
 
+    def test_store_save_many_commits_all_drafts_in_one_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ActionDefinitionStore(Path(directory) / "actions.json")
+            first = sample_action()
+            second = sample_action()
+            second["id"] = "goodbye"
+            second["name"] = "Goodbye"
+            store.save(first, 0)
+            changed_first = dict(first, name="Welcome updated")
+            changed_second = dict(second, enabled=True)
+            result = store.save_many([changed_first, changed_second], 1)
+            self.assertEqual(result["revision"], 2)
+            self.assertEqual([item["name"] for item in result["actions"]],
+                             ["Welcome updated", "Goodbye"])
+            self.assertTrue(result["actions"][1]["enabled"])
+
+    def test_store_save_many_is_atomic_for_invalid_or_duplicate_drafts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            store = ActionDefinitionStore(path)
+            store.save(sample_action(), 0)
+            before = path.read_bytes()
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "bad", "type": "not-supported",
+                                      "enabled": True, "config": {}}]
+            with self.assertRaises(ValueError):
+                store.save_many([dict(sample_action(), name="Would change"), invalid], 1)
+            with self.assertRaisesRegex(ValueError, "duplicate IDs"):
+                store.save_many([sample_action(), dict(sample_action())], 1)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(store.snapshot()["revision"], 1)
+
+    def test_store_save_many_rejects_stale_revision_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            store = ActionDefinitionStore(path)
+            store.save(sample_action(), 0)
+            before = path.read_bytes()
+            with self.assertRaisesRegex(RuntimeError, "conflict"):
+                store.save_many([dict(sample_action(), name="stale")], 0)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(store.snapshot()["revision"], 1)
+
     def test_store_revision_checked_create_update_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ActionDefinitionStore(Path(directory) / "actions.json")
