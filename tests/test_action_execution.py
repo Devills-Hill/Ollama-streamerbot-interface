@@ -2009,6 +2009,54 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("result").found)
 
+    def test_core_text_transform_supports_common_operations_and_bounded_output(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": "  Hello STREAMER Bot  "})
+        for operation, expected in (
+            ("trim", "Hello STREAMER Bot"),
+            ("lower", "  hello streamer bot  "),
+            ("upper", "  HELLO STREAMER BOT  "),
+            ("title", "  Hello Streamer Bot  "),
+            ("capitalize", "  hello streamer bot  "),
+            ("reverse", "  toB remaertS olleH  "),
+        ):
+            with self.subTest(operation=operation):
+                result = ActionExecutionEngine(registry).execute(action([
+                    step("transform", "core.text.transform", {
+                        "source_name": "source", "target_name": "result", "operation": operation,
+                    }),
+                ]), context=context)
+                self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+                self.assertEqual(context.lookup("result").value, expected)
+
+    def test_core_text_transform_rejects_invalid_sources_config_and_cancellation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"source": 123, "destination": "keep"})
+        invalid_source = ActionExecutionEngine(registry).execute(action([
+            step("transform", "core.text.transform", {
+                "source_name": "source", "target_name": "destination", "operation": "upper",
+            }),
+        ]), context=context)
+        self.assertEqual(invalid_source.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("destination").value, "keep")
+        invalid_operation = ActionExecutionEngine(registry).execute(action([
+            step("transform", "core.text.transform", {
+                "source_name": "source", "target_name": "destination", "operation": "explode",
+            }),
+        ]), context=context)
+        self.assertEqual(invalid_operation.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("destination").value, "keep")
+        cancellation = threading.Event()
+        cancellation.set()
+        cancelled = ActionExecutionEngine(registry).execute(action([
+            step("transform", "core.text.transform", {
+                "source_name": "source", "target_name": "destination", "operation": "upper",
+            }),
+        ]), context=ExecutionContext(variables={"source": "hello"}), cancellation=cancellation)
+        self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
+
     def test_core_variable_copy_copies_inherited_values_without_mutating_source(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
