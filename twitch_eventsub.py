@@ -3087,7 +3087,7 @@ class TwitchEventSubWebSocketClient:
             ]
             moderation_specs = [build_ban_subscription(
                 event_type=event_type, broadcaster_user_id=self.broadcaster_user_id,
-                moderator_user_id=self.bot_user_id, session_id=session_id,
+                session_id=session_id,
             ) for event_type in sorted(BAN_EVENT_TYPES)]
             self._subscribe_optional(
                 "reward_redemptions",
