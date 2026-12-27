@@ -2466,3 +2466,8 @@
 ## 2026-12-27 — Expose Twitch channel lifecycle events to runtime workflows
 - Added runtime mappings for Hype Train, polls, predictions, goals and charity campaign lifecycle/donation notifications. The complete normalized event payload is preserved with canonical event metadata and delivery identity; broadcaster identity is checked at the adapter boundary.
 - Added focused mapping regressions for all five families and identity mismatch. Tests added, not executed.
+
+
+## 2026-12-27 — Standardize Twitch runtime event metadata
+- Added a single public adapter boundary that enriches every normalized Twitch runtime event with consistent provider/platform, EventSub type, delivery ID, channel ID and account ID metadata while preserving event-specific metadata.
+- Added regression coverage for legacy chat payloads and existing channel-update metadata. Tests added, not executed.
