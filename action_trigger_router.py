@@ -281,7 +281,7 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"emote_mode", "follower_mode", "follower_mode_duration_minutes",
                 "slow_mode", "slow_mode_wait_time_seconds", "subscriber_mode", "unique_chat_mode"}
         elif trigger.get("type") == "channel.shared_chat":
-            allowed = common_keys | {"event_types", "host_broadcaster_user_id", "minimum_participants"}
+            allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "participant_user_id", "participant_user_login", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
             allowed = common_keys | {"event_types", "minimum_viewers", "from_broadcaster_user_id", "to_broadcaster_user_id"}
         elif trigger.get("type") == "channel.cheer":
@@ -917,8 +917,32 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(kinds, {"begin", "update", "end"})
                     or kind not in kinds):
                 return False
-            if "host_broadcaster_user_id" in config and event.data.get("host_broadcaster_user_id") != config["host_broadcaster_user_id"]:
+            for key in ("host_broadcaster_user_id", "host_broadcaster_user_login",
+                        "participant_user_id", "participant_user_login"):
+                if key in config and (
+                        not isinstance(config[key], str) or not config[key]
+                        or len(config[key]) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
+                    return False
+            if ("host_broadcaster_user_id" in config
+                    and event.data.get("host_broadcaster_user_id") != config["host_broadcaster_user_id"]):
                 return False
+            if ("host_broadcaster_user_login" in config
+                    and event.data.get("host_broadcaster_user_login") != config["host_broadcaster_user_login"]):
+                return False
+            if "participant_user_id" in config or "participant_user_login" in config:
+                participants = event.data.get("participants")
+                if not isinstance(participants, list):
+                    return False
+                def participant_matches(participant):
+                    if not isinstance(participant, Mapping):
+                        return False
+                    return all(participant.get(field) == config[key]
+                        for key, field in (("participant_user_id", "broadcaster_user_id"),
+                                           ("participant_user_login", "broadcaster_user_login"))
+                        if key in config)
+                if not any(participant_matches(item) for item in participants):
+                    return False
             if "minimum_participants" in config:
                 minimum, participants = config["minimum_participants"], event.data.get("participants", [])
                 if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1 or not isinstance(participants, list) or len(participants) < minimum:

@@ -2214,3 +2214,31 @@ class TwitchRaidSourceLoginFilterTests(unittest.TestCase):
         for value in (None, [], "", "bad-login"):
             with self.subTest(value=value):
                 self.assertEqual(self.router.route(self.event, [action("invalid", "channel.raid", config={"source_channel_login": value})]), [])
+
+
+class TwitchSharedChatParticipantFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.router = NativeActionTriggerRouter()
+        self.event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.shared_chat.begin",
+            channel_id="100", account_id="100", actor_id="100",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="shared-chat-participants",
+            data={"host_broadcaster_user_id": "host", "host_broadcaster_user_login": "hostlogin",
+                  "participants": [{"broadcaster_user_id": "host", "broadcaster_user_login": "hostlogin"},
+                                  {"broadcaster_user_id": "guest", "broadcaster_user_login": "guestlogin"}]},
+        )
+
+    def test_shared_chat_filters_match_host_and_participant(self):
+        self.assertEqual(len(self.router.route(self.event, [
+            action("guest", "channel.shared_chat", config={"host_broadcaster_user_login": "hostlogin", "participant_user_id": "guest", "participant_user_login": "guestlogin"}),
+        ])), 1)
+
+    def test_shared_chat_filters_reject_nonmatching_or_missing_participant(self):
+        for config in ({"participant_user_id": "other"}, {"participant_user_login": "missing"}, {"host_broadcaster_user_login": "other"}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [action("no-match", "channel.shared_chat", config=config)]), [])
+
+    def test_shared_chat_filters_reject_malformed_identity_filters(self):
+        for config in ({"participant_user_id": None}, {"participant_user_login": []}, {"host_broadcaster_user_login": ""}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [action("invalid", "channel.shared_chat", config=config)]), [])

@@ -455,3 +455,7 @@
 
 ## 2026-12-27 — Add source-login filtering to native Twitch Raid Actions
 - Raid Actions now support exact source broadcaster login matching alongside the existing source ID and viewer-count filters. Missing or malformed source-login values fail closed; focused regressions added, tests not executed.
+
+
+## 2026-12-27 — Add host and participant identity filters to Shared Chat Actions
+- Shared Chat Actions now filter by host broadcaster login and by the presence of a specific broadcaster participant ID/login. Identity filters validate strictly and fail closed when participant data is absent or mismatched. Focused regression tests added; tests not executed.
