@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch Hype Train events
+- Completed EventSub begin/progress/end normalization, optional subscription reconciliation and health reporting, runtime `HypeTrain` envelopes, native action trigger filters, optional `channel:read:hype_train` OAuth consent and catalogue exposure. Added focused EventSub, router and catalogue tests; tests not executed.
+
 ## 2026-12-27 — Native Twitch cheer events
 - Added `channel.cheer` EventSub v1 subscription and notification normalization, including bounded bit counts, timestamp/broadcaster validation, and anonymous identity handling. Wired broadcaster subscription activation and aggregate health, mapped runtime `Cheer` events, and added native action filters for bit ranges/message text. Added normalization regression coverage; tests not executed. Requires optional Twitch `bits:read` consent.
 
