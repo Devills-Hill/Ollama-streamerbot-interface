@@ -1444,6 +1444,48 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(adapter._redemption_status_store.get(
                 "123", "redemption-overflow")["status"], "unfulfilled")
 
+    def test_overflow_recovery_follows_bounded_helix_cursor_pages(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            now = int(datetime.now().timestamp())
+            adapter._websocket = Mock()
+            adapter._websocket.diagnostics.return_value = {
+                "notifications": {
+                    "pending_admission_overflow_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": 1,
+                    },
+                    "pending_admission_overflow_first_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": now,
+                    },
+                    "pending_admission_overflow_last_seen_by_type": {
+                        "channel.channel_points_custom_reward_redemption.add": now,
+                    },
+                }
+            }
+            adapter.list_custom_rewards = Mock(return_value=[
+                {"id": "456", "title": "Bonus", "cost": 100, "prompt": ""}
+            ])
+            def redemption(redemption_id):
+                return {
+                    "id": redemption_id, "user_id": "12345",
+                    "reward_title": "Bonus", "reward_prompt": "", "reward_cost": 100,
+                    "user_login": "viewer", "user_name": "Viewer",
+                    "user_input": "", "redeemed_at": datetime.now().astimezone().isoformat(),
+                }
+            adapter.list_custom_reward_redemptions_page = Mock(side_effect=[
+                {"redemptions": [redemption("page-one")], "next_cursor": "cursor-2"},
+                {"redemptions": [redemption("page-two")], "next_cursor": None},
+            ])
+
+            result = adapter.recover_overflowed_reward_redemptions()
+
+            self.assertEqual(result["recovered"], 2)
+            self.assertEqual([event.data["redemption_id"] for event in received],
+                             ["page-one", "page-two"])
+            self.assertEqual(adapter.list_custom_reward_redemptions_page.call_args_list[1].kwargs["after"],
+                             "cursor-2")
+
     def test_overflow_recovery_skips_old_unfulfilled_redemptions(self):
         with tempfile.TemporaryDirectory() as root:
             received = []
@@ -1481,7 +1523,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(result["outside_recovery_window"], 1)
             self.assertEqual(received, [])
             adapter.list_custom_reward_redemptions_page.assert_called_once_with(
-                "456", status="UNFULFILLED", first=50, sort="NEWEST",
+                "456", status="UNFULFILLED", first=50, after=None, sort="NEWEST",
             )
 
     def test_overflow_recovery_skips_redemptions_after_observed_loss_window(self):
