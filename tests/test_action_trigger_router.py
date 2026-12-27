@@ -6286,3 +6286,36 @@ class TwitchSubscriptionLifecyclePayloadValidationTests(unittest.TestCase):
         event.data.pop("user_login")
         event.data.pop("user_name")
         self.assertTrue(matches_trigger(trigger, event))
+
+
+
+class TwitchEnumPayloadTypeRegressionTests(unittest.TestCase):
+    def test_unban_request_rejects_unhashable_status_values(self):
+        for index, status in enumerate((None, 1, [], {}, ["pending"])):
+            with self.subTest(status=status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.unban_request.create", channel_id="100",
+                    actor_id="200", occurred_at=None,
+                    delivery_id=f"unban-status-type-{index}",
+                    data={"broadcaster_user_id": "100", "user_id": "200",
+                          "status": status, "text": "please unban me"},
+                )
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("unban", "channel.unban_request"),
+                ]), [])
+
+    def test_suspicious_user_rejects_unhashable_low_trust_status_values(self):
+        for index, status in enumerate((None, 1, [], {}, ["restricted"])):
+            with self.subTest(status=status):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.suspicious_user.message", channel_id="100",
+                    actor_id="200", occurred_at=None,
+                    delivery_id=f"suspicious-status-type-{index}",
+                    data={"broadcaster_user_id": "100", "user_id": "200",
+                          "low_trust_status": status},
+                )
+                self.assertEqual(NativeActionTriggerRouter().route(event, [
+                    action("suspicious", "channel.suspicious_user"),
+                ]), [])
