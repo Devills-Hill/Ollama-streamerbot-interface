@@ -801,3 +801,6 @@
 
 ### Moderator grant visibility
 - The Twitch settings dashboard now lists requested moderator OAuth permissions that were not granted, distinguishing them from mandatory connection requirements and explaining that affected actions remain unavailable.
+
+### Moderator OAuth dashboard/runtime alignment
+- Aligned the web application's dedicated moderator OAuth client with the runtime's least-privilege model: it requests the full supported action scope set but has no blanket mandatory moderator scopes. Partial grants now remain connectable from the dashboard, with missing action permissions reported separately.

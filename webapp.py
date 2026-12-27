@@ -231,7 +231,15 @@ TWITCH_MODERATION_OAUTH_TRANSACTIONS = TwitchOAuthTransactionStore(
 )
 TWITCH_MODERATION_OAUTH = TwitchUserOAuthClient(
     DATA_DIR, token_file="twitch-moderation-user-token.json",
-    required_scopes=frozenset({"moderator:manage:banned_users", "moderator:read:moderators"}),
+    # Native Actions enforce their own scopes; a partial grant must remain connectable.
+    required_scopes=frozenset(),
+    authorization_scopes=frozenset({
+        "moderator:manage:banned_users", "moderator:read:moderators",
+        "moderator:manage:shoutouts", "moderator:manage:chat_messages",
+        "moderator:manage:announcements", "moderator:manage:chat_settings",
+        "moderator:manage:shield_mode", "moderator:manage:blocked_terms",
+        "moderator:manage:automod_settings", "moderator:manage:automod",
+    }) | OPTIONAL_MODERATOR_SCOPES,
 )
 SETTINGS_FILE = DATA_DIR / "settings.json"
 VIEWER_MEMORY_FILE = DATA_DIR / "viewer_memory.json"
@@ -3308,7 +3316,8 @@ class Handler(BaseHTTPRequestHandler):
                 status = oauth_client.store.status()
                 status["configured"] = read_twitch_credentials(DATA_DIR) is not None
                 if oauth_client is TWITCH_MODERATION_OAUTH:
-                    status["required_scopes"] = ["moderator:manage:banned_users"]
+                    # No moderator permission is globally mandatory: each action checks its own grant.
+                    status["required_scopes"] = []
                 if oauth_client is TWITCH_BROADCASTER_OAUTH:
                     configured_broadcaster_id = safe_settings().get("twitch_broadcaster_user_id", "")
                     status["required_scopes"] = sorted(REQUIRED_BROADCASTER_SCOPES)
