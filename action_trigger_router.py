@@ -911,16 +911,11 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.raid":
             source_id = event.data.get("from_broadcaster_user_id")
             viewers = event.data.get("viewers")
-            if "source_channel_id" in config and source_id != config["source_channel_id"]:
+            if not _matches_twitch_identity_filter(
+                    config, event, "source_channel_id", "source_channel_login"):
                 return False
-            if ("source_channel_login" in config
-                    and event.data.get("from_broadcaster_user_login") != config["source_channel_login"]):
-                return False
-            if ("target_channel_id" in config
-                    and event.data.get("to_broadcaster_user_id") != config["target_channel_id"]):
-                return False
-            if ("target_channel_login" in config
-                    and event.data.get("to_broadcaster_user_login") != config["target_channel_login"]):
+            if not _matches_twitch_identity_filter(
+                    config, event, "target_channel_id", "target_channel_login"):
                 return False
             for key in ("minimum_viewers", "maximum_viewers"):
                 value = config.get(key)
@@ -1207,15 +1202,10 @@ class NativeActionTriggerRouter:
                         or not isinstance(amount.get("value"), int) or amount["value"] < minimum):
                     return False
             if "user_id" in config or "user_login" in config:
-                if kind != "donate":
+                if (kind != "donate" or event.provider != "twitch"
+                        or not _matches_twitch_identity_filter(
+                            config, event, "user_id", "user_login")):
                     return False
-                for key in ("user_id", "user_login"):
-                    if key in config and (
-                            not isinstance(config[key], str) or not config[key]
-                            or len(config[key]) > 256
-                            or any(ord(char) < 32 or ord(char) == 127 for char in config[key])
-                            or event.data.get(key) != config[key]):
-                        return False
         if trigger.get("type") == "channel.goal":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")

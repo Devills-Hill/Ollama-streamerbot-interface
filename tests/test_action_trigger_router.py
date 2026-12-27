@@ -2945,6 +2945,29 @@ class TwitchEventSubIdentityNormalizationTests(unittest.TestCase):
                     "channel.subscription", config=config)]), [])
 
 
+    def test_raid_source_and_target_identities_use_canonical_twitch_matching(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.raid", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="raid-identity",
+            data={"from_broadcaster_user_id": "200",
+                  "from_broadcaster_user_login": "SourceChannel",
+                  "to_broadcaster_user_id": "300",
+                  "to_broadcaster_user_login": "TargetChannel", "viewers": 25})
+        router = NativeActionTriggerRouter()
+        config = {"source_channel_id": "200", "source_channel_login": "sourcechannel",
+                  "target_channel_id": "300", "target_channel_login": "targetchannel"}
+        self.assertEqual(len(router.route(event, [action("match", "channel.raid",
+            config=config)])), 1)
+        for invalid in ({"source_channel_id": "２00"},
+                        {"target_channel_id": "300x"},
+                        {"source_channel_login": "invalid login"},
+                        {"target_channel_login": "x" * 26}):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(router.route(event, [action("reject",
+                    "channel.raid", config=invalid)]), [])
+
+
 class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
     def test_follow_login_filter_matches_case_insensitively(self):
         event = NormalizedEvent(

@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize Twitch raid identity filters
+- Raid source/target IDs and logins now use the shared Twitch identity validator and case-insensitive login comparison. Added focused regression coverage for mixed-case matches and malformed identities. Tests not executed.
+
 ## 2026-12-27 — Normalize Twitch subscription and Hype Train identities
 - Subscription user filters now share strict Twitch ID validation and case-insensitive canonical login matching. Hype Train contribution user IDs now use strict Twitch ID validation. Added focused regression tests. Tests not executed.
 
