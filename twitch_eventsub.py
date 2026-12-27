@@ -3084,6 +3084,10 @@ class TwitchEventSubWebSocketClient:
         self._notification_persisted_fingerprints = OrderedDict()
         self._notification_persisted_deduplication_limit = 512
         self._notification_duplicate_count = 0
+        # A False callback result is an explicit bounded-queue rejection,
+        # so it is safe to retry locally without risking ambiguous dispatch.
+        self._notification_pending_admissions = OrderedDict()
+        self._notification_pending_admission_limit = 256
         self._notification_deduplication_limit = 4096
         if self._connection_history_path is not None:
             self._load_connection_history()
@@ -4191,6 +4195,7 @@ class TwitchEventSubWebSocketClient:
                 )
                 if (delivery_key is not None and (
                         delivery_key in self._notification_delivery_ids
+                        or delivery_key in self._notification_pending_admissions
                         or delivery_fingerprint in self._notification_persisted_fingerprints)):
                     self._notification_duplicate_count += 1
                     # A fingerprint restored from disk may not yet exist in the
@@ -4213,9 +4218,15 @@ class TwitchEventSubWebSocketClient:
                     self._persist_connection_history()
                     return
                 if admitted is False:
-                    # The bounded local queue explicitly rejected this event. Keep
-                    # the healthy socket alive; the runtime owns overload reporting.
+                    # False is the callback's explicit no-admission signal. Keep
+                    # the event for a later queue-capacity window; unlike an
+                    # exception, this result guarantees no downstream side effect.
                     self._notification_rejected += 1
+                    if delivery_key is not None:
+                        self._notification_pending_admissions[delivery_key] = (event, delivery_fingerprint)
+                        self._notification_pending_admissions.move_to_end(delivery_key)
+                        while len(self._notification_pending_admissions) > self._notification_pending_admission_limit:
+                            self._notification_pending_admissions.popitem(last=False)
                     self._persist_connection_history()
                     return
                 self._notification_admitted += 1
@@ -5457,6 +5468,40 @@ class TwitchEventSubWebSocketClient:
                 and self._retry_deadline_reached(now, retry, 0.0)
             )
 
+    def _retry_pending_notification_admissions(self, *, session_id, session_generation):
+        """Retry explicitly rejected deliveries while preserving provider order."""
+        with self._notification_lock:
+            with self._status_lock:
+                if (self._stop.is_set() or self._session_id != session_id
+                        or self._session_generation != session_generation):
+                    return 0
+            retried = 0
+            for delivery_key, (event, fingerprint) in list(self._notification_pending_admissions.items()):
+                try:
+                    admitted = self.on_event(event)
+                except Exception:
+                    # Exceptions have ambiguous side effects; never retry them.
+                    self._notification_pending_admissions.pop(delivery_key, None)
+                    self._notification_callback_errors += 1
+                    self._persist_connection_history()
+                    continue
+                if admitted is False:
+                    break
+                self._notification_pending_admissions.pop(delivery_key, None)
+                self._notification_admitted += 1
+                self._notification_delivery_ids[delivery_key] = None
+                self._notification_delivery_ids.move_to_end(delivery_key)
+                self._notification_persisted_fingerprints[fingerprint] = None
+                self._notification_persisted_fingerprints.move_to_end(fingerprint)
+                while len(self._notification_delivery_ids) > self._notification_deduplication_limit:
+                    self._notification_delivery_ids.popitem(last=False)
+                while len(self._notification_persisted_fingerprints) > self._notification_persisted_deduplication_limit:
+                    self._notification_persisted_fingerprints.popitem(last=False)
+                retried += 1
+            if retried:
+                self._persist_connection_history()
+            return retried
+
     def _serve(self, sock):
         # A socket is owned by the session generation that completed its
         # reconciliation. Once a replacement session takes ownership, this
@@ -5473,6 +5518,9 @@ class TwitchEventSubWebSocketClient:
                 return
             now = self._clock()
             self._retry_pending_connection_history(now)
+            self._retry_pending_notification_admissions(
+                session_id=session_id, session_generation=session_generation,
+            )
             if now - self._last_activity > self._keepalive_timeout:
                 raise TwitchEventSubTransientError("Twitch EventSub keepalive deadline expired.")
             frame = self._read_json(sock)
