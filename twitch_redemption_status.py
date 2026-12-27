@@ -116,7 +116,7 @@ class TwitchRedemptionStatusStore:
         try:
             fd = os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         except FileNotFoundError:
-            return {"schema_version": 1, "revision": 0, "redemptions": {}, "deliveries": []}
+            return {"schema_version": 2, "revision": 0, "redemptions": {}, "deliveries": [], "pending": {}}
         except OSError:
             raise ValueError("Redemption status state file is unsafe.") from None
         try:
@@ -136,14 +136,20 @@ class TwitchRedemptionStatusStore:
             if fd >= 0:
                 os.close(fd)
         data = json.loads(raw)
-        if (type(data) is not dict or set(data) != {
-                "schema_version", "revision", "redemptions", "deliveries"}
-                or type(data.get("schema_version")) is not int or data["schema_version"] != 1
+        if type(data) is not dict or type(data.get("schema_version")) is not int:
+            raise ValueError("Redemption status state is invalid.")
+        if data["schema_version"] == 1 and set(data) == {
+                "schema_version", "revision", "redemptions", "deliveries"}:
+            data = {**data, "schema_version": 2, "pending": {}}
+        if (set(data) != {"schema_version", "revision", "redemptions", "deliveries", "pending"}
+                or data["schema_version"] != 2
                 or type(data.get("revision")) is not int or data["revision"] < 0
                 or type(data.get("redemptions")) is not dict
                 or type(data.get("deliveries")) is not list
+                or type(data.get("pending")) is not dict
                 or len(data["redemptions"]) > self.max_redemptions
-                or len(data["deliveries"]) > self.max_deliveries):
+                or len(data["deliveries"]) > self.max_deliveries
+                or len(data["pending"]) > min(self.max_deliveries, 1024)):
             raise ValueError("Redemption status state is invalid.")
         for key, record in data["redemptions"].items():
             parts = key.split(":", 1) if type(key) is str else []
@@ -159,6 +165,24 @@ class TwitchRedemptionStatusStore:
         if (any(not self._identity(item) for item in data["deliveries"])
                 or len(set(data["deliveries"])) != len(data["deliveries"])):
             raise ValueError("Redemption delivery history is invalid.")
+        for delivery_id, pending in data["pending"].items():
+            if (not self._identity(delivery_id) or type(pending) is not dict
+                    or set(pending) != {"kind", "broadcaster_id", "redemption_id",
+                                        "reward_id", "status", "updated_at"}
+                    or pending.get("kind") not in {"creation", "update"}
+                    or not self._identity(pending.get("redemption_id"))
+                    or not self._numeric_identity(pending.get("broadcaster_id"))
+                    or not self._numeric_identity(pending.get("reward_id"))
+                    or not self._valid_timestamp(pending.get("updated_at"))):
+                raise ValueError("Pending redemption delivery is invalid.")
+            validator = (self.validate_creation if pending["kind"] == "creation"
+                         else self.validate_update)
+            timestamp_key = "created_at" if pending["kind"] == "creation" else "updated_at"
+            validator(
+                broadcaster_id=pending["broadcaster_id"],
+                redemption_id=pending["redemption_id"], reward_id=pending["reward_id"],
+                status=pending["status"], delivery_id=delivery_id,
+                **{timestamp_key: pending["updated_at"]})
         return data
 
     def _write(self, data):
@@ -188,6 +212,55 @@ class TwitchRedemptionStatusStore:
             except OSError:
                 pass
             raise
+
+    def stage_pending_delivery(self, *, kind: str, broadcaster_id: str,
+                               redemption_id: str, reward_id: str, status: str,
+                               delivery_id: str, updated_at: str = "") -> None:
+        """Journal an admitted EventSub delivery until its status is committed."""
+        if kind == "creation":
+            self.validate_creation(
+                broadcaster_id=broadcaster_id, redemption_id=redemption_id,
+                reward_id=reward_id, status=status, delivery_id=delivery_id,
+                created_at=updated_at)
+        elif kind == "update":
+            self.validate_update(
+                broadcaster_id=broadcaster_id, redemption_id=redemption_id,
+                reward_id=reward_id, status=status, delivery_id=delivery_id,
+                updated_at=updated_at)
+        else:
+            raise ValueError("Pending redemption delivery kind is invalid.")
+        pending = {"kind": kind, "broadcaster_id": broadcaster_id,
+                   "redemption_id": redemption_id, "reward_id": reward_id,
+                   "status": status, "updated_at": updated_at}
+        with self._guard():
+            data = self._read()
+            if delivery_id in data["deliveries"]:
+                return
+            existing = data["pending"].get(delivery_id)
+            if existing is not None and existing != pending:
+                raise ValueError("Pending redemption delivery identity was reused.")
+            if existing is None:
+                if len(data["pending"]) >= min(self.max_deliveries, 1024):
+                    raise RuntimeError("Pending redemption journal is at capacity.")
+                data["pending"][delivery_id] = pending
+                data["revision"] += 1
+                self._write(data)
+
+    def pending_deliveries(self) -> dict[str, dict[str, str]]:
+        with self._guard():
+            return {key: dict(value) for key, value in self._read()["pending"].items()}
+
+    def clear_pending_delivery(self, delivery_id: str) -> bool:
+        if not self._identity(delivery_id):
+            raise ValueError("A canonical delivery identity is required.")
+        with self._guard():
+            data = self._read()
+            if delivery_id not in data["pending"]:
+                return False
+            del data["pending"][delivery_id]
+            data["revision"] += 1
+            self._write(data)
+            return True
 
     @classmethod
     def validate_creation(cls, *, broadcaster_id: str, redemption_id: str,
@@ -408,4 +481,5 @@ class TwitchRedemptionStatusStore:
             data = self._read()
             return {"revision": data["revision"],
                     "tracked_redemptions": len(data["redemptions"]),
-                    "retained_deliveries": len(data["deliveries"])}
+                    "retained_deliveries": len(data["deliveries"]),
+                    "pending_deliveries": len(data["pending"])}
