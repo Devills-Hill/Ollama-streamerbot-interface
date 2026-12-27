@@ -23,6 +23,40 @@ from twitch_eventsub import (
 
 
 class TwitchAdBreakEventSubTests(unittest.TestCase):
+    def test_reward_redemption_subscription_rejects_unverified_scope_before_network(self):
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        client._create_subscription = lambda *args, **kwargs: self.fail("network call must not occur")
+        for broadcaster, session in (
+            ("", "session-1"), ("channel-1", ""), ("channel-1", "bad\n-session"),
+            ("１２３", "session-1"),
+        ):
+            with self.subTest(broadcaster=broadcaster, session=session), self.assertRaises(ValueError):
+                client.subscribe_reward_redemptions(
+                    broadcaster_user_id=broadcaster, session_id=session,
+                )
+
+    def test_reward_redemption_subscription_normalizes_verified_scope(self):
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        calls = []
+        client._create_subscription = lambda body, **kwargs: (
+            calls.append((body, kwargs)) or {"status": "enabled"}
+        )
+        result = client.subscribe_reward_redemptions(
+            broadcaster_user_id=" channel-1 ", session_id=" session-1 ",
+        )
+        self.assertEqual(result, {"status": "enabled"})
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(
+            {body["type"] for body, _ in calls},
+            {"channel.channel_points_custom_reward_redemption.add",
+             "channel.channel_points_custom_reward_redemption.update"},
+        )
+        for body, kwargs in calls:
+            self.assertEqual(body["condition"], {"broadcaster_user_id": "channel-1"})
+            self.assertEqual(body["transport"]["session_id"], "session-1")
+            self.assertEqual(kwargs["session_id"], "session-1")
+
+
     def frame(self, **overrides):
         event = {
             "duration_seconds": 90, "started_at": "2026-12-24T12:00:00Z",
