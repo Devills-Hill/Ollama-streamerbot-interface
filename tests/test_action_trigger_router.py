@@ -4881,3 +4881,25 @@ class TwitchPollNumericBoundsRegressionTests(unittest.TestCase):
             data={"choices": [{"id": str(n), "title": "x", "votes": 0}
                 for n in range(101)]})
         self.assertFalse(matches_trigger(trigger, event))
+
+
+class TwitchPredictionBoundsRegressionTests(unittest.TestCase):
+    def test_prediction_rejects_oversized_outcome_counter(self):
+        trigger = {"type": "channel.prediction", "config": {"minimum_points": 1}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+            data={"outcomes": [{"id": "a", "channel_points": 10_000_000_001, "users": 1}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_prediction_rejects_oversized_configured_outcome_threshold(self):
+        trigger = {"type": "channel.prediction",
+            "config": {"minimum_outcome_users": 10_000_000_001}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+            data={"outcomes": [{"id": "a", "channel_points": 1, "users": 1}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_prediction_rejects_oversized_outcome_collection(self):
+        trigger = {"type": "channel.prediction", "config": {"minimum_points": 0}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.prediction.progress",
+            data={"outcomes": [{"id": str(n), "channel_points": 0, "users": 0}
+                for n in range(101)]})
+        self.assertFalse(matches_trigger(trigger, event))
