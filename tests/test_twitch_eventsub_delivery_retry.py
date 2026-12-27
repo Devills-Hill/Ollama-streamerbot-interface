@@ -48,6 +48,7 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
             client._connection_history_path = path
             client._notification_pending_admission_limit = 64
         client._notification_pending_admission_batch_size = 8
+        client._notification_pending_admission_overflow = 0
             client._notification_persisted_deduplication_limit = 512
             client._load_connection_history()
             self.assertEqual(client._connection_history_storage_status, "healthy")
@@ -95,6 +96,36 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         self.assertIn("a" * 64, client._notification_persisted_fingerprints)
         self.assertEqual(client._notification_admitted, 1)
         self.assertEqual(attempts, [event, event])
+
+    def test_full_pending_queue_never_evicts_older_delivery(self):
+        client = self.make_client(Mock(return_value=False))
+        client._notification_pending_admission_limit = 1
+        original = ({"event": {"id": "older"}}, "a" * 64)
+        client._notification_pending_admissions["older-delivery"] = original
+
+        stored = client._store_pending_notification_admission(
+            "newer-delivery", {"event": {"id": "newer"}}, "b" * 64,
+        )
+
+        self.assertFalse(stored)
+        self.assertEqual(list(client._notification_pending_admissions.items()),
+                         [("older-delivery", original)])
+        self.assertEqual(client._notification_pending_admission_overflow, 1)
+
+    def test_pending_queue_byte_limit_reports_overflow_without_eviction(self):
+        client = self.make_client(Mock(return_value=False))
+        client._notification_pending_admission_limit = 64
+        original_event = {"event": {"payload": "x" * 4000}}
+        client._notification_pending_admissions["older-delivery"] = (
+            original_event, "c" * 64,
+        )
+
+        self.assertFalse(client._store_pending_notification_admission(
+            "newer-delivery", {"event": {"payload": "y" * 100}}, "d" * 64,
+        ))
+        self.assertIn("older-delivery", client._notification_pending_admissions)
+        self.assertNotIn("newer-delivery", client._notification_pending_admissions)
+        self.assertEqual(client._notification_pending_admission_overflow, 1)
 
     def test_retry_work_is_bounded_per_socket_turn(self):
         attempts = []
