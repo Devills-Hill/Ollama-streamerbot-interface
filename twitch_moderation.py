@@ -639,14 +639,15 @@ class TwitchModerationClient:
 
     def _change_blocked_term(self, operation: str, value: str) -> DeliveryResult:
         scope = "moderator:manage:blocked_terms"
-        if (not isinstance(value, str) or not value.strip() or len(value) > 500
-                or any(ord(char) < 32 or ord(char) == 127 for char in value)):
-            return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term or term ID is invalid.")
         if operation not in ("add", "remove"):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term operation is invalid.")
-        moderator_id = _authorized_moderator_id_for_scope(self.oauth, scope)
-        if moderator_id is None:
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+        if operation == "remove":
+            if (not isinstance(value, str) or not value.isascii()
+                    or not 1 <= len(value) <= 64 or not value.isdecimal()):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term ID is invalid.")
+        elif (not isinstance(value, str) or not value.strip() or len(value) > 500
+              or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term text is invalid.")"twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
         try:
             status = self.oauth.store.status()
         except Exception:
