@@ -1593,3 +1593,8 @@
 ## 2026-12-27 — User-configurable Twitch command prefix
 - Added persisted `twitch_command_prefix` setting (default `!`) with strict punctuation-only validation and wired it into headless native Twitch chat-command admission. Existing installations retain the default; custom prefixes now survive settings save/load and are used by live intake.
 - Added settings persistence/validation coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Surface Twitch redemption recovery in dashboard
+- Added a dedicated dashboard card backed by the read-only EventSub diagnostics endpoint. It displays bounded checkpoint/interrupted/resumed totals and per-reward recovery windows, uses text-only DOM rendering, and reports unavailable diagnostics without disrupting the rest of the dashboard. Opaque pagination cursors remain excluded.
+- Focused browser/API regression tests and execution remain pending.
