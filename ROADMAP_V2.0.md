@@ -1785,3 +1785,8 @@
 - Chat-settings update actions now expose validated broadcaster/moderator identity, mode flags and bounded follower/slow-mode/non-moderator-delay durations.
 - Malformed values and identities from a mismatched broadcaster channel are omitted rather than projected into action variables.
 - Added focused context-projection regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Extend Twitch chat-settings trigger filters
+- Added exact-match filters for non-moderator chat-delay state and duration, alongside existing chat mode/duration filters.
+- Added regression coverage for matching and mismatched delay settings. Tests added, not executed.
