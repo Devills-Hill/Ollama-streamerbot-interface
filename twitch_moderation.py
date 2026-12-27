@@ -36,8 +36,8 @@ def _authorized_moderator_id(oauth_client) -> str | None:
         return None
     return moderator_id
 
-def _authorized_moderator_id_for_scope(oauth_client, required_scope: str) -> str | None:
-    """Return the connected moderator identity for the requested dedicated grant."""
+def _authorized_moderator_id_for_scope(oauth_client, required_scope: str | tuple[str, ...]) -> str | None:
+    """Return the connected moderator identity for one of the requested grants."""
     try:
         status = oauth_client.store.status()
     except Exception:
@@ -46,8 +46,10 @@ def _authorized_moderator_id_for_scope(oauth_client, required_scope: str) -> str
         return None
     scopes = status.get("scopes")
     moderator_id = status.get("user_id")
+    required = (required_scope,) if isinstance(required_scope, str) else required_scope
     if (status.get("connected") is not True or not isinstance(scopes, list)
-            or required_scope not in scopes or not _valid_twitch_user_id(moderator_id)):
+            or not any(scope in scopes for scope in required)
+            or not _valid_twitch_user_id(moderator_id)):
         return None
     return moderator_id
 
@@ -457,6 +459,98 @@ class TwitchModerationClient:
             if response.status_code >= 500:
                 return DeliveryResult("twitch", "twitch", "unknown", detail="Chat clear outcome is unknown; automatic retry is unsafe.")
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the chat-clear request.")
+        finally:
+            _close_response(response)
+
+    def get_pinned_chat_message(self) -> dict | DeliveryResult:
+        """Read the current channel pin; an empty data array is a successful no-pin result."""
+        required_scopes = ("moderator:read:chat_messages", "moderator:manage:chat_messages")
+        moderator_id = _authorized_moderator_id_for_scope(self.oauth, required_scopes)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator identity or pinned-message read permission is unavailable.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
+            response = self.session.get(
+                "https://api.twitch.tv/helix/chat/pins",
+                params={"broadcaster_id": self.broadcaster_user_id, "moderator_id": moderator_id},
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Pinned-message read timed out.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Pinned-message read failed due to a transport error.")
+        try:
+            if response.status_code != 200:
+                if response.status_code in (401, 403):
+                    return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected pinned-message read authorization.")
+                if response.status_code == 429 or response.status_code >= 500:
+                    return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch could not complete the pinned-message read.")
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the pinned-message read.")
+            try:
+                payload = json.loads(_read_bounded_acknowledgement(response))
+            except (ValueError, TypeError):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned an invalid pinned-message response.")
+            records = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(records, list) or len(records) > 1:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned an invalid pinned-message collection.")
+            if not records:
+                return {"found": False, "broadcaster_id": self.broadcaster_user_id}
+            item = records[0]
+            if (not isinstance(item, dict) or item.get("broadcaster_id") != self.broadcaster_user_id
+                    or not isinstance(item.get("message_id"), str) or not item["message_id"].strip()
+                    or len(item["message_id"]) > 256):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned malformed pinned-message identity.")
+            message = item.get("message")
+            if message is not None and (not isinstance(message, dict)
+                    or not isinstance(message.get("text"), str) or len(message["text"]) > 5000
+                    or any(ord(ch) < 32 and ch not in "\\t\\n\\r" for ch in message["text"])):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned malformed pinned-message content.")
+            fragments = message.get("fragments", []) if isinstance(message, dict) else []
+            if not isinstance(fragments, list) or len(fragments) > 100:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned malformed pinned-message fragments.")
+            normalized_fragments = []
+            for fragment in fragments:
+                if (not isinstance(fragment, dict) or fragment.get("type") not in {"text", "emote", "cheermote", "mention"}
+                        or not isinstance(fragment.get("text"), str) or len(fragment["text"]) > 1000):
+                    return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned a malformed pinned-message fragment.")
+                normalized_fragments.append({"type": fragment["type"], "text": fragment["text"]})
+            result = {
+                "found": True, "message_id": item["message_id"],
+                "broadcaster_id": item["broadcaster_id"],
+                "sender_user_id": item.get("sender_user_id"),
+                "sender_user_login": item.get("sender_user_login"),
+                "sender_user_name": item.get("sender_user_name"),
+                "pinned_by_user_id": item.get("pinned_by_user_id"),
+                "pinned_by_user_login": item.get("pinned_by_user_login"),
+                "pinned_by_user_name": item.get("pinned_by_user_name"),
+                "message_text": message.get("text") if isinstance(message, dict) else None,
+                "fragments": normalized_fragments,
+                "starts_at": item.get("starts_at"),
+                "ends_at": item.get("ends_at"),
+                "updated_at": item.get("updated_at"),
+            }
+            for key in ("sender_user_id", "pinned_by_user_id"):
+                value = result[key]
+                if value is not None and (not isinstance(value, str) or not value.isascii() or not value.isdecimal() or len(value) > 32):
+                    return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned malformed pinned-message user identity.")
+            for key in ("sender_user_login", "sender_user_name", "pinned_by_user_login", "pinned_by_user_name"):
+                value = result[key]
+                if value is not None and (not isinstance(value, str) or len(value) > 128 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
+                    return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned malformed pinned-message user text.")
+            for key in ("starts_at", "updated_at"):
+                value = result[key]
+                if not isinstance(value, str) or len(value) > 64:
+                    return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned malformed pinned-message timestamps.")
+            value = result["ends_at"]
+            if value is not None and (not isinstance(value, str) or len(value) > 64):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch returned malformed pinned-message expiry.")
+            return result
         finally:
             _close_response(response)
 

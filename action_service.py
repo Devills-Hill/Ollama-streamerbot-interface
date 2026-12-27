@@ -127,6 +127,7 @@ class NativeActionService:
         twitch_chat_message_delete: Callable[..., Any] | None = None,
         twitch_chat_clear: Callable[..., Any] | None = None,
         twitch_pinned_chat_mutation: Callable[..., Any] | None = None,
+        twitch_pinned_chat_read: Callable[..., Any] | None = None,
         twitch_chat_announcement_send: Callable[..., Any] | None = None,
         twitch_chat_slow_mode_update: Callable[..., Any] | None = None,
         twitch_chat_mode_update: Callable[..., Any] | None = None,
@@ -245,6 +246,9 @@ class NativeActionService:
         if twitch_pinned_chat_mutation is not None and not callable(twitch_pinned_chat_mutation):
             raise ValueError("Twitch pinned-chat mutator must be callable.")
         self.twitch_pinned_chat_mutation = twitch_pinned_chat_mutation
+        if twitch_pinned_chat_read is not None and not callable(twitch_pinned_chat_read):
+            raise ValueError("Twitch pinned-chat reader must be callable.")
+        self.twitch_pinned_chat_read = twitch_pinned_chat_read
         if twitch_chat_announcement_send is not None and not callable(twitch_chat_announcement_send):
             raise ValueError("Twitch announcement sender must be callable.")
         self.twitch_chat_announcement_send = twitch_chat_announcement_send
@@ -543,6 +547,26 @@ class NativeActionService:
                 "status": result.status, "deliveryId": result.delivery_id,
                 "operation": "chat_clear",
             }, has_result=True)
+
+        def twitch_get_pinned_chat_message(config: Mapping[str, Any], context: ExecutionContext,
+                                           cancellation: threading.Event):
+            if cancellation.is_set() or not callable(self.twitch_pinned_chat_read):
+                return StepExecutionOutcome("Twitch pinned-message read is unavailable or cancelled.")
+            args = context.arguments.snapshot()
+            broadcaster_id, moderator_id = args.get("broadcaster_id"), args.get("moderator_id")
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.isascii() or not broadcaster_id.isdecimal()
+                    or not isinstance(moderator_id, str) or not moderator_id.isascii() or not moderator_id.isdecimal()
+                    or config):
+                return StepExecutionOutcome("Pinned-message read requires active broadcaster and moderator identities and no configuration.")
+            try:
+                result = self.twitch_pinned_chat_read(broadcaster_id, moderator_id)
+            except BaseException as exc:
+                return StepExecutionOutcome(f"Twitch pinned-message read failed ({type(exc).__name__}).")
+            if isinstance(result, DeliveryResult):
+                return StepExecutionOutcome(result.detail or "Twitch pinned-message read failed.")
+            if not isinstance(result, dict) or result.get("found") not in (True, False):
+                return StepExecutionOutcome("Twitch returned an invalid pinned-message result.")
+            return StepExecutionOutcome(result=result, has_result=True)
 
         def twitch_pinned_chat_mutation(operation: str):
             def execute(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
@@ -3334,6 +3358,7 @@ class NativeActionService:
             ("twitch.raid.cancel", twitch_raid_cancel),
             ("twitch.chat.message.delete", twitch_chat_message_delete),
             ("twitch.chat.clear", twitch_chat_clear),
+            ("twitch.chat.pin.get", twitch_get_pinned_chat_message),
             ("twitch.chat.pin", twitch_pinned_chat_mutation("pin")),
             ("twitch.chat.pin_duration.update", twitch_pinned_chat_mutation("update")),
             ("twitch.chat.unpin", twitch_pinned_chat_mutation("unpin")),

@@ -523,4 +523,7 @@
 - Added dedicated Helix pin, update-duration and unpin transport methods with the moderator chat-message management scope, strict 30–1800 second duration bounds, bounded message IDs, response cleanup, and unknown outcomes for ambiguous transport/server failures. Added focused transport tests; not executed.
 
 ## 2026-12-27 — Wire native Twitch pinned-message mutation Actions
-- Exposed pin, duration-update and unpin as dedicated native actions with bounded message IDs/durations, active broadcaster and moderator checks, the dedicated management scope, final safety interlock and structured success results. Added definition regressions; tests not executed. Pinned-message read support remains next.
+- Exposed pin, duration-update and unpin as dedicated native actions with bounded message IDs/durations, active broadcaster and moderator checks, the dedicated management scope, final safety interlock and structured success results. Added definition regressions; tests not executed.
+
+## 2026-12-27 — Add native Twitch Get Pinned Chat Message
+- Added Helix GET /helix/chat/pins using moderator:read:chat_messages or moderator:manage:chat_messages, bounded response parsing, validated sender/pinner/message-fragment metadata and an explicit no-pin result. Exposed twitch.chat.pin.get through the native adapter/runtime and structured Action result. Added focused transport and definition tests; not executed.

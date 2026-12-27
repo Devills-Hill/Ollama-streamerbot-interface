@@ -232,6 +232,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_chat_message_delete=self._delete_native_twitch_chat_message,
             twitch_chat_clear=self._clear_native_twitch_chat,
             twitch_pinned_chat_mutation=self._mutate_native_twitch_pinned_chat,
+            twitch_pinned_chat_read=self._get_native_twitch_pinned_chat,
             twitch_chat_announcement_send=self._send_native_twitch_chat_announcement,
             twitch_chat_slow_mode_update=self._set_native_twitch_slow_mode,
             twitch_chat_mode_update=self._set_native_twitch_chat_mode,
@@ -2237,6 +2238,26 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if self.native_twitch_adapter is not adapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat clearing.")
         return adapter.clear_chat()
+
+    def _get_native_twitch_pinned_chat(self, broadcaster_id: str, moderator_id: str):
+        adapter = self.native_twitch_adapter
+        if adapter is None or adapter is not self.provider_registry.get(adapter.identity):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch provider is no longer the active session.")
+        if broadcaster_id != adapter.broadcaster_user_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Pinned-message broadcaster does not match the active Twitch channel.")
+        try:
+            oauth = adapter._moderation_oauth
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != moderator_id or not isinstance(scopes, list)
+                or not any(scope in scopes for scope in ("moderator:read:chat_messages", "moderator:manage:chat_messages"))):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator identity or pinned-message read permission is unavailable.")
+        if self.native_twitch_adapter is not adapter:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before pinned-message read.")
+        return adapter.get_pinned_chat_message()
 
     def _mutate_native_twitch_pinned_chat(
         self, operation: str, broadcaster_id: str, moderator_id: str,

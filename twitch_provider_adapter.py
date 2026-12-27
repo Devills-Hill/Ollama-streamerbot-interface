@@ -2302,6 +2302,11 @@ class NativeTwitchProviderAdapter:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
         return self._moderation_client.clear_chat()
 
+    def get_pinned_chat_message(self) -> dict | DeliveryResult:
+        if self._moderation_client is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")
+        return self._moderation_client.get_pinned_chat_message()
+
     def pin_chat_message(self, message_id: str, duration_seconds: int | None = None) -> DeliveryResult:
         if self._moderation_client is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated Twitch moderation authorization is not connected.")

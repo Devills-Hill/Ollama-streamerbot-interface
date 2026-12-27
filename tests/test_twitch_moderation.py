@@ -694,6 +694,36 @@ class TwitchPinnedChatTransportTests(unittest.TestCase):
         self.session = Mock()
         self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
 
+    def test_get_pinned_message_returns_structured_payload_and_empty_state(self):
+        self.oauth.store.status.return_value["scopes"] = ["moderator:read:chat_messages"]
+        response = FakeResponse(200, {"data": [{
+            "message_id": "msg-abc", "broadcaster_id": "1001",
+            "sender_user_id": "3003", "sender_user_login": "viewer",
+            "sender_user_name": "Viewer", "pinned_by_user_id": "2002",
+            "pinned_by_user_login": "moderator", "pinned_by_user_name": "Mod",
+            "message": {"text": "Hello chat", "fragments": [{"type": "text", "text": "Hello chat"}]},
+            "starts_at": "2026-12-27T12:00:00Z", "ends_at": None,
+            "updated_at": "2026-12-27T12:00:00Z",
+        }]})
+        self.session.get.return_value = response
+        result = self.client.get_pinned_chat_message()
+        self.assertEqual(result["found"], True)
+        self.assertEqual(result["message_id"], "msg-abc")
+        self.assertEqual(result["message_text"], "Hello chat")
+        self.assertEqual(result["fragments"], [{"type": "text", "text": "Hello chat"}])
+        self.assertTrue(response.closed)
+        self.session.get.return_value = FakeResponse(200, {"data": []})
+        self.assertEqual(self.client.get_pinned_chat_message(), {"found": False, "broadcaster_id": "1001"})
+        self.assertEqual(self.session.get.call_args.kwargs["params"], {"broadcaster_id": "1001", "moderator_id": "2002"})
+
+    def test_get_pinned_message_rejects_bad_scope_and_malformed_payload(self):
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.get_pinned_chat_message().status, "permanent_failure")
+        self.session.get.assert_not_called()
+        self.oauth.store.status.return_value["scopes"] = ["moderator:read:chat_messages"]
+        self.session.get.return_value = FakeResponse(200, {"data": [{"message_id": "x", "broadcaster_id": "other"}]})
+        self.assertEqual(self.client.get_pinned_chat_message().status, "permanent_failure")
+
     def test_pin_update_and_unpin_use_helix_contract(self):
         for method, operation, duration in (
             ("put", self.client.pin_chat_message, 300),

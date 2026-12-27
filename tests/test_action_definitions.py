@@ -1697,6 +1697,15 @@ class TwitchChannelTagsDefinitionTests(unittest.TestCase):
 
 
 class TwitchPinnedChatDefinitionTests(unittest.TestCase):
+    def test_get_pinned_message_has_no_configuration(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "get-pin", "type": "twitch.chat.pin.get", "enabled": True, "config": {}}]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"], {})
+        item["subactions"][0]["config"] = {"broadcaster_id": "1001"}
+        with self.assertRaises(ValueError):
+            validate_action_definition(item)
+
+
     def test_pin_and_duration_update_accept_bounded_duration(self):
         for kind in ("twitch.chat.pin", "twitch.chat.pin_duration.update"):
             item = sample_action()
