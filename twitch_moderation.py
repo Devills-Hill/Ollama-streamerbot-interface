@@ -310,6 +310,88 @@ class TwitchModerationClient:
         finally:
             _close_response(response)
 
+    def add_blocked_term(self, term: str) -> DeliveryResult:
+        """Add a broadcaster blocked term using the dedicated moderator grant."""
+        return self._change_blocked_term("add", term)
+
+    def remove_blocked_term(self, term_id: str) -> DeliveryResult:
+        """Remove a broadcaster blocked term by its Twitch term ID."""
+        return self._change_blocked_term("remove", term_id)
+
+    def _change_blocked_term(self, operation: str, value: str) -> DeliveryResult:
+        scope = "moderator:manage:blocked_terms"
+        if (not isinstance(value, str) or not value.strip() or len(value) > 500
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term or term ID is invalid.")
+        if operation not in ("add", "remove"):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Blocked term operation is invalid.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or scope not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Moderator blocked-terms permission is not granted.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
+            params = {"broadcaster_id": self.broadcaster_user_id, "moderator_id": moderator_id}
+            if operation == "remove":
+                params["id"] = value
+                response = self.session.delete(
+                    "https://api.twitch.tv/helix/moderation/blocked_terms", params=params,
+                    headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
+                    timeout=_TIMEOUT, stream=True,
+                )
+            else:
+                response = self.session.post(
+                    "https://api.twitch.tv/helix/moderation/blocked_terms", params=params,
+                    headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"], "Content-Type": "application/json"},
+                    json={"text": value}, timeout=_TIMEOUT, stream=True,
+                )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term update outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term request outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 200 and operation == "remove":
+                try:
+                    _read_bounded_acknowledgement(response)
+                except (ValueError, requests.RequestException):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term removal acknowledgement could not be verified.")
+                return DeliveryResult("twitch", "twitch", "sent", detail="Blocked term removal confirmed by Twitch.")
+            if response.status_code == 200 and operation == "add":
+                try:
+                    payload = json.loads(_read_bounded_acknowledgement(response))
+                    records = payload.get("data") if isinstance(payload, dict) else None
+                    if not (isinstance(records, list) and len(records) == 1
+                            and isinstance(records[0], dict)
+                            and records[0].get("text") == value
+                            and isinstance(records[0].get("id"), str)
+                            and records[0]["id"]):
+                        raise ValueError("ack")
+                except (ValueError, TypeError, json.JSONDecodeError, requests.RequestException):
+                    return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term creation acknowledgement could not be verified.")
+                return DeliveryResult("twitch", "twitch", "sent", detail="Blocked term added and confirmed by Twitch.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator blocked-terms authorization.")
+            if response.status_code in (400, 404):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the blocked term request.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "retryable_failure", detail="Twitch blocked-terms rate limit was reached.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term update outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the blocked term request.")
+        finally:
+            _close_response(response)
+
     def set_shield_mode(self, enabled: bool) -> DeliveryResult:
         """Activate or deactivate Twitch Shield Mode with the moderator grant."""
         scope = "moderator:manage:shield_mode"
