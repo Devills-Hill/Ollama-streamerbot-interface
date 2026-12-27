@@ -517,6 +517,52 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             adapter._receive_normalized_event(event)
             self.assertEqual(len(attempts), 2)
 
+    def test_redemption_ledger_write_retry_does_not_enqueue_event_twice(self):
+        with tempfile.TemporaryDirectory() as root:
+            received = []
+            adapter = self.make_adapter(root, callback=received.append, broadcaster_user_id="123")
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="viewer-1",
+                occurred_at="2026-12-26T12:00:00Z", delivery_id="eventsub-ledger-retry",
+                data={"redemption_id": "redemption-ledger-retry", "status": "unfulfilled",
+                      "reward": {"id": "456", "title": "Bonus", "cost": 100}},
+            )
+            record = adapter._redemption_status_store.record_creation
+            attempts = []
+            def fail_once(**kwargs):
+                attempts.append(dict(kwargs))
+                if len(attempts) == 1:
+                    raise OSError("ledger temporarily unavailable")
+                return record(**kwargs)
+            adapter._redemption_status_store.record_creation = fail_once
+
+            with self.assertRaisesRegex(OSError, "ledger temporarily unavailable"):
+                adapter._receive_normalized_event(event)
+            self.assertEqual(received, [event])
+            self.assertIsNone(adapter._redemption_status_store.get("123", "redemption-ledger-retry"))
+            self.assertIn("eventsub-ledger-retry", adapter._pending_redemption_deliveries)
+
+            # A duplicate EventSub delivery completes only the failed ledger
+            # write. It must not send the already-admitted event to runtime again.
+            retry_with_changed_body = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption",
+                channel_id="123", account_id="123", actor_id="attacker",
+                occurred_at="2026-12-26T12:00:01Z", delivery_id="eventsub-ledger-retry",
+                data={"redemption_id": "different-redemption", "status": "unfulfilled",
+                      "reward": {"id": "999", "title": "Altered", "cost": 1}},
+            )
+            adapter._receive_normalized_event(retry_with_changed_body)
+            self.assertEqual(received, [event])
+            self.assertEqual(adapter._redemption_status_store.get(
+                "123", "redemption-ledger-retry")["reward_id"], "456")
+            self.assertIsNone(adapter._redemption_status_store.get("123", "different-redemption"))
+            self.assertNotIn("eventsub-ledger-retry", adapter._pending_redemption_deliveries)
+            adapter._receive_normalized_event(event)
+            self.assertEqual(received, [event])
+
     def test_reconciliation_skips_oauth_when_no_unfulfilled_redemptions_exist(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
