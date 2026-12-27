@@ -4628,6 +4628,61 @@ class TwitchEventSubRequiredChatRecoveryHistoryTests(unittest.TestCase):
         self.assertEqual(client._optional_retry_state, {})
         self.assertEqual(client.diagnostics()["optional_recovery_history"], [])
 
+    def test_stale_optional_recovery_auth_failure_cannot_stop_replacement_worker(self):
+        entered = threading.Event()
+        release = threading.Event()
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+            clock=lambda: 123.5,
+        )
+        client._session_id = "old-session"
+        client._session_generation = 7
+        client._optional_subscription_specs = {
+            "channel_follows": (object(), [{"type": "channel.follow", "version": "2"}]),
+        }
+        client.optional_subscription_status = {
+            "channel_follows": {
+                "status": "unavailable",
+                "events": {"channel.follow": {"status": "unavailable"}},
+            },
+        }
+        client._optional_retry_state = {
+            ("channel_follows", "channel.follow"): {
+                "attempts": 1, "next_retry_at": 0.0, "status": "scheduled",
+            },
+        }
+
+        def fail_auth(name, callback, result, **kwargs):
+            entered.set()
+            if not release.wait(2):
+                raise RuntimeError("test timed out")
+            raise TwitchEventSubAuthenticationError("retired session credentials")
+
+        client._subscribe_optional = fail_auth
+        worker = threading.Thread(target=client._retry_unavailable_optional_subscriptions)
+        worker.start()
+        self.assertTrue(entered.wait(2))
+        with client._status_lock:
+            client._session_id = "replacement-session"
+            client._session_generation = 8
+            client.optional_subscription_status = {
+                "channel_follows": {
+                    "status": "enabled",
+                    "events": {"channel.follow": {"status": "enabled"}},
+                },
+            }
+            client._optional_retry_state = {}
+        release.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertFalse(client._stop.is_set())
+        self.assertEqual(
+            client.optional_subscription_status["channel_follows"]["status"], "enabled"
+        )
+        self.assertEqual(client._optional_retry_state, {})
+        self.assertEqual(client.diagnostics()["optional_recovery_history"], [])
+
     def test_manual_optional_retry_does_not_replace_in_flight_recovery(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
