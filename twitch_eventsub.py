@@ -3217,7 +3217,9 @@ class TwitchEventSubWebSocketClient:
                         or window_start < 1 or window_end < window_start):
                     raise ValueError("invalid_document")
                 validated_recovery_progress[reward_id] = {
-                    "cursor": cursor, "first_seen": window_start, "last_seen": window_end}
+                    "cursor": cursor, "first_seen": window_start, "last_seen": window_end,
+                    # A checkpoint loaded at startup survived an interrupted scan.
+                    "interrupted": True}
             pending_admissions = document.get("pending_notification_admissions", []) if schema_version >= 5 else []
             if not isinstance(pending_admissions, list) or len(pending_admissions) > self._notification_pending_admission_limit:
                 raise ValueError("invalid_document")
@@ -3693,7 +3695,8 @@ class TwitchEventSubWebSocketClient:
                     or isinstance(last_seen, bool) or not isinstance(last_seen, int)
                     or first_seen < 1 or last_seen < first_seen):
                 return False
-            validated = {"cursor": cursor, "first_seen": first_seen, "last_seen": last_seen}
+            validated = {"cursor": cursor, "first_seen": first_seen, "last_seen": last_seen,
+                         "interrupted": False}
         with self._status_lock:
             if validated is None:
                 self._redemption_recovery_progress.pop(reward_id, None)
@@ -3720,6 +3723,10 @@ class TwitchEventSubWebSocketClient:
                     reward_id: dict(progress)
                     for reward_id, progress in self._redemption_recovery_progress.items()
                 },
+                "redemption_recovery_interrupted_count": sum(
+                    1 for progress in self._redemption_recovery_progress.values()
+                    if progress.get("interrupted") is True
+                ),
                 "pending_admissions": len(self._notification_pending_admissions),
                 "pending_admission_limit": self._notification_pending_admission_limit,
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
