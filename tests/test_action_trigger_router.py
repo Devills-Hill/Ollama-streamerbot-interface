@@ -3327,7 +3327,7 @@ class TwitchWarningActionTriggerTests(unittest.TestCase):
             channel_id="100", account_id="100", actor_id="300", occurred_at="2026-12-27T05:00:00Z",
             delivery_id="warning-1", data={"user_id": "300", "user_login": "viewer", "reason": "Be kind"})
         definition = [action("warning", "channel.warning", config={
-            "event_types": ["send"], "user_id": "300", "message_contains": "KIND"})]
+            "event_types": ["send"], "user_id": "300", "reason_contains": "KIND"})]
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["event_types"] = ["acknowledge"]
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
