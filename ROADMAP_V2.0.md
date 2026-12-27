@@ -1211,3 +1211,7 @@
 
 ## 2026-12-27 — Validate native Twitch reward mutation acknowledgements
 - Reward edits now require the returned reward ID to match the requested resource; deletion requires an explicit boolean confirmation; redemption updates require a confirmed acknowledgement matching both redemption and reward IDs (while respecting newer EventSub state). Malformed or mismatched post-dispatch acknowledgements are exposed as unknown outcomes to prevent unsafe retries. Added focused regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Verify Twitch poll and prediction mutation acknowledgements
+- Native poll and prediction create/end actions now require resource identity, broadcaster identity and expected lifecycle state from the post-dispatch acknowledgement. Invalid or mismatched acknowledgements are marked outcome-unknown and never published as confirmed success. Added focused regression tests; execution pending.
