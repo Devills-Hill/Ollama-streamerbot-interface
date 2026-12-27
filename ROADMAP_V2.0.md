@@ -6658,3 +6658,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core JSON selector cancellation
 - Updated `core.json.object-pick` to poll cancellation while validating selector keys, rather than validating the entire selector array in one uninterruptible pass. Target variables remain unchanged when cancellation arrives during validation.
 - Added a focused cancellation regression. Tests added but not executed in this connector-only session.
+
+
+### Native Twitch content-classification labels
+- Added `twitch.channel.set_content_classification_labels` to the persisted native action allowlist with strict supported-label and boolean-state validation.
+- Wired broadcaster identity/scope checks through the headless runtime and Native Actions executor; uncertain Helix writes are surfaced without retries.
