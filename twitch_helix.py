@@ -814,8 +814,8 @@ class TwitchHelixClient:
         ids = self._values([broadcaster_id], "user ID")
         if re.fullmatch(r"[0-9]{1,32}", ids[0]) is None:
             raise ValueError("A numeric Twitch broadcaster ID is required.")
-        if (not isinstance(language, str) or not re.fullmatch(r"[a-z]{2,3}", language.strip())
-                or len(language.strip()) > 3):
+        if (not isinstance(language, str) or language != language.strip()
+                or re.fullmatch(r"[a-z]{2,3}", language) is None):
             raise ValueError("A Twitch broadcaster language must be a 2-3 letter lowercase language code.")
         if (not isinstance(access_token, str) or not access_token or len(access_token) > 8192
                 or any(ord(char) < 33 or ord(char) == 127 for char in access_token)):

@@ -241,7 +241,7 @@ class TwitchHelixTests(unittest.TestCase):
         self.assertTrue(self.session.response.closed)
 
     def test_update_channel_language_rejects_invalid_values_before_request(self):
-        for language in ("EN", "english", "e", "eng ", "bad\\n", None):
+        for language in ("EN", "english", "e", "eng ", " bad", "bad\\n", None):
             with self.subTest(language=language), self.assertRaises(ValueError):
                 self.client.update_channel_language("123", language, "broadcaster-token")
         self.assertEqual(self.session.calls, [])

@@ -535,8 +535,9 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if bid is not None:
                 bid=_bounded_text(bid,"Twitch broadcaster ID",32)
                 if re.fullmatch(r"[0-9]{1,32}",bid) is None: raise ValueError("Twitch broadcaster ID must be numeric.")
-            language=_bounded_text(config.get("language"),"Twitch broadcaster language",3)
-            if re.fullmatch(r"[a-z]{2,3}",language) is None: raise ValueError("Twitch language must be a 2-3 letter lowercase code.")
+            raw_language=config.get("language")
+            language=_bounded_text(raw_language,"Twitch broadcaster language",3)
+            if raw_language != language or re.fullmatch(r"[a-z]{2,3}",language) is None: raise ValueError("Twitch language must be a 2-3 letter lowercase code.")
             if set(config)-{"broadcaster_id","language"}: raise ValueError("Twitch language update contains unsupported configuration fields.")
             if bid is not None: config["broadcaster_id"]=bid
             config["language"]=language

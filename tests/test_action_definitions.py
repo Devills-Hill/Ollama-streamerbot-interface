@@ -1620,7 +1620,7 @@ class TwitchChannelLanguageDefinitionTests(unittest.TestCase):
         }]
         self.assertEqual(validate_action_definition(item)["subactions"][0]["config"],
                          {"broadcaster_id": "123", "language": "en"})
-        for config in ({"language": "EN"}, {"language": "english"}, {"language": "e"},
+        for config in ({"language": "EN"}, {"language": "english"}, {"language": "e"}, {"language": " en"},
                        {"language": "en", "extra": True}, {"broadcaster_id": "bad", "language": "en"}):
             invalid = sample_action()
             invalid["subactions"] = [{
