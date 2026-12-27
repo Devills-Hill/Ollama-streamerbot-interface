@@ -2320,3 +2320,7 @@
 ## 2026-12-27 — Add Core Variable Multiply and dashboard editor
 - Added `core.variables.multiply` with an optional numeric factor (default 1), scoped variable lookup, atomic value replacement and rejection of booleans/non-numeric values. Overflow and invalid JSON results fail without mutating the prior value.
 - Registered the action in the supported catalogue, exposed it in the dashboard palette/editor with multiply-specific labels and help, and added engine/UI regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Divide and dashboard editor
+- Added `core.variables.divide` with a numeric divisor defaulting to 1, scoped variable lookup, and guarded division. Zero (including negative zero), boolean operands, non-numeric existing values, and arithmetic failures return a failed action without replacing the prior variable value.
+- Registered the action in the supported catalogue, exposed it in the dashboard palette/editor with division-specific labels and help, and added engine/UI regression coverage. Tests added, not executed.
