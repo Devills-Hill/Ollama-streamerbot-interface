@@ -81,6 +81,15 @@ class ExecutionArgumentStackTests(unittest.TestCase):
 
 
 class ExecutionVariableScopeTests(unittest.TestCase):
+    def test_scope_parent_chain_is_bounded(self):
+        scope = ExecutionVariableScope()
+        for _ in range(11):
+            scope = scope.child()
+        with self.assertRaises(ValueError):
+            scope.child()
+        with self.assertRaises(ValueError):
+            ExecutionVariableScope(parent=object())
+
     def test_local_values_shadow_parent_and_parent_is_read_only_from_child(self):
         parent = ExecutionVariableScope({"score": 10, "shared": "parent"})
         child = parent.child()
