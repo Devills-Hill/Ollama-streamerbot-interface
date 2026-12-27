@@ -3616,6 +3616,10 @@ class TwitchEventSubWebSocketClient:
                 if isinstance(key, tuple) and len(key) == 2 and isinstance(value, dict)
             }
             retry_scheduler_metrics = dict(self._retry_scheduler_metrics)
+            optional_subscription_registrations = tuple(
+                (name, tuple(specs))
+                for name, (_, specs) in self._optional_subscription_specs.items()
+            )
         subscription_inventory = {"desired": 1, "enabled": 0, "unavailable": 0, "unknown": 0}
         required_state = required_subscription_status.get("status")
         if required_state == "enabled":
@@ -3624,10 +3628,10 @@ class TwitchEventSubWebSocketClient:
             subscription_inventory["unavailable"] += 1
         else:
             subscription_inventory["unknown"] += 1
-        for family, registration in tuple(self._optional_subscription_specs.items()):
+        for family, specs in optional_subscription_registrations:
             family_state = optional_status.get(family, {})
             event_states = family_state.get("events", {}) if isinstance(family_state, dict) else {}
-            for spec in registration[1]:
+            for spec in specs:
                 subscription_inventory["desired"] += 1
                 event_state = event_states.get(spec.get("type"))
                 event_status = event_state.get("status") if isinstance(event_state, dict) else None

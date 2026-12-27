@@ -1,3 +1,6 @@
+# 2026-12-27 — Snapshot EventSub diagnostics registry atomically
+- Diagnostics now snapshots the optional subscription registry under the status lock and uses that immutable snapshot for both inventory and retry calculations. This avoids concurrent registry replacement/mutation during dashboard health reads. Added a lock-ownership regression. Tests added, not executed.
+
 # 2026-12-27 — Keep EventSub authorization-failure health in sync
 - Reused the canonical broadcaster family inventory in the terminal authorization-failure path; this prevents families such as chat clears and chat-message moderation from being omitted when a recovery attempt is blocked. Added a focused aggregate-health regression. Tests added, not executed.
 

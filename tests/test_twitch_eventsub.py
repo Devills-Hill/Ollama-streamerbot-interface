@@ -5362,6 +5362,27 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         self.assertEqual(client._session_generation, 2)
         self.assertFalse(client._session_ready)
 
+    def test_diagnostics_snapshots_optional_registry_under_status_lock(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+
+        class LockCheckedRegistry(dict):
+            def items(inner):
+                self.assertTrue(client._status_lock._is_owned())
+                return super(LockCheckedRegistry, inner).items()
+
+        client._optional_subscription_specs = LockCheckedRegistry({
+            "channel_follows": (object(), [{
+                "type": "channel.follow", "version": "2",
+                "condition": {"broadcaster_user_id": "channel-1"},
+            }]),
+        })
+        diagnostic = client.diagnostics()
+        self.assertEqual(diagnostic["subscription_inventory"]["desired"], 2)
+        self.assertEqual(diagnostic["subscription_inventory"]["unknown"], 2)
+
     def test_required_retry_due_reads_status_and_schedule_under_status_lock(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
