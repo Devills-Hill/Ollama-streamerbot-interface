@@ -1,3 +1,6 @@
+## 2026-12-27 — Complete exact redemption lookup routing
+- Passed the Native Action exact-redemption filter through the headless runtime's broadcaster/session and OAuth-scope guarded read path into the adapter's existing Helix identity query. This closes a callback-signature gap that otherwise prevented the reconciliation action from reaching Twitch. Added focused runtime argument and identity-routing regressions; tests not executed.
+
 ## 2026-12-27 — Exact redemption reconciliation from Native Actions
 - Extended the redemption lookup action with an optional exact redemption ID filter, backed by the adapter's existing Helix identity query. This gives workflows a direct reconciliation step after an update reports an uncertain acknowledgement, without issuing a second mutation. Added focused lookup and malformed-identity regressions; tests not executed.
 
