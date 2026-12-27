@@ -7140,7 +7140,22 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchSchedule";
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Pagination cursor (optional)"),cursor,make("label","Output variable prefix"),output,make("p","Reads one page of upcoming segments. Use the returned Cursor variable in the next action to fetch another page. Requires channel:read:stream_schedule."));
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),...(cursor.value.trim()?{cursor:cursor.value.trim()}:{}),variable_name:output.value.trim()||"twitchSchedule"});
-     }else if(["twitch.channel.info","twitch.channel.viewer_count","twitch.channel.subscriber_count","twitch.channel.follower_count","twitch.channel.latest_follower"].includes(step.type)){
+     }else if(step.type==="twitch.channel.recent_followers"){
+       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional numeric broadcaster ID";
+       const first=make("input");first.type="number";first.min="1";first.max="100";first.step="1";first.value=step.config.first??20;
+       const after=make("input");after.maxLength=512;after.value=step.config.after||"";after.placeholder="Optional cursor from a previous page";
+       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||"twitchRecentFollowers";
+       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Page size (1–100)"),first,
+        make("label","Pagination cursor (optional)"),after,make("label","Output variable prefix"),output,
+        make("p","Reads one page of recent followers using the connected broadcaster's moderator:read:followers grant. Enable Native Twitch viewer lookup in Settings. Outputs Followers, Count, Total and NextCursor under this prefix; pass NextCursor into the next page's cursor field to continue."));
+       readStepConfig=()=>{
+        const pageSize=Number(first.value);
+        if(!Number.isInteger(pageSize)||pageSize<1||pageSize>100)throw new Error("Follower page size must be a whole number from 1 to 100.");
+        if(after.value.trim()&&!/^[\\x21-\\x7E]{1,512}$/.test(after.value.trim()))throw new Error("Pagination cursor must be printable ASCII and no longer than 512 characters.");
+        return {...(/^[0-9]{1,32}$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),first:pageSize,
+         ...(after.value.trim()?{after:after.value.trim()}:{}),variable_name:output.value.trim()||"twitchRecentFollowers"};
+       };
+      }else if(["twitch.channel.info","twitch.channel.viewer_count","twitch.channel.subscriber_count","twitch.channel.follower_count","twitch.channel.latest_follower"].includes(step.type)){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.title="Enter a numeric Twitch broadcaster ID, or leave blank to use the event channel.";broadcaster.placeholder="Optional numeric broadcaster ID";
       const defaults={"twitch.channel.info":"twitchChannel","twitch.channel.viewer_count":"twitchViewer","twitch.channel.subscriber_count":"twitchSubscribers","twitch.channel.follower_count":"twitchFollowers","twitch.channel.latest_follower":"twitchLatestFollower"};
       const output=make("input");output.maxLength=64;output.value=step.config.variable_name||defaults[step.type];
@@ -8558,6 +8573,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="twitch.channel.subscriber_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchSubscribers"};
   else if(type==="twitch.channel.follower_count")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchFollowers"};
   else if(type==="twitch.channel.latest_follower")config={...(value?{broadcaster_id:value}:{}),variable_name:"twitchLatestFollower"};
+  else if(type==="twitch.channel.recent_followers")config={...(value?{broadcaster_id:value}:{}),first:20,variable_name:"twitchRecentFollowers"};
   else if(type==="twitch.channel.follow_age")config={...(value?{broadcaster_id:value}:{}),target_source:"invoking_user",target_variable:"targetUser",variable_name:"followAge"};
   else if(type==="file.exists")config={path:value||"",variable_name:"fileExists"};
   else if(type==="folder.exists")config={path:value||"",variable_name:"folderExists"};
