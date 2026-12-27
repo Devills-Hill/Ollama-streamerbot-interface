@@ -2374,6 +2374,86 @@ class NativeActionTriggerRouter:
                         key: value for key, value in moderation_fields.items()
                         if value is not None
                     })
+                if event.provider == "twitch" and event.event_type in {
+                    "automod.message.hold", "automod.message.update",
+                    "channel.suspicious_user.message", "channel.suspicious_user.update",
+                    "channel.unban_request.create", "channel.unban_request.resolve",
+                }:
+                    broadcaster_id = event.data.get("broadcaster_user_id")
+                    channel_valid = (
+                        _is_twitch_user_id(broadcaster_id)
+                        and isinstance(event.channel_id, str)
+                        and event.channel_id == broadcaster_id
+                    )
+                    moderation_context = {
+                        "broadcastUserId": broadcaster_id if channel_valid else None,
+                        "broadcastUser": event.data.get("broadcaster_user_name") if channel_valid else None,
+                        "broadcastUserName": event.data.get("broadcaster_user_login") if channel_valid else None,
+                    }
+                    user_id = event.data.get("user_id")
+                    user_valid = channel_valid and _is_twitch_user_id(user_id)
+                    if user_valid:
+                        login = event.data.get("user_login")
+                        name = event.data.get("user_name")
+                        moderation_context.update({
+                            "userId": user_id, "userType": "twitch",
+                            "user": name if isinstance(name, str) and 0 < len(name) <= 100 else None,
+                            "userName": login if isinstance(login, str) and re.fullmatch(r"[A-Za-z0-9_]{1,25}", login, flags=re.ASCII) else None,
+                        })
+                    if event.event_type in {"automod.message.hold", "automod.message.update"}:
+                        category = event.data.get("category")
+                        level = event.data.get("level")
+                        status = event.data.get("status")
+                        if isinstance(category, str) and re.fullmatch(r"[A-Z_]{1,64}", category, flags=re.ASCII):
+                            moderation_context["automodCategory"] = category
+                        if type(level) is int and 0 <= level <= 4:
+                            moderation_context["automodLevel"] = level
+                        if isinstance(status, str) and status in {"approved", "denied", "invalid"}:
+                            moderation_context["automodStatus"] = status
+                        message_id = event.data.get("message_id")
+                        if isinstance(message_id, str) and 0 < len(message_id) <= 128:
+                            moderation_context["messageId"] = message_id
+                    if event.event_type == "channel.suspicious_user.update":
+                        status = event.data.get("low_trust_status")
+                        if isinstance(status, str) and status in {"none", "low_trust", "restricted"}:
+                            moderation_context["lowTrustStatus"] = status
+                        shared = event.data.get("shared_ban_channel_ids")
+                        if isinstance(shared, list) and len(shared) <= 100 and all(
+                            _is_twitch_user_id(item) for item in shared
+                        ):
+                            moderation_context["sharedBanChannelIds"] = list(dict.fromkeys(shared))
+                        types = event.data.get("types")
+                        if isinstance(types, list) and len(types) <= 32 and all(
+                            isinstance(item, str) and re.fullmatch(r"[a-z_]{1,64}", item, flags=re.ASCII)
+                            for item in types
+                        ):
+                            moderation_context["suspiciousUserTypes"] = list(dict.fromkeys(types))
+                    if event.event_type == "channel.suspicious_user.message":
+                        message = event.data.get("message")
+                        if isinstance(message, Mapping):
+                            content = message.get("text")
+                            if isinstance(content, str) and len(content) <= 5000:
+                                moderation_context["message"] = content
+                                moderation_context["rawInput"] = content
+                    if event.event_type in {"channel.unban_request.create", "channel.unban_request.resolve"}:
+                        request_id = event.data.get("id", event.data.get("request_id"))
+                        status = event.data.get("status")
+                        text_value = event.data.get("text")
+                        moderator_id = event.data.get("moderator_id")
+                        if isinstance(request_id, str) and 0 < len(request_id) <= 128:
+                            moderation_context["unbanRequestId"] = request_id
+                        if isinstance(status, str) and status in {"pending", "approved", "denied"}:
+                            moderation_context["unbanRequestStatus"] = status
+                        if isinstance(text_value, str) and len(text_value) <= 5000:
+                            moderation_context["unbanRequestText"] = text_value
+                            moderation_context["message"] = text_value
+                            moderation_context["rawInput"] = text_value
+                        if _is_twitch_user_id(moderator_id) and channel_valid:
+                            moderation_context["moderatorId"] = moderator_id
+                    action_arguments.update({
+                        key: value for key, value in moderation_context.items()
+                        if value is not None
+                    })
                 if event.event_type in {"quote.added", "quote.shown"}:
                     quote = event.data.get("quote")
                     if not isinstance(quote, Mapping):
