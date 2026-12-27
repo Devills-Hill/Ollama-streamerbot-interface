@@ -755,6 +755,13 @@ class NativeActionsEditorTests(unittest.TestCase):
         self.assertIn("expected_revision:state.revision", script)
 
 class NativeActionDefinitionApiContractTests(unittest.TestCase):
+    def test_native_action_save_all_endpoint_is_registered_and_atomic(self):
+        source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
+        self.assertIn('"/api/v1/actions/definitions/save-all"', source)
+        self.assertIn('if self.path == "/api/v1/actions/definitions/save-all":', source)
+        self.assertIn("ACTION_DEFINITION_STORE.save_many(", source)
+        self.assertIn('"native_action_definitions_saved"', source)
+
     def test_action_definition_routes_are_authenticated_and_revision_checked(self):
         source = (Path(__file__).resolve().parents[1] / "webapp.py").read_text(encoding="utf-8")
         self.assertIn('if self.path == "/api/v1/actions/definitions":', source)
@@ -3594,16 +3601,16 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("clearInsertionTarget();clearEditorSelections();resetDraftHistory();render()", remove)
         self.assertIn("const select=id=>{clearInsertionTarget();clearEditorSelections();state.selectedId=id;resetDraftHistory();render()", script)
 
-    def test_partial_save_resets_history_only_when_selected_action_was_persisted(self):
+    def test_save_all_uses_single_atomic_revision_checked_request(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
         start = script.index("const saveAllDrafts=async()=>")
         end = script.index('const remove=async()=>', start)
         save_all = script[start:end]
-        self.assertIn("const savedIds=new Set()", save_all)
-        self.assertIn("savedIds.add(draft.id)", save_all)
-        self.assertIn("state.actions=drafts.map(draft=>savedIds.has(draft.id)?(storedById.get(draft.id)||draft):draft)", save_all)
-        self.assertIn("state.selectedId=selectedId;state.dirty=true;if(savedIds.has(selectedId))resetDraftHistory();render()", save_all)
-        self.assertIn("Remaining unsaved drafts were preserved.", save_all)
+        self.assertIn('api("/api/v1/actions/definitions/save-all"', save_all)
+        self.assertIn("actions:drafts,expected_revision:state.revision", save_all)
+        self.assertNotIn('api("/api/v1/actions/definitions/save"', save_all)
+        self.assertIn("Saved all "+'"+drafts.length+" action definition(s) atomically.', save_all)
+        self.assertIn("Save All failed atomically. No drafts were saved:", save_all)
 
     def test_save_all_reconciles_concurrent_edits_without_overwriting_current_selection(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
@@ -3616,10 +3623,10 @@ class NativeActionUndoRedoTests(unittest.TestCase):
         self.assertIn("JSON.stringify(current)!==baseline?current:stored", save_all)
         self.assertIn("local.forEach(action=>{if(!mergedIds.has(action.id)&&!baselineById.has(action.id))merged.push(action)})", save_all)
         self.assertIn("const localActions=state.actions", save_all)
-        self.assertIn("state.actions=reconcile(serverActions,localActions)", save_all)
+        self.assertIn("state.actions=reconcile(response.actions,localActions)", save_all)
         self.assertNotIn("state.selectedId=selectedId", save_all)
         self.assertIn("Changes made during Save All remain as unsaved drafts.", save_all)
-        self.assertIn("Concurrent edits and remaining unsaved drafts were preserved.", save_all)
+        self.assertIn("Save All was rejected because another edit changed the action store.", save_all)
 
     def test_delete_and_duplicate_are_blocked_while_save_all_is_in_flight(self):
         script = (Path(webapp.__file__).parent / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
