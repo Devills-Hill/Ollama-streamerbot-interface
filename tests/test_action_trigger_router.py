@@ -6796,3 +6796,44 @@ class CanonicalEventMetadataContextTests(unittest.TestCase):
         arguments = matches[0][1].arguments.snapshot()
         self.assertEqual(arguments["event_meta"]["event_type"], "custom.event")
         self.assertEqual(arguments["event"]["meta"]["provider"], "custom")
+
+
+class NativeShoutoutViewerRangeTests(unittest.TestCase):
+    def test_shoutout_viewer_range_includes_boundaries_and_rejects_outside(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.shoutout.create", channel_id="123",
+            account_id="123", actor_id="123",
+            occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="shoutout-viewer-range",
+            data={"viewer_count": 50, "to_broadcaster_user_id": "456"},
+        )
+        self.assertEqual(len(router.route(event, [action(
+            "inclusive", "channel.shoutout",
+            config={"minimum_viewers": 50, "maximum_viewers": 50},
+        )])), 1)
+        self.assertEqual(router.route(event, [
+            action("below", "channel.shoutout", config={"minimum_viewers": 51}),
+            action("above", "channel.shoutout", config={"maximum_viewers": 49}),
+        ]), [])
+
+    def test_shoutout_viewer_range_rejects_invalid_and_reversed_bounds(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.shoutout.create", channel_id="123",
+            account_id="123", actor_id="123",
+            occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="shoutout-viewer-range-invalid",
+            data={"viewer_count": 50, "to_broadcaster_user_id": "456"},
+        )
+        for config in (
+            {"maximum_viewers": -1},
+            {"maximum_viewers": True},
+            {"minimum_viewers": 60, "maximum_viewers": 40},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [
+                    action("invalid", "channel.shoutout", config=config)
+                ]), [])
