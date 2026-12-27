@@ -1,3 +1,8 @@
+## 2026-12-27 — Correct Twitch moderation timestamp regexes
+
+- Fixed over-escaped raw regular expressions for unban-request ISO timestamps and AutoMod held-at timestamps; valid EventSub timestamps now pass their intended shape checks.
+- Existing AutoMod tests cover valid and malformed held-at values; added unban-request timestamp regressions. Tests not executed.
+
 ## 2026-12-27 — Fix unban-request timestamp validation
 
 - Corrected an over-escaped ISO-8601 timestamp pattern that rejected valid Twitch unban-request timestamps.
