@@ -6099,6 +6099,24 @@ class MembershipGroupAuditFailureTests(unittest.TestCase):
         self.assertIn('result.audit_recorded===false)status("Group created; activity audit unavailable.")', script)
         self.assertIn('if(result.audit_recorded===false)setStatus("Groups restored; activity audit unavailable.")', script)
 
+    def test_membership_rename_returns_audit_outcome(self):
+        headers = {"Content-Type": "application/json"}
+        store = Mock()
+        store.rename_group.return_value = {"id": "regulars", "name": "VIPs", "members": []}
+        store.snapshot.return_value = {"revision": 2, "groups": []}
+        with patch.object(webapp, "WEB_AUTH_MODE", "lan"), \\
+             patch.object(webapp, "MEMBERSHIP_GROUP_STORE", store), \\
+             patch.object(webapp, "append_audit_event", side_effect=OSError("audit unavailable")), \\
+             patch.object(webapp.LOG, "exception"):
+            captured, body = WaitressWSGIAdapterTests._request(
+                "/api/v1/membership-groups/rename", method="POST",
+                headers=headers, body=json.dumps({
+                    "group_id": "regulars", "name": "VIPs", "expected_revision": 1,
+                }).encode())
+        self.assertTrue(captured["status"].startswith("200 "), body.decode())
+        self.assertFalse(json.loads(body)["audit_recorded"])
+        store.rename_group.assert_called_once_with("regulars", "VIPs", 1)
+
     def test_group_creation_remains_successful_when_activity_audit_fails(self):
         headers = {"Content-Type": "application/json"}
         store = Mock()
