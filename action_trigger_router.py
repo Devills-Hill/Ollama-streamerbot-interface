@@ -930,6 +930,13 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(event_types, {"begin", "progress", "end"})
                     or event_kind not in event_types):
                 return False
+            for key in ("level", "total"):
+                event_value = event.data.get(key)
+                if key in event.data and (
+                        isinstance(event_value, bool)
+                        or not isinstance(event_value, int)
+                        or event_value < 0):
+                    return False
             for key in ("minimum_level", "minimum_total"):
                 value = config.get(key)
                 if key in config and (isinstance(value, bool) or not isinstance(value, int) or value < 1):

@@ -1757,6 +1757,31 @@ class TwitchHypeTrainContributionValidationTests(unittest.TestCase):
             "channel.hype_train", config={"contribution_type": "bits",
                 "minimum_contribution_total": 10})])), 1)
 
+
+class TwitchHypeTrainEventCounterValidationTests(unittest.TestCase):
+    def test_present_level_and_total_must_be_nonnegative_integers(self):
+        router = NativeActionTriggerRouter()
+        invalid_values = (-1, True, 1.5, "2")
+        for field in ("level", "total"):
+            for value in invalid_values:
+                event = NormalizedEvent(provider="twitch", platform="twitch",
+                    event_type="channel.hype_train.progress", channel_id="100",
+                    account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id=f"hype-train-{field}-{repr(value)}",
+                    data={field: value})
+                with self.subTest(field=field, value=repr(value)):
+                    self.assertEqual(router.route(event, [action("reject",
+                        "channel.hype_train")]), [])
+
+    def test_omitted_optional_level_and_total_remain_valid(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.hype_train.begin", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="hype-train-optional-counters", data={})
+        self.assertEqual(len(router.route(event, [action("match",
+            "channel.hype_train")])), 1)
+
 if __name__ == "__main__":
     unittest.main()
 

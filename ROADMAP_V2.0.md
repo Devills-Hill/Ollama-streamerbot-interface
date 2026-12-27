@@ -1124,3 +1124,7 @@
 
 ## 2026-12-27 — Harden Hype Train contribution filters
 - Contribution type configuration now validates string type before set membership, avoiding malformed unhashable values raising exceptions. Contribution totals must be nonnegative even when the configured minimum is zero. Added malformed, negative-total, and valid-match regression tests; execution pending.
+
+
+## 2026-12-27 — Validate present Hype Train event counters
+- Hype Train level and total fields, when present, must be nonnegative integers; booleans, fractional values, strings, and negative counters now fail closed even without threshold filters. Missing optional fields remain valid for event variants that do not supply them. Added focused regression tests; execution pending.
