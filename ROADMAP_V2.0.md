@@ -1,3 +1,6 @@
+# 2026-12-27 — Wire native Twitch custom reward deletion Action
+- Exposed the new one-shot Helix deletion through validated Action definitions, the safety-interlocked executor and the active broadcaster runtime grant. Added focused definition/executor regressions; tests not executed.
+
 # 2026-12-27 — Add safe native Twitch reward deletion transport
 - Added a one-shot Helix DELETE for broadcaster-owned Channel Points rewards with strict identity/token validation, explicit 204 acknowledgement, grant/rate-limit classification, response cleanup, and unknown-outcome handling. Added focused transport regressions; tests not executed.
 

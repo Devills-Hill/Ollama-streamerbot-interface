@@ -1941,6 +1941,20 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+    def test_reward_delete_requires_one_valid_reward_id(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "delete", "type": "twitch.channel_points.reward.delete",
+                               "enabled": True, "config": {"reward_id": "reward-1"}}]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"],
+                         {"reward_id": "reward-1"})
+        for config in ({}, {"reward_id": ""}, {"reward_id": "bad id"},
+                       {"reward_id": "reward-1", "extra": True}):
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "delete", "type": "twitch.channel_points.reward.delete",
+                                      "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_reward_update_requires_reward_and_nonempty_updates(self):
         item = sample_action()
         item["subactions"] = [{"id": "edit", "type": "twitch.channel_points.reward.update",

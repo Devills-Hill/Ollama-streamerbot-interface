@@ -243,6 +243,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_custom_rewards_lookup=self.get_twitch_custom_rewards,
             twitch_custom_reward_update=self.update_twitch_custom_reward,
             twitch_custom_reward_create=self.create_twitch_custom_reward,
+            twitch_custom_reward_delete=self.delete_twitch_custom_reward,
             twitch_redemption_update=self.update_twitch_custom_reward_redemption,
             twitch_redemptions_lookup=self.list_twitch_custom_reward_redemptions,
         )
@@ -5448,6 +5449,14 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The active Twitch session changed before reward update.")
         return self._get_native_twitch_helix_client().update_custom_reward(
             broadcaster_id, reward_id, token, updates,
+        )
+
+    def delete_twitch_custom_reward(self, broadcaster_id: str, reward_id: str) -> dict[str, str]:
+        adapter, token = self._get_twitch_redemption_management_context(broadcaster_id)
+        if not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active Twitch session changed before reward deletion.")
+        return self._get_native_twitch_helix_client().delete_custom_reward(
+            broadcaster_id, reward_id, token,
         )
 
     def create_twitch_custom_reward(self, broadcaster_id: str, reward: Mapping[str, Any]) -> dict[str, Any]:

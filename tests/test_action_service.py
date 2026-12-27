@@ -4196,6 +4196,32 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
                 service.shutdown()
 
 
+    def test_reward_delete_requires_safety_and_publishes_confirmation(self):
+        from action_execution import ExecutionContext
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_custom_reward_delete=lambda *args: calls.append(args) or {"deleted": "true"},
+            )
+            try:
+                denied = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                outcome = service.executors.get("twitch.channel_points.reward.delete")(
+                    {"reward_id": "reward-1"}, denied, threading.Event())
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(calls, [])
+                allowed = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.channel_points.reward.delete")(
+                    {"reward_id": "reward-1"}, allowed, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(allowed.variables.lookup("twitchCustomRewardDeleted").value)
+                self.assertEqual(calls, [("123", "reward-1")])
+            finally:
+                service.shutdown()
+
 class TwitchAutoModAndBlockedTermActionServiceTests(unittest.TestCase):
     def _service(self, directory, **callbacks):
         return NativeActionService(
