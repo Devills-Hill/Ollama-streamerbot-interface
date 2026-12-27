@@ -531,7 +531,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             )
             def fail(**kwargs):
                 raise OSError("simulated process interruption")
-            adapter._redemption_status_store.record_creation = fail
+            adapter._redemption_status_store.commit_pending_delivery = lambda delivery_id: fail()
             with self.assertRaisesRegex(OSError, "simulated process interruption"):
                 adapter._receive_normalized_event(event)
             self.assertEqual(first_received, [event])
@@ -558,14 +558,14 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
                 data={"redemption_id": "redemption-ledger-retry", "status": "unfulfilled",
                       "reward": {"id": "456", "title": "Bonus", "cost": 100}},
             )
-            record = adapter._redemption_status_store.record_creation
+            record = adapter._redemption_status_store.commit_pending_delivery
             attempts = []
             def fail_once(**kwargs):
                 attempts.append(dict(kwargs))
                 if len(attempts) == 1:
                     raise OSError("ledger temporarily unavailable")
                 return record(**kwargs)
-            adapter._redemption_status_store.record_creation = fail_once
+            adapter._redemption_status_store.commit_pending_delivery = fail_once
 
             with self.assertRaisesRegex(OSError, "ledger temporarily unavailable"):
                 adapter._receive_normalized_event(event)
