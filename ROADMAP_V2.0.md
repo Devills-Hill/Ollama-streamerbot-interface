@@ -1,9 +1,9 @@
 - 2026-12-27 — Correct Twitch Guest Star beta contract and add settings events
-- Matched the current Twitch EventSub reference: all Guest Star subscriptions now use `beta`, the moderator OAuth flow requests `moderator:read:guest_star`, and settings-update events are subscribed, validated and filterable. Added strict slot-count, boolean and layout validation.
+- Matched the current Twitch EventSub reference: the four documented Guest Star subscriptions use `beta`; the broadcaster OAuth grant requests `channel:read:guest_star` and is used with the broadcaster as `moderator_user_id`. Settings-update events are subscribed, validated and filterable. Added strict slot-count, boolean and layout validation.
 - Added focused regression coverage; tests not executed.
 
 - 2026-12-27 — Add native Twitch Guest Star EventSub support
-- Added moderator-scoped subscriptions for Guest Star session begin/update/end and guest updates, bounded identity/state normalization, runtime dispatch, trigger routing/filtering and a dashboard catalogue definition. Optional-family recovery and health reporting include Guest Star.
+- Added broadcaster-authorized subscriptions for Guest Star session begin/end and guest updates, bounded identity/state normalization, runtime dispatch, trigger routing/filtering and a dashboard catalogue definition. Optional-family recovery and health reporting include Guest Star.
 - Added focused subscription, normalization, trigger-matching and catalogue regressions. Tests not executed.
 
 ## 2026-12-27 — Add Core Text Pad
