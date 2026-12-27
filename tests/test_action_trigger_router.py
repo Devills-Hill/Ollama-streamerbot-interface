@@ -2116,6 +2116,38 @@ class TwitchRewardRedemptionPayloadValidationTests(unittest.TestCase):
             "channel.reward_redemption")])), 1)
 
 
+class TwitchRewardRedemptionUpdateIdentityTests(unittest.TestCase):
+    def test_status_update_requires_a_valid_redemption_id(self):
+        router = NativeActionTriggerRouter()
+        base = {
+            "reward": {"id": "reward-1", "title": "Reward", "cost": 100},
+            "status": "fulfilled",
+        }
+        for index, redemption_id in enumerate((None, "", " " , "r" * 65, 123)):
+            event = NormalizedEvent(
+                provider="twitch", platform="twitch",
+                event_type="channel.reward_redemption_update", channel_id="100",
+                account_id="100", actor_id="200",
+                occurred_at="2026-12-27T12:00:00Z",
+                delivery_id=f"reward-update-invalid-id-{index}",
+                data={**base, "redemption_id": redemption_id},
+            )
+            with self.subTest(redemption_id=redemption_id):
+                self.assertEqual(router.route(event, [action(
+                    "reject", "channel.reward_redemption_update")]), [])
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.reward_redemption_update", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="reward-update-valid-id",
+            data={**base, "redemption_id": "redemption-123"},
+        )
+        self.assertEqual(len(router.route(event, [action(
+            "match", "channel.reward_redemption_update",
+            config={"redemption_id": "redemption-123", "status": "fulfilled"})])), 1)
+
+
 class TwitchRewardRedemptionStatusAndInputValidationTests(unittest.TestCase):
     def test_status_is_required_and_must_be_a_supported_string(self):
         router = NativeActionTriggerRouter()
