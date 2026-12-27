@@ -2297,7 +2297,7 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
         }
         for index, (field, value) in enumerate((
             ("redemption_id", ""), ("redemption_id", "r" * 65),
-            ("status", "pending"), ("user_input", 123),
+            ("status", "pending"), ("status", []), ("user_input", 123),
             ("user_input", "x" * 501), ("reward", {"id": "not-numeric"}),
         )):
             data = {**base, field: value}
