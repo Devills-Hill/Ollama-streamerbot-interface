@@ -1,5 +1,5 @@
 ## 2026-12-27 — Native Twitch shoutout OAuth consent
-- Added `moderator:manage:shoutouts` to the moderator OAuth authorization request without making it a mandatory scope for existing moderation sessions. Shoutout dispatch still independently verifies that the connected token actually has the scope.
+- Added `moderator:manage:shoutouts` to the moderator OAuth authorization request without making it a mandatory scope for existing moderation sessions. Shoutout dispatch still independently verifies that the connected token actually has the scope; added a focused OAuth regression test (not executed).
 
 ## 2026-12-27 — Native Twitch shoutout runtime wiring
 - Connected the guarded shoutout action to the application-owned action service. Runtime dispatch now verifies the active adapter, broadcaster identity, dedicated moderator identity, and final safety interlock before delegating to Helix; added focused wiring regression coverage.
