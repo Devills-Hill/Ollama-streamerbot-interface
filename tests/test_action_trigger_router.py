@@ -4126,3 +4126,64 @@ class TwitchChatNotificationActionVariableTests(unittest.TestCase):
         self.assertNotIn("userId", args)
         self.assertNotIn("user", args)
         self.assertNotIn("userName", args)
+
+
+    def test_notice_publishes_valid_gift_batch_and_recipient_metadata(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-gift-details",
+            data={
+                "broadcaster_user_id": "100", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "chatter_user_id": "200",
+                "chatter_user_login": "gifter", "chatter_user_name": "Gifter",
+                "chatter_is_anonymous": False, "notice_type": "community_sub_gift",
+                "notice": {
+                    "sub_tier": "2000", "total": 5, "cumulative_total": 12,
+                    "is_anonymous": False, "gifter_user_id": "200",
+                    "gifter_user_login": "gifter", "gifter_user_name": "Gifter",
+                    "recipient_user_id": "300", "recipient_user_login": "recipient",
+                    "recipient_user_name": "Recipient",
+                },
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("gift-details", "channel.chat.notification")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        self.assertEqual(args["subscriptionTier"], "2000")
+        self.assertEqual(args["tier"], "tier 2")
+        self.assertEqual(args["totalGifts"], 5)
+        self.assertEqual(args["cumulativeTotalGifts"], 12)
+        self.assertEqual(args["gifterId"], "200")
+        self.assertEqual(args["gifter"], "Gifter")
+        self.assertEqual(args["recipientId"], "300")
+        self.assertEqual(args["recipientName"], "Recipient")
+        self.assertEqual(args["recipientLogin"], "recipient")
+
+    def test_notice_ignores_invalid_nested_metadata_and_anonymous_gifter(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch",
+            event_type="channel.chat.notification", channel_id="100",
+            account_id="100", actor_id=None,
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="notice-invalid-details",
+            data={
+                "broadcaster_user_id": "100", "chatter_is_anonymous": True,
+                "notice_type": "sub_gift",
+                "notice": {
+                    "sub_tier": "4000", "total": True, "cumulative_total": -1,
+                    "gifter_user_id": "not-an-id", "gifter_user_name": "Anonymous",
+                    "recipient_user_id": "300", "recipient_user_login": "bad login",
+                    "charity_amount": {"value": True, "decimal_places": 2, "currency": "usd"},
+                },
+            },
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("invalid-gift-details", "channel.chat.notification")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        for key in ("subscriptionTier", "totalGifts", "cumulativeTotalGifts",
+                    "gifterId", "gifter", "recipientId", "recipientLogin",
+                    "charityAmount", "charityCurrency"):
+            self.assertNotIn(key, args)
