@@ -6221,3 +6221,38 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             runtime.get_twitch_stream_schedule("channel-1", "opaque-cursor")
         self.assertEqual(helix.get_stream_schedule.call_count, 1)
         runtime.native_action_service.shutdown()
+
+
+    def test_native_twitch_channel_tags_runtime_requires_matching_broadcaster_scope(self):
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+
+        runtime = self.make_runtime()
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:manage:broadcast"],
+            }),
+            get_valid_access_token=lambda: "broadcaster-token",
+        )
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        helix = SimpleNamespace(update_channel_tags=Mock(return_value=True))
+        runtime._get_native_twitch_helix_client = lambda: helix
+
+        self.assertTrue(runtime.set_twitch_channel_tags("channel-1", ["English", "Cozy"]))
+        helix.update_channel_tags.assert_called_once_with(
+            "channel-1", ["English", "Cozy"], "broadcaster-token",
+        )
+        oauth.store.status = lambda: {
+            "connected": True, "user_id": "different-channel",
+            "scopes": ["channel:manage:broadcast"],
+        }
+        with self.assertRaises(PermissionError):
+            runtime.set_twitch_channel_tags("channel-1", ["English"])
+        self.assertEqual(helix.update_channel_tags.call_count, 1)
+        runtime.native_action_service.shutdown()

@@ -1609,3 +1609,29 @@ class TwitchStreamScheduleDefinitionTests(unittest.TestCase):
             }]
             with self.subTest(config=config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
+
+
+class TwitchChannelTagsDefinitionTests(unittest.TestCase):
+    def test_channel_tags_accept_valid_configuration_and_reject_invalid_values(self):
+        item = sample_action()
+        item["subactions"] = [{
+            "id": "set-tags", "type": "twitch.channel.set_tags", "enabled": True,
+            "config": {"broadcaster_id": "123", "tags": ["English", "Cozy"]},
+        }]
+        self.assertEqual(
+            validate_action_definition(item)["subactions"][0]["config"],
+            {"broadcaster_id": "123", "tags": ["English", "Cozy"]},
+        )
+        for config in (
+            {"tags": []}, {"tags": [" "]}, {"tags": ["x" * 26]},
+            {"tags": ["English", "english"]}, {"tags": ["one"] * 11},
+            {"tags": ["bad\\nvalue"]}, {"tags": ["ok"], "extra": True},
+            {"broadcaster_id": "bad", "tags": ["ok"]},
+        ):
+            invalid = sample_action()
+            invalid["subactions"] = [{
+                "id": "set-tags", "type": "twitch.channel.set_tags", "enabled": True,
+                "config": config,
+            }]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)

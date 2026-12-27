@@ -3687,3 +3687,72 @@ class TwitchStreamScheduleActionTests(unittest.TestCase):
                 self.assertEqual(calls, [])
             finally:
                 service.shutdown()
+
+
+class TwitchChannelTagsActionTests(unittest.TestCase):
+    def test_tag_action_interpolates_values_and_publishes_confirmation(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_tags_update=lambda bid, tags: calls.append((bid, tags)) or True,
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"channel_id": "123", "firstTag": "English"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel.set_tags")(
+                    {"tags": ["{{firstTag}}", "Cozy"]}, context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(outcome.result, {
+                    "confirmed": True, "broadcaster_id": "123", "tags": ["English", "Cozy"],
+                })
+                self.assertEqual(calls, [("123", ["English", "Cozy"])])
+                self.assertTrue(context.lookup("twitchChannelTagsUpdated").value)
+                self.assertFalse(context.lookup("twitchChannelTagsOutcomeUnknown").value)
+            finally:
+                service.shutdown()
+
+    def test_tag_action_fails_closed_and_reports_ambiguous_outcome(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_tags_update=lambda *args: calls.append(args),
+            )
+            try:
+                denied = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: False})
+                result = service.executors.get("twitch.channel.set_tags")(
+                    {"tags": ["English"]}, denied, threading.Event())
+                self.assertFalse(result.has_result)
+                self.assertEqual(calls, [])
+                self.assertFalse(denied.lookup("twitchChannelTagsUpdated").value)
+            finally:
+                service.shutdown()
+
+        class UnknownOutcome(RuntimeError):
+            outcome_unknown = True
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_channel_tags_update=lambda *args: (_ for _ in ()).throw(UnknownOutcome()),
+            )
+            try:
+                context = ExecutionContext(arguments={"channel_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                result = service.executors.get("twitch.channel.set_tags")(
+                    {"tags": ["English"]}, context, threading.Event())
+                self.assertTrue(result.has_result)
+                self.assertTrue(result.result["outcome_unknown"])
+                self.assertTrue(context.lookup("twitchChannelTagsOutcomeUnknown").value)
+                self.assertFalse(context.lookup("twitchChannelTagsUpdated").value)
+            finally:
+                service.shutdown()
