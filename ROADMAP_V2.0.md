@@ -1,3 +1,6 @@
+## 2026-12-27 — Protect points transfer idempotency
+- Points transfers now validate both ledger legs against the original definition, source/target identities, amount and transfer reason before accepting a retry. Reusing either transfer operation ID for a different recipient or amount is rejected; exact retries return the original pair of balances. Added focused regression coverage; tests not executed.
+
 ## 2026-12-27 — Bind points spending retries to the original transaction
 - PointsStore idempotency keys for debits and other single-user mutations are now bound to the original definition, platform, user, delta and reason. Reusing a redemption operation ID for another viewer or a different debit is rejected instead of silently treating the unrelated transaction as a replay. Exact retries return the original ledger result without applying a second debit. Added focused regression tests; tests not executed.
 
