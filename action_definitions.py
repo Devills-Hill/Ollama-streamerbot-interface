@@ -37,7 +37,7 @@ _ALLOWED_SUBACTION_TYPES = {
     "chat.send", "chat.reply", "moderation.timeout", "moderation.ban", "moderation.unban", "delay", "action.run", "variable.set",
     "variable.increment", "argument.set", "random.number", "core.arguments.get-argument", "core.arguments.copy-argument", "core.arguments.clear-arguments", "core.variables.get", "core.variables.copy", "core.json.object-keys", "core.json.object-values", "core.json.object-size", "core.json.object-has-key", "core.json.object-merge", "core.json.object-pick", "core.json.object-entries", "core.json.get-path", "core.json.array-append", "core.json.set-path", "core.json.delete-path", "core.json.array-insert", "core.json.array-replace", "core.json.array-remove", "core.json.array-concat", "core.json.array-slice", "core.json.array-reverse", "core.json.array-sort", "core.json.array-filter", "core.json.array-unique", "core.json.array-contains", "core.json.array-count", "core.json.array-index-of", "core.variables.toggle", "core.arguments.set-argument",
     "core.arguments.delete-argument", "core.variables.set", "core.variables.increment",
-    "core.variables.delete", "core.variables.clear", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.delete", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.goals", "twitch.channel.schedule", "twitch.channel.set_title", "twitch.channel.set_branded_content", "twitch.channel.set_content_classification_labels", "twitch.channel.set_category", "twitch.channel.set_tags", "twitch.channel.set_language", "twitch.chat.clear", "twitch.chat.message.delete", "twitch.chat.slow_mode.set", "twitch.chat.follower_mode.set", "twitch.chat.subscriber_mode.set", "twitch.shield_mode.set", "twitch.chat.emote_mode.set", "twitch.chat.unique_chat_mode.set", "twitch.chat.non_moderator_delay.set", "twitch.chat.color.set", "twitch.moderation.blocked_term.add", "twitch.moderation.blocked_term.remove", "twitch.moderation.automod_settings.set", "twitch.moderation.automod_message.manage", "twitch.chat.pin.get", "twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin", "twitch.chat.announcement.send", "twitch.clip.create", "twitch.stream_marker.create", "twitch.shoutout.create", "twitch.raid.create", "twitch.raid.cancel", "twitch.poll.create", "twitch.poll.end", "twitch.prediction.create", "twitch.prediction.resolve", "twitch.prediction.cancel", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "twitch.channel_points.rewards.get", "twitch.channel_points.redemptions.get", "twitch.channel_points.reward.update", "twitch.channel_points.reward.create", "twitch.channel_points.reward.delete", "twitch.channel_points.redemption.update", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.list", "membership.group.create", "membership.group.rename", "membership.group.delete", "membership.group.add_member", "membership.group.remove_member", "membership.group.contains", "membership.group.clear", "sub_counter.get", "sub_counter.set", "sub_counter.increment",
+    "core.variables.delete", "core.variables.clear", "log.write", "file.exists", "folder.exists", "file.read_lines", "file.read_random_line", "file.read_line", "file.write", "queue.pause", "queue.resume", "queue.clear", "queue.set_blocking_state", "group", "condition", "flow.stop", "logic.break", "logic.while", "logic.loop-break", "logic.loop-continue", "comment", "logic.switch", "logic.case", "logic.default", "input.get", "global.get", "global.set", "global.delete", "global.clear_non_persisted", "global.clear_non_persisted_user", "action.get_state", "action.set_state", "action.get_group_state", "action.set_group_state", "action.set_subaction_state", "action.set_subaction_weight", "action.set_trigger_state", "action.set_timer_state", "action.set_file_tail_state", "signal.send", "signal.wait", "event.custom", "quote.add", "quote.delete", "quote.get", "quote.count", "twitch.user.profile", "twitch.channel.info", "twitch.channel.goals", "twitch.channel.schedule", "twitch.channel.set_title", "twitch.channel.set_branded_content", "twitch.channel.set_content_classification_labels", "twitch.channel.set_category", "twitch.channel.set_tags", "twitch.channel.set_language", "twitch.chat.clear", "twitch.chat.message.delete", "twitch.chat.slow_mode.set", "twitch.chat.follower_mode.set", "twitch.chat.subscriber_mode.set", "twitch.shield_mode.set", "twitch.chat.emote_mode.set", "twitch.chat.unique_chat_mode.set", "twitch.chat.non_moderator_delay.set", "twitch.chat.color.set", "twitch.moderation.blocked_term.add", "twitch.moderation.blocked_term.remove", "twitch.moderation.automod_settings.set", "twitch.moderation.automod_message.manage", "twitch.chat.pin.get", "twitch.chat.pin", "twitch.chat.pin_duration.update", "twitch.chat.unpin", "twitch.chat.announcement.send", "twitch.clip.create", "twitch.stream_marker.create", "twitch.shoutout.create", "twitch.raid.create", "twitch.raid.cancel", "twitch.poll.create", "twitch.poll.end", "twitch.prediction.create", "twitch.prediction.resolve", "twitch.prediction.cancel", "twitch.channel.viewer_count", "twitch.channel.subscriber_count", "twitch.channel.follower_count", "twitch.channel.latest_follower", "twitch.channel.follow_age", "twitch.channel_points.rewards.get", "twitch.channel_points.redemptions.get", "twitch.channel_points.reward.update", "twitch.channel_points.reward.create", "twitch.channel_points.reward.delete", "twitch.channel_points.redemption.update", "twitch.channel_points.redemption.reconcile", "points.definition.create", "points.definition.get", "points.definition.reset", "points.get", "points.check", "points.award", "points.award_group", "points.spend", "points.set", "points.update", "points.reset", "points.delete", "points.transfer", "points.user_multiplier.get", "points.user_multiplier.set", "points.group_multiplier.get", "points.group_multiplier.set", "points.group_multiplier.remove", "points.leaderboard", "membership.group.list", "membership.group.create", "membership.group.rename", "membership.group.delete", "membership.group.add_member", "membership.group.remove_member", "membership.group.contains", "membership.group.clear", "sub_counter.get", "sub_counter.set", "sub_counter.increment",
 }
 _ALLOWED_ACTION_OPTIONS = {"enabled", "concurrent", "always_run", "exclude_from_history", "offline_safe", "random_weight", "queue"}
 _ALLOWED_TRIGGER_FIELDS = {"id", "type", "enabled", "config"}
@@ -403,23 +403,46 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if "variable_name" in config and (not isinstance(config["variable_name"], str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", config["variable_name"])):
                 raise ValueError("Invalid custom reward output variable.")
         if kind == "twitch.channel_points.redemptions.get":
-            if set(config) - {"reward_id", "status", "first", "after", "variable_name"}:
+            if set(config) - {"reward_id", "redemption_id", "status", "first", "after", "variable_name"}:
                 raise ValueError("Invalid redemption lookup fields.")
             reward_id = config.get("reward_id")
-            status = config.get("status", "UNFULFILLED")
+            redemption_id = config.get("redemption_id")
+            status = config.get("status")
             first = config.get("first", 50)
             after = config.get("after")
             variable_name = config.get("variable_name", "twitchRedemptions")
             if (not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
                     or any(ord(ch) < 33 or ord(ch) > 126 for ch in reward_id)
-                    or not isinstance(status, str) or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
+                    or (redemption_id is not None and (
+                        not isinstance(redemption_id, str) or not redemption_id.strip()
+                        or len(redemption_id) > 256
+                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in redemption_id)))
+                    or (status is not None and (not isinstance(status, str)
+                        or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}))
                     or type(first) is not int or not 1 <= first <= 50
                     or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
                         or any(ord(ch) < 33 or ord(ch) > 126 for ch in after)))
                     or not isinstance(variable_name, str)
                     or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", variable_name)):
-                raise ValueError("Redemption lookup requires a valid reward, status, page size and output variable.")
-            config.update({"status": status, "first": first, "variable_name": variable_name})
+                raise ValueError("Redemption lookup requires a valid reward, optional exact ID/status, page size and output variable.")
+            if redemption_id is not None:
+                config["redemption_id"] = redemption_id.strip()
+            if status is not None:
+                config["status"] = status
+            elif redemption_id is None:
+                config["status"] = "UNFULFILLED"
+            config.update({"first": first, "variable_name": variable_name})
+        if kind == "twitch.channel_points.redemption.reconcile":
+            if set(config) != {"reward_id", "redemption_id", "status"}:
+                raise ValueError("Redemption reconciliation requires reward_id, redemption_id and status.")
+            for key in ("reward_id", "redemption_id"):
+                value = config.get(key)
+                if (not isinstance(value, str) or not value.strip() or len(value) > 256
+                        or any(ord(ch) < 33 or ord(ch) > 126 for ch in value)):
+                    raise ValueError("Redemption reconciliation requires valid exact Twitch identities.")
+                config[key] = value.strip()
+            if config.get("status") not in ("FULFILLED", "CANCELED"):
+                raise ValueError("Redemption reconciliation status must be FULFILLED or CANCELED.")
         if kind == "twitch.channel_points.reward.update":
             if set(config) != {"reward_id", "updates"} or not isinstance(config.get("reward_id"), str) or not config["reward_id"].strip() or not isinstance(config.get("updates"), dict) or not config["updates"]:
                 raise ValueError("Reward update requires reward_id and a non-empty updates object.")
