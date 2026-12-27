@@ -843,6 +843,38 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertFalse(context.lookup("updated").found)
 
+    def test_core_json_paths_reject_non_ascii_array_indexes(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"payload": ["zero", "one"]})
+
+        read = ActionExecutionEngine(registry).execute(action([
+            step("read-unicode-index", "core.json.get-path", {
+                "source_name": "payload", "path": "١", "variable_name": "result",
+            }),
+        ]), context=context)
+        self.assertEqual(read.status, ActionExecutionStatus.COMPLETED)
+        self.assertFalse(context.lookup("last_result").value["found"])
+        self.assertEqual(context.lookup("result").value, "")
+
+        update = ActionExecutionEngine(registry).execute(action([
+            step("update-unicode-index", "core.json.set-path", {
+                "source_name": "payload", "target_name": "updated", "path": "١", "value": "changed",
+            }),
+        ]), context=context)
+        self.assertEqual(update.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("payload").value, ["zero", "one"])
+        self.assertFalse(context.variables.lookup("updated").found)
+
+        delete = ActionExecutionEngine(registry).execute(action([
+            step("delete-unicode-index", "core.json.delete-path", {
+                "source_name": "payload", "target_name": "deleted", "path": "١",
+            }),
+        ]), context=context)
+        self.assertEqual(delete.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.lookup("payload").value, ["zero", "one"])
+        self.assertFalse(context.variables.lookup("deleted").found)
+
     def test_core_json_delete_path_removes_nested_property_from_copy(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
