@@ -947,7 +947,9 @@ class NativeActionServiceTests(unittest.TestCase):
                 job_id = service.submit(
                     "native-test", safety_check=lambda: True,
                     context=ExecutionContext(arguments={
-                        "viewer": "Ada", "event": {"message_id": "original-chat-42"},
+                        "viewer": "Ada", "provider": "twitch", "platform": "twitch",
+                        "event_type": "channel.chat.message", "channel_id": "123",
+                        "event": {"broadcaster_user_id": "123", "message_id": "original-chat-42"},
                     }),
                 )
                 deadline = time.monotonic() + 2
