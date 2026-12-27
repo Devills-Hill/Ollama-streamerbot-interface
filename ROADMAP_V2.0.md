@@ -1,3 +1,7 @@
+- 2026-12-27 — AutoMod and Suspicious User payload validation
+- Enforce broadcaster/channel scope and required user/message identity for AutoMod; validate held timestamps and bounded message content. Validate suspicious-user status taxonomy, classification lists and shared-ban channel IDs. Added eight regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch Warning payload validation
 - Enforce broadcaster/channel scope and required target identity for warning events; validate optional moderator identity, display names, bounded message/reason text and timestamps. Added five regression tests.
 - Tests added but not executed.
