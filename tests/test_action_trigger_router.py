@@ -4439,3 +4439,54 @@ class TwitchAutoModAndTrustSafetyContextTests(unittest.TestCase):
         for key in ("broadcastUserId", "userId", "userName"):
             self.assertNotIn(key, args)
         self.assertEqual(args["automodStatus"], "denied")
+
+
+class TwitchModeratorVipMembershipContextTests(unittest.TestCase):
+    def test_moderator_and_vip_lifecycle_variables(self):
+        router = NativeActionTriggerRouter()
+        for event_type, membership, flag in (
+            ("channel.moderator.add", "moderator", "isModerator"),
+            ("channel.moderator.remove", "moderator", "isModerator"),
+            ("channel.vip.add", "vip", "isVip"),
+            ("channel.vip.remove", "vip", "isVip"),
+        ):
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", account_id="100", actor_id="200",
+                    occurred_at="2026-12-27T12:00:00Z",
+                    delivery_id="membership-" + event_type.replace(".", "-"),
+                    data={
+                        "broadcaster_user_id": "100",
+                        "broadcaster_user_name": "Channel",
+                        "broadcaster_user_login": "channel",
+                        "user_id": "200", "user_name": "Viewer",
+                        "user_login": "viewer",
+                    },
+                )
+                matches = router.route(event, [action("membership", "channel." + membership)])
+                self.assertEqual(len(matches), 1)
+                args = matches[0][1].arguments
+                self.assertEqual(args["membershipType"], membership)
+                self.assertEqual(args["membershipAction"], event_type.rsplit(".", 1)[-1])
+                self.assertEqual(args["userId"], "200")
+                self.assertEqual(args["user"], "Viewer")
+                self.assertEqual(args["userName"], "viewer")
+                self.assertEqual(args[flag], event_type.endswith(".add"))
+
+    def test_membership_identity_is_suppressed_on_channel_mismatch(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.moderator.add",
+            channel_id="999", account_id="999", actor_id="200",
+            occurred_at=None, delivery_id="membership-channel-mismatch",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_name": "Viewer", "user_login": "viewer"},
+        )
+        matches = NativeActionTriggerRouter().route(
+            event, [action("membership", "channel.moderator")])
+        self.assertEqual(len(matches), 1)
+        args = matches[0][1].arguments
+        for key in ("broadcastUserId", "userId", "user", "userName", "isModerator"):
+            self.assertNotIn(key, args)
+        self.assertEqual(args["membershipType"], "moderator")
+        self.assertEqual(args["membershipAction"], "add")
