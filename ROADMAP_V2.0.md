@@ -2204,3 +2204,4 @@
 - Twitch raid execution now revalidates the broadcaster's live `channel:manage:raids` grant at the final pre-dispatch boundary, preventing queued raids from using a revoked authorization; added a regression test for revocation between admission and dispatch.
 
 - Extended the final-boundary OAuth revalidation to raid cancellation; a broadcaster grant revoked or narrowed while queued now blocks cancellation dispatch as well.
+- Native Twitch chat clearing and pinned-message pin/update/unpin now revalidate the active moderator identity, required live OAuth scope and provider session at the final dispatch boundary; added focused regression coverage. Tests added, not executed.
