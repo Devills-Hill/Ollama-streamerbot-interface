@@ -1886,7 +1886,12 @@ class NativeActionTriggerRouter:
                             config, event, "user_id", "user_login")):
                     return False
         if trigger.get("type") == "channel.goal":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type not in {"channel.goal.begin", "channel.goal.progress", "channel.goal.end"}:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
@@ -1934,7 +1939,12 @@ class NativeActionTriggerRouter:
                         or current * 100 < target * threshold):
                     return False
         if trigger.get("type") == "channel.prediction":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type not in {"channel.prediction.begin", "channel.prediction.progress", "channel.prediction.lock", "channel.prediction.end"}:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
@@ -2033,7 +2043,12 @@ class NativeActionTriggerRouter:
                 if not any(outcome_matches(outcome) for outcome in outcomes):
                     return False
         if trigger.get("type") == "channel.poll":
-            if event.provider != "twitch":
+            if event.provider != "twitch" or event.event_type not in {"channel.poll.begin", "channel.poll.progress", "channel.poll.end"}:
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if (not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
                 return False
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
