@@ -6672,7 +6672,7 @@ class NativeUnbanRequestEventTypeEditorTests(unittest.TestCase):
     def test_trigger_catalogue_api_returns_template_field_metadata(self):
         source = (Path(webapp.__file__).parent / "webapp.py").read_text(encoding="utf-8")
         self.assertIn('self.send_json(200, {"triggers": get_trigger_catalogue()})', source)
-        catalogue = get_trigger_catalogue()
+        catalogue = webapp.get_trigger_catalogue()
         self.assertTrue(any(item.get("template_fields") for item in catalogue))
         guest_star = next(item for item in catalogue if item["type"] == "channel.guest_star")
         self.assertTrue(any(path == "event.guest_user_name" for path, _ in guest_star["template_fields"]))
