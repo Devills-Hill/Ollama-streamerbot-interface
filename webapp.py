@@ -3854,8 +3854,12 @@ class Handler(BaseHTTPRequestHandler):
                         "checked": min(1000, max(0, int(result.get("checked", 0)))),
                         "recovered": min(1000, max(0, int(result.get("recovered", 0)))),
                         "outside_recovery_window": min(1000, max(0, int(result.get("outside_recovery_window", 0)))),
+                        "rewards_scanned": min(50, max(0, int(result.get("rewards_scanned", 0)))),
+                        "pages_scanned": min(250, max(0, int(result.get("pages_scanned", 0)))),
+                        "partial": result.get("partial") is True,
                     })
-                    self.send_json(200, {"recovery": result})
+                    self.send_json(206 if result.get("partial") is True else 200,
+                                   {"recovery": result})
                 return
             if self.path == "/api/v1/twitch/eventsub/retry-deliveries":
                 if payload != {}:
