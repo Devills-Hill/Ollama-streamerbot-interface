@@ -1476,13 +1476,19 @@ class NativeActionTriggerRouter:
             reward = event.data.get("reward")
             if not isinstance(reward, Mapping):
                 return False
-            for key, actual in (("reward_id", reward.get("id")),
+            reward_id = reward.get("id")
+            reward_title = reward.get("title")
+            cost = reward.get("cost")
+            if (not isinstance(reward_id, str) or not reward_id.strip()
+                    or not isinstance(reward_title, str) or not reward_title.strip()
+                    or isinstance(cost, bool) or not isinstance(cost, int) or cost < 0):
+                return False
+            for key, actual in (("reward_id", reward_id),
                                 ("reward_title", reward.get("title")),
                                 ("status", event.data.get("status"))):
                 expected = config.get(key)
                 if expected is not None and expected != actual:
                     return False
-            cost = reward.get("cost")
             for key in ("minimum_cost", "maximum_cost"):
                 value = config.get(key)
                 if key in config and (

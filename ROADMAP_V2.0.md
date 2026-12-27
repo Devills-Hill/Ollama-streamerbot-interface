@@ -1152,3 +1152,7 @@
 
 ## 2026-12-27 — Validate Twitch subscription event tiers
 - Subscription events now validate any supplied tier against Twitch's canonical string values (1000/2000/3000), even when no tier filter is configured. Malformed, numeric, boolean, null, and unhashable values fail closed; legacy envelopes that omit tier remain supported. Added focused regression tests; execution pending.
+
+
+## 2026-12-27 — Validate Twitch reward redemption payloads
+- Reward redemption events now require a nonempty reward ID/title and a nonnegative integer cost, regardless of whether cost thresholds are configured. Booleans, fractional/numeric-string costs, missing fields, and empty identifiers fail closed. Added malformed/valid payload regression tests; execution pending.
