@@ -6880,3 +6880,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Optional recovery attempt history accuracy
 - Corrected optional EventSub recovery history to use one-based attempt numbers consistently for successful, failed and authorization-blocked attempts. Added a focused regression for the first failed attempt. Tests added, not executed.
+
+
+## 2026-12-27 — Optional recovery shutdown completion fence
+- Added a shutdown check after optional provider reconciliation returns, so a stop racing with a normal adapter return releases claimed contracts as stopped instead of recording a retryable failure or scheduling another attempt. Added a focused race regression. Tests added, not executed.
