@@ -7199,6 +7199,38 @@ class TwitchRaidChannelDisplayNameFilterTests(unittest.TestCase):
             config={"source_channel_name":"Source Name"})]),[])
 
 
+class TwitchModeratorDisplayNameParityTests(unittest.TestCase):
+    def test_ban_trigger_can_filter_moderator_display_name(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.ban", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T12:00:00Z", delivery_id="ban-mod-name",
+            data={"broadcaster_user_id": "100", "user_id": "200",
+                  "user_login": "target", "user_name": "Target",
+                  "moderator_user_id": "300", "moderator_user_login": "mod",
+                  "moderator_user_name": "Moderator Display",
+                  "banned_at": "2026-12-27T12:00:00Z", "is_permanent": True})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match", "channel.ban",
+            config={"moderator_user_name": "moderator display"})])), 1)
+        self.assertEqual(router.route(event, [action("miss", "channel.ban",
+            config={"moderator_user_name": "Other"})]), [])
+
+    def test_shoutout_can_filter_moderator_display_name(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.shoutout.create", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T12:00:00Z", delivery_id="shoutout-mod-name",
+            data={"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer", "to_broadcaster_user_id": "200",
+                  "to_broadcaster_user_login": "target", "to_broadcaster_user_name": "Target",
+                  "moderator_user_id": "300", "moderator_user_login": "mod",
+                  "moderator_user_name": "Moderator Display", "viewer_count": 10})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match", "channel.shoutout",
+            config={"moderator_user_name": "moderator display"})])), 1)
+        self.assertEqual(router.route(event, [action("miss", "channel.shoutout",
+            config={"moderator_user_name": "Other"})]), [])
+
+
 class TwitchShoutoutDisplayNameFilterTests(unittest.TestCase):
     def make_event(self, event_type="channel.shoutout.create", delivery="shoutout-display-name"):
         data={"broadcaster_user_id":"123","broadcaster_user_login":"broadcaster",
