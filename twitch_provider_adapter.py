@@ -2218,57 +2218,74 @@ class NativeTwitchProviderAdapter:
             reward_id = reward.get("id") if isinstance(reward, dict) else None
             if not isinstance(reward_id, str) or not reward_id:
                 continue
-            page = self.list_custom_reward_redemptions_page(
-                reward_id, status="UNFULFILLED", first=first, sort="NEWEST",
-            )
-            for redemption in page.get("redemptions", []):
-                checked += 1
-                redemption_id = redemption["id"]
-                try:
-                    redeemed_timestamp = datetime.fromisoformat(
-                        redemption["redeemed_at"].replace("Z", "+00:00")
-                    ).timestamp()
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                # Replay only the bounded interval in which queue loss
-                # was observed, with a five-minute clock-skew allowance.
-                # This prevents a historical overflow marker from turning
-                # every later unresolved redemption into a replay candidate.
-                if redeemed_timestamp < first_seen - 300 or redeemed_timestamp > last_seen + 300:
-                    outside_window += 1
-                    continue
-                if self._redemption_status_store.get(
-                        self.broadcaster_user_id, redemption_id) is not None:
-                    continue
-                delivery_id = "helix-recovery:" + hashlib.sha256(
-                    redemption_id.encode("utf-8")).hexdigest()
-                event = NormalizedEvent(
-                    provider="twitch", platform="twitch",
-                    event_type="channel.reward_redemption",
-                    channel_id=self.broadcaster_user_id,
-                    account_id=self.broadcaster_user_id,
-                    actor_id=redemption["user_id"],
-                    occurred_at=redemption["redeemed_at"],
-                    delivery_id=delivery_id,
-                    data={
-                        "broadcaster_user_id": self.broadcaster_user_id,
-                        "redemption_id": redemption_id,
-                        "user_id": redemption["user_id"],
-                        "user_login": redemption["user_login"],
-                        "user_name": redemption["user_name"],
-                        "user_input": redemption["user_input"],
-                        "status": "unfulfilled",
-                        "redeemed_at": redemption["redeemed_at"],
-                        "reward": {
-                            "id": reward_id, "title": redemption["reward_title"],
-                            "prompt": redemption["reward_prompt"],
-                            "cost": redemption["reward_cost"],
-                        },
-                        "recovered_from": "twitch_helix_redemption_history",
-                    },
+            cursor = None
+            seen_cursors = set()
+            # Bound recovery to at most 250 redemptions per reward per run.
+            # Helix sorts newest-first, so an older-than-window record ends
+            # pagination for this reward.
+            for _page_index in range(5):
+                page = self.list_custom_reward_redemptions_page(
+                    reward_id, status="UNFULFILLED", first=first,
+                    after=cursor, sort="NEWEST",
                 )
-                self._receive_normalized_event(event)
-                recovered += 1
+                stop_reward = False
+                for redemption in page.get("redemptions", []):
+                    checked += 1
+                    redemption_id = redemption["id"]
+                    try:
+                        redeemed_timestamp = datetime.fromisoformat(
+                            redemption["redeemed_at"].replace("Z", "+00:00")
+                        ).timestamp()
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                    # Replay only the bounded interval in which queue loss
+                    # was observed, with a five-minute clock-skew allowance.
+                    if redeemed_timestamp < first_seen - 300:
+                        outside_window += 1
+                        stop_reward = True
+                        break
+                    if redeemed_timestamp > last_seen + 300:
+                        outside_window += 1
+                        continue
+                    if self._redemption_status_store.get(
+                            self.broadcaster_user_id, redemption_id) is not None:
+                        continue
+                    delivery_id = "helix-recovery:" + hashlib.sha256(
+                        redemption_id.encode("utf-8")).hexdigest()
+                    event = NormalizedEvent(
+                        provider="twitch", platform="twitch",
+                        event_type="channel.reward_redemption",
+                        channel_id=self.broadcaster_user_id,
+                        account_id=self.broadcaster_user_id,
+                        actor_id=redemption["user_id"],
+                        occurred_at=redemption["redeemed_at"],
+                        delivery_id=delivery_id,
+                        data={
+                            "broadcaster_user_id": self.broadcaster_user_id,
+                            "redemption_id": redemption_id,
+                            "user_id": redemption["user_id"],
+                            "user_login": redemption["user_login"],
+                            "user_name": redemption["user_name"],
+                            "user_input": redemption["user_input"],
+                            "status": "unfulfilled",
+                            "redeemed_at": redemption["redeemed_at"],
+                            "reward": {
+                                "id": reward_id, "title": redemption["reward_title"],
+                                "prompt": redemption["reward_prompt"],
+                                "cost": redemption["reward_cost"],
+                            },
+                            "recovered_from": "twitch_helix_redemption_history",
+                        },
+                    )
+                    self._receive_normalized_event(event)
+                    recovered += 1
+                if stop_reward:
+                    break
+                next_cursor = page.get("next_cursor")
+                if not isinstance(next_cursor, str) or not next_cursor or next_cursor in seen_cursors:
+                    break
+                seen_cursors.add(next_cursor)
+                cursor = next_cursor
         return {
             "checked": checked, "recovered": recovered,
             "outside_recovery_window": outside_window,
