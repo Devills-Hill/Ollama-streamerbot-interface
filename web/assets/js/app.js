@@ -6804,7 +6804,8 @@ void initialiseDashboardAccess();
     const eventOptions={
      "channel.chat.message_moderation":[["channel.chat.user_message_hold","Message held"],["channel.chat.user_message_update","Message decision updated"]],
      "channel.chat.clear":[["channel.chat.clear","Entire chat cleared"],["channel.chat.clear_user_messages","User messages cleared"]],
-     "channel.warning":[["channel.warning.send","Warning sent"],["channel.warning.acknowledge","Warning acknowledged"]]
+     "channel.warning":[["channel.warning.send","Warning sent"],["channel.warning.acknowledge","Warning acknowledged"]],
+     "channel.unban_request":[["channel.unban_request.create","Appeal created"],["channel.unban_request.resolve","Appeal resolved"]]
     };
     if(eventOptions[trigger.type]){
      const wrap=make("label","Event types (optional; empty means all)");const select=make("select");select.multiple=true;select.size=2;
