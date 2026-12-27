@@ -102,6 +102,7 @@ class NativeActionService:
         random_source_factory: Callable[[], Any] | None = None,
         twitch_user_profile_lookup: Callable[..., Any] | None = None,
         twitch_channel_info_lookup: Callable[..., Any] | None = None,
+        twitch_channel_title_update: Callable[..., Any] | None = None,
         twitch_viewer_count_lookup: Callable[..., Any] | None = None,
         twitch_subscriber_count_lookup: Callable[..., Any] | None = None,
         twitch_follower_count_lookup: Callable[..., Any] | None = None,
@@ -173,6 +174,9 @@ class NativeActionService:
         if twitch_channel_info_lookup is not None and not callable(twitch_channel_info_lookup):
             raise ValueError("Twitch channel information lookup must be callable.")
         self.twitch_channel_info_lookup = twitch_channel_info_lookup
+        if twitch_channel_title_update is not None and not callable(twitch_channel_title_update):
+            raise ValueError("Twitch channel title updater must be callable.")
+        self.twitch_channel_title_update = twitch_channel_title_update
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -2298,6 +2302,50 @@ class NativeActionService:
                 return StepExecutionOutcome("Twitch channel information could not be resolved.")
             return StepExecutionOutcome(result=values, has_result=True)
 
+        def twitch_channel_set_title(config, context, cancellation):
+            """Update the authenticated broadcaster title without retrying ambiguous writes."""
+            context.variables.set("twitchChannelTitleUpdated", False)
+            context.variables.set("twitchChannelTitleOutcomeUnknown", False)
+            if cancellation.is_set() or not callable(self.twitch_channel_title_update):
+                return StepExecutionOutcome("Native Twitch channel title update is unavailable.")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context, cancellation, safety_check)():
+                return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch channel updates.")
+            try:
+                broadcaster_id = config.get("broadcaster_id")
+                if broadcaster_id:
+                    broadcaster_id = interpolate_template(broadcaster_id, context.arguments, context.variables)
+                else:
+                    broadcaster_lookup = context.arguments.lookup("broadcaster_id")
+                    channel_lookup = context.arguments.lookup("channel_id")
+                    broadcaster_id = (broadcaster_lookup.value if broadcaster_lookup.found
+                                      else channel_lookup.value if channel_lookup.found else None)
+                title = interpolate_template(config.get("title", ""), context.arguments, context.variables)
+                if (not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit()
+                        or len(broadcaster_id) > 32):
+                    raise ValueError("A configured Twitch broadcaster ID is required.")
+                if not isinstance(title, str) or not title.strip() or len(title.strip()) > 140:
+                    raise ValueError("A channel title must contain 1-140 characters.")
+                self.twitch_channel_title_update(broadcaster_id, title.strip())
+            except PermissionError:
+                return StepExecutionOutcome("The broadcaster account is missing channel:manage:broadcast.")
+            except ValueError as exc:
+                return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown = getattr(exc, "outcome_unknown", False) is True or "may have applied" in str(exc)
+                context.variables.set("twitchChannelTitleOutcomeUnknown", unknown)
+                if unknown:
+                    return StepExecutionOutcome(
+                        "Channel title outcome is unknown. Verify Twitch before retrying.",
+                        result={"confirmed": False, "outcome_unknown": True}, has_result=True,
+                    )
+                return StepExecutionOutcome("Twitch rejected the channel title update.")
+            context.variables.set("twitchChannelTitleUpdated", True)
+            return StepExecutionOutcome(
+                result={"confirmed": True, "broadcaster_id": broadcaster_id, "title": title.strip()},
+                has_result=True,
+            )
+
         def quote_count(config, context, cancellation):
             if cancellation.is_set():
                 return StepExecutionOutcome("Execution cancelled.")
@@ -2354,6 +2402,7 @@ class NativeActionService:
             ("quote.count", quote_count),
             ("twitch.user.profile", twitch_user_profile),
             ("twitch.channel.info", twitch_channel_info),
+            ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
