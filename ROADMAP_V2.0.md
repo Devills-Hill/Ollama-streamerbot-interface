@@ -1,3 +1,7 @@
+## 2026-12-27 — Add Twitch raid channel display-name filters
+
+- Native raid triggers now support exact, case-insensitive source and target channel display-name matching alongside ID/login filters. Missing, malformed and invalid configured names fail closed. Added focused regression coverage; tests not executed.
+
 ## 2026-12-27 — Add Twitch subscription display-name filtering
 
 - Native subscription triggers now support exact, case-insensitive subscriber display-name matching alongside ID/login filters. Missing or malformed event names and invalid configured names fail closed. Added focused regression tests; tests not executed.
