@@ -1329,6 +1329,22 @@ class NativeDispatchServiceTests(unittest.TestCase):
             "worker_health": "degraded", "worker_error_count": 2,
         }), ["dispatch_worker_health_degraded", "dispatch_worker_errors_observed"])
 
+    def test_dispatch_worker_readiness_warns_for_stopped_backlog(self):
+        from command_redeem_service import dispatch_worker_warnings
+
+        self.assertEqual(dispatch_worker_warnings({
+            "worker_health": "healthy", "worker_error_count": 0,
+            "worker_status": "stopped", "queue_depth": 3,
+        }), ["dispatch_workers_stopped_with_pending_events"])
+        self.assertEqual(dispatch_worker_warnings({
+            "worker_health": "healthy", "worker_error_count": 0,
+            "worker_status": "stopping", "queue_depth": 3,
+        }), [])
+        self.assertEqual(dispatch_worker_warnings({
+            "worker_health": "healthy", "worker_error_count": 0,
+            "worker_status": "stopped", "queue_depth": 0,
+        }), [])
+
     def test_dispatch_worker_readiness_rejects_malformed_metrics(self):
         from command_redeem_service import dispatch_worker_warnings
 
