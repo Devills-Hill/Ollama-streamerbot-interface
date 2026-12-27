@@ -5984,3 +5984,34 @@ class TwitchSharedChatEventSubTests(unittest.TestCase):
         self.assertNotIn("participants",event.data)
         with self.assertRaises(TwitchEventSubError):
             normalize_shared_chat_notification(frame,broadcaster_user_id="999")
+
+
+class TwitchChatSettingsEventSubTests(unittest.TestCase):
+    def _frame(self, event):
+        return {"metadata": {"message_id": "chat-settings-1", "message_type": "notification",
+            "message_timestamp": "2026-12-27T02:00:00Z",
+            "subscription_type": "channel.chat_settings.update", "subscription_version": "1"},
+            "payload": {"event": event}}
+
+    def test_normalizes_chat_settings_and_nullable_disabled_durations(self):
+        from twitch_eventsub import normalize_chat_settings_update_notification
+        event = {"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "emote_mode": True, "follower_mode": False,
+            "follower_mode_duration_minutes": None, "slow_mode": True,
+            "slow_mode_wait_time_seconds": 10, "subscriber_mode": False, "unique_chat_mode": True}
+        normalized = normalize_chat_settings_update_notification(self._frame(event), broadcaster_user_id="123")
+        self.assertEqual(normalized.data["slow_mode_wait_time_seconds"], 10)
+        self.assertIsNone(normalized.data["follower_mode_duration_minutes"])
+        self.assertEqual(normalized.event_type, "channel.chat_settings.update")
+
+    def test_rejects_invalid_flags_duration_and_wrong_broadcaster(self):
+        from twitch_eventsub import normalize_chat_settings_update_notification, TwitchEventSubError
+        event = {"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "emote_mode": True, "follower_mode": False,
+            "follower_mode_duration_minutes": None, "slow_mode": True,
+            "slow_mode_wait_time_seconds": 10, "subscriber_mode": False, "unique_chat_mode": True}
+        invalid = dict(event, slow_mode_wait_time_seconds=True)
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_settings_update_notification(self._frame(invalid), broadcaster_user_id="123")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_settings_update_notification(self._frame(event), broadcaster_user_id="999")
