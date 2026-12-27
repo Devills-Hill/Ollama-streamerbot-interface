@@ -642,7 +642,7 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
         if kind == "twitch.moderation.automod_message.manage":
             message_id = _bounded_text(config.get("message_id"), "Twitch AutoMod message ID", 256)
             decision = config.get("decision")
-            if decision not in {"ALLOW", "DENY"} or set(config) != {"message_id", "decision"}:
+            if not isinstance(decision, str) or decision not in {"ALLOW", "DENY"} or set(config) != {"message_id", "decision"}:
                 raise ValueError("Twitch AutoMod message management requires a message ID and ALLOW or DENY decision.")
             if any(ord(ch) < 33 or ord(ch) == 127 for ch in message_id):
                 raise ValueError("Twitch AutoMod message ID contains invalid characters.")
