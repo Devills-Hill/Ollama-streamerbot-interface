@@ -1,3 +1,7 @@
+- 2026-12-27 — Chat Delete/Clear payload validation
+- Enforce broadcaster/channel scope for message-delete and clear events; require valid target identity and message ID for message deletion, and target identity specifically for clear-user-messages events. Added five regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Twitch Ban/Unban payload consistency
 - Enforce broadcaster/channel scope and required target identity for ban/unban events; validate optional moderator identity, display names, timestamps and exact boolean permanence values. Added five regression tests.
 - Tests added but not executed.
