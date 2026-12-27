@@ -3362,10 +3362,40 @@ class TwitchEventSubWebSocketClient:
                             self._optional_retry_state[key] = {
                                 **retry, "status": "blocked", "next_retry_at": 0.0,
                             }
+                        event_states = [
+                            item.get("status") for item in events.values()
+                            if isinstance(item, dict)
+                        ]
+                        family_status = (
+                            "enabled" if event_states and all(item == "enabled" for item in event_states)
+                            else "partial" if any(item == "enabled" for item in event_states)
+                            else "unavailable"
+                        )
                         self.optional_subscription_status[name] = {
-                            "status": "unavailable", "reason": type(exc).__name__,
+                            "status": family_status, "reason": type(exc).__name__,
                             "events": events,
                         }
+                        broadcaster_families = (
+                            "reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation",
+                        )
+                        if name in broadcaster_families:
+                            broadcaster_states = [
+                                self.optional_subscription_status.get(family_name, {}).get("status")
+                                for family_name in broadcaster_families
+                            ]
+                            self.broadcaster_subscriptions_status = (
+                                "enabled" if all(item == "enabled" for item in broadcaster_states)
+                                else "partial" if any(item in {"enabled", "partial"} for item in broadcaster_states)
+                                else "unavailable"
+                            )
+                            failures = [
+                                self.optional_subscription_status.get(family_name, {}).get("reason", "")
+                                for family_name in broadcaster_families
+                                if self.optional_subscription_status.get(family_name, {}).get("status") != "enabled"
+                            ]
+                            self.broadcaster_subscriptions_error = next(
+                                (reason for reason in failures if reason), ""
+                            )
                 raise
             except TwitchEventSubShutdownError:
                 # Shutdown is terminal for this worker. Release its claims
