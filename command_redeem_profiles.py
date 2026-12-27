@@ -658,14 +658,18 @@ class ProfileStore:
             new_count = sum(identity not in existing for identity in identities)
             if len(document["profiles"]) + new_count > MAX_PROFILES:
                 raise ValueError("The maximum number of command/redeem profiles would be exceeded.")
+            changed = False
             for identity, profile in zip(identities, normalized):
                 index = existing.get(identity)
                 if index is None:
                     document["profiles"].append(profile)
-                else:
+                    changed = True
+                elif document["profiles"][index] != profile:
                     document["profiles"][index] = profile
-            document["revision"] += 1
-            self._write(document)
+                    changed = True
+            if changed:
+                document["revision"] += 1
+                self._write(document)
             return document
 
     def delete(self, kind: Any, profile_id: Any, expected_revision: Any) -> dict[str, Any]:
