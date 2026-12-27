@@ -2986,6 +2986,15 @@ class TwitchEventSubWebSocketClient:
             else:
                 self.optional_subscription_status[name] = {"status": "enabled", "reason": ""}
 
+    def _session_is_ready(self, session_id):
+        """Confirm the requested session owns a fully reconciled runtime."""
+        with self._status_lock:
+            return (
+                session_id == self._session_id
+                and self._session_ready
+                and not self._stop.is_set()
+            )
+
     def _session_matches(self, session_id, session_generation):
         """Check session ownership and shutdown state under the status lock."""
         with self._status_lock:
@@ -3726,23 +3735,17 @@ class TwitchEventSubWebSocketClient:
                 session_id, timeout = self._welcome(candidate)
                 if self._stop.is_set():
                     break
-                if next_url == EVENTSUB_URL:
-                    self._set_state("subscribing")
-                    self._keepalive_timeout = timeout
-                    self._subscribe(session_id)
-                    if self._stop.is_set():
-                        break
-                else:
-                    # A reconnect URL may be followed after the previous
-                    # replacement requested another handoff before welcoming.
-                    # That path arrives here (rather than the inline handoff
-                    # block below), so it must perform the same reconciliation
-                    # before advertising the session as connected.
-                    self._set_state("subscribing")
-                    self._keepalive_timeout = timeout
-                    self._subscribe(session_id)
-                    if self._stop.is_set():
-                        break
+                # Both fresh sessions and reconnect URLs must finish full
+                # subscription reconciliation before the socket is advertised.
+                self._set_state("subscribing")
+                self._keepalive_timeout = timeout
+                self._subscribe(session_id)
+                if self._stop.is_set():
+                    break
+                if not self._session_is_ready(session_id):
+                    raise TwitchEventSubTransientError(
+                        "EventSub session did not reach readiness after reconciliation."
+                    )
                 backoff = 1.0
                 self._set_state("connected")
                 next_url = EVENTSUB_URL
@@ -3772,6 +3775,10 @@ class TwitchEventSubWebSocketClient:
                     self._subscribe(new_id)
                     if self._stop.is_set():
                         break
+                    if not self._session_is_ready(new_id):
+                        raise TwitchEventSubTransientError(
+                            "EventSub handoff session did not reach readiness after reconciliation."
+                        )
                     old = candidate
                     candidate = replacement
                     replacement = None
