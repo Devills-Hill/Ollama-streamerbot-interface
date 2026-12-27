@@ -2735,3 +2735,7 @@
 
 - Added chat-clear, chat-message-delete and warning contracts to the EventSub revocation allowlist. These event types were already mapped to optional health families, but were silently discarded before classification, leaving dashboard subscription health stale after Twitch revoked them.
 - Added regression coverage asserting each revocation updates its optional family and does not degrade required chat status. Tests added, not executed.
+
+## 2026-12-28 — Fence reconnect signals to the candidate EventSub socket
+
+- Reconnect URLs received from the retiring WebSocket are now ignored during best-effort handoff reads; only the candidate socket can redirect the worker to another reconnect endpoint. Added stale/current socket regression coverage; tests not executed.
