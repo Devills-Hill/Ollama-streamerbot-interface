@@ -1,3 +1,7 @@
+- 2026-12-27 — Poll numeric and collection bounds
+- Aligned runtime vote counters with the 10-billion schema ceiling and bounded EventSub choice collections to 100 entries. Added focused regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Hype Train numeric bounds parity
 - Aligned runtime thresholds and incoming level/total/contribution values with the 10-billion schema ceiling, and bounded contribution arrays to 1,000 entries. Added focused regression tests.
 - Tests added but not executed.
