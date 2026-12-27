@@ -20,7 +20,7 @@
 
 - `twitch_helix.py` provides bounded user/profile lookup, viewer identity resolution and read-only public channel metadata via `GET /helix/channels`. It supports channel title/category updates and exact-name game catalogue lookup; clip creation and stream marker creation are now implemented.
 - `twitch_eventsub.py` normalizes provider events, including raid events with a raid-specific viewer count. That event field must not be reused as a live-channel concurrent viewer count.
-- `action_definitions.py` now exposes read-only `twitch.channel.viewer_count` and `twitch.channel.info` operations. Branded-content mutation remains outstanding; channel category/title mutations, native clip creation and stream markers are now registered actions.
+- `action_definitions.py` now exposes read-only `twitch.channel.viewer_count` and `twitch.channel.info` operations. Branded-content disclosure mutation is implemented with explicit enable/disable and ambiguous-outcome read-back;  channel category/title mutations, native clip creation and stream markers are now registered actions.
 - The inspected action engine remains a sequential allowlisted executor and explicitly is not wired to HTTP/provider events/queues/chat output. A transport or schema addition alone would not prove executable support.
 
 ## Contract and safety requirements
