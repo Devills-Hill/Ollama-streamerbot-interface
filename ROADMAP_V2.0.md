@@ -2739,3 +2739,7 @@
 ## 2026-12-28 — Fence reconnect signals to the candidate EventSub socket
 
 - Reconnect URLs received from the retiring WebSocket are now ignored during best-effort handoff reads; only the candidate socket can redirect the worker to another reconnect endpoint. Added stale/current socket regression coverage; tests not executed.
+
+## 2026-12-28 — Make manual EventSub recovery resilient to clock failures
+
+- Manual required-chat and optional-subscription retry scheduling now validates one finite monotonic timestamp and returns a bounded `clock_unavailable` result instead of leaking injected clock exceptions or poisoning retry deadlines. Added focused regression tests; tests not executed.
