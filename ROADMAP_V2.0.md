@@ -2491,3 +2491,8 @@
 ## 2026-12-27 — Make action template suggestions trigger-aware
 - Replaced the generic example list with suggestions derived from the action's enabled trigger types. Chat, Guest Star, Shared Chat, polls, predictions, Hype Train, goals, charity, channel updates and shoutouts now expose relevant nested paths, while canonical event metadata remains available for every trigger.
 - Disabled triggers do not contribute fields; actions without an enabled event trigger receive a clear empty-state explanation. Added a focused dashboard contract test. Test added, not executed.
+
+
+## 2026-12-27 — Source template suggestions from the native trigger catalogue
+- Added `template_fields` metadata to supported chat and Twitch channel trigger definitions. The dashboard now derives its nested event-field insertion suggestions from the same API catalogue used to configure triggers, removing the duplicated hard-coded trigger schema from the editor.
+- Added a UI contract regression covering the published schemas and catalogue-driven lookup. Test added, not executed.
