@@ -3326,3 +3326,61 @@ class TwitchChatDeletionActionTests(unittest.TestCase):
                 self.assertEqual(calls, [])
             finally:
                 service.shutdown()
+
+
+class TwitchAnnouncementActionTests(unittest.TestCase):
+    def test_announcement_action_interpolates_and_rechecks_safety(self):
+        from action_execution import ExecutionContext
+        from provider_contracts import DeliveryResult
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_chat_announcement_send=lambda *args: (
+                    calls.append(args) or DeliveryResult("twitch", "twitch", "sent")
+                ),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    variables={"eventName": "Raiders"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.chat.announcement.send")(
+                    {"message": "Welcome ${eventName}!", "color": "blue"},
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.has_result)
+                self.assertEqual(calls[0][:4], ("1001", "2002", "Welcome Raiders!", "blue"))
+                self.assertTrue(calls[0][4]())
+                self.assertEqual(outcome.result["operation"], "chat_announcement")
+            finally:
+                service.shutdown()
+
+    def test_announcement_action_rejects_bad_color_and_cancelled_execution(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_chat_announcement_send=lambda *args: calls.append(args),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                executor = service.executors.get("twitch.chat.announcement.send")
+                self.assertFalse(executor(
+                    {"message": "Hello", "color": "rainbow"}, context, threading.Event(),
+                ).has_result)
+                cancelled = threading.Event()
+                cancelled.set()
+                self.assertFalse(executor(
+                    {"message": "Hello"}, context, cancelled,
+                ).has_result)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
