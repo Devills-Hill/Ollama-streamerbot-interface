@@ -1233,6 +1233,45 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertNotIn("meta", normalized.data)
         runtime.native_action_service.shutdown()
 
+    def test_native_ad_break_action_uses_requester_as_actor(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        event = {
+            "timestamp": "2026-12-27T12:15:00Z",
+            "source": "Twitch",
+            "type": "AdBreakStarting",
+            "delivery_id": "ad-break-delivery",
+            "data": {
+                "lengthSeconds": 90,
+                "isAutomatic": False,
+                "createdAt": "2026-12-27T12:15:00Z",
+                "requestor": {"id": "requesting-moderator", "login": "moderator", "name": "Moderator"},
+                "broadcaster": {"id": "channel-1", "login": "channel", "name": "Channel"},
+                "meta": {"provider": "twitch", "channel_id": "channel-1",
+                         "account_id": "channel-1", "delivery_id": "ad-break-delivery"},
+            },
+        }
+
+        try:
+            runtime._handle_event(event, generation)
+            runtime.native_action_service.dispatch_event.assert_called_once()
+            normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+            self.assertIsInstance(normalized, NormalizedEvent)
+            self.assertEqual(normalized.event_type, "channel.ad_break.begin")
+            self.assertEqual(normalized.actor_id, "requesting-moderator")
+            self.assertEqual(normalized.channel_id, "channel-1")
+            self.assertEqual(normalized.delivery_id, "ad-break-delivery")
+            self.assertEqual(normalized.data["lengthSeconds"], 90)
+            self.assertNotIn("meta", normalized.data)
+        finally:
+            runtime.native_action_service.shutdown()
+
     def test_native_ban_and_unban_actions_use_moderator_as_actor(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()

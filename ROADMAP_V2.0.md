@@ -226,3 +226,7 @@
 
 ## 2026-12-27 — Preserve moderator actor on suspicious-user status updates
 - Native `SuspiciousUserUpdate` Action dispatch now prefers `moderator_user_id` over the affected suspicious user's `user_id`, matching the moderator-initiated status-change semantics while keeping the target in event data. Expanded the runtime dispatch matrix regression. Tests added, not executed.
+
+
+## 2026-12-27 — Native Twitch ad-break Action dispatch regression
+- Added focused runtime coverage for the dedicated AdBreakStarting-to-channel.ad_break.begin path, including requester actor identity, broadcaster scope, delivery ID and metadata stripping. Test added; execution pending.
