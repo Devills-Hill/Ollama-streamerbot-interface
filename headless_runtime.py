@@ -5334,10 +5334,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before poll termination.")
-        self._assert_native_twitch_mutation_session(adapter, "poll termination")
-        result = self._get_native_twitch_helix_client().end_poll(broadcaster_id, poll_id, token)
-        self._assert_native_twitch_mutation_session(adapter, "poll termination", after_request=True)
-        return result
+        return self._run_native_twitch_helix_mutation(
+            adapter, "poll termination",
+            lambda: self._get_native_twitch_helix_client().end_poll(broadcaster_id, poll_id, token),
+        )
 
 
     def create_twitch_poll(self, broadcaster_id: str, title: str, choices: list[str], duration_seconds: int) -> dict[str, Any]:
@@ -5358,12 +5358,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before poll creation.")
-        self._assert_native_twitch_mutation_session(adapter, "poll creation")
-        result = self._get_native_twitch_helix_client().create_poll(
-            broadcaster_id, title, choices, duration_seconds, token
+        return self._run_native_twitch_helix_mutation(
+            adapter, "poll creation",
+            lambda: self._get_native_twitch_helix_client().create_poll(
+                broadcaster_id, title, choices, duration_seconds, token,
+            ),
         )
-        self._assert_native_twitch_mutation_session(adapter, "poll creation", after_request=True)
-        return result
 
 
 
@@ -5564,10 +5564,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:predictions.")
         token = oauth.get_valid_access_token()
         if not isinstance(token, str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
-        self._assert_native_twitch_mutation_session(adapter, "prediction creation")
-        result = self._get_native_twitch_helix_client().create_prediction(broadcaster_id, title, outcomes, prediction_window, token)
-        self._assert_native_twitch_mutation_session(adapter, "prediction creation", after_request=True)
-        return result
+        return self._run_native_twitch_helix_mutation(
+            adapter, "prediction creation",
+            lambda: self._get_native_twitch_helix_client().create_prediction(
+                broadcaster_id, title, outcomes, prediction_window, token,
+            ),
+        )
 
     def end_twitch_prediction(self, broadcaster_id: str, prediction_id: str, winning_outcome_id: str | None, cancel: bool = False) -> dict[str, Any]:
         """Resolve or cancel a prediction through the active broadcaster's scoped grant."""
@@ -5584,10 +5586,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:predictions.")
         token = oauth.get_valid_access_token()
         if not isinstance(token, str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
-        self._assert_native_twitch_mutation_session(adapter, "prediction update")
-        result = self._get_native_twitch_helix_client().resolve_prediction(broadcaster_id, prediction_id, winning_outcome_id, token, cancel=cancel)
-        self._assert_native_twitch_mutation_session(adapter, "prediction update", after_request=True)
-        return result
+        return self._run_native_twitch_helix_mutation(
+            adapter, "prediction update",
+            lambda: self._get_native_twitch_helix_client().resolve_prediction(
+                broadcaster_id, prediction_id, winning_outcome_id, token, cancel=cancel,
+            ),
+        )
 
     def set_twitch_channel_branded_content(self,broadcaster_id: str,enabled: bool)->dict[str,Any]:
         """Set disclosure using the matching broadcaster's explicit OAuth grant."""
@@ -5597,10 +5601,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         status=oauth.store.status(); scopes=status.get("scopes") if isinstance(status,dict) else None
         if not isinstance(status,dict) or status.get("connected") is not True or status.get("user_id")!=broadcaster_id or not isinstance(scopes,list) or "channel:manage:broadcast" not in scopes:
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
-        self._assert_native_twitch_mutation_session(adapter, "branded-content update")
-        self._get_native_twitch_helix_client().update_channel_branded_content(broadcaster_id,enabled,oauth.get_valid_access_token())
-        self._assert_native_twitch_mutation_session(adapter, "branded-content update", after_request=True)
-        return {"is_branded_content":enabled}
+        self._run_native_twitch_helix_mutation(
+            adapter, "branded-content update",
+            lambda: self._get_native_twitch_helix_client().update_channel_branded_content(
+                broadcaster_id, enabled, oauth.get_valid_access_token(),
+            ),
+        )
+        return {"is_branded_content": enabled}
 
     def set_twitch_content_classification_labels(self, broadcaster_id: str, labels: dict[str, bool]) -> dict[str, Any]:
         """Update classification labels using the matching broadcaster OAuth grant."""
@@ -5614,11 +5621,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or status.get("user_id") != broadcaster_id
                 or not isinstance(scopes, list) or "channel:manage:broadcast" not in scopes):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
-        self._assert_native_twitch_mutation_session(adapter, "content-classification update")
-        self._get_native_twitch_helix_client().update_channel_content_classification_labels(
-            broadcaster_id, labels, oauth.get_valid_access_token()
+        self._run_native_twitch_helix_mutation(
+            adapter, "content-classification update",
+            lambda: self._get_native_twitch_helix_client().update_channel_content_classification_labels(
+                broadcaster_id, labels, oauth.get_valid_access_token(),
+            ),
         )
-        self._assert_native_twitch_mutation_session(adapter, "content-classification update", after_request=True)
         return {"content_classification_labels": [
             {"id": key, "is_enabled": value} for key, value in labels.items()
         ]}

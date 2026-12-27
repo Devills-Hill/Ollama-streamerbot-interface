@@ -1,3 +1,7 @@
+## 2026-12-27 — Consolidate Twitch poll, prediction and channel disclosure mutations
+- Routed poll creation/termination, prediction creation/resolution, branded-content changes and content-classification updates through the shared Helix pre/post session-fencing helper. OAuth token retrieval for disclosure mutations now occurs inside the fenced dispatch.
+- Tests not executed.
+
 ## 2026-12-27 — Clear stale Channel Points mutation flags before execution
 - Reward create/update/delete and redemption update now reset their success and unknown-outcome variables at the start of every attempt. Cancelled or rejected later attempts can no longer inherit a prior success/uncertainty flag. Added a focused cancellation regression covering all four mutations; tests not executed.
 
