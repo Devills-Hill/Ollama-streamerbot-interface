@@ -577,3 +577,7 @@
 
 ## 2026-12-27 — Expose Twitch Channel Points reward management as Native Actions
 - Registered native actions to list custom rewards (including manageable-only filtering), edit reward settings, and fulfil/cancel individual redemptions. Added strict action-definition configuration validation and runtime callback wiring; mutation outcomes preserve the no-blind-retry unknown state. Focused tests not yet added or executed.
+
+
+## 2026-12-27 — Channel Points Actions in dashboard
+- Added the three native Channel Points actions to the workflow palette, contextual help and dedicated editors. Reward edits accept a JSON object and validate its shape before save; redemption status is constrained to Fulfilled/Canceled.
