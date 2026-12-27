@@ -2641,3 +2641,4 @@
 - Added validation for numeric bounds and reversed ranges, plus regression tests for boundary matches and rejected events/configurations. Tests added, not executed.
 - Native chat-message moderation triggers now support exact Twitch target display-name matching alongside user ID/login filters. Matching is case-insensitive; missing, malformed, empty and mismatched names fail closed. Added focused regression coverage. Tests added, not executed.
 - Native Twitch moderator, VIP and Shield Mode triggers now accept exact display-name filters for the affected user/moderator identity. Comparisons are case-insensitive and missing or malformed names fail closed. Added focused regression coverage; tests not executed.
+- Added display-name filters for Twitch Guest Star guest identity and Shared Chat host/participant identities. Matching is case-insensitive; configured names must be valid and present in the event payload. Added focused regression tests; not executed.
