@@ -207,3 +207,8 @@ def test_twitch_channel_points_reward_and_redemption_management_editors_are_disc
     assert '"twitch.channel_points.reward.create":{purpose:' in app
     assert '"twitch.channel_points.reward.update":{purpose:' in app
     assert '"twitch.channel_points.redemption.update":{purpose:' in app
+
+def test_twitch_redemption_trigger_preview_uses_twitch_provider_for_native_matching():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'provider:(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update")?"twitch":"test"' in app
+
