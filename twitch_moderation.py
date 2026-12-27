@@ -362,11 +362,13 @@ class TwitchModerationClient:
 
     def set_chat_mode(self, mode: str, enabled: bool, duration: int = 0) -> DeliveryResult:
         """Toggle follower-only or subscriber-only mode with moderator authorization."""
-        fields = {"follower": "follower_mode", "subscriber": "subscriber_mode", "emote": "emote_mode", "unique_chat": "unique_chat_mode"}
+        fields = {"follower": "follower_mode", "subscriber": "subscriber_mode", "emote": "emote_mode", "unique_chat": "unique_chat_mode", "non_moderator_delay": "non_moderator_chat_delay"}
         if mode not in fields or not isinstance(enabled, bool):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Chat mode or enabled flag is invalid.")
         if mode == "follower" and (isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 129600):
             return DeliveryResult("twitch", "twitch", "rejected", detail="Follower-only duration must be between 0 and 129600 minutes.")
+        if mode == "non_moderator_delay" and (isinstance(duration, bool) or duration not in (2, 4, 6)):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Non-moderator chat delay must be 2, 4 or 6 seconds.")
         moderator_id = _authorized_moderator_id(self.oauth)
         if moderator_id is None:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
@@ -383,6 +385,8 @@ class TwitchModerationClient:
         payload = {fields[mode]: enabled}
         if mode == "follower" and enabled:
             payload["follower_mode_duration"] = duration
+        if mode == "non_moderator_delay" and enabled:
+            payload["non_moderator_chat_delay_duration"] = duration
         try:
             token = _moderation_access_token(self.oauth)
             if token is None:
