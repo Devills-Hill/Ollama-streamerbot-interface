@@ -582,11 +582,9 @@ class NativeActionTriggerRouter:
                 if value is not None and (not isinstance(value, str) or not value.strip()
                         or len(value) > 100 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
                     return False
+            message_id = event.data.get("message_id")
             message_payload = event.data.get("message")
-            if not isinstance(message_payload, Mapping):
-                return False
-            message_id = message_payload.get("id")
-            message_text = message_payload.get("text")
+            message_text = message_payload.get("text") if isinstance(message_payload, Mapping) else None
             if (not isinstance(message_id, str) or not message_id or len(message_id) > 128
                     or any(ord(char) < 33 or ord(char) == 127 for char in message_id)
                     or not isinstance(message_text, str) or len(message_text) > 5000
