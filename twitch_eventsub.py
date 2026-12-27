@@ -4228,8 +4228,10 @@ class TwitchEventSubWebSocketClient:
 
     @staticmethod
     def _validate_websocket_url(url):
+        # Twitch reconnect URLs are ASCII URLs. Reject non-ASCII whitespace,
+        # controls and Unicode lookalikes before URL parsing or socket creation.
         if (not isinstance(url, str) or not url or len(url) > 4096
-                or any(ord(char) <= 32 or ord(char) == 127 for char in url)):
+                or any(ord(char) < 33 or ord(char) > 126 for char in url)):
             raise TwitchEventSubError("Twitch supplied an invalid EventSub WebSocket URL.")
         try:
             parts = urlsplit(url)
