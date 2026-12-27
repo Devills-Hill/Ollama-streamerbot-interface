@@ -1717,3 +1717,8 @@
 - Added the `twitch.channel.recent_subscribers` Native Action and dashboard editor configuration, including bounded pagination, tier/gift outputs, help text and a focused registration regression. Tests added, not executed.
 
 - Follow-up coverage exercises successful Native Action variable publication (including tier/gift metadata), invalid page-size rejection, and the dashboard editor contract. Tests added; execution remains pending.
+
+
+## 2026-12-27 — Target subscription workflows by viewer identity
+- Subscription Native Action triggers now support exact Twitch user ID and login filters in addition to tier, gift status and event subtype. The definition schema validates numeric IDs and Twitch login syntax; the dashboard editor exposes both fields for subscriber/gifter targeting.
+- Added focused schema and editor regression tests. Tests added, not executed.
