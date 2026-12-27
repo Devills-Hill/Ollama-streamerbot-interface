@@ -452,6 +452,16 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Chat deletion request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown",
+                                              detail="Chat deletion returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Chat deletion acknowledgement could not be verified; check Twitch before retrying.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Chat deletion acknowledgement was interrupted; check Twitch before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Chat message deletion confirmed by Twitch.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator chat-deletion authorization.")
@@ -497,6 +507,16 @@ class TwitchModerationClient:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Chat clear request outcome is unknown; automatic retry is unsafe.")
         try:
             if response.status_code == 204:
+                try:
+                    if _read_bounded_acknowledgement(response):
+                        return DeliveryResult("twitch", "twitch", "unknown",
+                                              detail="Chat clear returned an unexpected response body; check Twitch before retrying.")
+                except (ValueError, TypeError):
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Chat clear acknowledgement could not be verified; check Twitch before retrying.")
+                except requests.RequestException:
+                    return DeliveryResult("twitch", "twitch", "unknown",
+                                          detail="Chat clear acknowledgement was interrupted; check Twitch before retrying.")
                 return DeliveryResult("twitch", "twitch", "sent", detail="Twitch confirmed that chat was cleared.")
             if response.status_code in (401, 403):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator chat-clear authorization.")
