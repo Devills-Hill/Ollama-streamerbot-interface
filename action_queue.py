@@ -264,10 +264,17 @@ class ActionQueueScheduler:
                         raise
                     if retained is not None:
                         if (not isinstance(retained, dict)
+                                or retained.get("idempotency_key") != idempotency_key
                                 or not isinstance(retained.get("action_id"), str)
                                 or not isinstance(retained.get("queue_id"), str)
                                 or not isinstance(retained.get("job_id"), str)
-                                or not retained.get("job_id")):
+                                or not retained.get("job_id")
+                                or len(retained["job_id"]) > MAX_JOB_ID_LENGTH
+                                or retained.get("status") not in {
+                                    "pending", "running", "completed", "failed",
+                                    "cancelled", "timed_out", "unsupported",
+                                    "not_enabled", "interrupted",
+                                }):
                             self._journal_degraded = True
                             raise OSError(
                                 "Durable invocation journal returned an invalid idempotency record; "
