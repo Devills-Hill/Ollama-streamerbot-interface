@@ -1,3 +1,7 @@
+- 2026-12-27 — Charity amount bounds and schema cleanup
+- Removed an obsolete malformed no-op loop from grouped Twitch trigger validation and aligned charity runtime amount/minimum checks with the 10-billion schema ceiling.
+- Added schema regression coverage. Tests added but not executed.
+
 - 2026-12-27 — Twitch raid viewer bounds parity
 - Aligned runtime raid threshold and incoming viewer-count validation with the persisted schema's 0–10,000,000 bound; malformed oversized values now fail closed.
 - Added router regression tests. Tests added but not executed.
