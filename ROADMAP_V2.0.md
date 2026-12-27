@@ -1790,3 +1790,8 @@
 ## 2026-12-27 — Extend Twitch chat-settings trigger filters
 - Added exact-match filters for non-moderator chat-delay state and duration, alongside existing chat mode/duration filters.
 - Added regression coverage for matching and mismatched delay settings. Tests added, not executed.
+
+
+## 2026-12-27 — Add typed dashboard filters for Twitch chat settings
+- The action editor now exposes tri-state filters for chat modes and bounded exact-duration filters, including non-moderator chat delay.
+- Added a dashboard regression checking the typed editor controls. Tests added, not executed.
