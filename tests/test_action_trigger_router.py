@@ -6022,3 +6022,56 @@ class TwitchPollPredictionGoalPayloadScopeRegressionTests(unittest.TestCase):
     def test_goal_accepts_valid_progress(self):
         trigger = {"type": "channel.goal", "config": {"minimum_amount": 5}}
         self.assertTrue(matches_trigger(trigger, self._event("channel.goal", "progress")))
+
+
+class TwitchStreamMarkerAdBreakScopeRegressionTests(unittest.TestCase):
+    def _marker(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "user_id": "200",
+            "user_login": "moderator", "user_name": "Moderator",
+            "id": "marker-1", "created_at": "2026-12-27T12:00:00Z",
+            "description": "Interesting moment", "position_seconds": 120}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.stream.marker.create",
+            channel_id=channel_id, data=payload)
+
+    def test_stream_marker_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._marker(), channel_id="999"))
+
+    def test_stream_marker_rejects_unknown_event_name(self):
+        trigger = {"type": "channel.stream_marker", "config": {}}
+        event = self._marker()
+        event.event_type = "channel.stream.marker.unknown"
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_stream_marker_accepts_valid_scoped_marker(self):
+        trigger = {"type": "channel.stream_marker", "config": {"minimum_position_seconds": 60}}
+        self.assertTrue(matches_trigger(trigger, self._marker()))
+
+    def _ad_break(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "requester_user_id": "200",
+            "requester_user_login": "moderator", "requester_user_name": "Moderator",
+            "duration_seconds": 60, "is_automatic": False,
+            "started_at": "2026-12-27T12:00:00Z"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.ad_break.begin",
+            channel_id=channel_id, data=payload)
+
+    def test_ad_break_requires_broadcaster_channel_identity(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._ad_break({"broadcaster_user_id": None})))
+
+    def test_ad_break_rejects_non_boolean_automatic_flag(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._ad_break({"is_automatic": 1})))
+
+    def test_ad_break_rejects_invalid_requester_id(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._ad_break({"requester_user_id": "bad"})))
+
+    def test_ad_break_accepts_valid_scoped_event(self):
+        trigger = {"type": "channel.ad_break.begin", "config": {"minimum_duration_seconds": 30}}
+        self.assertTrue(matches_trigger(trigger, self._ad_break()))
