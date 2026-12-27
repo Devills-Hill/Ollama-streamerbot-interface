@@ -1,3 +1,7 @@
+- 2026-12-27 — Cheer and Raid payload validation
+- Require canonical Twitch event names for cheers and raids. Validate exact anonymous flag type while preserving anonymous cheer payloads; require distinct valid source/target raid IDs and channel scope within the raid pair. Added six regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Stream Marker and Ad Break payload scope validation
 - Require the canonical Twitch stream-marker event and broadcaster/channel scope; ad-break events now require broadcaster scope and validate supplied automatic/requester fields. Added seven regression tests.
 - Tests added but not executed.
