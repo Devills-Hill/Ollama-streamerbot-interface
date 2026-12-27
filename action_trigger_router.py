@@ -27,6 +27,9 @@ EVENT_TRIGGER_TYPES = {
     "channel.hype_train.begin": {"channel.hype_train"},
     "channel.hype_train.progress": {"channel.hype_train"},
     "channel.hype_train.end": {"channel.hype_train"},
+    "channel.poll.begin": {"channel.poll"},
+    "channel.poll.progress": {"channel.poll"},
+    "channel.poll.end": {"channel.poll"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -195,6 +198,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains"}
         elif trigger.get("type") == "channel.hype_train":
             allowed = common_keys | {"event_types", "minimum_level", "minimum_total"}
+        elif trigger.get("type") == "channel.poll":
+            allowed = common_keys | {"event_types", "minimum_votes", "status"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
             allowed = common_keys | {"quote_id", "quote_contains"}
         elif trigger.get("type") in {"channel.follow", "channel.ad_break.begin"}:
@@ -641,6 +646,17 @@ class NativeActionTriggerRouter:
             if "minimum_total" in config:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
+                    return False
+        if trigger.get("type") == "channel.poll":
+            kind = event.event_type.rsplit(".", 1)[-1]
+            kinds = config.get("event_types")
+            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(v not in {"begin","progress","end"} for v in kinds) or kind not in kinds):
+                return False
+            if "status" in config and (config["status"] not in {"ACTIVE","COMPLETED","ARCHIVED"} or event.data.get("status") != config["status"]):
+                return False
+            if "minimum_votes" in config:
+                minimum, total = config["minimum_votes"], event.data.get("total_votes")
+                if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0 or isinstance(total, bool) or not isinstance(total, int) or total < minimum:
                     return False
         if trigger.get("type") == "channel.subscription":
             tier = event.data.get("tier")
