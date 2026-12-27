@@ -2273,3 +2273,7 @@
 ## 2026-12-27 — Make command/redeem profile imports idempotent
 - Bulk disabled-profile import now increments the profile revision and writes the store only when the normalized imported profiles actually change the document. Repeating an identical backup import no longer creates needless revisions or disk writes; imports that disable or replace changed profiles still commit atomically.
 - Added a regression checking stable revision, profile state and persisted bytes for an identical repeat import. Test added, not executed.
+
+## 2026-12-27 — Fail closed on malformed command subscription profiles
+- Native command subscription planning now type-checks profile mode values before set membership. Malformed JSON values such as arrays and objects are ignored safely instead of raising `TypeError` during runtime subscription reconciliation.
+- Added regression coverage for non-string, null, boolean, array and object mode values. Tests added, not executed.
