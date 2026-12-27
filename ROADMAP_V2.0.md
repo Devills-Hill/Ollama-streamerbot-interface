@@ -1,3 +1,6 @@
+# 2026-12-27 — Align required retry claim with scheduler deadline validation
+- Required-chat recovery now uses the same safe deadline check when claiming its single-flight slot as the scheduler uses when deciding work is due. Malformed persisted/in-memory deadlines can no longer pass the scheduler and then crash the socket worker during claim. Added focused regression coverage; tests added, not executed.
+
 # 2026-12-27 — Harden EventSub retry deadline scheduling
 - Optional and required retry-due checks now share safe deadline normalization. Invalid or non-finite scheduler timestamps are treated as due rather than crashing the WebSocket worker; valid future deadlines remain deferred. Added focused scheduler regressions. Tests added, not executed.
 

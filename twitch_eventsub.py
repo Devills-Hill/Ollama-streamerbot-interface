@@ -4984,7 +4984,9 @@ class TwitchEventSubWebSocketClient:
                 required_chat_spec["transport"] = dict(required_chat_spec["transport"])
             if retry.get("status") not in {"manual_pending", "scheduled"}:
                 return
-            if self._clock() < retry.get("next_retry_at", 0.0):
+            if not self._retry_deadline_reached(
+                self._clock(), retry, 0.0,
+            ):
                 return
             # Claim the single recovery slot before releasing the lock. A
             # concurrent operator retry must not replace the attempt being run.

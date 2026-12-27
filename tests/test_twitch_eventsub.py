@@ -5439,6 +5439,23 @@ class TwitchEventSubSessionPublicationTests(unittest.TestCase):
         }
         self.assertTrue(client._required_chat_retry_due(10.0))
 
+    def test_required_retry_claim_tolerates_malformed_deadline(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda event: True,
+        )
+        client._session_id = "session-1"
+        client._session_generation = 1
+        client._required_chat_spec = {"type": CHAT_MESSAGE_TYPE}
+        client._required_chat_retry_state = {
+            "status": "scheduled", "attempts": 0, "next_retry_at": "invalid",
+        }
+        client._retry_required_chat_subscription = lambda: None
+        self.assertTrue(client._required_chat_retry_due(10.0))
+        self.assertTrue(client._retry_deadline_reached(
+            10.0, client._required_chat_retry_state, 0.0,
+        ))
+
     def test_required_retry_due_reads_status_and_schedule_under_status_lock(self):
         client = TwitchEventSubWebSocketClient(
             broadcaster_user_id="channel-1", bot_user_id="bot-1",
