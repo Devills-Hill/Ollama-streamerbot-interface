@@ -334,6 +334,30 @@ class NativeTwitchProviderAdapterTests(unittest.TestCase):
             self.assertEqual(health["state"], "stopped")
             self.assertIsNone(health["next_run_at"])
 
+    def test_reconciliation_worker_exponentially_backs_off_after_failures(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = self.make_adapter(root)
+            adapter._redemption_reconcile_interval = 30
+            failed = threading.Event()
+            def reconcile():
+                failed.set()
+                raise RuntimeError("temporary Helix failure")
+            adapter.reconcile_reward_redemptions = reconcile
+            adapter._start_redemption_reconciliation()
+            self.assertTrue(failed.wait(2), "startup reconciliation did not fail")
+            deadline = time.monotonic() + 2
+            health = adapter.redemption_reconciliation_health()
+            while health["consecutive_failures"] != 1 and time.monotonic() < deadline:
+                time.sleep(0.01)
+                health = adapter.redemption_reconciliation_health()
+            self.assertEqual(health["state"], "degraded")
+            self.assertEqual(health["consecutive_failures"], 1)
+            scheduled = datetime.fromisoformat(health["next_run_at"])
+            remaining = (scheduled - datetime.now().astimezone()).total_seconds()
+            self.assertGreater(remaining, 25)
+            self.assertLessEqual(remaining, 30)
+            adapter._stop_redemption_reconciliation()
+
     def test_reconciliation_health_tracks_schedule_and_failure_streak(self):
         with tempfile.TemporaryDirectory() as root:
             adapter = self.make_adapter(root)
