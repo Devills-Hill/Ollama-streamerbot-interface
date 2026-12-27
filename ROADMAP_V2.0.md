@@ -2256,3 +2256,7 @@
 ## 2026-12-27 — Validate command/redeem queue wait timeouts
 - Both queue consumer APIs now reject negative, boolean, non-numeric and non-finite timeout values consistently, and clamp oversized finite waits to the platform-supported maximum rather than leaking threading overflow errors.
 - Added focused regression coverage for invalid, zero and oversized timeout values. Tests added, not executed.
+
+## 2026-12-27 — Report undrained command/redeem work on shutdown
+- `stop_workers()` no longer reports success when the service has queued events but no consumers have been started. It returns `False` until those admitted events are processed, while preserving clean success for an empty queue.
+- Added a regression proving pre-start queued work is reported as undrained, can subsequently be consumed, and then shuts down cleanly. Test added, not executed.
