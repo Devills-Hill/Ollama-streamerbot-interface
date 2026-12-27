@@ -1517,7 +1517,7 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
             config["message_contains"] = _bounded_text(config["message_contains"], "Cheer message filter", 500)
         return config
     if trigger_type == "channel.subscription":
-        allowed = common | {"tier", "is_gift", "event_types"}
+        allowed = common | {"tier", "is_gift", "event_types", "user_id", "user_login"}
         if set(config) - allowed:
             raise ValueError("Subscription trigger config contains unsupported fields.")
         for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256), ("tier", 4)):
