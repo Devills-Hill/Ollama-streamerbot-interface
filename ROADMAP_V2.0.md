@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch channel update EventSub integration
+- Added `channel.update` v2 normalization with broadcaster identity, timestamp, title, language, category and content-label validation; wired optional-session subscription reconciliation and health reporting, runtime `ChannelUpdate` envelopes, native metadata filters and catalogue exposure. Twitch documents this event as requiring no additional authorization scope. Added focused EventSub/router/catalogue tests (not executed).
+
 ## 2026-12-27 — Native Twitch Charity Campaign EventSub integration
 - Added campaign start/progress/stop and donation normalization, currency-safe amount validation, optional broadcaster subscriptions and health reporting, runtime campaign/donation envelopes, native event/currency/minimum-amount action filters, and `channel:read:charity` OAuth consent. Added focused EventSub/router/catalogue tests (not executed).
 
