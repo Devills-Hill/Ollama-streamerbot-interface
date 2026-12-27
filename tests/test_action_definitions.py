@@ -2354,3 +2354,47 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
             with self.subTest(config=invalid_config), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+
+    def test_twitch_suspicious_user_trigger_validates_identity_and_classification_filters(self):
+        item = sample_action()
+        config = {"event_types": ["channel.suspicious_user.message"],
+                  "low_trust_status": "restricted", "user_id": "123",
+                  "user_login": "viewer_1", "message_contains": "hello",
+                  "classification": "ban_evasion"}
+        item["triggers"] = [{"id": "suspicious", "type": "channel.suspicious_user",
+                             "enabled": True, "config": config}]
+        self.assertEqual(validate_action_definition(item)["triggers"][0]["config"], config)
+        for invalid_config in ({"event_types": ["bad"]}, {"user_id": "x"},
+                               {"user_login": "bad login"}, {"low_trust_status": "unknown"},
+                               {"classification": "unknown"}, {"message_contains": "x" * 501},
+                               {"extra": True}):
+            invalid = sample_action()
+            invalid["triggers"] = [{"id": "suspicious", "type": "channel.suspicious_user",
+                                    "enabled": True, "config": invalid_config}]
+            with self.subTest(config=invalid_config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
+    def test_twitch_moderator_vip_and_shield_mode_trigger_filters(self):
+        cases = (
+            ("channel.moderator", {"event_types": ["channel.moderator.add"], "user_id": "123", "user_login": "viewer"}),
+            ("channel.vip", {"event_types": ["channel.vip.remove"], "user_id": "123", "user_login": "viewer"}),
+            ("channel.shield_mode", {"event_types": ["channel.shield_mode.begin"], "moderator_user_id": "456", "moderator_user_login": "mod"}),
+        )
+        for trigger_type, config in cases:
+            item = sample_action()
+            item["triggers"] = [{"id": "lifecycle", "type": trigger_type,
+                                 "enabled": True, "config": config}]
+            self.assertEqual(validate_action_definition(item)["triggers"][0]["config"], config)
+        invalid_cases = (
+            ("channel.moderator", {"event_types": ["channel.vip.add"]}),
+            ("channel.vip", {"user_id": "not-numeric"}),
+            ("channel.shield_mode", {"moderator_user_login": "bad login"}),
+            ("channel.shield_mode", {"unexpected": True}),
+        )
+        for trigger_type, config in invalid_cases:
+            item = sample_action()
+            item["triggers"] = [{"id": "lifecycle", "type": trigger_type,
+                                 "enabled": True, "config": config}]
+            with self.subTest(type=trigger_type, config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)
+
