@@ -361,6 +361,8 @@ class TwitchModerationClient:
         except requests.RequestException:
             return DeliveryResult("twitch", "twitch", "unknown", detail="Blocked term request outcome is unknown; automatic retry is unsafe.")
         try:
+            if response.status_code == 204 and operation == "remove":
+                return DeliveryResult("twitch", "twitch", "sent", detail="Blocked term removal confirmed by Twitch.")
             if response.status_code == 200 and operation == "remove":
                 try:
                     _read_bounded_acknowledgement(response)
