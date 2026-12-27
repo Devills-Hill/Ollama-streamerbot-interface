@@ -340,7 +340,13 @@ class NativeDispatchService:
             self._worker_draining = True
             self._worker_stop.set()
         deadline = time.monotonic() + float(timeout)
+        current_thread = threading.current_thread()
         for worker in workers:
+            # A dispatch handler may request shutdown from inside its own
+            # consumer. Python forbids joining the current thread; signal the
+            # drain and let this consumer exit after the handler returns.
+            if worker is current_thread:
+                continue
             worker.join(max(0.0, deadline - time.monotonic()))
         stopped = all(not worker.is_alive() for worker in workers)
         with self._worker_lock:
