@@ -4754,6 +4754,40 @@ class TwitchEventSubOptionalHealthDiagnosticsTests(unittest.TestCase):
         })
 
 
+class TwitchModerationRevocationStatusTests(unittest.TestCase):
+    def test_moderation_revocation_recomputes_broadcaster_subscription_health(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=FakeSubscriptionClient(), on_event=lambda event: True,
+        )
+        client.optional_subscription_status = {
+            "reward_redemptions": {"status": "enabled", "reason": ""},
+            "channel_subscriptions": {"status": "enabled", "reason": ""},
+            "ad_breaks": {"status": "enabled", "reason": ""},
+            "moderation": {
+                "status": "enabled", "reason": "",
+                "events": {
+                    "channel.ban": {"status": "enabled"},
+                    "channel.unban": {"status": "enabled"},
+                },
+            },
+        }
+        client.broadcaster_subscriptions_status = "enabled"
+        client._handle_frame({
+            "metadata": {"message_id": "revoke-ban-1", "message_type": "revocation"},
+            "payload": {"subscription": {
+                "type": "channel.ban", "status": "user_removed",
+            }},
+        })
+        self.assertEqual(
+            client.optional_subscription_status["moderation"]["events"]["channel.ban"]["status"],
+            "unavailable",
+        )
+        self.assertEqual(client.broadcaster_subscriptions_status, "partial")
+        self.assertEqual(client.optional_subscription_status["reward_redemptions"]["status"], "enabled")
+        self.assertEqual(client.optional_subscription_status["channel_subscriptions"]["status"], "enabled")
+
+
 class TwitchBanEventSubContractTests(unittest.TestCase):
     def test_ban_and_unban_subscriptions_use_broadcaster_only_condition(self):
         for event_type in ("channel.ban", "channel.unban"):
