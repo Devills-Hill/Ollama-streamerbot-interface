@@ -642,3 +642,7 @@
 
 ## 2026-12-27 — Cheer trigger preview filter parity
 - Cheer synthetic events now include a representative message and honor the configured `message_contains` filter, matching the normalized EventSub payload and allowing meaningful preview matches. Tests not executed.
+
+
+## 2026-12-27 — Add preview mappings for native Twitch chat and moderation triggers
+- Added synthetic EventSub preview mappings for chat notifications, message moderation, chat settings, moderator/VIP roles, Shield Mode, suspicious users, unban requests, warnings, chat clear/delete, and AutoMod hold/update events. Preview fixtures remain editable and match-only; they never execute Actions. Tests not executed.
