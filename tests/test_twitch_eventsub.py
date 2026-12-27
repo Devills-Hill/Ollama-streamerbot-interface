@@ -7227,6 +7227,8 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
             }))
             active = first._notification_diagnostics_snapshot()
             self.assertEqual(active["redemption_recovery_interrupted_count"], 0)
+            self.assertEqual(active["redemption_recovery_checkpoint_count"], 1)
+            self.assertEqual(active["redemption_recovery_resumed_count"], 1)
 
             restarted = TwitchEventSubWebSocketClient(
                 broadcaster_user_id="100", bot_user_id="200",
@@ -7235,6 +7237,8 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
             )
             recovered = restarted._notification_diagnostics_snapshot()
             self.assertEqual(recovered["redemption_recovery_interrupted_count"], 1)
+            self.assertEqual(recovered["redemption_recovery_checkpoint_count"], 1)
+            self.assertEqual(recovered["redemption_recovery_resumed_count"], 0)
             self.assertTrue(recovered["redemption_recovery_progress"]["300"]["interrupted"])
 
     def test_advancing_checkpoint_clears_interrupted_marker(self):
@@ -7262,3 +7266,5 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
             }))
             snapshot = restarted._notification_diagnostics_snapshot()
             self.assertEqual(snapshot["redemption_recovery_interrupted_count"], 0)
+            self.assertEqual(snapshot["redemption_recovery_checkpoint_count"], 1)
+            self.assertEqual(snapshot["redemption_recovery_resumed_count"], 1)
