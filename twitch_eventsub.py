@@ -3078,6 +3078,7 @@ class TwitchEventSubWebSocketClient:
         self._notification_admitted = 0
         self._notification_rejected = 0
         self._notification_pending_admission_overflow = 0
+        self._notification_pending_admission_overflow_by_type = {}
         self._notification_callback_errors = 0
         # EventSub may redeliver the same provider message after reconnect.
         # Remember only successfully admitted deliveries and keep the cache bounded.
@@ -3120,7 +3121,7 @@ class TwitchEventSubWebSocketClient:
             records = document.get("records") if isinstance(document, dict) else None
             schema_version = document.get("schema_version") if isinstance(document, dict) else None
             if (isinstance(schema_version, bool) or not isinstance(schema_version, int)
-                    or schema_version not in {1, 2, 3, 4, 5}
+                    or schema_version not in {1, 2, 3, 4, 5, 6}
                     or not isinstance(records, list) or len(records) > 64):
                 raise ValueError("invalid_document")
             validated = []
@@ -3159,6 +3160,18 @@ class TwitchEventSubWebSocketClient:
                         or any(character not in "0123456789abcdef" for character in fingerprint)):
                     raise ValueError("invalid_document")
                 validated_fingerprints.append(fingerprint)
+            overflow_by_type = document.get("pending_admission_overflow_by_type", {}) if schema_version >= 6 else {}
+            if not isinstance(overflow_by_type, dict) or len(overflow_by_type) > 32:
+                raise ValueError("invalid_document")
+            validated_overflow_by_type = {}
+            for event_type, count in overflow_by_type.items():
+                if (not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                        or not event_type.isascii()
+                        or any(ord(char) < 33 or ord(char) > 126 for char in event_type)
+                        or isinstance(count, bool) or not isinstance(count, int)
+                        or not 0 <= count <= 2**31 - 1):
+                    raise ValueError("invalid_document")
+                validated_overflow_by_type[event_type] = count
             pending_admissions = document.get("pending_notification_admissions", []) if schema_version >= 5 else []
             if not isinstance(pending_admissions, list) or len(pending_admissions) > self._notification_pending_admission_limit:
                 raise ValueError("invalid_document")
@@ -3220,6 +3233,7 @@ class TwitchEventSubWebSocketClient:
             self._notification_callback_errors = loaded_metrics["callback_errors"]
             self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
             self._notification_pending_admission_overflow = loaded_metrics["pending_admission_overflow"]
+            self._notification_pending_admission_overflow_by_type = validated_overflow_by_type
             self._notification_persisted_fingerprints = OrderedDict(
                 (fingerprint, None) for fingerprint in validated_fingerprints
             )
@@ -3273,7 +3287,7 @@ class TwitchEventSubWebSocketClient:
                 if path.is_symlink():
                     raise ValueError("unsafe_file")
                 document = {
-                    "schema_version": 5,
+                    "schema_version": 6,
                     "transition_count": self._connection_transition_count,
                     "records": self._connection_history[-64:],
                     "notification_metrics": {
@@ -3282,6 +3296,8 @@ class TwitchEventSubWebSocketClient:
                         "callback_errors": self._notification_callback_errors,
                         "duplicates_suppressed": self._notification_duplicate_count,
                         "pending_admission_overflow": self._notification_pending_admission_overflow,
+                "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
+                        "pending_admission_overflow_by_type": self._notification_pending_admission_overflow_by_type,
                     },
                     "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
                     "pending_notification_admissions": [
@@ -4268,6 +4284,7 @@ class TwitchEventSubWebSocketClient:
                     # discard an older delivery that is already waiting.
                     self._store_pending_notification_admission(
                         delivery_key, event, delivery_fingerprint,
+                        subscription_type=subscription_type,
                     )
                     self._persist_connection_history()
                     return
@@ -5510,7 +5527,7 @@ class TwitchEventSubWebSocketClient:
                 and self._retry_deadline_reached(now, retry, 0.0)
             )
 
-    def _store_pending_notification_admission(self, delivery_key, event, fingerprint):
+    def _store_pending_notification_admission(self, delivery_key, event, fingerprint, *, subscription_type=None):
         """Store a retry only when it fits; never evict older unadmitted work."""
         stored = False
         if delivery_key is not None and isinstance(event, dict):
@@ -5532,6 +5549,16 @@ class TwitchEventSubWebSocketClient:
                     stored = True
         if not stored:
             self._notification_pending_admission_overflow += 1
+            if (isinstance(subscription_type, str) and 1 <= len(subscription_type) <= 128
+                    and subscription_type.isascii()
+                    and all(33 <= ord(char) <= 126 for char in subscription_type)):
+                if subscription_type in self._notification_pending_admission_overflow_by_type:
+                    self._notification_pending_admission_overflow_by_type[subscription_type] += 1
+                elif len(self._notification_pending_admission_overflow_by_type) < 32:
+                    self._notification_pending_admission_overflow_by_type[subscription_type] = 1
+                else:
+                    self._notification_pending_admission_overflow_by_type["__other__"] = (
+                        self._notification_pending_admission_overflow_by_type.get("__other__", 0) + 1)
         return stored
 
     def retry_pending_notification_admissions(self):
