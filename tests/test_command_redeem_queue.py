@@ -109,6 +109,19 @@ class BoundedDispatchQueueTests(unittest.TestCase):
             (True, "queued"))
         self.assertTrue(dispatch.run_one(lambda _envelope: None))
 
+    def test_worker_timeout_inputs_are_validated_and_large_values_clamped(self):
+        dispatch = BoundedDispatchQueue()
+        for invalid in (-1, True, float("nan"), float("inf"), "1"):
+            with self.subTest(timeout=invalid):
+                with self.assertRaises(ValueError):
+                    dispatch.run_one(lambda _: None, timeout=invalid)
+                with self.assertRaises(ValueError):
+                    dispatch.process_one(lambda _: None, timeout=invalid)
+        self.assertFalse(dispatch.run_one(lambda _: None, timeout=0))
+        self.assertEqual(dispatch.process_one(lambda _: None, timeout=0), (False, None))
+        self.assertFalse(dispatch.run_one(lambda _: None, timeout=10**100))
+        self.assertEqual(dispatch.process_one(lambda _: None, timeout=10**100), (False, None))
+
     def test_worker_receives_snapshotted_envelope_and_marks_task_done(self):
         dispatch = BoundedDispatchQueue()
         profile = {"id": "command:hello"}
