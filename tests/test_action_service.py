@@ -4370,7 +4370,7 @@ class NativeActionPermanentModerationContextTests(unittest.TestCase):
                 cancellation = threading.Event()
                 for operation in ("moderation.ban", "moderation.unban"):
                     executor = service.executors.get(operation)
-                    config = {"reason": "policy violation", "operator_confirmed": True} if operation.endswith(".ban") else {}
+                    config = {"reason": "policy violation", "operator_confirmed": True} if operation == "moderation.ban" else {}
                     for arguments in (
                         {"actor_id": "123", "event_type": "channel.follow", "matched_trigger_types": ["follow"]},
                         {"actor_id": "123", "event_type": "channel.chat.message", "matched_trigger_types": ["chat.message"]},
@@ -4382,7 +4382,7 @@ class NativeActionPermanentModerationContextTests(unittest.TestCase):
                         self.assertFalse(outcome.has_result)
                 self.assertEqual(calls, [])
                 for operation in ("moderation.ban", "moderation.unban"):
-                    config = {"reason": "policy violation", "operator_confirmed": True} if operation.endswith(".ban") else {}
+                    config = {"reason": "policy violation", "operator_confirmed": True} if operation == "moderation.ban" else {}
                     outcome = service.executors.get(operation)(
                         config,
                         ExecutionContext(
