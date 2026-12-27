@@ -796,6 +796,41 @@ class WaitressWSGIAdapterTests(unittest.TestCase):
         response = b"".join(webapp.application(environ, start_response))
         return captured, response
 
+    def test_membership_group_dashboard_api_lists_and_mutates_with_revision_checks(self):
+        from types import SimpleNamespace
+        from membership_groups import MembershipGroupStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = MembershipGroupStore(Path(directory) / "groups.json")
+            runtime = SimpleNamespace(native_action_service=SimpleNamespace(membership_group_store=store))
+            with patch.object(webapp, "WEB_AUTH_MODE", "lan"), patch.object(webapp, "RUNTIME", runtime):
+                created, body = self._request(
+                    "/api/v1/membership-groups", method="POST",
+                    headers={"Content-Type": "application/json"},
+                    body=json.dumps({"action": "create", "name": "VIP", "expected_revision": 0}).encode(),
+                )
+                self.assertTrue(created["status"].startswith("200 "), body.decode())
+                result = json.loads(body)
+                group_id = result["result"]["id"]
+                revision = result["revision"]
+                listed, body = self._request("/api/v1/membership-groups")
+                self.assertTrue(listed["status"].startswith("200 "), body.decode())
+                self.assertEqual(json.loads(body)["groups"][0]["id"], group_id)
+                conflict, body = self._request(
+                    "/api/v1/membership-groups", method="POST",
+                    headers={"Content-Type": "application/json"},
+                    body=json.dumps({"action": "rename", "group_id": group_id,
+                                     "name": "VIPs", "expected_revision": 0}).encode(),
+                )
+                self.assertTrue(conflict["status"].startswith("409 "), body.decode())
+                renamed, body = self._request(
+                    "/api/v1/membership-groups", method="POST",
+                    headers={"Content-Type": "application/json"},
+                    body=json.dumps({"action": "rename", "group_id": group_id,
+                                     "name": "VIPs", "expected_revision": revision}).encode(),
+                )
+                self.assertTrue(renamed["status"].startswith("200 "), body.decode())
+                self.assertEqual(store.snapshot()["groups"][group_id]["name"], "VIPs")
+
     def test_health_probe_runs_through_wsgi_adapter(self):
         captured, body = self._request("/healthz")
         self.assertTrue(captured["status"].startswith("200 "))
