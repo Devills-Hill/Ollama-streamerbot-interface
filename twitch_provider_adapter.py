@@ -2200,10 +2200,17 @@ class NativeTwitchProviderAdapter:
         first_seen = overflow_first_seen.get(
             "channel.channel_points_custom_reward_redemption.add"
         ) if isinstance(overflow_first_seen, dict) else None
+        overflow_last_seen = notifications.get(
+            "pending_admission_overflow_last_seen_by_type", {}
+        ) if isinstance(notifications, dict) else {}
+        last_seen = overflow_last_seen.get(
+            "channel.channel_points_custom_reward_redemption.add"
+        ) if isinstance(overflow_last_seen, dict) else None
         if isinstance(overflow_count, bool) or not isinstance(overflow_count, int) or overflow_count < 1:
             return {"checked": 0, "recovered": 0, "reason": "no_recoverable_overflow"}
         if (isinstance(first_seen, bool) or not isinstance(first_seen, int)
-                or first_seen < 1):
+                or first_seen < 1 or isinstance(last_seen, bool)
+                or not isinstance(last_seen, int) or last_seen < first_seen):
             return {"checked": 0, "recovered": 0, "reason": "recovery_window_unavailable"}
         rewards = self.list_custom_rewards(force_refresh=True)
         checked = recovered = outside_window = 0
@@ -2223,10 +2230,11 @@ class NativeTwitchProviderAdapter:
                     ).timestamp()
                 except (TypeError, ValueError, OverflowError):
                     continue
-                # Only replay redemptions created around/after the first
-                # observed overflow; old unresolved work predating the outage
-                # must never be mistaken for a lost EventSub delivery.
-                if redeemed_timestamp < first_seen - 300:
+                # Replay only the bounded interval in which queue loss
+                # was observed, with a five-minute clock-skew allowance.
+                # This prevents a historical overflow marker from turning
+                # every later unresolved redemption into a replay candidate.
+                if redeemed_timestamp < first_seen - 300 or redeemed_timestamp > last_seen + 300:
                     outside_window += 1
                     continue
                 if self._redemption_status_store.get(
