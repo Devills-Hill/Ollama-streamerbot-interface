@@ -6790,3 +6790,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 - Aligned native moderation normalization with Twitch's documented EventSub v1 schemas: ban events now require and validate `banned_at`, enforce permanent-ban versus timeout `ends_at` semantics, and accept the documented empty reason.
 - Unban events no longer fabricate a reason or permanent-ban status; Twitch explicitly says the event does not distinguish an unban from a timeout removal.
 - Added focused schema regressions for valid timeouts, contradictory permanence/end timestamps, invalid ban timestamps, and unban unknown fields. Tests added, not executed.
+
+
+## 2026-12-27 — Native Twitch moderation runtime contract hardening
+- Hardened the provider adapter so ban/unban runtime envelopes require complete participant identities and preserve the EventSub distinction between known ban details and unknown unban details.
+- Ban mapping now validates permanent/timeout semantics and carries the original `banned_at` timestamp through to Native Actions. Unban mapping rejects fabricated reason, permanence, expiry or ban-start values.
+- Added adapter regressions for unban null semantics and malformed ban/timeout envelopes. Tests added, not executed.
