@@ -1,3 +1,8 @@
+## 2026-12-27 — Add Core Text Ends With
+
+- Added `core.text.ends-with` for literal suffix checks with optional case-sensitive matching, writing a boolean into an execution variable. Inputs are bounded and invalid requests preserve the existing destination.
+- Registered the action, added its dashboard palette entry and structured editor, and added focused engine/UI contract tests. Tests added, not executed.
+
 ## 2026-12-27 — Add Core Text Starts With
 
 - Added `core.text.starts-with` for literal prefix checks with optional case-sensitive matching, writing a boolean into an execution variable. Inputs are bounded and invalid requests preserve the existing destination.
