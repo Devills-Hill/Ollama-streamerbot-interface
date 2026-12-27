@@ -380,3 +380,12 @@ def test_core_variable_floor_and_ceiling_are_available_in_dashboard_editor():
     assert 'step.type==="core.variables.floor"||step.type==="core.variables.ceiling"' in app
     assert '"core.variables.floor":{purpose:"Rounds an execution variable down to the nearest integer."' in app
     assert '"core.variables.ceiling":{purpose:"Rounds an execution variable up to the nearest integer."' in app
+
+
+def test_core_variable_truncate_is_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.truncate">Core · Truncate variable value</option>' in html
+    assert 'type==="core.variables.truncate")config={name:value||"counter"}' in app
+    assert 'step.type==="core.variables.truncate"' in app
+    assert '"core.variables.truncate":{purpose:"Removes the fractional part of an execution variable, moving toward zero."' in app
