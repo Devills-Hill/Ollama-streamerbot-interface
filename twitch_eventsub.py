@@ -3080,6 +3080,7 @@ class TwitchEventSubWebSocketClient:
         self._notification_pending_admission_overflow = 0
         self._notification_pending_admission_overflow_by_type = {}
         self._notification_pending_admission_overflow_first_seen_by_type = {}
+        self._notification_pending_admission_overflow_last_seen_by_type = {}
         self._notification_callback_errors = 0
         # EventSub may redeliver the same provider message after reconnect.
         # Remember only successfully admitted deliveries and keep the cache bounded.
@@ -3174,8 +3175,20 @@ class TwitchEventSubWebSocketClient:
                     raise ValueError("invalid_document")
                 validated_overflow_by_type[event_type] = count
             overflow_first_seen = document.get("pending_admission_overflow_first_seen_by_type", {}) if schema_version >= 6 else {}
+            overflow_last_seen = document.get("pending_admission_overflow_last_seen_by_type", {}) if schema_version >= 6 else {}
             if not isinstance(overflow_first_seen, dict) or len(overflow_first_seen) > 32:
                 raise ValueError("invalid_document")
+            if not isinstance(overflow_last_seen, dict) or len(overflow_last_seen) > 32:
+                raise ValueError("invalid_document")
+            validated_overflow_last_seen = {}
+            for event_type, timestamp in overflow_last_seen.items():
+                if (not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                        or not event_type.isascii()
+                        or any(ord(char) < 33 or ord(char) > 126 for char in event_type)
+                        or isinstance(timestamp, bool) or not isinstance(timestamp, int)
+                        or not 0 <= timestamp <= 2**31 - 1):
+                    raise ValueError("invalid_document")
+                validated_overflow_last_seen[event_type] = timestamp
             validated_overflow_first_seen = {}
             for event_type, timestamp in overflow_first_seen.items():
                 if (not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
@@ -3248,6 +3261,7 @@ class TwitchEventSubWebSocketClient:
             self._notification_pending_admission_overflow = loaded_metrics["pending_admission_overflow"]
             self._notification_pending_admission_overflow_by_type = validated_overflow_by_type
             self._notification_pending_admission_overflow_first_seen_by_type = validated_overflow_first_seen
+            self._notification_pending_admission_overflow_last_seen_by_type = validated_overflow_last_seen
             self._notification_persisted_fingerprints = OrderedDict(
                 (fingerprint, None) for fingerprint in validated_fingerprints
             )
@@ -3312,6 +3326,7 @@ class TwitchEventSubWebSocketClient:
                         "pending_admission_overflow": self._notification_pending_admission_overflow,
                         "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
                         "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
+                        "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
                     },
                     "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
                     "pending_notification_admissions": [
@@ -3647,6 +3662,7 @@ class TwitchEventSubWebSocketClient:
                 "pending_admission_overflow": self._notification_pending_admission_overflow,
                 "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
                 "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
+                "pending_admission_overflow_last_seen_by_type": dict(self._notification_pending_admission_overflow_last_seen_by_type),
                 "pending_admissions": len(self._notification_pending_admissions),
                 "pending_admission_limit": self._notification_pending_admission_limit,
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
@@ -5575,6 +5591,7 @@ class TwitchEventSubWebSocketClient:
                     bucket = "__other__"
                 self._notification_pending_admission_overflow_first_seen_by_type.setdefault(
                     bucket, int(time.time()))
+                self._notification_pending_admission_overflow_last_seen_by_type[bucket] = int(time.time())
                 self._notification_pending_admission_overflow_by_type[bucket] = (
                     self._notification_pending_admission_overflow_by_type.get(bucket, 0) + 1)
         return stored
