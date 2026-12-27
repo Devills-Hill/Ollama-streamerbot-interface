@@ -2237,3 +2237,6 @@
 
 ## 2026-12-27 — Complete deep-nesting handling for array actions
 - Extended recursion-error handling across the JSON array operation family, including filter, sorting, slicing, concatenation and item mutation. Added engine coverage for deeply nested filter/contains inputs. Tests added, not executed.
+
+## 2026-12-27 — Keep Core JSON path cancellation checks concise
+- Removed a duplicated cancellation branch in Core Set Object Path; the existing pre-mutation cancellation boundary remains in place.
