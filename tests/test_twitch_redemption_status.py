@@ -671,3 +671,38 @@ class TwitchRedemptionPendingCommitTests(unittest.TestCase):
             self.assertEqual(store.pending_deliveries(), {})
             self.assertFalse(store.has_delivery("delivery-missing"))
 
+
+
+class TwitchRedemptionPendingCommitDurabilityTests(unittest.TestCase):
+    def test_committed_pending_delivery_survives_store_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            first = TwitchRedemptionStatusStore(path)
+            first.stage_pending_delivery(
+                kind="update", broadcaster_id="123", redemption_id="redeem-1",
+                reward_id="456", status="fulfilled", delivery_id="delivery-durable",
+                updated_at="2026-12-26T11:00:00Z",
+            )
+            self.assertEqual(first.commit_pending_delivery("delivery-durable"), "applied")
+            restarted = TwitchRedemptionStatusStore(path)
+            self.assertEqual(restarted.get("123", "redeem-1")["status"], "fulfilled")
+            self.assertEqual(restarted.pending_deliveries(), {})
+            self.assertTrue(restarted.has_delivery("delivery-durable"))
+            self.assertEqual(restarted.commit_pending_delivery("delivery-durable"), "duplicate")
+
+    def test_reward_identity_conflict_keeps_pending_event_for_recovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TwitchRedemptionStatusStore(Path(directory) / "state.json")
+            store.record_creation(
+                broadcaster_id="123", redemption_id="redeem-1", reward_id="456",
+                status="unfulfilled", delivery_id="delivery-created",
+            )
+            store.stage_pending_delivery(
+                kind="update", broadcaster_id="123", redemption_id="redeem-1",
+                reward_id="789", status="fulfilled", delivery_id="delivery-conflict",
+            )
+            with self.assertRaisesRegex(ValueError, "reward identity"):
+                store.commit_pending_delivery("delivery-conflict")
+            self.assertIn("delivery-conflict", store.pending_deliveries())
+            self.assertFalse(store.has_delivery("delivery-conflict"))
+            self.assertEqual(store.get("123", "redeem-1")["reward_id"], "456")
