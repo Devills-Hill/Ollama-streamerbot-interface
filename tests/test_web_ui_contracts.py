@@ -825,6 +825,18 @@ class WebUIContractTests(unittest.TestCase):
 
 
 
+    def test_twitch_content_classification_action_is_discoverable_and_configurable(self):
+        action_type = "twitch.channel.set_content_classification_labels"
+        self.assertIn(f'"{action_type}":{{purpose:', self.app_js)
+        self.assertIn(f'step.type==="{action_type}"', self.app_js)
+        self.assertIn('"DrugsIntoxication"', self.app_js)
+        self.assertIn('"SexualThemes"', self.app_js)
+        self.assertIn('"ViolentGraphic"', self.app_js)
+        self.assertIn('"Gambling"', self.app_js)
+        self.assertIn('"MatureGame"', self.app_js)
+        self.assertIn('"Profanity"', self.app_js)
+
+
 if __name__ == "__main__":
     unittest.main()
 
