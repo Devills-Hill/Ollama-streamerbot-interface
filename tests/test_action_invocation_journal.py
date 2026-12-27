@@ -3028,6 +3028,35 @@ class InterruptedInvocationOpaqueReviewTests(unittest.TestCase):
             self.assertNotIn("acknowledged_at", raw["records"][0])
             self.assertEqual({item["status"] for item in raw["records"]}, {"interrupted"})
 
+    def test_job_id_acknowledgement_revision_exhaustion_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, path = self._journal_with_interrupted(directory)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw["revision"] = 2**63 - 1
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            with self.assertRaises(OSError):
+                journal.acknowledge_interrupted(["interrupted-1"])
+            after = json.loads(path.read_text(encoding="utf-8"))
+            self.assertNotIn("acknowledged_at", after["records"][0])
+            self.assertEqual(after["revision"], 2**63 - 1)
+
+    def test_job_id_acknowledgement_preserves_timestamp_order_when_clock_moves_backwards(self):
+        with tempfile.TemporaryDirectory() as directory:
+            journal, path = self._journal_with_interrupted(directory)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw["records"][0]["updated_at"] = "2099-01-01T00:00:00Z"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            if os.name == "posix":
+                path.chmod(0o600)
+            journal = ActionInvocationJournal(path)
+            with patch("action_invocation_journal._now", return_value="2026-01-01T00:00:00Z"):
+                journal.acknowledge_interrupted(["interrupted-1"])
+            reviewed = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(reviewed["records"][0]["acknowledged_at"], "2099-01-01T00:00:00Z")
+
     def test_revision_exhaustion_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             journal, path = self._journal_with_interrupted(directory)
