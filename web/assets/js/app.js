@@ -7853,6 +7853,10 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
       const amount=make("input");amount.type="number";amount.step="any";amount.value=String(step.config.amount??1);amount.setAttribute("aria-label",step.type==="core.variables.decrement"?"Decrement amount":step.type==="core.variables.multiply"?"Multiply amount":step.type==="core.variables.divide"?"Division amount":step.type==="core.variables.modulo"?"Modulo divisor":"Increment amount");
       row.append(make("label","Variable name"),variableName,make("label",step.type==="core.variables.decrement"?"Decrement by":step.type==="core.variables.multiply"?"Multiply by":step.type==="core.variables.divide"?"Divide by":step.type==="core.variables.modulo"?"Modulo by":"Increment by"),amount);
       readStepConfig=()=>{if(!amount.value.trim())throw new Error("Enter an increment amount.");return {name:variableName.value,amount:Number(amount.value)}};
+     }else if(step.type==="core.variables.absolute"||step.type==="core.variables.negate"){
+      const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"counter";variableName.setAttribute("aria-label","Variable name");
+      row.append(make("label","Variable name"),variableName);
+      readStepConfig=()=>({name:variableName.value});
      }else if(step.type==="core.variables.percentage-of"){
       const variableName=make("input");variableName.maxLength=64;variableName.value=step.config.name||"result";variableName.setAttribute("aria-label","Destination variable");
       const percent=make("input");percent.type="number";percent.step="any";percent.min="0";percent.max="1000000";percent.value=String(step.config.percent??10);percent.setAttribute("aria-label","Percentage");
@@ -8703,6 +8707,7 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
   else if(type==="core.variables.random")config={name:value||"roll",minimum:1,maximum:100,integer:true};
   else if(type==="core.variables.increase-percentage"||type==="core.variables.decrease-percentage")config={name:value||"counter",amount:10};
   else if(type==="core.variables.percentage-of")config={name:value||"result",percent:10,reference:100};
+  else if(type==="core.variables.absolute"||type==="core.variables.negate")config={name:value||"counter"};
   else if(type==="core.variables.delete"||type==="core.arguments.delete-argument")config={name:value||"value"};
    else if(type==="argument.set")config={name:value||"argument",value:""};
   else if(type==="twitch.user.profile")config={login:value||"username",variable_name:"twitchUser"};
