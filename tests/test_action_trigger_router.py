@@ -4638,3 +4638,33 @@ class TwitchAutoModDecisionContextTests(unittest.TestCase):
         self.assertNotIn("automodMessageText", args)
         self.assertNotIn("automodHeldAt", args)
         self.assertNotIn("automodDecision", args)
+
+
+class TwitchModerationLifecycleContextTests(unittest.TestCase):
+    def test_chat_delete_clear_and_warning_events_expose_lifecycle_flags(self):
+        router = NativeActionTriggerRouter()
+        cases = [
+            ("channel.chat.message_delete", "twitch.chat.message_delete", "messageDeleted"),
+            ("channel.chat.clear", "twitch.chat.clear", "chatCleared"),
+            ("channel.chat.clear_user_messages", "twitch.chat.clear_user_messages", "userMessagesCleared"),
+            ("channel.warning.send", "twitch.warning.send", "warningSent"),
+            ("channel.warning.acknowledge", "twitch.warning.acknowledge", "warningAcknowledged"),
+        ]
+        for event_type, trigger_type, flag in cases:
+            with self.subTest(event_type=event_type):
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch", event_type=event_type,
+                    channel_id="100", actor_id="200", occurred_at=None,
+                    delivery_id="moderation-lifecycle-" + event_type,
+                    data={"broadcaster_user_id":"100","moderator_user_id":"200",
+                          "reason":"Please follow chat rules","is_acknowledged":True},
+                )
+                result = router.route(event, [action("moderation", trigger_type)])
+                self.assertEqual(len(result), 1)
+                args = result[0][1].arguments.snapshot()
+                self.assertTrue(args[flag])
+                self.assertEqual(args["moderationEventType"], event_type)
+                if event_type == "channel.warning.send":
+                    self.assertEqual(args["warningReason"], "Please follow chat rules")
+                if event_type == "channel.warning.acknowledge":
+                    self.assertTrue(args["warningAcknowledged"])
