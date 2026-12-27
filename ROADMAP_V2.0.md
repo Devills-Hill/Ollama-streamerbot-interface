@@ -6948,3 +6948,8 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — EventSub readiness is generation-fenced
 - Fresh-session startup and inline reconnect handoff now capture the expected session generation before reconciliation and require that exact generation to remain current before publishing `connected`. Reused session IDs can no longer make a stale readiness result appear current.
 - Extended focused readiness regression coverage for same-ID generation mismatch. Tests added, not executed in this connector-only session.
+
+
+## 2026-12-27 — Atomic EventSub connected-state publication
+- Fenced fresh-session and reconnect-handoff `connected` transitions against the exact session ID and generation inside the state-publication lock. A replacement generation can no longer slip between readiness validation and the connected status update.
+- Added focused regression coverage for stale-generation rejection and current-generation publication. Tests added, not executed.
