@@ -304,3 +304,14 @@ def test_core_variable_clamp_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.clamp"' in app
     assert 'Minimum cannot exceed maximum.' in app
     assert '"core.variables.clamp":{purpose:"Constrains a numeric execution variable within inclusive minimum and maximum bounds."' in app
+
+
+def test_core_variable_minimum_and_maximum_are_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.minimum">Core · Minimum execution variable</option>' in html
+    assert '<option value="core.variables.maximum">Core · Maximum execution variable</option>' in html
+    assert 'type==="core.variables.minimum"||type==="core.variables.maximum")config={name:value||"counter",amount:0}' in app
+    assert 'step.type==="core.variables.minimum"||step.type==="core.variables.maximum"' in app
+    assert '"core.variables.minimum":{purpose:"Stores the smaller of an execution variable and a comparison value."' in app
+    assert '"core.variables.maximum":{purpose:"Stores the larger of an execution variable and a comparison value."' in app
