@@ -1263,4 +1263,4 @@
 
 ## 2026-12-27 — Validate native blocked-term deletion identifiers
 - The native moderation adapter now requires blocked-term deletion IDs to be bounded ASCII decimal identifiers, while preserving multi-word text validation for term creation. Added focused regression coverage. Tests added, not executed.
-\n- Hardened native pinned-chat read response validation for bounded printable ASCII message IDs; added regression coverage.\n
+\n- Hardened native pinned-chat read response validation for bounded printable ASCII message IDs; added regression coverage.\n\n- Tightened native timeout reason validation to reject ASCII control characters and DEL before transport; added focused acceptance/rejection regression tests.\n
