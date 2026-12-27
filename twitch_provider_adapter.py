@@ -1401,7 +1401,6 @@ class NativeTwitchProviderAdapter:
         """Reconcile locally tracked redemption states against authoritative Twitch Helix data."""
         if type(batch_size) is not int or not 1 <= batch_size <= 50:
             raise ValueError("Redemption reconciliation batch size must be 1 to 50.")
-        oauth = self.broadcaster_oauth
         token = self._broadcaster_access_token(
             {"channel:read:redemptions", "channel:manage:redemptions"},
             "The broadcaster grant lacks redemption-read authorization.",
@@ -1451,7 +1450,6 @@ class NativeTwitchProviderAdapter:
         }
         for reward_id, redemption_ids in grouped.items():
             batch = redemption_ids[:batch_size]
-            # The status filter was reserved with the batch under the cursor lock.
             params = [
                 ("broadcaster_id", self.broadcaster_user_id),
                 ("reward_id", reward_id),
