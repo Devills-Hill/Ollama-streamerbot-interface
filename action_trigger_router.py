@@ -331,13 +331,13 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.hype_train":
-            allowed = common_keys | {"event_types", "minimum_level", "maximum_level", "minimum_total", "maximum_total", "contribution_user_id", "contribution_user_name", "contribution_type", "minimum_contribution_total"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "minimum_level", "maximum_level", "minimum_total", "maximum_total", "contribution_user_id", "contribution_user_name", "contribution_type", "minimum_contribution_total"}
         elif trigger.get("type") == "channel.poll":
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "minimum_votes", "maximum_votes", "status", "choice_id", "choice_title_contains", "minimum_choice_votes", "maximum_choice_votes"}
         elif trigger.get("type") == "channel.prediction":
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "minimum_points", "maximum_points", "minimum_users", "maximum_users", "winning_outcome_id", "outcome_id", "outcome_title_contains", "minimum_outcome_points", "maximum_outcome_points", "minimum_outcome_users", "maximum_outcome_users"}
         elif trigger.get("type") == "channel.goal":
-            allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "maximum_amount", "minimum_progress_percent", "maximum_progress_percent"}
+            allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "event_types", "goal_type", "minimum_amount", "maximum_amount", "minimum_progress_percent", "maximum_progress_percent"}
         elif trigger.get("type") == "channel.update":
             allowed = common_keys | {"broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "category_id", "category_name", "language", "title_contains", "title_equals", "title_starts_with", "title_ends_with", "content_label", "content_labels"}
         elif trigger.get("type") in {"stream.online", "stream.offline"}:
@@ -1335,6 +1335,10 @@ class NativeActionTriggerRouter:
             if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
                 return False
             for key in ("started_at", "expires_at", "cooldown_end_time"):
                 value = event.data.get(key)
