@@ -635,6 +635,11 @@ class ActionDefinitionTests(unittest.TestCase):
         }]
         normalized = validate_action_definition(action)
         self.assertEqual(normalized["subactions"][0]["config"]["platform"], "twitch")
+        self.assertFalse(normalized["subactions"][0]["config"]["allow_sender_fallback"])
+        action["subactions"][0]["config"] = {
+            "message": "hello", "bot": True, "allow_sender_fallback": True,
+        }
+        self.assertTrue(validate_action_definition(action)["subactions"][0]["config"]["allow_sender_fallback"])
         for config in (
             {"message": ""},
             {"message": "x" * 1001},
@@ -643,6 +648,7 @@ class ActionDefinitionTests(unittest.TestCase):
             {"message": "hello", "platform": "discord"},
             {"message": "hello", "unknown": True},
             {"message": "hello", "bot": "false"},
+            {"message": "hello", "allow_sender_fallback": "yes"},
         ):
             action["subactions"][0]["config"] = config
             with self.assertRaises(ValueError):
@@ -657,9 +663,13 @@ class ActionDefinitionTests(unittest.TestCase):
             "name": "Reply", "config": {"message": "Hello ${viewer}"},
         }]
         self.assertEqual(validate_action_definition(action)["subactions"][0]["type"], "chat.reply")
+        self.assertFalse(validate_action_definition(action)["subactions"][0]["config"]["allow_sender_fallback"])
+        action["subactions"][0]["config"] = {"message": "hello", "allow_sender_fallback": True}
+        self.assertTrue(validate_action_definition(action)["subactions"][0]["config"]["allow_sender_fallback"])
         for config in ({"message": ""}, {"message": "x" * 501},
                        {"message": "hello", "reply_parent_message_id": "forged"},
-                       {"message": "hello", "bot": 0}):
+                       {"message": "hello", "bot": 0},
+                       {"message": "hello", "allow_sender_fallback": 1}):
             action["subactions"][0]["config"] = config
             with self.assertRaises(ValueError):
                 validate_action_definition(action)
