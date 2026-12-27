@@ -439,3 +439,7 @@
  
 ## 2026-12-27 — Repair Shield Mode moderator trigger filters
 - Corrected the Shield Mode trigger's accepted configuration keys to match its existing moderator identity matching contract. The previously advertised moderator ID/login filters were rejected before matching; focused regression coverage now exercises matching and mismatch behavior. Tests added, not executed.
+
+
+## 2026-12-27 — Enforce unique Twitch poll and charity trigger event filters
+- Poll and charity Action trigger filters now use the shared strict enum-list validator, rejecting duplicate and malformed event-type selections consistently with other native Twitch triggers. Added focused regression tests; tests not executed.

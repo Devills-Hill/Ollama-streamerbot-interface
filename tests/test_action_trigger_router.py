@@ -2100,3 +2100,18 @@ class SubscriptionTierConfigurationValidationTests(unittest.TestCase):
         self.assertEqual(len(router.route(event, [
             action("tier-two", "channel.subscription", config={"tier": "2000"}),
         ])), 1)
+
+    def test_poll_rejects_duplicate_event_type_filters(self):
+        event = self.event(event_type="channel.poll.begin")
+        event.data["total_votes"] = 0
+        self.assertFalse(NativeActionTriggerRouter._matches(
+            {"type": "channel.poll", "config": {"event_types": ["begin", "begin"]}}, event
+        ))
+
+    def test_charity_rejects_duplicate_event_type_filters(self):
+        event = self.event(event_type="channel.charity_campaign.start")
+        event.data["current_amount"] = {"value": "1", "decimal_places": 0, "currency": "USD"}
+        event.data["target_amount"] = {"value": "10", "decimal_places": 0, "currency": "USD"}
+        self.assertFalse(NativeActionTriggerRouter._matches(
+            {"type": "channel.charity", "config": {"event_types": ["start", "start"]}}, event
+        ))

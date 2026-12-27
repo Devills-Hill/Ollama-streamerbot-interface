@@ -955,7 +955,10 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.charity":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(not isinstance(v, str) or v not in {"start","progress","stop","donate"} for v in kinds) or kind not in kinds):
+            if kinds is not None and (
+                not _valid_unique_string_options(kinds, {"start", "progress", "stop", "donate"})
+                or kind not in kinds
+            ):
                 return False
             amount = event.data.get("amount") if kind == "donate" else event.data.get("current_amount")
             if "currency" in config and (not isinstance(config["currency"], str) or not isinstance(amount, Mapping) or amount.get("currency") != config["currency"]):
@@ -969,7 +972,10 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.goal":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(not isinstance(v, str) or v not in {"begin","progress","end"} for v in kinds) or kind not in kinds):
+            if kinds is not None and (
+                not _valid_unique_string_options(kinds, {"begin", "progress", "end"})
+                or kind not in kinds
+            ):
                 return False
             if "goal_type" in config and (not isinstance(config["goal_type"], str) or event.data.get("type") != config["goal_type"]):
                 return False
