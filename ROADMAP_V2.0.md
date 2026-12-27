@@ -1,3 +1,6 @@
+## 2026-12-27 — Normalize Twitch follow identity filters
+- Follow action triggers now validate numeric Twitch user IDs and canonical login syntax, and compare login names case-insensitively. Added focused regression coverage for mixed-case matches, mismatches and malformed identities. Tests not executed.
+
 ## 2026-12-27 — Normalize Twitch ban/unban login filters
 - Ban and unban action triggers now compare Twitch login names case-insensitively while retaining exact numeric user-ID matching. Login and ID filters are validated against Twitch identity formats at dispatch time; added regression coverage for mixed-case matches, mismatches and malformed identities. Tests not executed.
 

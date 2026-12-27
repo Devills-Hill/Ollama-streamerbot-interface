@@ -444,12 +444,17 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.follow":
             if event.provider != "twitch":
                 return False
-            for key in ("user_id", "user_login"):
-                if key in config and (
-                        not isinstance(config[key], str) or not config[key]
-                        or len(config[key]) > 256
-                        or event.data.get(key) != config[key]):
-                    return False
+            if "user_id" in config and (
+                    not isinstance(config["user_id"], str)
+                    or not _is_twitch_user_id(config["user_id"])
+                    or event.data.get("user_id") != config["user_id"]):
+                return False
+            if "user_login" in config and (
+                    not isinstance(config["user_login"], str)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII)
+                    or not isinstance(event.data.get("user_login"), str)
+                    or event.data["user_login"].casefold() != config["user_login"].casefold()):
+                return False
         if trigger.get("type") == "channel.subscription" and "tier" in config and (
                 not isinstance(config["tier"], str) or config["tier"] not in {"1000", "2000", "3000"}):
             return False

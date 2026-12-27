@@ -2782,3 +2782,33 @@ class TwitchBanLoginCaseInsensitiveTests(unittest.TestCase):
         ):
             with self.subTest(config=config):
                 self.assertEqual(router.route(event, [action("reject-login", "channel.ban", config=config)]), [])
+
+
+class TwitchFollowLoginCaseInsensitiveTests(unittest.TestCase):
+    def test_follow_login_filter_matches_case_insensitively(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="follow-login-case",
+            data={"user_id": "200", "user_login": "SomeFollower"},
+        )
+        trigger = action("follow-case", "channel.follow", config={
+            "user_id": "200", "user_login": "somefollower"})
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [trigger])), 1)
+
+    def test_follow_identity_filters_reject_mismatch_and_malformed_values(self):
+        event = NormalizedEvent(
+            provider="twitch", platform="twitch", event_type="channel.follow",
+            channel_id="100", account_id="100", actor_id="200",
+            occurred_at="2026-12-27T12:00:00Z", delivery_id="follow-login-invalid",
+            data={"user_id": "200", "user_login": "follower"},
+        )
+        router = NativeActionTriggerRouter()
+        for config in (
+            {"user_id": "201"}, {"user_id": "２00"},
+            {"user_login": "other"}, {"user_login": "invalid login"},
+            {"user_login": "x" * 26},
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("follow-reject",
+                    "channel.follow", config=config)]), [])
