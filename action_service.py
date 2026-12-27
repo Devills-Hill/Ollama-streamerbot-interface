@@ -115,6 +115,7 @@ class NativeActionService:
         twitch_stream_marker_create: Callable[..., Any] | None = None,
         twitch_shoutout_create: Callable[..., Any] | None = None,
         twitch_chat_message_delete: Callable[..., Any] | None = None,
+        twitch_chat_announcement_send: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -200,6 +201,9 @@ class NativeActionService:
         if twitch_chat_message_delete is not None and not callable(twitch_chat_message_delete):
             raise ValueError("Twitch chat-message deleter must be callable.")
         self.twitch_chat_message_delete = twitch_chat_message_delete
+        if twitch_chat_announcement_send is not None and not callable(twitch_chat_announcement_send):
+            raise ValueError("Twitch announcement sender must be callable.")
+        self.twitch_chat_announcement_send = twitch_chat_announcement_send
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -394,6 +398,38 @@ class NativeActionService:
                 "provider": result.provider, "platform": result.platform,
                 "status": result.status, "deliveryId": result.delivery_id,
                 "operation": "chat_message_delete", "messageId": message_id,
+            }, has_result=True)
+
+        def twitch_chat_announcement_send(config: Mapping[str, Any], context: ExecutionContext,
+                                          cancellation: threading.Event):
+            if cancellation.is_set() or not callable(self.twitch_chat_announcement_send):
+                return StepExecutionOutcome("Twitch announcements are unavailable or execution was cancelled.")
+            arguments = context.arguments.snapshot()
+            broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
+            raw_message, color = config.get("message"), config.get("color", "primary")
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
+                    or not isinstance(moderator_id, str) or not moderator_id.strip()
+                    or not isinstance(raw_message, str) or not raw_message.strip() or len(raw_message) > 500
+                    or color not in {"primary", "blue", "green", "orange", "purple"}
+                    or not callable(safety_check) or not _safety_check_allows(safety_check)):
+                return StepExecutionOutcome("Announcement text or runtime authorization is unavailable.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
+            try:
+                message = interpolate_template(raw_message, context)
+                if not message.strip() or len(message) > 500 or not final_safety_check():
+                    return StepExecutionOutcome("Runtime safety or announcement validation rejected the operation.")
+                result = self.twitch_chat_announcement_send(
+                    broadcaster_id, moderator_id, message, color, final_safety_check,
+                )
+            except BaseException as exc:
+                return StepExecutionOutcome(f"Twitch announcement outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm the announcement.")
+            return StepExecutionOutcome(result={
+                "provider": result.provider, "platform": result.platform,
+                "status": result.status, "operation": "chat_announcement", "color": color,
             }, has_result=True)
         def file_presence(kind: str, config: Mapping[str, Any], context: ExecutionContext,
                           cancellation: threading.Event):
@@ -2658,6 +2694,7 @@ class NativeActionService:
             ("twitch.stream_marker.create", twitch_stream_marker_create),
             ("twitch.shoutout.create", twitch_shoutout),
             ("twitch.chat.message.delete", twitch_chat_message_delete),
+            ("twitch.chat.announcement.send", twitch_chat_announcement_send),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
