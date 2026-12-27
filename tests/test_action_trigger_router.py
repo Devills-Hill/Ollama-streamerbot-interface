@@ -5203,3 +5203,23 @@ class TwitchHypeTrainContributionPayloadRegressionTests(unittest.TestCase):
         event = NormalizedEvent(provider="twitch", event_type="channel.hype_train.progress",
             data={"top_contributions": [{"type": "bits", "total": 10, "user_id": None}]})
         self.assertTrue(matches_trigger(trigger, event))
+
+
+class TwitchPollChoicePayloadRegressionTests(unittest.TestCase):
+    def test_poll_rejects_oversized_choice_title_without_filter(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+            data={"choices": [{"id": "choice-1", "title": "x" * 101, "votes": 1}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_poll_rejects_control_character_in_choice_id(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+            data={"choices": [{"id": "bad\nid", "title": "Choice", "votes": 1}]})
+        self.assertFalse(matches_trigger(trigger, event))
+
+    def test_poll_accepts_valid_unfiltered_choice(self):
+        trigger = {"type": "channel.poll", "config": {}}
+        event = NormalizedEvent(provider="twitch", event_type="channel.poll.progress",
+            data={"choices": [{"id": "choice-1", "title": "Choice", "votes": 1}]})
+        self.assertTrue(matches_trigger(trigger, event))
