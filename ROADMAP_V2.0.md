@@ -1,3 +1,7 @@
+## 2026-12-27 — Add maximum Twitch goal thresholds
+
+- Native goal triggers now support inclusive maximum amount and progress-percentage filters alongside minimum thresholds. Values and paired ranges are validated, and reversed or malformed ranges fail closed. Added boundary and invalid-config regression coverage; tests not executed.
+
 ## 2026-12-27 — Add maximum Twitch prediction thresholds
 
 - Native prediction triggers now support inclusive maximum aggregate points/users and per-outcome points/users alongside minimums. Threshold values and paired ranges are validated; malformed or reversed ranges fail closed. Added focused boundary and invalid-config regressions; tests not executed.
