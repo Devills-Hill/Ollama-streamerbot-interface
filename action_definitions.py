@@ -1440,11 +1440,17 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
         return config
     if trigger_type in {"stream.online", "stream.offline"}:
-        if set(config) - common:
-            raise ValueError("Stream lifecycle trigger config contains unsupported fields.")
-        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256), ("actor_id", 256)):
+        allowed = common | {"stream_id", "stream_type"}
+        if set(config) - allowed:
+            raise ValueError("Stream lifecycle trigger contains unsupported fields.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("stream_id", 128), ("stream_type", 16)):
             if key in config:
                 config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "stream_id" in config and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", config["stream_id"], flags=re.ASCII):
+            raise ValueError("Stream lifecycle stream_id is invalid.")
+        if "stream_type" in config and config["stream_type"] not in {"live", "playlist", "watch_party", "premiere", "rerun"}:
+            raise ValueError("Stream lifecycle stream_type is unsupported.")
         return config
     if trigger_type == "file.tail":
         if set(config) != {"path"}:
