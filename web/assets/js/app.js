@@ -9622,7 +9622,7 @@ This overwrites saved policies with the live scheduler values. The running sched
      const cancel=document.createElement("button");cancel.type="button";cancel.className="danger";cancel.textContent="Cancel";
      cancel.addEventListener("click",async()=>{
       cancel.disabled=true;
-      try{await api("/api/v1/actions/pending/cancel",{method:"POST",body:JSON.stringify({job_id:job.id})});await refreshNativePending();await refreshNativeQueues()}
+      try{const result=await api("/api/v1/actions/pending/cancel",{method:"POST",body:JSON.stringify({job_id:job.id})});if(result.audit_recorded===false&&pendingStatus)pendingStatus.textContent="Job cancelled; activity audit unavailable.";await refreshNativePending();await refreshNativeQueues()}
       catch(error){if(pendingStatus)pendingStatus.textContent="Cancellation failed: "+error.message;cancel.disabled=false}
      });
      row.append(cancel);
