@@ -1056,6 +1056,29 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.FAILED)
         self.assertEqual(context.lookup("picked").value, {"keep": True})
 
+    def test_core_json_object_pick_observes_cancellation_during_key_validation(self):
+        class CancellingKeys(list):
+            def __iter__(self):
+                yield "a"
+                cancellation.set()
+                yield "b"
+
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        cancellation = threading.Event()
+        context = ExecutionContext(variables={
+            "payload": {"a": 1, "b": 2},
+            "selectedKeys": CancellingKeys(["a", "b"]),
+            "picked": {"keep": True},
+        })
+        result = ActionExecutionEngine(registry).execute(action([
+            step("pick", "core.json.object-pick", {
+                "source_name": "payload", "keys_name": "selectedKeys", "target_name": "picked",
+            }),
+        ]), context=context, cancellation=cancellation)
+        self.assertEqual(result.status, ActionExecutionStatus.CANCELLED)
+        self.assertEqual(context.lookup("picked").value, {"keep": True})
+
     def test_core_json_object_entries_lists_key_value_pairs_in_source_order(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
