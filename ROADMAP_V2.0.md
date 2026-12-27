@@ -394,3 +394,7 @@
 
 ## 2026-12-27 — Validate Twitch cumulative gifted-sub totals
 - Gifted-sub notifications now reject a cumulative gift total lower than the number of gifts in the current event, while preserving valid equal and higher totals. Added regression coverage. Tests added, not executed.
+
+
+## 2026-12-27 — Validate Twitch subscription streak totals
+- Subscription message notifications now reject a streak-month count greater than the subscriber's cumulative months; absent streak values remain supported. Added valid-boundary and inconsistent-total regression coverage. Tests added, not executed.

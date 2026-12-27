@@ -1022,6 +1022,28 @@ class TwitchEventSubTests(unittest.TestCase):
         with self.assertRaises(TwitchEventSubError):
             normalize_subscription_notification(invalid, broadcaster_user_id="channel-1")
 
+    def test_subscription_message_streak_cannot_exceed_cumulative_months(self):
+        from twitch_eventsub import normalize_subscription_notification
+        frame = {
+            "metadata": {"message_id": "sub-message-1", "message_type": "notification",
+                         "subscription_type": "channel.subscription.message",
+                         "subscription_version": "1",
+                         "message_timestamp": "2026-12-26T12:00:00Z"},
+            "payload": {"event": {
+                "broadcaster_user_id": "channel-1", "broadcaster_user_login": "channel",
+                "broadcaster_user_name": "Channel", "user_id": "viewer-1",
+                "user_login": "viewer", "user_name": "Viewer", "tier": "1000",
+                "cumulative_months": 6, "streak_months": 6,
+                "message": {"text": "Thanks!"},
+            }},
+        }
+        event = normalize_subscription_notification(frame, broadcaster_user_id="channel-1")
+        self.assertEqual(event.data["streak_months"], 6)
+        invalid = json.loads(json.dumps(frame))
+        invalid["payload"]["event"]["streak_months"] = 7
+        with self.assertRaises(TwitchEventSubError):
+            normalize_subscription_notification(invalid, broadcaster_user_id="channel-1")
+
     def test_broadcaster_subscription_client_uses_its_own_user_token(self):
         class TokenProvider:
             def get_valid_access_token(self): return "broadcaster-user-token"

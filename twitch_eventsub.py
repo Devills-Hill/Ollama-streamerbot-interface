@@ -494,6 +494,9 @@ def normalize_subscription_notification(frame: dict[str, Any], *, broadcaster_us
                     or not isinstance(data.get("cumulative_months"), int)
                     or data["cumulative_months"] < 1 or data["cumulative_months"] > 10000000):
                 raise TwitchEventSubError("EventSub subscription message details are incomplete.")
+            streak_months = data.get("streak_months")
+            if streak_months is not None and streak_months > data["cumulative_months"]:
+                raise TwitchEventSubError("EventSub subscription streak cannot exceed cumulative months.")
 
     actor_id = data.get("user_id")
     if actor_id is not None and not _safe_twitch_user_id(actor_id):
