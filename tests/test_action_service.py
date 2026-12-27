@@ -3118,6 +3118,83 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
                 service.shutdown()
 
 
+    def test_twitch_redemption_reconcile_interpolates_trigger_identity(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            lookups = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemptions_lookup=lambda *args, **kwargs: lookups.append((args, kwargs)) or {
+                    "redemptions": [{
+                        "id": "redemption-from-event", "reward_id": "reward-from-event",
+                        "status": "FULFILLED",
+                    }],
+                    "next_cursor": None,
+                },
+                twitch_redemption_update=lambda *args: self.fail("terminal redemption must not be mutated"),
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={
+                        "channel_id": "123", "rewardId": "reward-from-event",
+                        "redemptionId": "redemption-from-event",
+                    },
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.reconcile")(
+                    {
+                        "reward_id": "{{rewardId}}", "redemption_id": "{{redemptionId}}",
+                        "status": "FULFILLED",
+                    },
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.result["confirmed"])
+                self.assertEqual(len(lookups), 1)
+                self.assertEqual(lookups[0][0], ("123", "reward-from-event"))
+                self.assertEqual(lookups[0][1]["redemption_id"], "redemption-from-event")
+                self.assertIsNone(lookups[0][1]["status"])
+            finally:
+                service.shutdown()
+
+    def test_twitch_redemption_update_interpolates_trigger_identity(self):
+        from action_execution import ExecutionContext
+        with tempfile.TemporaryDirectory() as directory:
+            updates = []
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_redemption_update=lambda *args: updates.append(args) or {
+                    "confirmed": True, "redemption_id": "redemption-from-event",
+                    "reward_id": "reward-from-event", "status": "FULFILLED",
+                    "state_current": True,
+                },
+            )
+            try:
+                context = ExecutionContext(
+                    arguments={
+                        "channel_id": "123", "rewardId": "reward-from-event",
+                        "redemptionId": "redemption-from-event",
+                    },
+                    metadata={"_native_action_safety_check": lambda: True},
+                )
+                outcome = service.executors.get("twitch.channel_points.redemption.update")(
+                    {
+                        "reward_id": "{{rewardId}}", "redemption_id": "{{redemptionId}}",
+                        "status": "FULFILLED",
+                    },
+                    context, threading.Event(),
+                )
+                self.assertTrue(outcome.result["confirmed"])
+                self.assertTrue(context.lookup("twitchRedemptionUpdated").value)
+                self.assertEqual(
+                    updates,
+                    [("123", "reward-from-event", "redemption-from-event", "FULFILLED")],
+                )
+            finally:
+                service.shutdown()
+
+
 if __name__ == "__main__":
     unittest.main()
 
