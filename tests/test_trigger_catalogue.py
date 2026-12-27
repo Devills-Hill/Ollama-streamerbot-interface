@@ -9,7 +9,7 @@ class NativeTriggerCatalogueTests(unittest.TestCase):
     def test_catalogue_is_categorized_searchable_and_reports_runtime_status(self):
         items = get_trigger_catalogue()
         by_type = {item["type"]: item for item in items}
-        self.assertEqual(len(items), 32)
+        self.assertEqual(len(items), 36)
         self.assertEqual(by_type["chat.command"]["category"], "Chat")
         self.assertEqual(by_type["channel.raid"]["category"], "Channel")
         self.assertEqual(by_type["twitch.automod.message.hold"]["category"], "Moderation")
