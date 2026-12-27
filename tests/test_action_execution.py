@@ -240,6 +240,32 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
         self.assertEqual(context.arguments.lookup("viewer").value, "bob")
 
+    def test_core_copy_argument_clears_target_when_source_is_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(arguments={"target": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("copy-missing", "core.arguments.copy-argument", {
+                "source_name": "absent", "target_name": "target",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.arguments.lookup("target").value, "")
+        self.assertEqual(context.lookup("last_result").value["copied"], False)
+
+    def test_core_copy_variable_clears_target_when_source_is_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"target": "stale"})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("copy-missing", "core.variables.copy", {
+                "source_name": "absent", "target_name": "target",
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("target").value, "")
+        self.assertEqual(context.lookup("last_result").value["copied"], False)
+
     def test_core_get_argument_clears_destination_when_source_is_missing(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
