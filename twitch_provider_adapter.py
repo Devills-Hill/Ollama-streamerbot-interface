@@ -2035,7 +2035,8 @@ class NativeTwitchProviderAdapter:
 
     def list_custom_reward_redemptions_page(self, reward_id: str, *, status: str | None = "UNFULFILLED",
                                             first: int = 50, after: str | None = None,
-                                            redemption_id: str | None = None) -> dict:
+                                            redemption_id: str | None = None,
+                                            sort: str = "OLDEST") -> dict:
         """List one bounded Helix redemption page and its opaque continuation cursor."""
         if (not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
                 or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
@@ -2044,6 +2045,7 @@ class NativeTwitchProviderAdapter:
                     or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
                 ))
                 or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50
+                or sort not in {"OLDEST", "NEWEST"}
                 or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
                     or any(ord(char) < 33 or ord(char) > 126 for char in after)))
                 or (redemption_id is not None and (
@@ -2066,6 +2068,7 @@ class NativeTwitchProviderAdapter:
                 "https://api.twitch.tv/helix/channel_points/custom_rewards/redemptions",
                 params={"broadcaster_id": self.broadcaster_user_id, "reward_id": reward_id,
                         "first": first,
+                        "sort": sort,
                         **({"status": status} if status is not None else {}),
                         **({"after": after} if after else {}),
                         **({"id": redemption_id} if redemption_id else {})},
@@ -2182,20 +2185,41 @@ class NativeTwitchProviderAdapter:
         overflow_count = overflow_types.get(
             "channel.channel_points_custom_reward_redemption.add", 0
         ) if isinstance(overflow_types, dict) else 0
+        overflow_first_seen = notifications.get(
+            "pending_admission_overflow_first_seen_by_type", {}
+        ) if isinstance(notifications, dict) else {}
+        first_seen = overflow_first_seen.get(
+            "channel.channel_points_custom_reward_redemption.add"
+        ) if isinstance(overflow_first_seen, dict) else None
         if isinstance(overflow_count, bool) or not isinstance(overflow_count, int) or overflow_count < 1:
             return {"checked": 0, "recovered": 0, "reason": "no_recoverable_overflow"}
+        if (isinstance(first_seen, bool) or not isinstance(first_seen, int)
+                or first_seen < 1):
+            return {"checked": 0, "recovered": 0, "reason": "recovery_window_unavailable"}
         rewards = self.list_custom_rewards(force_refresh=True)
-        checked = recovered = 0
+        checked = recovered = outside_window = 0
         for reward in rewards[:max_rewards]:
             reward_id = reward.get("id") if isinstance(reward, dict) else None
             if not isinstance(reward_id, str) or not reward_id:
                 continue
             page = self.list_custom_reward_redemptions_page(
-                reward_id, status="UNFULFILLED", first=first,
+                reward_id, status="UNFULFILLED", first=first, sort="NEWEST",
             )
             for redemption in page.get("redemptions", []):
                 checked += 1
                 redemption_id = redemption["id"]
+                try:
+                    redeemed_timestamp = datetime.fromisoformat(
+                        redemption["redeemed_at"].replace("Z", "+00:00")
+                    ).timestamp()
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                # Only replay redemptions created around/after the first
+                # observed overflow; old unresolved work predating the outage
+                # must never be mistaken for a lost EventSub delivery.
+                if redeemed_timestamp < first_seen - 300:
+                    outside_window += 1
+                    continue
                 if self._redemption_status_store.get(
                         self.broadcaster_user_id, redemption_id) is not None:
                     continue
@@ -2230,6 +2254,7 @@ class NativeTwitchProviderAdapter:
                 recovered += 1
         return {
             "checked": checked, "recovered": recovered,
+            "outside_recovery_window": outside_window,
             "reason": "completed",
             "overflow_observed": min(overflow_count, 2**31 - 1),
         }
