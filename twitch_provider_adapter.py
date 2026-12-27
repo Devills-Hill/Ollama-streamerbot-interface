@@ -2045,7 +2045,7 @@ class NativeTwitchProviderAdapter:
                     or status not in {"UNFULFILLED", "FULFILLED", "CANCELED"}
                 ))
                 or isinstance(first, bool) or not isinstance(first, int) or not 1 <= first <= 50
-                or sort not in {"OLDEST", "NEWEST"}
+                or not isinstance(sort, str) or sort not in {"OLDEST", "NEWEST"}
                 or (after is not None and (not isinstance(after, str) or not after or len(after) > 512
                     or any(ord(char) < 33 or ord(char) > 126 for char in after)))
                 or (redemption_id is not None and (
