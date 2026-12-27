@@ -263,7 +263,17 @@ class ActionQueueScheduler:
                         self._journal_degraded = True
                         raise
                     if retained is not None:
-                        if retained.get("action_id") != action_id or retained.get("queue_id") != queue_id:
+                        if (not isinstance(retained, dict)
+                                or not isinstance(retained.get("action_id"), str)
+                                or not isinstance(retained.get("queue_id"), str)
+                                or not isinstance(retained.get("job_id"), str)
+                                or not retained.get("job_id")):
+                            self._journal_degraded = True
+                            raise OSError(
+                                "Durable invocation journal returned an invalid idempotency record; "
+                                "keyed admission is blocked."
+                            )
+                        if retained["action_id"] != action_id or retained["queue_id"] != queue_id:
                             raise QueueSchedulerError("Idempotency key is already bound to a different invocation.")
                         # A journal record is a durable admission tombstone. Never silently replay an ambiguous outcome.
                         raise QueueSchedulerError(
