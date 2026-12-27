@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch Charity Campaign EventSub integration
+- Added campaign start/progress/stop and donation normalization, currency-safe amount validation, optional broadcaster subscriptions and health reporting, runtime campaign/donation envelopes, native event/currency/minimum-amount action filters, and `channel:read:charity` OAuth consent. Added focused EventSub/router/catalogue tests (not executed).
+
 ## 2026-12-27 — Native Twitch Goals EventSub integration
 - Added begin/progress/end EventSub normalization with validated goal identity, amounts and timestamps; wired optional broadcaster subscriptions, runtime `Goal` envelopes, native lifecycle/type/progress filters and `channel:read:goals` consent. Added focused EventSub/router/catalogue tests (not executed).
 
