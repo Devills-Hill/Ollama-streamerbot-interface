@@ -1338,7 +1338,7 @@ class RecoveryAuditStore:
                 digest = hashlib.sha256(_canonical(unsigned)).hexdigest()
                 if entry["hash"] != digest or metadata != entry["metadata"]:
                     raise ValueError
-            except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            except (ValueError, TypeError, KeyError, json.JSONDecodeError, RecursionError) as exc:
                 raise RecoveryAuditIntegrityError(f"Recovery audit chain failed at record {sequence}.") from exc
             previous = digest
             records.append(entry)
