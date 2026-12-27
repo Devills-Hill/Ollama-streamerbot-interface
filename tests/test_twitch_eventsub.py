@@ -7516,3 +7516,37 @@ class TwitchEventSubRevocationShutdownAtomicityTests(unittest.TestCase):
         }, expected_session_id="active-session", expected_session_generation=2)
         self.assertEqual(lock_observations, [True])
         self.assertTrue(client._stop.is_set())
+
+
+class TwitchEventSubRetiringReconnectTests(unittest.TestCase):
+    def test_retiring_socket_reconnect_signal_cannot_redirect_replacement(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        frame = {
+            "metadata": {"message_type": "session_reconnect"},
+            "payload": {"session": {
+                "reconnect_url": "wss://eventsub.wss.twitch.tv/ws?reconnect=stale",
+            }},
+        }
+        # The old socket's generation has already been superseded.
+        self.assertIsNone(client._handle_frame(
+            frame, expected_session_id="retiring-session",
+            expected_session_generation=-1,
+        ))
+
+    def test_candidate_socket_reconnect_signal_still_requests_handoff(self):
+        client = TwitchEventSubWebSocketClient(
+            broadcaster_user_id="channel-1", bot_user_id="bot-1",
+            subscription_client=object(), on_event=lambda _event: True,
+        )
+        frame = {
+            "metadata": {"message_type": "session_reconnect"},
+            "payload": {"session": {
+                "reconnect_url": "wss://eventsub.wss.twitch.tv/ws?reconnect=current",
+            }},
+        }
+        with self.assertRaises(_ReconnectRequested) as raised:
+            client._handle_frame(frame)
+        self.assertIn("reconnect=current", raised.exception.url)
