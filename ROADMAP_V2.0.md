@@ -166,3 +166,7 @@
 
 ## 2026-12-27 — Twitch schedule Action integration coverage
 - Added focused native Action executor tests proving cursor interpolation/forwarding, configured output variables and global cursor publication, plus fail-closed safety behavior. Tests added, not executed.
+
+
+## 2026-12-27 — Twitch schedule Action configuration validation
+- Added strict persisted-config validation for optional numeric broadcaster ID, opaque pagination cursor and output-variable prefix; rejects unsupported fields and malformed cursor values. Added focused definition validation coverage; tests added, not executed.
