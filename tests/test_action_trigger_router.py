@@ -3756,6 +3756,19 @@ class TwitchFollowTriggerFilterTests(unittest.TestCase):
             with self.subTest(config=config):
                 self.assertEqual(self.router.route(self.event, [action("bad-filter", "channel.follow", config=config)]), [])
 
+    def test_follow_display_name_filter_matches_case_insensitively(self):
+        self.assertEqual(len(self.router.route(self.event, [
+            action("display-name", "channel.follow", config={"user_name": "vIEWER"}),
+        ])), 1)
+
+    def test_follow_display_name_filter_rejects_mismatch_and_invalid_values(self):
+        for config in ({"user_name": "other"}, {"user_name": ""},
+                       {"user_name": "x" * 101}, {"user_name": None}):
+            with self.subTest(config=config):
+                self.assertEqual(self.router.route(self.event, [
+                    action("display-name-reject", "channel.follow", config=config),
+                ]), [])
+
 
 class TwitchSubscriptionIdentityFilterTests(unittest.TestCase):
     def setUp(self):
