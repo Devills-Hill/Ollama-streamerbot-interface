@@ -1795,3 +1795,9 @@
 ## 2026-12-27 — Add typed dashboard filters for Twitch chat settings
 - The action editor now exposes tri-state filters for chat modes and bounded exact-duration filters, including non-moderator chat delay.
 - Added a dashboard regression checking the typed editor controls. Tests added, not executed.
+
+
+## 2026-12-27 — Enrich native Twitch AutoMod decision context
+- AutoMod hold/update actions now expose validated message IDs, held timestamps, message text and explicit decision aliases in addition to category, level and status.
+- Malformed identifiers, timestamps, NUL-containing message text and unknown statuses are omitted.
+- Added focused mapping and malformed-payload regression tests. Tests added, not executed.
