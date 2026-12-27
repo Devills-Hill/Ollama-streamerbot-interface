@@ -5334,7 +5334,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before poll termination.")
-        return self._get_native_twitch_helix_client().end_poll(broadcaster_id, poll_id, token)
+        self._assert_native_twitch_mutation_session(adapter, "poll termination")
+        result = self._get_native_twitch_helix_client().end_poll(broadcaster_id, poll_id, token)
+        self._assert_native_twitch_mutation_session(adapter, "poll termination", after_request=True)
+        return result
 
 
     def create_twitch_poll(self, broadcaster_id: str, title: str, choices: list[str], duration_seconds: int) -> dict[str, Any]:
@@ -5355,9 +5358,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The broadcaster access token is unavailable.")
         if not self._active_provider_adapter_is_current(adapter):
             raise PermissionError("The active Twitch session changed before poll creation.")
-        return self._get_native_twitch_helix_client().create_poll(
+        self._assert_native_twitch_mutation_session(adapter, "poll creation")
+        result = self._get_native_twitch_helix_client().create_poll(
             broadcaster_id, title, choices, duration_seconds, token
         )
+        self._assert_native_twitch_mutation_session(adapter, "poll creation", after_request=True)
+        return result
 
 
 

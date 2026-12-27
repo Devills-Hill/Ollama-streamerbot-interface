@@ -911,3 +911,7 @@
 
 ## 2026-12-27 — Revalidate native Twitch mutation sessions after Helix calls
 - Added a shared runtime interlock that checks the broadcaster adapter both before and after mutations. Prediction lifecycle, branded-content/classification, title/category/language/tags, clip and stream-marker operations now report an explicit unknown outcome if the active session is replaced while Helix is in flight. Added a focused channel-language regression; tests added, not executed.
+
+
+## 2026-12-27 — Revalidate poll mutation sessions after Helix calls
+- Poll creation and termination now re-check the active broadcaster adapter immediately before dispatch and after Helix returns. If the Twitch session is replaced during the request, the runtime marks the acknowledgement outcome unknown instead of reporting stale-session success. Tests not executed.
