@@ -3847,12 +3847,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(409, {"error": "Native Twitch EventSub session is not active.", **result})
                 elif result.get("reason") == "recovery_unavailable":
                     self.send_json(503, {"error": "Provider-history recovery is unavailable.", **result})
-                elif result.get("reason") == "no_recoverable_overflow":
+                elif result.get("reason") in {"no_recoverable_overflow", "recovery_window_unavailable"}:
                     self.send_json(409, {"recovery": result})
                 else:
                     append_audit_event("twitch_eventsub_overflow_redemptions_recovered", {
                         "checked": min(1000, max(0, int(result.get("checked", 0)))),
                         "recovered": min(1000, max(0, int(result.get("recovered", 0)))),
+                        "outside_recovery_window": min(1000, max(0, int(result.get("outside_recovery_window", 0)))),
                     })
                     self.send_json(200, {"recovery": result})
                 return
