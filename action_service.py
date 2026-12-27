@@ -3774,7 +3774,10 @@ class NativeActionService:
                     or not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
                     or (status is not None and status not in ("UNFULFILLED", "FULFILLED", "CANCELED"))
                     or type(first) is not int or not 1 <= first <= 50
-                    or (after is not None and (not isinstance(after, str) or not after or len(after) > 512))
+                    or (after is not None and (
+                        not isinstance(after, str) or not after or len(after) > 512
+                        or not after.isascii()
+                        or any(ord(char) < 33 or ord(char) > 126 for char in after)))
                     or not isinstance(base, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", base)
                     or (config.get("redemption_id") is not None and (
                         not isinstance(config.get("redemption_id"), str)
@@ -3803,7 +3806,11 @@ class NativeActionService:
                     or any(not isinstance(item, dict) for item in page["redemptions"])
                     or (page.get("next_cursor") is not None
                         and (not isinstance(page.get("next_cursor"), str)
-                             or len(page["next_cursor"]) > 512))):
+                             or not page["next_cursor"]
+                             or len(page["next_cursor"]) > 512
+                             or not page["next_cursor"].isascii()
+                             or any(ord(char) < 33 or ord(char) > 126
+                                    for char in page["next_cursor"])))):
                 return StepExecutionOutcome("Twitch returned an invalid redemption page.")
             redemptions = page["redemptions"]
             exact_lookup = redemption_id is not None
