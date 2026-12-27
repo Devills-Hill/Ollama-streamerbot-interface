@@ -6895,5 +6895,5 @@ Export integrity detail: the assessment lookup now validates the complete recove
 
 ## 2026-12-27 — Required chat recovery shutdown claim release
 - Fixed the required-chat recovery worker to raise the shutdown sentinel when stop is observed after provider reconciliation returns. Its existing shutdown handler now releases the claimed single-flight slot as `stopped` rather than silently returning with diagnostics stuck at `running`.
-- Tests not executed in this connector-only session.
+- Added a regression for stop racing with a successful reconciliation; tests added but not executed in this connector-only session.
 
