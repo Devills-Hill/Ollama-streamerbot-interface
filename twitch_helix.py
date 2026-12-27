@@ -124,8 +124,9 @@ class TwitchChannelInfo:
                 for ch in value
             ):
                 raise ValueError("Twitch channel information contains an invalid field.")
-        if not self.broadcaster_id:
-            raise ValueError("Twitch channel identity is missing.")
+        if (re.fullmatch(r"[0-9]{1,32}", self.broadcaster_id) is None
+                or not self.broadcaster_name):
+            raise ValueError("Twitch channel identity is incomplete or malformed.")
         if (self.game_id and re.fullmatch(r"[0-9]{1,32}", self.game_id) is None):
             raise ValueError("Twitch channel category ID is invalid.")
         if bool(self.game_id) != bool(self.game_name):
@@ -362,7 +363,8 @@ class TwitchHelixClient:
                 label_id = label.get("id")
                 label_name = label.get("name", "")
                 if (not isinstance(label_name, str) or len(label_name) > 128
-                        or any(ord(ch) < 32 or ord(ch) == 127 for ch in label_name)):
+                        or any(ord(ch) < 32 or ord(ch) == 127 or 0xD800 <= ord(ch) <= 0xDFFF
+                               for ch in label_name)):
                     raise TwitchHelixRequestError("Twitch channel lookup returned invalid classification metadata.")
             else:
                 raise TwitchHelixRequestError("Twitch channel lookup returned invalid classification metadata.")
