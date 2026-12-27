@@ -2112,10 +2112,11 @@ class NativeTwitchProviderAdapter:
                 raise ConnectionError("Twitch redemption record is malformed.")
             redemption_id = item.get("id")
             reward = item.get("reward")
-            user = item.get("user")
-            user_id = user.get("id") if isinstance(user, dict) else None
-            user_name = user.get("display_name") if isinstance(user, dict) else None
-            user_login = user.get("login") if isinstance(user, dict) else None
+            # Helix redemption records expose these identity fields at
+            # the top level (unlike the nested EventSub payload shape).
+            user_id = item.get("user_id")
+            user_name = item.get("user_name")
+            user_login = item.get("user_login")
             user_input = item.get("user_input", "")
             redeemed_at = item.get("redeemed_at")
             try:
@@ -2133,7 +2134,7 @@ class NativeTwitchProviderAdapter:
             if (not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
                     or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                     or redemption_id in seen or not isinstance(reward, dict)
-                    or reward.get("id") != reward_id or not isinstance(user, dict)
+                    or reward.get("id") != reward_id
                     or not isinstance(user_id, str) or not user_id.isdigit() or len(user_id) > 64
                     or not isinstance(user_name, str) or len(user_name) > 80
                     or not isinstance(user_login, str) or len(user_login) > 80
