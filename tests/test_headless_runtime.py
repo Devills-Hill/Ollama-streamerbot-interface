@@ -1587,6 +1587,7 @@ class HeadlessRuntimeTests(unittest.TestCase):
             self.assertEqual([call.args[0].channel_id for call in dispatch.call_args_list],
                              ["channel-1", "channel-1"])
             self.assertEqual(dispatch.call_args_list[0].args[0].data["stream_id"], "stream-1")
+            self.assertEqual(dispatch.call_args_list[0].kwargs["generation"], generation + 1)
         self.assertEqual(runtime.stream_state, "offline")
         self.assertEqual(runtime.stream_state_source, "native_twitch_event")
         self.assertFalse(runtime.stream_live.is_set())

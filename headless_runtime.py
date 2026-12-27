@@ -4940,6 +4940,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                             data=dict(data.get("stream") or {}),
                         ),
                         safety_check=lambda: self._native_offline_action_safety_check(offline_generation),
+                        generation=offline_generation,
                     )
                 except (TypeError, ValueError, PermissionError) as exc:
                     self._log(f"Native stream-offline action dispatch was blocked: {type(exc).__name__}.")
