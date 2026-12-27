@@ -6154,3 +6154,42 @@ class TwitchChannelUpdateScopeRegressionTests(unittest.TestCase):
     def test_channel_update_accepts_valid_scoped_update(self):
         trigger = {"type": "channel.update", "config": {"title_contains": "current"}}
         self.assertTrue(matches_trigger(trigger, self._event()))
+
+
+class TwitchRewardRedemptionPayloadValidationRegressionTests(unittest.TestCase):
+    def _event(self, trigger_type="channel.reward_redemption", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "user_id": "200",
+            "user_login": "viewer", "user_name": "Viewer", "id": "redemption-1",
+            "redemption_id": "redemption-1", "status": "unfulfilled", "user_input": "hello",
+            "reward": {"id": "reward-1", "title": "VIP", "cost": 1000, "prompt": "Say hello"}}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=trigger_type,
+            channel_id=channel_id, data=payload)
+
+    def test_redemption_requires_matching_broadcaster_channel(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(), channel_id="999"))
+
+    def test_redemption_requires_user_identity(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"user_id": None})))
+
+    def test_redemption_rejects_missing_reward_definition(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"reward": None})))
+
+    def test_redemption_rejects_invalid_cost_and_status(self):
+        trigger = {"type": "channel.reward_redemption", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={
+            "reward": {"id": "reward-1", "title": "VIP", "cost": True},
+            "status": "pending"})))
+
+    def test_redemption_update_requires_update_event_name(self):
+        trigger = {"type": "channel.reward_redemption_update", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event()))
+
+    def test_redemption_accepts_valid_update(self):
+        trigger = {"type": "channel.reward_redemption_update", "config": {"status": "unfulfilled"}}
+        self.assertTrue(matches_trigger(trigger, self._event(
+            "channel.reward_redemption_update")))
