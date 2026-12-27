@@ -3383,6 +3383,9 @@ class TwitchChatModeActionTests(unittest.TestCase):
                 self.assertTrue(delay({"enabled": True, "duration": 6}, context, threading.Event()).has_result)
                 self.assertEqual(calls[4][2:5], ("non_moderator_delay", True, 6))
                 self.assertFalse(delay({"enabled": True, "duration": 3}, context, threading.Event()).has_result)
+                shield = service.executors.get("twitch.shield_mode.set")
+                self.assertTrue(shield({"enabled": True}, context, threading.Event()).has_result)
+                self.assertEqual(calls[5][2:5], ("shield_mode", True, 0))
             finally:
                 service.shutdown()
 
