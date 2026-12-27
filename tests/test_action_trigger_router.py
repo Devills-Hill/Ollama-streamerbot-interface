@@ -4723,3 +4723,30 @@ class TwitchWarningFilterRegressionTests(unittest.TestCase):
         )
         self.assertTrue(router._matches({"type": "channel.warning", "enabled": True,
             "config": {"message_contains": "please"}}, event))
+
+
+class TwitchSuspiciousUserMessageCompatibilityTests(unittest.TestCase):
+    def _route(self, message):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.message", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="suspicious-message-compat",
+            data={"user_id": "200", "user_login": "viewer",
+                  "low_trust_status": "active_monitoring", "message": message})
+        return NativeActionTriggerRouter().route(event, [action("match",
+            "channel.suspicious_user", config={"message_contains": "suspicious text"})])
+
+    def test_message_filter_accepts_nested_and_flat_normalized_text(self):
+        self.assertEqual(len(self._route({"text": "This is suspicious text"})), 1)
+        self.assertEqual(len(self._route("This is suspicious text")), 1)
+        self.assertEqual(len(self._route(None)), 0)
+
+    def test_message_filter_accepts_legacy_text_fields(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.suspicious_user.message", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="suspicious-message-legacy",
+            data={"user_id": "200", "user_login": "viewer",
+                  "low_trust_status": "active_monitoring", "text": "Suspicious text"})
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, [action("match",
+            "channel.suspicious_user", config={"message_contains": "suspicious text"})])), 1)
