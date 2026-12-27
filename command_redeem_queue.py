@@ -7,6 +7,7 @@ field is not assumed to be one. This module is safe to exercise independently.
 from __future__ import annotations
 
 import copy
+import math
 import queue
 import threading
 from dataclasses import dataclass
@@ -18,6 +19,13 @@ class DispatchEnvelope:
     provider_event_id: str
     profile: dict[str, Any]
     context: dict[str, Any]
+
+
+def _bounded_timeout(timeout: float) -> float:
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+            or timeout < 0 or (isinstance(timeout, float) and not math.isfinite(timeout))):
+        raise ValueError("timeout must be a finite non-negative number.")
+    return float(min(timeout, threading.TIMEOUT_MAX))
 
 
 class BoundedDispatchQueue:
@@ -115,8 +123,9 @@ class BoundedDispatchQueue:
         """Process one item on a worker thread; handler failures do not kill the worker."""
         if not callable(handler):
             raise ValueError("handler must be callable.")
+        timeout = _bounded_timeout(timeout)
         try:
-            envelope = self._queue.get(timeout=max(0.0, timeout))
+            envelope = self._queue.get(timeout=timeout)
         except queue.Empty:
             return False
         succeeded = False
@@ -141,8 +150,9 @@ class BoundedDispatchQueue:
         """Run one consumer callback and always acknowledge the queue task."""
         if not callable(processor):
             raise ValueError("processor must be callable.")
+        timeout = _bounded_timeout(timeout)
         try:
-            envelope = self._queue.get(timeout=max(0.0, timeout))
+            envelope = self._queue.get(timeout=timeout)
         except queue.Empty:
             return False, None
         try:
