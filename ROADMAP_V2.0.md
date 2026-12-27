@@ -1,3 +1,7 @@
+- 2026-12-27 — Chat sender dashboard parity
+- Dashboard chat.send/chat.reply editor now applies Twitch's 500-character limit consistently. Added UI regression assertions for bot/broadcaster selection and explicit fallback controls, and aligned the stale platform assertion with the currently exposed Twitch-only sender UI.
+- Tests adjusted but not executed.
+
 - 2026-12-27 — Native chat sub-action schema parity
 - Strictly validate chat.send/chat.reply platform, Twitch message length, sender-account and explicit fallback booleans, and reject unsupported fields. Persist normalized defaults so runtime sender selection receives a complete validated configuration. Threaded reply sub-actions are restricted to Twitch.
 - Added/extended focused schema regression cases; tests not executed.
