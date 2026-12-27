@@ -1,3 +1,8 @@
+## 2026-12-27 — Extend Twitch AutoMod message filters
+
+- Native AutoMod hold/decision triggers now support case-insensitive exact-message, prefix and suffix filters alongside contains matching. Text filters are bounded and fail closed for missing or malformed message text.
+- Added focused trigger-router regressions for positive matching, mismatches and invalid filter values. Tests added, not executed.
+
 - 2026-12-27 — Correct Twitch Guest Star beta contract and add settings events
 - Matched the current Twitch EventSub reference: the four documented Guest Star subscriptions use `beta`; the broadcaster OAuth grant requests `channel:read:guest_star` and is used with the broadcaster as `moderator_user_id`. Settings-update events are subscribed, validated and filterable. Added strict slot-count, boolean and layout validation.
 - Added focused regression coverage; tests not executed.
