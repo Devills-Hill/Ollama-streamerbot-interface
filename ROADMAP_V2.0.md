@@ -509,3 +509,6 @@
 
 ## 2026-12-27 — Add contribution-aware Twitch Hype Train Actions
 - Hype Train Actions can now match a top contributor by user ID, contribution kind, and minimum contribution total. All configured conditions must match one contribution; malformed filters or absent contribution data fail closed. Added focused regression tests; tests added, not executed.
+
+## 2026-12-27 — Enable configured Twitch ad-break Action filters
+- Corrected the native Action trigger configuration allowlist so the already-implemented ad-break duration bounds and automatic/manual selector can reach their matching logic. Existing focused tests cover matching, mismatches and malformed ranges; tests remain unexecuted.

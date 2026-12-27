@@ -307,7 +307,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.follow":
             allowed = common_keys | {"user_id", "user_login"}
         elif trigger.get("type") == "channel.ad_break.begin":
-            allowed = common_keys
+            allowed = common_keys | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
         elif trigger.get("type", "").startswith("obs."):
             allowed = {"connection_id"}
             if trigger.get("type") == "obs.scene.changed":
