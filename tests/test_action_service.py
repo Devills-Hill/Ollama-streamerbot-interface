@@ -3228,10 +3228,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                twitch_content_classification_labels_update=lambda bid, labels: {
-                    "confirmed": False, "broadcaster_id": "999",
-                    "outcome_unknown": True, "content_classification_labels": [],
-                },
+                twitch_content_classification_labels_update=lambda bid, labels: True,
             )
             try:
                 context = ExecutionContext(
@@ -3249,6 +3246,32 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_content_classification_update_requires_explicit_transport_acknowledgement(self):
+        from action_execution import ExecutionContext
+        for acknowledgement in (None, False, {}, {"confirmed": True}):
+            with self.subTest(acknowledgement=acknowledgement):
+                with tempfile.TemporaryDirectory() as directory:
+                    service = NativeActionService(
+                        ActionDefinitionStore(Path(directory) / "actions.json"),
+                        ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                        twitch_content_classification_labels_update=lambda *args, value=acknowledgement: value,
+                    )
+                    try:
+                        context = ExecutionContext(
+                            arguments={"channel_id": "123"},
+                            metadata={"_native_action_safety_check": lambda: True},
+                        )
+                        outcome = service.executors.get("twitch.channel.set_content_classification_labels")(
+                            {"labels": {"Profanity": True}}, context, threading.Event(),
+                        )
+                        self.assertTrue(outcome.has_result)
+                        self.assertFalse(outcome.result["confirmed"])
+                        self.assertTrue(outcome.result["outcome_unknown"])
+                        self.assertFalse(context.lookup("twitchContentClassificationLabelsUpdated").value)
+                        self.assertTrue(context.lookup("twitchContentClassificationLabelsOutcomeUnknown").value)
+                    finally:
+                        service.shutdown()
+
     def test_twitch_content_classification_labels_action_publishes_confirmation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
@@ -3257,11 +3280,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                twitch_content_classification_labels_update=lambda bid, states: calls.append((bid, states)) or {
-                    "content_classification_labels": [
-                        {"id": key, "is_enabled": value} for key, value in states.items()
-                    ]
-                },
+                twitch_content_classification_labels_update=lambda bid, states: calls.append((bid, states)) or True,
             )
             try:
                 context = ExecutionContext(
@@ -3274,6 +3293,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 self.assertTrue(outcome.has_result)
                 self.assertTrue(outcome.result["confirmed"])
                 self.assertEqual(outcome.result["broadcaster_id"], "123")
+                self.assertFalse(outcome.result["outcome_unknown"])
                 self.assertEqual(calls, [("123", labels)])
                 self.assertTrue(context.variables.lookup("twitchContentClassificationLabelsUpdated").value)
                 self.assertFalse(context.variables.lookup("twitchContentClassificationLabelsOutcomeUnknown").value)
