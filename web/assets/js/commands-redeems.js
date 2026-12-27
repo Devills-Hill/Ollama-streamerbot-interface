@@ -892,15 +892,11 @@ async function importProfileBackup(file){
  if(invalid){status("Import failed: every profile must have a supported kind, identity and display name.");return;}
  if(!confirm("Import "+drafts.length+" profile(s) as disabled drafts? Existing profiles with matching identities will be replaced. No Twitch rewards or Streamer.bot commands will be changed."))return;
  busy=true;const button=$("commands-redeems-import-profiles");if(button)button.disabled=true;
- let imported=0;
  try{
-  for(const source of drafts){
-   const profile={...source,enabled:false};
-   const result=await api("/api/v1/commands-redeems/profile/save",{method:"POST",body:JSON.stringify({profile,expected_revision:revision})});
-   revision=result.revision;profiles=result.profiles||profiles;imported++;
-  }
-  renderList();status("Imported "+imported+" disabled profile draft(s). Review each profile before enabling it.");
- }catch(error){status("Imported "+imported+" of "+drafts.length+" draft(s); remaining profiles were not imported. Refresh before retrying. "+error.message);}
+  const result=await api("/api/v1/commands-redeems/profile/import",{method:"POST",body:JSON.stringify({profiles:drafts.map(profile=>({...profile,enabled:false})),expected_revision:revision})});
+  revision=result.revision;profiles=result.profiles||profiles;renderList();
+  status("Imported "+drafts.length+" disabled profile draft(s) atomically. Review each profile before enabling it.");
+ }catch(error){status("Import was not applied; no profiles were changed. Refresh before retrying. "+error.message);}
  finally{busy=false;if(button)button.disabled=false;}
 }
 function init(){

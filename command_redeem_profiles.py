@@ -620,6 +620,36 @@ class ProfileStore:
             self._write(document)
             return document
 
+    def import_disabled(self, profiles: Any, expected_revision: Any) -> dict[str, Any]:
+        """Atomically merge a bounded set of imported profiles as disabled drafts."""
+        if not isinstance(profiles, list) or not profiles or len(profiles) > 500:
+            raise ValueError("Provide between 1 and 500 profiles to import.")
+        normalized = [validate_profile({**item, "enabled": False}) if isinstance(item, dict)
+                      else validate_profile(item) for item in profiles]
+        identities = [(item["kind"], item["id"].casefold()) for item in normalized]
+        if len(set(identities)) != len(identities):
+            raise ValueError("Import contains duplicate profile identities.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._guard():
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            existing = {(item["kind"], item["id"].casefold()): index
+                        for index, item in enumerate(document["profiles"])}
+            new_count = sum(identity not in existing for identity in identities)
+            if len(document["profiles"]) + new_count > MAX_PROFILES:
+                raise ValueError("The maximum number of command/redeem profiles would be exceeded.")
+            for identity, profile in zip(identities, normalized):
+                index = existing.get(identity)
+                if index is None:
+                    document["profiles"].append(profile)
+                else:
+                    document["profiles"][index] = profile
+            document["revision"] += 1
+            self._write(document)
+            return document
+
     def delete(self, kind: Any, profile_id: Any, expected_revision: Any) -> dict[str, Any]:
         if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
             raise ValueError("A valid profile kind and identity are required.")
