@@ -953,7 +953,9 @@ class NativeActionTriggerRouter:
                 minimum_contribution = config.get("minimum_contribution_total")
                 if "contribution_user_id" in config and not _is_twitch_user_id(user_id):
                     return False
-                if "contribution_type" in config and contribution_type not in {"bits", "subscription", "other"}:
+                if "contribution_type" in config and (
+                        not isinstance(contribution_type, str)
+                        or contribution_type not in {"bits", "subscription", "other"}):
                     return False
                 if "minimum_contribution_total" in config and (
                         isinstance(minimum_contribution, bool)
@@ -968,7 +970,7 @@ class NativeActionTriggerRouter:
                         and ("contribution_type" not in config or item.get("type") == contribution_type)
                         and ("minimum_contribution_total" not in config
                              or isinstance(total, int) and not isinstance(total, bool)
-                             and total >= minimum_contribution)
+                             and total >= 0 and total >= minimum_contribution)
                     )
                 if not any(contribution_matches(item) for item in contributions):
                     return False

@@ -1120,3 +1120,7 @@
 
 ## 2026-12-27 — Reject invalid poll and prediction counters
 - Poll aggregate votes and per-choice vote counts, plus prediction aggregate/per-outcome point and user counts, now reject negative event values even when configured thresholds are zero. Added regression tests for negative counters; execution pending.
+
+
+## 2026-12-27 — Harden Hype Train contribution filters
+- Contribution type configuration now validates string type before set membership, avoiding malformed unhashable values raising exceptions. Contribution totals must be nonnegative even when the configured minimum is zero. Added malformed, negative-total, and valid-match regression tests; execution pending.
