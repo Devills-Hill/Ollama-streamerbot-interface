@@ -6530,7 +6530,7 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
             broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
         )
         runtime.native_twitch_adapter = adapter
-        checks = iter([True, True, False])
+        checks = iter([True, False])
         runtime._active_provider_adapter_is_current = lambda candidate: next(checks)
         helix = SimpleNamespace(update_channel_language=Mock(return_value=True))
         runtime._get_native_twitch_helix_client = lambda: helix
