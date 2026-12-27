@@ -1079,6 +1079,16 @@ class HeadlessRuntimeTests(unittest.TestCase):
         sent = runtime._cancel_native_twitch_raid("channel-1", lambda: True)
         self.assertEqual(sent.status, "sent")
         adapter.cancel_raid.assert_called_once_with()
+
+        adapter.cancel_raid.reset_mock()
+        statuses = iter([
+            {"connected": True, "user_id": "channel-1", "scopes": ["channel:manage:raids"]},
+            {"connected": True, "user_id": "channel-1", "scopes": []},
+        ])
+        adapter.broadcaster_oauth.store.status = lambda: next(statuses)
+        denied = runtime._cancel_native_twitch_raid("channel-1", lambda: True)
+        self.assertEqual(denied.status, "permanent_failure")
+        adapter.cancel_raid.assert_not_called()
         runtime.native_action_service.shutdown()
 
 
