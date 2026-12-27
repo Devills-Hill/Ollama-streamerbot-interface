@@ -772,3 +772,4 @@
 ## 2026-12-27 — Complete Twitch chat-color OAuth and Action coverage
 - Corrected scope placement: `user:manage:chat_color` is requested by the dedicated moderator grant, remains optional, and is not mixed into broadcaster OAuth scopes. Added Action executor success, safety/identity rejection and ambiguous-outcome tests, plus OAuth scope assertions. Tests added, not executed.
 - Added a dashboard regression guard for the chat-color editor, named-color round trip and workflow palette entry.
+- Chat-color Actions now resolve the acting account from the connected, validated moderator OAuth session rather than requiring an event-supplied moderator ID; runtime checks reject malformed identities and missing scopes.

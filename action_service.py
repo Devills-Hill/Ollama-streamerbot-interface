@@ -787,21 +787,19 @@ class NativeActionService:
         def twitch_chat_color(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
             if cancellation.is_set() or not callable(self.twitch_chat_color_update):
                 return StepExecutionOutcome("Twitch chat color control is unavailable or execution was cancelled.")
-            moderator_id = context.arguments.snapshot().get("moderator_id")
             color = config.get("color")
             allowed = {"blue", "blue_violet", "cadet_blue", "chocolate", "coral", "dodger_blue",
                        "firebrick", "golden_rod", "green", "hot_pink", "orange_red", "red",
                        "sea_green", "spring_green", "yellow_green"}
             safety_check = context.metadata.get("_native_action_safety_check")
-            if (not isinstance(moderator_id, str) or not moderator_id.strip()
-                    or not isinstance(color, str) or color not in allowed or set(config) != {"color"}
+            if (not isinstance(color, str) or color not in allowed or set(config) != {"color"}
                     or not callable(safety_check) or not _safety_check_allows(safety_check)):
-                return StepExecutionOutcome("Chat color or moderator authorization is invalid.")
+                return StepExecutionOutcome("Chat color or runtime authorization is invalid.")
             final_safety_check = execution_safety_check(context, cancellation, safety_check)
             try:
                 if not final_safety_check():
                     return StepExecutionOutcome("Runtime safety interlocks no longer permit chat color changes.")
-                result = self.twitch_chat_color_update(moderator_id, color, final_safety_check)
+                result = self.twitch_chat_color_update(color, final_safety_check)
             except BaseException as exc:
                 return StepExecutionOutcome(f"Twitch chat color outcome is unknown ({type(exc).__name__}); do not retry automatically.")
             if not isinstance(result, DeliveryResult) or result.status != "sent":

@@ -2461,7 +2461,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         return adapter.set_chat_mode(mode, enabled, duration)
 
     def _set_native_twitch_chat_color(
-        self, moderator_id: str, color: str, final_safety_check: Callable[[], bool],
+        self, color: str, final_safety_check: Callable[[], bool],
     ) -> DeliveryResult:
         """Set the connected moderator account's own Twitch chat username color."""
         adapter = self.native_twitch_adapter
@@ -2472,9 +2472,13 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             status = oauth.store.status() if oauth is not None else None
         except Exception:
             status = None
-        if not isinstance(status, dict) or status.get("connected") is not True or status.get("user_id") != moderator_id:
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Chat color moderator does not match the connected moderator authorization.")
-        if "user:manage:chat_color" not in status.get("scopes", []):
+        moderator_id = status.get("user_id") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or not isinstance(moderator_id, str) or not moderator_id.isascii()
+                or not moderator_id.isdecimal() or not 1 <= len(moderator_id) <= 32):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Connected moderator identity is unavailable or invalid.")
+        scopes = status.get("scopes")
+        if not isinstance(scopes, list) or "user:manage:chat_color" not in scopes:
             return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch chat color requires user:manage:chat_color authorization.")
         try:
             if final_safety_check() is not True or emergency_stop_active(self.data_dir):

@@ -4292,7 +4292,7 @@ class TwitchAutoModAndBlockedTermActionServiceTests(unittest.TestCase):
 
 
 class TwitchChatColorActionTests(unittest.TestCase):
-    def test_chat_color_action_dispatches_only_with_moderator_identity_and_live_safety(self):
+    def test_chat_color_action_dispatches_with_live_safety_without_trigger_identity(self):
         from action_execution import ExecutionContext
         from provider_contracts import DeliveryResult
         with tempfile.TemporaryDirectory() as directory:
@@ -4304,26 +4304,22 @@ class TwitchChatColorActionTests(unittest.TestCase):
             )
             try:
                 context = ExecutionContext(
-                    arguments={"moderator_id": "2002"},
+                    arguments={},
                     metadata={"_native_action_safety_check": lambda: True},
                 )
                 executor = service.executors.get("twitch.chat.color.set")
                 result = executor({"color": "hot_pink"}, context, threading.Event())
                 self.assertTrue(result.has_result)
-                self.assertEqual(calls[0][:2], ("2002", "hot_pink"))
-                self.assertTrue(calls[0][2]())
+                self.assertEqual(calls[0][0], "hot_pink")
+                self.assertTrue(calls[0][1]())
                 self.assertEqual(result.result["operation"], "chat_color")
                 self.assertEqual(result.result["color"], "hot_pink")
 
                 denied = ExecutionContext(
-                    arguments={"moderator_id": "2002"},
+                    arguments={},
                     metadata={"_native_action_safety_check": lambda: False},
                 )
                 self.assertFalse(executor({"color": "blue"}, denied, threading.Event()).has_result)
-                missing_identity = ExecutionContext(
-                    arguments={}, metadata={"_native_action_safety_check": lambda: True},
-                )
-                self.assertFalse(executor({"color": "blue"}, missing_identity, threading.Event()).has_result)
                 self.assertFalse(executor({"color": "#ffffff"}, context, threading.Event()).has_result)
                 self.assertEqual(len(calls), 1)
             finally:
