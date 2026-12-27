@@ -1,3 +1,7 @@
+- 2026-12-27 — Twitch reply identity hardening
+- Native chat.reply now requires a numeric Twitch broadcaster/channel ID and a bounded printable-ASCII parent message ID. This rejects malformed or control-character parent identifiers before provider delivery. Added malformed-channel and malformed-parent regressions.
+- Tests added but not executed.
+
 - Stream lifecycle test alignment — use numeric Twitch broadcaster IDs and assert that an offline event cannot satisfy an online-only stream ID filter.
 - Tests adjusted but not executed.
 
