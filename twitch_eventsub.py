@@ -48,6 +48,8 @@ POLL_EVENT_TYPES = {"channel.poll.begin", "channel.poll.progress", "channel.poll
 POLL_EVENT_VERSION = "1"
 PREDICTION_EVENT_TYPES = {"channel.prediction.begin", "channel.prediction.progress", "channel.prediction.lock", "channel.prediction.end"}
 PREDICTION_EVENT_VERSION = "1"
+GOAL_EVENT_TYPES = {"channel.goal.begin", "channel.goal.progress", "channel.goal.end"}
+GOAL_EVENT_VERSION = "1"
 
 AUTOMOD_MESSAGE_HOLD_TYPE = "automod.message.hold"
 AUTOMOD_MESSAGE_UPDATE_TYPE = "automod.message.update"
@@ -686,6 +688,40 @@ def normalize_hype_train_notification(frame: dict[str, Any], *, broadcaster_user
     return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
         channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
         occurred_at=started_at, delivery_id=delivery_id, data=data)
+
+
+def normalize_goal_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification" or event_type not in GOAL_EVENT_TYPES
+            or metadata.get("subscription_version") != GOAL_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported goal event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "goal event")
+    if not _safe_twitch_user_id(broadcaster_user_id) or event.get("broadcaster_user_id") != broadcaster_user_id:
+        raise TwitchEventSubError("EventSub goal notification is for a different broadcaster.")
+    goal_id, goal_type = event.get("id"), event.get("type")
+    description = event.get("description", "")
+    if (not _safe_eventsub_text(goal_id, maximum=256)
+            or not _safe_eventsub_text(goal_type, maximum=128)
+            or not isinstance(description, str) or len(description) > 500):
+        raise TwitchEventSubError("EventSub goal identity or description is invalid.")
+    current, target = event.get("current_amount"), event.get("target_amount")
+    if (isinstance(current, bool) or not isinstance(current, int) or not 0 <= current <= 1000000000
+            or isinstance(target, bool) or not isinstance(target, int) or not 1 <= target <= 1000000000):
+        raise TwitchEventSubError("EventSub goal amounts are invalid.")
+    data = {"broadcaster_user_id": broadcaster_user_id, "id": goal_id, "type": goal_type,
+            "description": description, "current_amount": current, "target_amount": target}
+    data["started_at"] = _validated_eventsub_timestamp(event.get("started_at"), "goal started_at")
+    if event_type == "channel.goal.end":
+        data["ended_at"] = _validated_eventsub_timestamp(event.get("ended_at"), "goal ended_at")
+    occurred_at = data.get("ended_at", data["started_at"])
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id, actor_id=None,
+        occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
 def normalize_prediction_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -1853,6 +1889,15 @@ class TwitchEventSubSubscriptionClient:
         results = {}
         for event_type in sorted(HYPE_TRAIN_EVENT_TYPES):
             body = {"type": event_type, "version": HYPE_TRAIN_EVENT_VERSION, "condition": {"broadcaster_user_id": broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}}
+            results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
+        return results
+
+    def subscribe_goals(self, *, broadcaster_user_id: str, session_id: str) -> dict[str, dict[str, str]]:
+        results = {}
+        for event_type in sorted(GOAL_EVENT_TYPES):
+            body = {"type": event_type, "version": GOAL_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": broadcaster_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
@@ -3035,6 +3080,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_poll_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in PREDICTION_EVENT_TYPES:
                 event = normalize_prediction_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in GOAL_EVENT_TYPES:
+                event = normalize_goal_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif isinstance(subscription_type, str) and subscription_type in SUBSCRIPTION_EVENT_TYPES:
                 event = normalize_subscription_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == REWARD_REDEMPTION_TYPE:
@@ -3602,6 +3649,14 @@ class TwitchEventSubWebSocketClient:
             if self._stop.is_set():
                 return result
             self._subscribe_optional(
+                "goals", getattr(self.broadcaster_subscription_client, "subscribe_goals", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": GOAL_EVENT_VERSION, "condition": {"broadcaster_user_id": self.broadcaster_user_id}, "transport": {"method": "websocket", "session_id": session_id}} for kind in sorted(GOAL_EVENT_TYPES)],
+                expected_session_generation=session_generation, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
                 "ad_breaks",
                 getattr(self.broadcaster_subscription_client, "subscribe_ad_break_begin", None),
                 result, reconciliation_client=self.broadcaster_subscription_client,
@@ -3629,7 +3684,7 @@ class TwitchEventSubWebSocketClient:
 
     def _publish_broadcaster_subscription_health(self, session_id, session_generation):
         """Publish aggregate health only while the originating session owns it."""
-        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions")
+        families = ("reward_redemptions", "channel_subscriptions", "ad_breaks", "moderation", "cheers", "hype_train", "polls", "predictions", "goals")
         with self._status_lock:
             if (session_id != self._session_id
                     or session_generation != self._session_generation
