@@ -935,3 +935,7 @@
 
 ## 2026-12-27 — Standardize channel-category mutation fencing
 - Routed the channel-category Helix update through a shared pre/post-dispatch helper. The access token is now obtained within the fenced dispatch, and session replacement during the request is reported as an unknown outcome. Tests not executed.
+
+
+## 2026-12-27 — Consolidate broadcast metadata and capture mutation dispatch
+- Channel title, language, tags, clip creation and stream-marker creation now share the Helix pre/post session-fencing helper, reducing divergent mutation handling while preserving operation-specific results. Tests not executed.
