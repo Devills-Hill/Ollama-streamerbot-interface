@@ -1,3 +1,6 @@
+## 2026-12-27 — Preserve redemption idempotency with nullable aliases
+- Fixed `points.spend` identity selection so a null canonical `redemptionId` does not mask a valid `redemption_id` alias. Conflicting non-null aliases remain rejected; snake-case-only integrations now retain the same deterministic idempotency protection. Added a replay regression; tests not executed in this session.
+
 ## 2026-12-27 — Bind Twitch redemption debits to the Twitch ledger
 - Hardened redemption-triggered `points.spend` so a Twitch redemption identity can only create an idempotency operation against the Twitch points platform. A mismatched platform now fails closed before touching any balance, preventing a configuration mismatch from splitting one redemption across platform ledgers. Added a focused regression; not executed in this session.
 
