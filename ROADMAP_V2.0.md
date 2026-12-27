@@ -2219,3 +2219,8 @@
 ## 2026-12-27 — Preserve JSON null during nested path updates
 - Core Set Object Path now distinguishes a missing object key from an existing key whose value is JSON null. Missing parents may still be created, while attempting to descend through null fails without overwriting source data.
 - Added an engine-level regression for the null-parent case. Test added, not executed.
+
+
+## 2026-12-27 — Require ASCII array indexes in Core JSON paths
+- Core JSON Get, Set and Delete Path now accept only canonical ASCII decimal array indexes. Unicode decimal lookalikes no longer resolve as array positions, keeping path syntax predictable across dashboard input and serialized workflows.
+- Added an engine regression covering read, update and delete behavior for a non-ASCII numeral. Test added, not executed.
