@@ -6958,6 +6958,12 @@ void initialiseDashboardAccess();
       row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Output variable prefix"),output,
        make("p","Leave broadcaster ID blank to use the channel context supplied by the triggering event. Output fields are grouped under the selected variable prefix."));
       readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),variable_name:output.value.trim()||defaults[step.type]});
+
+     }else if(step.type==="twitch.channel.set_category"){
+      const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.placeholder="Optional broadcaster ID";
+      const game=make("input");game.maxLength=100;game.value=step.config.game||"";game.placeholder="Exact Twitch category name or canonical game ID";
+      row.append(make("label","Broadcaster ID (optional)"),broadcaster,make("label","Category name or game ID"),game,make("p","Category names require one exact case-insensitive match. Missing or ambiguous names are rejected. Requires channel:manage:broadcast; verify Twitch before retrying an ambiguous outcome."));
+      readStepConfig=()=>({...(/^[0-9]+$/.test(broadcaster.value.trim())?{broadcaster_id:broadcaster.value.trim()}:{}),game:game.value.trim()});
      }else if(step.type==="twitch.channel.set_title"){
       const broadcaster=make("input");broadcaster.maxLength=32;broadcaster.value=step.config.broadcaster_id||"";broadcaster.inputMode="numeric";broadcaster.pattern="[0-9]*";broadcaster.placeholder="Optional broadcaster ID";
       const title=make("input");title.maxLength=140;title.value=step.config.title||"";title.placeholder="New channel title";
