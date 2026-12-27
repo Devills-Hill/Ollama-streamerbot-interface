@@ -1727,3 +1727,8 @@
 ## 2026-12-27 — Subscription and gift action variables
 - Expanded the subscription trigger execution context with normalized subtype, gift status, numeric subscription tier, and validated separate gifter identity when supplied by Twitch. Gift-batch events retain gifter-as-actor semantics and expose gift counts/anonymous status without inventing a recipient.
 - Added focused router regressions for gifted subscribe and gift-batch variable publication. Tests added, not executed.
+
+
+## 2026-12-27 — Enrich Twitch resubscription and end-event variables
+- Resubscription-message triggers now expose bounded, validated Twitch emote ranges (ID, inclusive offsets and matched text) without passing through malformed entries. Subscription-end triggers explicitly expose `subscriptionEnded=True` alongside `isSubscribed=False`.
+- Added focused router regressions for valid/invalid emote ranges and end-state variables. Tests added, not executed.
