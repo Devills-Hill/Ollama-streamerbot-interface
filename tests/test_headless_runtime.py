@@ -1045,6 +1045,19 @@ class HeadlessRuntimeTests(unittest.TestCase):
         )
         self.assertEqual(sent.status, "sent")
         adapter.create_raid.assert_called_once_with("target-1")
+
+        # A grant revoked after the initial check must be caught at dispatch.
+        adapter.create_raid.reset_mock()
+        statuses = iter([
+            {"connected": True, "user_id": "channel-1", "scopes": ["channel:manage:raids"]},
+            {"connected": False, "user_id": "channel-1", "scopes": ["channel:manage:raids"]},
+        ])
+        adapter.broadcaster_oauth.store.status = lambda: next(statuses)
+        denied = runtime._create_native_twitch_raid(
+            "channel-1", "target-1", lambda: True,
+        )
+        self.assertEqual(denied.status, "permanent_failure")
+        adapter.create_raid.assert_not_called()
         runtime.native_action_service.shutdown()
 
     def test_native_twitch_raid_cancel_runtime_checks_identity_scope_and_safety(self):
