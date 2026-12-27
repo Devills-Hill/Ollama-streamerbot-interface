@@ -3851,9 +3851,11 @@ class NativeActionService:
             redemption_id = interpolate_template(config.get("redemption_id", ""), context.arguments, context.variables)
             desired = config.get("status")
             safety = context.metadata.get("_native_action_safety_check")
-            if (not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal()
-                    or not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 256
-                    or not isinstance(redemption_id, str) or not redemption_id.strip() or len(redemption_id) > 256
+            if (not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal() or len(bid) > 32
+                    or not isinstance(reward_id, str) or not reward_id or len(reward_id) > 256
+                    or not reward_id.isascii() or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
+                    or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 256
+                    or not redemption_id.isascii() or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                     or desired not in ("FULFILLED", "CANCELED")
                     or set(config) - {"reward_id", "redemption_id", "status"}
                     or not execution_safety_check(context, cancellation, safety)()):
@@ -3925,9 +3927,11 @@ class NativeActionService:
             redemption_id = interpolate_template(config.get("redemption_id", ""), context.arguments, context.variables)
             status = config.get("status")
             safety = context.metadata.get("_native_action_safety_check")
-            if (not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal()
-                    or not isinstance(reward_id, str) or not reward_id.strip() or len(reward_id) > 128
-                    or not isinstance(redemption_id, str) or not redemption_id.strip() or len(redemption_id) > 128
+            if (not isinstance(bid, str) or not bid.isascii() or not bid.isdecimal() or len(bid) > 32
+                    or not isinstance(reward_id, str) or not reward_id or len(reward_id) > 128
+                    or not reward_id.isascii() or any(ord(char) < 33 or ord(char) > 126 for char in reward_id)
+                    or not isinstance(redemption_id, str) or not redemption_id or len(redemption_id) > 128
+                    or not redemption_id.isascii() or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                     or status not in ("FULFILLED", "CANCELED")
                     or set(config) - {"reward_id", "redemption_id", "status"}
                     or not execution_safety_check(context, cancellation, safety)()):
