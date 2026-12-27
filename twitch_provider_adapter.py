@@ -16,7 +16,7 @@ from provider_contracts import (Capability, DeliveryResult, NormalizedEvent, Out
 from twitch_chat_sender import TwitchChatSender
 from twitch_eventsub import (TwitchEventSubSubscriptionClient, TwitchEventSubWebSocketClient,
                              STREAM_EVENT_TYPES, STREAM_ONLINE_TYPE, STREAM_OFFLINE_TYPE,
-                             AD_BREAK_BEGIN_TYPE, CHEER_EVENT_TYPE, HYPE_TRAIN_EVENT_TYPES, POLL_EVENT_TYPES, PREDICTION_EVENT_TYPES, GOAL_EVENT_TYPES, CHARITY_EVENT_TYPES, CHANNEL_UPDATE_TYPE, STREAM_MARKER_TYPE, SHOUTOUT_EVENT_TYPES, SHARED_CHAT_EVENT_TYPES, CHAT_SETTINGS_UPDATE_TYPE, MODERATOR_ROLE_EVENT_TYPES, VIP_EVENT_TYPES, SHIELD_MODE_EVENT_TYPES, SUSPICIOUS_USER_EVENT_TYPES, UNBAN_REQUEST_EVENT_TYPES, WARNING_EVENT_TYPES, CHAT_CLEAR_EVENT_TYPES)
+                             AD_BREAK_BEGIN_TYPE, CHEER_EVENT_TYPE, HYPE_TRAIN_EVENT_TYPES, POLL_EVENT_TYPES, PREDICTION_EVENT_TYPES, GOAL_EVENT_TYPES, CHARITY_EVENT_TYPES, CHANNEL_UPDATE_TYPE, STREAM_MARKER_TYPE, SHOUTOUT_EVENT_TYPES, SHARED_CHAT_EVENT_TYPES, CHAT_SETTINGS_UPDATE_TYPE, MODERATOR_ROLE_EVENT_TYPES, VIP_EVENT_TYPES, SHIELD_MODE_EVENT_TYPES, SUSPICIOUS_USER_EVENT_TYPES, UNBAN_REQUEST_EVENT_TYPES, WARNING_EVENT_TYPES, CHAT_CLEAR_EVENT_TYPES, CHAT_MESSAGE_DELETE_TYPE)
 from twitch_user_oauth import TwitchUserOAuthClient
 from twitch_credentials import read_twitch_credentials
 from twitch_moderation import TwitchModerationClient, MODERATION_SCOPE
@@ -162,6 +162,14 @@ def normalized_twitch_event_to_runtime(event: NormalizedEvent) -> dict:
                 "delivery_id": event.delivery_id,
                 "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
                     "channel_id": event.channel_id, "account_id": event.account_id}}}
+    if event.event_type == CHAT_MESSAGE_DELETE_TYPE:
+        data = dict(event.data)
+        if data.get("broadcaster_user_id") != event.channel_id or not isinstance(data.get("message_id"), str):
+            raise ValueError("Normalized Twitch message-delete event is incomplete.")
+        return {"timestamp": event.occurred_at, "source": "Twitch",
+            "type": "ChatMessageDeleted", "delivery_id": event.delivery_id,
+            "data": {**data, "meta": {"provider": "twitch", "delivery_id": event.delivery_id,
+                "channel_id": event.channel_id, "account_id": event.account_id}}}
     if event.event_type in CHAT_CLEAR_EVENT_TYPES:
         data = dict(event.data)
         if data.get("broadcaster_user_id") != event.channel_id:

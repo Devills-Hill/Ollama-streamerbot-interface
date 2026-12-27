@@ -61,6 +61,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.unban_request.resolve": {"channel.unban_request"},
     "channel.chat.clear": {"channel.chat.clear"},
     "channel.chat.clear_user_messages": {"channel.chat.clear"},
+    "channel.chat.message_delete": {"channel.chat.message_delete"},
     "channel.warning.send": {"channel.warning"},
     "channel.warning.acknowledge": {"channel.warning"},
     "channel.stream_marker": {"channel.stream_marker"},
@@ -228,6 +229,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.chat.message_delete":
+            allowed = common_keys | {"target_user_id", "target_user_login", "message_id"}
         elif trigger.get("type") == "channel.chat.clear":
             allowed = common_keys | {"event_types", "target_user_id", "target_user_login"}
         elif trigger.get("type") == "channel.warning":

@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch chat message deletion EventSub
+- Added strict v1 normalization for individual deleted messages, chat-user-scoped WebSocket subscription construction, runtime `ChatMessageDeleted` envelope, native Action trigger filters, and catalogue exposure. Optional subscription reconciliation/revocation/health and focused tests are being completed in this milestone.
+
 ## 2026-12-27 — Native Twitch chat-clear EventSub
 - Added strict v1 normalization for full-chat clears and per-user message clears, using the existing `user:read:chat` authorization model and bot/chat user condition. Added the WebSocket subscription builder, runtime `ChatCleared` / `ChatMessagesCleared` envelopes, native Action trigger filters and catalogue entry. Wired optional-session reconciliation, revocation recovery and aggregate health reporting using the existing `user:read:chat` chat identity. Added focused normalization, cross-channel rejection, subscription-condition and Action-routing tests; tests added, not executed.
 
