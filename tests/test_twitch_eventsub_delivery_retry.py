@@ -26,6 +26,58 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
         client._persist_connection_history = Mock()
         return client
 
+    def test_pending_rejections_survive_process_restart(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        event = {"subscription": {"type": "channel.follow"}, "event": {"user_id": "42"}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text(json.dumps({
+                "schema_version": 5, "transition_count": 0, "records": [],
+                "notification_metrics": {"admitted": 0, "rejected": 1,
+                                          "callback_errors": 0, "duplicates_suppressed": 0},
+                "delivery_fingerprints": [],
+                "pending_notification_admissions": [{
+                    "delivery_id": "delivery-restart", "event": event,
+                    "fingerprint": "d" * 64,
+                }],
+                "optional_recovery_history_archive": [],
+            }), encoding="utf-8")
+            client = object.__new__(TwitchEventSubWebSocketClient)
+            client._connection_history_path = path
+            client._notification_pending_admission_limit = 64
+            client._notification_persisted_deduplication_limit = 512
+            client._load_connection_history()
+            self.assertEqual(client._connection_history_storage_status, "healthy")
+            self.assertEqual(client._notification_pending_admissions["delivery-restart"],
+                             (event, "d" * 64))
+
+    def test_pending_recovery_rejects_oversized_or_duplicate_delivery_records(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        event = {"event": {"user_id": "42"}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            base = {
+                "schema_version": 5, "transition_count": 0, "records": [],
+                "notification_metrics": {}, "delivery_fingerprints": [],
+                "optional_recovery_history_archive": [],
+            }
+            base["pending_notification_admissions"] = [
+                {"delivery_id": "same", "event": event, "fingerprint": "e" * 64},
+                {"delivery_id": "same", "event": event, "fingerprint": "f" * 64},
+            ]
+            path.write_text(json.dumps(base), encoding="utf-8")
+            client = object.__new__(TwitchEventSubWebSocketClient)
+            client._connection_history_path = path
+            client._notification_pending_admission_limit = 64
+            client._notification_persisted_deduplication_limit = 512
+            client._load_connection_history()
+            self.assertEqual(client._connection_history_storage_status, "degraded")
+            self.assertEqual(client._notification_pending_admissions, OrderedDict())
+
     def test_explicit_rejection_retries_and_promotes_delivery_to_dedupe(self):
         event = Mock()
         attempts = []
