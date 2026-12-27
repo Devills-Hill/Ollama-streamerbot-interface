@@ -109,6 +109,7 @@ class NativeActionService:
         twitch_follow_age_lookup: Callable[..., Any] | None = None,
         twitch_channel_title_update: Callable[..., Any] | None = None,
         twitch_channel_category_update: Callable[..., Any] | None = None,
+        twitch_clip_create: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -180,6 +181,8 @@ class NativeActionService:
         self.twitch_channel_title_update = twitch_channel_title_update
         if twitch_channel_category_update is not None and not callable(twitch_channel_category_update): raise ValueError("Twitch channel category updater must be callable.")
         self.twitch_channel_category_update = twitch_channel_category_update
+        if twitch_clip_create is not None and not callable(twitch_clip_create): raise ValueError("Twitch clip creator must be callable.")
+        self.twitch_clip_create = twitch_clip_create
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -2306,6 +2309,32 @@ class NativeActionService:
             return StepExecutionOutcome(result=values, has_result=True)
 
 
+
+        def twitch_clip_create(config,context,cancellation):
+            context.variables.set("twitchClipCreated",False)
+            context.variables.set("twitchClipOutcomeUnknown",False)
+            if cancellation.is_set() or not callable(self.twitch_clip_create): return StepExecutionOutcome("Native Twitch clip creation is unavailable.")
+            safety=context.metadata.get("_native_action_safety_check")
+            if not execution_safety_check(context,cancellation,safety)(): return StepExecutionOutcome("Runtime safety interlocks do not permit Twitch clip creation.")
+            try:
+                bid=config.get("broadcaster_id")
+                if bid: bid=interpolate_template(bid,context.arguments,context.variables)
+                else:
+                    b=context.arguments.lookup("broadcaster_id"); c=context.arguments.lookup("channel_id"); bid=b.value if b.found else c.value if c.found else None
+                if not isinstance(bid,str) or not bid.isdigit() or len(bid)>32: raise ValueError("A configured Twitch broadcaster ID is required.")
+                result=self.twitch_clip_create(bid,config.get("has_delay",False))
+            except PermissionError: return StepExecutionOutcome("The broadcaster account is missing clips:edit.")
+            except ValueError as exc: return StepExecutionOutcome(str(exc))
+            except RuntimeError as exc:
+                unknown=getattr(exc,"outcome_unknown",False) is True
+                context.variables.set("twitchClipOutcomeUnknown",unknown)
+                if unknown: return StepExecutionOutcome("Clip creation outcome unknown. Check Twitch Clips before retrying.",result={"confirmed":False,"outcome_unknown":True},has_result=True)
+                return StepExecutionOutcome("Twitch rejected clip creation.")
+            context.variables.set("twitchClipCreated",True)
+            values={"confirmed":True,"broadcaster_id":bid}
+            if isinstance(result,dict): values.update(result)
+            return StepExecutionOutcome(result=values,has_result=True)
+
         def twitch_channel_set_category(config,context,cancellation):
             context.variables.set("twitchChannelCategoryUpdated",False)
             context.variables.set("twitchChannelCategoryOutcomeUnknown",False)
@@ -2435,6 +2464,7 @@ class NativeActionService:
             ("twitch.channel.info", twitch_channel_info),
             ("twitch.channel.set_title", twitch_channel_set_title),
             ("twitch.channel.set_category", twitch_channel_set_category),
+            ("twitch.clip.create", twitch_clip_create),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
