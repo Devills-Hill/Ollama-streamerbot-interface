@@ -3155,6 +3155,41 @@ class NativeOfflineSafeFlowControlTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_twitch_redemption_reconcile_rejects_ambiguous_or_invalid_exact_lookup(self):
+        from action_execution import ExecutionContext
+        invalid_pages = [
+            {"redemptions": [{
+                "id": "redemption-1", "reward_id": "reward-1", "status": "UNKNOWN",
+            }], "next_cursor": None},
+            {"redemptions": [{
+                "id": "redemption-1", "reward_id": "reward-1", "status": "UNFULFILLED",
+            }], "next_cursor": "unexpected-page"},
+        ]
+        for page in invalid_pages:
+            with self.subTest(page=page):
+                updates = []
+                with tempfile.TemporaryDirectory() as directory:
+                    service = NativeActionService(
+                        ActionDefinitionStore(Path(directory) / "actions.json"),
+                        ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                        twitch_redemptions_lookup=lambda *args, **kwargs: page,
+                        twitch_redemption_update=lambda *args: updates.append(args),
+                    )
+                    try:
+                        context = ExecutionContext(
+                            arguments={"channel_id": "123"},
+                            metadata={"_native_action_safety_check": lambda: True},
+                        )
+                        outcome = service.executors.get("twitch.channel_points.redemption.reconcile")(
+                            {"reward_id": "reward-1", "redemption_id": "redemption-1", "status": "FULFILLED"},
+                            context, threading.Event(),
+                        )
+                        self.assertFalse(outcome.has_result)
+                        self.assertEqual(updates, [])
+                        self.assertFalse(context.lookup("twitchRedemptionReconciled").value)
+                    finally:
+                        service.shutdown()
+
     def test_twitch_redemption_reconcile_rejects_mismatched_identity_without_mutation(self):
         from action_execution import ExecutionContext
         with tempfile.TemporaryDirectory() as directory:
