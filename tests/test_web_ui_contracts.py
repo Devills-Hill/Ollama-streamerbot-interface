@@ -829,7 +829,7 @@ if __name__ == "__main__":
             "core.arguments.copy-argument",
             "core.variables.clear",
             "core.variables.copy",
-            "core.json.object-keys", "core.json.object-values", "core.json.object-size", "core.json.get-path",
+            "core.json.object-keys", "core.json.object-values", "core.json.object-size", "core.json.object-has-key", "core.json.get-path",
             "core.json.array-append", "core.json.array-insert", "core.json.array-replace", "core.json.array-remove", "core.json.array-concat", "core.json.array-slice", "core.json.array-reverse", "core.json.array-sort", "core.json.array-filter", "core.json.array-unique", "core.json.array-contains", "core.json.array-count", "core.json.array-index-of", "core.json.set-path", "core.json.delete-path",
             "core.variables.toggle",
             "core.variables.set", "core.variables.increment", "core.variables.delete",
@@ -840,6 +840,7 @@ if __name__ == "__main__":
                 self.assertIn(f'"{action_type}":{{purpose:', self.app_js)
         self.assertIn('step.type==="core.json.object-values"', self.app_js)
         self.assertIn('step.type==="core.json.object-size"', self.app_js)
+        self.assertIn('step.type==="core.json.object-has-key"', self.app_js)
         self.assertIn('step.type==="core.variables.get"', self.app_js)
         self.assertIn('step.type==="core.arguments.get-argument"', self.app_js)
         self.assertIn('step.type==="core.variables.set"', self.app_js)
