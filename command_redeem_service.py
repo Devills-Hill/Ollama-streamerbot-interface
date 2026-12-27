@@ -359,7 +359,7 @@ class NativeDispatchService:
         try:
             encoded = json.dumps(context, ensure_ascii=False, allow_nan=False)
             encoded_size = len(encoded.encode("utf-8", errors="strict"))
-        except (TypeError, ValueError, UnicodeEncodeError):
+        except (TypeError, ValueError, UnicodeEncodeError, RecursionError):
             return False, "invalid_context"
         if encoded_size > 16 * 1024:
             return False, "context_too_large"
