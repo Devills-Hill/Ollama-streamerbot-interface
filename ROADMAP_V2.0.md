@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch channel category
+- Added `twitch.channel.set_category` with bounded Helix game lookup, exact case-insensitive name resolution, canonical game-ID mutation, broadcaster identity/scope checks, dashboard editor, and unknown-outcome handling. Missing/ambiguous names are rejected; mutations are never retried automatically. Focused test additions pending.
+
 ## 2026-12-27 — Core JSON array counting
 - Added `core.json.array-count` to count exact JSON-value occurrences into an integer variable and structured result. Includes cancellation, strict config validation, persisted definitions, dashboard editor/picker and focused runtime/definition/UI regressions. Tests not executed.
 
