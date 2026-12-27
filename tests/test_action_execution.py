@@ -933,6 +933,45 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.variables.lookup("text").value, "12")
         self.assertEqual(context.variables.lookup("infinite").value, float("inf"))
 
+    def test_core_variable_power_and_square_root(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"base": 3, "fraction": 9.0, "root": 81, "zero": 0})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("power", "core.variables.power", {"name": "base", "exponent": 4}),
+            step("fractional-power", "core.variables.power", {"name": "fraction", "exponent": 0.5}),
+            step("sqrt", "core.variables.square-root", {"name": "root"}),
+            step("sqrt-zero", "core.variables.square-root", {"name": "zero"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("base").value, 81)
+        self.assertEqual(context.variables.lookup("fraction").value, 3.0)
+        self.assertEqual(context.variables.lookup("root").value, 9.0)
+        self.assertEqual(context.variables.lookup("zero").value, 0.0)
+
+    def test_core_variable_power_and_square_root_reject_invalid_values_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"negative": -9, "truth": True, "base": 2, "root": 16})
+        invalid = (
+            ("core.variables.power", {"name": "negative", "exponent": 0.5}),
+            ("core.variables.power", {"name": "base", "exponent": float("inf")}),
+            ("core.variables.power", {"name": "base", "exponent": 10001}),
+            ("core.variables.power", {"name": "truth", "exponent": 2}),
+            ("core.variables.square-root", {"name": "negative"}),
+            ("core.variables.square-root", {"name": "truth"}),
+            ("core.variables.square-root", {"name": "missing"}),
+        )
+        for action_type, config in invalid:
+            result = ActionExecutionEngine(registry).execute(action([
+                step("math-invalid", action_type, config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.variables.lookup("negative").value, -9)
+        self.assertIs(context.variables.lookup("truth").value, True)
+        self.assertEqual(context.variables.lookup("base").value, 2)
+        self.assertEqual(context.variables.lookup("root").value, 16)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
