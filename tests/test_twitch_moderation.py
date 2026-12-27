@@ -170,10 +170,6 @@ class TwitchModerationClientTests(unittest.TestCase):
         self.assertEqual(self.make_client().timeout_user("3003", 60).status, "unknown")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TwitchPermanentBanTransportTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -881,3 +877,7 @@ class TwitchAnnouncementTransportTests(unittest.TestCase):
         self.session.post.side_effect = requests.Timeout()
         self.assertEqual(self.client.send_announcement("Hello").status, "unknown")
         self.session.post.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
