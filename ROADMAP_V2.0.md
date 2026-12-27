@@ -1,3 +1,6 @@
+## 2026-12-27 — Include warning-event revocations in aggregate health
+- Fixed a missed family trigger: warning-event revocations updated per-family status but skipped broadcaster aggregate recomputation. Added a focused warning revocation regression alongside the broader EventSub health coverage. Tests added, not executed.
+
 ## 2026-12-27 — Include all optional EventSub families in broadcaster health
 - Revocation aggregation now accounts for polls, predictions, cheers, Hype Train, goals, charity, stream markers, shared chat and shoutouts. Previously a revoked subscription in these families could leave broadcaster health incorrectly reporting `enabled`. Added a focused poll-revocation regression; tests added, not executed.
 
