@@ -1,3 +1,7 @@
+- 2026-12-27 — Shared Chat participant payload cap
+- Reject malformed participant collections and enforce Twitch Shared Chat's six-channel participant ceiling whenever the field is present. Added boundary regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Charity payload validation parity
 - Validate every supplied charity amount (not only when a minimum/currency filter is configured): require a bounded integer value and a three-letter uppercase currency code. Added positive and negative regression coverage.
 - Tests added but not executed.
