@@ -698,6 +698,9 @@ class NativeTwitchProviderAdapter:
         self._redemption_reconcile_stop = threading.Event()
         self._redemption_reconcile_thread = None
         self._redemption_reconcile_lock = threading.RLock()
+        # A checkpoint represents one API work unit; only one reconciliation
+        # pass may inspect, apply and clear it at a time.
+        self._redemption_reconcile_run_lock = threading.Lock()
         self._redemption_reconcile_health = {
             "state": "stopped", "last_run": None, "last_successful_run": None,
             "next_run_at": None, "runs_completed": 0, "consecutive_failures": 0,
@@ -1477,6 +1480,11 @@ class NativeTwitchProviderAdapter:
         return {"user_id": user_id, "login": item["user_login"], "name": item["user_name"], "followed_at": followed_at}
 
     def reconcile_reward_redemptions(self, *, batch_size: int = 50) -> dict[str, int]:
+        """Serialize complete reconciliation passes around the durable checkpoint."""
+        with self._redemption_reconcile_run_lock:
+            return self._reconcile_reward_redemptions_locked(batch_size=batch_size)
+
+    def _reconcile_reward_redemptions_locked(self, *, batch_size: int = 50) -> dict[str, int]:
         """Reconcile locally tracked redemption states against authoritative Twitch Helix data."""
         if type(batch_size) is not int or not 1 <= batch_size <= 50:
             raise ValueError("Redemption reconciliation batch size must be 1 to 50.")
