@@ -231,7 +231,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
         elif trigger.get("type") == "channel.chat.notification":
-            allowed = common_keys | {"notice_types", "message_contains", "system_message_contains", "anonymous"}
+            allowed = common_keys | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
         elif trigger.get("type") == "channel.chat.message_delete":
             allowed = common_keys | {"target_user_id", "target_user_login", "message_id"}
         elif trigger.get("type") == "channel.chat.clear":
@@ -392,13 +392,11 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.chat.notification":
             if event.provider != "twitch":
                 return False
-            if "notice_types" in config:
-                values = config["notice_types"]
-                if (not isinstance(values, list) or not values or len(values) > 32
-                        or any(not isinstance(value, str) or not value or len(value) > 64 for value in values)
-                        or len(set(values)) != len(values)
-                        or event.data.get("notice_type") not in values):
-                    return False
+            if "notice_type" in config and (
+                    not isinstance(config["notice_type"], str) or not config["notice_type"]
+                    or len(config["notice_type"]) > 64
+                    or event.data.get("notice_type") != config["notice_type"]):
+                return False
             if "anonymous" in config and not isinstance(config["anonymous"], bool):
                 return False
             if "anonymous" in config and event.data.get("chatter_is_anonymous") is not config["anonymous"]:
