@@ -355,7 +355,7 @@ class NativeActionTriggerRouter:
                 "moderator_user_login", "moderator_user_name", "reason_contains", "reason_not_contains",
                 "reason_equals", "reason_starts_with", "reason_ends_with", "is_permanent"}
         elif trigger.get("type") == "channel.ad_break.begin":
-            allowed = common_keys | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
+            allowed = common_keys | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic", "broadcaster_user_id", "broadcaster_user_login", "broadcaster_user_name", "requester_user_id", "requester_user_login", "requester_user_name"}
         elif trigger.get("type", "").startswith("obs."):
             allowed = {"connection_id"}
             if trigger.get("type") == "obs.scene.changed":
@@ -464,6 +464,14 @@ class NativeActionTriggerRouter:
             if (not _is_twitch_user_id(broadcaster_id)
                     or not isinstance(event.channel_id, str)
                     or event.channel_id != broadcaster_id):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "broadcaster_user_id", "broadcaster_user_login",
+                    "broadcaster_user_name"):
+                return False
+            if not _matches_twitch_identity_filter(
+                    config, event, "requester_user_id", "requester_user_login",
+                    "requester_user_name"):
                 return False
             if "is_automatic" in event.data and type(event.data["is_automatic"]) is not bool:
                 return False
