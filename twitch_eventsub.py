@@ -4624,13 +4624,18 @@ class TwitchEventSubWebSocketClient:
                     )
                     self.broadcaster_subscriptions_error = reason
             if status == "authorization_revoked":
-                changed = self._set_state(
-                    "authorization_revoked", reason,
-                    expected_session_id=expected_session_id,
-                    expected_session_generation=expected_session_generation,
-                )
-                if changed:
-                    self._request_stop()
+                # Keep the generation check, authorization state publication
+                # and global stop request atomic with session replacement.
+                # Otherwise a new session could be installed after _set_state
+                # succeeds but before _request_stop(), stopping the new worker.
+                with self._status_lock:
+                    changed = self._set_state(
+                        "authorization_revoked", reason,
+                        expected_session_id=expected_session_id,
+                        expected_session_generation=expected_session_generation,
+                    )
+                    if changed:
+                        self._request_stop()
             else:
                 # A single contract being removed must not tear down unrelated
                 # chat, lifecycle and redemption subscriptions on this socket.
