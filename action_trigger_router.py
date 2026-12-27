@@ -1065,10 +1065,14 @@ class NativeActionTriggerRouter:
                 return False
             if "message_contains" in config:
                 message = event.data.get("message")
+                if isinstance(message, Mapping):
+                    message = message.get("text")
+                if message is None:
+                    message = event.data.get("message_text", event.data.get("text"))
                 needle = config["message_contains"]
                 if (not isinstance(needle, str) or not needle or len(needle) > 500
-                        or not isinstance(message, Mapping) or not isinstance(message.get("text"), str)
-                        or needle.casefold() not in message["text"].casefold()):
+                        or not isinstance(message, str)
+                        or needle.casefold() not in message.casefold()):
                     return False
             if "classification" in config:
                 classification = config["classification"]
