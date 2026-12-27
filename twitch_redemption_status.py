@@ -43,6 +43,12 @@ class TwitchRedemptionStatusStore:
                         and not 0xD800 <= ord(ch) <= 0xDFFF for ch in value))
 
     @staticmethod
+    def _redemption_identity(value: Any) -> bool:
+        return (type(value) is str and 1 <= len(value) <= 256
+                and value.isascii()
+                and all(33 <= ord(ch) <= 126 for ch in value))
+
+    @staticmethod
     def _numeric_identity(value: Any) -> bool:
         """Require canonical ASCII decimal Twitch account/reward identifiers."""
         return type(value) is str and re.fullmatch(r"[0-9]{1,64}", value) is not None
@@ -169,7 +175,7 @@ class TwitchRedemptionStatusStore:
         for key, record in data["redemptions"].items():
             parts = key.split(":", 1) if type(key) is str else []
             if (len(parts) != 2 or not self._numeric_identity(parts[0])
-                    or not self._identity(parts[1])
+                    or not self._redemption_identity(parts[1])
                     or type(record) is not dict
                     or set(record) != {"reward_id", "status", "updated_at"}
                     or not self._numeric_identity(record.get("reward_id"))
@@ -193,7 +199,7 @@ class TwitchRedemptionStatusStore:
                     or not self._numeric_identity(checkpoint.get("reward_id"))
                     or type(checkpoint.get("redemption_ids")) is not list
                     or not 1 <= len(checkpoint["redemption_ids"]) <= 50
-                    or any(not self._identity(item) for item in checkpoint["redemption_ids"])
+                    or any(not self._redemption_identity(item) for item in checkpoint["redemption_ids"])
                     or len(set(checkpoint["redemption_ids"])) != len(checkpoint["redemption_ids"])):
                 raise ValueError("Redemption reconciliation checkpoint is invalid.")
         for delivery_id, pending in data["pending"].items():
@@ -202,7 +208,7 @@ class TwitchRedemptionStatusStore:
                                         "reward_id", "status", "updated_at"}
                     or type(pending.get("kind")) is not str
                     or pending["kind"] not in {"creation", "update"}
-                    or not self._identity(pending.get("redemption_id"))
+                    or not self._redemption_identity(pending.get("redemption_id"))
                     or not self._numeric_identity(pending.get("broadcaster_id"))
                     or not self._numeric_identity(pending.get("reward_id"))
                     or not self._valid_timestamp(pending.get("updated_at"))):
@@ -353,9 +359,11 @@ class TwitchRedemptionStatusStore:
                           reward_id: str, status: str, delivery_id: str,
                           created_at: str = "") -> None:
         """Validate a creation notification before any runtime side effect."""
-        for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
+        for value in (broadcaster_id, reward_id, delivery_id):
             if not cls._identity(value):
                 raise ValueError("A canonical provider identity is required.")
+        if not cls._redemption_identity(redemption_id):
+            raise ValueError("A canonical Twitch redemption identity is required.")
         if (not cls._numeric_identity(broadcaster_id) or not cls._numeric_identity(reward_id)
                 or type(status) is not str or status != "unfulfilled"):
             raise ValueError("Twitch redemption creation state must be unfulfilled.")
@@ -367,9 +375,11 @@ class TwitchRedemptionStatusStore:
                         reward_id: str, status: str, delivery_id: str,
                         updated_at: str = "") -> None:
         """Validate a terminal update before any runtime side effect."""
-        for value in (broadcaster_id, redemption_id, reward_id, delivery_id):
+        for value in (broadcaster_id, reward_id, delivery_id):
             if not cls._identity(value):
                 raise ValueError("A canonical provider identity is required.")
+        if not cls._redemption_identity(redemption_id):
+            raise ValueError("A canonical Twitch redemption identity is required.")
         if not cls._numeric_identity(broadcaster_id) or not cls._numeric_identity(reward_id):
             raise ValueError("Twitch account and reward IDs must be numeric.")
         if type(status) is not str or status not in _STATUSES - {"unfulfilled"}:
