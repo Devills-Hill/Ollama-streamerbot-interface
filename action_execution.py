@@ -1280,6 +1280,43 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
             return StepExecutionOutcome("Variable rounding is invalid.")
         return None
 
+    def integral_rounding_variable(config: Mapping[str, Any], context: ExecutionContext,
+                                   cancellation: threading.Event, *, mode: str) -> StepExecutionOutcome | None:
+        operation = {"floor": "Floor", "ceiling": "Ceiling"}[mode]
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        if not isinstance(config, Mapping) or set(config) != {"name"}:
+            return StepExecutionOutcome(f"{operation} Variable configuration is invalid.")
+        name = config.get("name")
+        if not isinstance(name, str) or not name or len(name) > 64:
+            return StepExecutionOutcome("Variable name must be 1-64 characters.")
+        try:
+            current = context.variables.lookup(name)
+            if not current.found:
+                return StepExecutionOutcome("Variable does not exist.")
+            value = current.value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return StepExecutionOutcome("Variable must contain a numeric value.")
+            if isinstance(value, float) and not math.isfinite(value):
+                return StepExecutionOutcome("Variable value must be finite.")
+            if isinstance(value, int) and value.bit_length() > 65536:
+                return StepExecutionOutcome("Variable integer exceeds the supported size.")
+            result = math.floor(value) if mode == "floor" else math.ceil(value)
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            context.variables.set(name, result)
+        except (TypeError, ValueError, OverflowError):
+            return StepExecutionOutcome(f"Variable {operation.lower()} operation is invalid.")
+        return None
+
+    def floor_variable(config: Mapping[str, Any], context: ExecutionContext,
+                       cancellation: threading.Event) -> StepExecutionOutcome | None:
+        return integral_rounding_variable(config, context, cancellation, mode="floor")
+
+    def ceiling_variable(config: Mapping[str, Any], context: ExecutionContext,
+                         cancellation: threading.Event) -> StepExecutionOutcome | None:
+        return integral_rounding_variable(config, context, cancellation, mode="ceiling")
+
     def clamp_variable(config: Mapping[str, Any], context: ExecutionContext,
                          cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1677,6 +1714,8 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.variables.absolute", absolute_variable)
     registry.register("core.variables.power", power_variable)
     registry.register("core.variables.round", round_variable)
+    registry.register("core.variables.floor", floor_variable)
+    registry.register("core.variables.ceiling", ceiling_variable)
     registry.register("core.variables.clamp", clamp_variable)
     registry.register("core.variables.minimum", minimum_variable)
     registry.register("core.variables.maximum", maximum_variable)
