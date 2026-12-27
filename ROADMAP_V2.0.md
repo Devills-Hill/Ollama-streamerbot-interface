@@ -2502,3 +2502,8 @@
 - Corrected the template schema placement so `template_fields` is a top-level trigger property (the dashboard's catalogue lookup contract), rather than accidentally nesting it inside the Platform filter field. Existing chat and Twitch channel schemas now become discoverable.
 - Added field suggestions for moderation, stream markers, cheers, raids, chat notices/moderation, reward redemptions, ad breaks, stream lifecycle, quotes, variables, OBS, timers, file watchers and custom events.
 - Added catalogue structure and coverage regressions. Tests added, not executed.
+
+
+## 2026-12-27 — Align template suggestions with the actual action event context
+- Corrected Twitch template paths to resolve from `event.*`, matching the trigger router's execution argument shape (the normalized EventSub `data` object is already the event root). Catalogue snapshots now deep-copy template-field pairs so callers cannot mutate shared schema constants.
+- Added regressions for path roots, detached schema snapshots and the catalogue API response. Tests added, not executed.
