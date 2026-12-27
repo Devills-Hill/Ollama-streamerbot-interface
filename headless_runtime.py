@@ -1025,6 +1025,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 authorization_scopes=frozenset({
                     "moderator:manage:banned_users", "moderator:read:moderators",
                     "moderator:manage:shoutouts",
+                    "moderator:manage:chat_messages",
                 }),
             ),
             on_event=lambda event: self.queue_normalized_provider_event(event, connection_generation=generation),
