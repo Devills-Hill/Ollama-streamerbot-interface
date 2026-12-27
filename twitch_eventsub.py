@@ -3079,6 +3079,7 @@ class TwitchEventSubWebSocketClient:
         self._notification_rejected = 0
         self._notification_pending_admission_overflow = 0
         self._notification_pending_admission_overflow_by_type = {}
+        self._notification_pending_admission_overflow_first_seen_by_type = {}
         self._notification_callback_errors = 0
         # EventSub may redeliver the same provider message after reconnect.
         # Remember only successfully admitted deliveries and keep the cache bounded.
@@ -3172,6 +3173,18 @@ class TwitchEventSubWebSocketClient:
                         or not 0 <= count <= 2**31 - 1):
                     raise ValueError("invalid_document")
                 validated_overflow_by_type[event_type] = count
+            overflow_first_seen = document.get("pending_admission_overflow_first_seen_by_type", {}) if schema_version >= 6 else {}
+            if not isinstance(overflow_first_seen, dict) or len(overflow_first_seen) > 32:
+                raise ValueError("invalid_document")
+            validated_overflow_first_seen = {}
+            for event_type, timestamp in overflow_first_seen.items():
+                if (not isinstance(event_type, str) or not 1 <= len(event_type) <= 128
+                        or not event_type.isascii()
+                        or any(ord(char) < 33 or ord(char) > 126 for char in event_type)
+                        or isinstance(timestamp, bool) or not isinstance(timestamp, int)
+                        or not 0 <= timestamp <= 2**31 - 1):
+                    raise ValueError("invalid_document")
+                validated_overflow_first_seen[event_type] = timestamp
             pending_admissions = document.get("pending_notification_admissions", []) if schema_version >= 5 else []
             if not isinstance(pending_admissions, list) or len(pending_admissions) > self._notification_pending_admission_limit:
                 raise ValueError("invalid_document")
@@ -3234,6 +3247,7 @@ class TwitchEventSubWebSocketClient:
             self._notification_duplicate_count = loaded_metrics["duplicates_suppressed"]
             self._notification_pending_admission_overflow = loaded_metrics["pending_admission_overflow"]
             self._notification_pending_admission_overflow_by_type = validated_overflow_by_type
+            self._notification_pending_admission_overflow_first_seen_by_type = validated_overflow_first_seen
             self._notification_persisted_fingerprints = OrderedDict(
                 (fingerprint, None) for fingerprint in validated_fingerprints
             )
@@ -3297,6 +3311,7 @@ class TwitchEventSubWebSocketClient:
                         "duplicates_suppressed": self._notification_duplicate_count,
                         "pending_admission_overflow": self._notification_pending_admission_overflow,
                         "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
+                        "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
                     },
                     "delivery_fingerprints": list(self._notification_persisted_fingerprints.keys())[-self._notification_persisted_deduplication_limit:],
                     "pending_notification_admissions": [
@@ -3631,6 +3646,7 @@ class TwitchEventSubWebSocketClient:
                 "duplicates_suppressed": self._notification_duplicate_count,
                 "pending_admission_overflow": self._notification_pending_admission_overflow,
                 "pending_admission_overflow_by_type": dict(self._notification_pending_admission_overflow_by_type),
+                "pending_admission_overflow_first_seen_by_type": dict(self._notification_pending_admission_overflow_first_seen_by_type),
                 "pending_admissions": len(self._notification_pending_admissions),
                 "pending_admission_limit": self._notification_pending_admission_limit,
                 "pending_admission_batch_size": self._notification_pending_admission_batch_size,
@@ -5552,6 +5568,8 @@ class TwitchEventSubWebSocketClient:
             if (isinstance(subscription_type, str) and 1 <= len(subscription_type) <= 128
                     and subscription_type.isascii()
                     and all(33 <= ord(char) <= 126 for char in subscription_type)):
+                self._notification_pending_admission_overflow_first_seen_by_type.setdefault(
+                    subscription_type, int(time.time()))
                 if subscription_type in self._notification_pending_admission_overflow_by_type:
                     self._notification_pending_admission_overflow_by_type[subscription_type] += 1
                 elif subscription_type != "__other__" and len(
