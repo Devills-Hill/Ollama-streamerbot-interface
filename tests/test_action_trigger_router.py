@@ -6193,3 +6193,44 @@ class TwitchRewardRedemptionPayloadValidationRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.reward_redemption_update", "config": {"status": "unfulfilled"}}
         self.assertTrue(matches_trigger(trigger, self._event(
             "channel.reward_redemption_update")))
+
+
+class TwitchSubscriptionLifecyclePayloadValidationTests(unittest.TestCase):
+    def _event(self, event_type="channel.subscription.message", data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "subscriber", "user_name": "Subscriber", "tier": "1000",
+            "is_gift": False, "is_anonymous": False, "cumulative_months": 2,
+            "streak_months": 2, "duration_months": 1, "message": {"text": "Thanks"}}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type=event_type,
+            channel_id=channel_id, data=payload)
+
+    def test_subscription_rejects_unknown_event(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event("channel.subscription.unknown")))
+
+    def test_subscription_event_type_filter_is_applied(self):
+        trigger = {"type": "channel.subscription", "config": {
+            "event_types": ["channel.subscribe"]}}
+        self.assertFalse(matches_trigger(trigger, self._event()))
+
+    def test_subscription_requires_broadcaster_channel_scope(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(channel_id="999")))
+
+    def test_subscription_requires_tier(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"tier": None})))
+
+    def test_subscription_rejects_boolean_month_counter(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(data={"cumulative_months": True})))
+
+    def test_subscription_allows_anonymous_gift_without_user_identity(self):
+        trigger = {"type": "channel.subscription", "config": {}}
+        event = self._event("channel.subscription.gift", {
+            "is_gift": True, "is_anonymous": True, "total": 3,
+            "user_id": None, "user_login": None, "user_name": None})
+        self.assertTrue(matches_trigger(trigger, event))
