@@ -6602,3 +6602,54 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         self.assertEqual(helix.get_custom_rewards.call_count, 2)
         runtime.native_action_service.shutdown()
 
+
+    def test_native_twitch_reward_mutations_require_management_scope_and_matching_identity(self):
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+
+        runtime = self.make_runtime()
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:manage:redemptions"],
+            }),
+            get_valid_access_token=lambda: "broadcaster-token",
+        )
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime._active_provider_adapter_is_current = lambda candidate: candidate is adapter
+        helix = SimpleNamespace(
+            update_custom_reward=Mock(return_value={"id": "reward-1"}),
+            update_custom_reward_redemption=Mock(return_value={"status": "FULFILLED"}),
+        )
+        runtime._get_native_twitch_helix_client = lambda: helix
+
+        self.assertEqual(runtime.update_twitch_custom_reward(
+            "channel-1", "reward-1", {"title": "Updated"}), {"id": "reward-1"})
+        self.assertEqual(runtime.update_twitch_custom_reward_redemption(
+            "channel-1", "reward-1", "redemption-1", "FULFILLED"), {"status": "FULFILLED"})
+        helix.update_custom_reward.assert_called_once_with(
+            "channel-1", "reward-1", "broadcaster-token", {"title": "Updated"})
+        helix.update_custom_reward_redemption.assert_called_once_with(
+            "channel-1", "reward-1", "redemption-1", "FULFILLED", "broadcaster-token")
+
+        oauth.store.status = lambda: {
+            "connected": True, "user_id": "channel-1", "scopes": ["channel:read:redemptions"],
+        }
+        with self.assertRaises(PermissionError):
+            runtime.update_twitch_custom_reward("channel-1", "reward-1", {"title": "Updated"})
+        with self.assertRaises(PermissionError):
+            runtime.update_twitch_custom_reward_redemption(
+                "channel-1", "reward-1", "redemption-1", "CANCELED")
+        oauth.store.status = lambda: {
+            "connected": True, "user_id": "wrong", "scopes": ["channel:manage:redemptions"],
+        }
+        with self.assertRaises(PermissionError):
+            runtime.update_twitch_custom_reward("channel-1", "reward-1", {"title": "Updated"})
+        self.assertEqual(helix.update_custom_reward.call_count, 1)
+        self.assertEqual(helix.update_custom_reward_redemption.call_count, 1)
+        runtime.native_action_service.shutdown()
+

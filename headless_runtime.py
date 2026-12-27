@@ -5389,6 +5389,51 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             broadcaster_id, token, only_manageable_rewards=only_manageable_rewards,
         )
 
+    def _get_twitch_redemption_management_context(self, broadcaster_id: str) -> tuple[Any, str]:
+        if not isinstance(broadcaster_id, str) or not broadcaster_id.isdigit():
+            raise ValueError("A numeric Twitch broadcaster ID is required.")
+        adapter = self.native_twitch_adapter
+        if adapter is None or not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active native Twitch broadcaster session is unavailable.")
+        oauth = getattr(adapter, "broadcaster_oauth", None)
+        try:
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if (not isinstance(status, dict) or status.get("connected") is not True
+                or status.get("user_id") != broadcaster_id
+                or broadcaster_id != adapter.broadcaster_user_id
+                or not isinstance(scopes, list)
+                or "channel:manage:redemptions" not in scopes):
+            raise PermissionError("The matching broadcaster grant lacks channel:manage:redemptions.")
+        token = oauth.get_valid_access_token()
+        if not isinstance(token, str) or not token.strip():
+            raise PermissionError("The broadcaster access token is unavailable.")
+        if not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active Twitch session changed before redemption mutation.")
+        return adapter, token
+
+    def update_twitch_custom_reward(
+        self, broadcaster_id: str, reward_id: str, updates: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        adapter, token = self._get_twitch_redemption_management_context(broadcaster_id)
+        if not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active Twitch session changed before reward update.")
+        return self._get_native_twitch_helix_client().update_custom_reward(
+            broadcaster_id, reward_id, token, updates,
+        )
+
+    def update_twitch_custom_reward_redemption(
+        self, broadcaster_id: str, reward_id: str, redemption_id: str, status: str,
+    ) -> dict[str, str]:
+        adapter, token = self._get_twitch_redemption_management_context(broadcaster_id)
+        if not self._active_provider_adapter_is_current(adapter):
+            raise PermissionError("The active Twitch session changed before redemption update.")
+        return self._get_native_twitch_helix_client().update_custom_reward_redemption(
+            broadcaster_id, reward_id, redemption_id, status, token,
+        )
+
     def get_twitch_stream_schedule(self, broadcaster_id: str, cursor: str | None = None) -> dict[str, Any]:
         """Read schedule for the active broadcaster and matching OAuth identity."""
         adapter=self.native_twitch_adapter
