@@ -66,8 +66,15 @@ BROADCASTER_EVENTSUB_HEALTH_FAMILIES = (
     "shield_mode", "suspicious_users", "unban_requests", "warnings",
     "chat_clears", "chat_message_delete", "chat_message_moderation",
     "cheers", "hype_train", "polls", "predictions", "goals", "charity",
-    "stream_markers", "shared_chat", "shoutouts", "automod_messages",
+    "stream_markers", "shared_chat", "shoutouts", "guest_star", "automod_messages",
 )
+
+GUEST_STAR_EVENT_TYPES = {
+    "channel.guest_star_session.begin", "channel.guest_star_session.update",
+    "channel.guest_star_session.end", "channel.guest_star_guest.update",
+}
+GUEST_STAR_EVENT_VERSION = "1"
+
 
 SHOUTOUT_EVENT_TYPES = {"channel.shoutout.create", "channel.shoutout.receive"}
 SHOUTOUT_EVENT_VERSION = "1"
@@ -826,6 +833,57 @@ def normalize_stream_marker_notification(frame: dict[str, Any], *, broadcaster_u
         occurred_at=created_at, delivery_id=delivery_id, data=data)
 
 
+
+
+def normalize_guest_star_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
+    """Normalize Guest Star session/guest lifecycle events with strict identity bounds."""
+    frame = _object(frame, "frame")
+    metadata = _object(frame.get("metadata"), "metadata")
+    event_type = metadata.get("subscription_type")
+    if (metadata.get("message_type") != "notification"
+            or not isinstance(event_type, str) or event_type not in GUEST_STAR_EVENT_TYPES
+            or metadata.get("subscription_version") != GUEST_STAR_EVENT_VERSION):
+        raise TwitchEventSubError("EventSub notification is not a supported Guest Star event.")
+    delivery_id = metadata.get("message_id")
+    if not _safe_eventsub_text(delivery_id, maximum=256):
+        raise TwitchEventSubError("EventSub delivery identity is invalid.")
+    event = _object(_object(frame.get("payload"), "payload").get("event"), "Guest Star event")
+    if (not _safe_twitch_user_id(broadcaster_user_id)
+            or event.get("broadcaster_user_id") != broadcaster_user_id):
+        raise TwitchEventSubError("EventSub Guest Star notification is for a different broadcaster.")
+    session_id = event.get("session_id")
+    if not _safe_eventsub_text(session_id, maximum=256):
+        raise TwitchEventSubError("EventSub Guest Star session identity is invalid.")
+    data = {"broadcaster_user_id": broadcaster_user_id, "session_id": session_id}
+    for key in ("broadcaster_user_login", "broadcaster_user_name"):
+        value = event.get(key)
+        if value is not None:
+            if not _safe_eventsub_text(value, maximum=256):
+                raise TwitchEventSubError("EventSub Guest Star broadcaster details are invalid.")
+            data[key] = value
+    guest_id = event.get("guest_user_id")
+    if guest_id is not None:
+        if not _safe_twitch_user_id(guest_id):
+            raise TwitchEventSubError("EventSub Guest Star guest identity is invalid.")
+        data["guest_user_id"] = guest_id
+        for key in ("guest_user_login", "guest_user_name"):
+            value = event.get(key)
+            if value is not None:
+                if not _safe_eventsub_text(value, maximum=256):
+                    raise TwitchEventSubError("EventSub Guest Star guest details are invalid.")
+                data[key] = value
+    for key in ("slot_id", "state"):
+        value = event.get(key)
+        if value is not None:
+            if not _safe_eventsub_text(value, maximum=256):
+                raise TwitchEventSubError("EventSub Guest Star state metadata is invalid.")
+            data[key] = value
+    occurred_at = _validated_eventsub_timestamp(
+        metadata.get("message_timestamp"), "Guest Star event",
+    )
+    return NormalizedEvent(provider="twitch", platform="twitch", event_type=event_type,
+        channel_id=broadcaster_user_id, account_id=broadcaster_user_id,
+        actor_id=guest_id, occurred_at=occurred_at, delivery_id=delivery_id, data=data)
 
 
 def normalize_shared_chat_notification(frame: dict[str, Any], *, broadcaster_user_id: str) -> NormalizedEvent:
@@ -2882,6 +2940,23 @@ class TwitchEventSubSubscriptionClient:
             results[event_type] = self._create_subscription(body, expected_type=event_type, session_id=session_id)
         return results
 
+    def subscribe_guest_star(self, *, broadcaster_user_id: str, moderator_user_id: str,
+                             session_id: str) -> dict[str, dict[str, str]]:
+        if (not _safe_twitch_user_id(broadcaster_user_id)
+                or not _safe_twitch_user_id(moderator_user_id)
+                or not _safe_eventsub_text(session_id, maximum=256)):
+            raise ValueError("Verified Twitch broadcaster, moderator and session IDs are required.")
+        results = {}
+        for event_type in sorted(GUEST_STAR_EVENT_TYPES):
+            body = {"type": event_type, "version": GUEST_STAR_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": broadcaster_user_id.strip(),
+                                  "moderator_user_id": moderator_user_id.strip()},
+                    "transport": {"method": "websocket", "session_id": session_id.strip()}}
+            results[event_type] = self._create_subscription(
+                body, expected_type=event_type, session_id=session_id,
+            )
+        return results
+
     def subscribe_shoutouts(self, *, broadcaster_user_id: str, moderator_user_id: str,
                             session_id: str) -> dict[str, dict[str, str]]:
         if (not _safe_twitch_user_id(broadcaster_user_id) or not _safe_twitch_user_id(moderator_user_id)
@@ -4319,6 +4394,8 @@ class TwitchEventSubWebSocketClient:
                 event = normalize_moderator_role_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type == CHAT_SETTINGS_UPDATE_TYPE:
                 event = normalize_chat_settings_update_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
+            elif subscription_type in GUEST_STAR_EVENT_TYPES:
+                event = normalize_guest_star_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in SHARED_CHAT_EVENT_TYPES:
                 event = normalize_shared_chat_notification(frame, broadcaster_user_id=self.broadcaster_user_id)
             elif subscription_type in CHARITY_EVENT_TYPES:
@@ -5094,6 +5171,19 @@ class TwitchEventSubWebSocketClient:
                     for kind in sorted(SHOUTOUT_EVENT_TYPES)],
                 expected_session_generation=session_generation,
                 moderator_user_id=self.broadcaster_user_id, **common,
+            )
+            if self._stop.is_set():
+                return result
+            self._subscribe_optional(
+                "guest_star", getattr(self.broadcaster_subscription_client, "subscribe_guest_star", None),
+                result, reconciliation_client=self.broadcaster_subscription_client,
+                desired_specs=[{"type": kind, "version": GUEST_STAR_EVENT_VERSION,
+                    "condition": {"broadcaster_user_id": self.broadcaster_user_id,
+                                  "moderator_user_id": self.bot_user_id},
+                    "transport": {"method": "websocket", "session_id": session_id}}
+                    for kind in sorted(GUEST_STAR_EVENT_TYPES)],
+                expected_session_generation=session_generation,
+                moderator_user_id=self.bot_user_id, **common,
             )
             if self._stop.is_set():
                 return result
