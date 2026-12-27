@@ -1072,3 +1072,7 @@
 
 ## 2026-12-27 — Enforce Twitch chat deletion and clear target filters
 - Chat-message deletion now matches and validates target user ID/login filters and optional message ID. Chat-clear triggers now honor clear versus clear-user-messages event selection and validate/match target identities; full-channel clears cannot satisfy target-user filters. Added focused regression tests. Tests added; execution pending.
+
+
+## 2026-12-27 — Normalize Twitch chat-message identity filters
+- Generic chat-message triggers now apply strict Twitch numeric user-ID and canonical case-insensitive login matching when the event originates from Twitch, while preserving provider-neutral exact matching for other platforms. Display-name matching remains exact. Added focused regression coverage. Tests added; execution pending.

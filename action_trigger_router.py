@@ -786,14 +786,24 @@ class NativeActionTriggerRouter:
                     if key == "excluded_roles" and set(selected_roles).intersection(actual_roles):
                         return False
         if trigger.get("type") == "chat.message":
-            for key, limit in (("user_id", 32), ("user_login", 25), ("user_name", 25)):
-                if key in config and (
-                        not isinstance(config[key], str) or not config[key]
-                        or len(config[key]) > limit
-                        or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
+            if event.provider == "twitch":
+                if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                     return False
-                if key in config and event.data.get(key) != config[key]:
+                if "user_name" in config and (
+                        not isinstance(config["user_name"], str) or not config["user_name"]
+                        or len(config["user_name"]) > 25
+                        or any(ord(char) < 32 or ord(char) == 127 for char in config["user_name"])
+                        or event.data.get("user_name") != config["user_name"]):
                     return False
+            else:
+                for key, limit in (("user_id", 32), ("user_login", 25), ("user_name", 25)):
+                    if key in config and (
+                            not isinstance(config[key], str) or not config[key]
+                            or len(config[key]) > limit
+                            or any(ord(char) < 32 or ord(char) == 127 for char in config[key])):
+                        return False
+                    if key in config and event.data.get(key) != config[key]:
+                        return False
             for key, limit in (("minimum_length", 4096), ("maximum_length", 4096),
                                ("minimum_words", 2048), ("maximum_words", 2048)):
                 value = config.get(key)

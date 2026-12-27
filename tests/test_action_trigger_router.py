@@ -1435,6 +1435,26 @@ class TwitchChatModerationTargetIdentityTests(unittest.TestCase):
         self.assertEqual(router.route(full_clear, [action("reject",
             "channel.chat.clear", config={"target_user_id": "200"})]), [])
 
+
+class TwitchChatMessageIdentityNormalizationTests(unittest.TestCase):
+    def test_chat_message_identity_filters_use_twitch_login_rules(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="chat.message", channel_id="100", account_id="100",
+            actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="chat-message-identity",
+            data={"user_id": "200", "user_login": "SomeViewer",
+                  "user_name": "Some Viewer", "text": "hello"})
+        router = NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event, [action("match", "chat.message",
+            config={"user_id": "200", "user_login": "someviewer",
+                    "user_name": "Some Viewer"})])), 1)
+        for config in ({"user_id": "２00"}, {"user_id": "200x"},
+                       {"user_login": "invalid login"}, {"user_login": "x" * 26},
+                       {"user_login": "someoneelse"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("reject",
+                    "chat.message", config=config)]), [])
+
 if __name__ == "__main__":
     unittest.main()
 
