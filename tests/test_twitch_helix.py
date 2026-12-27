@@ -1229,6 +1229,22 @@ class TwitchUserIdentityParserValidationTests(unittest.TestCase):
                     self.client.create_custom_reward(broadcaster, token, reward)
         self.assertEqual(self.session.calls, [])
 
+
+    def test_create_custom_reward_rejects_malformed_optional_fields_before_request(self):
+        invalid_rewards = (
+            {"title": "Valid", "cost": 10, "prompt": "bad\ntext"},
+            {"title": "Valid", "cost": 10, "prompt": "x" * 201},
+            {"title": "Valid", "cost": 10, "background_color": "red"},
+            {"title": "Valid", "cost": 10, "is_user_input_required": 1},
+            {"title": "Valid", "cost": 10, "is_max_per_stream_enabled": "true"},
+            {"title": "Valid", "cost": 10, "max_per_stream": True},
+            {"title": "Valid", "cost": 10, "global_cooldown_seconds": -1},
+        )
+        for reward in invalid_rewards:
+            with self.subTest(reward=reward), self.assertRaises(ValueError):
+                self.client.create_custom_reward("123", "token", reward)
+        self.assertEqual(self.session.calls, [])
+
     def test_create_custom_reward_does_not_retry_ambiguous_server_outcome(self):
         self.response.status_code = 503
         with self.assertRaises(TwitchHelixMutationUnknownError):

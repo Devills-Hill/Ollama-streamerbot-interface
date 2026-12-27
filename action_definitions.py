@@ -407,12 +407,30 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
                 raise ValueError("Reward update requires reward_id and a non-empty updates object.")
         if kind == "twitch.channel_points.reward.create":
             reward = config.get("reward")
+            allowed_reward_fields = {"title", "cost", "prompt", "background_color", "is_enabled",
+                "is_user_input_required", "is_max_per_stream_enabled", "max_per_stream",
+                "is_max_per_user_per_stream_enabled", "max_per_user_per_stream",
+                "is_global_cooldown_enabled", "global_cooldown_seconds"}
             if (set(config) - {"reward", "variable_name"} or not isinstance(reward, dict)
-                    or not isinstance(reward.get("title"), str) or not reward["title"].strip() or len(reward["title"]) > 45
-                    or isinstance(reward.get("cost"), bool) or not isinstance(reward.get("cost"), int)
-                    or not 1 <= reward["cost"] <= 1_000_000_000
-                    or set(reward) - {"title", "cost", "prompt", "background_color", "is_enabled", "is_user_input_required", "is_max_per_stream_enabled", "max_per_stream", "is_max_per_user_per_stream_enabled", "max_per_user_per_stream", "is_global_cooldown_enabled", "global_cooldown_seconds"}):
+                    or set(reward) - allowed_reward_fields
+                    or not isinstance(reward.get("title"), str) or not reward["title"].strip()
+                    or len(reward["title"]) > 45
+                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in reward["title"])
+                    or type(reward.get("cost")) is not int or not 1 <= reward["cost"] <= 1_000_000_000):
                 raise ValueError("Reward creation requires a valid title, cost and supported reward fields.")
+            if ("prompt" in reward and (not isinstance(reward["prompt"], str) or len(reward["prompt"]) > 200
+                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in reward["prompt"]))):
+                raise ValueError("Reward prompt must be bounded plain text.")
+            if ("background_color" in reward and (not isinstance(reward["background_color"], str)
+                    or not re.fullmatch(r"#[0-9A-Fa-f]{6}", reward["background_color"]))):
+                raise ValueError("Reward background_color must be a six-digit hex color.")
+            for key in ("is_enabled", "is_user_input_required", "is_max_per_stream_enabled",
+                        "is_max_per_user_per_stream_enabled", "is_global_cooldown_enabled"):
+                if key in reward and type(reward[key]) is not bool:
+                    raise ValueError(f"Reward {key} must be boolean.")
+            for key in ("max_per_stream", "max_per_user_per_stream", "global_cooldown_seconds"):
+                if key in reward and (type(reward[key]) is not int or not 0 <= reward[key] <= 31_536_000):
+                    raise ValueError(f"Reward {key} must be a non-negative integer.")
             variable_name = config.get("variable_name", "twitchCustomReward")
             if not isinstance(variable_name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", variable_name):
                 raise ValueError("Invalid custom reward output variable.")

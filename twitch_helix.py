@@ -398,7 +398,6 @@ class TwitchHelixClient:
                 or len(access_token) > 8192
                 or any(ord(ch) < 33 or ord(ch) == 127 for ch in access_token)):
             raise ValueError("A valid broadcaster access token is required.")
-        allowed = {"title", "cost", "prompt", " is_enabled"}
         allowed = {"title", "cost", "prompt", "background_color", "is_enabled",
                    "is_user_input_required", "is_max_per_stream_enabled", "max_per_stream",
                    "is_max_per_user_per_stream_enabled", "max_per_user_per_stream",
@@ -419,12 +418,12 @@ class TwitchHelixClient:
             not isinstance(payload["background_color"], str)
             or re.fullmatch(r"#[0-9A-Fa-f]{6}", payload["background_color"]) is None):
             raise ValueError("Custom reward background color must be a six-digit hex color.")
-        for key in allowed - {"title", "cost", "prompt", "background_color"}:
-            value = payload.get(key)
-            if key.startswith("is_"):
-                if key in payload and type(value) is not bool:
-                    raise ValueError(f"Custom reward {key} must be boolean.")
-            elif key in payload and (type(value) is not int or not 0 <= value <= 31_536_000):
+        for key in ("is_enabled", "is_user_input_required", "is_max_per_stream_enabled",
+                    "is_max_per_user_per_stream_enabled", "is_global_cooldown_enabled"):
+            if key in payload and type(payload[key]) is not bool:
+                raise ValueError(f"Custom reward {key} must be boolean.")
+        for key in ("max_per_stream", "max_per_user_per_stream", "global_cooldown_seconds"):
+            if key in payload and (type(payload[key]) is not int or not 0 <= payload[key] <= 31_536_000):
                 raise ValueError(f"Custom reward {key} is outside its supported range.")
         try:
             response = self._session.post(

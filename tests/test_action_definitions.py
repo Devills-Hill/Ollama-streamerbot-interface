@@ -1845,6 +1845,23 @@ class TwitchChannelPointsActionDefinitionTests(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(ValueError):
                 validate_action_definition(invalid)
 
+
+    def test_reward_create_rejects_invalid_optional_field_types_and_values(self):
+        invalid_rewards = (
+            {"title": "Bonus", "cost": 10, "prompt": "bad\ntext"},
+            {"title": "Bonus", "cost": 10, "prompt": "x" * 201},
+            {"title": "Bonus", "cost": 10, "background_color": "blue"},
+            {"title": "Bonus", "cost": 10, "is_enabled": 1},
+            {"title": "Bonus", "cost": 10, "max_per_stream": True},
+            {"title": "Bonus", "cost": 10, "global_cooldown_seconds": -1},
+        )
+        for reward in invalid_rewards:
+            invalid = sample_action()
+            invalid["subactions"] = [{"id": "create", "type": "twitch.channel_points.reward.create",
+                "enabled": True, "config": {"reward": reward}}]
+            with self.subTest(reward=reward), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
     def test_reward_create_requires_valid_title_cost_and_supported_fields(self):
         item = sample_action()
         item["subactions"] = [{"id": "create", "type": "twitch.channel_points.reward.create",
