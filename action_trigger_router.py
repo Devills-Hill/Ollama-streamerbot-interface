@@ -433,9 +433,32 @@ class NativeActionTriggerRouter:
             if "is_automatic" in config and type(config["is_automatic"]) is not bool:
                 return False
             duration = event.data.get("duration_seconds")
-            if "duration_seconds" in event.data and (
-                    isinstance(duration, bool) or not isinstance(duration, int)
+            if (isinstance(duration, bool) or not isinstance(duration, int)
                     or not 0 <= duration <= 86400):
+                return False
+            broadcaster_id = event.data.get("broadcaster_user_id")
+            if broadcaster_id is not None and (
+                    not _is_twitch_user_id(broadcaster_id)
+                    or not isinstance(event.channel_id, str)
+                    or event.channel_id != broadcaster_id):
+                return False
+            for key in ("broadcaster_user_login", "requester_user_login"):
+                if key in event.data and event.data[key] is not None and (
+                        not isinstance(event.data[key], str)
+                        or not re.fullmatch(r"[A-Za-z0-9_]{1,25}", event.data[key], flags=re.ASCII)):
+                    return False
+            for key in ("broadcaster_user_name", "requester_user_name"):
+                if key in event.data and event.data[key] is not None:
+                    name = event.data[key]
+                    if (not isinstance(name, str) or not name.strip() or len(name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in name)):
+                        return False
+            if "started_at" in event.data and (
+                    not isinstance(event.data["started_at"], str)
+                    or len(event.data["started_at"]) > 64
+                    or not re.fullmatch(
+                        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
+                        event.data["started_at"], flags=re.ASCII)):
                 return False
             if ("minimum_duration_seconds" in config or "maximum_duration_seconds" in config):
                 if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 86400:
