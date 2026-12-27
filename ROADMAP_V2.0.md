@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch Channel Warning EventSub
+- Added strict v1 normalization for warning sends and acknowledgements, moderator-scoped WebSocket subscription reconciliation/revocation recovery/health reporting, runtime warning envelopes, native Action trigger catalogue exposure, and optional moderator:read:warnings consent. Focused test coverage is the next verification task; not yet added or executed.
+
 ## 2026-12-27 — Native Twitch unban request EventSub
 - Added strict v1 normalization for unban-request creation and resolution, moderator-scoped WebSocket subscriptions with reconciliation/revocation recovery/health reporting, runtime UnbanRequestCreated / UnbanRequestResolved envelopes, native Action filters, and optional moderator:read:unban_requests consent. Focused tests are being added; not yet executed.
 

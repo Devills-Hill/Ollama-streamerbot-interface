@@ -59,6 +59,8 @@ EVENT_TRIGGER_TYPES = {
     "channel.suspicious_user.update": {"channel.suspicious_user"},
     "channel.unban_request.create": {"channel.unban_request"},
     "channel.unban_request.resolve": {"channel.unban_request"},
+    "channel.warning.send": {"channel.warning"},
+    "channel.warning.acknowledge": {"channel.warning"},
     "channel.stream_marker": {"channel.stream_marker"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
@@ -224,6 +226,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"tier", "is_gift", "event_types"}
         elif trigger.get("type") == "channel.raid":
             allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id"}
+        elif trigger.get("type") == "channel.warning":
+            allowed = common_keys | {"event_types", "user_id", "user_login", "message_contains", "reason_contains"}
         elif trigger.get("type") == "channel.unban_request":
             allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains", "resolution_contains"}
         elif trigger.get("type") == "channel.suspicious_user":
@@ -412,6 +416,23 @@ class NativeActionTriggerRouter:
                 text = message.get("text") if isinstance(message, Mapping) else None
                 if (not isinstance(config["message_contains"], str) or not config["message_contains"]
                         or not isinstance(text, str) or config["message_contains"].casefold() not in text.casefold()):
+                    return False
+        if trigger.get("type") == "channel.warning":
+            if event.provider != "twitch":
+                return False
+            configured = config.get("event_types")
+            if configured is not None and (not isinstance(configured, list) or not configured or any(item not in {"send", "acknowledge"} for item in configured) or len(set(configured)) != len(configured)):
+                return False
+            kind = "send" if event.event_type == "channel.warning.send" else "acknowledge"
+            if configured is not None and kind not in configured:
+                return False
+            for key in ("user_id", "user_login"):
+                if key in config and (not isinstance(config[key], str) or not config[key] or len(config[key]) > 256 or config[key] != event.data.get(key)):
+                    return False
+            needle = config.get("message_contains", config.get("reason_contains"))
+            if needle is not None:
+                reason = event.data.get("reason")
+                if not isinstance(needle, str) or not needle or len(needle) > 500 or not isinstance(reason, str) or needle.casefold() not in reason.casefold():
                     return False
         checks = {
             "platform": event.platform,
