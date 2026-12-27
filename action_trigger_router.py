@@ -295,7 +295,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.goal":
             allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
         elif trigger.get("type") == "channel.update":
-            allowed = common_keys | {"category_id", "category_name", "language", "title_contains", "title_equals", "title_starts_with", "title_ends_with", "content_label"}
+            allowed = common_keys | {"category_id", "category_name", "language", "title_contains", "title_equals", "title_starts_with", "title_ends_with", "content_label", "content_labels"}
         elif trigger.get("type") in {"stream.online", "stream.offline"}:
             allowed = common_keys | {"stream_id", "stream_type"}
         elif trigger.get("type") == "channel.stream_marker":
@@ -1022,11 +1022,23 @@ class NativeActionTriggerRouter:
                             or key == "title_ends_with" and not actual.endswith(expected)):
                         return False
             if "content_label" in config:
+                label = config["content_label"]
                 labels = event.data.get("content_classification_labels")
-                if (not isinstance(config["content_label"], str) or not config["content_label"]
+                if (not isinstance(label, str) or not label or len(label) > 100
                         or not isinstance(labels, list)
-                        or any(not isinstance(label, str) for label in labels)
-                        or config["content_label"] not in labels):
+                        or any(not isinstance(item, str) for item in labels)
+                        or label not in labels):
+                    return False
+            if "content_labels" in config:
+                required = config["content_labels"]
+                labels = event.data.get("content_classification_labels")
+                if (not isinstance(required, list) or not required or len(required) > 10
+                        or any(not isinstance(item, str) or not item or len(item) > 100
+                               for item in required)
+                        or len(set(required)) != len(required)
+                        or not isinstance(labels, list)
+                        or any(not isinstance(item, str) for item in labels)
+                        or not set(required).issubset(labels)):
                     return False
         if trigger.get("type") in {"stream.online", "stream.offline"}:
             if "stream_id" in config and event.data.get("stream_id") != config["stream_id"]:

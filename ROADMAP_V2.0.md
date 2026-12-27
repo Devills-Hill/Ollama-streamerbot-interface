@@ -1,3 +1,6 @@
+## 2026-12-27 — Add multi-label Twitch channel update filters
+- Channel Update Actions now support `content_labels` as an all-of filter, allowing a trigger to require multiple content classification labels together. Selection is bounded, unique, validated, and fails closed when event label data is absent or malformed. Added focused match/mismatch/malformed regressions; tests not executed.
+
 ## 2026-12-27 — Expand native Twitch Channel Update title matching
 - Added case-insensitive exact, prefix and suffix title filters alongside the existing contains filter. Missing event titles and malformed/empty filter values fail closed. Added focused routing regressions; tests not executed.
 
