@@ -1299,7 +1299,7 @@ class NativeActionTriggerRouter:
                         not isinstance(event.data["started_at"], str)
                         or len(event.data["started_at"]) > 64
                         or not re.fullmatch(
-                            r"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z",
+                            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z",
                             event.data["started_at"], flags=re.ASCII)):
                     return False
             elif "stream_id" in event.data or "stream_type" in event.data or "started_at" in event.data:
