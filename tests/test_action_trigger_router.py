@@ -1911,3 +1911,17 @@ class TwitchChatClearActionTriggerTests(unittest.TestCase):
         self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
         definition[0]["triggers"][0]["config"]["target_user_id"] = "999"
         self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])
+
+
+class TwitchChatMessageDeleteActionTriggerTests(unittest.TestCase):
+    def test_matches_deleted_message_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.chat.message_delete", channel_id="100", account_id="100",
+            actor_id="300", occurred_at="2026-12-27T06:00:00Z", delivery_id="delete-1",
+            data={"target_user_id": "300", "target_user_login": "viewer",
+                  "message_id": "deleted-message"})
+        definition = [action("deleted", "channel.chat.message_delete", config={
+            "target_user_id": "300", "message_id": "deleted-message"})]
+        self.assertEqual(len(NativeActionTriggerRouter().route(event, definition)), 1)
+        definition[0]["triggers"][0]["config"]["message_id"] = "other"
+        self.assertEqual(NativeActionTriggerRouter().route(event, definition), [])

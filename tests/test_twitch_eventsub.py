@@ -6264,3 +6264,30 @@ class TwitchChatClearEventSubTests(unittest.TestCase):
         result = client.subscribe_chat_clear(broadcaster_user_id="100", user_id="200", session_id="session")
         self.assertEqual(set(result), {"channel.chat.clear", "channel.chat.clear_user_messages"})
         self.assertEqual(result["channel.chat.clear"]["condition"]["user_id"], "200")
+
+
+class TwitchChatMessageDeleteEventSubTests(unittest.TestCase):
+    def test_normalizes_deleted_message_and_rejects_wrong_channel(self):
+        from twitch_eventsub import normalize_chat_message_delete_notification, TwitchEventSubError
+        frame = {"metadata": {"message_type": "notification",
+            "subscription_type": "channel.chat.message_delete", "subscription_version": "1",
+            "message_id": "delivery-delete", "message_timestamp": "2026-12-27T06:00:00Z"},
+            "payload": {"event": {"broadcaster_user_id": "100",
+                "broadcaster_user_login": "streamer", "broadcaster_user_name": "Streamer",
+                "target_user_id": "300", "target_user_login": "viewer",
+                "target_user_name": "Viewer", "message_id": "deleted-message"}}}
+        event = normalize_chat_message_delete_notification(frame, broadcaster_user_id="100")
+        self.assertEqual(event.event_type, "channel.chat.message_delete")
+        self.assertEqual(event.actor_id, "300")
+        self.assertEqual(event.data["message_id"], "deleted-message")
+        with self.assertRaises(TwitchEventSubError):
+            normalize_chat_message_delete_notification(frame, broadcaster_user_id="999")
+
+    def test_builds_chat_user_scoped_subscription(self):
+        from twitch_eventsub import TwitchEventSubSubscriptionClient
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        client._create_subscription = lambda body, **kwargs: body
+        result = client.subscribe_chat_message_delete(
+            broadcaster_user_id="100", user_id="200", session_id="session")
+        self.assertEqual(result["type"], "channel.chat.message_delete")
+        self.assertEqual(result["condition"], {"broadcaster_user_id": "100", "user_id": "200"})
