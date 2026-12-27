@@ -5534,6 +5534,21 @@ class TwitchEventSubWebSocketClient:
             self._notification_pending_admission_overflow += 1
         return stored
 
+    def retry_pending_notification_admissions(self):
+        """Manually retry one bounded batch of locally retained EventSub deliveries."""
+        with self._status_lock:
+            if self._stop.is_set() or not self._session_id or not self._session_ready:
+                return {"retried": 0, "pending": len(self._notification_pending_admissions),
+                        "reason": "session_not_ready"}
+            session_id = self._session_id
+            session_generation = self._session_generation
+        retried = self._retry_pending_notification_admissions(
+            session_id=session_id, session_generation=session_generation,
+        )
+        with self._notification_lock:
+            pending = len(self._notification_pending_admissions)
+        return {"retried": retried, "pending": pending, "reason": "completed"}
+
     def _retry_pending_notification_admissions(self, *, session_id, session_generation):
         """Retry explicitly rejected deliveries while preserving provider order."""
         with self._notification_lock:
