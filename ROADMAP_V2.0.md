@@ -6612,3 +6612,7 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Core JSON object key listing
 - Added `core.json.object-keys` to copy a JSON object's keys into an invocation array, preserving source iteration order. Includes strict config/type checks, cancellation, a 16 KB output bound and structured key/count results.
 - Integrated runtime registration, persisted definitions, dashboard editor/help and picker, with focused runtime, definition and UI contract regressions. Tests not executed in this connector-only session.
+
+## 2026-12-27 — Core JSON object value listing
+- Added `core.json.object-values` to copy a JSON object's values into an invocation array in source iteration order. Validates JSON-compatible values, cancellation and a 16 KB serialized output bound; the source remains unchanged and structured value/count results are published.
+- Integrated runtime registration, persisted definitions, dashboard editor/help and picker, with focused runtime, definition and UI contract regressions. Tests added but not executed in this connector-only session.
