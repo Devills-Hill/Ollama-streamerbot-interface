@@ -2596,7 +2596,10 @@ class TwitchEventSubWebSocketClient:
                     # welcomes. Preserve that protocol handoff signal so the
                     # worker follows the newest reconnect URL instead of
                     # discarding it as a generic failed welcome.
-                    self._handle_frame(frame)
+                    self._handle_frame(
+                    frame, expected_session_id=session_id,
+                    expected_session_generation=session_generation,
+                )
                 if kind != "session_welcome":
                     raise TwitchEventSubError("Twitch did not send a welcome message first.")
                 session = _object(_object(frame.get("payload"), "payload").get("session"), "session")
@@ -2627,7 +2630,7 @@ class TwitchEventSubWebSocketClient:
             self._wait(0.01)
         raise TwitchEventSubTransientError("Twitch EventSub welcome deadline expired.")
 
-    def _handle_frame(self, frame, *, update_activity=True):
+    def _handle_frame(self, frame, *, update_activity=True, expected_session_id=None, expected_session_generation=None):
         kind = frame["metadata"]["message_type"]
         if update_activity:
             self._last_activity = self._clock()
@@ -2667,11 +2670,17 @@ class TwitchEventSubWebSocketClient:
             else:
                 return
             with self._notification_lock:
-                # stop() takes this same lock before publishing shutdown. A
-                # frame already decoded when shutdown begins is therefore
-                # discarded rather than admitted after the runtime disconnects.
-                if self._stop.is_set():
-                    return
+                # Session replacement uses the same notification -> status
+                # lock order, making this ownership check the atomic admission
+                # boundary: a retired generation cannot mutate dedupe, counters,
+                # callbacks, or durable history after handoff.
+                with self._status_lock:
+                    if (self._stop.is_set()
+                            or (expected_session_id is not None and (
+                                self._session_id != expected_session_id
+                                or self._session_generation != expected_session_generation
+                            ))):
+                        return
                 delivery_key = event.deduplication_key
                 # Events without an authoritative provider delivery identity
                 # cannot be safely deduplicated. In particular, None must not
@@ -3020,7 +3029,7 @@ class TwitchEventSubWebSocketClient:
         # Publish the new generation and reset all session-scoped observations
         # as one transaction. Retry APIs and diagnostics use this same lock,
         # so they cannot observe a new generation paired with stale session data.
-        with self._status_lock:
+        with self._notification_lock, self._status_lock:
             self._session_generation += 1
             session_generation = self._session_generation
             self._session_id = session_id
