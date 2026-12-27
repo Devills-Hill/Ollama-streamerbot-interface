@@ -1,3 +1,6 @@
+## 2026-12-27 — Native Twitch chat announcements
+- Added moderator-authorized Helix announcements with validated message/color, optional OAuth consent scope, native adapter exposure and guarded action registration. Runtime dispatch checks active channel/moderator identity and safety/emergency-stop interlocks; ambiguous outcomes suppress automatic retries. Focused transport tests added (not executed).
+
 ## 2026-12-27 — Twitch chat deletion action/runtime regression coverage
 - Added focused action-executor tests for validated message IDs, cancellation, verified broadcaster/moderator context, safety rechecks and structured success results. Added runtime wiring tests for active channel, moderator identity and safety interlocks. Tests added, not executed.
 
