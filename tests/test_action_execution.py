@@ -450,6 +450,34 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(cancelled.status, ActionExecutionStatus.CANCELLED)
         self.assertFalse(context.lookup("missing").found)
 
+    def test_core_json_array_contains_uses_structural_json_equality(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [{"a": 1, "b": [2]}]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("contains", "core.json.array-contains", {
+                "source_name": "items", "target_name": "found",
+                "value": {"b": [2], "a": 1},
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertIs(context.lookup("found").value, True)
+        self.assertEqual(context.lookup("last_result").value, {
+            "source_name": "items", "target_name": "found", "found": True, "contains": True,
+        })
+
+    def test_core_json_array_contains_stores_false_when_missing(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"items": [1, 2, 3]})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("contains", "core.json.array-contains", {
+                "source_name": "items", "target_name": "found", "value": 4,
+            }),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertIs(context.lookup("found").value, False)
+
     def test_core_json_array_unique_removes_duplicates_preserving_order(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
