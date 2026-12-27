@@ -899,6 +899,40 @@ class NativeActionExecutionContractTests(unittest.TestCase):
             self.assertEqual(result.status, ActionExecutionStatus.FAILED)
             self.assertEqual(context.variables.lookup("result").value, 55)
 
+    def test_core_variable_absolute_and_negate_support_integers_and_floats(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"negative": -12, "positive": 7, "fraction": -2.75, "zero": 0})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("absolute", "core.variables.absolute", {"name": "negative"}),
+            step("negate", "core.variables.negate", {"name": "positive"}),
+            step("absolute-fraction", "core.variables.absolute", {"name": "fraction"}),
+            step("negate-zero", "core.variables.negate", {"name": "zero"}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("negative").value, 12)
+        self.assertEqual(context.variables.lookup("positive").value, -7)
+        self.assertEqual(context.variables.lookup("fraction").value, 2.75)
+        self.assertEqual(context.variables.lookup("zero").value, 0)
+
+    def test_core_variable_absolute_and_negate_reject_invalid_values_without_mutation(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"enabled": True, "text": "12", "infinite": float("inf")})
+        for action_type, name in (
+            ("core.variables.absolute", "enabled"),
+            ("core.variables.negate", "text"),
+            ("core.variables.absolute", "infinite"),
+            ("core.variables.negate", "missing"),
+        ):
+            result = ActionExecutionEngine(registry).execute(action([
+                step("unary-invalid", action_type, {"name": name}),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+        self.assertEqual(context.variables.lookup("text").value, "12")
+        self.assertEqual(context.variables.lookup("infinite").value, float("inf"))
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
