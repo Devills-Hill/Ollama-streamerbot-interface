@@ -112,6 +112,8 @@ class EventSubRejectedDeliveryRetryTests(unittest.TestCase):
                          {"channel.follow": 1})
         self.assertIsInstance(
             client._notification_pending_admission_overflow_first_seen_by_type["channel.follow"], int)
+        self.assertIsInstance(
+            client._notification_pending_admission_overflow_last_seen_by_type["channel.follow"], int)
 
     def test_overflow_type_tracking_is_bounded(self):
         client = self.make_client(Mock(return_value=False))
