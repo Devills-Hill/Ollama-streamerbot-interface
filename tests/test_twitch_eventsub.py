@@ -6949,3 +6949,33 @@ class TwitchEventSubRfc3339TimestampShapeTests(unittest.TestCase):
         ):
             with self.subTest(value=value):
                 self.assertEqual(_validated_eventsub_timestamp(value, "test"), value)
+
+
+class TwitchEventSubReconnectUrlValidationTests(unittest.TestCase):
+    def test_accepts_twitch_reconnect_url_with_query(self):
+        from twitch_eventsub import TwitchEventSubWebSocketClient
+        url = "wss://eventsub.wss.twitch.tv/ws?reconnect=opaque-token"
+        self.assertEqual(TwitchEventSubWebSocketClient._validate_websocket_url(url), url)
+
+    def test_rejects_non_twitch_or_unsafe_websocket_urls(self):
+        from twitch_eventsub import TwitchEventSubWebSocketClient, TwitchEventSubError
+        invalid = (
+            "ws://eventsub.wss.twitch.tv/ws",
+            "wss://evil.example/ws",
+            "wss://eventsub.wss.twitch.tv.evil.example/ws",
+            "wss://user@eventsub.wss.twitch.tv/ws",
+            "wss://eventsub.wss.twitch.tv:444/ws",
+            "wss://eventsub.wss.twitch.tv/other",
+            "wss://eventsub.wss.twitch.tv/ws#fragment",
+            "wss://eventsub.wss.twitch.tv:bad/ws",
+            "wss://eventsub.wss.twitch.tv\\\\evil.example/ws",
+        )
+        for url in invalid:
+            with self.subTest(url=url), self.assertRaises(TwitchEventSubError):
+                TwitchEventSubWebSocketClient._validate_websocket_url(url)
+
+    def test_rejects_non_string_and_oversized_urls(self):
+        from twitch_eventsub import TwitchEventSubWebSocketClient, TwitchEventSubError
+        for url in (None, {}, "wss://eventsub.wss.twitch.tv/ws?" + "x" * 4096):
+            with self.subTest(url_type=type(url).__name__), self.assertRaises(TwitchEventSubError):
+                TwitchEventSubWebSocketClient._validate_websocket_url(url)

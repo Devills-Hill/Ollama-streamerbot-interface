@@ -414,3 +414,7 @@
 
 ## 2026-12-27 — Enforce strict RFC3339 EventSub timestamp syntax
 - Tightened the shared timestamp boundary to reject ISO-8601 extensions accepted by Python but not valid EventSub RFC3339 forms (compact dates, omitted seconds, space separators, and offsets with seconds). Added accepted/rejected shape regression cases. Tests added, not executed.
+
+
+## 2026-12-27 — Add Twitch EventSub reconnect URL security regressions
+- Added focused coverage for the reconnect URL allowlist: only Twitch's secure EventSub WebSocket endpoint is accepted, with the expected reconnect query permitted and hostile hosts, credentials, ports, paths, fragments, malformed ports, backslash authorities, non-string and oversized values rejected. Existing validator retained. Tests added, not executed.
