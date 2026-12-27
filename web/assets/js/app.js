@@ -5760,14 +5760,14 @@ $("profile-import").onclick=async()=>{
   if(action==="delete"&&!window.confirm("Delete "+group.name+" and all of its memberships?"))return;
   if(action==="clear"&&!window.confirm("Remove every member from "+group.name+"?"))return;
   setBusy(true);announce("Saving membership group change…");
-  try{const result=await api("/api/v1/membership-groups",{method:"POST",body:JSON.stringify(payload)});if(!result||!Number.isInteger(result.revision))throw new Error("The server did not confirm the saved revision.");revision=result.revision;await refresh()}
+  try{const result=await api("/api/v1/membership-groups",{method:"POST",body:JSON.stringify(payload)});if(!result||!Number.isInteger(result.revision))throw new Error("The server did not confirm the saved revision.");revision=result.revision;setBusy(false);await refresh()}
   catch(error){announce("Membership group change failed: "+error.message+(error.status===409?" Refresh the list and review the current state.":""))}
   finally{setBusy(false)}
  }
  $("membership-group-create").addEventListener("click",async()=>{
   const value=name.value.trim();if(!value||busy||revision===null)return;
   setBusy(true);announce("Creating membership group…");
-  try{const result=await api("/api/v1/membership-groups",{method:"POST",body:JSON.stringify({action:"create",name:value,expected_revision:revision})});if(!result||!Number.isInteger(result.revision))throw new Error("The server did not confirm the saved revision.");name.value="";revision=result.revision;await refresh()}
+  try{const result=await api("/api/v1/membership-groups",{method:"POST",body:JSON.stringify({action:"create",name:value,expected_revision:revision})});if(!result||!Number.isInteger(result.revision))throw new Error("The server did not confirm the saved revision.");name.value="";revision=result.revision;setBusy(false);await refresh()}
   catch(error){announce("Group creation failed: "+error.message+(error.status===409?" Refresh the list and retry.":""))}
   finally{setBusy(false)}
  });
