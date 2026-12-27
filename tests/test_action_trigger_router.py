@@ -5382,3 +5382,31 @@ class TwitchShoutoutPayloadValidationRegressionTests(unittest.TestCase):
     def test_shoutout_accepts_valid_payload(self):
         trigger = {"type": "channel.shoutout", "config": {"minimum_viewers": 10}}
         self.assertTrue(matches_trigger(trigger, self._event()))
+
+
+class TwitchCheerIdentityPayloadRegressionTests(unittest.TestCase):
+    def _event(self, data=None, channel_id="100"):
+        payload = {"broadcaster_user_id": "100", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "user_id": "200",
+            "user_login": "cheerer", "user_name": "Cheerer", "bits": 50, "message": "Cheer!"}
+        if data:
+            payload.update(data)
+        return NormalizedEvent(provider="twitch", event_type="channel.cheer",
+            channel_id=channel_id, data=payload)
+
+    def test_cheer_rejects_broadcaster_channel_mismatch(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event(channel_id="999")))
+
+    def test_cheer_rejects_malformed_broadcaster_login(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"broadcaster_user_login": "bad login"})))
+
+    def test_cheer_rejects_malformed_optional_user_id(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        self.assertFalse(matches_trigger(trigger, self._event({"user_id": "not numeric"})))
+
+    def test_cheer_accepts_anonymous_cheer(self):
+        trigger = {"type": "channel.cheer", "config": {}}
+        event = self._event({"user_id": None, "user_login": None, "user_name": None})
+        self.assertTrue(matches_trigger(trigger, event))
