@@ -1,3 +1,6 @@
+## 2026-12-27 — Bind points spending retries to the original transaction
+- PointsStore idempotency keys for debits and other single-user mutations are now bound to the original definition, platform, user, delta and reason. Reusing a redemption operation ID for another viewer or a different debit is rejected instead of silently treating the unrelated transaction as a replay. Exact retries return the original ledger result without applying a second debit. Added focused regression tests; tests not executed.
+
 ## 2026-12-27 — Use application membership groups for points multipliers
 - Native Action points awards now resolve group membership from the application-owned, broadcaster-scoped MembershipGroupStore instead of requiring a separately maintained points membership list. Individual awards resolve the viewer's groups; group awards resolve every recipient's complete group set before the atomic bulk mutation. The PointsStore retains its legacy membership fallback for direct callers. Added focused store tests for explicit authoritative group resolution; tests not executed.
 
