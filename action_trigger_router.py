@@ -327,7 +327,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.shared_chat":
             allowed = common_keys | {"event_types", "host_broadcaster_user_id", "host_broadcaster_user_login", "host_broadcaster_user_name", "participant_user_id", "participant_user_login", "participant_user_name", "minimum_participants"}
         elif trigger.get("type") == "channel.shoutout":
-            allowed = common_keys | {"event_types", "minimum_viewers", "maximum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name", "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name", "moderator_user_id", "moderator_user_login"}
+            allowed = common_keys | {"event_types", "minimum_viewers", "maximum_viewers", "from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name", "to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name", "moderator_user_id", "moderator_user_login", "moderator_user_name"}
         elif trigger.get("type") == "channel.cheer":
             allowed = common_keys | {"minimum_bits", "maximum_bits", "message_contains", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.hype_train":
@@ -352,7 +352,7 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"user_id", "user_login", "user_name"}
         elif trigger.get("type") in {"channel.ban", "channel.unban"}:
             allowed = common_keys | {"user_id", "user_login", "moderator_user_id",
-                "moderator_user_login", "reason_contains", "reason_not_contains",
+                "moderator_user_login", "moderator_user_name", "reason_contains", "reason_not_contains",
                 "reason_equals", "reason_starts_with", "reason_ends_with", "is_permanent"}
         elif trigger.get("type") == "channel.ad_break.begin":
             allowed = common_keys | {"minimum_duration_seconds", "maximum_duration_seconds", "is_automatic"}
@@ -800,7 +800,7 @@ class NativeActionTriggerRouter:
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
             if not _matches_twitch_identity_filter(
-                    config, event, "moderator_user_id", "moderator_user_login"):
+                    config, event, "moderator_user_id", "moderator_user_login", "moderator_user_name"):
                 return False
             reason_filters = ("reason_contains", "reason_not_contains", "reason_equals",
                               "reason_starts_with", "reason_ends_with")
@@ -1966,11 +1966,11 @@ class NativeActionTriggerRouter:
             if ("minimum_viewers" in config and viewers < config["minimum_viewers"]
                     or "maximum_viewers" in config and viewers > config["maximum_viewers"]):
                 return False
-            for id_key, login_key in (
-                    ("from_broadcaster_user_id", "from_broadcaster_user_login"),
-                    ("to_broadcaster_user_id", "to_broadcaster_user_login"),
-                    ("moderator_user_id", "moderator_user_login")):
-                if not _matches_twitch_identity_filter(config, event, id_key, login_key):
+            for id_key, login_key, name_key in (
+                    ("from_broadcaster_user_id", "from_broadcaster_user_login", "from_broadcaster_user_name"),
+                    ("to_broadcaster_user_id", "to_broadcaster_user_login", "to_broadcaster_user_name"),
+                    ("moderator_user_id", "moderator_user_login", "moderator_user_name")):
+                if not _matches_twitch_identity_filter(config, event, id_key, login_key, name_key):
                     return False
             for config_key, event_key in (
                     ("from_broadcaster_user_name", "from_broadcaster_user_name"),
