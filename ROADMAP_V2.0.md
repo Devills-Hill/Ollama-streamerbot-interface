@@ -1,3 +1,6 @@
+## 2026-12-27 — Scope command variables to command triggers
+- Parsed bang-command template fields are now injected only when the action matched a chat.command trigger. A bang-prefixed message matching only chat.message no longer receives command-specific variables. Added regression coverage; tests added, not executed.
+
 ## 2026-12-27 — Expose parsed command data to Native Action templates
 - Native Twitch chat-command triggers now receive the matched bang command, command name, remaining argument string and argument count in their execution context. Ordinary chat events do not gain synthetic command fields. Added focused router regression coverage; tests added, not executed.
 
