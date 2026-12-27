@@ -1747,3 +1747,27 @@ class TwitchStreamMarkerTriggerTests(unittest.TestCase):
             "description_contains":"BOSS","minimum_position_seconds":300})])),1)
         self.assertEqual(router.route(event,[action("marker-low","channel.stream_marker",
             config={"minimum_position_seconds":500})]),[])
+
+
+class StreamLifecycleMetadataFilterTests(unittest.TestCase):
+    def test_online_stream_type_and_stream_id_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.online",
+            channel_id="channel-1", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="online-meta-1", data={"broadcaster_user_id":"channel-1",
+            "stream_id":"stream-9","stream_type":"rerun","started_at":"2026-12-27T00:00:00Z"})
+        router=NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event,[action("online-meta","stream.online",
+            config={"stream_id":"stream-9","stream_type":"rerun"})])),1)
+        self.assertEqual(router.route(event,[action("online-wrong","stream.online",
+            config={"stream_type":"live"})]),[])
+
+    def test_offline_stream_id_filter_and_online_only_type_rejected(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch", event_type="stream.offline",
+            channel_id="channel-1", actor_id=None, occurred_at="2026-12-27T00:00:00Z",
+            delivery_id="offline-meta-1", data={"broadcaster_user_id":"channel-1",
+            "stream_id":"stream-9"})
+        router=NativeActionTriggerRouter()
+        self.assertEqual(len(router.route(event,[action("offline-id","stream.offline",
+            config={"stream_id":"stream-9"})])),1)
+        self.assertEqual(router.route(event,[action("offline-type","stream.offline",
+            config={"stream_type":"live"})]),[])
