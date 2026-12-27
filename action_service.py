@@ -117,6 +117,7 @@ class NativeActionService:
         twitch_chat_message_delete: Callable[..., Any] | None = None,
         twitch_chat_announcement_send: Callable[..., Any] | None = None,
         twitch_chat_slow_mode_update: Callable[..., Any] | None = None,
+        twitch_chat_mode_update: Callable[..., Any] | None = None,
     ) -> None:
         if not callable(getattr(definitions, "snapshot", None)):
             raise ValueError("A native action definition store is required.")
@@ -208,6 +209,9 @@ class NativeActionService:
         if twitch_chat_slow_mode_update is not None and not callable(twitch_chat_slow_mode_update):
             raise ValueError("Twitch slow mode updater must be callable.")
         self.twitch_chat_slow_mode_update = twitch_chat_slow_mode_update
+        if twitch_chat_mode_update is not None and not callable(twitch_chat_mode_update):
+            raise ValueError("Twitch chat mode updater must be callable.")
+        self.twitch_chat_mode_update = twitch_chat_mode_update
         if twitch_viewer_count_lookup is not None and not callable(twitch_viewer_count_lookup):
             raise ValueError("Twitch viewer-count lookup must be callable.")
         self.twitch_viewer_count_lookup = twitch_viewer_count_lookup
@@ -467,6 +471,39 @@ class NativeActionService:
                 "status": result.status, "operation": "chat_slow_mode",
                 "enabled": enabled, "waitTime": wait_time if enabled else None,
             }, has_result=True)
+
+        def twitch_chat_mode(mode: str):
+            def execute(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+                if cancellation.is_set() or not callable(self.twitch_chat_mode_update):
+                    return StepExecutionOutcome("Twitch chat mode control is unavailable or execution was cancelled.")
+                arguments = context.arguments.snapshot()
+                broadcaster_id, moderator_id = arguments.get("broadcaster_id"), arguments.get("moderator_id")
+                enabled, duration = config.get("enabled"), config.get("duration", 0)
+                safety_check = context.metadata.get("_native_action_safety_check")
+                if (not isinstance(broadcaster_id, str) or not broadcaster_id.strip()
+                        or not isinstance(moderator_id, str) or not moderator_id.strip()
+                        or not isinstance(enabled, bool)
+                        or isinstance(duration, bool) or not isinstance(duration, int)
+                        or (mode == "follower" and not 0 <= duration <= 129600)
+                        or not callable(safety_check) or not _safety_check_allows(safety_check)):
+                    return StepExecutionOutcome("Chat mode settings or runtime authorization are invalid.")
+                final_safety_check = execution_safety_check(context, cancellation, safety_check)
+                try:
+                    if not final_safety_check():
+                        return StepExecutionOutcome("Runtime safety interlocks no longer permit chat mode changes.")
+                    result = self.twitch_chat_mode_update(broadcaster_id, moderator_id, mode, enabled, duration, final_safety_check)
+                except BaseException as exc:
+                    return StepExecutionOutcome(f"Twitch chat mode update outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+                if not isinstance(result, DeliveryResult) or result.status != "sent":
+                    detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                    return StepExecutionOutcome(detail or "Twitch did not confirm the chat mode update.")
+                return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
+                    "status": result.status, "operation": f"chat_{mode}_mode", "enabled": enabled,
+                    "duration": duration if mode == "follower" and enabled else None}, has_result=True)
+            return execute
+
+        twitch_follower_mode = twitch_chat_mode("follower")
+        twitch_subscriber_mode = twitch_chat_mode("subscriber")
 
         def file_presence(kind: str, config: Mapping[str, Any], context: ExecutionContext,
                           cancellation: threading.Event):
@@ -2733,6 +2770,8 @@ class NativeActionService:
             ("twitch.chat.message.delete", twitch_chat_message_delete),
             ("twitch.chat.announcement.send", twitch_chat_announcement_send),
             ("twitch.chat.slow_mode.set", twitch_chat_slow_mode),
+            ("twitch.chat.follower_mode.set", twitch_follower_mode),
+            ("twitch.chat.subscriber_mode.set", twitch_subscriber_mode),
             ("twitch.channel.viewer_count", twitch_channel_viewer_count),
             ("twitch.channel.subscriber_count", twitch_channel_subscriber_count),
             ("twitch.channel.follower_count", twitch_channel_follower_count),
