@@ -1,3 +1,6 @@
+## 2026-12-27 — Fix Twitch redemption trigger preview matching
+- Dashboard synthetic previews now identify redemption and redemption-update events as Twitch events, satisfying the native router's provider gate. Added a focused dashboard source regression test; tests not executed.
+
 ## 2026-12-27 — Complete snake_case Twitch redemption template variables
 - Native Action redemption contexts now expose snake_case reward title, prompt, cost and broadcaster/redeemer identity fields alongside the existing Streamer.bot-compatible aliases. Added focused router assertions; tests added, not executed.
 
