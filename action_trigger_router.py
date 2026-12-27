@@ -282,7 +282,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.subscription":
             allowed = common_keys | {"tier", "is_gift", "event_types", "user_id", "user_login", "user_name"}
         elif trigger.get("type") == "channel.raid":
-            allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "target_channel_id", "target_channel_login"}
+            allowed = common_keys | {"minimum_viewers", "maximum_viewers", "source_channel_id", "source_channel_login", "source_channel_name", "target_channel_id", "target_channel_login", "target_channel_name"}
         elif trigger.get("type") == "channel.chat.notification":
             allowed = common_keys | {"notice_type", "message_contains", "system_message_contains", "anonymous"}
         elif trigger.get("type") == "channel.chat.message_moderation":
@@ -1271,6 +1271,19 @@ class NativeActionTriggerRouter:
             if not _matches_twitch_identity_filter(
                     config, event, "target_channel_id", "target_channel_login"):
                 return False
+            for config_key, event_key in (("source_channel_name", "source_channel_name"),
+                                          ("target_channel_name", "target_channel_name")):
+                if config_key in config:
+                    expected_name = config[config_key]
+                    actual_name = event.data.get(event_key)
+                    if (not isinstance(expected_name, str) or not expected_name.strip()
+                            or len(expected_name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in expected_name)
+                            or not isinstance(actual_name, str) or not actual_name.strip()
+                            or len(actual_name) > 100
+                            or any(ord(char) < 32 or ord(char) == 127 for char in actual_name)
+                            or expected_name.casefold() != actual_name.casefold()):
+                        return False
             for key in ("minimum_viewers", "maximum_viewers"):
                 value = config.get(key)
                 if key in config and (
