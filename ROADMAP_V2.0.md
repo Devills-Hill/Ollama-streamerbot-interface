@@ -1,3 +1,6 @@
+## 2026-12-27 — Transactional Twitch redemption reconciliation batches
+- Added reconcile_status_batch to validate and apply an entire bounded Helix page under one store lock and one atomic state-file write. A reward-identity conflict or invalid later record leaves every earlier redemption unchanged. The adapter now commits a validated page through this batch API and updates result counters from its outcomes. Added rollback/no-revision-change and single-revision commit tests. Tests added, not executed.
+
 ## 2026-12-27 — Atomic validation of Twitch reconciliation pages
 - Reconciliation now validates every record in a Helix response before applying any local status changes. Malformed or mismatched later records therefore cannot leave earlier records partially applied while the batch remains checkpointed. Also fixed response-size validation to respect the persisted batch length rather than a later retry's batch-size argument. Added a malformed-second-record regression test. Tests added, not executed.
 
