@@ -1,3 +1,6 @@
+## 2026-12-27 — Twitch stream lifecycle schema correction and filters
+- Corrected `stream.offline` v1 normalization to match Twitch’s actual payload (stream ID and broadcaster identity; no online-only `type` or `started_at`). Offline event time now uses the EventSub message timestamp; `stream.online` retains validated stream type and start time. Added stream ID filters for both lifecycle triggers and stream-type filters for online actions, with catalogue fields and focused regression coverage.
+
 ## 2026-12-27 — Native Twitch stream marker EventSub integration
 - Added strict `channel.stream_marker` v1 normalization and broadcaster identity validation, automatic optional-session subscription reconciliation and health reporting, plus runtime `StreamMarker` event envelopes. Subscription uses the broadcaster `user_id` condition and the existing `channel:manage:broadcast` authorization. Action trigger catalogue exposure and focused regression tests added.
 
