@@ -346,3 +346,14 @@ def test_core_variable_percentage_of_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.percentage-of"' in app
     assert 'Reference source' in app
     assert '"core.variables.percentage-of":{purpose:"Calculates a percentage of a numeric reference and stores the result in an execution variable."' in app
+
+
+def test_core_variable_absolute_and_negate_are_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.absolute">Core · Absolute variable value</option>' in html
+    assert '<option value="core.variables.negate">Core · Negate variable value</option>' in html
+    assert 'type==="core.variables.absolute"||type==="core.variables.negate")config={name:value||"counter"}' in app
+    assert 'step.type==="core.variables.absolute"||step.type==="core.variables.negate"' in app
+    assert '"core.variables.absolute":{purpose:"Replaces a numeric execution variable with its absolute value."' in app
+    assert '"core.variables.negate":{purpose:"Changes the sign of a numeric execution variable."' in app
