@@ -41,6 +41,7 @@ EVENT_TRIGGER_TYPES = {
     "channel.charity_campaign.progress": {"channel.charity"},
     "channel.charity_campaign.stop": {"channel.charity"},
     "channel.charity_campaign.donate": {"channel.charity"},
+    "channel.update": {"channel.update"},
     "automod.message.hold": {"twitch.automod.message.hold"},
     "automod.message.update": {"twitch.automod.message.update"},
     "channel.reward_redemption": {"channel.reward_redemption"},
@@ -215,6 +216,8 @@ class NativeActionTriggerRouter:
             allowed = common_keys | {"event_types", "minimum_points", "minimum_users", "winning_outcome_id"}
         elif trigger.get("type") == "channel.goal":
             allowed = common_keys | {"event_types", "goal_type", "minimum_amount", "minimum_progress_percent"}
+        elif trigger.get("type") == "channel.update":
+            allowed = common_keys | {"category_id", "category_name", "language", "title_contains", "content_label"}
         elif trigger.get("type") == "channel.charity":
             allowed = common_keys | {"event_types", "currency", "minimum_amount"}
         elif trigger.get("type") in {"quote.added", "quote.shown"}:
@@ -664,6 +667,16 @@ class NativeActionTriggerRouter:
                 total = event.data.get("total")
                 if isinstance(total, bool) or not isinstance(total, int) or total < config["minimum_total"]:
                     return False
+        if trigger.get("type") == "channel.update":
+            for key in ("category_id", "category_name", "language"):
+                if key in config and (not isinstance(config[key], str) or event.data.get(key) != config[key]):
+                    return False
+            if "title_contains" in config and (not isinstance(config["title_contains"], str)
+                    or not config["title_contains"] or config["title_contains"].casefold() not in str(event.data.get("title", "")).casefold()):
+                return False
+            if "content_label" in config and (not isinstance(config["content_label"], str)
+                    or config["content_label"] not in event.data.get("content_classification_labels", [])):
+                return False
         if trigger.get("type") == "channel.charity":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
