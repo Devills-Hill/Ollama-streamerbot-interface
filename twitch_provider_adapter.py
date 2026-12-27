@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Callable
 import re
+import hashlib
 import threading
 import time
 from urllib.parse import urlencode
@@ -2112,6 +2113,7 @@ class NativeTwitchProviderAdapter:
             redemption_id = item.get("id")
             reward = item.get("reward")
             user = item.get("user")
+            user_id = user.get("id") if isinstance(user, dict) else None
             user_name = user.get("display_name") if isinstance(user, dict) else None
             user_login = user.get("login") if isinstance(user, dict) else None
             user_input = item.get("user_input", "")
@@ -2132,6 +2134,7 @@ class NativeTwitchProviderAdapter:
                     or any(ord(char) < 33 or ord(char) > 126 for char in redemption_id)
                     or redemption_id in seen or not isinstance(reward, dict)
                     or reward.get("id") != reward_id or not isinstance(user, dict)
+                    or not isinstance(user_id, str) or not user_id.isdigit() or len(user_id) > 64
                     or not isinstance(user_name, str) or len(user_name) > 80
                     or not isinstance(user_login, str) or len(user_login) > 80
                     or not isinstance(user_input, str) or len(user_input) > 500
@@ -2146,6 +2149,7 @@ class NativeTwitchProviderAdapter:
                 "id": redemption_id, "reward_id": reward_id,
                 "resource_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_redemption", redemption_id),
                 "reward_identity": _twitch_resource_key(self.broadcaster_user_id, "channel_point_reward", reward_id),
+                "user_id": user_id,
                 "user_name": user_name,
                 "user_login": user_login,
                 "user_input": user_input,
@@ -2153,6 +2157,81 @@ class NativeTwitchProviderAdapter:
                 "redeemed_at": redeemed_at,
             })
         return {"redemptions": result, "next_cursor": next_cursor}
+
+    def recover_overflowed_reward_redemptions(self, *, max_rewards: int = 20,
+                                                first: int = 50) -> dict[str, int | str]:
+        """Recover currently-unfulfilled reward redemptions after EventSub overflow.
+
+        Twitch exposes redemption history but not a replay API for arbitrary
+        EventSub messages. This bounded scan only recovers still-unfulfilled
+        redemptions for rewards owned by this application.
+        """
+        if type(max_rewards) is not int or not 1 <= max_rewards <= 50:
+            raise ValueError("Reward recovery limit must be 1 to 50.")
+        if type(first) is not int or not 1 <= first <= 50:
+            raise ValueError("Reward recovery page size must be 1 to 50.")
+        websocket = self._websocket
+        diagnostic_reader = getattr(websocket, "diagnostics", None)
+        if not callable(diagnostic_reader):
+            return {"checked": 0, "recovered": 0, "reason": "diagnostics_unavailable"}
+        snapshot = diagnostic_reader()
+        notifications = snapshot.get("notifications") if isinstance(snapshot, dict) else None
+        overflow_types = notifications.get("pending_admission_overflow_by_type") if isinstance(
+            notifications, dict) else None
+        overflow_count = overflow_types.get(
+            "channel.channel_points_custom_reward_redemption.add", 0
+        ) if isinstance(overflow_types, dict) else 0
+        if isinstance(overflow_count, bool) or not isinstance(overflow_count, int) or overflow_count < 1:
+            return {"checked": 0, "recovered": 0, "reason": "no_recoverable_overflow"}
+        rewards = self.list_custom_rewards(force_refresh=True)
+        checked = recovered = 0
+        for reward in rewards[:max_rewards]:
+            reward_id = reward.get("id") if isinstance(reward, dict) else None
+            if not isinstance(reward_id, str) or not reward_id:
+                continue
+            page = self.list_custom_reward_redemptions_page(
+                reward_id, status="UNFULFILLED", first=first,
+            )
+            for redemption in page.get("redemptions", []):
+                checked += 1
+                redemption_id = redemption["id"]
+                if self._redemption_status_store.get(
+                        self.broadcaster_user_id, redemption_id) is not None:
+                    continue
+                delivery_id = "helix-recovery:" + hashlib.sha256(
+                    redemption_id.encode("utf-8")).hexdigest()
+                event = NormalizedEvent(
+                    provider="twitch", platform="twitch",
+                    event_type="channel.reward_redemption",
+                    channel_id=self.broadcaster_user_id,
+                    account_id=self.broadcaster_user_id,
+                    actor_id=redemption["user_id"],
+                    occurred_at=redemption["redeemed_at"],
+                    delivery_id=delivery_id,
+                    data={
+                        "broadcaster_user_id": self.broadcaster_user_id,
+                        "redemption_id": redemption_id,
+                        "user_id": redemption["user_id"],
+                        "user_login": redemption["user_login"],
+                        "user_name": redemption["user_name"],
+                        "user_input": redemption["user_input"],
+                        "status": "unfulfilled",
+                        "redeemed_at": redemption["redeemed_at"],
+                        "reward": {
+                            "id": reward_id, "title": reward["title"],
+                            "prompt": reward.get("prompt", ""),
+                            "cost": reward["cost"],
+                        },
+                        "recovered_from": "twitch_helix_redemption_history",
+                    },
+                )
+                self._receive_normalized_event(event)
+                recovered += 1
+        return {
+            "checked": checked, "recovered": recovered,
+            "reason": "completed",
+            "overflow_observed": min(overflow_count, 2**31 - 1),
+        }
 
     def recover_custom_reward_redemption(self, reward_id: str, redemption_id: str) -> dict:
         """Resolve an ambiguous mutation by querying each authoritative Helix state."""
