@@ -1604,6 +1604,75 @@ def _validate_trigger_config(trigger_type: str, value: Any) -> dict[str, Any]:
         if "target_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["target_user_login"], flags=re.ASCII):
             raise ValueError("Chat clear target_user_login must be a Twitch login.")
         return config
+    if trigger_type == "channel.suspicious_user":
+        allowed = common | {"event_types", "low_trust_status", "user_id", "user_login", "message_contains", "classification"}
+        if set(config) - allowed:
+            raise ValueError("Suspicious-user trigger contains unsupported fields.")
+        supported = {"channel.suspicious_user.message", "channel.suspicious_user.update"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Suspicious-user event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25),
+                             ("message_contains", 500), ("classification", 64),
+                             ("low_trust_status", 32)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Suspicious-user user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Suspicious-user user_login must be a Twitch login.")
+        if "low_trust_status" in config and config["low_trust_status"] not in {"none", "low", "medium", "high", "restricted", "monitored"}:
+            raise ValueError("Suspicious-user low_trust_status is unsupported.")
+        if "classification" in config and config["classification"] not in {"ban_evasion", "shared_ban"}:
+            raise ValueError("Suspicious-user classification is unsupported.")
+        return config
+    if trigger_type in {"channel.moderator", "channel.vip"}:
+        allowed = common | {"event_types", "user_id", "user_login"}
+        if set(config) - allowed:
+            raise ValueError("Moderator/VIP trigger contains unsupported fields.")
+        supported = ({"channel.moderator.add", "channel.moderator.remove"}
+                     if trigger_type == "channel.moderator"
+                     else {"channel.vip.add", "channel.vip.remove"})
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Moderator/VIP event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("user_id", 32), ("user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["user_id"], flags=re.ASCII):
+            raise ValueError("Moderator/VIP user_id must be a Twitch numeric ID.")
+        if "user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["user_login"], flags=re.ASCII):
+            raise ValueError("Moderator/VIP user_login must be a Twitch login.")
+        return config
+    if trigger_type == "channel.shield_mode":
+        allowed = common | {"event_types", "moderator_user_id", "moderator_user_login"}
+        if set(config) - allowed:
+            raise ValueError("Shield Mode trigger contains unsupported fields.")
+        supported = {"channel.shield_mode.begin", "channel.shield_mode.end"}
+        if "event_types" in config:
+            values = config["event_types"]
+            if (not isinstance(values, list) or not values or len(values) > len(supported)
+                    or any(not isinstance(item, str) or item not in supported for item in values)
+                    or len(set(values)) != len(values)):
+                raise ValueError("Shield Mode event_types must be a unique non-empty list of supported event types.")
+        for key, maximum in (("platform", 40), ("channel_id", 256), ("account_id", 256),
+                             ("actor_id", 256), ("moderator_user_id", 32),
+                             ("moderator_user_login", 25)):
+            if key in config:
+                config[key] = _bounded_text(config[key], f"Trigger {key}", maximum)
+        if "moderator_user_id" in config and not re.fullmatch(r"[0-9]{1,32}", config["moderator_user_id"], flags=re.ASCII):
+            raise ValueError("Shield Mode moderator_user_id must be a Twitch numeric ID.")
+        if "moderator_user_login" in config and not re.fullmatch(r"[A-Za-z0-9_]{1,25}", config["moderator_user_login"], flags=re.ASCII):
+            raise ValueError("Shield Mode moderator_user_login must be a Twitch login.")
+        return config
     if trigger_type == "channel.unban_request":
         allowed = common | {
             "event_types", "user_id", "user_login", "message_contains",
