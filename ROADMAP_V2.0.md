@@ -1,3 +1,7 @@
+- 2026-12-27 — Stream Marker payload validation
+- Validate supplied description and position fields even when no optional filters are configured; reject descriptions over 500 characters and positions outside 0–86,400 seconds. Added positive/negative regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Shared Chat participant payload cap
 - Reject malformed participant collections and enforce Twitch Shared Chat's six-channel participant ceiling whenever the field is present. Added boundary regression tests.
 - Tests added but not executed.
