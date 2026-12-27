@@ -1,3 +1,6 @@
+## 2026-12-27 — Preserve committed invocation acknowledgements on audit failure
+- Review acknowledgement is durably committed before its secondary activity audit. If that audit fails, the API now reports the committed acknowledgement as successful with `audit_recorded: false`, avoiding misleading failures and duplicate client retries. Added endpoint regression; tests not executed.
+
 ## 2026-12-27 — Handle unavailable invocation review journals
 - The interrupted-invocation review endpoint now returns a controlled HTTP 503 when acknowledgement is requested while the durable journal is disabled/unavailable, rather than leaking an unhandled runtime error. Added an endpoint regression; tests not executed.
 
