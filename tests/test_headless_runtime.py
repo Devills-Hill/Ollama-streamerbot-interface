@@ -6514,6 +6514,33 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.native_action_service.shutdown()
 
 
+    def test_native_twitch_channel_language_marks_replaced_session_outcome_unknown(self):
+        from types import SimpleNamespace
+        from provider_contracts import ProviderIdentity
+        runtime = self.make_runtime()
+        oauth = SimpleNamespace(
+            store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "channel-1",
+                "scopes": ["channel:manage:broadcast"],
+            }),
+            get_valid_access_token=lambda: "broadcaster-token",
+        )
+        adapter = SimpleNamespace(
+            identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1", broadcaster_oauth=oauth,
+        )
+        runtime.native_twitch_adapter = adapter
+        checks = iter([True, True, False])
+        runtime._active_provider_adapter_is_current = lambda candidate: next(checks)
+        helix = SimpleNamespace(update_channel_language=Mock(return_value=True))
+        runtime._get_native_twitch_helix_client = lambda: helix
+        with self.assertRaises(RuntimeError) as raised:
+            runtime.set_twitch_channel_language("channel-1", "en")
+        self.assertTrue(raised.exception.outcome_unknown)
+        helix.update_channel_language.assert_called_once_with("channel-1", "en", "broadcaster-token")
+        runtime.native_action_service.shutdown()
+
+
     def test_native_twitch_prediction_create_and_end_require_matching_broadcaster_scope(self):
         from types import SimpleNamespace
         from provider_contracts import ProviderIdentity

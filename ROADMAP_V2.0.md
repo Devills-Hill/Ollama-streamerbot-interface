@@ -907,3 +907,7 @@
 
 ## 2026-12-27 — Protect content-classification mutation confirmation
 - Content-classification label updates now preserve the executor's confirmed state, validated broadcaster identity and known outcome even if a transport callback returns contradictory metadata. Added a focused regression test; tests added, not executed.
+
+
+## 2026-12-27 — Revalidate native Twitch mutation sessions after Helix calls
+- Added a shared runtime interlock that checks the broadcaster adapter both before and after mutations. Prediction lifecycle, branded-content/classification, title/category/language/tags, clip and stream-marker operations now report an explicit unknown outcome if the active session is replaced while Helix is in flight. Added a focused channel-language regression; tests added, not executed.

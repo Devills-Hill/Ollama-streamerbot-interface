@@ -5529,6 +5529,16 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before stream schedule lookup.")
         return self._get_native_twitch_helix_client().get_stream_schedule(broadcaster_id,token,cursor)
 
+    def _assert_native_twitch_mutation_session(self, adapter: Any, operation: str, *, after_request: bool = False) -> None:
+        """Reject acknowledgements from a Twitch session that changed in flight."""
+        if (adapter is not self.native_twitch_adapter
+                or not self._active_provider_adapter_is_current(adapter)):
+            if after_request:
+                error = RuntimeError(f"Twitch {operation} acknowledgement belongs to a replaced session.")
+                error.outcome_unknown = True
+                raise error
+            raise PermissionError(f"The active Twitch session changed before {operation}.")
+
     def create_twitch_prediction(self, broadcaster_id: str, title: str, outcomes: list[str], prediction_window: int) -> dict[str, Any]:
         """Create a prediction using the active broadcaster's scoped grant."""
         adapter = self.native_twitch_adapter
@@ -5544,8 +5554,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:predictions.")
         token = oauth.get_valid_access_token()
         if not isinstance(token, str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
-        if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before prediction creation.")
-        return self._get_native_twitch_helix_client().create_prediction(broadcaster_id, title, outcomes, prediction_window, token)
+        self._assert_native_twitch_mutation_session(adapter, "prediction creation")
+        result = self._get_native_twitch_helix_client().create_prediction(broadcaster_id, title, outcomes, prediction_window, token)
+        self._assert_native_twitch_mutation_session(adapter, "prediction creation", after_request=True)
+        return result
 
     def end_twitch_prediction(self, broadcaster_id: str, prediction_id: str, winning_outcome_id: str | None, cancel: bool = False) -> dict[str, Any]:
         """Resolve or cancel a prediction through the active broadcaster's scoped grant."""
@@ -5562,8 +5574,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:predictions.")
         token = oauth.get_valid_access_token()
         if not isinstance(token, str) or not token.strip(): raise PermissionError("The broadcaster access token is unavailable.")
-        if not self._active_provider_adapter_is_current(adapter): raise PermissionError("The active Twitch session changed before prediction update.")
-        return self._get_native_twitch_helix_client().resolve_prediction(broadcaster_id, prediction_id, winning_outcome_id, token, cancel=cancel)
+        self._assert_native_twitch_mutation_session(adapter, "prediction update")
+        result = self._get_native_twitch_helix_client().resolve_prediction(broadcaster_id, prediction_id, winning_outcome_id, token, cancel=cancel)
+        self._assert_native_twitch_mutation_session(adapter, "prediction update", after_request=True)
+        return result
 
     def set_twitch_channel_branded_content(self,broadcaster_id: str,enabled: bool)->dict[str,Any]:
         """Set disclosure using the matching broadcaster's explicit OAuth grant."""
@@ -5573,7 +5587,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         status=oauth.store.status(); scopes=status.get("scopes") if isinstance(status,dict) else None
         if not isinstance(status,dict) or status.get("connected") is not True or status.get("user_id")!=broadcaster_id or not isinstance(scopes,list) or "channel:manage:broadcast" not in scopes:
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
+        self._assert_native_twitch_mutation_session(adapter, "branded-content update")
         self._get_native_twitch_helix_client().update_channel_branded_content(broadcaster_id,enabled,oauth.get_valid_access_token())
+        self._assert_native_twitch_mutation_session(adapter, "branded-content update", after_request=True)
         return {"is_branded_content":enabled}
 
     def set_twitch_content_classification_labels(self, broadcaster_id: str, labels: dict[str, bool]) -> dict[str, Any]:
@@ -5588,9 +5604,11 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or status.get("user_id") != broadcaster_id
                 or not isinstance(scopes, list) or "channel:manage:broadcast" not in scopes):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
+        self._assert_native_twitch_mutation_session(adapter, "content-classification update")
         self._get_native_twitch_helix_client().update_channel_content_classification_labels(
             broadcaster_id, labels, oauth.get_valid_access_token()
         )
+        self._assert_native_twitch_mutation_session(adapter, "content-classification update", after_request=True)
         return {"content_classification_labels": [
             {"id": key, "is_enabled": value} for key, value in labels.items()
         ]}
@@ -5609,7 +5627,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or not isinstance(scopes, list) or "channel:manage:broadcast" not in scopes):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
         token = oauth.get_valid_access_token()
+        self._assert_native_twitch_mutation_session(adapter, "channel title update")
         self._get_native_twitch_helix_client().update_channel_title(broadcaster_id, title, token)
+        self._assert_native_twitch_mutation_session(adapter, "channel title update", after_request=True)
 
 
     def set_twitch_channel_category(self,broadcaster_id: str,game: str)->dict[str,str]:
@@ -5622,7 +5642,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
         helix=self._get_native_twitch_helix_client()
         game_id=game if game.isdigit() else helix.resolve_game_id(game)["game_id"]
+        self._assert_native_twitch_mutation_session(adapter, "channel category update")
         helix.update_channel_category(broadcaster_id,game_id,oauth.get_valid_access_token())
+        self._assert_native_twitch_mutation_session(adapter, "channel category update", after_request=True)
         return {"game_id":game_id}
 
 
@@ -5638,9 +5660,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or status.get("user_id") != broadcaster_id
                 or not isinstance(scopes, list) or "channel:manage:broadcast" not in scopes):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
-        return self._get_native_twitch_helix_client().update_channel_language(
+        self._assert_native_twitch_mutation_session(adapter, "channel language update")
+        result = self._get_native_twitch_helix_client().update_channel_language(
             broadcaster_id, language, oauth.get_valid_access_token()
         )
+        self._assert_native_twitch_mutation_session(adapter, "channel language update", after_request=True)
+        return result
 
 
     def set_twitch_channel_tags(self, broadcaster_id: str, tags: list[str]) -> bool:
@@ -5655,9 +5680,12 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 or status.get("user_id") != broadcaster_id
                 or not isinstance(scopes, list) or "channel:manage:broadcast" not in scopes):
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
-        return self._get_native_twitch_helix_client().update_channel_tags(
+        self._assert_native_twitch_mutation_session(adapter, "channel tag update")
+        result = self._get_native_twitch_helix_client().update_channel_tags(
             broadcaster_id, tags, oauth.get_valid_access_token()
         )
+        self._assert_native_twitch_mutation_session(adapter, "channel tag update", after_request=True)
+        return result
 
 
     def create_twitch_clip(self,broadcaster_id: str,has_delay: bool=False)->dict[str,str]:
@@ -5668,7 +5696,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         status=oauth.store.status(); scopes=status.get("scopes") if isinstance(status,dict) else None
         if not isinstance(status,dict) or status.get("connected") is not True or status.get("user_id")!=broadcaster_id or not isinstance(scopes,list) or "clips:edit" not in scopes:
             raise PermissionError("The matching broadcaster grant lacks clips:edit.")
-        return self._get_native_twitch_helix_client().create_clip(broadcaster_id,oauth.get_valid_access_token(),has_delay=has_delay)
+        self._assert_native_twitch_mutation_session(adapter, "clip creation")
+        result = self._get_native_twitch_helix_client().create_clip(broadcaster_id,oauth.get_valid_access_token(),has_delay=has_delay)
+        self._assert_native_twitch_mutation_session(adapter, "clip creation", after_request=True)
+        return result
 
 
     def create_twitch_stream_marker(self,broadcaster_id: str,description: str="")->dict[str,Any]:
@@ -5679,7 +5710,10 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         status=oauth.store.status(); scopes=status.get("scopes") if isinstance(status,dict) else None
         if not isinstance(status,dict) or status.get("connected") is not True or status.get("user_id")!=broadcaster_id or not isinstance(scopes,list) or "channel:manage:broadcast" not in scopes:
             raise PermissionError("The matching broadcaster grant lacks channel:manage:broadcast.")
-        return self._get_native_twitch_helix_client().create_stream_marker(broadcaster_id,oauth.get_valid_access_token(),description)
+        self._assert_native_twitch_mutation_session(adapter, "stream marker creation")
+        result = self._get_native_twitch_helix_client().create_stream_marker(broadcaster_id,oauth.get_valid_access_token(),description)
+        self._assert_native_twitch_mutation_session(adapter, "stream marker creation", after_request=True)
+        return result
 
 
         """Return minimized public channel metadata when native viewer lookup is enabled."""
