@@ -1,3 +1,7 @@
+## 2026-12-27 — Twitch content-classification label readback compatibility
+- Channel information now normalizes Helix ContentClassificationLabel objects into stable label IDs while retaining compatibility with string-form payloads. This makes the existing `twitch.channel.info` Native Action usable to verify remote label state after an ambiguous update, without retrying the mutation.
+- Added focused regressions for object normalization, duplicate IDs, malformed metadata, and response closure. Tests added but not executed.
+
 ## 2026-12-27 — Native Twitch branded-content disclosure
 - Added explicit `twitch.channel.set_branded_content` enable/disable action using Helix Modify Channel Information. Uses matching broadcaster `channel:manage:broadcast`, treats 409/429 distinctly, and exposes ambiguous outcomes for read-back with `twitch.channel.info`. Dashboard editor and focused tests added; tests not executed.
 
