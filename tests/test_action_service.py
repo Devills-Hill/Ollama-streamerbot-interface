@@ -3073,7 +3073,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             calls=[]
             service=NativeActionService(ActionDefinitionStore(Path(directory)/"actions.json"),ActionExecutionHistoryStore(Path(directory)/"history.json"),
-                twitch_stream_marker_create=lambda bid,description: calls.append((bid,description)) or {"marker_id":"marker123","position_seconds":42})
+                twitch_stream_marker_create=lambda bid,description: calls.append((bid,description)) or {"marker_id":"marker123","position_seconds":42,"user_id":"123"})
             try:
                 context=ExecutionContext(arguments={"channel_id":"123"},metadata={"_native_action_safety_check":lambda:True})
                 outcome=service.executors.get("twitch.stream_marker.create")({"description":"Milestone"},context,threading.Event())
@@ -3090,7 +3090,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
                 twitch_stream_marker_create=lambda bid, description: {
                     "confirmed": False, "broadcaster_id": "999",
-                    "outcome_unknown": True, "marker_id": "marker123",
+                    "outcome_unknown": True, "marker_id": "marker123", "user_id": "123",
                 },
             )
             try:
@@ -3114,7 +3114,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             calls=[]
             service=NativeActionService(ActionDefinitionStore(Path(directory)/"actions.json"),ActionExecutionHistoryStore(Path(directory)/"history.json"),
-                twitch_clip_create=lambda bid,delay: calls.append((bid,delay)) or {"clip_id":"clip123"})
+                twitch_clip_create=lambda bid,delay: calls.append((bid,delay)) or {"clip_id":"clip123","broadcaster_id":"123"})
             try:
                 context=ExecutionContext(arguments={"channel_id":"123"},metadata={"_native_action_safety_check":lambda:True})
                 outcome=service.executors.get("twitch.clip.create")({"has_delay":True},context,threading.Event())
@@ -3122,6 +3122,52 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 self.assertTrue(context.variables.lookup("twitchClipCreated").value)
                 self.assertEqual(calls,[("123",True)])
             finally: service.shutdown()
+
+    def test_stream_marker_create_requires_matching_marker_identity(self):
+        from action_execution import ExecutionContext
+        for acknowledgement in (None, {}, {"marker_id": ""}, {"marker_id": "marker-1", "user_id": "999"}):
+            with self.subTest(acknowledgement=acknowledgement):
+                with tempfile.TemporaryDirectory() as directory:
+                    service = NativeActionService(
+                        ActionDefinitionStore(Path(directory) / "actions.json"),
+                        ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                        twitch_stream_marker_create=lambda *args, value=acknowledgement: value,
+                    )
+                    try:
+                        context = ExecutionContext(arguments={"channel_id": "123"},
+                            metadata={"_native_action_safety_check": lambda: True})
+                        outcome = service.executors.get("twitch.stream_marker.create")(
+                            {"description": "Milestone"}, context, threading.Event())
+                        self.assertTrue(outcome.has_result)
+                        self.assertFalse(outcome.result["confirmed"])
+                        self.assertTrue(outcome.result["outcome_unknown"])
+                        self.assertFalse(context.lookup("twitchStreamMarkerCreated").value)
+                        self.assertTrue(context.lookup("twitchStreamMarkerOutcomeUnknown").value)
+                    finally:
+                        service.shutdown()
+
+    def test_clip_create_requires_valid_clip_and_matching_broadcaster_identity(self):
+        from action_execution import ExecutionContext
+        for acknowledgement in (None, {}, {"clip_id": ""}, {"clip_id": "clip-1", "broadcaster_id": "999"}):
+            with self.subTest(acknowledgement=acknowledgement):
+                with tempfile.TemporaryDirectory() as directory:
+                    service = NativeActionService(
+                        ActionDefinitionStore(Path(directory) / "actions.json"),
+                        ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                        twitch_clip_create=lambda *args, value=acknowledgement: value,
+                    )
+                    try:
+                        context = ExecutionContext(arguments={"channel_id": "123"},
+                            metadata={"_native_action_safety_check": lambda: True})
+                        outcome = service.executors.get("twitch.clip.create")(
+                            {"has_delay": False}, context, threading.Event())
+                        self.assertTrue(outcome.has_result)
+                        self.assertFalse(outcome.result["confirmed"])
+                        self.assertTrue(outcome.result["outcome_unknown"])
+                        self.assertFalse(context.lookup("twitchClipCreated").value)
+                        self.assertTrue(context.lookup("twitchClipOutcomeUnknown").value)
+                    finally:
+                        service.shutdown()
 
     def test_twitch_channel_language_result_cannot_override_confirmed_target(self):
         from action_execution import ExecutionContext
