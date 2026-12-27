@@ -1,3 +1,6 @@
+## 2026-12-27 — Serialize concurrent Twitch redemption reconciliation
+- Added a dedicated run lock around the entire reconciliation pass, including checkpoint selection, Helix I/O, status application and checkpoint clearing. Concurrent scheduler/manual invocations can no longer process or clear the same durable work unit simultaneously. Added a threaded regression test asserting API calls never overlap. Tests added, not executed.
+
 ## 2026-12-27 — Durable Twitch redemption reconciliation checkpoints
 - Added schema v3 migration and a validated persistent checkpoint for the exact reward/ID batch being reconciled. The adapter saves the selected batch before Helix I/O, retries that same batch after request/API/response failures and across process restarts, and clears the checkpoint only after the entire response has been validated and applied. Added store persistence/migration and adapter restart-after-timeout coverage. Tests added, not executed.
 
