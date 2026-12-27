@@ -2687,6 +2687,8 @@
 ## 2026-12-28 — Route normalized Twitch events into native dispatch
 - Added a normalized-event handoff for Twitch chat commands, reward redemptions and redemption status transitions. It revalidates broadcaster/account identity, preserves EventSub delivery identity for chat/status, and retains redemption-ID deduplication for reward execution. Unsupported and malformed events fail closed; status transitions update storage without entering the action queue.
 - Added focused router coverage for chat dispatch, redemption deduplication, status-only synchronization, broadcaster mismatch and malformed/unsupported events. Tests added, not executed.
+- Connected the normalized-event handoff to the live headless Twitch EventSub consumer. Chat commands and reward creations now enter native dispatch through the shared router under the runtime-generation fence; redemption status updates synchronize through the same router without action execution. Existing action-event routing remains intact.
+
 
 ## 2026-12-28 — Atomic native-action Save All
 - Replaced sequential per-action Save All writes with one revision-checked bulk endpoint. The store validates every draft and duplicate ID before a single atomic persistence operation; stale revisions and invalid drafts leave the entire saved collection untouched.
