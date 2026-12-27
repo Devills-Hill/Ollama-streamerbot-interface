@@ -4147,3 +4147,52 @@ class TwitchAutoModAndBlockedTermActionServiceTests(unittest.TestCase):
                 self.assertEqual(len(calls), 1)
             finally:
                 service.shutdown()
+
+
+    def test_invalid_moderation_payloads_are_rejected_before_callbacks(self):
+        from action_execution import ExecutionContext
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            service = self._service(directory,
+                twitch_blocked_term_update=lambda *args: calls.append(("term", args)),
+                twitch_automod_settings_update=lambda *args: calls.append(("settings", args)),
+                twitch_automod_message_manage=lambda *args: calls.append(("message", args)))
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                cases = (
+                    ("twitch.moderation.blocked_term.add", {"term": " "}),
+                    ("twitch.moderation.blocked_term.remove", {"term_id": "x" * 501}),
+                    ("twitch.moderation.automod_message.manage", {"message_id": "held", "decision": "approve"}),
+                    ("twitch.moderation.automod_settings.set", {"settings": {"overall_level": True}}),
+                    ("twitch.moderation.automod_settings.set", {"settings": {"swearing": 2}}),
+                )
+                for kind, config in cases:
+                    with self.subTest(kind=kind, config=config):
+                        outcome = service.executors.get(kind)(config, context, threading.Event())
+                        self.assertFalse(outcome.has_result)
+                        self.assertIsNotNone(outcome.error)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()
+
+    def test_blocked_term_rechecks_safety_immediately_before_callback(self):
+        from action_execution import ExecutionContext
+        checks = []
+        calls = []
+        def safety():
+            checks.append(True)
+            return len(checks) == 1
+        with tempfile.TemporaryDirectory() as directory:
+            service = self._service(directory,
+                twitch_blocked_term_update=lambda *args: calls.append(args))
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "1001", "moderator_id": "2002"},
+                    metadata={"_native_action_safety_check": safety})
+                outcome = service.executors.get("twitch.moderation.blocked_term.add")(
+                    {"term": "spoiler"}, context, threading.Event())
+                self.assertFalse(outcome.has_result)
+                self.assertEqual(len(checks), 2)
+                self.assertEqual(calls, [])
+            finally:
+                service.shutdown()

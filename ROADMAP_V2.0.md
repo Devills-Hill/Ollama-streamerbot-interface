@@ -744,3 +744,6 @@
 
 ## 2026-12-27 — Add runtime coverage for Twitch blocked-term and AutoMod Actions
 - Added focused service-level tests for moderator identity and safety gating, add/remove callback arguments, AutoMod settings and held-message dispatch, and ambiguous mutation outcomes without automatic retries. Tests added; execution pending.
+
+## 2026-12-27 — Harden Twitch moderation executor regression coverage
+- Added service tests proving malformed blocked-term/AutoMod payloads are rejected before transport callbacks and runtime safety is rechecked immediately before a blocked-term mutation. Tests added; execution pending.
