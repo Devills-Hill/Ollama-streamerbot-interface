@@ -1,3 +1,7 @@
+- 2026-12-27 — Stream-offline filter correctness
+- Stream-offline EventSub payloads do not carry a stream ID; reject stream-ID filters for offline triggers and fail closed in router matching.
+- Added schema and router regression coverage. Tests added but not executed.
+
 - 2026-12-27 — Twitch stream lifecycle trigger schema
 - Added stream ID and stream type filters to online/offline trigger validation, with bounded identifier syntax and supported EventSub stream types.
 - Added accepted/rejected schema regression tests; tests have not been executed.
