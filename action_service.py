@@ -3654,7 +3654,7 @@ class NativeActionService:
                 # Twitch mutation, so never present it as a definite failure
                 # or encourage an automatic retry.
                 unknown = (getattr(exc, "outcome_unknown", False) is True
-                           or isinstance(exc, ConnectionError))
+                           or isinstance(exc, (ConnectionError, TimeoutError)))
                 context.variables.set("twitchRedemptionOutcomeUnknown", unknown)
                 return StepExecutionOutcome(
                     "Redemption update outcome is unknown; verify Twitch before retrying."
