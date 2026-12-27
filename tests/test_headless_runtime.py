@@ -1152,6 +1152,42 @@ class HeadlessRuntimeTests(unittest.TestCase):
         runtime.native_action_service.dispatch_event.assert_not_called()
         runtime.native_action_service.shutdown()
 
+    def test_native_prediction_and_poll_lifecycle_dispatch_to_action_triggers(self):
+        from provider_contracts import NormalizedEvent
+        runtime = self.make_runtime()
+        runtime.connected.set()
+        runtime.stream_live.set()
+        runtime.stream_state = "live"
+        runtime.settings_provider = lambda: {"action_execution_enabled": True, "offline_mode": False}
+        runtime.native_action_service.dispatch_event = Mock()
+        generation = runtime.session_generation
+        cases = [
+            ("Prediction", "lock", "channel.prediction.lock", "prediction-1"),
+            ("Poll", "progress", "channel.poll.progress", "poll-1"),
+        ]
+        for runtime_type, event_kind, expected_type, item_id in cases:
+            runtime.native_action_service.dispatch_event.reset_mock()
+            event = {
+                "timestamp": "2026-12-27T12:15:00Z", "source": "Twitch",
+                "type": runtime_type, "delivery_id": f"{runtime_type.lower()}-delivery",
+                "data": {
+                    "broadcaster_user_id": "channel-1", "id": item_id,
+                    "title": "Will it happen?", "outcomes" if runtime_type == "Prediction" else "choices": [],
+                    "event_type": event_kind,
+                    "meta": {"provider": "twitch", "channel_id": "channel-1",
+                             "account_id": "channel-1", "delivery_id": f"{runtime_type.lower()}-delivery"},
+                },
+            }
+            runtime._handle_event(event, generation)
+            runtime.native_action_service.dispatch_event.assert_called_once()
+            normalized = runtime.native_action_service.dispatch_event.call_args.args[0]
+            self.assertIsInstance(normalized, NormalizedEvent)
+            self.assertEqual(normalized.event_type, expected_type)
+            self.assertEqual(normalized.channel_id, "channel-1")
+            self.assertEqual(normalized.delivery_id, f"{runtime_type.lower()}-delivery")
+            self.assertNotIn("meta", normalized.data)
+        runtime.native_action_service.shutdown()
+
     def test_native_reward_redemption_dispatches_to_action_triggers(self):
         from provider_contracts import NormalizedEvent
         runtime = self.make_runtime()

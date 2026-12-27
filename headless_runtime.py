@@ -4431,6 +4431,18 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             and isinstance(data.get("meta"), dict)
             and data["meta"].get("provider") == "twitch"
         )
+        native_prediction_event = (
+            source.casefold() == "twitch" and event_type.casefold() == "prediction"
+            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+            and data.get("event_type") in {"begin", "progress", "lock", "end"}
+        )
+        native_poll_event = (
+            source.casefold() == "twitch" and event_type.casefold() == "poll"
+            and isinstance(data, dict) and isinstance(data.get("meta"), dict)
+            and data["meta"].get("provider") == "twitch"
+            and data.get("event_type") in {"begin", "progress", "end"}
+        )
         native_moderation_event = (
             source.casefold() == "twitch" and event_type.casefold() in {"ban", "unban"}
             and isinstance(data.get("meta"), dict) and data["meta"].get("provider") == "twitch"
@@ -4444,7 +4456,9 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         )
         if (route == "ignore" and not native_follow_event and not native_raid_event
                 and not native_subscription_event and not native_reward_event
-                and not native_reward_update_event and not native_ad_break_event\n                and not native_moderation_event and not native_automod_event):
+                and not native_reward_update_event and not native_ad_break_event
+                and not native_moderation_event and not native_automod_event
+                and not native_prediction_event and not native_poll_event):
             return
         with self._lock:
             # The consumer's queue check can race a disconnect/reconnect. Recheck
@@ -4749,6 +4763,27 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
                 )
             except (TypeError, ValueError, PermissionError) as exc:
                 self._log(f"Native ad-break action dispatch was blocked: {type(exc).__name__}.")
+        if native_prediction_event or native_poll_event:
+            family = "prediction" if native_prediction_event else "poll"
+            channel_id = data["meta"].get("channel_id")
+            account_id = data["meta"].get("account_id")
+            try:
+                self._dispatch_native_action_event(
+                    NormalizedEvent(
+                        provider="twitch", platform="twitch",
+                        event_type=f"channel.{family}.{data['event_type']}",
+                        channel_id=channel_id if isinstance(channel_id, str) else None,
+                        account_id=account_id if isinstance(account_id, str) else None,
+                        actor_id=None,
+                        occurred_at=event.get("timestamp") if isinstance(event.get("timestamp"), str) else None,
+                        delivery_id=event.get("delivery_id") if isinstance(event.get("delivery_id"), str) else None,
+                        data={key: value for key, value in data.items() if key not in {"meta", "event_type"}},
+                    ),
+                    safety_check=lambda: self._native_action_safety_check(generation),
+                    generation=generation,
+                )
+            except (TypeError, ValueError, PermissionError) as exc:
+                self._log(f"Native Twitch {family} action dispatch was blocked: {type(exc).__name__}.")
         if native_reward_update_event:
             redemption = data.get("redemption") if isinstance(data.get("redemption"), dict) else {}
             try:
