@@ -1,3 +1,6 @@
+## 2026-12-27 — Preserve actual status in status-agnostic Twitch redemption history results
+- Helix redemption page normalization now returns each record's authoritative status instead of echoing the optional query filter (`None` when querying all statuses). Added a regression assertion for a fulfilled record returned by a status-agnostic query. Tests added, not executed.
+
 ## 2026-12-27 — Bound Twitch redemption recovery to observed overflow interval
 - EventSub now persists both first- and latest-overflow timestamps per bounded subscription-type bucket. Redemption-history recovery only replays records within that observed interval (plus five minutes of clock-skew tolerance), rather than treating every future unresolved redemption as part of a historical overflow. Added upper-window regression coverage and timestamp-attribution assertions. Tests added, not executed. Recovery now follows opaque Helix cursors newest-first, stopping when records predate the observed loss window and limiting each run to five pages (up to 250 records) per managed reward. This prevents a single page from silently limiting recovery while keeping API work bounded. Tests added for cursor continuation.
 
