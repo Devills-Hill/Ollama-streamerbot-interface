@@ -650,13 +650,14 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             provider="twitch", platform="twitch", event_type="channel.reward_redemption",
             channel_id="channel-1", actor_id="actor-1",
             occurred_at="2026-12-23T12:20:00Z", delivery_id="reward-delivery",
-            data={"user_id": "actor-1", "redemption_id": "redemption-123",
-                  "status": "unfulfilled", "user_input": "Hello world",
+            data={"user_id": "actor-1", "user_name": "Viewer",
+                  "redemption_id": "redemption-123", "status": "unfulfilled",
+                  "user_input": "Hello world",
                   "reward": {"id": "reward-1", "title": "VIP", "cost": 250}},
         )
         definition = [action("match", "channel.reward_redemption", config={
             "reward_id": "reward-1", "redemption_id": "redemption-123",
-            "reward_title": "VIP", "status": "unfulfilled",
+            "reward_title": "VIP", "status": "unfulfilled", "user_name": "viewer",
             "minimum_cost": 100, "maximum_cost": 300, "user_input_contains": "HELLO",
             "user_input_starts_with": "HELLO", "user_input_ends_with": "WORLD",
         })]
@@ -667,6 +668,8 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             {"redemption_id": None},
             {"reward_title": "Other"},
             {"status": "fulfilled"},
+            {"user_name": "Other"},
+            {"user_name": None},
             {"minimum_cost": 251},
             {"maximum_cost": 249},
             {"user_input_contains": "missing"},
@@ -985,6 +988,7 @@ class NativeActionTriggerRouterTests(unittest.TestCase):
             ("channel.raid", {"source_channel_id": []}),
             ("channel.reward_redemption", {"reward_id": None}),
             ("channel.reward_redemption", {"reward_title": ""}),
+            ("channel.reward_redemption", {"user_name": None}),
             ("channel.reward_redemption", {"status": 7}),
             ("channel.reward_redemption", {"user_input_contains": ""}),
         )
