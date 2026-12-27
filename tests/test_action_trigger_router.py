@@ -2961,6 +2961,48 @@ class TwitchHypeTrainTriggerTests(unittest.TestCase):
         ]), [])
 
 
+class TwitchPollPredictionBroadcasterIdentityTests(unittest.TestCase):
+    def test_poll_broadcaster_identity_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.poll.begin", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="poll-broadcaster",
+            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display", "total_votes": 0})
+        router = NativeActionTriggerRouter()
+        for config in ({"broadcaster_user_id": "123"},
+                       {"broadcaster_user_login": "STREAMER"},
+                       {"broadcaster_user_name": "streamer display"}):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("poll-match",
+                    "channel.poll", config=config)])), 1)
+        for config in ({"broadcaster_user_id": "124"},
+                       {"broadcaster_user_login": "other"},
+                       {"broadcaster_user_name": "Other"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("poll-miss",
+                    "channel.poll", config=config)]), [])
+
+    def test_prediction_broadcaster_identity_filters(self):
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.begin", channel_id="123", actor_id=None,
+            occurred_at="2026-12-27T00:00:00Z", delivery_id="prediction-broadcaster",
+            data={"broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+                  "broadcaster_user_name": "Streamer Display", "outcomes": []})
+        router = NativeActionTriggerRouter()
+        for config in ({"broadcaster_user_id": "123"},
+                       {"broadcaster_user_login": "STREAMER"},
+                       {"broadcaster_user_name": "streamer display"}):
+            with self.subTest(config=config):
+                self.assertEqual(len(router.route(event, [action("prediction-match",
+                    "channel.prediction", config=config)])), 1)
+        for config in ({"broadcaster_user_id": "124"},
+                       {"broadcaster_user_login": "other"},
+                       {"broadcaster_user_name": "Other"}):
+            with self.subTest(config=config):
+                self.assertEqual(router.route(event, [action("prediction-miss",
+                    "channel.prediction", config=config)]), [])
+
+
 class TwitchPollTriggerTests(unittest.TestCase):
     def test_poll_lifecycle_vote_and_status_filters(self):
         event=NormalizedEvent(provider="twitch",platform="twitch",event_type="channel.poll.end",
