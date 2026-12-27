@@ -17,6 +17,14 @@ class DispatchGate:
 
     def __init__(self, *, clock: Callable[[], float] = time.monotonic,
                  max_profiles: int = 2000, max_users: int = 10000):
+        if not callable(clock):
+            raise ValueError("clock must be callable.")
+        if (isinstance(max_profiles, bool) or not isinstance(max_profiles, int)
+                or not 1 <= max_profiles <= 100_000):
+            raise ValueError("max_profiles must be between 1 and 100000.")
+        if (isinstance(max_users, bool) or not isinstance(max_users, int)
+                or not 1 <= max_users <= 500_000):
+            raise ValueError("max_users must be between 1 and 500000.")
         self._clock = clock
         self._max_profiles = max_profiles
         self._max_users = max_users
