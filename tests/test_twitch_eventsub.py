@@ -7295,3 +7295,71 @@ class TwitchAutoModMessageSubscriptionTests(unittest.TestCase):
     def test_automod_is_in_broadcaster_subscription_health_inventory(self):
         from twitch_eventsub import BROADCASTER_EVENTSUB_HEALTH_FAMILIES
         self.assertIn("automod_messages", BROADCASTER_EVENTSUB_HEALTH_FAMILIES)
+
+
+class TwitchGuestStarEventSubTests(unittest.TestCase):
+    def _frame(self, event_type="channel.guest_star_guest.update", event=None):
+        payload = {
+            "broadcaster_user_id": "123",
+            "session_id": "session-guest-1",
+            "guest_user_id": "456",
+            "guest_user_login": "guest",
+            "guest_user_name": "Guest",
+            "slot_id": "slot-1",
+            "state": "ready",
+        }
+        payload.update(event or {})
+        return {
+            "metadata": {
+                "message_id": "guest-star-delivery-1",
+                "message_type": "notification",
+                "subscription_type": event_type,
+                "subscription_version": "1",
+                "message_timestamp": "2026-12-27T00:00:00Z",
+            },
+            "payload": {"event": payload},
+        }
+
+    def test_guest_update_normalizes_session_and_guest_identity(self):
+        from twitch_eventsub import normalize_guest_star_notification
+        event = normalize_guest_star_notification(self._frame(), broadcaster_user_id="123")
+        self.assertEqual(event.event_type, "channel.guest_star_guest.update")
+        self.assertEqual(event.channel_id, "123")
+        self.assertEqual(event.actor_id, "456")
+        self.assertEqual(event.data["session_id"], "session-guest-1")
+        self.assertEqual(event.data["state"], "ready")
+
+    def test_guest_star_rejects_cross_channel_and_malformed_guest(self):
+        from twitch_eventsub import normalize_guest_star_notification, TwitchEventSubError
+        frame = self._frame(event={"broadcaster_user_id": "999"})
+        with self.assertRaises(TwitchEventSubError):
+            normalize_guest_star_notification(frame, broadcaster_user_id="123")
+        frame = self._frame(event={"guest_user_id": "not-an-id"})
+        with self.assertRaises(TwitchEventSubError):
+            normalize_guest_star_notification(frame, broadcaster_user_id="123")
+
+    def test_guest_star_subscription_is_moderator_scoped(self):
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        calls = []
+        client._create_subscription = lambda body, **kwargs: (
+            calls.append((body, kwargs)) or {"status": "enabled"}
+        )
+        result = client.subscribe_guest_star(
+            broadcaster_user_id="123", moderator_user_id="456", session_id="session-1",
+        )
+        self.assertEqual(len(result), 4)
+        self.assertEqual(len(calls), 4)
+        for body, kwargs in calls:
+            self.assertEqual(body["condition"], {
+                "broadcaster_user_id": "123", "moderator_user_id": "456",
+            })
+            self.assertEqual(body["transport"]["session_id"], "session-1")
+            self.assertEqual(kwargs["session_id"], "session-1")
+
+    def test_guest_star_subscription_rejects_invalid_moderator_before_network(self):
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        client._create_subscription = lambda *args, **kwargs: self.fail("network call must not occur")
+        with self.assertRaises(ValueError):
+            client.subscribe_guest_star(
+                broadcaster_user_id="123", moderator_user_id="bad-id", session_id="session-1",
+            )
