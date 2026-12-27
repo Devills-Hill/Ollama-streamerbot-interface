@@ -1227,6 +1227,8 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 self.assertEqual(normalized.actor_id, "moderator-1")
             if runtime_type in {"ChannelWarningSent", "ChannelWarningAcknowledged", "UnbanRequestResolved", "SuspiciousUserUpdate"}:
                 self.assertEqual(normalized.actor_id, "moderator-actor")
+                if runtime_type == "SuspiciousUserUpdate":
+                    self.assertEqual(normalized.data.get("user_id"), "sus-1")
             self.assertEqual(normalized.delivery_id, f"{runtime_type.lower()}-delivery")
             self.assertNotIn("meta", normalized.data)
         runtime.native_action_service.shutdown()
