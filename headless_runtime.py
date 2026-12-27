@@ -236,6 +236,7 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
             twitch_chat_announcement_send=self._send_native_twitch_chat_announcement,
             twitch_chat_slow_mode_update=self._set_native_twitch_slow_mode,
             twitch_chat_mode_update=self._set_native_twitch_chat_mode,
+            twitch_chat_color_update=self._set_native_twitch_chat_color,
             twitch_blocked_term_update=self._change_native_twitch_blocked_term,
             twitch_automod_settings_update=self._set_native_twitch_automod_settings,
             twitch_automod_message_manage=self._manage_native_twitch_automod_message,
@@ -2458,6 +2459,31 @@ class HeadlessChatbotRuntime(PersonalityEngine, ViewerMemory):
         if mode == "shield_mode":
             return adapter.set_shield_mode(enabled)
         return adapter.set_chat_mode(mode, enabled, duration)
+
+    def _set_native_twitch_chat_color(
+        self, moderator_id: str, color: str, final_safety_check: Callable[[], bool],
+    ) -> DeliveryResult:
+        """Set the connected moderator account's own Twitch chat username color."""
+        adapter = self.native_twitch_adapter
+        if adapter is None or adapter is not self.provider_registry.get(adapter.identity):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch provider is no longer the active session.")
+        try:
+            oauth = adapter._moderation_oauth
+            status = oauth.store.status() if oauth is not None else None
+        except Exception:
+            status = None
+        if not isinstance(status, dict) or status.get("connected") is not True or status.get("user_id") != moderator_id:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Chat color moderator does not match the connected moderator authorization.")
+        if "user:manage:chat_color" not in status.get("scopes", []):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch chat color requires user:manage:chat_color authorization.")
+        try:
+            if final_safety_check() is not True or emergency_stop_active(self.data_dir):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock rejected chat color update.")
+        except BaseException:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native action safety interlock could not be verified.")
+        if self.native_twitch_adapter is not adapter or adapter is not self.provider_registry.get(adapter.identity):
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Native Twitch session changed before chat color update.")
+        return adapter.set_chat_color(color)
 
     def _native_action_safety_check(self, generation: int) -> bool:
         settings = self.settings_provider()

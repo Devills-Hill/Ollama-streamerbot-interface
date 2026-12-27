@@ -6334,6 +6334,29 @@ class CompatibilityDeduplicationScopeTests(unittest.TestCase):
         runtime.native_action_service.shutdown()
 
 
+    def test_native_twitch_chat_color_requires_moderator_scope_identity_and_safety(self):
+        from types import SimpleNamespace
+        from provider_contracts import DeliveryResult, ProviderIdentity
+        runtime = self.make_runtime()
+        update = Mock(return_value=DeliveryResult("twitch", "twitch", "sent"))
+        scopes = ["user:manage:chat_color"]
+        adapter = SimpleNamespace(identity=ProviderIdentity("twitch", "twitch", "channel-1"),
+            broadcaster_user_id="channel-1",
+            _moderation_oauth=SimpleNamespace(store=SimpleNamespace(status=lambda: {
+                "connected": True, "user_id": "moderator-1", "scopes": scopes})),
+            set_chat_color=update)
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.get = lambda identity: adapter
+        self.assertEqual(runtime._set_native_twitch_chat_color("spoofed", "blue", lambda: True).status, "permanent_failure")
+        self.assertEqual(runtime._set_native_twitch_chat_color("moderator-1", "blue", lambda: False).status, "permanent_failure")
+        scopes.clear()
+        self.assertEqual(runtime._set_native_twitch_chat_color("moderator-1", "blue", lambda: True).status, "permanent_failure")
+        scopes.append("user:manage:chat_color")
+        self.assertEqual(runtime._set_native_twitch_chat_color("moderator-1", "blue", lambda: True).status, "sent")
+        update.assert_called_once_with("blue")
+        runtime.native_action_service.shutdown()
+
+
     def test_native_twitch_poll_termination_requires_matching_broadcaster_scope(self):
         from types import SimpleNamespace
         from provider_contracts import ProviderIdentity

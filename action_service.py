@@ -131,6 +131,7 @@ class NativeActionService:
         twitch_chat_announcement_send: Callable[..., Any] | None = None,
         twitch_chat_slow_mode_update: Callable[..., Any] | None = None,
         twitch_chat_mode_update: Callable[..., Any] | None = None,
+        twitch_chat_color_update: Callable[..., Any] | None = None,
         twitch_blocked_term_update: Callable[..., Any] | None = None,
         twitch_automod_settings_update: Callable[..., Any] | None = None,
         twitch_automod_message_manage: Callable[..., Any] | None = None,
@@ -262,6 +263,9 @@ class NativeActionService:
         if twitch_chat_mode_update is not None and not callable(twitch_chat_mode_update):
             raise ValueError("Twitch chat mode updater must be callable.")
         self.twitch_chat_mode_update = twitch_chat_mode_update
+        if twitch_chat_color_update is not None and not callable(twitch_chat_color_update):
+            raise ValueError("Twitch chat color updater must be callable.")
+        self.twitch_chat_color_update = twitch_chat_color_update
         if twitch_blocked_term_update is not None and not callable(twitch_blocked_term_update):
             raise ValueError("Twitch blocked-term updater must be callable.")
         self.twitch_blocked_term_update = twitch_blocked_term_update
@@ -779,6 +783,32 @@ class NativeActionService:
                 return StepExecutionOutcome(detail or "Twitch did not confirm AutoMod settings.")
             return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
                 "status": result.status, "operation": "automod_settings", "settings": dict(settings)}, has_result=True)
+
+        def twitch_chat_color(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
+            if cancellation.is_set() or not callable(self.twitch_chat_color_update):
+                return StepExecutionOutcome("Twitch chat color control is unavailable or execution was cancelled.")
+            moderator_id = context.arguments.snapshot().get("moderator_id")
+            color = config.get("color")
+            allowed = {"blue", "blue_violet", "cadet_blue", "chocolate", "coral", "dodger_blue",
+                       "firebrick", "golden_rod", "green", "hot_pink", "orange_red", "red",
+                       "sea_green", "spring_green", "yellow_green"}
+            safety_check = context.metadata.get("_native_action_safety_check")
+            if (not isinstance(moderator_id, str) or not moderator_id.strip()
+                    or not isinstance(color, str) or color not in allowed or set(config) != {"color"}
+                    or not callable(safety_check) or not _safety_check_allows(safety_check)):
+                return StepExecutionOutcome("Chat color or moderator authorization is invalid.")
+            final_safety_check = execution_safety_check(context, cancellation, safety_check)
+            try:
+                if not final_safety_check():
+                    return StepExecutionOutcome("Runtime safety interlocks no longer permit chat color changes.")
+                result = self.twitch_chat_color_update(moderator_id, color, final_safety_check)
+            except BaseException as exc:
+                return StepExecutionOutcome(f"Twitch chat color outcome is unknown ({type(exc).__name__}); do not retry automatically.")
+            if not isinstance(result, DeliveryResult) or result.status != "sent":
+                detail = result.detail if isinstance(result, DeliveryResult) else "No verified delivery result."
+                return StepExecutionOutcome(detail or "Twitch did not confirm the chat color update.")
+            return StepExecutionOutcome(result={"provider": result.provider, "platform": result.platform,
+                "status": result.status, "operation": "chat_color", "color": color}, has_result=True)
 
         def twitch_chat_mode(mode: str):
             def execute(config: Mapping[str, Any], context: ExecutionContext, cancellation: threading.Event):
@@ -3532,6 +3562,7 @@ class NativeActionService:
             ("twitch.chat.emote_mode.set", twitch_emote_mode),
             ("twitch.chat.unique_chat_mode.set", twitch_unique_chat_mode),
             ("twitch.chat.non_moderator_delay.set", twitch_non_moderator_delay),
+            ("twitch.chat.color.set", twitch_chat_color),
             ("twitch.shield_mode.set", twitch_chat_mode("shield_mode")),
             ("twitch.moderation.blocked_term.add", twitch_blocked_term("add")),
             ("twitch.moderation.blocked_term.remove", twitch_blocked_term("remove")),

@@ -2107,6 +2107,16 @@ class TwitchChatAdditionalModeDefinitionTests(unittest.TestCase):
                 {"enabled": True, "duration": duration},
             )
 
+    def test_chat_color_accepts_supported_named_color_and_rejects_invalid_values(self):
+        item = sample_action()
+        item["subactions"] = [{"id": "color", "type": "twitch.chat.color.set", "enabled": True,
+                               "config": {"color": "hot_pink"}}]
+        self.assertEqual(validate_action_definition(item)["subactions"][0]["config"], {"color": "hot_pink"})
+        for config in ({"color": "#ff00ff"}, {"color": "purple"}, {"color": "red", "extra": True}, {"color": 1}):
+            item["subactions"] = [{"id": "color", "type": "twitch.chat.color.set", "enabled": True, "config": config}]
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                validate_action_definition(item)
+
     def test_additional_chat_modes_reject_invalid_configuration(self):
         cases = [
             ("twitch.chat.emote_mode.set", {"enabled": True, "duration": 2}),

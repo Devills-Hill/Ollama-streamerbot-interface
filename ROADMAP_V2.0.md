@@ -765,3 +765,6 @@
 
 ## 2026-12-27 — Harden Twitch moderation executor regression coverage
 - Added service tests proving malformed blocked-term/AutoMod payloads are rejected before transport callbacks and runtime safety is rechecked immediately before a blocked-term mutation. Tests added; execution pending.
+
+## 2026-12-27 — Expose Twitch chat username color as a guarded Native Action
+- Wired named-color Helix transport through the native adapter, moderator-identity/scope/safety-checked runtime, Action executor, strict persisted-definition validation, dashboard editor and workflow palette. Added definition and runtime authorization regressions; tests added, not executed.

@@ -7156,6 +7156,11 @@ if(trigger.type==="channel.cheer")data={is_anonymous:false,bits:config.minimum_b
        readStepConfig=()=>({enabled:enabled.checked});
       }
       row.append(make("p",step.type==="twitch.shield_mode.set"?"Enables or disables Twitch Shield Mode. Requires moderator:manage:shield_mode and a verified broadcaster/moderator identity.":"Changes channel chat access mode. Requires moderator:manage:chat_settings and a verified broadcaster/moderator identity."));
+     }else if(step.type==="twitch.chat.color.set"){
+      const color=make("select");for(const value of ["blue","blue_violet","cadet_blue","chocolate","coral","dodger_blue","firebrick","golden_rod","green","hot_pink","orange_red","red","sea_green","spring_green","yellow_green"]){const option=make("option",value.replaceAll("_"," "));option.value=value;color.append(option);}color.value=step.config.color||"blue";
+      row.append(make("label","Username color"),color);
+      row.append(make("p","Changes the connected moderator account's own Twitch chat username color. Requires user:manage:chat_color on the dedicated moderator authorization."));
+      readStepConfig=()=>({color:color.value});
      }else if(["twitch.chat.emote_mode.set","twitch.chat.unique_chat_mode.set","twitch.chat.non_moderator_delay.set"].includes(step.type)){
       const enabled=make("input");enabled.type="checkbox";enabled.checked=step.config.enabled===true;
       const label=make("label",step.type==="twitch.chat.emote_mode.set"?"Enable emote-only mode":step.type==="twitch.chat.unique_chat_mode.set"?"Enable unique-chat mode":"Enable non-moderator chat delay");label.prepend(enabled);
