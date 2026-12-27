@@ -2412,3 +2412,28 @@ class TwitchModerationDefinitionTests(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(ValueError):
                 validate_action_definition(item)
 
+
+    def test_twitch_chat_settings_trigger_validates_boolean_modes_and_durations(self):
+        item = sample_action()
+        config = {"emote_mode": True, "follower_mode": False,
+                  "follower_mode_duration_minutes": 10, "slow_mode": True,
+                  "slow_mode_wait_time_seconds": 30, "subscriber_mode": False,
+                  "unique_chat_mode": True, "non_moderator_chat_delay": True,
+                  "non_moderator_chat_delay_duration_seconds": 5}
+        item["triggers"] = [{"id": "chat-settings", "type": "channel.chat_settings",
+                             "enabled": True, "config": config}]
+        self.assertEqual(validate_action_definition(item)["triggers"][0]["config"], config)
+        invalid_configs = (
+            {"slow_mode": "true"}, {"follower_mode": 1},
+            {"slow_mode_wait_time_seconds": True},
+            {"follower_mode_duration_minutes": -1},
+            {"non_moderator_chat_delay_duration_seconds": 86401},
+            {"unexpected": True},
+        )
+        for invalid_config in invalid_configs:
+            invalid = sample_action()
+            invalid["triggers"] = [{"id": "chat-settings", "type": "channel.chat_settings",
+                                    "enabled": True, "config": invalid_config}]
+            with self.subTest(config=invalid_config), self.assertRaises(ValueError):
+                validate_action_definition(invalid)
+
