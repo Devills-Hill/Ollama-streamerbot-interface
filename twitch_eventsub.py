@@ -4161,6 +4161,13 @@ class TwitchEventSubWebSocketClient:
             session_generation = self._session_generation
             if self._stop.is_set() or not session_id or not self._thread or not self._session_ready:
                 return {"scheduled": 0, "reason": "session_not_ready"}
+            try:
+                now = self._clock()
+                if (isinstance(now, bool) or not isinstance(now, (int, float))
+                        or not math.isfinite(now)):
+                    raise ValueError("invalid monotonic clock value")
+            except Exception:
+                return {"scheduled": 0, "reason": "clock_unavailable"}
             if required_chat:
                 if family is not None or event_type is not None:
                     return {"scheduled": 0, "reason": "conflicting_retry_selectors"}
@@ -4173,7 +4180,7 @@ class TwitchEventSubWebSocketClient:
                         or not isinstance(self._required_chat_spec, dict)):
                     return {"scheduled": 0, "reason": "required_chat_not_unavailable"}
                 self._required_chat_retry_state = {
-                    "attempts": 0, "next_retry_at": self._clock(), "status": "manual_pending",
+                    "attempts": 0, "next_retry_at": now, "status": "manual_pending",
                 }
                 wake_worker = True
                 response = {"scheduled": 1, "event_types": [CHAT_MESSAGE_TYPE], "reason": ""}
@@ -4188,7 +4195,6 @@ class TwitchEventSubWebSocketClient:
                     [(family, self._optional_subscription_specs[family])]
                     if family is not None else list(self._optional_subscription_specs.items())
                 )
-                now = self._clock()
                 scheduled = []
                 for name, (_, specs) in selected:
                     current = self.optional_subscription_status.get(name, {})
