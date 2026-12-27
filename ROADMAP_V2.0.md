@@ -1,3 +1,7 @@
+## 2026-12-27 — Unban-request event type selection
+- Added dashboard event-type choices for appeal creation and resolution, completing the filter UI alongside appeal text and moderator identity fields.
+- Added a source regression test. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Unban-request moderator filters in dashboard
 - Extended the native moderation trigger editor with unban-request appeal text, resolution text, and resolving moderator ID/login filters; all fields persist through the existing trigger config serializer.
 - Added a dashboard source regression test. Tests have not been executed in this remote-only session.
