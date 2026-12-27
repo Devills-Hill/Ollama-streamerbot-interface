@@ -5819,6 +5819,36 @@ class TwitchGoalEventSubTests(unittest.TestCase):
             normalize_goal_notification(frame,broadcaster_user_id="123")
 
 
+class TwitchChannelUpdateEventSubTests(unittest.TestCase):
+    def test_channel_update_normalizes_broadcaster_metadata(self):
+        from twitch_eventsub import normalize_channel_update_notification
+        frame = {"metadata": {"message_id": "update-1", "message_type": "notification",
+            "message_timestamp": "2026-12-27T00:00:00Z", "subscription_type": "channel.update",
+            "subscription_version": "2"}, "payload": {"event": {
+            "broadcaster_user_id": "123", "broadcaster_user_login": "streamer",
+            "broadcaster_user_name": "Streamer", "title": "New title", "language": "en",
+            "category_id": "509658", "category_name": "Just Chatting",
+            "content_classification_labels": ["MatureGame"]}}}
+        event = normalize_channel_update_notification(frame, broadcaster_user_id="123")
+        self.assertEqual(event.data["title"], "New title")
+        self.assertEqual(event.data["content_classification_labels"], ["MatureGame"])
+
+    def test_channel_update_rejects_wrong_broadcaster_and_invalid_labels(self):
+        from twitch_eventsub import normalize_channel_update_notification, TwitchEventSubError
+        frame = {"metadata": {"message_id": "update-2", "message_type": "notification",
+            "message_timestamp": "2026-12-27T00:00:00Z", "subscription_type": "channel.update",
+            "subscription_version": "2"}, "payload": {"event": {
+            "broadcaster_user_id": "999", "broadcaster_user_login": "x", "broadcaster_user_name": "X",
+            "title": "", "language": "en", "category_id": "", "category_name": "",
+            "content_classification_labels": ["MatureGame"]}}}
+        with self.assertRaises(TwitchEventSubError):
+            normalize_channel_update_notification(frame, broadcaster_user_id="123")
+        frame["payload"]["event"]["broadcaster_user_id"] = "123"
+        frame["payload"]["event"]["content_classification_labels"] = "MatureGame"
+        with self.assertRaises(TwitchEventSubError):
+            normalize_channel_update_notification(frame, broadcaster_user_id="123")
+
+
 class TwitchCharityEventSubTests(unittest.TestCase):
     def campaign_frame(self, event_type="channel.charity_campaign.progress"):
         event={"broadcaster_user_id":"123","id":"campaign-1","charity_name":"Good Cause",
