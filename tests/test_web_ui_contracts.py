@@ -829,7 +829,7 @@ if __name__ == "__main__":
             "core.arguments.copy-argument",
             "core.variables.clear",
             "core.variables.copy",
-            "core.json.get-path",
+            "core.json.object-keys", "core.json.get-path",
             "core.json.array-append", "core.json.array-insert", "core.json.array-replace", "core.json.array-remove", "core.json.array-concat", "core.json.array-slice", "core.json.array-reverse", "core.json.array-sort", "core.json.array-filter", "core.json.array-unique", "core.json.array-contains", "core.json.array-count", "core.json.array-index-of", "core.json.set-path", "core.json.delete-path",
             "core.variables.toggle",
             "core.variables.set", "core.variables.increment", "core.variables.delete",
