@@ -1443,3 +1443,8 @@
 
 ## 2026-12-27 — Bound recursive command/redeem context serialization
 - The dispatch admission boundary now catches excessive JSON nesting as `invalid_context` rather than leaking `RecursionError` to provider callbacks. Added a deep-context regression test and confirmed the event is not queued. Test added, not executed.
+
+
+## 2026-12-27 — Publish canonical Twitch redemption workflow context
+- Redemption triggers now expose stable snake_case and Twitch-prefixed aliases for reward ID, redemption ID/status/cost and user input alongside existing Streamer.bot-compatible fields, allowing templates and Native Actions to consume the same verified EventSub identity consistently.
+- Added focused context-projection assertions. Tests added; execution pending.
