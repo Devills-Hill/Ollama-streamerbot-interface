@@ -292,7 +292,7 @@ class NativeActionTriggerRouter:
         elif trigger.get("type") == "channel.chat.clear":
             allowed = common_keys | {"event_types", "target_user_id", "target_user_login"}
         elif trigger.get("type") == "channel.warning":
-            allowed = common_keys | {"event_types", "user_id", "user_login", "message_contains", "reason_contains", "reason_not_contains", "reason_equals", "reason_starts_with", "reason_ends_with"}
+            allowed = common_keys | {"event_types", "user_id", "user_login", "message_contains", "message_not_contains", "message_equals", "message_starts_with", "message_ends_with", "reason_contains", "reason_not_contains", "reason_equals", "reason_starts_with", "reason_ends_with"}
         elif trigger.get("type") == "channel.unban_request":
             allowed = common_keys | {"event_types", "status", "user_id", "user_login", "message_contains", "resolution_contains", "moderator_user_id", "moderator_user_login"}
         elif trigger.get("type") == "channel.suspicious_user":
@@ -883,16 +883,31 @@ class NativeActionTriggerRouter:
                 return False
             if not _matches_twitch_identity_filter(config, event, "user_id", "user_login"):
                 return False
-            if "message_contains" in config:
-                needle = config["message_contains"]
+            message_filter_keys = ("message_contains", "message_not_contains",
+                                   "message_equals", "message_starts_with", "message_ends_with")
+            if any(key in config for key in message_filter_keys):
                 message = event.data.get("message")
                 if isinstance(message, Mapping):
                     message = message.get("text")
                 if message is None:
                     message = event.data.get("message_text", event.data.get("text"))
-                if (not isinstance(needle, str) or not needle or len(needle) > 500
-                        or not isinstance(message, str)
-                        or needle.casefold() not in message.casefold()):
+                if not isinstance(message, str):
+                    return False
+                folded_message = message.casefold()
+                if ("message_contains" in config
+                        and config["message_contains"].casefold() not in folded_message):
+                    return False
+                if ("message_not_contains" in config
+                        and config["message_not_contains"].casefold() in folded_message):
+                    return False
+                if ("message_equals" in config
+                        and folded_message != config["message_equals"].casefold()):
+                    return False
+                if ("message_starts_with" in config
+                        and not folded_message.startswith(config["message_starts_with"].casefold())):
+                    return False
+                if ("message_ends_with" in config
+                        and not folded_message.endswith(config["message_ends_with"].casefold())):
                     return False
             reason_filter_keys = ("reason_contains", "reason_not_contains",
                                   "reason_equals", "reason_starts_with", "reason_ends_with")
@@ -1029,7 +1044,7 @@ class NativeActionTriggerRouter:
                 if "vendor_event_type" in config and config["vendor_event_type"] != actual_type:
                     return False
         message_filters = ("message_contains", "message_starts_with", "message_ends_with", "message_equals", "message_not_contains")
-        if any(key in config for key in message_filters):
+        if any(key in config for key in message_filters) and trigger.get("type") != "channel.warning":
             text = event.data.get("text")
             if not isinstance(text, str):
                 return False
