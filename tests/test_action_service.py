@@ -4222,6 +4222,33 @@ class TwitchChannelPointsActionServiceTests(unittest.TestCase):
             finally:
                 service.shutdown()
 
+    def test_reward_delete_marks_transport_timeout_as_unknown_without_retry(self):
+        from action_execution import ExecutionContext
+        calls = []
+        def delete(*args):
+            calls.append(args)
+            error = RuntimeError("transport response lost")
+            error.outcome_unknown = True
+            raise error
+        with tempfile.TemporaryDirectory() as directory:
+            service = NativeActionService(
+                ActionDefinitionStore(Path(directory) / "actions.json"),
+                ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                twitch_custom_reward_delete=delete,
+            )
+            try:
+                context = ExecutionContext(arguments={"broadcaster_id": "123"},
+                    metadata={"_native_action_safety_check": lambda: True})
+                outcome = service.executors.get("twitch.channel_points.reward.delete")(
+                    {"reward_id": "reward-1"}, context, threading.Event())
+                self.assertTrue(outcome.has_result)
+                self.assertTrue(outcome.result["outcome_unknown"])
+                self.assertTrue(context.variables.lookup("twitchCustomRewardDeleteOutcomeUnknown").value)
+                self.assertEqual(len(calls), 1)
+            finally:
+                service.shutdown()
+
+
 class TwitchAutoModAndBlockedTermActionServiceTests(unittest.TestCase):
     def _service(self, directory, **callbacks):
         return NativeActionService(
