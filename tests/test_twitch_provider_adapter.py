@@ -3195,6 +3195,24 @@ class NativeTwitchAdapterDiagnosticsTests(unittest.TestCase):
             adapter._websocket.diagnostics.return_value["pending_socket_close_count"] = 99999
             self.assertEqual(adapter.diagnostics()["pending_socket_close_count"], 0)
 
+    def test_diagnostics_fail_closed_on_unhashable_state_and_shutdown_values(self):
+        with tempfile.TemporaryDirectory() as root:
+            adapter = NativeTwitchProviderAdapter(
+                data_dir=root, broadcaster_user_id="channel-1",
+                on_event=lambda event: None, oauth_client=FakeOAuth(),
+                websocket_client=Mock(), chat_sender=Mock(),
+            )
+            for state, detail in (([], "stopped"), ({"state": "connected"}, "none"),
+                                  ("connected", []), ("stopped", {"detail": "none"})):
+                with self.subTest(state=state, detail=detail):
+                    adapter._websocket.diagnostics.return_value = {
+                        "state": state, "shutdown_detail": detail,
+                        "worker_alive": False,
+                    }
+                    result = adapter.diagnostics()
+                    self.assertEqual(result["state"], "unknown")
+                    self.assertEqual(result["shutdown_detail"], "unknown")
+
 
     def test_old_eventsub_worker_callbacks_are_rejected_across_failed_shutdown_retry(self):
         from provider_registry import ProviderRegistry
