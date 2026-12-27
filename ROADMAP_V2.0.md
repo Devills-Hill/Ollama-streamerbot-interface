@@ -1,3 +1,7 @@
+## 2026-12-27 — Add an atomic disable-all safety control
+- Added a revision-checked store operation and authenticated API route to disable every active local Commands & Redeems profile in one write; no-op requests preserve the revision.
+- Added a dashboard control with explicit confirmation and provider-state isolation messaging, plus focused stale-revision and no-op regression tests. Tests not executed.
+
 ## 2026-12-27 — Make profile backup imports atomic
 - Added a bounded, revision-checked bulk import operation that validates the full batch, merges matching identities, forces every imported profile disabled, and persists once. Dashboard imports now either apply the complete batch or make no changes. Added focused store regression tests; tests not executed.
 

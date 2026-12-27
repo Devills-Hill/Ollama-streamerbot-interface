@@ -570,6 +570,24 @@ class ProfileStore:
             self._write(document)
             return document
 
+    def disable_all(self, expected_revision: Any) -> tuple[dict[str, Any], int]:
+        """Atomically disable every active local response profile."""
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer.")
+        with self._guard():
+            document = self._read()
+            if document["revision"] != expected_revision:
+                raise RuntimeError("conflict")
+            changed = 0
+            for profile in document["profiles"]:
+                if profile["enabled"]:
+                    profile["enabled"] = False
+                    changed += 1
+            if changed:
+                document["revision"] += 1
+                self._write(document)
+            return document, changed
+
     def set_enabled(self, kind: Any, profile_id: Any, state: Any, expected_revision: Any) -> dict[str, Any]:
         """Atomically enable, disable or toggle one stable provider-scoped profile."""
         if kind not in {"command", "redeem"} or not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):

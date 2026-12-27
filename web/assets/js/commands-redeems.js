@@ -905,6 +905,19 @@ function init(){
   const button=$(id);if(button)button.addEventListener("click",()=>{activeView=view;renderList();});
  }
  initNativeRewardEditor();
+ $("commands-redeems-disable-all").onclick=async()=>{
+  if(busy)return;
+  const enabledCount=profiles.filter(profile=>profile.enabled).length;
+  if(!enabledCount){status("All local response profiles are already disabled.");return;}
+  if(!confirm("Disable all "+enabledCount+" enabled local response profile(s)? This stops their automated responses after subscription reconciliation. Native Twitch rewards and Streamer.bot commands are not changed."))return;
+  busy=true;$("commands-redeems-disable-all").disabled=true;
+  try{
+   const result=await api("/api/v1/commands-redeems/profile/disable-all",{method:"POST",body:JSON.stringify({expected_revision:revision})});
+   revision=result.revision;profiles=result.profiles||[];renderList();
+   status("Disabled "+result.disabled_count+" local response profile(s). Provider commands and rewards were not changed.");
+  }catch(error){status("No profiles were changed. Refresh and review the current profile state. "+error.message);}
+  finally{busy=false;$("commands-redeems-disable-all").disabled=false;renderList();}
+ };
  $("commands-redeems-refresh").onclick=()=>load(true);$("commands-redeems-search").oninput=renderList;
  $("commands-redeems-migration-refresh").onclick=loadMigrationInventory;$("commands-redeems-migration-preview").onclick=previewMigration;
  $("commands-redeems-migration-apply").onclick=applyMigration;$("commands-redeems-migration-rollback").onclick=rollbackMigration;

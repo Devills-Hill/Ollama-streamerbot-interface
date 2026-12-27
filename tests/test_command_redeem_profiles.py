@@ -261,6 +261,33 @@ class CommandRedeemProfileTests(unittest.TestCase):
                 store.save(self.profile(display_name="stale edit"), 0)
             self.assertEqual(store.snapshot()["profiles"][0]["display_name"], "!pp")
 
+    def test_disable_all_atomically_disables_active_profiles_and_preserves_revision_on_noop(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            first = self.profile()
+            second = {**first, "id": "twitch:123:command:second", "display_name": "!second"}
+            saved = store.save(first, 0)
+            saved = store.save(second, saved["revision"])
+            disabled, count = store.disable_all(saved["revision"])
+            self.assertEqual(count, 2)
+            self.assertEqual(disabled["revision"], saved["revision"] + 1)
+            self.assertFalse(any(profile["enabled"] for profile in disabled["profiles"]))
+            unchanged, count = store.disable_all(disabled["revision"])
+            self.assertEqual(count, 0)
+            self.assertEqual(unchanged["revision"], disabled["revision"])
+
+    def test_disable_all_rejects_stale_revision_without_mutation(self):
+        from command_redeem_profiles import ProfileStore
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProfileStore(Path(directory) / "profiles.json")
+            saved = store.save(self.profile(), 0)
+            with self.assertRaises(RuntimeError):
+                store.disable_all(0)
+            snapshot = store.snapshot()
+            self.assertEqual(snapshot["revision"], saved["revision"])
+            self.assertTrue(snapshot["profiles"][0]["enabled"])
+
     def test_profile_store_deletes_only_local_profile_and_checks_revision(self):
         from command_redeem_profiles import ProfileStore
         with tempfile.TemporaryDirectory() as directory:
