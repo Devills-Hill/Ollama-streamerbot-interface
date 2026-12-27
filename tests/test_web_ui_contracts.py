@@ -984,3 +984,13 @@ if __name__ == "__main__":
         self.assertIn('field.label.includes(query)', self.app_js)
         self.assertIn('make("code",path)', self.app_js)
         self.assertIn('button.setAttribute("aria-label","Insert ${"+path+"}")', self.app_js)
+
+
+    def test_event_template_preview_shows_illustrative_nested_field_values(self):
+        self.assertIn("const sampleValues={", self.app_js)
+        self.assertIn('sampleForPath(path)', self.app_js)
+        self.assertIn('make("span","Example: "+sampleForPath(path))', self.app_js)
+        self.assertIn("Illustrative value only; actual event values depend on the trigger.", self.app_js)
+        self.assertIn('user_name:"SampleViewer"', self.app_js)
+        self.assertIn('guest_user_name:"GuestCreator"', self.app_js)
+        self.assertIn('message:"Hello, chat!"', self.app_js)
