@@ -1,3 +1,7 @@
+## 2026-12-27 — Canonical Twitch moderation event matching
+- Fixed a mismatch where dashboard-saved full EventSub event names were rejected by runtime filters for message moderation, chat clearing and warnings; retained short aliases for older saved configurations.
+- Added focused router coverage for canonical dashboard values. Tests have not been executed in this remote-only session.
+
 ## 2026-12-27 — Twitch moderation trigger dashboard editors
 - Added dashboard controls for native message moderation, message deletion, chat clearing and warning event filters, including status, user identity, message ID and text matching.
 - Added a focused dashboard source regression. Tests have not been executed in this remote-only session.
