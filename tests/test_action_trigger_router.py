@@ -6137,6 +6137,14 @@ class TwitchModeratorVipShieldPayloadRegressionTests(unittest.TestCase):
         trigger = {"type": "channel.shield_mode", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._shield(data={"moderator_user_id": None})))
 
+    def test_shield_mode_requires_actor_to_match_moderator(self):
+        trigger = {"type": "channel.shield_mode", "config": {}}
+        event = self._shield(data={"moderator_user_id": "300"})
+        event.actor_id = "301"
+        self.assertFalse(matches_trigger(trigger, event))
+        event.actor_id = "300"
+        self.assertTrue(matches_trigger(trigger, event))
+
     def test_shield_mode_rejects_invalid_timestamp(self):
         trigger = {"type": "channel.shield_mode", "config": {}}
         self.assertFalse(matches_trigger(trigger, self._shield(data={"started_at": "now"})))
