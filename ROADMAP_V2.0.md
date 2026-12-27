@@ -1,3 +1,6 @@
+## 2026-12-27 — Request the Twitch pinned-message read permission
+- Added `moderator:read:chat_messages` to the shared moderator OAuth scope set after auditing the Helix pinned-message read operation. Users can now authorize read-only pin inspection without relying on the write permission; focused scope regression updated. Tests added, not executed.
+
 ## 2026-12-27 — Centralize native Twitch moderator OAuth grants
 - Defined one shared requested-scope set for dashboard and headless runtime OAuth clients, eliminating duplicated lists that could silently drift. Added a focused scope-set regression; tests added, not executed.
 

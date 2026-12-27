@@ -44,6 +44,7 @@ REQUESTED_MODERATOR_SCOPES = frozenset({
     "moderator:read:moderators",
     "moderator:manage:shoutouts",
     "moderator:manage:chat_messages",
+    "moderator:read:chat_messages",
     "moderator:manage:announcements",
     "moderator:manage:chat_settings",
     "moderator:manage:shield_mode",
