@@ -1,3 +1,8 @@
+## 2026-12-27 — Start application-owned viewer membership groups (P2)
+- Added a versioned, bounded JSON membership store with provider/platform/account/user-qualified immutable identity keys; login and display name remain mutable labels.
+- Added group creation, membership add/remove/check, case-insensitive unique names, revision-checked writes, atomic private-file persistence and fail-closed state validation.
+- Added focused tests for identity isolation, idempotency, revision conflicts, restart persistence, permissions and symlink rejection. Tests added, not executed; runtime/action integration and import/export remain outstanding.
+
 ## 2026-12-27 — Enforce terminal redemption update states
 - Native Twitch redemption update notifications now accept only terminal `fulfilled` or `canceled` states at the runtime mapping boundary, matching the status ledger's update contract. Creation events retain `unfulfilled` support. Added regression coverage for nonterminal and malformed update statuses. Tests added, not executed.
 
