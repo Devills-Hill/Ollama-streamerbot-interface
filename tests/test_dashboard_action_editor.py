@@ -212,3 +212,9 @@ def test_twitch_redemption_trigger_preview_uses_twitch_provider_for_native_match
     app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'provider:(trigger.type==="channel.reward_redemption"||trigger.type==="channel.reward_redemption_update")?"twitch":"test"' in app
 
+def test_reward_redemption_trigger_editor_round_trips_exact_redemption_id():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'field("Redemption ID (exact)","redemption_id")' in app
+    assert '"reward_id","redemption_id","reward_title"' in app
+    assert 'redemption_id:config.redemption_id||"sample-redemption"' in app
+
