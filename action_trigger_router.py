@@ -1575,6 +1575,15 @@ class NativeActionTriggerRouter:
                                     or not isinstance(counter_value, int)
                                     or not 0 <= counter_value <= 10_000_000_000):
                                 return False
+            if "winning_outcome_id" in event.data:
+                winning_payload_id = event.data["winning_outcome_id"]
+                if (kind != "end" or not isinstance(winning_payload_id, str)
+                        or not winning_payload_id or len(winning_payload_id) > 256
+                        or any(ord(char) < 32 or ord(char) == 127 for char in winning_payload_id)):
+                    return False
+                if "outcomes" in event.data and winning_payload_id not in {
+                        item.get("id") for item in event.data["outcomes"] if isinstance(item, Mapping)}:
+                    return False
             if "winning_outcome_id" in config:
                 winning_id = config["winning_outcome_id"]
                 if (kind != "end" or not isinstance(winning_id, str) or not winning_id
@@ -1641,6 +1650,8 @@ class NativeActionTriggerRouter:
                     not _valid_unique_string_options(kinds, {"begin", "progress", "end"})
                     or kind not in kinds):
                 return False
+            if "status" in event.data and event.data["status"] not in {"ACTIVE", "COMPLETED", "ARCHIVED"}:
+                return False
             if "status" in config and (not isinstance(config["status"], str) or config["status"] not in {"ACTIVE","COMPLETED","ARCHIVED"} or event.data.get("status") != config["status"]):
                 return False
             if "total_votes" in event.data:
@@ -1671,6 +1682,10 @@ class NativeActionTriggerRouter:
                                 or not isinstance(choice_votes, int)
                                 or not 0 <= choice_votes <= 10_000_000_000):
                             return False
+            if ("choices" in event.data and "total_votes" in event.data
+                    and all(isinstance(item, Mapping) and "votes" in item for item in event.data["choices"])
+                    and sum(item["votes"] for item in event.data["choices"]) != event.data["total_votes"]):
+                return False
             if "minimum_votes" in config:
                 minimum, total = config["minimum_votes"], event.data.get("total_votes")
                 if (isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0
