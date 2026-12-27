@@ -1,3 +1,6 @@
+## 2026-12-27 — Validate idempotency record identity and lifecycle
+- Durable idempotency lookup validation now requires the returned key to match the requested key, bounds the retained job identifier, and accepts only known invocation lifecycle states. Invalid records degrade the journal and block admission. Added focused malformed-record cases; tests not executed.
+
 ## 2026-12-27 — Validate durable idempotency lookup records
 - Keyed queue admission now validates the journal lookup response shape before using it. Malformed records degrade the journal and block further admission rather than raising an incidental attribute error or trusting invalid dedupe state. Added a scheduler regression; tests not executed.
 
