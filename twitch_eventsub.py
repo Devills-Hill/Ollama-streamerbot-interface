@@ -701,7 +701,7 @@ def normalize_poll_notification(frame: dict[str, Any], *, broadcaster_user_id: s
         raise TwitchEventSubError("EventSub poll notification is for a different broadcaster.")
     poll_id, title, status = event.get("id"), event.get("title"), event.get("status")
     if (not _safe_eventsub_text(poll_id, maximum=256) or not _safe_eventsub_text(title, maximum=500)
-            or status not in {"ACTIVE", "COMPLETED", "ARCHIVED"}):
+            or not isinstance(status, str) or status not in {"ACTIVE", "COMPLETED", "ARCHIVED"}):
         raise TwitchEventSubError("EventSub poll identity, title or status is invalid.")
     choices = event.get("choices")
     if not isinstance(choices, list) or not 2 <= len(choices) <= 5:
