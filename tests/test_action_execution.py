@@ -766,6 +766,39 @@ class NativeActionExecutionContractTests(unittest.TestCase):
         self.assertEqual(context.variables.lookup("score").value, 17)
         self.assertIs(context.variables.lookup("enabled").value, True)
 
+    def test_core_variable_minimum_and_maximum_select_numeric_bounds(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"score": 17, "low": -5, "fraction": 2.75})
+        result = ActionExecutionEngine(registry).execute(action([
+            step("minimum", "core.variables.minimum", {"name": "score", "amount": 12}),
+            step("maximum", "core.variables.maximum", {"name": "low", "amount": 0}),
+            step("minimum-fraction", "core.variables.minimum", {"name": "fraction", "amount": 2.5}),
+            step("maximum-fraction", "core.variables.maximum", {"name": "fraction", "amount": 3.5}),
+        ]), context=context)
+        self.assertEqual(result.status, ActionExecutionStatus.COMPLETED)
+        self.assertEqual(context.variables.lookup("score").value, 12)
+        self.assertEqual(context.variables.lookup("low").value, 0)
+        self.assertEqual(context.variables.lookup("fraction").value, 2.5)
+
+    def test_core_variable_minimum_and_maximum_reject_invalid_operands(self):
+        registry = SubActionExecutorRegistry()
+        register_core_scope_executors(registry)
+        context = ExecutionContext(variables={"score": 17, "enabled": True})
+        invalid = (
+            ("core.variables.minimum", {"name": "score", "amount": True}),
+            ("core.variables.maximum", {"name": "score", "amount": float("inf")}),
+            ("core.variables.minimum", {"name": "missing", "amount": 1}),
+            ("core.variables.maximum", {"name": "enabled", "amount": 1}),
+        )
+        for action_type, config in invalid:
+            result = ActionExecutionEngine(registry).execute(action([
+                step("minmax-invalid", action_type, config),
+            ]), context=context)
+            self.assertEqual(result.status, ActionExecutionStatus.FAILED)
+        self.assertEqual(context.variables.lookup("score").value, 17)
+        self.assertIs(context.variables.lookup("enabled").value, True)
+
     def test_core_variable_toggle_initializes_and_flips_boolean_values(self):
         registry = SubActionExecutorRegistry()
         register_core_scope_executors(registry)
