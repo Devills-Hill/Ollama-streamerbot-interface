@@ -7268,3 +7268,30 @@ class TwitchRedemptionRecoveryInterruptionDiagnosticsTests(unittest.TestCase):
             self.assertEqual(snapshot["redemption_recovery_interrupted_count"], 0)
             self.assertEqual(snapshot["redemption_recovery_checkpoint_count"], 1)
             self.assertEqual(snapshot["redemption_recovery_resumed_count"], 1)
+
+
+class TwitchAutoModMessageSubscriptionTests(unittest.TestCase):
+    def test_builds_both_moderator_scoped_eventsub_contracts(self):
+        from twitch_eventsub import TwitchEventSubSubscriptionClient
+        client = object.__new__(TwitchEventSubSubscriptionClient)
+        captured = []
+        client._create_subscription = lambda body, **kwargs: captured.append((body, kwargs)) or {
+            "type": body["type"], "version": body["version"],
+        }
+        result = client.subscribe_automod_messages(
+            broadcaster_user_id="100", moderator_user_id="200", session_id="session-1",
+        )
+        self.assertEqual(set(result), {"automod.message.hold", "automod.message.update"})
+        self.assertEqual(len(captured), 2)
+        for body, kwargs in captured:
+            self.assertEqual(body["condition"], {
+                "broadcaster_user_id": "100", "moderator_user_id": "200",
+            })
+            self.assertEqual(body["transport"], {
+                "method": "websocket", "session_id": "session-1",
+            })
+            self.assertEqual(kwargs["expected_type"], body["type"])
+
+    def test_automod_is_in_broadcaster_subscription_health_inventory(self):
+        from twitch_eventsub import BROADCASTER_EVENTSUB_HEALTH_FAMILIES
+        self.assertIn("automod_messages", BROADCASTER_EVENTSUB_HEALTH_FAMILIES)
