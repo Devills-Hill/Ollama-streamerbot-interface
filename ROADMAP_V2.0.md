@@ -1,3 +1,6 @@
+## 2026-12-27 — Avoid idle redemption reconciliation authorization
+- Reconciliation now checks the local unresolved-redemption ledger before requesting broadcaster authorization. Empty queues return a zero-count result and clear stale reward cursors without network activity; added a focused regression test. Tests not executed.
+
 ## 2026-12-27 — Clarify status-agnostic redemption recovery
 - Removed obsolete status-filter assumptions and an unused authorization local from reconciliation. The compatibility counter's regression test now describes IDs absent from the unfiltered Helix response. Tests not executed.
 
