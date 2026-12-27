@@ -1,3 +1,6 @@
+## 2026-12-27 — Add command aliases and viewer-role gates to dashboard
+- Chat-command editor now supports comma-separated aliases plus required/excluded broadcaster, moderator, VIP, subscriber and founder roles. Empty role selections are omitted, and alias/role arrays round-trip into the existing validated trigger contract. Added editor regression coverage; tests not executed.
+
 ## 2026-12-27 — Expose native chat-command argument filters in dashboard
 - The command trigger editor now exposes argument substring/exact/prefix/suffix matching, minimum/maximum argument counts, and zero-based indexed argument matching. Numeric filters serialize as integers and empty fields are omitted, aligning with existing fail-closed router validation. Added editor regression coverage; tests not executed.
 

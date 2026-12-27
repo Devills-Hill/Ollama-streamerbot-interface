@@ -136,3 +136,12 @@ def test_chat_command_editor_exposes_argument_matching_and_count_filters():
         assert field in app
     assert '"minimum_arguments","maximum_arguments","argument_index","argument_equals"' in app
     assert 'Number.isInteger(draft[key])' in app
+
+def test_chat_command_editor_exposes_aliases_and_viewer_role_gates():
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'make("label","Command aliases (comma-separated)")' in app
+    assert 'draft.commands=aliasesInput.value.split(",").map(value=>value.trim()).filter(Boolean)' in app
+    assert 'const roleChoices=["broadcaster","moderator","vip","subscriber","founder"]' in app
+    assert 'rolePicker("Required viewer roles","required_roles")' in app
+    assert 'rolePicker("Excluded viewer roles","excluded_roles")' in app
+    assert 'for(const key of ["commands","required_roles","excluded_roles"])' in app
