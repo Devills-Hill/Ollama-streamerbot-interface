@@ -1,3 +1,7 @@
+## 2026-12-27 — Add maximum Twitch charity amount filter
+
+- Native charity campaign/donation triggers now support inclusive `maximum_amount` alongside `minimum_amount`. Thresholds are validated and reversed ranges fail closed. Added donation and campaign regression coverage; tests not executed.
+
 ## 2026-12-27 — Add maximum Twitch goal thresholds
 
 - Native goal triggers now support inclusive maximum amount and progress-percentage filters alongside minimum thresholds. Values and paired ranges are validated, and reversed or malformed ranges fail closed. Added boundary and invalid-config regression coverage; tests not executed.
