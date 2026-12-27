@@ -933,6 +933,43 @@ class HeadlessRuntimeTests(unittest.TestCase):
                 self.assertNotIn("transport secret", result.detail)
                 runtime.native_action_service.shutdown()
 
+    def test_native_twitch_shoutout_runtime_wiring_checks_live_identities_and_safety(self):
+        from types import SimpleNamespace
+        from provider_contracts import DeliveryResult
+
+        runtime = self.make_runtime()
+        adapter = SimpleNamespace(
+            identity=SimpleNamespace(provider="twitch", platform="twitch", account_id="channel-1"),
+            broadcaster_user_id="channel-1",
+            _moderation_oauth=SimpleNamespace(
+                store=SimpleNamespace(status=lambda: {
+                    "connected": True, "user_id": "moderator-1",
+                }),
+            ),
+            create_shoutout=Mock(return_value=DeliveryResult("twitch", "twitch", "sent")),
+        )
+        runtime.native_twitch_adapter = adapter
+        runtime.provider_registry.get = lambda identity: adapter
+
+        denied = runtime._create_native_twitch_shoutout(
+            "channel-1", "spoofed-moderator", "target-1", lambda: True,
+        )
+        self.assertEqual(denied.status, "permanent_failure")
+        adapter.create_shoutout.assert_not_called()
+
+        denied = runtime._create_native_twitch_shoutout(
+            "channel-1", "moderator-1", "target-1", lambda: False,
+        )
+        self.assertEqual(denied.status, "permanent_failure")
+        adapter.create_shoutout.assert_not_called()
+
+        sent = runtime._create_native_twitch_shoutout(
+            "channel-1", "moderator-1", "target-1", lambda: True,
+        )
+        self.assertEqual(sent.status, "sent")
+        adapter.create_shoutout.assert_called_once_with("target-1")
+        runtime.native_action_service.shutdown()
+
     def test_native_action_safety_check_fails_closed_for_session_and_stream_changes(self):
         runtime = HeadlessChatbotRuntime(
             settings_provider=lambda: {
