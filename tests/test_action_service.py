@@ -3279,7 +3279,7 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
             service = NativeActionService(
                 ActionDefinitionStore(Path(directory) / "actions.json"),
                 ActionExecutionHistoryStore(Path(directory) / "history.json"),
-                twitch_channel_title_update=lambda broadcaster, title: calls.append((broadcaster, title)),
+                twitch_channel_title_update=lambda broadcaster, title: calls.append((broadcaster, title)) or True,
             )
             try:
                 context = ExecutionContext(
@@ -3298,6 +3298,31 @@ class NativeQuoteEventIdentityTests(unittest.TestCase):
                 self.assertFalse(context.variables.lookup("twitchChannelTitleOutcomeUnknown").value)
             finally:
                 service.shutdown()
+
+
+    def test_twitch_channel_title_update_requires_explicit_transport_acknowledgement(self):
+        from action_execution import ExecutionContext
+        for acknowledgement in (None, False, {}, {"confirmed": True}):
+            with self.subTest(acknowledgement=acknowledgement), tempfile.TemporaryDirectory() as directory:
+                calls = []
+                service = NativeActionService(
+                    ActionDefinitionStore(Path(directory) / "actions.json"),
+                    ActionExecutionHistoryStore(Path(directory) / "history.json"),
+                    twitch_channel_title_update=lambda *args: calls.append(args) or acknowledgement,
+                )
+                try:
+                    context = ExecutionContext(arguments={"channel_id": "123"},
+                        metadata={"_native_action_safety_check": lambda: True})
+                    outcome = service.executors.get("twitch.channel.set_title")(
+                        {"title": "Launch night"}, context, threading.Event())
+                    self.assertTrue(outcome.has_result)
+                    self.assertEqual(outcome.result, {"confirmed": False, "outcome_unknown": True})
+                    self.assertTrue(context.variables.lookup("twitchChannelTitleOutcomeUnknown").value)
+                    self.assertFalse(context.variables.lookup("twitchChannelTitleUpdated").value)
+                    self.assertEqual(calls, [("123", "Launch night")])
+                finally:
+                    service.shutdown()
+
 
     def test_twitch_channel_title_update_exposes_ambiguous_result_without_retry(self):
         from action_execution import ExecutionContext
