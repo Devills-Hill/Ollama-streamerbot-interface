@@ -6911,3 +6911,40 @@ class TwitchPollMaximumVoteFilterTests(unittest.TestCase):
                        {"minimum_votes": 9, "maximum_votes": 4}):
             self.assertEqual(router.route(event, [action("invalid-total", "channel.poll",
                 config=config)]), [])
+
+
+class TwitchPredictionMaximumThresholdTests(unittest.TestCase):
+    def test_outcome_point_and_user_ranges_are_inclusive(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="prediction-max-thresholds",
+            data={"broadcaster_user_id": "100", "outcomes": [
+                {"id": "yes", "title": "Yes", "channel_points": 50, "users": 5},
+                {"id": "no", "title": "No", "channel_points": 20, "users": 2}]})
+        config={"outcome_id":"yes","minimum_outcome_points":40,
+                "maximum_outcome_points":50,"minimum_outcome_users":4,
+                "maximum_outcome_users":5}
+        self.assertEqual(len(router.route(event,[action("match","channel.prediction",config=config)])),1)
+        for key,value in (("maximum_outcome_points",49),("maximum_outcome_users",4)):
+            altered=dict(config);altered[key]=value
+            self.assertEqual(router.route(event,[action("reject","channel.prediction",config=altered)]),[])
+
+    def test_aggregate_maximum_thresholds_and_reversed_ranges_fail_closed(self):
+        router = NativeActionTriggerRouter()
+        event = NormalizedEvent(provider="twitch", platform="twitch",
+            event_type="channel.prediction.progress", channel_id="100",
+            account_id="100", actor_id="200", occurred_at="2026-12-27T12:00:00Z",
+            delivery_id="prediction-aggregate-max",
+            data={"broadcaster_user_id":"100","outcomes":[
+                {"id":"yes","title":"Yes","channel_points":50,"users":5},
+                {"id":"no","title":"No","channel_points":20,"users":2}]})
+        self.assertEqual(len(router.route(event,[action("match","channel.prediction",
+            config={"maximum_points":50,"maximum_users":5})])),1)
+        for config in ({"maximum_points":49},{"maximum_users":4},
+                       {"minimum_points":51,"maximum_points":50},
+                       {"minimum_users":6,"maximum_users":5},
+                       {"maximum_outcome_points":True},
+                       {"minimum_outcome_users":6,"maximum_outcome_users":5}):
+            self.assertEqual(router.route(event,[action("reject","channel.prediction",config=config)]),[])
