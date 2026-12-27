@@ -1,3 +1,6 @@
+## 2026-12-27 — Align Native Action command validation with custom prefixes
+- Updated the action-definition schema validator to accept the same bounded punctuation-prefix grammar as runtime command matching, including aliases and the full 128-character editor limit. Added focused validation coverage for valid and invalid prefixes; tests added, not executed.
+
 ## 2026-12-27 — Scope command variables to command triggers
 - Parsed bang-command template fields are now injected only when the action matched a chat.command trigger. A bang-prefixed message matching only chat.message no longer receives command-specific variables. Added regression coverage; tests added, not executed.
 
