@@ -325,3 +325,14 @@ def test_core_variable_random_is_available_in_dashboard_editor():
     assert 'step.type==="core.variables.random"' in app
     assert 'Whole-number result' in app
     assert '"core.variables.random":{purpose:"Generates a random number and stores it in an execution variable."' in app
+
+
+def test_core_variable_percentage_actions_are_available_in_dashboard_editor():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "assets" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<option value="core.variables.increase-percentage">Core · Increase variable by percentage</option>' in html
+    assert '<option value="core.variables.decrease-percentage">Core · Decrease variable by percentage</option>' in html
+    assert 'type==="core.variables.increase-percentage"||type==="core.variables.decrease-percentage")config={name:value||"counter",amount:10}' in app
+    assert 'step.type==="core.variables.increase-percentage"||step.type==="core.variables.decrease-percentage"' in app
+    assert '"core.variables.increase-percentage":{purpose:"Increases an execution variable by a percentage of its current value."' in app
+    assert '"core.variables.decrease-percentage":{purpose:"Decreases an execution variable by a percentage of its current value."' in app
