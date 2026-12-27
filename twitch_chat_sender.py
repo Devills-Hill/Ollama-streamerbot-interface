@@ -45,18 +45,46 @@ class TwitchChatSender:
         if len(message.message) > _MAX_MESSAGE_LENGTH:
             return DeliveryResult("twitch", "twitch", "rejected",
                                   detail="Twitch chat message exceeds the platform limit.")
-        # Account selection is explicit; never silently substitute identities.
-        token_provider = self.token_provider if message.bot else self.broadcaster_token_provider
-        account_label = "bot" if message.bot else "broadcaster"
+        # Fallback is an explicit opt-in and is considered only for a
+        # definitive pre-send account-unavailable condition. Once POST begins,
+        # the selected identity is fixed and no second send is ever attempted.
+        requested_bot = message.bot
+        selections = [(requested_bot, self.token_provider if requested_bot else self.broadcaster_token_provider)]
+        selected_status = None
+        fallback_reason = None
+        primary_provider = selections[0][1]
+        if primary_provider is None:
+            fallback_reason = "account_unavailable"
+        else:
+            try:
+                selected_status = primary_provider.store.status()
+                if isinstance(selected_status, dict) and selected_status.get("connected") is not True:
+                    fallback_reason = "account_disconnected"
+                elif (isinstance(selected_status, dict)
+                      and isinstance(selected_status.get("scopes"), (list, tuple))
+                      and "user:write:chat" not in selected_status.get("scopes", [])):
+                    fallback_reason = "chat_scope_missing"
+            except Exception:
+                # Corrupt/unreadable authorization state is not a safe fallback trigger.
+                selected_status = None
+        if message.allow_sender_fallback and fallback_reason is not None:
+            alternate_bot = not requested_bot
+            alternate = self.token_provider if alternate_bot else self.broadcaster_token_provider
+            selections.append((alternate_bot, alternate))
+        bot_identity, token_provider = selections[0]
+        account_label = "bot" if bot_identity else "broadcaster"
         if token_provider is None:
-            return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"The Twitch {account_label} account is not connected for chat sending.")
+            if len(selections) == 1:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"The Twitch {account_label} account is not connected for chat sending.")
+            bot_identity, token_provider = selections[1]
+            account_label = "bot" if bot_identity else "broadcaster"
         try:
             status = token_provider.store.status()
             if not isinstance(status, dict):
                 return DeliveryResult("twitch", "twitch", "permanent_failure", detail=f"Twitch {account_label} authorization metadata is unavailable.")
             sender_user_id = status.get("user_id")
             scopes = status.get("scopes")
-            expected_user_id = None if message.bot else self.broadcaster_user_id
+            expected_user_id = None if bot_identity else self.broadcaster_user_id
             if (status.get("connected") is not True or not isinstance(sender_user_id, str)
                     or not sender_user_id.strip() or len(sender_user_id) > 256
                     or (expected_user_id is not None and sender_user_id != expected_user_id)):

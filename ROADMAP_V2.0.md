@@ -1,3 +1,6 @@
+## 2026-12-27 — Add opt-in safe Twitch chat sender fallback
+- Native chat.send/chat.reply support `allow_sender_fallback` (default off). When enabled, the sender may select the alternate connected identity only if the requested identity is definitively disconnected, absent, or missing `user:write:chat` before any send request. Identity mismatches, malformed authorization state, token-refresh failures, API rejections, and all ambiguous/transport outcomes do not trigger fallback; at most one Helix POST is made. Focused sender regressions added; tests not executed.
+
 ## 2026-12-27 — Bind Twitch chat replies to verified native event envelopes
 - `chat.reply` now requires a native Twitch `channel.chat.message` envelope, a non-empty normalized channel identity, and a message broadcaster identity consistent with that channel when present. Cross-provider, cross-platform, mismatched-channel, non-chat, and missing-parent contexts fail closed before delivery. Added focused executor regression coverage; tests not executed.
 

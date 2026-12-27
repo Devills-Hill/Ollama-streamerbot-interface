@@ -117,6 +117,48 @@ class TwitchChatSenderTests(unittest.TestCase):
         self.assertEqual(result.status, "permanent_failure")
         self.assertEqual(session.calls, [])
 
+    def test_opt_in_fallback_uses_broadcaster_when_bot_is_disconnected(self):
+        bot = FakeTokens()
+        bot.store.value["connected"] = False
+        broadcaster = FakeTokens("broadcaster-token")
+        broadcaster.store.value["user_id"] = "channel-1"
+        session = FakeSession()
+        sender = TwitchChatSender("client-1", bot, "channel-1",
+                                  broadcaster_token_provider=broadcaster, session=session)
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "fallback", bot=True, allow_sender_fallback=True,
+        ))
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(len(session.calls), 1)
+        self.assertEqual(session.calls[0][1]["headers"]["Authorization"], "Bearer broadcaster-token")
+        self.assertEqual(session.calls[0][1]["json"]["sender_id"], "channel-1")
+
+    def test_sender_fallback_is_disabled_by_default(self):
+        bot = FakeTokens()
+        bot.store.value["scopes"] = ["user:read:chat"]
+        broadcaster = FakeTokens("broadcaster-token")
+        broadcaster.store.value["user_id"] = "channel-1"
+        session = FakeSession()
+        sender = TwitchChatSender("client-1", bot, "channel-1",
+                                  broadcaster_token_provider=broadcaster, session=session)
+        result = sender.send_chat(OutboundMessage("twitch", "no fallback"))
+        self.assertEqual(result.status, "permanent_failure")
+        self.assertEqual(session.calls, [])
+
+    def test_sender_fallback_never_occurs_after_send_attempt(self):
+        bot = FakeTokens()
+        broadcaster = FakeTokens("broadcaster-token")
+        broadcaster.store.value["user_id"] = "channel-1"
+        session = FakeSession(error=requests.Timeout("ambiguous"))
+        sender = TwitchChatSender("client-1", bot, "channel-1",
+                                  broadcaster_token_provider=broadcaster, session=session)
+        result = sender.send_chat(OutboundMessage(
+            "twitch", "must not duplicate", allow_sender_fallback=True,
+        ))
+        self.assertEqual(result.status, "unknown")
+        self.assertEqual(len(session.calls), 1)
+        self.assertEqual(broadcaster.calls, 0)
+
     def test_sends_reply_parent_message_id_to_twitch(self):
         sender, session, _ = self.make_sender()
         result = sender.send_chat(OutboundMessage(

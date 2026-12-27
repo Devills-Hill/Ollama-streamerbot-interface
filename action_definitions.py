@@ -241,10 +241,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if not isinstance(message, str) or not message.strip() or len(message) > 500:
                 raise ValueError("Chat reply requires a non-empty message of at most 500 characters.")
             bot = config.get("bot", True)
-            if not isinstance(bot, bool):
-                raise ValueError("Chat sender selection must be a boolean.")
-            config["bot"] = bot
-            if set(config) - {"message", "bot"}:
+            fallback = config.get("allow_sender_fallback", False)
+            if not isinstance(bot, bool) or not isinstance(fallback, bool):
+                raise ValueError("Chat sender and fallback selections must be booleans.")
+            config.update({"bot": bot, "allow_sender_fallback": fallback})
+            if set(config) - {"message", "bot", "allow_sender_fallback"}:
                 raise ValueError("Chat reply contains unsupported configuration fields.")
         if kind == "moderation.ban":
             reason = config.get("reason", "")
@@ -275,10 +276,11 @@ def _validate_steps(value: Any, *, depth: int = 0, count: list[int] | None = Non
             if platform.casefold() == "twitch" and len(message) > 500:
                 raise ValueError("Twitch chat messages cannot exceed 500 characters.")
             bot = config.get("bot", True)
-            if not isinstance(bot, bool):
-                raise ValueError("Chat sender selection must be a boolean.")
-            config["bot"] = bot
-            if set(config) - {"message", "platform", "bot"}:
+            fallback = config.get("allow_sender_fallback", False)
+            if not isinstance(bot, bool) or not isinstance(fallback, bool):
+                raise ValueError("Chat sender and fallback selections must be booleans.")
+            config.update({"bot": bot, "allow_sender_fallback": fallback})
+            if set(config) - {"message", "platform", "bot", "allow_sender_fallback"}:
                 raise ValueError("Chat send contains unsupported configuration fields.")
         if kind in {"queue.pause", "queue.resume", "queue.clear"}:
             queue_id = config.get("queue_id", "default")
