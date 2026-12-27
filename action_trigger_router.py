@@ -650,7 +650,7 @@ class NativeActionTriggerRouter:
         if trigger.get("type") == "channel.poll":
             kind = event.event_type.rsplit(".", 1)[-1]
             kinds = config.get("event_types")
-            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(v not in {"begin","progress","end"} for v in kinds) or kind not in kinds):
+            if kinds is not None and (not isinstance(kinds, list) or not kinds or any(not isinstance(v, str) or v not in {"begin","progress","end"} for v in kinds) or kind not in kinds):
                 return False
             if "status" in config and (config["status"] not in {"ACTIVE","COMPLETED","ARCHIVED"} or event.data.get("status") != config["status"]):
                 return False
