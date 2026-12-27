@@ -3397,6 +3397,20 @@ class TwitchEventSubWebSocketClient:
                 before = dict(event_states)
             if not due:
                 continue
+            # Preserve the claimed attempt counters across _subscribe_optional:
+            # that helper clears retry entries immediately when a contract is
+            # confirmed, before this scheduler records its recovery outcome.
+            claimed_retries = {}
+            with self._status_lock:
+                if (session_id != self._session_id
+                        or session_generation != self._session_generation):
+                    return
+                claimed_retries = {
+                    (name, spec["type"]): dict(
+                        self._optional_retry_state.get((name, spec["type"]), {})
+                    )
+                    for spec in due
+                }
             result = {}
             recovery_started_at = self._clock()
             try:
@@ -3531,12 +3545,13 @@ class TwitchEventSubWebSocketClient:
                     outcome = merged.get(event_type, {})
                     recovered = isinstance(outcome, dict) and outcome.get("status") == "enabled"
                     retry = self._optional_retry_state.get(key, {})
+                    claimed_retry = claimed_retries.get(key, retry)
                     recovery_record = {
                         "session_generation": session_generation,
                         "family": name,
                         "event_type": event_type,
                         "result": "recovered" if recovered else "failed",
-                        "attempt": min(max_attempts, int(retry.get("attempts", 0)) + 1),
+                        "attempt": min(max_attempts, int(claimed_retry.get("attempts", 0)) + 1),
                         "reason": "" if recovered else (
                             str(outcome.get("reason", "RecoveryUnavailable"))[:80]
                             if isinstance(outcome, dict) else "RecoveryUnavailable"
