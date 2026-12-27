@@ -2368,3 +2368,7 @@
 ## 2026-12-27 — Add Core Variable Power and Square Root
 - Added `core.variables.power` and `core.variables.square-root` to transform existing finite numeric variables in place. Power supports finite exponents from -10,000 to 10,000, rejects complex/non-finite results and caps large integer results. Square root rejects negative values. Invalid operations preserve the original variable.
 - Registered both actions in the supported catalogue and added dashboard palette entries, variable/exponent editors, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
+
+## 2026-12-27 — Add Core Variable Floor and Ceiling
+- Added `core.variables.floor` and `core.variables.ceiling` to round existing finite numeric variables toward negative and positive infinity respectively. Missing variables, booleans, non-numeric values and non-finite values fail without mutation; bounded integer input avoids unbounded conversion work.
+- Registered both actions in the supported catalogue and added dashboard palette entries, variable-name editors, quick-add defaults and contextual help. Added engine and dashboard regression coverage. Tests added, not executed.
