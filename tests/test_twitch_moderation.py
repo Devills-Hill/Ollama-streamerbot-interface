@@ -677,6 +677,61 @@ class TwitchChatClearTransportTests(unittest.TestCase):
         self.assertEqual(self.session.delete.call_count, 2)
 
 
+class TwitchPinnedChatTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        save_twitch_credentials(self.root, {"client_id": "client-id", "client_secret": "secret"})
+        self.oauth = Mock()
+        self.oauth.store.status.return_value = {
+            "connected": True, "user_id": "2002",
+            "scopes": [MODERATION_SCOPE, "moderator:manage:chat_messages"],
+        }
+        self.oauth.get_valid_access_token.return_value = "access-token"
+        self.session = Mock()
+        self.client = TwitchModerationClient(self.root, "1001", self.oauth, session=self.session)
+
+    def test_pin_update_and_unpin_use_helix_contract(self):
+        for method, operation, duration in (
+            ("put", self.client.pin_chat_message, 300),
+            ("patch", self.client.update_pinned_chat_message, None),
+            ("delete", self.client.unpin_chat_message, None),
+        ):
+            response = FakeResponse(204)
+            getattr(self.session, method).return_value = response
+            result = operation("msg-abc", duration) if method != "delete" else operation("msg-abc")
+            self.assertEqual(result.status, "sent")
+            params = getattr(self.session, method).call_args.kwargs["params"]
+            self.assertEqual(params["broadcaster_id"], "1001")
+            self.assertEqual(params["moderator_id"], "2002")
+            self.assertEqual(params["message_id"], "msg-abc")
+            if duration is not None:
+                self.assertEqual(params["duration_seconds"], duration)
+            else:
+                self.assertNotIn("duration_seconds", params)
+            self.assertTrue(response.closed)
+
+    def test_pin_duration_and_message_id_are_validated_before_transport(self):
+        for duration in (True, 29, 1801, "300"):
+            self.assertEqual(self.client.pin_chat_message("msg-abc", duration).status, "rejected")
+        self.assertEqual(self.client.pin_chat_message("msg-abc", 30).status, "sent") if self.session.put.return_value else None
+        self.session.reset_mock()
+        self.assertEqual(self.client.pin_chat_message("bad\nmessage").status, "rejected")
+        self.session.put.assert_not_called()
+
+    def test_pin_requires_scope_and_preserves_ambiguous_outcome(self):
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE]
+        self.assertEqual(self.client.pin_chat_message("msg-abc").status, "permanent_failure")
+        self.session.put.assert_not_called()
+        self.oauth.store.status.return_value["scopes"] = [MODERATION_SCOPE, "moderator:manage:chat_messages"]
+        import requests
+        self.session.put.side_effect = requests.Timeout()
+        self.assertEqual(self.client.pin_chat_message("msg-abc").status, "unknown")
+        self.session.put.assert_called_once()
+        self.session.put.side_effect = None
+        self.session.put.return_value = FakeResponse(503)
+        self.assertEqual(self.client.pin_chat_message("msg-abc").status, "unknown")
+
+
 class TwitchAnnouncementTransportTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())

@@ -445,6 +445,81 @@ class TwitchModerationClient:
         finally:
             _close_response(response)
 
+    def pin_chat_message(self, message_id: str, duration_seconds: int | None = None) -> DeliveryResult:
+        return self._change_pinned_chat_message("put", message_id, duration_seconds)
+
+    def update_pinned_chat_message(self, message_id: str, duration_seconds: int | None = None) -> DeliveryResult:
+        return self._change_pinned_chat_message("patch", message_id, duration_seconds)
+
+    def unpin_chat_message(self, message_id: str) -> DeliveryResult:
+        return self._change_pinned_chat_message("delete", message_id, None)
+
+    def _change_pinned_chat_message(
+        self, method: str, message_id: str, duration_seconds: int | None,
+    ) -> DeliveryResult:
+        """Apply one explicitly requested pinned-message mutation via Twitch Helix."""
+        if method not in {"put", "patch", "delete"}:
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Unsupported pinned-message operation.")
+        if (not isinstance(message_id, str) or not message_id.isascii()
+                or not message_id.strip() or len(message_id) > 256
+                or any(ord(char) < 33 or ord(char) == 127 for char in message_id)):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="A valid Twitch chat message ID is required.")
+        if method == "delete" and duration_seconds is not None:
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Unpin does not accept a duration.")
+        if duration_seconds is not None and (
+            isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int)
+            or not 30 <= duration_seconds <= 1800
+        ):
+            return DeliveryResult("twitch", "twitch", "rejected", detail="Pinned-message duration must be between 30 and 1800 seconds.")
+        moderator_id = _authorized_moderator_id(self.oauth)
+        if moderator_id is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator authorization or identity is unavailable.")
+        try:
+            status = self.oauth.store.status()
+        except Exception:
+            status = None
+        scopes = status.get("scopes") if isinstance(status, dict) else None
+        if not isinstance(scopes, list) or "moderator:manage:chat_messages" not in scopes:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Moderator chat-message management permission is not granted.")
+        credentials = read_twitch_credentials(self.data_dir)
+        if credentials is None:
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch application credentials are unavailable.")
+        params = {
+            "broadcaster_id": self.broadcaster_user_id,
+            "moderator_id": moderator_id,
+            "message_id": message_id.strip(),
+        }
+        if duration_seconds is not None:
+            params["duration_seconds"] = duration_seconds
+        try:
+            token = _moderation_access_token(self.oauth)
+            if token is None:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Dedicated moderator access token is unavailable.")
+            response = getattr(self.session, method)(
+                "https://api.twitch.tv/helix/chat/pins",
+                params=params,
+                headers={"Authorization": "Bearer " + token, "Client-Id": credentials["client_id"]},
+                timeout=_TIMEOUT, stream=True,
+            )
+        except requests.Timeout:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Pinned-message mutation outcome is unknown; automatic retry is unsafe.")
+        except requests.RequestException:
+            return DeliveryResult("twitch", "twitch", "unknown", detail="Pinned-message mutation outcome is unknown; automatic retry is unsafe.")
+        try:
+            if response.status_code == 204:
+                return DeliveryResult("twitch", "twitch", "sent", detail="Twitch confirmed the pinned-message update.")
+            if response.status_code in (401, 403):
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected moderator authorization or channel permissions.")
+            if response.status_code in (400, 404, 409, 422):
+                return DeliveryResult("twitch", "twitch", "rejected", detail="Twitch rejected the pinned-message request or its target.")
+            if response.status_code == 429:
+                return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rate-limited the pinned-message operation; inspect current pin state before retrying.")
+            if response.status_code >= 500:
+                return DeliveryResult("twitch", "twitch", "unknown", detail="Pinned-message mutation outcome is unknown; automatic retry is unsafe.")
+            return DeliveryResult("twitch", "twitch", "permanent_failure", detail="Twitch rejected the pinned-message operation.")
+        finally:
+            _close_response(response)
+
     def add_blocked_term(self, term: str) -> DeliveryResult:
         """Add a broadcaster blocked term using the dedicated moderator grant."""
         return self._change_blocked_term("add", term)
