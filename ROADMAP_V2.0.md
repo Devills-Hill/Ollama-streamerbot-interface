@@ -1,3 +1,7 @@
+- 2026-12-27 — Poll choice payload validation
+- Validate supplied poll choice IDs and titles even without configured choice filters; enforce nonempty bounded text and reject control characters. Added three regression tests.
+- Tests added but not executed.
+
 - 2026-12-27 — Hype Train contribution payload validation
 - Validate every supplied top-contribution collection even without contribution filters: cap at 1,000 entries, constrain type and total, and accept absent/anonymous contributor IDs while validating supplied IDs. Added four regression tests.
 - Tests added but not executed.
