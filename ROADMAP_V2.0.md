@@ -6762,3 +6762,9 @@ Export integrity detail: the assessment lookup now validates the complete recove
 ## 2026-12-27 — Native Twitch ad-break event admission
 - Fixed the headless event router so provider-authenticated `Twitch.AdBreakStarting` notifications are exempted from the generic unknown-event ignore path before dispatch. Previously the ad-break native flag was computed only after that early return, which could silently drop valid native ad-break triggers.
 - Tests not executed in this connector-only session.
+
+
+## 2026-12-27 — Native ad-break authentication regression
+- Added a headless-runtime regression proving an ad-break compatibility payload without the explicit native Twitch provider marker cannot reach Native Action dispatch. This protects the deliberate EventSub-only trust boundary while the native route bypasses generic event filtering.
+- Existing native ad-break test continues to cover authenticated dispatch and reaction flow.
+- Tests added; not executed in this connector-only session.
