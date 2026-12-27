@@ -1815,6 +1815,35 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
         return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
             "parts": len(parts)}, has_result=True)
 
+    def text_length(config: Mapping[str, Any], context: ExecutionContext,
+                    cancellation: threading.Event) -> StepExecutionOutcome | None:
+        if cancellation.is_set():
+            return StepExecutionOutcome("Execution was cancelled.")
+        required = {"source_name", "target_name", "unit"}
+        if not isinstance(config, Mapping) or set(config) != required:
+            return StepExecutionOutcome("Text Length configuration is invalid.")
+        source_name, target_name, unit = config.get("source_name"), config.get("target_name"), config.get("unit")
+        for label, name in (("Source", source_name), ("Target", target_name)):
+            if not isinstance(name, str) or not name or len(name) > 64:
+                return StepExecutionOutcome(f"{label} variable name must be 1-64 characters.")
+        if unit not in {"characters", "bytes"}:
+            return StepExecutionOutcome("Length unit must be characters or bytes.")
+        source = context.variables.lookup(source_name)
+        if not source.found or not isinstance(source.value, str):
+            return StepExecutionOutcome("Source variable must contain text.")
+        try:
+            encoded = source.value.encode("utf-8")
+            if len(encoded) > 16_384:
+                return StepExecutionOutcome("Source text exceeds the supported size.")
+            if cancellation.is_set():
+                return StepExecutionOutcome("Execution was cancelled.")
+            length = len(source.value) if unit == "characters" else len(encoded)
+            context.variables.set(target_name, length)
+        except (TypeError, ValueError, UnicodeError):
+            return StepExecutionOutcome("Text Length could not update the destination.")
+        return StepExecutionOutcome(result={"source_name": source_name, "target_name": target_name,
+            "unit": unit, "length": length}, has_result=True)
+
     def contains_text(config: Mapping[str, Any], context: ExecutionContext,
                       cancellation: threading.Event) -> StepExecutionOutcome | None:
         if cancellation.is_set():
@@ -1893,6 +1922,7 @@ def register_core_scope_executors(registry: SubActionExecutorRegistry) -> None:
     registry.register("core.text.split", split_text)
     registry.register("core.text.join", join_text)
     registry.register("core.text.contains", contains_text)
+    registry.register("core.text.length", text_length)
     registry.register("core.arguments.get-argument", get_argument)
     registry.register("core.arguments.copy-argument", copy_argument)
     registry.register("core.arguments.clear-arguments", clear_arguments)
