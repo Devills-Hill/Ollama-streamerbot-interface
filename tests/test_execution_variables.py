@@ -208,3 +208,51 @@ class ExecutionInterpolationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DottedExecutionValueLookupTests(unittest.TestCase):
+    def test_resolves_nested_event_fields_and_array_indexes(self):
+        arguments = ExecutionArgumentStack({
+            "event": {
+                "data": {"guest": {"name": "Viewer"}, "participants": [
+                    {"user_id": "100"}, {"user_id": "200"},
+                ]},
+            },
+        })
+        variables = ExecutionVariableScope()
+        self.assertEqual(resolve_value("event.data.guest.name", arguments, variables).value, "Viewer")
+        self.assertEqual(resolve_value("event.data.participants.1.user_id", arguments, variables).value, "200")
+
+    def test_exact_dotted_name_takes_precedence_over_path_resolution(self):
+        arguments = ExecutionArgumentStack({
+            "event.data.name": "literal", "event": {"data": {"name": "nested"}},
+        })
+        self.assertEqual(resolve_value("event.data.name", arguments, ExecutionVariableScope()).value, "literal")
+
+    def test_variable_root_shadows_argument_root_for_nested_paths(self):
+        arguments = ExecutionArgumentStack({"event": {"data": {"name": "argument"}}})
+        variables = ExecutionVariableScope({"event": {"data": {"name": "variable"}}})
+        result = resolve_value("event.data.name", arguments, variables)
+        self.assertEqual(result.value, "variable")
+        self.assertEqual(result.source, "variable")
+
+    def test_nested_null_is_present_and_missing_or_invalid_paths_are_absent(self):
+        arguments = ExecutionArgumentStack({"event": {"data": {"nullable": None, "items": []}}})
+        variables = ExecutionVariableScope()
+        nullable = resolve_value("event.data.nullable", arguments, variables)
+        self.assertTrue(nullable.found)
+        self.assertIsNone(nullable.value)
+        self.assertFalse(resolve_value("event.data.missing", arguments, variables).found)
+        self.assertFalse(resolve_value("event.data.items.999999999", arguments, variables).found)
+
+    def test_interpolation_supports_nested_twitch_event_values(self):
+        arguments = ExecutionArgumentStack({
+            "event": {"guest_user_name": "Guest", "meta": {"event_type": "channel.guest_star_guest.update"}},
+        })
+        self.assertEqual(
+            interpolate_template(
+                "Hello ${event.guest_user_name} (${event.meta.event_type})",
+                arguments, ExecutionVariableScope(),
+            ),
+            "Hello Guest (channel.guest_star_guest.update)",
+        )
